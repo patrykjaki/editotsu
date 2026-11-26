@@ -9,45 +9,48 @@ object HomeLayoutDefaults {
     const val PLANNED_MANGA = 5
     const val RECOMMENDED = 6
     const val SOCIAL_FEEDS = 7
-    const val LEGACY_MISSING_SEQUELS = 8
+    const val PLANNED_ANIME = 8
 
-    const val SECTION_COUNT = 8
+    /** In layouts saved before Watch next, slot 2 was Planned Anime and slot 8 Missed Sequels. */
+    private const val LEGACY_PLANNED_ANIME = 2
+    private const val LEGACY_MISSING_SEQUELS = 8
+
+    const val SECTION_COUNT = 9
     const val FIXED_INDEX = SOCIAL_FEEDS
 
     val DEFAULT_VISIBILITY: List<Boolean> = listOf(
         true,  // 0 Continue Watching
         false, // 1 Favourite Anime
-        true,  // 2 Watch next (on by default; replaces Planned Anime)
+        true,  // 2 Watch next
         true,  // 3 Continue Reading
         false, // 4 Favourite Manga
         false, // 5 Planned Manga
         true,  // 6 Recommended
         true,  // 7 Social Feeds (fixed at top)
+        false, // 8 Planned Anime (off by default, like upstream)
     )
 
-    val DEFAULT_ORDER: List<Int> = listOf(0, 1, 2, 3, 4, 5, 6)
+    val DEFAULT_ORDER: List<Int> = listOf(0, 1, 2, 8, 3, 4, 5, 6)
 
     /**
-     * Migrates a saved HomeLayout visibility list from the pre-Watch-Next schema (where slot 2
-     * was Planned Anime and slot 8 was Missed Sequels) into the 8-slot layout with Watch next on.
+     * Migrates a visibility list saved before Watch next (9 slots, slot 2 Planned Anime, slot 8
+     * Missed Sequels): Watch next turns on, Planned Anime keeps the user's old toggle, Missed
+     * Sequels is dropped.
      */
     fun migrateLegacyVisibility(saved: List<Boolean>): List<Boolean> {
         val out = MutableList(SECTION_COUNT) { idx ->
             saved.getOrElse(idx) { DEFAULT_VISIBILITY[idx] }
         }
         out[WATCH_NEXT] = true
+        out[PLANNED_ANIME] = saved.getOrElse(LEGACY_PLANNED_ANIME) { DEFAULT_VISIBILITY[PLANNED_ANIME] }
         return out
     }
 
     /**
-     * Normalizes visibility on read. Legacy 9-slot lists (e.g. from an older backup restore)
-     * drop slot 8 (Missed Sequels) and enable slot 2 (Watch next); 8-slot lists keep the user's
-     * saved toggle for every row, including Watch next.
+     * Normalizes visibility on read. Lists saved by 0.9.0-0.9.1 have 8 slots (no Planned Anime),
+     * so missing slots take their defaults; longer lists are cut to [SECTION_COUNT].
      */
     fun normalizeVisibility(raw: List<Boolean>): List<Boolean> {
-        if (raw.size > SECTION_COUNT) {
-            return migrateLegacyVisibility(raw)
-        }
         if (raw.size == SECTION_COUNT) return raw
         return List(SECTION_COUNT) { idx ->
             raw.getOrElse(idx) { DEFAULT_VISIBILITY[idx] }
@@ -55,29 +58,35 @@ object HomeLayoutDefaults {
     }
 
     /**
-     * Normalizes reorderable section order to contain 0..6 (never FIXED_INDEX=7) in the user's
-     * relative order. Drops legacy slot 8 (Missed Sequels); if slot 2 was absent, places it where
-     * slot 8 stood so Watch next lands in the user's layout without losing order.
+     * Migrates an order saved before Watch next: Watch next takes Planned Anime's place (or
+     * Missed Sequels' place if Planned Anime was missing), and Missed Sequels is dropped.
+     */
+    fun migrateLegacyOrder(raw: List<Int>): List<Int> {
+        if (raw.isEmpty()) return DEFAULT_ORDER
+        val hasWatchNext = LEGACY_PLANNED_ANIME in raw
+        val mapped = raw.mapNotNull { idx ->
+            when {
+                idx != LEGACY_MISSING_SEQUELS -> idx
+                hasWatchNext -> null
+                else -> WATCH_NEXT
+            }
+        }
+        return normalizeOrder(mapped)
+    }
+
+    /**
+     * Normalizes the reorderable section order: every section except [FIXED_INDEX], each once,
+     * in the user's relative order. Planned Anime, missing from 0.9.0-0.9.1 orders, goes right
+     * after Watch next.
      */
     fun normalizeOrder(raw: List<Int>): List<Int> {
-        val reorderable = DEFAULT_ORDER
-        if (raw.isEmpty()) return reorderable
-        val hasWatchNext = WATCH_NEXT in raw
-        val result = mutableListOf<Int>()
-        for (idx in raw) {
-            if (idx == LEGACY_MISSING_SEQUELS) {
-                if (!hasWatchNext && WATCH_NEXT !in result) {
-                    result.add(WATCH_NEXT)
-                }
-                continue
-            }
-            if (idx in reorderable && idx !in result) {
-                result.add(idx)
-            }
+        if (raw.isEmpty()) return DEFAULT_ORDER
+        val result = raw.filter { it in DEFAULT_ORDER }.distinct().toMutableList()
+        if (PLANNED_ANIME !in result) {
+            val after = result.indexOf(WATCH_NEXT)
+            if (after >= 0) result.add(after + 1, PLANNED_ANIME) else result.add(PLANNED_ANIME)
         }
-        for (idx in reorderable) {
-            if (idx !in result) result.add(idx)
-        }
+        DEFAULT_ORDER.filterNot { it in result }.forEach { result.add(it) }
         return result
     }
 }

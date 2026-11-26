@@ -553,6 +553,7 @@
         <item>Planned Manga</item>
         <item>Recommended</item>
         <item>Social Feeds</item>
+        <item>Planned Anime</item>
     </string-array>
 
     <string name="startUpTab">Default Start Up Tab</string>

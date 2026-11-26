@@ -293,6 +293,7 @@ class HomeFragment : Fragment() {
             binding.homePlannedMangaContainer,
             binding.homeRecommendedContainer,
             binding.homeUserStatusContainer,
+            binding.homePlannedAnimeContainer,
         )
         fun rowEnabled(container: View): Boolean {
             val i = layoutRows.indexOf(container)
@@ -485,6 +486,20 @@ class HomeFragment : Fragment() {
         }
 
         initRecyclerView(
+            model.getAnimePlanned(),
+            binding.homePlannedAnimeContainer,
+            binding.homePlannedAnimeRecyclerView,
+            binding.homePlannedAnimeProgressBar,
+            binding.homePlannedAnimeEmpty,
+            binding.homePlannedAnime,
+            binding.homePlannedAnimeMore,
+            getString(R.string.planned_anime)
+        )
+        binding.homePlannedAnimeBrowseButton.setOnClickListener {
+            bottomBarOrNull?.selectTabAt(0)
+        }
+
+        initRecyclerView(
             model.getMangaContinue(),
             binding.homeContinueReadingContainer,
             binding.homeReadingRecyclerView,
@@ -631,6 +646,7 @@ class HomeFragment : Fragment() {
             binding.homePlannedMangaContainer,
             binding.homeRecommendedContainer,
             binding.homeUserStatusContainer,
+            binding.homePlannedAnimeContainer,
         )
 
         var running = false
@@ -653,6 +669,7 @@ class HomeFragment : Fragment() {
 
                     listOf(
                         binding.homeContinueWatchingContainer,
+                        binding.homePlannedAnimeContainer,
                         binding.homeContinueReadingContainer,
                         binding.homePlannedMangaContainer,
                     ).forEach { it.visibility = if (rowEnabled(it)) View.VISIBLE else View.GONE }

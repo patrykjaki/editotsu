@@ -176,7 +176,7 @@ object DiscordRpcPublisher {
         val details = chapter.title?.takeIf { it.isNotEmpty() }
             ?: ctx.getString(R.string.chapter_num, number)
         // Discord has no "Reading" activity type, so the card says it in the state line.
-        val state = DiscordProgressText.progress("Reading chapter", number, media.manga?.totalChapters)
+        val state = DiscordProgressText.progress("Reading Chapter", number, media.manga?.totalChapters)
 
         val presence = DiscordPresenceMapper.mangaPresence(
             name = media.userPreferredName,

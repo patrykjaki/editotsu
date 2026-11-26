@@ -848,6 +848,9 @@ class AnilistQueries {
             queries.add("""watchNextCompletedQuery: ${watchNextCompletedSourceQuery()}""")
             queries.add("""watchNextAllListQuery: ${watchNextAllListSourceQuery()}""")
         }
+        if (toShow.getOrNull(HomeLayoutDefaults.PLANNED_ANIME) == true) {
+            queries.add("""plannedAnimeList: ${continueMediaQuery("ANIME", "PLANNING")}""")
+        }
         if (toShow.getOrNull(HomeLayoutDefaults.CONTINUE_READING) == true) {
             queries.add("""currentManga: ${continueMediaQuery("MANGA", "CURRENT")}""")
             queries.add("""repeatingManga: ${continueMediaQuery("MANGA", "REPEATING")}""")
@@ -952,6 +955,11 @@ class AnilistQueries {
             "Manga",
             response?.data?.currentManga?.lists?.flatMap { it.entries ?: emptyList() }?.reversed(),
             response?.data?.repeatingManga?.lists?.flatMap { it.entries ?: emptyList() }?.reversed()
+        )
+        if (toShow.getOrNull(HomeLayoutDefaults.PLANNED_ANIME) == true) processMedia(
+            "AnimePlanned",
+            response?.data?.plannedAnimeList?.lists?.flatMap { it.entries ?: emptyList() }?.reversed(),
+            null
         )
         if (toShow.getOrNull(HomeLayoutDefaults.PLANNED_MANGA) == true) processMedia(
             "MangaPlanned",

@@ -159,6 +159,7 @@ class Query {
             @SerialName("repeatingAnime") val repeatingAnime: ani.dantotsu.connections.anilist.api.MediaListCollection?,
             @SerialName("favoriteAnime") val favoriteAnime: ani.dantotsu.connections.anilist.api.User?,
             @SerialName("plannedAnime") val plannedAnime: ani.dantotsu.connections.anilist.api.MediaListCollection?,
+            @SerialName("plannedAnimeList") val plannedAnimeList: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
             @SerialName("currentManga") val currentManga: ani.dantotsu.connections.anilist.api.MediaListCollection?,
             @SerialName("repeatingManga") val repeatingManga: ani.dantotsu.connections.anilist.api.MediaListCollection?,
             @SerialName("favoriteManga") val favoriteManga: ani.dantotsu.connections.anilist.api.User?,
