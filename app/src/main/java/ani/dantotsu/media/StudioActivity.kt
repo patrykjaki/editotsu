@@ -5,7 +5,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -42,7 +41,6 @@ class StudioActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         initActivity(this)
-        this.window.statusBarColor = ContextCompat.getColor(this, R.color.nav_bg)
 
         val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
@@ -66,10 +64,7 @@ class StudioActivity : AppCompatActivity() {
                 studioId
             )
             withContext(Dispatchers.Main) {
-                binding.studioFavIcon.setColorFilter(
-                    if (isFav) ContextCompat.getColor(this@StudioActivity, R.color.yt_red)
-                    else ContextCompat.getColor(this@StudioActivity, R.color.bg_opp)
-                )
+                showFav(isFav)
             }
         }
         binding.studioFav.setOnClickListener {
@@ -82,10 +77,7 @@ class StudioActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     if (success) {
                         isFav = !isFav
-                        binding.studioFavIcon.setColorFilter(
-                            if (isFav) ContextCompat.getColor(this@StudioActivity, R.color.yt_red)
-                            else ContextCompat.getColor(this@StudioActivity, R.color.bg_opp)
-                        )
+                        showFav(isFav)
                         ani.dantotsu.snackString(if (isFav) "Added to favorites" else "Removed from favorites")
                     }
                 }
@@ -154,5 +146,14 @@ class StudioActivity : AppCompatActivity() {
             binding.studioProgressBar.isGone = loaded
         }
         super.onResume()
+    }
+
+    // filled heart = favourite, like the character page; state by shape, not colour
+    private fun showFav(fav: Boolean) {
+        binding.studioFav.setIconResource(
+            if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
+        )
+        binding.studioFav.contentDescription =
+            getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
     }
 }

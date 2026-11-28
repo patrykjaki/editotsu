@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.FileUrl
@@ -74,6 +75,10 @@ class ImageViewDialog : BottomSheetDialogFragment() {
         }
 
         binding.bottomImageTitle.text = title
+        // the image gets at most about half the screen, so save/share/reload stay visible
+        binding.bottomImageArea.updateLayoutParams {
+            height = (resources.displayMetrics.heightPixels * 0.55f).toInt()
+        }
         binding.bottomImageReload.setOnLongClickListener {
             openLinkInBrowser(image.url)
             if (image2 != null) openLinkInBrowser(image2.url)

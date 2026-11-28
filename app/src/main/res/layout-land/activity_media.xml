@@ -123,12 +123,12 @@
                             android:padding="8dp"
                             android:singleLine="true"
                             android:text="@string/add_list"
-                            android:textAllCaps="true"
-                            android:textColor="?attr/colorSecondary"
+                            android:textAllCaps="false"
+                            android:textColor="?attr/colorPrimary"
                             android:textSize="14sp"
-                            android:textStyle="bold"
                             app:cornerRadius="16dp"
-                            app:strokeColor="@color/bg_opp"
+                            app:strokeColor="?attr/colorPrimary"
+                            app:strokeWidth="1.5dp"
                             tools:ignore="SmallSp,TextContrastCheck" />
 
                     </LinearLayout>

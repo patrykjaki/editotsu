@@ -6,19 +6,22 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <androidx.cardview.widget.CardView
+    <View
         android:layout_width="32dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="14dp"
-        app:cardBackgroundColor="?attr/colorPrimary"
-        app:cardCornerRadius="2dp"
-        app:cardElevation="0dp" />
+        android:background="@drawable/shape_choice_handle"
+        android:importantForAccessibility="no" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="8dp"
         tools:ignore="UseCompoundDrawables">
 
         <TextView
@@ -26,30 +29,37 @@
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_weight="1"
-            android:fontFamily="@font/poppins"
+            android:accessibilityHeading="true"
+            android:fontFamily="@font/poppins_bold"
             android:gravity="center_vertical"
             android:text="@string/replies"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
-            android:textStyle="bold" />
+            tools:ignore="UnusedAttribute" />
 
         <ImageView
             android:id="@+id/subscribeButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/subscriptions"
-            android:padding="6dp"
+            android:padding="12dp"
             android:src="@drawable/ic_round_notifications_active_24"
-            app:tint="?attr/colorOnBackground" />
+            android:tooltipText="@string/subscriptions"
+            app:tint="?attr/colorOnSurfaceVariant"
+            tools:ignore="UnusedAttribute" />
 
         <ImageView
             android:id="@+id/replyButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/reply"
-            android:padding="6dp"
+            android:padding="12dp"
             android:src="@drawable/ic_add"
-            app:tint="?attr/colorPrimary" />
+            android:tooltipText="@string/reply"
+            app:tint="?attr/colorPrimary"
+            tools:ignore="UnusedAttribute" />
     </LinearLayout>
 
     <!-- which of a franchise's orders is shown; only when there is more than one. Same chip as the calendar filter -->
@@ -58,7 +68,7 @@
         style="@style/Widget.Editotsu.Chip.Dropdown"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
+        android:layout_marginStart="20dp"
         android:visibility="gone" />
 
     <ani.dantotsu.others.SkeletonView

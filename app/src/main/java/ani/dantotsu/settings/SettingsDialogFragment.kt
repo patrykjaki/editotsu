@@ -29,6 +29,7 @@ import ani.dantotsu.profile.ProfileActivity
 import ani.dantotsu.profile.activity.FeedActivity
 import ani.dantotsu.profile.notification.NotificationActivity
 import ani.dantotsu.setSafeOnClickListener
+import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.startMainActivity
@@ -57,6 +58,16 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // two grouped cards instead of divider lines (owner + neon 2026-11-28)
+        listOf(binding.settingsIncognito, binding.settingsRescueMode, binding.settingsDownloads).let { rows ->
+            rows.forEachIndexed { i, row -> SettingsCards.apply(row, i == 0, i == rows.lastIndex, topMarginDp = 4) }
+        }
+        listOf(
+            binding.settingsActivity, binding.settingsExtensionSettings, binding.settingsThemes,
+            binding.settingsDownloadQueue, binding.settingsSettings,
+        ).let { rows ->
+            rows.forEachIndexed { i, row -> SettingsCards.applyToButton(row, i == 0, i == rows.lastIndex, topMarginDp = 12) }
+        }
         val isRescueModeEarly: Boolean = PrefManager.getVal(PrefName.RescueMode)
         val notificationIcon = if (!isRescueModeEarly && Anilist.unreadNotificationCount > 0) {
             R.drawable.ic_round_notifications_active_24
@@ -67,8 +78,9 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         if (isRescueModeEarly) binding.settingsNotification.visibility = View.GONE
 
         if (Anilist.token != null) {
-            binding.settingsLogin.setText(R.string.logout)
-            binding.settingsLogin.setOnClickListener {
+            binding.settingsLogin.visibility = View.GONE
+            binding.settingsLogout.visibility = View.VISIBLE
+            binding.settingsLogout.setOnClickListener {
                 requireContext().customAlertDialog().apply {
                     setTitle(R.string.logout)
                     setMessage(R.string.logout_confirm)

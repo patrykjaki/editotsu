@@ -82,6 +82,21 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
+            <!-- logout as an icon, same as the Settings accounts row; "Login" stays a text link when signed out -->
+            <ImageButton
+                android:id="@+id/settingsLogout"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/logout"
+                android:src="@drawable/ic_round_logout_24"
+                android:tooltipText="@string/logout"
+                android:visibility="gone"
+                app:tint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute"
+                tools:visibility="visible" />
+
             <FrameLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
@@ -124,14 +139,7 @@
             </FrameLayout>
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="4dp"
-            android:background="?attr/colorOutlineVariant" />
-
-        <!-- Quick mode switches -->
+        <!-- Quick mode switches: one card; shortcuts below: a second card (SettingsCards, same as the Settings screen) -->
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/settingsIncognito"
             android:layout_width="match_parent"
@@ -188,13 +196,6 @@
             app:drawableTint="?attr/colorPrimary"
             app:showText="false"
             app:thumbTint="@color/button_switch_track" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginVertical="4dp"
-            android:background="?attr/colorOutlineVariant" />
 
         <!-- Destination shortcuts -->
         <com.google.android.material.button.MaterialButton

@@ -4,6 +4,7 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.ViewGroup
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -25,21 +26,32 @@ internal object SettingsCards {
 
     /** Card background and ripple for one row at its place in the section; [fillColor] replaces the card fill (selected option). */
     fun apply(view: View, first: Boolean, last: Boolean, topMarginDp: Int = 0, fillColor: Int? = null) {
-        val d = view.resources.displayMetrics.density
-        val big = OUTER_DP * d
-        val small = INNER_DP * d
-        val shape = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(if (first) big else small)
-            .setTopRightCornerSize(if (first) big else small)
-            .setBottomLeftCornerSize(if (last) big else small)
-            .setBottomRightCornerSize(if (last) big else small)
-            .build()
+        val shape = shape(view, first, last)
         val color = fillColor ?: fill(view)
         val content = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(color)) }
         val mask = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(0xFFFFFFFF.toInt())) }
         val ripple = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlHighlight)
         view.background = RippleDrawable(ColorStateList.valueOf(ripple), content, mask)
         margins(view, top = if (first) topMarginDp else GAP_DP)
+    }
+
+    /** A MaterialButton row (the avatar sheet's shortcuts): same card shape, fill and margins via the button's own shape and tint. */
+    fun applyToButton(button: MaterialButton, first: Boolean, last: Boolean, topMarginDp: Int = 0) {
+        button.shapeAppearanceModel = shape(button, first, last)
+        button.backgroundTintList = ColorStateList.valueOf(fill(button))
+        margins(button, top = if (first) topMarginDp else GAP_DP)
+    }
+
+    private fun shape(view: View, first: Boolean, last: Boolean): ShapeAppearanceModel {
+        val d = view.resources.displayMetrics.density
+        val big = OUTER_DP * d
+        val small = INNER_DP * d
+        return ShapeAppearanceModel.builder()
+            .setTopLeftCornerSize(if (first) big else small)
+            .setTopRightCornerSize(if (first) big else small)
+            .setBottomLeftCornerSize(if (last) big else small)
+            .setBottomRightCornerSize(if (last) big else small)
+            .build()
     }
 
     /** Custom rows that are already a card (storage) get the same fill and side margins. */
