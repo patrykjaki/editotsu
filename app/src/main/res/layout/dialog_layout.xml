@@ -275,7 +275,7 @@
                     android:layout_height="wrap_content"
                     android:alpha="0.58"
                     android:fontFamily="@font/poppins_bold"
-                    android:text="Metadata Source" />
+                    android:text="Metadata source" />
 
                 <TextView
                     android:id="@+id/metadataApiText"

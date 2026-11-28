@@ -79,7 +79,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Font Size" />
+                android:text="Font size" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="wrap_content"
@@ -305,7 +305,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Line Height" />
+                android:text="Line height" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="wrap_content"
@@ -374,7 +374,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Side Margin" />
+                android:text="Side margin" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="wrap_content"
@@ -442,7 +442,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Maximum Inline Size" />
+                android:text="Maximum inline size" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="wrap_content"
@@ -519,7 +519,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Maximum Block Size" />
+                android:text="Maximum block size" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="wrap_content"
@@ -631,7 +631,7 @@
             android:elegantTextHeight="true"
             android:fontFamily="@font/poppins_bold"
             android:minHeight="64dp"
-            android:text="Bold Text"
+            android:text="Bold text"
             android:textAlignment="viewStart"
             android:textColor="?attr/colorOnBackground"
             app:cornerRadius="0dp"
