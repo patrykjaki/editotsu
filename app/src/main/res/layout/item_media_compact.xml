@@ -91,7 +91,7 @@
                 tools:text="9"
                 tools:visibility="visible" />
 
-            <!-- One-tap play on Home Continue Watching anime cards: 40dp visual circle in a 48dp touch target -->
+            <!-- One-tap play on Home Continue Watching anime cards: M3 extra-small icon button, 32dp circle, 20dp icon, 48dp touch target -->
             <FrameLayout
                 android:id="@+id/itemCompactPlayContainer"
                 android:layout_width="48dp"
@@ -106,15 +106,15 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/one_tap_play"
-                    android:insetLeft="4dp"
-                    android:insetTop="4dp"
-                    android:insetRight="4dp"
-                    android:insetBottom="4dp"
-                    android:padding="8dp"
+                    android:insetLeft="8dp"
+                    android:insetTop="8dp"
+                    android:insetRight="8dp"
+                    android:insetBottom="8dp"
+                    android:padding="14dp"
                     app:icon="@drawable/ic_round_play_arrow_24"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:iconSize="24dp" />
+                    app:iconSize="20dp" />
 
                 <com.google.android.material.progressindicator.CircularProgressIndicator
                     android:id="@+id/itemCompactPlayProgress"
@@ -129,7 +129,7 @@
                     android:visibility="gone"
                     app:indicatorColor="?attr/colorOnPrimary"
                     app:indicatorInset="0dp"
-                    app:indicatorSize="18dp"
+                    app:indicatorSize="16dp"
                     app:trackColor="@android:color/transparent"
                     app:trackCornerRadius="2dp"
                     app:trackThickness="2.5dp" />
