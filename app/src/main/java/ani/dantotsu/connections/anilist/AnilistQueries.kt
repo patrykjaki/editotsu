@@ -820,8 +820,26 @@ class AnilistQueries {
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.BANNERS)
     }
 
-    private fun continueMediaQuery(type: String, status: String): String {
-        return """ MediaListCollection(userId: ${Anilist.userid}, type: $type, status: $status , sort: UPDATED_TIME ) { lists { entries { progress private score(format:POINT_100) status updatedAt media { id idMal type isAdult status chapters episodes nextAiringEpisode {episode timeUntilAiring} meanScore isFavourite format bannerImage coverImage{large} title { english romaji userPreferred } } } } } """
+    private fun continueMediaQuery(type: String, status: String): String =
+        mediaListQuery(type, "status: $status")
+
+    /**
+     * Watching and rewatching in one aliased query: AniList counts every alias against
+     * the rate limit, so the continue rows cost one each instead of two.
+     */
+    private fun continueOrRepeatingQuery(type: String): String =
+        mediaListQuery(type, "status_in: [CURRENT, REPEATING]")
+
+    /** One status out of a merged list query, in the order the separate query gave. */
+    private fun ani.dantotsu.connections.anilist.api.MediaListCollection?.entriesWithStatus(
+        status: MediaListStatus,
+    ): List<MediaList>? = this?.lists
+        ?.flatMap { it.entries ?: emptyList() }
+        ?.filter { it.status == status }
+        ?.reversed()
+
+    private fun mediaListQuery(type: String, statusFilter: String): String {
+        return """ MediaListCollection(userId: ${Anilist.userid}, type: $type, $statusFilter , sort: UPDATED_TIME ) { lists { entries { progress private score(format:POINT_100) status updatedAt media { id idMal type isAdult status chapters episodes nextAiringEpisode {episode timeUntilAiring} meanScore isFavourite format bannerImage coverImage{large} title { english romaji userPreferred } } } } } """
     }
 
     suspend fun initHomePage(): Map<String, ArrayList<Media>> {
@@ -837,8 +855,7 @@ class AnilistQueries {
 
         val queries = mutableListOf<String>()
         if (toShow.getOrNull(HomeLayoutDefaults.CONTINUE_WATCHING) == true) {
-            queries.add("""currentAnime: ${continueMediaQuery("ANIME", "CURRENT")}""")
-            queries.add("""repeatingAnime: ${continueMediaQuery("ANIME", "REPEATING")}""")
+            queries.add("""currentAnime: ${continueOrRepeatingQuery("ANIME")}""")
         }
         if (toShow.getOrNull(HomeLayoutDefaults.FAV_ANIME) == true) {
             queries.add("""favoriteAnime: ${favMediaQuery(true, 1)}""")
@@ -852,8 +869,7 @@ class AnilistQueries {
             queries.add("""plannedAnimeList: ${continueMediaQuery("ANIME", "PLANNING")}""")
         }
         if (toShow.getOrNull(HomeLayoutDefaults.CONTINUE_READING) == true) {
-            queries.add("""currentManga: ${continueMediaQuery("MANGA", "CURRENT")}""")
-            queries.add("""repeatingManga: ${continueMediaQuery("MANGA", "REPEATING")}""")
+            queries.add("""currentManga: ${continueOrRepeatingQuery("MANGA")}""")
         }
         if (toShow.getOrNull(HomeLayoutDefaults.FAV_MANGA) == true) {
             queries.add(
@@ -948,13 +964,13 @@ class AnilistQueries {
 
         if (toShow.getOrNull(HomeLayoutDefaults.CONTINUE_WATCHING) == true) processMedia(
             "Anime",
-            response?.data?.currentAnime?.lists?.flatMap { it.entries ?: emptyList() }?.reversed(),
-            response?.data?.repeatingAnime?.lists?.flatMap { it.entries ?: emptyList() }?.reversed()
+            response?.data?.currentAnime.entriesWithStatus(MediaListStatus.CURRENT),
+            response?.data?.currentAnime.entriesWithStatus(MediaListStatus.REPEATING)
         )
         if (toShow.getOrNull(HomeLayoutDefaults.CONTINUE_READING) == true) processMedia(
             "Manga",
-            response?.data?.currentManga?.lists?.flatMap { it.entries ?: emptyList() }?.reversed(),
-            response?.data?.repeatingManga?.lists?.flatMap { it.entries ?: emptyList() }?.reversed()
+            response?.data?.currentManga.entriesWithStatus(MediaListStatus.CURRENT),
+            response?.data?.currentManga.entriesWithStatus(MediaListStatus.REPEATING)
         )
         if (toShow.getOrNull(HomeLayoutDefaults.PLANNED_ANIME) == true) processMedia(
             "AnimePlanned",
