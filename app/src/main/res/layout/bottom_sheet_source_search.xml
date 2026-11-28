@@ -4,15 +4,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mediaListContainer"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bottom_sheet_background">
+    android:layout_height="wrap_content">
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/mediaListProgressBar"
-        android:tag="rows"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
+        android:tag="rows"
         tools:visibility="invisible" />
 
     <LinearLayout
@@ -20,48 +19,65 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:paddingTop="14dp"
         android:visibility="invisible"
         tools:visibility="visible">
+
+        <View
+            android:layout_width="32dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/shape_choice_handle"
+            android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/searchSourceTitle"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:fontFamily="@font/poppins"
-            android:gravity="bottom|center_horizontal"
+            android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
+            android:fontFamily="@font/poppins_bold"
+            android:paddingHorizontal="20dp"
             android:text="@string/source"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
-            android:textStyle="bold" />
+            tools:ignore="UnusedAttribute" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/searchBar"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_margin="16dp"
-            android:hint="@string/search"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="8dp"
             android:transitionName="@string/search"
-            app:boxBackgroundColor="?android:colorBackground"
-            app:boxBackgroundMode="outline"
+            app:hintEnabled="false"
+            app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
             app:boxCornerRadiusBottomEnd="28dp"
             app:boxCornerRadiusBottomStart="28dp"
             app:boxCornerRadiusTopEnd="28dp"
             app:boxCornerRadiusTopStart="28dp"
-            app:boxStrokeColor="@color/text_input_layout_stroke_color"
+            app:boxStrokeWidth="0dp"
             app:endIconDrawable="@drawable/ic_round_search_24"
+            app:endIconMode="custom"
+            app:endIconTint="?attr/colorOnSurfaceVariant"
             app:hintAnimationEnabled="true">
 
             <AutoCompleteTextView
                 android:id="@+id/searchBarText"
+                android:hint="@string/search"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:fontFamily="@font/poppins_bold"
+                android:fontFamily="@font/poppins"
                 android:imeOptions="actionSearch"
-                android:inputType="textPersonName"
-                android:padding="8dp"
+                android:inputType="text"
+                android:minHeight="56dp"
+                android:paddingHorizontal="16dp"
                 android:selectAllOnFocus="true"
-                android:textSize="14sp"
+                android:singleLine="true"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="16sp"
                 tools:ignore="LabelFor,TextContrastCheck" />
         </com.google.android.material.textfield.TextInputLayout>
 

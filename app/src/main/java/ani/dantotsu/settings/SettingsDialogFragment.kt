@@ -1,7 +1,6 @@
 package ani.dantotsu.settings
 
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,7 +16,6 @@ import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.BottomSheetSettingsBinding
 import ani.dantotsu.download.anime.OfflineAnimeFragment
 import ani.dantotsu.download.manga.OfflineMangaFragment
-import ani.dantotsu.getThemeColor
 import ani.dantotsu.home.AnimeFragment
 import ani.dantotsu.home.HomeFragment
 import ani.dantotsu.home.LoginFragment
@@ -59,10 +57,6 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val window = dialog?.window
-        window?.statusBarColor = Color.CYAN
-        window?.navigationBarColor =
-            requireContext().getThemeColor(com.google.android.material.R.attr.colorSurface)
         val isRescueModeEarly: Boolean = PrefManager.getVal(PrefName.RescueMode)
         val notificationIcon = if (!isRescueModeEarly && Anilist.unreadNotificationCount > 0) {
             R.drawable.ic_round_notifications_active_24

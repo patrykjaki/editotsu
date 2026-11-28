@@ -77,15 +77,17 @@
                             tools:hint="Search downloaded anime"
                             tools:ignore="LabelFor" />
 
-                        <ImageButton
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/offlineSearchClear"
+                            style="@style/Widget.Material3.Button.IconButton"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@string/clear"
-                            android:src="@drawable/ic_round_close_24"
+                            android:tooltipText="@string/clear"
                             android:visibility="gone"
-                            app:tint="?attr/colorOnSurfaceVariant" />
+                            app:icon="@drawable/ic_round_close_24"
+                            app:iconTint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="UnusedAttribute" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 

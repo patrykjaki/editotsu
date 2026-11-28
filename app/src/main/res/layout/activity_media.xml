@@ -108,26 +108,23 @@
 
                 <Button
                     android:id="@+id/mediaAddToList"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_gravity="bottom"
-                    android:layout_marginStart="32dp"
-                    android:layout_marginEnd="32dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
                     android:ellipsize="marquee"
-                    android:fontFamily="@font/poppins_bold"
+                    android:fontFamily="@font/poppins_semi_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:marqueeRepeatLimit="marquee_forever"
                     android:padding="8dp"
                     android:singleLine="true"
                     android:text="@string/add_list"
-                    android:textAllCaps="true"
-                    android:textColor="?attr/colorSecondary"
+                    android:textAllCaps="false"
                     android:textSize="14sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="16dp"
-                    app:strokeColor="@color/bg_opp"
+                    app:cornerRadius="24dp"
                     tools:ignore="SmallSp,TextContrastCheck" />
 
             </LinearLayout>
@@ -179,8 +176,8 @@
                     android:layout_height="60dp"
                     android:layout_gravity="end"
                     android:gravity="center_horizontal|center_vertical"
-                    android:paddingStart="32dp"
-                    android:paddingEnd="32dp">
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp">
 
                     <TextView
                         android:id="@+id/mediaTotal"
@@ -192,43 +189,49 @@
                         android:lineSpacingExtra="-8sp"
                         android:marqueeRepeatLimit="marquee_forever"
                         android:maxLines="2"
-                        android:textColor="?attr/colorOnBackground"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="16sp"
                         tools:text="Watched 10 out of 10" />
 
                     <ImageView
                         android:id="@+id/mediaMapping"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:layout_margin="6dp"
-                        android:padding="4dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/source"
+                        android:padding="12dp"
+                        android:tooltipText="@string/source"
                         android:visibility="gone"
                         app:srcCompat="@drawable/ic_round_search_sources_24"
-                        app:tint="@color/bg_opp"
+                        app:tint="?attr/colorOnSurfaceVariant"
                         app:tintMode="src_atop"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
+                        tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
                     <ImageView
                         android:id="@+id/mediaFav"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:layout_margin="8dp"
-                        android:padding="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/add_fav"
+                        android:padding="12dp"
                         android:tintMode="src_atop"
+                        android:tooltipText="@string/add_fav"
                         app:srcCompat="@drawable/ic_round_favorite_border_24"
-                        app:tint="@color/bg_opp"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
+                        app:tint="?attr/colorOnSurfaceVariant"
+                        tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
                     <ImageView
                         android:id="@+id/mediaNotify"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:layout_marginStart="-8dp"
-                        android:padding="8dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/share"
+                        android:padding="12dp"
+                        android:tooltipText="@string/share"
                         app:srcCompat="@drawable/ic_round_share_24"
-                        app:tint="@color/bg_opp"
+                        app:tint="?attr/colorOnSurfaceVariant"
                         app:tintMode="src_atop"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
+                        tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
                 </LinearLayout>
             </FrameLayout>

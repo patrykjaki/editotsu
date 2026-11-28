@@ -75,9 +75,9 @@
     <string name="empty">All caught up, when New?</string>
     <string name="action_settings">Settings</string>
 
-    <string name="add_list">Add to List</string>
-    <string name="list_editor">List Editor</string>
-    <string name="add_fav">Add to Favourites</string>
+    <string name="add_list">Add to list</string>
+    <string name="list_editor">List editor</string>
+    <string name="add_fav">Add to favourites</string>
     <string name="notifications">Notifications</string>
     <string-array name="keys">
         <item>Reading</item>
@@ -95,7 +95,7 @@
     <string name="nothing_here">Nothing here</string>
     <string name="followers">Followers</string>
     <string name="write_a_message">Write a Message</string>
-    <string name="status">STATUS</string>
+    <string name="status">Status</string>
     <string-array name="status" translatable="false">
         <item>PLANNING</item>
         <item>CURRENT</item>
@@ -105,27 +105,27 @@
         <item>DROPPED</item>
     </string-array>
     <string-array name="status_anime">
-        <item>PLANNING</item>
-        <item>WATCHING</item>
-        <item>COMPLETED</item>
-        <item>RE-WATCHING</item>
-        <item>PAUSED</item>
-        <item>DROPPED</item>
+        <item>Planning</item>
+        <item>Watching</item>
+        <item>Completed</item>
+        <item>Rewatching</item>
+        <item>Paused</item>
+        <item>Dropped</item>
     </string-array>
     <string-array name="status_manga">
-        <item>PLANNING</item>
-        <item>READING</item>
-        <item>COMPLETED</item>
-        <item>RE-READING</item>
-        <item>PAUSED</item>
-        <item>DROPPED</item>
+        <item>Planning</item>
+        <item>Reading</item>
+        <item>Completed</item>
+        <item>Rereading</item>
+        <item>Paused</item>
+        <item>Dropped</item>
     </string-array>
-    <string name="progress">PROGRESS</string>
-    <string name="volume_progress">VOLUME PROGRESS</string>
-    <string name="score">SCORE</string>
+    <string name="progress">Progress</string>
+    <string name="volume_progress">Volume progress</string>
+    <string name="score">Score</string>
     <string name="score_suffix">" / 10"</string>
-    <string name="started_at">STARTED AT</string>
-    <string name="completed_at">COMPLETED AT</string>
+    <string name="started_at">Started at</string>
+    <string name="completed_at">Completed at</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="remove">Remove</string>
@@ -349,7 +349,7 @@
     <string name="anilist_settings">AniList Settings</string>
     <string name="extension_settings">Extensions</string>
     <string name="downloads">Downloads</string>
-    <string name="offline_mode">Offline Mode</string>
+    <string name="offline_mode">Offline mode</string>
     <string name="go_online">Go online</string>
     <string name="settings">Settings</string>
     <string name="extensions">Extensions</string>
@@ -619,8 +619,8 @@
     <string name="share">Share</string>
     <string name="skip">Skip</string>
     <string name="other">Other</string>
-    <string name="total_repeats">TOTAL REPEATS</string>
-    <string name="custom_lists">Custom Lists</string>
+    <string name="total_repeats">Total repeats</string>
+    <string name="custom_lists">Custom lists</string>
     <string name="donate_desc">Editotsu is built on Dantotsu.\nWant to support its original author, rebelonion?</string>
     <string name="donate_goal">No donation goal atm</string>
     <string name="sponsor_dantotsu_author">Sponsor Dantotsu\'s author on GitHub</string>
@@ -781,7 +781,7 @@
     <string name="loading_image_failed">Loading Image Failed</string>
     <string name="copied_device_info">Copied device info</string>
     <string name="anilist_down">Seems like Anilist is down, maybe try using a VPN or you can wait for it to come back.</string>
-    <string name="rescue_mode">Rescue Mode (MAL)</string>
+    <string name="rescue_mode">Rescue mode (MAL)</string>
     <string name="rescue_mode_prompt_title">AniList Unavailable</string>
     <string name="rescue_mode_prompt_message">AniList seems to be disabled or unavailable. Would you like to enable Rescue Mode and use MAL/Jikan as a fallback? Your progress will be cached and synced back to AniList when it comes back online.</string>
     <string name="rescue_mode_enable">Enable Rescue Mode</string>
@@ -1053,7 +1053,7 @@
     <string name="color_picker">Color Picker</string>
     <string name="random_selection">Random Selection</string>
     <string name="listed_in_library">Listed in Library</string>
-    <string name="incognito_mode">Incognito Mode</string>
+    <string name="incognito_mode">Incognito mode</string>
     <string name="appwidget_text">EXAMPLE</string>
     <string name="configure">Configure</string>
     <string name="add_widget">Add widget</string>
@@ -1379,7 +1379,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="an_unexpected_error_occurred">An unexpected error occurred.\nPlease send a crash report to the developer :)</string>
     <string name="copy_report">Copy Report</string>
     <string name="share_as_file">Share as file</string>
-    <string name="hide_in_home_screen">Hide in Home Screen</string>
+    <string name="hide_in_home_screen">Hide in home screen</string>
     <string name="hidden">Hidden</string>
     <string name="no_hidden_items">No Hidden Items</string>
     <string name="download_addon_not_installed">Download Add-on not installed</string>

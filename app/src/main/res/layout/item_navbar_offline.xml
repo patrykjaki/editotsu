@@ -10,7 +10,6 @@
     <nl.joery.animatedbottombar.AnimatedBottomBar
         android:id="@+id/navbar"
         style="@style/Widget.Editotsu.FloatingNavPill"
-        android:layout_width="300dp"
         android:visibility="gone"
         app:abb_badgeBackgroundColor="#F44336"
         app:abb_tabs="@menu/bottom_navbar_offline_menu"

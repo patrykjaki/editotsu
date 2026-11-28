@@ -18,7 +18,6 @@ import android.view.animation.AlphaAnimation
 import android.view.animation.LayoutAnimationController
 import android.widget.AbsListView
 import android.widget.GridView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -50,7 +49,6 @@ import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
-import ani.dantotsu.statusBarHeight
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import com.anggrayudi.storage.file.openInputStream
@@ -104,12 +102,10 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
         _binding = FragmentOfflinePageBinding.inflate(inflater, container, false)
 
         val baseGridBottom = binding.gridView.paddingBottom
-        binding.offlineRoot.updatePadding(top = statusBarHeight)
         binding.gridView.updatePadding(bottom = baseGridBottom + navBarHeight)
         binding.gridView1.updatePadding(bottom = baseGridBottom + navBarHeight)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            if (v.paddingTop < bars.top) v.updatePadding(top = bars.top)
             val bottomPad = baseGridBottom + bars.bottom
             if (binding.gridView.paddingBottom < bottomPad) {
                 binding.gridView.updatePadding(bottom = bottomPad)
@@ -139,7 +135,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
         binding.offlineActionButton.setSafeOnClickListener {
             val dialogFragment =
                 SettingsDialogFragment.newInstance(SettingsDialogFragment.Companion.PageType.OfflineMANGA)
-            dialogFragment.show((it.context as AppCompatActivity).supportFragmentManager, "dialog")
+            dialogFragment.show(parentFragmentManager, "dialog")
         }
 
         var style: Int = PrefManager.getVal(PrefName.OfflineView)

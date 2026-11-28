@@ -1,12 +1,10 @@
 package ani.dantotsu.home
 
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -14,9 +12,12 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
@@ -35,15 +36,14 @@ import ani.dantotsu.selectedOption
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import com.google.android.material.snackbar.Snackbar
 import nl.joery.animatedbottombar.AnimatedBottomBar
 import ani.dantotsu.themes.followThemeStatusBarIcons
 
 class NoInternet : AppCompatActivity() {
     private lateinit var binding: ActivityNoInternetBinding
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var goOnlineSnack: Snackbar? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -53,16 +53,17 @@ class NoInternet : AppCompatActivity() {
         setContentView(binding.root)
         followThemeStatusBarIcons()
 
-        val bottomBar = findViewById<AnimatedBottomBar>(R.id.navbar)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-
-            val backgroundDrawable = bottomBar.background as GradientDrawable
-            val currentColor = backgroundDrawable.color?.defaultColor ?: 0
-            val semiTransparentColor = (currentColor and 0x00FFFFFF) or 0xE8000000.toInt()
-            backgroundDrawable.setColor(semiTransparentColor)
-            bottomBar.background = backgroundDrawable
+        binding.offlineGoOnline.setOnClickListener {
+            PrefManager.setVal(PrefName.OfflineMode, false)
+            goOnline()
         }
-        bottomBar.background = ContextCompat.getDrawable(this, R.drawable.bottom_nav_gray)
+
+        binding.offlineContent.updatePadding(top = statusBarHeight)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineContent) { v, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
+            if (v.paddingTop < topInset) v.updatePadding(top = topInset)
+            insets
+        }
 
 
         // First back shows "back again to exit" and turns this off for 2 s; the second
@@ -76,7 +77,9 @@ class NoInternet : AppCompatActivity() {
 
         binding.root.doOnAttach {
             initActivity(this)
-
+            if (binding.offlineContent.paddingTop < statusBarHeight) {
+                binding.offlineContent.updatePadding(top = statusBarHeight)
+            }
             binding.includedNavbar.navbarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = navBarHeight
             }
@@ -112,6 +115,7 @@ class NoInternet : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         watchNetwork()
+        updateOfflineBanner()
     }
 
     override fun onStop() {
@@ -120,23 +124,26 @@ class NoInternet : AppCompatActivity() {
             runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         }
         networkCallback = null
-        goOnlineSnack?.dismiss()
-        goOnlineSnack = null
+        binding.offlineBanner.isVisible = false
     }
 
     /**
      * When a network with internet is up: without offline mode chosen, go straight back
-     * to the online app; with it chosen, offer "Go online".
+     * to the online app; with it chosen, show the slim "Go online" banner.
      */
     private fun watchNetwork() {
         val cm = getSystemService(ConnectivityManager::class.java) ?: return
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
-                runOnUiThread { onNetworkBack() }
+                runOnUiThread { updateOfflineBanner() }
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                runOnUiThread { onNetworkBack() }
+                runOnUiThread { updateOfflineBanner() }
+            }
+
+            override fun onLost(network: Network) {
+                runOnUiThread { updateOfflineBanner() }
             }
         }
         val request = NetworkRequest.Builder()
@@ -146,21 +153,19 @@ class NoInternet : AppCompatActivity() {
             .onSuccess { networkCallback = callback }
     }
 
-    private fun onNetworkBack() {
+    private fun updateOfflineBanner() {
         // Same test MainActivity uses, so going back can't bounce straight here again.
-        if (isFinishing || isDestroyed || networkCallback == null || !isOnline(this)) return
+        if (isFinishing || isDestroyed) return
+        val online = isOnline(this)
+        if (!online) {
+            binding.offlineBanner.isVisible = false
+            return
+        }
         if (!PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
             goOnline()
             return
         }
-        if (goOnlineSnack?.isShown == true) return
-        goOnlineSnack = Snackbar.make(binding.root, R.string.offline_mode, Snackbar.LENGTH_INDEFINITE)
-            .setAction(R.string.go_online) {
-                PrefManager.setVal(PrefName.OfflineMode, false)
-                goOnline()
-            }
-            .setAnchorView(binding.includedNavbar.navbarContainer)
-            .also { it.show() }
+        binding.offlineBanner.isVisible = true
     }
 
     private fun goOnline() {
