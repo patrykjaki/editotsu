@@ -365,7 +365,7 @@ class ManualTorrentEntryTest {
         val consumed = attachManualVideo(ep, "Manual torrent", "magnet:?xt=urn:btih:x", "http://127.0.0.1:8090/stream?hash=H&index=2")
         assertEquals("Manual torrent", ep.selectedExtractor)
         assertEquals(0, ep.selectedVideo)
-        // Exactly what ExoplayerView reads:
+        // Exactly what PlayerActivity reads:
         val ext = ep.extractors!!.find { it.server.name == ep.selectedExtractor }!!
         val video = ext.videos.getOrNull(ep.selectedVideo)!!
         assertTrue(video === consumed)

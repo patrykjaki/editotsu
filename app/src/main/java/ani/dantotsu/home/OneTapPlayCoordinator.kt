@@ -12,7 +12,7 @@ import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.Selected
 import ani.dantotsu.media.SelectedSource
 import ani.dantotsu.media.anime.Episode
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.media.anime.player.EpisodeResumeKeys
 import ani.dantotsu.media.anime.resumePositionKey
 import ani.dantotsu.media.anime.selector.FamilyPayload
@@ -53,7 +53,7 @@ import java.util.Collections
  * Resolves a one-tap play request from a Continue Watching card on Home.
  *
  * Uses only the show's existing persisted source/release memory. On success it starts
- * [ExoplayerView] directly; on any missing memory, offline state, timeout, or resolution
+ * [PlayerActivity] directly; on any missing memory, offline state, timeout, or resolution
  * failure it falls back to opening the Watch tab / source picker for that episode.
  * Never writes to the user's AniList / MAL list.
  */
@@ -100,9 +100,9 @@ class OneTapPlayCoordinator(
                 if (!isHostActive() || activity.isFinishing || activity.isDestroyed) return@launch
                 when (outcome) {
                     is ResolveOutcome.Ready -> {
-                        ExoplayerView.media = outcome.media
-                        ExoplayerView.initialized = true
-                        activity.startActivity(Intent(activity, ExoplayerView::class.java))
+                        PlayerActivity.media = outcome.media
+                        PlayerActivity.initialized = true
+                        activity.startActivity(Intent(activity, PlayerActivity::class.java))
                     }
                     is ResolveOutcome.Fallback -> {
                         outcome.message?.let { snackString(it) }

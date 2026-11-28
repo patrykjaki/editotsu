@@ -14,8 +14,8 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
 /**
- * The player controller (exo_player_control_view.xml) over a black frame, landscape.
- * Episode and theme mode set the same views ExoplayerView sets (setupThemeMode and the
+ * The player controller (player_controls.xml) over a black frame, landscape.
+ * Episode and theme mode set the same views PlayerActivity sets (setupThemeMode and the
  * episode setup); if those change, change [themeMode] here too.
  */
 @Config(qualifiers = PlayerControlsScreenshotTest.LANDSCAPE)
@@ -29,7 +29,7 @@ class PlayerControlsScreenshotTest : ScreenshotTest() {
         val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
         val frame = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
         activity.setContentView(frame)
-        val view = LayoutInflater.from(activity).inflate(R.layout.exo_player_control_view, frame, false)
+        val view = LayoutInflater.from(activity).inflate(R.layout.player_controls, frame, false)
         frame.addView(view)
         build(view)
         return frame

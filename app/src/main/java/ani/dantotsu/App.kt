@@ -21,7 +21,7 @@ import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.MangaSources
 import ani.dantotsu.parsers.NovelSources
 import ani.dantotsu.parsers.novel.NovelExtensionManager
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.settings.SettingsActivity
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -241,9 +241,9 @@ class App : Application() {
             val fromBackground = startedActivityCount <= 0
             currentActivity = p0
             startedActivityCount++
-            val playerTask = ExoplayerView.hiddenPlayerTaskId ?: return
-            if (p0 is ExoplayerView) {
-                if (p0.taskId == playerTask) ExoplayerView.hiddenPlayerTaskId = null
+            val playerTask = PlayerActivity.hiddenPlayerTaskId ?: return
+            if (p0 is PlayerActivity) {
+                if (p0.taskId == playerTask) PlayerActivity.hiddenPlayerTaskId = null
                 return
             }
             // the PIN screen goes first; the player comes back after it
@@ -253,7 +253,7 @@ class App : Application() {
             }
             if (!fromBackground && !afterPin) return
             afterPin = false
-            ExoplayerView.hiddenPlayerTaskId = null
+            PlayerActivity.hiddenPlayerTaskId = null
             // a link or a notification opened something specific: go there instead
             if (opensSomethingSpecific(p0)) return
             // The player is single-task: starting it brings its own task forward. The system
@@ -261,8 +261,8 @@ class App : Application() {
             p0.window?.decorView?.post {
                 runCatching {
                     p0.startActivity(
-                        android.content.Intent(p0, ExoplayerView::class.java)
-                            .putExtra(ExoplayerView.EXTRA_RETURN_TO_PLAYER, true)
+                        android.content.Intent(p0, PlayerActivity::class.java)
+                            .putExtra(PlayerActivity.EXTRA_RETURN_TO_PLAYER, true)
                     )
                 }
             }
@@ -290,9 +290,9 @@ class App : Application() {
         override fun onActivityStopped(p0: Activity) {
             startedActivityCount--
             // back in the restored player, left paused and the app closed again: same as a closed PiP
-            if (startedActivityCount <= 0 && p0 is ExoplayerView && p0.isTaskRoot && !p0.isFinishing &&
+            if (startedActivityCount <= 0 && p0 is PlayerActivity && p0.isTaskRoot && !p0.isFinishing &&
                 !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && p0.isInPictureInPictureMode)
-            ) ExoplayerView.hiddenPlayerTaskId = p0.taskId
+            ) PlayerActivity.hiddenPlayerTaskId = p0.taskId
         }
 
         override fun onActivitySaveInstanceState(p0: Activity, p1: Bundle) {}

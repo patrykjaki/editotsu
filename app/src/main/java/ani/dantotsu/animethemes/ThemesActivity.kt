@@ -19,7 +19,7 @@ import ani.dantotsu.databinding.ActivityThemesBinding
 import ani.dantotsu.databinding.ItemThemeFavouriteBinding
 import ani.dantotsu.databinding.ItemThemesHeaderBinding
 import ani.dantotsu.initActivity
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
@@ -104,7 +104,7 @@ class ThemesActivity : AppCompatActivity() {
         val queue = ThemeRadio.favouritesQueue(favourites, kinds, shuffle, Random(System.nanoTime()))
         if (queue.isEmpty()) return setStatus(emptyFavouritesMessage())
         setStatus(null)
-        ExoplayerView.openThemes(this, queue, 0, getString(R.string.themes_favourites))
+        PlayerActivity.openThemes(this, queue, 0, getString(R.string.themes_favourites))
     }
 
     private fun shuffleCompleted() {
@@ -126,7 +126,7 @@ class ThemesActivity : AppCompatActivity() {
             val first = ThemeRadioSession.next()
             if (first == null) return@launch setStatus(getString(R.string.themes_none_found))
             setStatus(null)
-            ExoplayerView.openThemes(this@ThemesActivity, listOf(first), 0, first.showTitle, radio = true)
+            PlayerActivity.openThemes(this@ThemesActivity, listOf(first), 0, first.showTitle, radio = true)
         }
     }
 
@@ -282,7 +282,7 @@ class ThemesActivity : AppCompatActivity() {
             b.root.setOnClickListener {
                 ThemeRadioSession.stop()
                 val queue = ThemeRadio.favouritesQueue(favourites, kinds, false, Random.Default)
-                ExoplayerView.openThemes(this@ThemesActivity, queue, queue.indexOfFirst { it.themeId == t.themeId }.coerceAtLeast(0), getString(R.string.themes_favourites))
+                PlayerActivity.openThemes(this@ThemesActivity, queue, queue.indexOfFirst { it.themeId == t.themeId }.coerceAtLeast(0), getString(R.string.themes_favourites))
             }
             b.root.setOnLongClickListener { controls.showMenu(b.favDownload, t, fav.mediaId); true }
             ThemeRowShape.apply(b.root, i == 0, i == shown.lastIndex)

@@ -27,9 +27,9 @@ import uy.kohesive.injekt.api.get
 import java.util.Calendar
 
 @UnstableApi
-class DantotsuPlayerManager(
+class PlayerManager(
     private val activity: AppCompatActivity,
-    private val playerView: DantotsuPlayerView,
+    private val playerView: VideoPlayerView,
     private val subtitleManager: PlayerSubtitleManager,
     private val client: OkHttpClient,
 ) {
@@ -228,7 +228,7 @@ class DantotsuPlayerManager(
 
         engine.addListener(listener)
         // Beta07: style is applied by the caller once the PlaybackRequest
-        // (and therefore the playback origin) exists; see ExoplayerView.
+        // (and therefore the playback origin) exists; see PlayerActivity.
         // Applying here would run before classification with no context.
         isInitialized = true
         return engine

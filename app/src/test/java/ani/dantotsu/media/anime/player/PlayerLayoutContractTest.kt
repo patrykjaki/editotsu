@@ -14,8 +14,8 @@ class PlayerLayoutContractTest {
 
         assertTrue("Layout directory must exist at ${resDir.absolutePath}", resDir.exists())
 
-        val playerViewXml = File(resDir, "exo_player_view.xml").readText()
-        val controlViewXml = File(resDir, "exo_player_control_view.xml").readText()
+        val playerViewXml = File(resDir, "player_view.xml").readText()
+        val controlViewXml = File(resDir, "player_controls.xml").readText()
         val combinedXml = playerViewXml + "\n" + controlViewXml
 
         val requiredIds = listOf(

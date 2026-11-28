@@ -22,7 +22,7 @@ import java.util.Locale
  */
 class TrackGroupDialogFragment : BottomSheetDialogFragment() {
 
-    private val instance: ExoplayerView? get() = activity as? ExoplayerView
+    private val instance: PlayerActivity? get() = activity as? PlayerActivity
     private val type: TrackType
         get() = TrackType.valueOf(requireArguments().getString(ARG_TYPE, TrackType.AUDIO.name))
     private var tracks: List<PlayerTrack> = emptyList()

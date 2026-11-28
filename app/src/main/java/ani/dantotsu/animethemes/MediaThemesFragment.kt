@@ -19,7 +19,7 @@ import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaDetailsViewModel
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.setBaseline
 import ani.dantotsu.settings.PlayerSettingsActivity
 import ani.dantotsu.settings.saving.PrefManager
@@ -107,13 +107,13 @@ class MediaThemesFragment : Fragment() {
                 binding.themesContent, choices, shielded,
                 onPlay = { tapped, shown ->
                     val queue = ThemeQueue.playQueue(shown, tapped, shielded)
-                    ExoplayerView.openThemes(
+                    PlayerActivity.openThemes(
                         requireContext(), queue,
                         queue.indexOfFirst { it.themeId == tapped.themeId }.coerceAtLeast(0),
                         media.userPreferredName,
                     )
                 },
-                onPlayAll = { queue -> ExoplayerView.openThemes(requireContext(), queue, 0, media.userPreferredName) },
+                onPlayAll = { queue -> PlayerActivity.openThemes(requireContext(), queue, 0, media.userPreferredName) },
                 onSettings = { startActivity(Intent(requireContext(), PlayerSettingsActivity::class.java)) },
                 downloads = controls,
             )

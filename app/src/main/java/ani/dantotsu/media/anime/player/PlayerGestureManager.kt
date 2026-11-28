@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
 
 class PlayerGestureManager(
     private val activity: AppCompatActivity,
-    private val playerView: DantotsuPlayerView,
+    private val playerView: VideoPlayerView,
     private val exoBrightnessCont: View,
     private val exoVolumeCont: View,
     private val exoBrightness: Slider,

@@ -10,7 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import ani.dantotsu.R
 
-class DantotsuPlayerView @JvmOverloads constructor(
+class VideoPlayerView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
@@ -41,7 +41,7 @@ class DantotsuPlayerView @JvmOverloads constructor(
 
     init {
         // 1. Inflate base player view container
-        LayoutInflater.from(context).inflate(R.layout.exo_player_view, this, true)
+        LayoutInflater.from(context).inflate(R.layout.player_view, this, true)
 
         // 2. Inflate control view into placeholder position
         val controllerPlaceholder = findViewById<View>(androidx.media3.ui.R.id.exo_controller_placeholder)
@@ -50,13 +50,13 @@ class DantotsuPlayerView @JvmOverloads constructor(
             if (controllerParent != null) {
                 val controllerIndex = controllerParent.indexOfChild(controllerPlaceholder)
                 controllerParent.removeView(controllerPlaceholder)
-                val controllerView = LayoutInflater.from(context).inflate(R.layout.exo_player_control_view, controllerParent, false)
+                val controllerView = LayoutInflater.from(context).inflate(R.layout.player_controls, controllerParent, false)
                 controllerParent.addView(controllerView, controllerIndex)
             } else {
-                LayoutInflater.from(context).inflate(R.layout.exo_player_control_view, this, true)
+                LayoutInflater.from(context).inflate(R.layout.player_controls, this, true)
             }
         } else {
-            LayoutInflater.from(context).inflate(R.layout.exo_player_control_view, this, true)
+            LayoutInflater.from(context).inflate(R.layout.player_controls, this, true)
         }
 
         // 3. Attach SurfaceView inside content frame

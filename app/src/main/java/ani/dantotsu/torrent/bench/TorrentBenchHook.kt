@@ -130,7 +130,7 @@ object TorrentBenchHook {
             }
             "play" -> {
                 // Player path, as the manual torrent sheet's Play: prebuffer, relay link,
-                // unlinked episode, ExoplayerView. Timing: MPVSTEP 42 -> MPVSTEP 50.
+                // unlinked episode, PlayerActivity. Timing: MPVSTEP 42 -> MPVSTEP 50.
                 val b64 = intent.getStringExtra("uri_b64") ?: run {
                     Log.i(TAG, "event=error msg=missing_uri")
                     return
@@ -152,10 +152,10 @@ object TorrentBenchHook {
                 val unlinked = ani.dantotsu.torrent.buildUnlinkedPlayback("bench", "bench", index)
                 ani.dantotsu.torrent.attachManualVideo(unlinked.episode, "bench", uri, link)
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    ani.dantotsu.media.anime.ExoplayerView.media = unlinked.media
-                    ani.dantotsu.media.anime.ExoplayerView.initialized = true
+                    ani.dantotsu.media.anime.PlayerActivity.media = unlinked.media
+                    ani.dantotsu.media.anime.PlayerActivity.initialized = true
                     app.startActivity(
-                        android.content.Intent(app, ani.dantotsu.media.anime.ExoplayerView::class.java)
+                        android.content.Intent(app, ani.dantotsu.media.anime.PlayerActivity::class.java)
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 }

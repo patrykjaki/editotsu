@@ -13,7 +13,7 @@ import ani.dantotsu.currActivity
 import ani.dantotsu.databinding.BottomSheetTorrentBufferingBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Episode
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.parsers.Video
 import ani.dantotsu.snackString
 import ani.dantotsu.toast
@@ -112,9 +112,9 @@ class TorrentBufferingDialogFragment : BottomSheetDialogFragment() {
                         targetVideo.file.url = torrentManager.getLink(currentTorrent, index)
                         val currentAct = activity ?: currActivity()
                         if (currentAct != null && !currentAct.isFinishing && !currentAct.isDestroyed) {
-                            Intent(currentAct, ExoplayerView::class.java).apply {
-                                ExoplayerView.media = targetMedia
-                                ExoplayerView.initialized = true
+                            Intent(currentAct, PlayerActivity::class.java).apply {
+                                PlayerActivity.media = targetMedia
+                                PlayerActivity.initialized = true
                                 currentAct.startActivity(this)
                             }
                         }

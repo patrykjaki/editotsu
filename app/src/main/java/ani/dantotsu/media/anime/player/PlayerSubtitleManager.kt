@@ -13,7 +13,7 @@ import ani.dantotsu.connections.subtitles.WyzieSub
 import ani.dantotsu.defaultHeaders
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.EpisodeSubtitleStore
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.media.anime.legacySubLangKey
 import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.parsers.Subtitle
@@ -527,7 +527,7 @@ class PlayerSubtitleManager(
         // counter). A late completion for episode A must never save under
         // episode B or resurrect a superseded choice.
         val reqGen = serverSubIntentGate.newRequest()
-        val reqMedia = runCatching { ExoplayerView.media.id }.getOrNull() ?: -1
+        val reqMedia = runCatching { PlayerActivity.media.id }.getOrNull() ?: -1
         val reqEp = runCatching { model.getEpisode().value?.number }.getOrNull()
         activity.lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -576,7 +576,7 @@ class PlayerSubtitleManager(
                     // captured identity; re-check the gate immediately
                     // before the commit so an Off landing mid-persist cannot
                     // resurrect a cleared record.
-                    val curMedia = runCatching { ExoplayerView.media.id }.getOrNull()
+                    val curMedia = runCatching { PlayerActivity.media.id }.getOrNull()
                     val curEp = model.getEpisode().value?.number
                     if (!serverSubIntentGate.isCurrent(reqGen)) return@launch
                     when (ani.dantotsu.media.anime.shouldPersistCompletedRequest(
@@ -599,7 +599,7 @@ class PlayerSubtitleManager(
                         // HOLD2 blocker 2: revalidate generation + identity
                         // at the actual attach boundary — a selection made
                         // after the IO decision still wins.
-                        val attachMedia = runCatching { ExoplayerView.media.id }.getOrNull()
+                        val attachMedia = runCatching { PlayerActivity.media.id }.getOrNull()
                         val attachEp = model.getEpisode().value?.number
                         if (!ani.dantotsu.media.anime.shouldAttachCompletedFetch(
                                 reqGen, serverSubIntentGate.current(),
@@ -634,7 +634,7 @@ class PlayerSubtitleManager(
         // HOLD1 item 2: same capture contract as applyOnlineSubtitleUrl —
         // SubSource downloads outside that funnel.
         val reqGen = serverSubIntentGate.newRequest()
-        val reqMedia = runCatching { ExoplayerView.media.id }.getOrNull() ?: -1
+        val reqMedia = runCatching { PlayerActivity.media.id }.getOrNull() ?: -1
         val reqEp = runCatching { model.getEpisode().value?.number }.getOrNull()
         activity.lifecycleScope.launch(Dispatchers.IO) {
             val result = SubSourceSubtitles.downloadSubtitleContent(sub.id)
@@ -656,7 +656,7 @@ class PlayerSubtitleManager(
                 val cacheFile = File(activity.cacheDir, "online_subtitle_${sub.id.hashCode()}.$ext")
                 cacheFile.writeText(cleaned)
                 val display = sub.releaseName.ifBlank { sub.lang }
-                val curMedia = runCatching { ExoplayerView.media.id }.getOrNull()
+                val curMedia = runCatching { PlayerActivity.media.id }.getOrNull()
                 val curEp = model.getEpisode().value?.number
                 if (!serverSubIntentGate.isCurrent(reqGen)) return@launch
                 when (ani.dantotsu.media.anime.shouldPersistCompletedRequest(
@@ -675,7 +675,7 @@ class PlayerSubtitleManager(
                 withContext(Dispatchers.Main) {
                     if (!ani.dantotsu.media.anime.shouldAttachCompletedFetch(
                             reqGen, serverSubIntentGate.current(),
-                            reqMedia, reqEp ?: "", runCatching { ExoplayerView.media.id }.getOrNull(),
+                            reqMedia, reqEp ?: "", runCatching { PlayerActivity.media.id }.getOrNull(),
                             model.getEpisode().value?.number
                         )
                     ) {

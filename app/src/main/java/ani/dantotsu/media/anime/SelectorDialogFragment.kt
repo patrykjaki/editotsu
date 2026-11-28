@@ -804,7 +804,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                                     ?.getEpisode(actualKey)?.selectedExtractor = chosen
                                                 media!!.anime!!.episodes
                                                     ?.getEpisode(actualKey)?.selectedVideo = 0
-                                                startExoplayer(media!!)
+                                                startPlayer(media!!)
                                             } else {
                                                 // A miss on one episode (the group hasn't released it
                                                 // yet) keeps what is remembered for the next ones.
@@ -875,7 +875,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                         val exact = StableCandidateBuilder.exactKey(provider, matchedExtractor.server)
                                         SelectedKeyStore.save(media!!.id, exact)
                                     }
-                                    startExoplayer(media!!)
+                                    startPlayer(media!!)
                                 } else failToList()
                             }
 
@@ -989,7 +989,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
 
     @OptIn(DelicateCoroutinesApi::class)
     @SuppressLint("UnsafeOptInUsageError")
-    fun startExoplayer(media: Media) {
+    fun startPlayer(media: Media) {
         if (!isAdded || _binding == null) return
         // a torrent release whose source may hold a direct link: ask first, then play
         // the selection can sit on the listed episode or on the one this picker loaded
@@ -1005,7 +1005,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         if (extractor == null || picked == null || asked == null || source == null ||
             !ani.dantotsu.media.anime.selector.SourceLink.wanted(asked.internalData, picked.file.url)
         ) {
-            startExoplayerNow(media)
+            startPlayerNow(media)
             return
         }
         if (askingSourceLink) return
@@ -1031,7 +1031,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 }
             }
             askingSourceLink = false
-            startExoplayerNow(media)
+            startPlayerNow(media)
         }
     }
 
@@ -1039,7 +1039,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
 
     @OptIn(DelicateCoroutinesApi::class)
     @SuppressLint("UnsafeOptInUsageError")
-    private fun startExoplayerNow(media: Media) {
+    private fun startPlayerNow(media: Media) {
         if (!isAdded || _binding == null) return
         prevEpisode = null
 
@@ -1074,12 +1074,12 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                             torrentManager.prebufferTorrent(url, index, video.quality.toString())
 
                             // The magnet stays on the Video; the player plays it through the
-                            // relay (ExoplayerView.initPlayer), so a later play still has the source.
+                            // relay (PlayerActivity.initPlayer), so a later play still has the source.
 
                             if (act != null && !act.isFinishing && !act.isDestroyed) {
-                                val intent = Intent(act, ExoplayerView::class.java).apply {
-                                    ExoplayerView.media = media
-                                    ExoplayerView.initialized = true
+                                val intent = Intent(act, PlayerActivity::class.java).apply {
+                                    PlayerActivity.media = media
+                                    PlayerActivity.initialized = true
                                 }
                                 act.startActivity(intent)
                             }
@@ -1120,9 +1120,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         dismissAllowingStateLoss()
         if (launch!!) {
             stopAddingToList()
-            val intent = Intent(activity, ExoplayerView::class.java)
-            ExoplayerView.media = media
-            ExoplayerView.initialized = true
+            val intent = Intent(activity, PlayerActivity::class.java)
+            PlayerActivity.media = media
+            PlayerActivity.initialized = true
             startActivity(intent)
         } else {
             val epKey = media.anime?.selectedEpisode
@@ -1244,7 +1244,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     media?.anime?.episodes?.get(epKey)?.selectedExtractor = extractor.server.name
                     media?.anime?.episodes?.get(epKey)?.selectedVideo = 0
                 }
-                startExoplayer(media!!)
+                startPlayer(media!!)
             } catch (e: Exception) {
                 Injekt.get<CrashlyticsInterface>().logException(e)
             }
@@ -2253,7 +2253,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     }
                 }
                 Log.d("AnimeDownloader", "Should start the player")
-                startExoplayer(media!!)
+                startPlayer(media!!)
             }
         }
 

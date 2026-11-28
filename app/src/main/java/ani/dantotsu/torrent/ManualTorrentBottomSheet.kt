@@ -27,7 +27,7 @@ import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.media.UnlinkedIdentityException
 import ani.dantotsu.media.anime.AnimeWatchFragment
 import ani.dantotsu.media.anime.Episode
-import ani.dantotsu.media.anime.ExoplayerView
+import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.media.claimUnlinkedMediaId
 import ani.dantotsu.parsers.Video
 import ani.dantotsu.parsers.VideoType
@@ -444,7 +444,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
         val targetMedia = anchoredMedia ?: return
         val targetEp = anchoredEp ?: return
         // HOLD1-B: the player consumes episode.extractors[selectedExtractor]
-        // [selectedVideo] (ExoplayerView), so the chosen file is ATTACHED to
+        // [selectedVideo] (PlayerActivity), so the chosen file is ATTACHED to
         // the episode via the pure attachManualVideo seam (JVM-asserted) and
         // published through the model exactly like the selector fast path.
         // Warmup mirrors the selector (fire-and-forget prebuffer); no
@@ -469,9 +469,9 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                         return@withContext
                     }
                     model.setEpisode(targetEp, "manual torrent play")
-                    Intent(act, ExoplayerView::class.java).apply {
-                        ExoplayerView.media = targetMedia
-                        ExoplayerView.initialized = true
+                    Intent(act, PlayerActivity::class.java).apply {
+                        PlayerActivity.media = targetMedia
+                        PlayerActivity.initialized = true
                         act.startActivity(this)
                     }
                     dismissAllowingStateLoss()
@@ -495,7 +495,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
      * Mirrors the anchored handoff (prebuffer, relay link, owned-temp
      * deletion, then player) except the episode is synthetic and the
      * shared details model is never written — the player boots purely
-     * from its static [ExoplayerView.media], whose init path resolves the
+     * from its static [PlayerActivity.media], whose init path resolves the
      * initial episode from `anime.episodes` itself.
      */
     private fun handOffPlayUnlinked(
@@ -531,9 +531,9 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                         showFiles()
                         return@withContext
                     }
-                    Intent(act, ExoplayerView::class.java).apply {
-                        ExoplayerView.media = unlinked.media
-                        ExoplayerView.initialized = true
+                    Intent(act, PlayerActivity::class.java).apply {
+                        PlayerActivity.media = unlinked.media
+                        PlayerActivity.initialized = true
                         act.startActivity(this)
                     }
                     dismissAllowingStateLoss()

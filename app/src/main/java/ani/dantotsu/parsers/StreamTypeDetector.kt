@@ -10,7 +10,7 @@ import java.net.URLDecoder
  * Only the AniyomiAdapter part of upstream's detector is ported. The
  * Uri/HttpUrl overloads, segment/m3u8 URL checks and HLS magic sniffing
  * back upstream's ExoPlayer media-source and OkHttp interceptor code,
- * which Editotsu's MPV-only DantotsuPlayerManager does not have.
+ * which Editotsu's MPV-only PlayerManager does not have.
  *
  * Editotsu change: [isTorrentStream] also recognises Editotsu's own relay
  * URL (`/stream?hash=<40 hex>&index=N`, see TorrentServerManager.getLink),

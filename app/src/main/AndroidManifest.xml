@@ -279,7 +279,7 @@
             android:process=":error_process"
             android:launchMode="singleTask" />
         <activity
-            android:name=".media.anime.ExoplayerView"
+            android:name=".media.anime.PlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:screenOrientation="sensorLandscape"
             android:excludeFromRecents="true"

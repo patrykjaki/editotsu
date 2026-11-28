@@ -521,7 +521,7 @@ class CommentsFragment : Fragment() {
      * MAX MERGE M6 (upstream aa58a989, MPV-adapted): timestamp tap resolves
      * the tagged episode, persists the position under the episode keys, and
      * opens the player. No Exo `targetStartPosition`: the persisted custom
-     * value is what `ExoplayerView` resumes from.
+     * value is what `PlayerActivity` resumes from.
      */
     fun onTimestampClicked(tag: String?, timestampMs: Long) {
         val targetTag = tag ?: filterTag?.toString()

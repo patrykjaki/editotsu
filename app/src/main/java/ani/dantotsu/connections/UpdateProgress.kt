@@ -119,7 +119,7 @@ fun updateProgress(media: Media, number: String) {
                         // only after the primary tracker accepted the update.
                         media.userProgress = a
                         // no toast over the player: it updates mid-episode, the list shows it
-                        if (currActivity() !is ani.dantotsu.media.anime.ExoplayerView) {
+                        if (currActivity() !is ani.dantotsu.media.anime.PlayerActivity) {
                             toast(currContext()?.getString(R.string.setting_progress, a))
                         }
                     } else {

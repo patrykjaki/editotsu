@@ -108,7 +108,7 @@ object SubtitleSelectionDecider {
 
 /**
  * Retained for backward compatibility with callers that resolve subtitle URIs
- * (e.g. [DantotsuPlayerManager]). Not part of the explicit selection state machine.
+ * (e.g. [PlayerManager]). Not part of the explicit selection state machine.
  */
 object SubtitleSelectionResolver {
 

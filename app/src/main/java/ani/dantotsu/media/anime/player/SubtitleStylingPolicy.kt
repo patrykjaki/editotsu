@@ -46,7 +46,7 @@ data class CustomStylingPrefs(
 
 /**
  * Maps the existing transport-level [PlaybackSourceClass] plus the
- * download-launch signal (`ext.server.offline` in ExoplayerView) to a
+ * download-launch signal (`ext.server.offline` in PlayerActivity) to a
  * policy [PlaybackOrigin]. Reuses the existing classification instead of
  * introducing parallel identity logic.
  */

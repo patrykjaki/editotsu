@@ -369,7 +369,7 @@ fun copyBounded(
 
 /**
  * Attaches a manually entered torrent file to an episode exactly the way
- * the player consumes it (`ExoplayerView`: extractor by
+ * the player consumes it (`PlayerActivity`: extractor by
  * `selectedExtractor`, video by `selectedVideo`, URL from the video).
  *
  * Replaces any same-named manual extractor, selects the single video, and

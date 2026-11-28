@@ -632,7 +632,7 @@
 
             <view
                 android:id="@id/exo_progress"
-                class="ani.dantotsu.media.anime.ExoplayerView$ExtendedTimeBar"
+                class="ani.dantotsu.media.anime.PlayerActivity$ExtendedTimeBar"
                 android:layout_width="match_parent"
                 android:layout_height="24dp"
                 app:ad_marker_color="#A9FFFFFF"

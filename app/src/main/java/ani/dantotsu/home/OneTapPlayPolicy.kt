@@ -241,7 +241,7 @@ object OneTapPlayPolicy {
         return TargetEpisode(target.key, resuming = isLeftPartWay(targetSaved, watchPercentage))
     }
 
-    /** True when [url] can be handed straight to ExoplayerView without an external player. */
+    /** True when [url] can be handed straight to PlayerActivity without an external player. */
     fun isDirectlyPlayable(url: String?, isOfflineServer: Boolean, torrentAvailable: Boolean): Boolean {
         if (isOfflineServer) return true
         val trimmed = url?.trim() ?: return false

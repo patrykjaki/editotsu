@@ -398,13 +398,13 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
     private fun setupLocalControls() {
         binding.importLocalSubCard.setOnClickListener {
-            (requireActivity() as? ExoplayerView)?.requestLocalSubtitle()
+            (requireActivity() as? PlayerActivity)?.requestLocalSubtitle()
             dismiss()
         }
     }
 
     private fun updateActiveSubtitleBadge() {
-        val exoActivity = activity as? ExoplayerView
+        val exoActivity = activity as? PlayerActivity
         val subManager = exoActivity?.subtitleManager
         val isOnlineActive = subManager?.activeSubtitleId != null &&
             subManager.activeSubtitleDisplayName?.contains("[Server]") != true &&
@@ -448,7 +448,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         items.add(NoneSubtitleOption)
 
         // 2. Active External Subtitle (Online or Local) in Tab 0
-        val exoActivity = activity as? ExoplayerView
+        val exoActivity = activity as? PlayerActivity
         val subManager = exoActivity?.subtitleManager
         val isOnlineActive = subManager?.activeSubtitleId != null &&
             subManager.activeSubtitleDisplayName?.contains("[Server]") != true &&
@@ -658,7 +658,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
     private var subCapturedTime: Long? = null
 
     private fun setupSyncControls() {
-        val subtitleManager = (activity as? ExoplayerView)?.subtitleManager
+        val subtitleManager = (activity as? PlayerActivity)?.subtitleManager
 
         fun updateSubDelayDisplay() {
             val delay = subtitleManager?.subtitleDelayMs ?: 0L
@@ -779,14 +779,14 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.syncHearingAudioBtn.setOnClickListener {
-            val currentPos = (activity as? ExoplayerView)?.playerManager?.playbackEngine?.positionMs ?: 0L
+            val currentPos = (activity as? PlayerActivity)?.playerManager?.playbackEngine?.positionMs ?: 0L
             audioCapturedTime = currentPos
             binding.syncHelperStatusText.text = getString(R.string.sync_audio_captured, formatTime(currentPos))
             checkAndCalculateSync()
         }
 
         binding.syncSeenSubtitleBtn.setOnClickListener {
-            val currentPos = (activity as? ExoplayerView)?.playerManager?.playbackEngine?.positionMs ?: 0L
+            val currentPos = (activity as? PlayerActivity)?.playerManager?.playbackEngine?.positionMs ?: 0L
             subCapturedTime = currentPos
             binding.syncHelperStatusText.text = getString(R.string.sync_sub_captured, formatTime(currentPos))
             checkAndCalculateSync()
@@ -832,7 +832,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
             }
             val media = model.getMedia().value
             val mediaId = media?.id ?: 0
-            val exoActivity = activity as? ExoplayerView
+            val exoActivity = activity as? PlayerActivity
             val subManager = exoActivity?.subtitleManager
             val isOnlineActive = subManager?.activeSubtitleId != null &&
                 subManager.activeSubtitleDisplayName?.contains("[Server]") != true &&
@@ -878,7 +878,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                         // is authoritative and survives FILE_LOADED / track refreshes.
                         // Beta03: also invalidate any in-flight server download so a
                         // stale completion cannot re-register (CP3-B02-1).
-                        (requireActivity() as? ExoplayerView)?.let { exo ->
+                        (requireActivity() as? PlayerActivity)?.let { exo ->
                             exo.subtitleManager.noteSupersedingIntent()
                             exo.onSelectTrack(
                                 null,
@@ -948,7 +948,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                         itemBinding.subtitleCardRoot.setOnClickListener {
                             PrefManager.setCustomVal(legacySubLangKey(mediaId, episode.number), item.language)
                             if (item.file.url.isNotBlank()) {
-                                (requireActivity() as? ExoplayerView)?.reApplyLocalSubtitle(item.file.url)
+                                (requireActivity() as? PlayerActivity)?.reApplyLocalSubtitle(item.file.url)
                             }
                             updateActiveSubtitleBadge()
                             dismiss()
@@ -996,7 +996,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                             // 0.5.0-beta02: previously this only saved the pref (applied
                             // on next episode load). Kick a live download+attach so the
                             // chosen server subtitle appears immediately.
-                            (requireActivity() as? ExoplayerView)?.subtitleManager
+                            (requireActivity() as? PlayerActivity)?.subtitleManager
                                 ?.setActiveServerSubtitle(item, explicitUserAction = true)
                             updateActiveSubtitleBadge()
                             dismiss()
@@ -1056,7 +1056,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                         PrefManager.setCustomVal(legacySubLangKey(mediaId, episode.number), uniqueKey)
                         // Beta03: an explicit embedded choice supersedes any
                         // in-flight server download (CP3-B02-2/3).
-                        (requireActivity() as? ExoplayerView)?.let { exo ->
+                        (requireActivity() as? PlayerActivity)?.let { exo ->
                             exo.subtitleManager.noteSupersedingIntent()
                             exo.subtitleManager.clearOnlineSubtitle(mediaId, episode.number)
                             exo.onSelectTrack(
@@ -1090,7 +1090,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                     }
 
                     itemBinding.subtitleCardRoot.setOnClickListener {
-                        val exoActivity = requireActivity() as? ExoplayerView
+                        val exoActivity = requireActivity() as? PlayerActivity
                         if (exoActivity != null) {
                             episode.selectedSubtitle = -1
                             exoActivity.applyWyzieSubtitle(item)
@@ -1118,7 +1118,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                     }
 
                     itemBinding.subtitleCardRoot.setOnClickListener {
-                        val exoActivity = requireActivity() as? ExoplayerView
+                        val exoActivity = requireActivity() as? PlayerActivity
                         if (exoActivity != null) {
                             episode.selectedSubtitle = -1
                             exoActivity.applySubSourceSubtitle(item)
@@ -1150,7 +1150,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                     }
 
                     itemBinding.subtitleCardRoot.setOnClickListener {
-                        val exoActivity = requireActivity() as? ExoplayerView
+                        val exoActivity = requireActivity() as? PlayerActivity
                         if (exoActivity != null) {
                             episode.selectedSubtitle = -1
                             exoActivity.applyOpenSubRestSubtitle(item)
@@ -1177,7 +1177,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                     }
 
                     itemBinding.subtitleCardRoot.setOnClickListener {
-                        val exoActivity = requireActivity() as? ExoplayerView
+                        val exoActivity = requireActivity() as? PlayerActivity
                         if (exoActivity != null) {
                             episode.selectedSubtitle = -1
                             exoActivity.applyOnlineSubtitle(item, langName, "OpenSubtitles")

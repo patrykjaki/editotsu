@@ -70,7 +70,7 @@ import ani.dantotsu.connections.subtitles.SubSourceSub
 import ani.dantotsu.connections.subtitles.SubSourceSubtitles
 import ani.dantotsu.connections.subtitles.WyzieSub
 import ani.dantotsu.connections.subtitles.WyzieSubtitles
-import ani.dantotsu.databinding.ActivityExoplayerBinding
+import ani.dantotsu.databinding.ActivityPlayerBinding
 import ani.dantotsu.hideSystemBars
 import ani.dantotsu.isOnline
 import ani.dantotsu.media.EpisodeMapper
@@ -81,8 +81,8 @@ import ani.dantotsu.media.continueListWith
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.torrent.TorrentRelayLink
 import ani.dantotsu.media.anime.player.CastScreenView
-import ani.dantotsu.media.anime.player.DantotsuPlayerManager
-import ani.dantotsu.media.anime.player.DantotsuPlayerView
+import ani.dantotsu.media.anime.player.PlayerManager
+import ani.dantotsu.media.anime.player.VideoPlayerView
 import ani.dantotsu.media.anime.player.EpisodeResumeKeys
 import ani.dantotsu.media.anime.player.EpisodePlaybackSession
 import ani.dantotsu.media.anime.player.PlayerDisplayFormat
@@ -151,9 +151,9 @@ internal fun resumePositionKey(mediaId: Int, episodeKey: String): String =
 
 @UnstableApi
 @SuppressLint("ClickableViewAccessibility")
-class ExoplayerView : AppCompatActivity(), PlaybackListener {
+class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
-    lateinit var playerManager: DantotsuPlayerManager
+    lateinit var playerManager: PlayerManager
         private set
     lateinit var subtitleManager: PlayerSubtitleManager
         private set
@@ -168,8 +168,8 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
     lateinit var progressManager: PlayerProgressManager
         private set
 
-    private lateinit var binding: ActivityExoplayerBinding
-    private lateinit var playerView: DantotsuPlayerView
+    private lateinit var binding: ActivityPlayerBinding
+    private lateinit var playerView: VideoPlayerView
     private lateinit var exoPlay: ImageButton
     private lateinit var exoSource: ImageButton
     private lateinit var exoSettings: ImageButton
@@ -372,7 +372,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
         fun openThemes(context: Context, tracks: List<ThemeTrack>, start: Int, animeTitle: String, radio: Boolean = false) {
             if (tracks.isEmpty()) return
             context.startActivity(
-                Intent(context, ExoplayerView::class.java)
+                Intent(context, PlayerActivity::class.java)
                     .putExtra(EXTRA_THEME_MODE, true)
                     .putExtra(EXTRA_THEMES, Mapper.json.encodeToString(ListSerializer(ThemeTrack.serializer()), tracks))
                     .putExtra(EXTRA_THEME_START, start)
@@ -409,7 +409,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
         }
 
         ThemeManager(this).applyTheme()
-        binding = ActivityExoplayerBinding.inflate(layoutInflater)
+        binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
@@ -466,9 +466,9 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
                     playerManager.playbackEngine?.seekTo(position)
                     // Use the scrub target directly — seekTo is async on mpv, so
                     // playbackEngine.positionMs may still return the pre-seek value.
-                    if (this@ExoplayerView::episode.isInitialized && discordThrottle.onScrubStop(position)) {
+                    if (this@PlayerActivity::episode.isInitialized && discordThrottle.onScrubStop(position)) {
                         discordManager.updatePresence(
-                            media, this@ExoplayerView.episode,
+                            media, this@PlayerActivity.episode,
                             position,
                             playerManager.playbackEngine?.durationMs ?: 0L,
                             isPlayerPlaying
@@ -482,7 +482,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
         subtitleManager = PlayerSubtitleManager(this, model) {
             playerManager.playbackEngine
         }
-        playerManager = DantotsuPlayerManager(this, playerView, subtitleManager, client)
+        playerManager = PlayerManager(this, playerView, subtitleManager, client)
         gestureManager = PlayerGestureManager(
             this, playerView, exoBrightnessCont, exoVolumeCont, exoBrightness, exoVolume,
             { playerManager.playbackEngine }, { playerManager.isInitialized }
@@ -1095,7 +1095,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
                 try {
                     if (media.idIMDB == null) media.idIMDB = IdMappers.getImdbId(media.id)
                     val selectedEpisodeStr = media.anime?.selectedEpisode ?: "1"
-                    val epObj = if (this@ExoplayerView::episode.isInitialized) episode else media.anime?.episodes?.getEpisode(selectedEpisodeStr)
+                    val epObj = if (this@PlayerActivity::episode.isInitialized) episode else media.anime?.episodes?.getEpisode(selectedEpisodeStr)
                     val episodeNum = MediaNameAdapter.findEpisodeNumber(epObj?.number ?: selectedEpisodeStr)?.toInt()
                         ?: epObj?.number?.filter { it.isDigit() }?.toIntOrNull()
                         ?: selectedEpisodeStr.toIntOrNull()
@@ -1815,7 +1815,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
         if (pipReceiver != null) return
         pipReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (!this@ExoplayerView::playerManager.isInitialized ||
+                if (!this@PlayerActivity::playerManager.isInitialized ||
                     !playerManager.isInitialized
                 ) return
                 val engine = playerManager.playbackEngine
@@ -1841,7 +1841,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
                     }
                     ACTION_PIP_NEXT_EP -> {
                         if (themeMode) playTheme(themeIndex + 1)
-                        else if (this@ExoplayerView::progressManager.isInitialized) {
+                        else if (this@PlayerActivity::progressManager.isInitialized) {
                             progressManager.nextEpisode { i ->
                                 progressManager.updateAniProgress()
                                 changeEpisode(currentEpisodeIndex + i)
@@ -1965,7 +1965,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
 
                 withContext(Dispatchers.Main) {
                     Helper.startAnimeDownloadService(
-                        this@ExoplayerView,
+                        this@PlayerActivity,
                         media.mainName(),
                         nextEpisode.number,
                         bestVideo,
@@ -2584,12 +2584,12 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
                 val audioOnly = PrefManager.getVal<Boolean>(PrefName.AnimeThemesAudioOnly)
                 val (savedAudio, savedVideo) = withContext(Dispatchers.IO) {
                     runCatching {
-                        val downloads = ThemeDownloads(this@ExoplayerView)
+                        val downloads = ThemeDownloads(this@PlayerActivity)
                         downloads.savedUri(track, ThemeFileKind.AUDIO)?.toString() to
                             downloads.savedUri(track, ThemeFileKind.VIDEO)?.toString()
                     }.getOrDefault(null to null)
                 }
-                val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode) || !isOnline(this@ExoplayerView)
+                val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode) || !isOnline(this@PlayerActivity)
                 val sources = ThemeQueue.sources(track, audioOnly, savedAudio, savedVideo, offline)
                 if (newTheme && ThemeQueue.audioMissing(audioOnly, sources, savedAudio)) {
                     toast(getString(R.string.theme_no_audio, track.tag))
@@ -2603,7 +2603,7 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
                 val reach = ThemeReach.check(next.url, defaultHeaders)
                 if (reach != ThemeReachResult.Ok) return@launch onThemeFailed("check: $reach", reach)
             }
-            if (!(this@ExoplayerView::playerManager.isInitialized && playerManager.isInitialized)) {
+            if (!(this@PlayerActivity::playerManager.isInitialized && playerManager.isInitialized)) {
                 // Nothing plays yet: when the player was left while the first theme was still
                 // loading, the media service can't start from the background, so it would play
                 // with no notification to stop it. Start once the player is on screen again.
@@ -2712,12 +2712,12 @@ class ExoplayerView : AppCompatActivity(), PlaybackListener {
     private val themeListener = object : PlaybackListener {
         override fun onPositionChanged(positionMs: Long, durationMs: Long) {
             if (positionMs > 0L) themeLastPositionMs = positionMs
-            this@ExoplayerView.onPositionChanged(positionMs, durationMs)
+            this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
 
-        override fun onIsPlayingChanged(isPlaying: Boolean) = this@ExoplayerView.onIsPlayingChanged(isPlaying)
+        override fun onIsPlayingChanged(isPlaying: Boolean) = this@PlayerActivity.onIsPlayingChanged(isPlaying)
 
-        override fun onVideoSizeChanged(width: Int, height: Int) = this@ExoplayerView.onVideoSizeChanged(width, height)
+        override fun onVideoSizeChanged(width: Int, height: Int) = this@PlayerActivity.onVideoSizeChanged(width, height)
 
         override fun onPlaybackStateChanged(state: PlaybackState) {
             exoBufferingIndicator.visibility = if (state is PlaybackState.Buffering) View.VISIBLE else View.GONE
