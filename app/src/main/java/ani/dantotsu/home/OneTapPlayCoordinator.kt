@@ -408,6 +408,9 @@ class OneTapPlayCoordinator(
             }
         }
 
+        // titles as the episode list shows them, so the player, its next episodes and Discord
+        // don't get a source's "Episode 12 - Title"
+        episodes.forEach { (key, e) -> e.title = ani.dantotsu.media.anime.EpisodeTitles.forPlayback(playMedia.anime, key, e) }
         ep.selectedExtractor = extractor.server.name
         ep.selectedVideo = chosenVideoIndex
         playMedia.selected = selected
