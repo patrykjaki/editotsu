@@ -15,11 +15,13 @@ import android.widget.LinearLayout
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.content.res.ColorStateList
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -30,14 +32,15 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.GenresViewModel
 import ani.dantotsu.copyToClipboard
 import ani.dantotsu.currActivity
-import ani.dantotsu.databinding.ActivityGenreBinding
 import ani.dantotsu.databinding.FragmentMediaInfoBinding
 import ani.dantotsu.databinding.ItemChipBinding
 import ani.dantotsu.databinding.ItemQuelsBinding
 import ani.dantotsu.databinding.ItemTitleChipgroupBinding
+import ani.dantotsu.databinding.ItemTitleGridBinding
 import ani.dantotsu.databinding.ItemTitleRecyclerBinding
 import ani.dantotsu.databinding.ItemTitleTextBinding
 import ani.dantotsu.databinding.ItemTitleTrailerBinding
+import com.google.android.material.color.MaterialColors
 import ani.dantotsu.displayTimer
 import ani.dantotsu.isOnline
 import ani.dantotsu.loadImage
@@ -68,8 +71,6 @@ class MediaInfoFragment : Fragment() {
     private var type = "ANIME"
     private val genreModel: GenresViewModel by activityViewModels()
 
-    private val tripleTab = "\t\t\t"
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -86,13 +87,15 @@ class MediaInfoFragment : Fragment() {
         _binding = null
     }
 
-    /** One label/value line in a section, styled like the info table at the top of the page. */
+    /** One label/value line in a section, styled like the info card at the top of the page. */
     private fun addInfoRow(parent: android.widget.LinearLayout, label: String, value: String, accent: Boolean = false) {
         val row = ani.dantotsu.databinding.ItemMediaInfoRowBinding.inflate(layoutInflater, parent, false)
+        val vertPad = 2f.px
+        row.root.setPadding(0, vertPad, 0, vertPad)
         row.infoRowLabel.text = label
         row.infoRowValue.text = value
         if (accent) row.infoRowValue.setTextColor(
-            com.google.android.material.color.MaterialColors.getColor(row.root, androidx.appcompat.R.attr.colorPrimary)
+            MaterialColors.getColor(row.root, androidx.appcompat.R.attr.colorPrimary)
         )
         parent.addView(row.root)
     }
@@ -113,9 +116,10 @@ class MediaInfoFragment : Fragment() {
     // Which chapters each anime season covers, and where to pick up the manga after the anime
     private fun displayAnimeAdaptation(adaptation: MangaAnimeUtil.AnimeAdaptation) {
         val box = binding.mediaAnimeAdaptation
+        val card = binding.mediaAnimeAdaptationCard
         if (!adaptation.hasAdaptation) {
             binding.mediaAnimeAdaptationText.fadeOut()
-            box.fadeOut()
+            card.fadeOut()
             return
         }
         box.removeAllViews()
@@ -137,11 +141,12 @@ class MediaInfoFragment : Fragment() {
             }
         }
         binding.mediaAnimeAdaptationText.fadeIn()
-        box.fadeIn()
+        card.fadeIn()
     }
 
     private fun displayNextChapterPrediction(prediction: MangaAnimeUtil.NextRelease) {
         val box = binding.mediaNextChapterPrediction
+        val card = binding.mediaNextChapterPredictionCard
         if (prediction.error == null && prediction.nextReleaseDate != null) {
             box.removeAllViews()
             fun chapter(raw: String?) = raw?.let { Regex("""[\d.]+""").find(it)?.value }
@@ -153,10 +158,10 @@ class MediaInfoFragment : Fragment() {
                 listOfNotNull(chapter(prediction.nextChapter), date).joinToString(" · "), accent = true,
             )
             binding.mediaNextChapterPredictionText.fadeIn()
-            box.fadeIn()
+            card.fadeIn()
         } else {
             binding.mediaNextChapterPredictionText.fadeOut()
-            box.fadeOut()
+            card.fadeOut()
             if (prediction.error != null) {
                 Logger.log("Next chapter prediction error: ${prediction.error}")
             }
@@ -215,169 +220,215 @@ class MediaInfoFragment : Fragment() {
 
                 binding.mediaInfoProgressBar.visibility = View.GONE
                 binding.mediaInfoContainer.visibility = View.VISIBLE
-                val infoName = tripleTab + (media.name ?: media.nameRomaji)
-                binding.mediaInfoName.text = infoName
+
+                val primaryTitle = media.name ?: media.nameRomaji
+                binding.mediaInfoName.text = primaryTitle
                 binding.mediaInfoName.setOnLongClickListener {
-                    copyToClipboard(media.name ?: media.nameRomaji)
+                    copyToClipboard(primaryTitle)
                     true
                 }
-                if (media.name != null) binding.mediaInfoNameRomajiContainer.visibility =
-                    View.VISIBLE
-                val infoNameRomaji = tripleTab + media.nameRomaji
-                binding.mediaInfoNameRomaji.text = infoNameRomaji
+                val showRomaji = media.name != null && media.name != media.nameRomaji
+                binding.mediaInfoNameRomajiContainer.isVisible = showRomaji
+                binding.mediaInfoNameRomaji.text = media.nameRomaji
                 binding.mediaInfoNameRomaji.setOnLongClickListener {
                     copyToClipboard(media.nameRomaji)
                     true
                 }
-                binding.mediaInfoMeanScore.text =
-                    media.meanScore?.let { (it / 10.0).toString() } ?: "??"
-                binding.mediaInfoStatus.text = media.status
-                binding.mediaInfoFormat.text = media.format
-                binding.mediaInfoSource.text = media.source
-                binding.mediaInfoStart.text = media.startDate?.toString() ?: "??"
-                binding.mediaInfoEnd.text = media.endDate?.toString() ?: "??"
-                binding.mediaInfoPopularity.text = media.popularity.toString()
-                binding.mediaInfoFavorites.text = media.favourites.toString()
-                if (media.anime != null) {
-                    val episodeDuration = media.anime.episodeDuration
 
-                    binding.mediaInfoDuration.text = when {
-                        episodeDuration != null -> {
-                            val hours = episodeDuration / 60
-                            val minutes = episodeDuration % 60
+                val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                val isMalMode = isMalIdentityMode(rescueMode, media.id, media.idMAL)
+                val stats = binding.mediaInfoStatStrip
 
-                            val formattedDuration = buildString {
-                                if (hours > 0) {
-                                    append("$hours hour")
-                                    if (hours > 1) append("s")
-                                }
+                val scoreText = MediaInfoFormatter.formatScore(media.meanScore)
+                stats.mediaStatScoreCell.isVisible = scoreText != null
+                if (scoreText != null) {
+                    stats.mediaStatScoreValue.text = scoreText
+                    stats.mediaStatScoreCell.contentDescription =
+                        "${getString(R.string.mean_score)}: $scoreText${getString(R.string.score_suffix)}"
+                }
 
-                                if (minutes > 0) {
-                                    if (hours > 0) append(", ")
-                                    append("$minutes min")
-                                    if (minutes > 1) append("s")
-                                }
-                            }
-
-                            formattedDuration
-                        }
-
-                        else -> "??"
+                val countText = when {
+                    media.anime != null -> {
+                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_video_library_24)
+                        stats.mediaStatCountLabel.setText(R.string.info_stat_episodes)
+                        MediaInfoFormatter.formatEpisodeStat(
+                            media.anime.totalEpisodes,
+                            media.anime.nextAiringEpisode,
+                            media.anime.episodeDuration,
+                        )
                     }
-                    binding.mediaInfoDurationContainer.visibility = View.VISIBLE
-                    binding.mediaInfoSeasonContainer.visibility = View.VISIBLE
-                    val seasonInfo =
-                        "${(media.anime.season ?: "??")} ${(media.anime.seasonYear ?: "??")}"
-                    binding.mediaInfoSeason.text = seasonInfo
+                    media.manga != null -> {
+                        type = "MANGA"
+                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_menu_book_24)
+                        stats.mediaStatCountLabel.setText(R.string.info_stat_chapters)
+                        MediaInfoFormatter.formatChapterStat(media.manga.totalChapters)
+                    }
+                    else -> null
+                }
+                stats.mediaStatCountCell.isVisible = countText != null
+                if (countText != null) {
+                    stats.mediaStatCountValue.text = countText
+                    stats.mediaStatCountCell.contentDescription =
+                        "${stats.mediaStatCountLabel.text}: $countText"
+                }
 
-                    if (media.anime.mainStudio != null) {
-                        binding.mediaInfoStudioContainer.visibility = View.VISIBLE
-                        binding.mediaInfoStudio.text = media.anime.mainStudio!!.name
-                        binding.mediaInfoStudioContainer.setOnClickListener {
+                val popText = MediaInfoFormatter.formatPopularity(media.popularity, isMalRank = isMalMode)
+                stats.mediaStatPopCell.isVisible = popText != null
+                if (popText != null) {
+                    stats.mediaStatPopValue.text = popText
+                    stats.mediaStatPopCell.contentDescription = "${getString(R.string.popularity)}: $popText"
+                }
+
+                val favText = MediaInfoFormatter.formatFavourites(media.favourites)
+                stats.mediaStatFavCell.isVisible = favText != null
+                if (favText != null) {
+                    stats.mediaStatFavValue.text = favText
+                    stats.mediaStatFavCell.contentDescription = "${getString(R.string.favourites)}: $favText"
+                }
+
+                stats.root.isVisible = stats.mediaStatScoreCell.isVisible ||
+                    stats.mediaStatCountCell.isVisible ||
+                    stats.mediaStatPopCell.isVisible ||
+                    stats.mediaStatFavCell.isVisible
+
+                val factsBox = binding.mediaInfoFactsList
+                factsBox.removeAllViews()
+                val statusSummary = listOfNotNull(
+                    MediaInfoFormatter.formatMediaLabel(media.status),
+                    MediaInfoFormatter.formatMediaLabel(media.format),
+                    MediaInfoFormatter.formatMediaLabel(media.source),
+                ).joinToString(" · ")
+                if (statusSummary.isNotEmpty()) {
+                    addInfoRow(factsBox, getString(R.string.status_title), statusSummary)
+                }
+                val airedLine = MediaInfoFormatter.formatAiredLine(
+                    season = media.anime?.season,
+                    seasonYear = media.anime?.seasonYear,
+                    start = media.startDate,
+                    end = media.endDate,
+                )
+                if (airedLine != null) {
+                    val dateLabel = getString(
+                        if (media.anime != null) R.string.info_aired else R.string.info_published
+                    )
+                    addInfoRow(factsBox, dateLabel, airedLine)
+                }
+                binding.mediaInfoFactsCard.isVisible = factsBox.childCount > 0
+
+                val peopleChips = binding.mediaInfoPeopleChips
+                peopleChips.removeAllViews()
+                fun addPersonChip(
+                    label: String,
+                    iconRes: Int?,
+                    primaryIcon: Boolean,
+                    onClick: (() -> Unit)?,
+                ) {
+                    if (label.isBlank()) return
+                    val chip = ItemChipBinding.inflate(
+                        LayoutInflater.from(context),
+                        peopleChips,
+                        false,
+                    ).root
+                    chip.text = label
+                    if (iconRes != null) {
+                        chip.setChipIconResource(iconRes)
+                        chip.isChipIconVisible = true
+                        chip.chipIconSize = 16f.px.toFloat()
+                        val tintAttr = if (primaryIcon) {
+                            androidx.appcompat.R.attr.colorPrimary
+                        } else {
+                            com.google.android.material.R.attr.colorOnSurfaceVariant
+                        }
+                        chip.chipIconTint = ColorStateList.valueOf(MaterialColors.getColor(chip, tintAttr))
+                    }
+                    if (onClick != null) {
+                        chip.setSafeOnClickListener { onClick() }
+                    } else {
+                        chip.isClickable = false
+                    }
+                    chip.setOnLongClickListener { copyToClipboard(label); true }
+                    peopleChips.addView(chip)
+                }
+
+                if (media.anime != null) {
+                    val mainStudio = media.anime.mainStudio
+                    if (mainStudio != null) {
+                        addPersonChip(mainStudio.name, R.drawable.ic_round_movie_filter_24, primaryIcon = true) {
                             ContextCompat.startActivity(
                                 requireActivity(),
                                 Intent(requireContext(), StudioActivity::class.java).putExtra(
                                     "studio",
-                                    media.anime.mainStudio!! as Serializable
+                                    mainStudio as Serializable
                                 ),
                                 null
                             )
                         }
                     }
-                    // Show producers as a chip group (same style as External Links)
-                    if (!media.anime.producers.isNullOrEmpty()) {
-                        val validProducers = media.anime.producers!!.filter { it.id != "null" }
-                        if (validProducers.isNotEmpty()) {
-                            val bind = ItemTitleChipgroupBinding.inflate(
-                                LayoutInflater.from(context),
-                                binding.mediaInfoContainer,
-                                false
-                            )
-                            bind.itemTitle.text = getString(R.string.producers)
-                            bind.root.tag = "dynamic_view"
-                            binding.mediaInfoContainer.addView(bind.root, 1)
-
-                            validProducers.forEach { producer ->
-                                val chip = ItemChipBinding.inflate(
-                                    LayoutInflater.from(context),
-                                    bind.itemChipGroup,
-                                    false
-                                ).root
-                                chip.text = producer.name ?: ""
-                                chip.setSafeOnClickListener {
-                                    ContextCompat.startActivity(
-                                        requireActivity(),
-                                        Intent(activity, StudioActivity::class.java).putExtra(
-                                            "studio",
-                                            producer as Serializable
-                                        ),
-                                        null
-                                    )
-                                }
-                                bind.itemChipGroup.addView(chip)
-                            }
-                        }
-                    }
-                    if (media.anime.author != null) {
-                        binding.mediaInfoAuthorContainer.visibility = View.VISIBLE
-                        binding.mediaInfoAuthor.text = media.anime.author!!.name
-                        binding.mediaInfoAuthorContainer.setOnClickListener {
+                    val animeAuthor = media.anime.author
+                    if (animeAuthor != null) {
+                        addPersonChip(animeAuthor.name ?: "", R.drawable.ic_round_person_24, primaryIcon = true) {
                             ContextCompat.startActivity(
                                 requireActivity(),
                                 Intent(requireContext(), AuthorActivity::class.java).putExtra(
                                     "author",
-                                    media.anime.author!! as Serializable
+                                    animeAuthor as Serializable
                                 ),
                                 null
                             )
                         }
                     }
-                    binding.mediaInfoTotalTitle.setText(R.string.total_eps)
-                    val infoTotal = if (media.anime.nextAiringEpisode != null)
-                        "${media.anime.nextAiringEpisode} | ${media.anime.totalEpisodes ?: "~"}"
-                    else
-                        (media.anime.totalEpisodes ?: "~").toString()
-                    binding.mediaInfoTotal.text = infoTotal
-
-                } else if (media.manga != null) {
-                    type = "MANGA"
-                    binding.mediaInfoTotalTitle.setText(R.string.total_chaps)
-                    binding.mediaInfoTotal.text = (media.manga.totalChapters ?: "~").toString()
-                    if (media.manga.author != null) {
-                        binding.mediaInfoAuthorContainer.visibility = View.VISIBLE
-                        binding.mediaInfoAuthor.text = media.manga.author!!.name
-                        if (!offline) {
-                            binding.mediaInfoAuthorContainer.setOnClickListener {
+                    media.anime.producers
+                        ?.filter { it.id != "null" && it.id != mainStudio?.id }
+                        ?.forEach { producer ->
+                            addPersonChip(producer.name, iconRes = null, primaryIcon = false) {
                                 ContextCompat.startActivity(
                                     requireActivity(),
-                                    Intent(activity, AuthorActivity::class.java).putExtra(
-                                        "author",
-                                        media.manga.author!! as Serializable
+                                    Intent(activity, StudioActivity::class.java).putExtra(
+                                        "studio",
+                                        producer as Serializable
                                     ),
                                     null
                                 )
                             }
                         }
+                } else if (media.manga != null) {
+                    val mangaAuthor = media.manga.author
+                    if (mangaAuthor != null) {
+                        addPersonChip(
+                            label = mangaAuthor.name ?: "",
+                            iconRes = R.drawable.ic_round_person_24,
+                            primaryIcon = true,
+                            onClick = if (!offline) {
+                                {
+                                    ContextCompat.startActivity(
+                                        requireActivity(),
+                                        Intent(activity, AuthorActivity::class.java).putExtra(
+                                            "author",
+                                            mangaAuthor as Serializable
+                                        ),
+                                        null
+                                    )
+                                }
+                            } else null,
+                        )
                     }
                 }
+                binding.mediaInfoPeopleScroll.isVisible = peopleChips.childCount > 0
 
-                val desc = HtmlCompat.fromHtml(
-                    (media.description ?: "null").replace("\\n", "<br>").replace("\\\"", "\""),
-                    HtmlCompat.FROM_HTML_MODE_LEGACY
+                val rawDesc = media.description?.takeIf { it.isNotBlank() && it != "null" }
+                val desc = rawDesc?.let {
+                    HtmlCompat.fromHtml(
+                        it.replace("\\n", "<br>").replace("\\\"", "\""),
+                        HtmlCompat.FROM_HTML_MODE_LEGACY,
+                    ).trim()
+                }
+                binding.mediaInfoDescription.text =
+                    desc?.takeIf { it.isNotEmpty() } ?: getString(R.string.no_description_available)
+                CollapsibleTextBinder.bind(
+                    textView = binding.mediaInfoDescription,
+                    toggleView = binding.mediaInfoDescriptionToggle,
                 )
-                val infoDesc =
-                    tripleTab + if (desc.toString() != "null") desc else getString(R.string.no_description_available)
-                binding.mediaInfoDescription.text = infoDesc
 
-                binding.mediaInfoDescription.setOnClickListener {
-                    if (binding.mediaInfoDescription.maxLines == 5) {
-                        ObjectAnimator.ofInt(binding.mediaInfoDescription, "maxLines", 100)
-                            .setDuration(950).start()
-                    } else {
-                        ObjectAnimator.ofInt(binding.mediaInfoDescription, "maxLines", 5)
-                            .setDuration(400).start()
-                    }
-                }
                 displayTimer(media, binding.mediaInfoContainer)
                 val parent = _binding?.mediaInfoContainer!!
                 for (i in parent.childCount - 1 downTo 0) {
@@ -445,6 +496,8 @@ class MediaInfoFragment : Fragment() {
                         false
                     ).apply {
                         itemTitle.visibility = View.GONE
+                        (itemTitle.parent as? View)?.visibility = View.GONE
+                        itemRecycler.updatePadding(top = 12f.px)
                         itemRecycler.adapter =
                             MediaSocialAdapter(users, type, requireActivity())
                         itemRecycler.layoutManager = LinearLayoutManager(
@@ -642,22 +695,23 @@ class MediaInfoFragment : Fragment() {
                 // Openings & endings are on the Themes tab (MediaThemesFragment).
 
                 if (media.genres.isNotEmpty()) {
-                    val bind = ActivityGenreBinding.inflate(
+                    val bind = ItemTitleGridBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
                         false
                     )
                     bind.root.tag = "dynamic_view"
+                    bind.itemTitle.setText(R.string.genres)
                     val adapter = GenreAdapter(type)
-                    
-                    bind.mediaInfoGenresRecyclerView.adapter = adapter
-                    bind.mediaInfoGenresRecyclerView.layoutManager =
-                        GridLayoutManager(requireActivity(), (screenWidth / 156f).toInt())
+
+                    bind.itemGridRecycler.adapter = adapter
+                    bind.itemGridRecycler.layoutManager =
+                        GridLayoutManager(requireActivity(), (screenWidth / 156f).toInt().coerceAtLeast(2))
 
                     if (!offline) {
                         genreModel.doneListener = {
                             MainScope().launch {
-                                bind.mediaInfoGenresProgressBar.visibility = View.GONE
+                                bind.itemGridProgress.visibility = View.GONE
                             }
                         }
                         if (genreModel.genres != null) {
@@ -673,9 +727,9 @@ class MediaInfoFragment : Fragment() {
                             }
                         }
                     } else {
-                        bind.mediaInfoGenresProgressBar.visibility = View.GONE
+                        bind.itemGridProgress.visibility = View.GONE
                         media.genres.forEach { genre ->
-                             adapter.addGenre(Pair(genre, ""))
+                            adapter.addGenre(Pair(genre, ""))
                         }
                     }
                     parent.addView(bind.root)
@@ -809,7 +863,7 @@ class MediaInfoFragment : Fragment() {
                         false
                     )
                     bind.root.tag = "dynamic_view"
-                    bind.itemTitle.text = "Rankings"
+                    bind.itemTitle.setText(R.string.rankings)
                     media.rankings?.forEach { rank ->
                         val chip = ItemChipBinding.inflate(
                             LayoutInflater.from(context),
@@ -989,6 +1043,7 @@ class MediaInfoFragment : Fragment() {
                             val adapter = GroupieAdapter()
                             media.review!!.forEach { adapter.add(ReviewAdapter(it)) }
                             itemTitle.setText(R.string.reviews)
+                            itemRecycler.updatePadding(left = 8f.px, right = 8f.px)
                             itemRecycler.adapter = adapter
                             itemRecycler.layoutManager = LinearLayoutManager(requireContext())
                             itemMore.visibility = View.VISIBLE

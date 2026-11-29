@@ -4,16 +4,16 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mediaInfoQuelContainer"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layout_marginHorizontal="24dp"
-    android:layout_marginTop="8dp"
-    android:layout_marginBottom="16dp">
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginTop="12dp"
+    android:layout_marginBottom="4dp">
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/mediaInfoPrequel"
         android:layout_width="0dp"
         android:layout_height="72dp"
-        android:layout_margin="8dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
         android:visibility="gone"
         app:cardCornerRadius="16dp"
@@ -67,7 +67,7 @@
         android:id="@+id/mediaInfoSequel"
         android:layout_width="0dp"
         android:layout_height="72dp"
-        android:layout_margin="8dp"
+        android:layout_margin="4dp"
         android:layout_weight="1"
         android:visibility="gone"
         app:cardCornerRadius="16dp"

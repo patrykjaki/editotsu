@@ -104,7 +104,8 @@ fun studioInformation(page: Int, perPage: Int) = """
           episodes
           nextAiringEpisode { episode }
           type
-          meanScore
+          meanScore,
+          popularity,
           startDate{ year }
           isFavourite
           format
@@ -177,7 +178,8 @@ fun staffInformation(page: Int, perPage: Int, includeDetails: Boolean = false) =
           episodes
           nextAiringEpisode { episode }
           type
-          meanScore
+          meanScore,
+          popularity,
           startDate{ year }
           isFavourite
           format

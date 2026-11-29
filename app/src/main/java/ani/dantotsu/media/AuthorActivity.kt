@@ -40,6 +40,7 @@ import kotlin.math.abs
 
 class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener {
     private lateinit var binding: ActivityCharacterBinding
+    private lateinit var worksController: WorksSectionController
     private val scope = lifecycleScope
     private val model: OtherDetailsViewModel by viewModels()
     private lateinit var author: Author
@@ -129,6 +130,17 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         } else {
             binding.characterFav.visibility = View.GONE
         }
+        val initialSort = savedInstanceState?.getString(STATE_SORT)
+            ?.let { name -> WorksSort.entries.firstOrNull { it.name == name } }
+            ?: WorksSort.POPULAR
+        worksController = WorksSectionController(
+            activity = this,
+            headerView = binding.worksHeader,
+            sortChip = binding.worksSortChip,
+            recyclerView = binding.characterRecyclerView,
+            initialSort = initialSort,
+        )
+
         model.getAuthor().observe(this) {
             if (it != null) {
                 val preservedFavState = author.isFav
@@ -144,11 +156,13 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                 if (!author.image.isNullOrBlank() && author.image != oldImage) {
                     binding.characterCoverImage.loadImage(author.image)
                 }
-                val workBanner = author.yearMedia?.values
-                    ?.asSequence()
-                    ?.flatten()
-                    ?.firstOrNull { media -> !media.banner.isNullOrBlank() }
-                    ?.banner
+                val workBanner = author.yearMedia?.let { mediaByYear ->
+                    WorksOrganizer.pickPopularBanner(
+                        yearMedia = mediaByYear,
+                        rescueMode = rescueMode,
+                        fallbackToCover = author.image.isNullOrBlank(),
+                    )
+                }
                 if (workBanner != null) {
                     banner.loadImage(workBanner)
                 } else if (!author.image.isNullOrBlank() && author.image != oldImage) {
@@ -178,14 +192,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                         LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
                 }
 
-                binding.characterRecyclerView.visibility = View.VISIBLE
-                if (author.yearMedia.isNullOrEmpty()) {
-                    binding.characterRecyclerView.visibility = View.GONE
-                }
-                val map = author.yearMedia ?: return@observe
-                // one home-style row per year, same as the studio page
-                binding.characterRecyclerView.adapter = YearRowsAdapter(map, this)
-                binding.characterRecyclerView.layoutManager = LinearLayoutManager(this)
+                worksController.submit(author.yearMedia)
             }
         }
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
@@ -233,6 +240,13 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     }
 
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (::worksController.isInitialized) {
+            outState.putString(STATE_SORT, worksController.currentSort.name)
+        }
+    }
+
     override fun onDestroy() {
         if (Refresh.activity.containsKey(this.hashCode())) {
             Refresh.activity.remove(this.hashCode())
@@ -272,6 +286,10 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.transparent)
         }
+    }
+
+    companion object {
+        private const val STATE_SORT = "author_works_sort"
     }
 }
 

@@ -88,6 +88,23 @@
                 app:tint="?attr/colorOnSurfaceVariant"
                 tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
+            <!-- Heart + compact count like button used by StudioActivity. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/characterFavCount"
+                style="@style/Widget.Material3.Button.TextButton.Icon"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:contentDescription="@string/add_fav"
+                android:fontFamily="@font/poppins_bold"
+                android:minWidth="48dp"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:tooltipText="@string/add_fav"
+                android:visibility="gone"
+                app:icon="@drawable/ic_round_favorite_border_24"
+                app:iconPadding="6dp"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute" />
+
             <ImageView
                 android:id="@+id/characterShare"
                 android:layout_width="48dp"
@@ -200,6 +217,41 @@
                 tools:listitem="@layout/item_character"
                 tools:orientation="horizontal"
                 tools:visibility="visible" />
+
+            <!-- Shared Works section header + sort control used by StudioActivity and AuthorActivity. -->
+            <LinearLayout
+                android:id="@+id/worksHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <TextView
+                    android:id="@+id/worksTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:accessibilityHeading="true"
+                    android:fontFamily="@font/poppins_bold"
+                    android:text="@string/works_title"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="16sp"
+                    tools:ignore="UnusedAttribute" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/worksSortChip"
+                    style="@style/Widget.Editotsu.Chip.Dropdown"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="16dp"
+                    android:text="@string/works_sort_popular" />
+            </LinearLayout>
 
             <ani.dantotsu.FadingEdgeRecyclerView
                 android:id="@+id/characterRecyclerView"

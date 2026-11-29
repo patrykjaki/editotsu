@@ -11,7 +11,6 @@
     tools:ignore="SpeakableTextPresentCheck">
 
     <androidx.core.widget.NestedScrollView
-
         android:id="@+id/mediaInfoScroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -23,9 +22,9 @@
 
             <ani.dantotsu.others.SkeletonView
                 android:id="@+id/mediaInfoProgressBar"
-        android:tag="lines"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:tag="lines"
                 android:visibility="gone"
                 tools:visibility="gone" />
 
@@ -37,414 +36,212 @@
                 android:visibility="gone"
                 tools:visibility="visible">
 
-                <TableLayout
+                <!-- Single header wrapper so displayTimer's countdown view at index 0 always lands above it. -->
+                <LinearLayout
+                    android:id="@+id/mediaInfoHeader"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp">
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
-                    <TableRow
+                    <include
+                        android:id="@+id/mediaInfoStatStrip"
+                        layout="@layout/view_media_stat_strip" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/mediaInfoFactsCard"
                         android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="16dp"
+                        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                        app:cardCornerRadius="12dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorPrimaryContainer"
+                        app:strokeWidth="1dp">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:id="@+id/mediaInfoFactsList"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/mean_score"
-                            android:textStyle="bold" />
+                            android:orientation="vertical"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="10dp" />
+                    </com.google.android.material.card.MaterialCardView>
 
-                        <TextView
-                            android:id="@+id/mediaInfoMeanScore"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd"
-                            android:textColor="?attr/colorPrimary" />
-
-                        <TextView
-                            android:id="@+id/textView3"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/poppins_bold"
-                            android:text="@string/score_suffix" />
-
-                    </TableRow>
-
-                    <TableRow
+                    <HorizontalScrollView
+                        android:id="@+id/mediaInfoPeopleScroll"
                         android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:clipToPadding="false"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:scrollbars="none"
+                        android:visibility="gone"
+                        tools:visibility="visible">
 
-                        <TextView
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/mediaInfoPeopleChips"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/status_title"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoStatus"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/mediaInfoTotalTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/total_eps"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoTotal"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:id="@+id/mediaInfoDurationContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/ep_duration"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoDuration"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/format"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoFormat"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/source"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoSource"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:id="@+id/mediaInfoStudioContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/main_studio"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoStudio"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd"
-                            android:textColor="?attr/colorPrimary" />
-                    </TableRow>
-
-                    <TableRow
-                        android:id="@+id/mediaInfoAuthorContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="horizontal"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/author"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoAuthor"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd"
-                            android:textColor="?attr/colorPrimary" />
-                    </TableRow>
-
-                    <TableRow
-                        android:id="@+id/mediaInfoSeasonContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="horizontal"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/season"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoSeason"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/start_date"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoStart"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/end_date"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoEnd"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/popularity"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoPopularity"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <TableRow
-                        android:layout_width="match_parent"
-                        android:layout_height="24dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/favourites"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoFavorites"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:fontFamily="@font/poppins_bold"
-                            android:textAlignment="textEnd" />
-                    </TableRow>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="16dp" />
+                            android:layout_height="wrap_content" />
+                    </HorizontalScrollView>
 
                     <LinearLayout
-                        android:id="@+id/mediaInfoNameRomajiContainer"
+                        android:id="@+id/mediaInfoTitlesBlock"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginEnd="16dp"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/mediaInfoNameRomajiContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone"
+                            tools:visibility="visible">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/poppins_semi_bold"
+                                android:text="@string/name_romaji"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/mediaInfoNameRomaji"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:breakStrategy="balanced"
+                                android:fontFamily="@font/poppins_bold"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="14sp"
+                                tools:targetApi="m" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/mediaInfoNameContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/poppins_semi_bold"
+                                android:text="@string/label_name"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="12sp" />
+
+                            <TextView
+                                android:id="@+id/mediaInfoName"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:breakStrategy="balanced"
+                                android:fontFamily="@font/poppins_bold"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="14sp"
+                                tools:targetApi="m" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/mediaNextChapterPredictionText"
+                    style="@style/Widget.Editotsu.SectionTitle"
+                    android:accessibilityHeading="true"
+                    android:text="@string/next_chapter_prediction"
+                    android:visibility="gone"
+                    tools:ignore="UnusedAttribute" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/mediaNextChapterPredictionCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorPrimaryContainer"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:id="@+id/mediaNextChapterPrediction"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/name_romaji"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoNameRomaji"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:breakStrategy="balanced"
-                            android:fontFamily="@font/poppins_bold"
-                            tools:targetApi="m" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/mediaInfoNameContainer"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.58"
-                            android:text="@string/label_name"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/mediaInfoName"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:breakStrategy="balanced"
-                            android:fontFamily="@font/poppins_bold"
-                            tools:targetApi="m" />
-                    </LinearLayout>
-                </TableLayout>
-                <TextView
-                    android:id="@+id/mediaNextChapterPredictionText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="@string/next_chapter_prediction"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
-
-                <LinearLayout
-                    android:id="@+id/mediaNextChapterPrediction"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="16dp"
-                    android:visibility="gone" />
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="10dp" />
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:id="@+id/mediaAnimeAdaptationText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:fontFamily="@font/poppins_bold"
+                    style="@style/Widget.Editotsu.SectionTitle"
+                    android:accessibilityHeading="true"
                     android:text="@string/anime_adaptation"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
+                    android:visibility="gone"
+                    tools:ignore="UnusedAttribute" />
 
-                <LinearLayout
-                    android:id="@+id/mediaAnimeAdaptation"
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/mediaAnimeAdaptationCard"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="16dp"
-                    android:visibility="gone" />
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorPrimaryContainer"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:id="@+id/mediaAnimeAdaptation"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="10dp" />
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:id="@+id/mediaInfoDescriptionText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
-                    android:fontFamily="@font/poppins_bold"
+                    style="@style/Widget.Editotsu.SectionTitle"
+                    android:accessibilityHeading="true"
                     android:text="@string/description"
-                    android:textSize="16sp" />
+                    tools:ignore="UnusedAttribute" />
 
                 <TextView
                     android:id="@+id/mediaInfoDescription"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
                     android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.25"
                     android:maxLines="5"
-                    android:padding="16dp"
-                    android:text="@string/description" />
+                    android:text="@string/description"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/mediaInfoDescriptionToggle"
+                    style="@style/Widget.Editotsu.BioToggle"
+                    android:text="@string/show_more"
+                    android:visibility="gone"
+                    app:drawableEndCompat="@drawable/ic_round_arrow_drop_down_24"
+                    app:drawableTint="?attr/colorPrimary"
+                    tools:visibility="visible" />
 
             </LinearLayout>
         </FrameLayout>

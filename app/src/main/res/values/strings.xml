@@ -2228,4 +2228,12 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="blood_type">Blood type</string>
     <string name="occupations">Occupations</string>
     <string name="years_active_present">%1$d–present</string>
+    <string name="info_stat_episodes">Episodes</string>
+    <string name="info_stat_chapters">Chapters</string>
+    <string name="info_aired">Aired</string>
+    <string name="info_published">Published</string>
+    <string name="rankings">Rankings</string>
+    <string name="works_title">Works</string>
+    <string name="works_sort_popular">Popular</string>
+    <string name="works_sort_title">Sort works</string>
 </resources>

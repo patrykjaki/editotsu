@@ -11,8 +11,9 @@
         android:id="@+id/infoRowLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:alpha="0.58"
-        android:textStyle="bold"
+        android:fontFamily="@font/poppins_semi_bold"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="13sp"
         tools:text="Season 1" />
 
     <TextView
@@ -23,5 +24,7 @@
         android:layout_weight="1"
         android:fontFamily="@font/poppins_bold"
         android:textAlignment="textEnd"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="13sp"
         tools:text="Vol 1–7 · Ch 1–58" />
 </LinearLayout>
