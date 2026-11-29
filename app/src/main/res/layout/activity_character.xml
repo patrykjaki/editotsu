@@ -266,6 +266,17 @@
                 tools:layoutManager="GridLayoutManager"
                 tools:listitem="@layout/item_media_compact"
                 tools:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/worksShowAll"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_gravity="center_horizontal"
+                android:fontFamily="@font/poppins_bold"
+                android:visibility="gone"
+                tools:text="Show all (412)"
+                tools:visibility="visible" />
         </LinearLayout>
 
     </androidx.core.widget.NestedScrollView>

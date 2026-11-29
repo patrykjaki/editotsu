@@ -88,15 +88,28 @@ class MediaInfoFragment : Fragment() {
     }
 
     /** One label/value line in a section, styled like the info card at the top of the page. */
-    private fun addInfoRow(parent: android.widget.LinearLayout, label: String, value: String, accent: Boolean = false) {
+    private fun addInfoRow(
+        parent: android.widget.LinearLayout,
+        label: String,
+        value: String,
+        accent: Boolean = false,
+        onClick: (() -> Unit)? = null,
+    ) {
         val row = ani.dantotsu.databinding.ItemMediaInfoRowBinding.inflate(layoutInflater, parent, false)
         val vertPad = 2f.px
         row.root.setPadding(0, vertPad, 0, vertPad)
         row.infoRowLabel.text = label
         row.infoRowValue.text = value
-        if (accent) row.infoRowValue.setTextColor(
+        if (accent || onClick != null) row.infoRowValue.setTextColor(
             MaterialColors.getColor(row.root, androidx.appcompat.R.attr.colorPrimary)
         )
+        if (onClick != null) {
+            val ripple = android.util.TypedValue()
+            row.root.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            row.root.setBackgroundResource(ripple.resourceId)
+            row.root.setSafeOnClickListener { onClick() }
+        }
+        row.root.setOnLongClickListener { copyToClipboard(value); true }
         parent.addView(row.root)
     }
 
@@ -221,17 +234,22 @@ class MediaInfoFragment : Fragment() {
                 binding.mediaInfoProgressBar.visibility = View.GONE
                 binding.mediaInfoContainer.visibility = View.VISIBLE
 
-                val primaryTitle = media.name ?: media.nameRomaji
-                binding.mediaInfoName.text = primaryTitle
+                // the page title already shows the user's preferred title; list only the other ones
+                fun other(title: String?) = title?.takeIf {
+                    it.isNotBlank() && !it.equals(media.userPreferredName, ignoreCase = true)
+                }
+                val english = other(media.name)
+                val romaji = other(media.nameRomaji)?.takeIf { !it.equals(media.name, ignoreCase = true) }
+                binding.mediaInfoNameContainer.isVisible = english != null
+                binding.mediaInfoName.text = english
                 binding.mediaInfoName.setOnLongClickListener {
-                    copyToClipboard(primaryTitle)
+                    copyToClipboard(english ?: "")
                     true
                 }
-                val showRomaji = media.name != null && media.name != media.nameRomaji
-                binding.mediaInfoNameRomajiContainer.isVisible = showRomaji
-                binding.mediaInfoNameRomaji.text = media.nameRomaji
+                binding.mediaInfoNameRomajiContainer.isVisible = romaji != null
+                binding.mediaInfoNameRomaji.text = romaji
                 binding.mediaInfoNameRomaji.setOnLongClickListener {
-                    copyToClipboard(media.nameRomaji)
+                    copyToClipboard(romaji ?: "")
                     true
                 }
 
@@ -293,127 +311,56 @@ class MediaInfoFragment : Fragment() {
 
                 val factsBox = binding.mediaInfoFactsList
                 factsBox.removeAllViews()
-                val statusSummary = listOfNotNull(
-                    MediaInfoFormatter.formatMediaLabel(media.status),
-                    MediaInfoFormatter.formatMediaLabel(media.format),
-                    MediaInfoFormatter.formatMediaLabel(media.source),
-                ).joinToString(" · ")
-                if (statusSummary.isNotEmpty()) {
-                    addInfoRow(factsBox, getString(R.string.status_title), statusSummary)
+                // one fact per row, label left and value right, like Dantotsu's info card
+                fun fact(label: Int, value: String?, onClick: (() -> Unit)? = null) {
+                    if (!value.isNullOrBlank()) addInfoRow(factsBox, getString(label), value, onClick = onClick)
                 }
-                val airedLine = MediaInfoFormatter.formatAiredLine(
-                    season = media.anime?.season,
-                    seasonYear = media.anime?.seasonYear,
-                    start = media.startDate,
-                    end = media.endDate,
+                fun openStudio(studio: Studio) = ContextCompat.startActivity(
+                    requireActivity(),
+                    Intent(requireContext(), StudioActivity::class.java).putExtra("studio", studio as Serializable),
+                    null,
                 )
-                if (airedLine != null) {
-                    val dateLabel = getString(
-                        if (media.anime != null) R.string.info_aired else R.string.info_published
-                    )
-                    addInfoRow(factsBox, dateLabel, airedLine)
+                fun openAuthor(author: Author) = ContextCompat.startActivity(
+                    requireActivity(),
+                    Intent(requireContext(), AuthorActivity::class.java).putExtra("author", author as Serializable),
+                    null,
+                )
+                fact(R.string.status_title, MediaInfoFormatter.formatMediaLabel(media.status))
+                fact(R.string.format, MediaInfoFormatter.formatMediaLabel(media.format))
+                fact(R.string.source, MediaInfoFormatter.formatMediaLabel(media.source))
+                media.anime?.mainStudio?.let { studio -> fact(R.string.studio, studio.name) { openStudio(studio) } }
+                // other companies: one row, each name its own link
+                val mainStudioId = media.anime?.mainStudio?.id
+                val producers = media.anime?.producers
+                    ?.filter { it.id != "null" && it.id != mainStudioId && it.name.isNotBlank() }
+                    .orEmpty()
+                if (producers.isNotEmpty()) {
+                    val accent = MaterialColors.getColor(factsBox, androidx.appcompat.R.attr.colorPrimary)
+                    val names = android.text.SpannableStringBuilder()
+                    producers.forEachIndexed { i, producer ->
+                        if (i > 0) names.append(", ")
+                        val from = names.length
+                        names.append(producer.name)
+                        names.setSpan(object : android.text.style.ClickableSpan() {
+                            override fun onClick(widget: View) { openStudio(producer) }
+                            override fun updateDrawState(ds: android.text.TextPaint) { ds.color = accent }
+                        }, from, names.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                    addInfoRow(factsBox, getString(R.string.producers), names.toString())
+                    (factsBox.getChildAt(factsBox.childCount - 1)
+                        .findViewById<TextView>(R.id.infoRowValue)).apply {
+                        text = names
+                        movementMethod = android.text.method.LinkMovementMethod.getInstance()
+                    }
                 }
+                (media.anime?.author ?: media.manga?.author)?.let { author ->
+                    fact(R.string.author, author.name, if (offline) null else ({ openAuthor(author) }))
+                }
+                fact(R.string.season, MediaInfoFormatter.formatSeason(media.anime?.season, media.anime?.seasonYear))
+                fact(R.string.start_date, MediaInfoFormatter.formatFuzzyDate(media.startDate))
+                fact(R.string.end_date, MediaInfoFormatter.formatFuzzyDate(media.endDate))
                 binding.mediaInfoFactsCard.isVisible = factsBox.childCount > 0
 
-                val peopleChips = binding.mediaInfoPeopleChips
-                peopleChips.removeAllViews()
-                fun addPersonChip(
-                    label: String,
-                    iconRes: Int?,
-                    primaryIcon: Boolean,
-                    onClick: (() -> Unit)?,
-                ) {
-                    if (label.isBlank()) return
-                    val chip = ItemChipBinding.inflate(
-                        LayoutInflater.from(context),
-                        peopleChips,
-                        false,
-                    ).root
-                    chip.text = label
-                    if (iconRes != null) {
-                        chip.setChipIconResource(iconRes)
-                        chip.isChipIconVisible = true
-                        chip.chipIconSize = 16f.px.toFloat()
-                        val tintAttr = if (primaryIcon) {
-                            androidx.appcompat.R.attr.colorPrimary
-                        } else {
-                            com.google.android.material.R.attr.colorOnSurfaceVariant
-                        }
-                        chip.chipIconTint = ColorStateList.valueOf(MaterialColors.getColor(chip, tintAttr))
-                    }
-                    if (onClick != null) {
-                        chip.setSafeOnClickListener { onClick() }
-                    } else {
-                        chip.isClickable = false
-                    }
-                    chip.setOnLongClickListener { copyToClipboard(label); true }
-                    peopleChips.addView(chip)
-                }
-
-                if (media.anime != null) {
-                    val mainStudio = media.anime.mainStudio
-                    if (mainStudio != null) {
-                        addPersonChip(mainStudio.name, R.drawable.ic_round_movie_filter_24, primaryIcon = true) {
-                            ContextCompat.startActivity(
-                                requireActivity(),
-                                Intent(requireContext(), StudioActivity::class.java).putExtra(
-                                    "studio",
-                                    mainStudio as Serializable
-                                ),
-                                null
-                            )
-                        }
-                    }
-                    val animeAuthor = media.anime.author
-                    if (animeAuthor != null) {
-                        addPersonChip(animeAuthor.name ?: "", R.drawable.ic_round_person_24, primaryIcon = true) {
-                            ContextCompat.startActivity(
-                                requireActivity(),
-                                Intent(requireContext(), AuthorActivity::class.java).putExtra(
-                                    "author",
-                                    animeAuthor as Serializable
-                                ),
-                                null
-                            )
-                        }
-                    }
-                    media.anime.producers
-                        ?.filter { it.id != "null" && it.id != mainStudio?.id }
-                        ?.forEach { producer ->
-                            addPersonChip(producer.name, iconRes = null, primaryIcon = false) {
-                                ContextCompat.startActivity(
-                                    requireActivity(),
-                                    Intent(activity, StudioActivity::class.java).putExtra(
-                                        "studio",
-                                        producer as Serializable
-                                    ),
-                                    null
-                                )
-                            }
-                        }
-                } else if (media.manga != null) {
-                    val mangaAuthor = media.manga.author
-                    if (mangaAuthor != null) {
-                        addPersonChip(
-                            label = mangaAuthor.name ?: "",
-                            iconRes = R.drawable.ic_round_person_24,
-                            primaryIcon = true,
-                            onClick = if (!offline) {
-                                {
-                                    ContextCompat.startActivity(
-                                        requireActivity(),
-                                        Intent(activity, AuthorActivity::class.java).putExtra(
-                                            "author",
-                                            mangaAuthor as Serializable
-                                        ),
-                                        null
-                                    )
-                                }
-                            } else null,
-                        )
-                    }
-                }
-                binding.mediaInfoPeopleScroll.isVisible = peopleChips.childCount > 0
 
                 val rawDesc = media.description?.takeIf { it.isNotBlank() && it != "null" }
                 val desc = rawDesc?.let {

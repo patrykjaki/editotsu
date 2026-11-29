@@ -1,6 +1,7 @@
 package ani.dantotsu.media
 
 import android.view.View
+import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentActivity
@@ -27,12 +28,17 @@ internal class WorksSectionController(
     private val headerView: View,
     private val sortChip: Chip,
     private val recyclerView: RecyclerView,
+    private val showAllButton: View,
     initialSort: WorksSort = WorksSort.POPULAR,
 ) {
     var currentSort: WorksSort = initialSort
         private set
 
     private var yearMedia: Map<String, List<Media>> = emptyMap()
+
+    // the grid sits in the page's scroll view and inflates every card, so a big studio opens on
+    // its top works; "Show all" adds the rest on request
+    private var showAll = false
     private val sortOptions = listOf(WorksSort.POPULAR, WorksSort.NEWEST, WorksSort.OLDEST)
 
     init {
@@ -49,6 +55,7 @@ internal class WorksSectionController(
                 val next = sortOptions.getOrNull(picked) ?: return@single
                 if (next == currentSort) return@single
                 currentSort = next
+                showAll = false
                 updateChipLabel()
                 render()
             }
@@ -60,6 +67,7 @@ internal class WorksSectionController(
         val hasAny = yearMedia.values.any { it.isNotEmpty() }
         headerView.isVisible = hasAny
         recyclerView.isVisible = hasAny
+        showAllButton.isVisible = false
         if (hasAny) {
             render()
         }
@@ -74,11 +82,19 @@ internal class WorksSectionController(
                 val gridPad = 8f.px
                 recyclerView.updatePadding(left = gridPad, right = gridPad)
                 recyclerView.layoutManager = GridLayoutManager(activity, spanCount)
-                val popular = WorksOrganizer.sortPopular(yearMedia, rescueMode).toMutableList()
-                recyclerView.adapter = MediaAdaptor(0, popular, activity, matchParent = true)
+                val popular = WorksOrganizer.sortPopular(yearMedia, rescueMode)
+                val shown = if (showAll) popular else popular.take(POPULAR_FIRST)
+                recyclerView.adapter = MediaAdaptor(0, shown.toMutableList(), activity, matchParent = true)
+                showAllButton.isVisible = shown.size < popular.size
+                (showAllButton as? TextView)?.text = activity.getString(R.string.stats_show_all, popular.size)
+                showAllButton.setOnClickListener {
+                    showAll = true
+                    render()
+                }
             }
 
             WorksSort.NEWEST, WorksSort.OLDEST -> {
+                showAllButton.isVisible = false
                 recyclerView.updatePadding(left = 0, right = 0)
                 recyclerView.layoutManager = LinearLayoutManager(activity)
                 val folded = WorksOrganizer.buildYearRows(
@@ -102,3 +118,5 @@ internal class WorksSectionController(
         WorksSort.OLDEST -> activity.getString(R.string.oldest)
     }
 }
+
+private const val POPULAR_FIRST = 60

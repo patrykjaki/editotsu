@@ -69,23 +69,6 @@
                             android:paddingVertical="10dp" />
                     </com.google.android.material.card.MaterialCardView>
 
-                    <HorizontalScrollView
-                        android:id="@+id/mediaInfoPeopleScroll"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:clipToPadding="false"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:scrollbars="none"
-                        android:visibility="gone"
-                        tools:visibility="visible">
-
-                        <com.google.android.material.chip.ChipGroup
-                            android:id="@+id/mediaInfoPeopleChips"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
-                    </HorizontalScrollView>
 
                     <LinearLayout
                         android:id="@+id/mediaInfoTitlesBlock"
@@ -228,7 +211,7 @@
                     android:layout_marginTop="4dp"
                     android:layout_marginEnd="16dp"
                     android:ellipsize="end"
-                    android:lineSpacingMultiplier="1.25"
+                    android:lineSpacingMultiplier="1.1"
                     android:maxLines="5"
                     android:text="@string/description"
                     android:textColor="?attr/colorOnSurfaceVariant"

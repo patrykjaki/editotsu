@@ -130,8 +130,8 @@
     <string name="delete">Delete</string>
     <string name="remove">Remove</string>
 
-    <string name="label_name">Name</string>
-    <string name="name_romaji">Name Romaji</string>
+    <string name="label_name">English title</string>
+    <string name="name_romaji">Romaji title</string>
     <string name="mean_score">Mean score</string>
     <string name="format">Format</string>
     <string name="status_title">Status</string>
@@ -150,6 +150,7 @@
     <string name="source">Source</string>
     <string name="main_studio">Studio</string>
     <string name="producers">Producers</string>
+    <string name="studio">Studio</string>
     <string name="external_links">External links</string>
     <string name="genres">Genres</string>
     <string name="description">Synopsis</string>

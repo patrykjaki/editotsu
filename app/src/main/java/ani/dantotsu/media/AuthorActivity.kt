@@ -138,6 +138,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
             headerView = binding.worksHeader,
             sortChip = binding.worksSortChip,
             recyclerView = binding.characterRecyclerView,
+            showAllButton = binding.worksShowAll,
             initialSort = initialSort,
         )
 
