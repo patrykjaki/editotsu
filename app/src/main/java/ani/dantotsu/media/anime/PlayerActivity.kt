@@ -118,6 +118,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.startMainActivity
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
@@ -409,6 +410,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

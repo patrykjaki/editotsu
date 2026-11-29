@@ -70,6 +70,10 @@ class ThemeManager(private val context: Activity) {
         window.statusBarColor = 0x00000000
         context.setTheme(themeToApply)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        // one place for every screen: dark icons on light backgrounds, light on dark. Screens with
+        // artwork under the status bar (home banners, media page, character banner, player,
+        // readers) switch to white icons themselves with statusBarOverArtwork(true).
+        context.followThemeStatusBarIcons()
     }
 
     fun setWindowFlag(activity: Activity, bits: Int, on: Boolean) {

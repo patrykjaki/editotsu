@@ -132,6 +132,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // would start before the views exist; drop them; the pager recreates them.
         super.onCreate(if (needsFetch) null else savedInstanceState)
         ThemeManager(this).applyTheme(MediaSingleton.bitmap)
+        statusBarOverArtwork(true)
         // Activity-result launchers must be registered before the activity starts,
         // so this cannot wait for an async load.
         launcher = LauncherWrapper(this, ActivityResultContracts.OpenDocumentTree())

@@ -12,10 +12,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
-import ani.dantotsu.EmptyAdapter
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
 import ani.dantotsu.connections.anilist.Anilist
@@ -34,6 +31,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import com.google.android.material.appbar.AppBarLayout
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
@@ -58,6 +56,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         super.onCreate(savedInstanceState)
 
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true)
         binding = ActivityCharacterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -146,22 +145,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                 if (author.yearMedia.isNullOrEmpty()) {
                     binding.characterRecyclerView.visibility = View.GONE
                 }
-                val titlePosition = arrayListOf<Int>()
-                val concatAdapter = ConcatAdapter()
                 val map = author.yearMedia ?: return@observe
-                val keys = map.keys.toTypedArray()
-                var pos = 0
-
-                val gridSize = (screenWidth / 124f).toInt()
-                val gridLayoutManager = GridLayoutManager(this, gridSize)
-                gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int {
-                        return when (position in titlePosition) {
-                            true -> gridSize
-                            else -> 1
-                        }
-                    }
-                }
                 val desc = createDesc(author)
                 if (desc.isNotBlank()) {
                     binding.authorCharacterDesc.visibility = View.VISIBLE
@@ -171,18 +155,9 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                 } else {
                     binding.authorCharacterDesc.visibility = View.GONE
                 }
-                for (i in keys.indices) {
-                    val medias = map[keys[i]]!!
-                    val empty = if (medias.size >= 4) medias.size % 4 else 4 - medias.size
-                    titlePosition.add(pos)
-                    pos += (empty + medias.size + 1)
-
-                    concatAdapter.addAdapter(TitleAdapter("${keys[i]} (${medias.size})"))
-                    concatAdapter.addAdapter(MediaAdaptor(0, medias, this, true))
-                    concatAdapter.addAdapter(EmptyAdapter(empty))
-                }
-                binding.characterRecyclerView.adapter = concatAdapter
-                binding.characterRecyclerView.layoutManager = gridLayoutManager
+                // one home-style row per year, same as the studio page
+                binding.characterRecyclerView.adapter = YearRowsAdapter(map, this)
+                binding.characterRecyclerView.layoutManager = LinearLayoutManager(this)
 
                 binding.authorCharactersRecycler.visibility = View.VISIBLE
                 binding.AuthorCharactersText.visibility = View.VISIBLE
@@ -260,11 +235,13 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
         if (percentage >= percent && !isCollapsed) {
             isCollapsed = true
+            statusBarOverArtwork(false)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.nav_bg)
         }
         if (percentage <= percent && isCollapsed) {
             isCollapsed = false
+            statusBarOverArtwork(true)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.transparent)
         }

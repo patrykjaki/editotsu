@@ -51,11 +51,10 @@ class SearchHistoryAdapter(
         previousList: MutableList<String>,
         currentList: MutableList<String>,
     ) {
-        // Refresh grouped-card outer corners whenever the first or last row changes.
-        if (currentList.isNotEmpty()) {
-            notifyItemChanged(0)
-            if (currentList.size > 1) notifyItemChanged(currentList.lastIndex)
-        }
+        // Every row's card shape depends on its position: a search moved to the top leaves the old
+        // first row second with its big top corners, so recompute all of them (6 rows at most).
+        // The payload redraws only the shape, no rebind or flicker.
+        if (currentList.isNotEmpty()) notifyItemRangeChanged(0, currentList.size, SHAPE)
         onListChanged?.invoke()
     }
 
@@ -116,17 +115,28 @@ class SearchHistoryAdapter(
     override fun onBindViewHolder(
         holder: SearchHistoryViewHolder,
         position: Int,
+        payloads: MutableList<Any>,
+    ) {
+        if (payloads.isNotEmpty() && payloads.all { it == SHAPE }) {
+            applyShape(holder, position)
+            return
+        }
+        onBindViewHolder(holder, position)
+    }
+
+    private fun applyShape(holder: SearchHistoryViewHolder, position: Int) =
+        SettingsCards.apply(holder.itemView, first = position == 0, last = position == itemCount - 1)
+
+    override fun onBindViewHolder(
+        holder: SearchHistoryViewHolder,
+        position: Int,
     ) {
         val item = getItem(position)
         holder.binding.searchHistoryTextView.text = item
         holder.binding.closeTextView.contentDescription =
             holder.itemView.context.getString(R.string.remove_recent_search, item)
 
-        SettingsCards.apply(
-            holder.itemView,
-            first = position == 0,
-            last = position == itemCount - 1,
-        )
+        applyShape(holder, position)
 
         holder.binding.closeTextView.setOnClickListener {
             val currentPosition = holder.bindingAdapterPosition
@@ -145,6 +155,8 @@ class SearchHistoryAdapter(
     }
 
     companion object {
+        private const val SHAPE = "shape"
+
         val DIFF_CALLBACK_INSTALLED = object : DiffUtil.ItemCallback<String>() {
             override fun areItemsTheSame(
                 oldItem: String,

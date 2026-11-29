@@ -33,6 +33,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         super.onCreate(savedInstanceState)
 
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true)
         binding = ActivityCharacterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -196,11 +198,13 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
         if (percentage >= percent && !isCollapsed) {
             isCollapsed = true
+            statusBarOverArtwork(false)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.nav_bg)
         }
         if (percentage <= percent && isCollapsed) {
             isCollapsed = false
+            statusBarOverArtwork(true)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.transparent)
         }

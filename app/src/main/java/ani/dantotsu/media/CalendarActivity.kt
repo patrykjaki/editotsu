@@ -1,6 +1,5 @@
 package ani.dantotsu.media
 
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.others.setDropdownText
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -79,7 +78,6 @@ class CalendarActivity : AppCompatActivity() {
             }
         }
         setContentView(binding.root)
-        followThemeStatusBarIcons()
 
         binding.calendarBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         showWeekPlaceholder()

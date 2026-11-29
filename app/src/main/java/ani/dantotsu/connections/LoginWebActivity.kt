@@ -1,7 +1,6 @@
 package ani.dantotsu.connections
 
 import ani.dantotsu.getThemeColor
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
@@ -123,7 +122,6 @@ class LoginWebActivity : AppCompatActivity() {
             insets
         }
         setContentView(root)
-        followThemeStatusBarIcons()
         onBackPressedDispatcher.addCallback(this) {
             if (web.canGoBack()) web.goBack() else finish()
         }

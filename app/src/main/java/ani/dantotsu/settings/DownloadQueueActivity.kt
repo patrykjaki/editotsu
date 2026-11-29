@@ -57,7 +57,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
@@ -117,7 +116,6 @@ class DownloadQueueActivity : AppCompatActivity() {
         ThemeManager(this).applyTheme()
         binding = ActivityDownloadQueueBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
         initActivity(this)
 
         selectedType = when (savedInstanceState?.getInt(STATE_SELECTED_TYPE, 0) ?: 0) {

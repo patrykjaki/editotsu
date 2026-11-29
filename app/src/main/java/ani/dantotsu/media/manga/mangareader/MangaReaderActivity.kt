@@ -100,6 +100,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.showSystemBarsRetractView
 import ani.dantotsu.snackString
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.tryWith
 import ani.dantotsu.util.customAlertDialog
 import com.alexvasilkov.gestures.views.GestureFrameLayout
@@ -244,6 +245,7 @@ class MangaReaderActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true)
         binding = ActivityMangaReaderBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.mangaReaderBack.setOnClickListener {

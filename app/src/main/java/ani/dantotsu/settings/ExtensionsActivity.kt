@@ -39,7 +39,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import com.google.android.material.tabs.TabLayout
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -69,7 +68,6 @@ class ExtensionsActivity : AppCompatActivity() {
         ThemeManager(this).applyTheme()
         binding = ActivityExtensionsBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
         initActivity(this)
 
         supportFragmentManager.addOnBackStackChangedListener {

@@ -10,9 +10,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.GridLayoutManager
-import ani.dantotsu.EmptyAdapter
+import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
 import ani.dantotsu.databinding.ActivityStudioBinding
@@ -41,8 +39,6 @@ class StudioActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         initActivity(this)
-
-        val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
         binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         binding.studioRecycler.updatePadding(bottom = 64f.px + navBarHeight)
@@ -91,35 +87,9 @@ class StudioActivity : AppCompatActivity() {
                 binding.studioProgressBar.visibility = View.GONE
                 binding.studioRecycler.visibility = View.VISIBLE
 
-                val titlePosition = arrayListOf<Int>()
-                val concatAdapter = ConcatAdapter()
                 val map = studio!!.yearMedia ?: return@observe
-                val keys = map.keys.toTypedArray()
-                var pos = 0
-
-                val gridSize = (screenWidth / 124f).toInt()
-                val gridLayoutManager = GridLayoutManager(this, gridSize)
-                gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int {
-                        return when (position in titlePosition) {
-                            true -> gridSize
-                            else -> 1
-                        }
-                    }
-                }
-                for (i in keys.indices) {
-                    val medias = map[keys[i]]!!
-                    val empty = if (medias.size >= 4) medias.size % 4 else 4 - medias.size
-                    titlePosition.add(pos)
-                    pos += (empty + medias.size + 1)
-
-                    concatAdapter.addAdapter(TitleAdapter("${keys[i]} (${medias.size})"))
-                    concatAdapter.addAdapter(MediaAdaptor(0, medias, this, true))
-                    concatAdapter.addAdapter(EmptyAdapter(empty))
-                }
-
-                binding.studioRecycler.adapter = concatAdapter
-                binding.studioRecycler.layoutManager = gridLayoutManager
+                binding.studioRecycler.adapter = YearRowsAdapter(map, this)
+                binding.studioRecycler.layoutManager = LinearLayoutManager(this)
             }
         }
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }

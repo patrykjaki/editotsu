@@ -39,7 +39,6 @@ import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import nl.joery.animatedbottombar.AnimatedBottomBar
-import ani.dantotsu.themes.followThemeStatusBarIcons
 
 class NoInternet : AppCompatActivity() {
     private lateinit var binding: ActivityNoInternetBinding
@@ -51,7 +50,6 @@ class NoInternet : AppCompatActivity() {
 
         binding = ActivityNoInternetBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
 
         binding.offlineGoOnline.setOnClickListener {
             PrefManager.setVal(PrefName.OfflineMode, false)

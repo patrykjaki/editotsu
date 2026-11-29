@@ -22,7 +22,6 @@ import ani.dantotsu.profile.ChartBuilder.MediaType
 import ani.dantotsu.profile.ChartBuilder.StatType
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.toast
 import com.google.android.material.color.MaterialColors
 import kotlin.math.roundToInt
@@ -36,7 +35,6 @@ class SingleStatActivity : AppCompatActivity() {
         initActivity(this)
         binding = ActivitySingleStatBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
 
         val section = chartSection
         if (section == null || section.entries.isEmpty()) {

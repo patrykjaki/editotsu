@@ -26,7 +26,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.toast
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,6 @@ class ThemesActivity : AppCompatActivity() {
         ThemeManager(this).applyTheme()
         binding = ActivityThemesBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
         initActivity(this)
         controls = ThemeDownloadControls(this) { adapter.notifyDataSetChanged() }
         binding.themesList.updatePadding(top = statusBarHeight, bottom = navBarHeight + binding.themesList.paddingBottom)

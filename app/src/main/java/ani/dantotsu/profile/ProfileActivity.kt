@@ -40,7 +40,6 @@ import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.toast
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.appbar.AppBarLayout
@@ -66,7 +65,6 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
         }
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        followThemeStatusBarIcons()
         val context = this
         navBar = binding.profileNavBar
         val feedTab = navBar.createTab(R.drawable.ic_round_filter_24, "Feed")
