@@ -51,16 +51,22 @@ class StudioActivity : AppCompatActivity() {
             onBackPressedDispatcher.onBackPressed()
         }
 
-        var isFav = false
-        binding.studioFav.visibility = if (ani.dantotsu.connections.anilist.Anilist.token != null) View.VISIBLE else View.GONE
+        var isFav = studio?.isFavourite == true
+        // like a like button: heart + how many people favourited it; signed out it only shows the count
+        var favCount = studio?.favourites ?: 0
+        val signedIn = ani.dantotsu.connections.anilist.Anilist.token != null
+        binding.studioFav.isClickable = signedIn
+        binding.studioFav.visibility = if (signedIn || favCount > 0) View.VISIBLE else View.GONE
+        showFav(isFav, favCount)
         scope.launch(Dispatchers.IO) {
+            if (!signedIn) return@launch
             val studioId = studio?.id?.toIntOrNull() ?: return@launch
             isFav = ani.dantotsu.connections.anilist.Anilist.query.isUserFav(
                 ani.dantotsu.connections.anilist.AnilistMutations.FavType.STUDIO,
                 studioId
             )
             withContext(Dispatchers.Main) {
-                showFav(isFav)
+                showFav(isFav, favCount)
             }
         }
         binding.studioFav.setOnClickListener {
@@ -73,8 +79,8 @@ class StudioActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     if (success) {
                         isFav = !isFav
-                        showFav(isFav)
-                        ani.dantotsu.snackString(if (isFav) "Added to favorites" else "Removed from favorites")
+                        favCount = (favCount + if (isFav) 1 else -1).coerceAtLeast(0)
+                        showFav(isFav, favCount)
                     }
                 }
             }
@@ -119,11 +125,20 @@ class StudioActivity : AppCompatActivity() {
     }
 
     // filled heart = favourite, like the character page; state by shape, not colour
-    private fun showFav(fav: Boolean) {
+    private fun showFav(fav: Boolean, count: Int) {
         binding.studioFav.setIconResource(
             if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
         )
+        binding.studioFav.text = if (count > 0) compactCount(count) else ""
         binding.studioFav.contentDescription =
             getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
     }
+}
+
+/** 950, 1.2k, 38k, 1.4M: the way like counts read. */
+internal fun compactCount(n: Int): String = when {
+    n < 1_000 -> n.toString()
+    n < 10_000 -> "%.1fk".format(java.util.Locale.US, n / 1_000.0).replace(".0k", "k")
+    n < 1_000_000 -> "${n / 1_000}k"
+    else -> "%.1fM".format(java.util.Locale.US, n / 1_000_000.0).replace(".0M", "M")
 }

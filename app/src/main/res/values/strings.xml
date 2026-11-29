@@ -162,12 +162,12 @@
     <string name="roles">Roles</string>
     <string name="details">Details</string>
 
-    <string name="play_yt">Play on Youtube</string>
+    <string name="play_yt">Play on YouTube</string>
     <string name="eps">Episodes</string>
     <string name="ep">Episode</string>
     <string name="chaps">Chapters</string>
     <string name="chap">Chapter</string>
-    <string name="wrong"><u>Wrong Title?</u></string>
+    <string name="wrong">Wrong title?</string>
     <string name="source_not_found">
         Nothing came up from this source.\n
         Let\'s look elsewhere.
@@ -1163,6 +1163,8 @@
     <string name="scanlator">Scanlator</string>
     <string name="set_cookies">Set cookies</string>
     <string name="open_website">Open website</string>
+    <string name="metadata_source">Metadata source</string>
+    <string name="comments_offline">You need an internet connection to view comments.</string>
 
     <string name="lorem_ipsum" translatable="false">
 

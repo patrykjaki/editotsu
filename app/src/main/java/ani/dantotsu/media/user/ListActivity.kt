@@ -9,7 +9,6 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.widget.addTextChangedListener
@@ -24,6 +23,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.followThemeStatusBarIcons
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.Dispatchers
@@ -42,23 +42,19 @@ class ListActivity : AppCompatActivity() {
         ThemeManager(this).applyTheme()
         binding = ActivityListBinding.inflate(layoutInflater)
 
-        val primaryColor = getThemeColor(com.google.android.material.R.attr.colorSurface)
+        val surfaceColor = getThemeColor(com.google.android.material.R.attr.colorSurface)
         val primaryTextColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-        val secondaryTextColor = getThemeColor(com.google.android.material.R.attr.colorOutline)
+        val secondaryTextColor = getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
 
-        window.statusBarColor = primaryColor
-        window.navigationBarColor = primaryColor
+        window.statusBarColor = surfaceColor
+        window.navigationBarColor = surfaceColor
         binding.listed.visibility = View.GONE
-        binding.listTabLayout.setBackgroundColor(primaryColor)
-        binding.listAppBar.setBackgroundColor(primaryColor)
-        binding.listTitle.setTextColor(primaryTextColor)
+        binding.listTabLayout.setBackgroundColor(surfaceColor)
+        binding.listAppBar.setBackgroundColor(surfaceColor)
         binding.listTabLayout.setTabTextColors(secondaryTextColor, primaryTextColor)
         binding.listTabLayout.setSelectedTabIndicatorColor(primaryTextColor)
         if (!PrefManager.getVal<Boolean>(PrefName.ImmersiveMode)) {
-            this.window.statusBarColor =
-                ContextCompat.getColor(this, R.color.nav_bg_inv)
             binding.root.fitsSystemWindows = true
-
         } else {
             binding.root.fitsSystemWindows = false
             requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -68,6 +64,7 @@ class ListActivity : AppCompatActivity() {
             }
         }
         setContentView(binding.root)
+        followThemeStatusBarIcons()
 
         val anime = intent.getBooleanExtra("anime", true)
         binding.listTitle.text = getString(
@@ -214,8 +211,14 @@ class ListActivity : AppCompatActivity() {
             }
         }
 
+        binding.searchViewClear.setOnClickListener {
+            binding.searchViewText.text.clear()
+        }
+
         binding.searchViewText.addTextChangedListener {
-            model.searchLists(binding.searchViewText.text.toString())
+            val query = it?.toString().orEmpty()
+            binding.searchViewClear.isVisible = query.isNotEmpty()
+            model.searchLists(query)
         }
     }
 

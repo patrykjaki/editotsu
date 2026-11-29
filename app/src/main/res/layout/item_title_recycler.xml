@@ -16,7 +16,7 @@
             android:id="@+id/itemTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="24dp"
+            android:layout_marginStart="16dp"
             android:layout_weight="1"
             android:fontFamily="@font/poppins_bold"
             android:padding="8dp"

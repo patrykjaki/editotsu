@@ -4,13 +4,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     tools:context=".media.user.ListActivity">
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/listProgressBar"
-        android:tag="grid"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:tag="grid"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
     <com.google.android.material.appbar.AppBarLayout
@@ -25,128 +26,165 @@
         <LinearLayout
             android:id="@+id/settingsContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="horizontal">
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="4dp">
 
                 <TextView
                     android:id="@+id/listTitle"
                     android:layout_width="0dp"
-                    android:layout_height="40dp"
-                    android:layout_marginStart="16dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:accessibilityHeading="true"
                     android:ellipsize="end"
                     android:fontFamily="@font/poppins_bold"
-                    android:gravity="center|start"
+                    android:gravity="center_vertical|start"
+                    android:maxLines="1"
                     android:singleLine="true"
-                    android:textAppearance="@style/TextAppearance.Widget.AppCompat.Toolbar.Title"
-                    android:textColor="?attr/colorOnBackground"
-                    android:textSize="14sp"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="18sp"
+                    tools:ignore="UnusedAttribute"
                     tools:text="@string/app_name" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/search"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/search"
-                    app:srcCompat="@drawable/ic_round_search_24"
-                    app:tint="?attr/colorOnBackground" />
+                    android:tooltipText="@string/search"
+                    app:icon="@drawable/ic_round_search_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/listed"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/listed_in_library"
-                    app:srcCompat="@drawable/ic_round_library_books_24"
-                    app:tint="?attr/colorOnBackground" />
+                    android:tooltipText="@string/listed_in_library"
+                    app:icon="@drawable/ic_round_library_books_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/listDubbed"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/filter_dubbed"
+                    android:tooltipText="@string/filter_dubbed"
                     android:visibility="gone"
-                    app:srcCompat="@drawable/ic_round_mic_24"
-                    app:tint="?attr/colorOnBackground" />
+                    app:icon="@drawable/ic_round_mic_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/random"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/random_selection"
-                    app:srcCompat="@drawable/ic_shuffle_24"
-                    app:tint="?attr/colorOnBackground" />
+                    android:tooltipText="@string/random_selection"
+                    app:icon="@drawable/ic_shuffle_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/filter"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/filter"
-                    app:srcCompat="@drawable/ic_round_filter_alt_24"
-                    app:tint="?attr/colorOnBackground" />
+                    android:tooltipText="@string/filter"
+                    app:icon="@drawable/ic_round_filter_alt_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
-                <ImageButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/listSort"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?android:attr/selectableItemBackground"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:contentDescription="@string/sort_by"
-                    app:srcCompat="@drawable/ic_round_sort_24"
-                    app:tint="?attr/colorOnBackground" />
+                    android:tooltipText="@string/sort_by"
+                    app:icon="@drawable/ic_round_sort_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
             </LinearLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
+            <!-- M3 Pill Search Bar matching fragment_offline_page.xml / layout_trending.xml -->
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/searchView"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+                style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:layout_gravity="bottom"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp"
                 android:transitionName="@string/search"
-                app:boxBackgroundColor="?android:attr/colorBackground"
-                app:hintTextColor="?attr/colorOnBackground"
-                app:boxStrokeColor="?attr/colorOnBackground"
-                app:cursorColor="?attr/colorOnBackground"
-                app:boxBackgroundMode="outline"
-                app:boxCornerRadiusBottomEnd="28dp"
-                app:boxCornerRadiusBottomStart="28dp"
-                app:boxCornerRadiusTopEnd="28dp"
-                app:boxCornerRadiusTopStart="28dp"
-                app:endIconDrawable="@drawable/ic_round_search_24"
-                app:endIconTint="?attr/colorOnBackground"
                 android:visibility="gone"
-                tools:visibility="visible"
-                app:hintAnimationEnabled="true">
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="28dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp"
+                tools:visibility="visible">
 
-                <AutoCompleteTextView
-                    android:id="@+id/searchViewText"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom"
-                    android:layout_marginBottom="8dp"
-                    android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
-                    android:hint="@string/search"
-                    android:imeOptions="actionSearch"
-                    android:inputType="textPersonName"
-                    android:padding="8dp"
-                    android:paddingBottom="4dp"
-                    android:selectAllOnFocus="true"
-                    android:textSize="14sp"
-                    tools:ignore="LabelFor,TextContrastCheck" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="4dp">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/ic_round_search_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <AutoCompleteTextView
+                        android:id="@+id/searchViewText"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:fontFamily="@font/poppins"
+                        android:hint="@string/search"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:selectAllOnFocus="true"
+                        android:singleLine="true"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textColorHint="?attr/colorOnSurfaceVariant"
+                        android:textSize="16sp"
+                        tools:ignore="LabelFor" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/searchViewClear"
+                        style="@style/Widget.Material3.Button.IconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/clear"
+                        android:tooltipText="@string/clear"
+                        android:visibility="gone"
+                        app:icon="@drawable/ic_round_close_24"
+                        app:iconTint="?attr/colorOnSurfaceVariant"
+                        tools:ignore="UnusedAttribute" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <FrameLayout
@@ -155,13 +193,14 @@
 
             <com.google.android.material.tabs.TabLayout
                 android:id="@+id/listTabLayout"
+                style="@style/Widget.Material3.TabLayout"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                app:tabContentStart="32dp"
+                app:tabContentStart="16dp"
                 app:tabMode="scrollable"
                 app:tabPaddingEnd="16dp"
                 app:tabPaddingStart="16dp"
-                app:tabTextAppearance="@style/NavBarText"
+                app:tabTextAppearance="@style/TextAppearance.Editotsu.Tab"
                 tools:ignore="SpeakableTextPresentCheck" />
 
             <!-- stands in for the status tabs until the list arrives; above the tab strip, which has its own background -->

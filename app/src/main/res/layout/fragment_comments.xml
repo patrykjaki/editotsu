@@ -26,6 +26,10 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical|end"
                 android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="4dp"
                 tools:ignore="UseCompoundDrawables">
 
                 <TextView
@@ -33,15 +37,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="4dp"
-                    android:alpha="0.6"
-                    android:background="@drawable/btn_transparent_round"
                     android:fontFamily="@font/poppins_semi_bold"
                     android:gravity="center"
-                    android:paddingStart="10dp"
-                    android:paddingTop="3dp"
-                    android:paddingEnd="10dp"
-                    android:paddingBottom="3dp"
-                    android:textColor="?attr/colorOnBackground"
+                    android:minHeight="32dp"
+                    android:paddingHorizontal="12dp"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp"
                     android:visibility="gone"
                     tools:text="Ep 12"
@@ -51,31 +51,37 @@
                     android:id="@+id/openRules"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:padding="12dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/open_rules"
+                    android:padding="12dp"
+                    android:tooltipText="@string/open_rules"
                     app:srcCompat="@drawable/ic_round_info_24"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
                 <ImageView
                     android:id="@+id/commentFilter"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:padding="12dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/filter"
+                    android:padding="12dp"
+                    android:tooltipText="@string/filter"
                     app:srcCompat="@drawable/ic_round_filter_alt_24"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
 
                 <ImageView
                     android:id="@+id/commentSort"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:padding="12dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/sort_by"
+                    android:padding="12dp"
+                    android:tooltipText="@string/sort_by"
                     app:srcCompat="@drawable/ic_round_sort_24"
-                    app:tint="?attr/colorOnSurfaceVariant" />
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="UnusedAttribute" />
             </LinearLayout>
 
             <ani.dantotsu.others.SkeletonView
@@ -115,13 +121,14 @@
                 android:id="@+id/commentsOfflineText"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_marginTop="64dp"
                 android:layout_gravity="center"
+                android:layout_marginTop="48dp"
+                android:fontFamily="@font/poppins_semi_bold"
                 android:gravity="center"
-                android:text="You need to have an internet connection to use comments"
-                android:textColor="?attr/colorOnBackground"
-                android:textSize="18sp"
-                android:fontFamily="@font/poppins_bold"
+                android:paddingHorizontal="24dp"
+                android:text="@string/comments_offline"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="15sp"
                 android:visibility="gone" />
 
             <!-- Shown while comments are off: what turning them on sends, and where. -->

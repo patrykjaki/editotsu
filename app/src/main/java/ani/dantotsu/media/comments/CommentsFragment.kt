@@ -693,49 +693,46 @@ class CommentsFragment : Fragment() {
         val activeFilter = filterTag ?: progress
 
         val badge = binding.commentCurrentProgress
+        val pillRadius = 16f * resources.displayMetrics.density
+        val strokeWidth = (1f * resources.displayMetrics.density).toInt().coerceAtLeast(1)
         when {
             isManualFilter -> {
                 badge.text = "$label $activeFilter  ✕"
                 badge.alpha = 1f
-                val primaryColor = resolveColorAttr(androidx.appcompat.R.attr.colorPrimary)
                 badge.setTextColor(
                     resolveColorAttr(com.google.android.material.R.attr.colorOnPrimary)
                 )
                 badge.background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * resources.displayMetrics.density
-                    setColor(primaryColor)
+                    cornerRadius = pillRadius
+                    setColor(resolveColorAttr(androidx.appcompat.R.attr.colorPrimary))
                 }
             }
             isAutoFilterOn -> {
                 badge.text = "$label $progress"
                 badge.alpha = 1f
                 badge.setTextColor(
-                    resolveColorAttr(android.R.attr.textColorPrimary)
+                    resolveColorAttr(com.google.android.material.R.attr.colorOnSecondaryContainer)
                 )
                 badge.background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * resources.displayMetrics.density
-                    setColor(android.graphics.Color.TRANSPARENT)
-                    setStroke(
-                        (1f * resources.displayMetrics.density).toInt(),
-                        android.graphics.Color.WHITE
-                    )
+                    cornerRadius = pillRadius
+                    setColor(resolveColorAttr(com.google.android.material.R.attr.colorSecondaryContainer))
                 }
             }
             else -> {
                 badge.text = "$label $progress"
-                badge.alpha = 0.33f
+                badge.alpha = 1f
                 badge.setTextColor(
-                    resolveColorAttr(android.R.attr.textColorPrimary)
+                    resolveColorAttr(com.google.android.material.R.attr.colorOnSurfaceVariant)
                 )
                 badge.background = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = 16f * resources.displayMetrics.density
+                    cornerRadius = pillRadius
                     setColor(android.graphics.Color.TRANSPARENT)
                     setStroke(
-                        (1f * resources.displayMetrics.density).toInt(),
-                        android.graphics.Color.WHITE
+                        strokeWidth,
+                        resolveColorAttr(com.google.android.material.R.attr.colorOutline)
                     )
                 }
             }

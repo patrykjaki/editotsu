@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
 import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
-import android.widget.ImageButton
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.isGone
 import androidx.recyclerview.widget.RecyclerView
@@ -192,51 +191,44 @@ class NovelReadAdapter(
         dialogBinding.apply {
 
             mediaSourceTop.rotation = if (reversed) -90f else 90f
-            sortText.text = if (reversed) "Down to Up" else "Up to Down"
+            sortText.text = if (reversed) "Down to up" else "Up to down"
             mediaSourceTop.setOnClickListener {
                 reversed = !reversed
                 mediaSourceTop.rotation = if (reversed) -90f else 90f
-                sortText.text = if (reversed) "Down to Up" else "Up to Down"
+                sortText.text = if (reversed) "Down to up" else "Up to down"
                 run = true
             }
 
-
+            // Grids: icon-only M3 segmented toggle (keeps icon when selected)
             mediaSourceGrid.visibility = View.VISIBLE
-            var selected = when (style) {
-                0 -> mediaSourceList
-                1 -> mediaSourceCompact
-                2 -> mediaSourceGrid
-                else -> mediaSourceGrid
-            }
+            mediaSourceLayoutToggle.check(
+                when (style) {
+                    0 -> R.id.mediaSourceList
+                    1 -> R.id.mediaSourceCompact
+                    else -> R.id.mediaSourceGrid
+                }
+            )
             when (style) {
                 0 -> layoutText.setText(R.string.list)
                 1 -> layoutText.setText(R.string.compact)
-                2 -> layoutText.text = "Cover"
                 else -> layoutText.text = "Cover"
             }
-            selected.alpha = 1f
-            fun selected(it: ImageButton) {
-                selected.alpha = 0.33f
-                selected = it
-                selected.alpha = 1f
-            }
-            mediaSourceList.setOnClickListener {
-                selected(it as ImageButton)
-                style = 0
-                layoutText.setText(R.string.list)
-                run = true
-            }
-            mediaSourceCompact.setOnClickListener {
-                selected(it as ImageButton)
-                style = 1
-                layoutText.setText(R.string.compact)
-                run = true
-            }
-            mediaSourceGrid.setOnClickListener {
-                selected(it as ImageButton)
-                style = 2
-                layoutText.text = "Cover"
-                run = true
+            mediaSourceLayoutToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val nextStyle = when (checkedId) {
+                    R.id.mediaSourceList -> 0
+                    R.id.mediaSourceCompact -> 1
+                    else -> 2
+                }
+                if (nextStyle != style) {
+                    style = nextStyle
+                    when (style) {
+                        0 -> layoutText.setText(R.string.list)
+                        1 -> layoutText.setText(R.string.compact)
+                        else -> layoutText.text = "Cover"
+                    }
+                    run = true
+                }
             }
 
 

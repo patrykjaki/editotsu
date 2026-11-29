@@ -7,7 +7,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import androidx.core.content.ContextCompat
@@ -188,6 +187,11 @@ class AnimeWatchAdapter(
             binding.mediaSourceLanguage,
             { binding.mediaSourceLanguageLabel.text },
         )
+        ani.dantotsu.media.SourcePicker.attachSheet(
+            binding.mediaSourceScanlatorContainer,
+            binding.mediaSourceScanlator,
+            { binding.mediaSourceScanlatorLabel.text },
+        )
         binding.mediaSourceLanguage.setOnItemClickListener { _, _, i, _ ->
             // Check if 'extension' and 'selected' properties exist and are accessible
             (watchSources[source] as? DynamicAnimeParser)?.let { ext ->
@@ -259,11 +263,11 @@ class AnimeWatchAdapter(
                     media.selected!!.recyclerStyle ?: PrefManager.getVal(PrefName.AnimeDefaultView)
 
                 mediaSourceTop.rotation = if (reversed) -90f else 90f
-                sortText.text = if (reversed) "Down to Up" else "Up to Down"
+                sortText.text = if (reversed) "Down to up" else "Up to down"
                 mediaSourceTop.setOnClickListener {
                     reversed = !reversed
                     mediaSourceTop.rotation = if (reversed) -90f else 90f
-                    sortText.text = if (reversed) "Down to Up" else "Up to Down"
+                    sortText.text = if (reversed) "Down to up" else "Up to down"
                     run = true
                 }
 
@@ -280,42 +284,39 @@ class AnimeWatchAdapter(
                     refresh = true
                 }
                 
-                // Grids
-                var selected = when (style) {
-                    0 -> mediaSourceList
-                    1 -> mediaSourceGrid
-                    2 -> mediaSourceCompact
-                    else -> mediaSourceList
-                }
-                when (style) {
-                    0 -> layoutText.setText(R.string.list)
-                    1 -> layoutText.setText(R.string.grid)
-                    2 -> layoutText.setText(R.string.compact)
-                    else -> mediaSourceList
-                }
-                selected.alpha = 1f
-                fun selected(it: ImageButton) {
-                    selected.alpha = 0.33f
-                    selected = it
-                    selected.alpha = 1f
-                }
-                mediaSourceList.setOnClickListener {
-                    selected(it as ImageButton)
-                    style = 0
-                    layoutText.setText(R.string.list)
-                    run = true
-                }
-                mediaSourceGrid.setOnClickListener {
-                    selected(it as ImageButton)
-                    style = 1
-                    layoutText.setText(R.string.grid)
-                    run = true
-                }
-                mediaSourceCompact.setOnClickListener {
-                    selected(it as ImageButton)
-                    style = 2
-                    layoutText.setText(R.string.compact)
-                    run = true
+                // Grids: icon-only M3 segmented toggle (keeps icon when selected)
+                mediaSourceLayoutToggle.check(
+                    when (style) {
+                        1 -> R.id.mediaSourceGrid
+                        2 -> R.id.mediaSourceCompact
+                        else -> R.id.mediaSourceList
+                    }
+                )
+                layoutText.setText(
+                    when (style) {
+                        1 -> R.string.grid
+                        2 -> R.string.compact
+                        else -> R.string.list
+                    }
+                )
+                mediaSourceLayoutToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                    if (!isChecked) return@addOnButtonCheckedListener
+                    val nextStyle = when (checkedId) {
+                        R.id.mediaSourceGrid -> 1
+                        R.id.mediaSourceCompact -> 2
+                        else -> 0
+                    }
+                    if (nextStyle != style) {
+                        style = nextStyle
+                        layoutText.setText(
+                            when (style) {
+                                1 -> R.string.grid
+                                2 -> R.string.compact
+                                else -> R.string.list
+                            }
+                        )
+                        run = true
+                    }
                 }
                 mediaWebviewContainer.setOnClickListener {
                     if (!WebViewUtil.supportsWebView(fragment.requireContext())) {
@@ -715,9 +716,11 @@ class AnimeWatchAdapter(
         val binding = _binding ?: return
         if (options.size > 1) {
             binding.mediaSourceScanlatorContainer.visibility = View.VISIBLE
-            binding.mediaSourceScanlatorContainer.hint = currActivity()?.getString(R.string.season)
+            val label = currActivity()?.getString(R.string.season)
+            binding.mediaSourceScanlatorLabel.text = label
+            binding.mediaSourceScanlatorContainer.contentDescription = label
 
-            val allText = currActivity()?.getString(R.string.all_seasons) ?: "All Seasons"
+            val allText = currActivity()?.getString(R.string.all_seasons) ?: "All seasons"
             val dropdownItems = listOf(allText) + options
 
             if (media.selected?.scanlators == null && hiddenScanlators.isEmpty()) {

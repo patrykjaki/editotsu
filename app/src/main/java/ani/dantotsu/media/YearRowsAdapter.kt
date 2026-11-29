@@ -8,8 +8,8 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.databinding.ItemTitleRecyclerBinding
 
 /**
- * A studio's or a person's shows grouped by year, one home-style row per year: "2026 · 3" over a
- * sideways row of cards (owner 2026-11-29). Same title + row layout as the info tab's relations.
+ * A studio's or a person's shows grouped by year, one home-style row per year: "2026" over a
+ * sideways row of cards (owner 2026-11-29); no count after the year, the cards show it. Same title + row layout as the info tab's relations.
  */
 class YearRowsAdapter(
     years: Map<String, List<Media>>,
@@ -32,7 +32,7 @@ class YearRowsAdapter(
 
     override fun onBindViewHolder(holder: Row, position: Int) {
         val (year, medias) = rows[position]
-        holder.binding.itemTitle.text = "$year · ${medias.size}"
+        holder.binding.itemTitle.text = if (year == "CANCELLED") relationLabel(year) else year // keep "TBA"
         holder.binding.itemRecycler.adapter = MediaAdaptor(0, medias.toMutableList(), activity)
     }
 

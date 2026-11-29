@@ -4,34 +4,35 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="-24dp"
-    android:layout_marginEnd="-24dp"
     android:clipToPadding="false"
     android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/animeSourceContainer"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginTop="-16dp"
-        android:layout_marginBottom="-24dp"
+        android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:orientation="vertical"
-        android:padding="32dp">
+        android:paddingStart="8dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="8dp">
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/animeSourceYT"
+            style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
+            android:layout_height="48dp"
+            android:layout_marginBottom="12dp"
             android:backgroundTint="@color/yt_red"
-            android:fontFamily="@font/poppins_bold"
+            android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:text="@string/play_yt"
+            android:textAllCaps="false"
             android:textColor="@color/bg_white"
             android:visibility="gone"
-            app:cornerRadius="12dp"
+            app:cornerRadius="16dp"
             app:icon="@drawable/ic_round_play_circle_24"
             app:iconTint="@color/bg_white"
             tools:ignore="TextContrastCheck"
@@ -42,12 +43,14 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="end"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:layout_marginBottom="8dp"
             android:ellipsize="marquee"
-            android:fontFamily="@font/poppins_bold"
+            android:fontFamily="@font/poppins_semi_bold"
             android:marqueeRepeatLimit="marquee_forever"
             android:singleLine="true"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp"
             tools:text="@string/get_recommendations" />
 
         <LinearLayout
@@ -239,114 +242,150 @@
 
         </LinearLayout>
 
-        <LinearLayout
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/mediaSourceScanlatorContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:baselineAligned="false">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:clickable="true"
+            android:contentDescription="@string/scanlator"
+            android:focusable="true"
+            android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorSurfaceVariant"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/mediaSourceScanlatorContainer"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:hint="@string/season"
-                android:visibility="gone"
-                app:boxCornerRadiusBottomEnd="8dp"
-                app:boxCornerRadiusBottomStart="8dp"
-                app:boxCornerRadiusTopEnd="8dp"
-                app:boxCornerRadiusTopStart="8dp"
-                app:boxStrokeColor="@color/text_input_layout_stroke_color"
-                app:hintAnimationEnabled="true"
-                app:startIconDrawable="@drawable/ic_round_filter_list_24">
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="16dp">
 
-                <AutoCompleteTextView
-                    android:id="@+id/mediaSourceScanlator"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/poppins_bold"
-                    android:freezesText="false"
-                    android:inputType="none"
+                <ImageView
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:importantForAccessibility="no"
                     android:padding="8dp"
-                    android:textAllCaps="true"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="14sp"
-                    tools:ignore="LabelFor,TextContrastCheck,DuplicateSpeakableTextCheck" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    app:srcCompat="@drawable/ic_round_filter_list_24"
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
-        </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
 
+                    <TextView
+                        android:id="@+id/mediaSourceScanlatorLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/poppins"
+                        android:includeFontPadding="false"
+                        android:text="@string/season"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+
+                    <AutoCompleteTextView
+                        android:id="@+id/mediaSourceScanlator"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@null"
+                        android:cursorVisible="false"
+                        android:ellipsize="end"
+                        android:focusable="false"
+                        android:fontFamily="@font/poppins_semi_bold"
+                        android:freezesText="false"
+                        android:includeFontPadding="false"
+                        android:inputType="none"
+                        android:maxLines="1"
+                        android:padding="0dp"
+                        android:singleLine="true"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="15sp"
+                        tools:ignore="LabelFor,DuplicateSpeakableTextCheck"
+                        tools:text="All scanlators" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_round_expand_more_24"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginStart="-12dp"
-            android:layout_marginEnd="-12dp"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
 
             <LinearLayout
                 android:id="@+id/animeSourceDubbedCont"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="start|center_vertical"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
                 android:orientation="horizontal"
-                android:visibility="gone">
+                android:visibility="gone"
+                tools:visibility="visible">
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/animeSourceDubbed"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="false"
-                    android:padding="12dp"
-                    android:scaleX="0.80"
-                    android:scaleY="0.80"
-                    app:cornerRadius="0dp"
+                    android:minHeight="48dp"
                     app:showText="false"
+                    app:thumbTint="@color/button_switch_track"
                     app:useMaterialThemeColors="true" />
 
                 <TextView
                     android:id="@+id/animeSourceDubbedText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:layout_marginStart="-10dp"
-                    android:elegantTextHeight="true"
+                    android:layout_marginStart="8dp"
                     android:ellipsize="marquee"
-                    android:fontFamily="@font/poppins_bold"
+                    android:fontFamily="@font/poppins_semi_bold"
                     android:marqueeRepeatLimit="marquee_forever"
-                    android:paddingStart="5dp"
                     android:singleLine="true"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp"
-                    tools:ignore="RtlSymmetry"
                     tools:text="Dubbed" />
 
             </LinearLayout>
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/mediaSourceSearch"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_gravity="end"
-                android:orientation="horizontal">
-
-                <TextView
-
-                    android:id="@+id/mediaSourceSearch"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="end"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:fontFamily="@font/poppins_bold"
-                    android:padding="12dp"
-                    android:text="@string/wrong"
-                    android:textAlignment="textEnd"
-                    android:textColor="?attr/colorSecondary"
-                    tools:ignore="TextContrastCheck" />
-            </LinearLayout>
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/wrong"
+                android:textAlignment="textEnd"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="14sp"
+                tools:ignore="TextContrastCheck" />
         </FrameLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:minHeight="48dp"
             android:orientation="horizontal">
 
             <TextView
@@ -354,48 +393,57 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:accessibilityHeading="true"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/eps"
-                android:textSize="16sp" />
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="16sp"
+                tools:ignore="UnusedAttribute" />
 
             <ImageView
                 android:id="@+id/mediaSourceSubscribe"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
                 android:alpha="0.33"
-                android:padding="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/notifications"
+                android:padding="12dp"
+                android:tooltipText="@string/notifications"
                 app:srcCompat="@drawable/ic_round_notifications_none_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription,ImageContrastCheck" />
+                app:tint="?attr/colorOnSurfaceVariant"
+                tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
             <!-- Play via Torrent / Magnet (upstream Dantotsu placement).
                  Hidden unless the Torrent add-on is available; always
                  hidden on the manga Read tab. -->
             <ImageView
                 android:id="@+id/mediaTorrentButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:alpha="0.8"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/play_via_torrent_magnet"
-                android:padding="8dp"
+                android:padding="12dp"
+                android:tooltipText="@string/play_via_torrent_magnet"
                 android:visibility="gone"
                 app:srcCompat="@drawable/ic_round_magnet_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ImageContrastCheck"
+                app:tint="?attr/colorOnSurfaceVariant"
+                tools:ignore="ImageContrastCheck,UnusedAttribute"
                 tools:visibility="visible" />
 
             <ImageView
                 android:id="@+id/mediaNestedButton"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_gravity="end"
-                android:alpha="1"
-                android:padding="8dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="end|center_vertical"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/filter"
+                android:padding="12dp"
+                android:tooltipText="@string/filter"
                 app:srcCompat="@drawable/ic_round_filter_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription,ImageContrastCheck" />
+                app:tint="?attr/colorOnSurfaceVariant"
+                tools:ignore="ImageContrastCheck,UnusedAttribute" />
         </LinearLayout>
 
         <androidx.cardview.widget.CardView
@@ -475,8 +523,8 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
         android:clipToPadding="false"
-        android:paddingStart="28dp"
-        android:paddingEnd="28dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:scrollbars="none">
 
         <com.google.android.material.chip.ChipGroup
@@ -496,7 +544,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical">
 
@@ -504,27 +552,28 @@
             android:id="@+id/sourceNotFound"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/poppins_bold"
-            android:padding="32dp"
+            android:fontFamily="@font/poppins_semi_bold"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="24dp"
             android:text="@string/source_not_found"
             android:textAlignment="center"
-            android:textSize="16sp"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="15sp"
             android:visibility="gone" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
-            android:layout_width="120dp"
-            android:layout_height="50dp"
-            android:layout_marginTop="-16dp"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:backgroundTint="?attr/colorPrimaryContainer"
-            android:fontFamily="@font/poppins_bold"
+            android:fontFamily="@font/poppins_semi_bold"
+            android:minHeight="48dp"
+            android:paddingHorizontal="20dp"
             android:text="@string/faq"
-            android:textColor="?attr/colorOnPrimaryContainer"
+            android:textAllCaps="false"
             android:visibility="gone"
-            app:cornerRadius="12dp"
-            app:icon="@drawable/ic_round_help_outline"
-            app:iconTint="?attr/colorOnPrimaryContainer" />
+            app:icon="@drawable/ic_round_help_outline" />
 
     </LinearLayout>
 
