@@ -191,4 +191,33 @@
         <item name="abb_tabColorSelected">?attr/colorPrimary</item>
         <item name="abb_textAppearance">@style/NavBarText</item>
     </style>
+
+    <!-- Bold Poppins section titles on character/staff pages, matching home and media rows. -->
+    <style name="Widget.Editotsu.SectionTitle" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:fontFamily">@font/poppins_bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- "Show more / Show less" toggle below long AniList descriptions, matching theme sectionToggle. -->
+    <style name="Widget.Editotsu.BioToggle" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textSize">14sp</item>
+    </style>
 </resources>

@@ -8,6 +8,7 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.core.util.Pair
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
@@ -29,8 +30,9 @@ class CharacterAdapter(
         val binding = holder.binding
         setAnimation(binding.root.context, holder.binding.root)
         val character = characterList.getOrNull(position) ?: return
-        val whitespace = "${if (character.role.lowercase() == "null") "" else character.role}  "
-        binding.itemCompactRelation.text = whitespace
+        val role = AnilistBioParser.formatRoleLabel(character.role)
+        binding.itemCompactRelation.isVisible = role != null
+        binding.itemCompactRelation.text = role.orEmpty()
         binding.itemCompactImage.loadImage(character.image)
         binding.itemCompactTitle.text = character.name
     }
@@ -41,7 +43,7 @@ class CharacterAdapter(
         init {
             itemView.setOnClickListener {
                 if (!clickEnabled) return@setOnClickListener
-                val char = characterList[bindingAdapterPosition]
+                val char = characterList.getOrNull(bindingAdapterPosition) ?: return@setOnClickListener
                 ContextCompat.startActivity(
                     itemView.context,
                     Intent(
@@ -52,15 +54,15 @@ class CharacterAdapter(
                         itemView.context as Activity,
                         Pair.create(
                             binding.itemCompactImage,
-                            ViewCompat.getTransitionName(binding.itemCompactImage)!!
+                            ViewCompat.getTransitionName(binding.itemCompactImage) ?: "characterCover"
                         ),
                     ).toBundle()
                 )
             }
             itemView.setOnLongClickListener {
-                copyToClipboard(
-                    characterList[bindingAdapterPosition].name ?: ""
-                ); true
+                val name = characterList.getOrNull(bindingAdapterPosition)?.name ?: return@setOnLongClickListener false
+                copyToClipboard(name)
+                true
             }
         }
     }

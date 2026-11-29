@@ -8,7 +8,8 @@
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/characterAppBar"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="?android:colorBackground">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:id="@+id/characterCollapsing"
@@ -48,15 +49,19 @@
         <LinearLayout
             android:id="@+id/characterAccessContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="horizontal">
-
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:id="@+id/characterTitle"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:ellipsize="marquee"
                 android:focusable="true"
@@ -67,7 +72,7 @@
                 android:singleLine="true"
                 android:text="@string/slogan"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp"
+                android:textSize="18sp"
                 android:transitionName="characterTitle" />
 
             <ImageView
@@ -87,7 +92,7 @@
                 android:id="@+id/characterShare"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginEnd="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/share"
                 android:padding="12dp"
@@ -103,9 +108,9 @@
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/characterProgress"
-        android:tag="grid"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:tag="grid"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
     <androidx.core.widget.NestedScrollView
@@ -114,34 +119,71 @@
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
+            android:id="@+id/characterScrollContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior">
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/authorCharacterDesc"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/authorBioContainer"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:layout_marginBottom="24dp"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                tools:maxLines="10"
-                tools:text="@tools:sample/lorem/random" />
+                android:orientation="vertical"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/authorFactsContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="16dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/authorDescTitle"
+                    style="@style/Widget.Editotsu.SectionTitle"
+                    android:accessibilityHeading="true"
+                    android:text="@string/description"
+                    android:visibility="gone"
+                    tools:ignore="UnusedAttribute"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/authorCharacterDesc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
+                    android:ellipsize="end"
+                    android:lineSpacingMultiplier="1.05"
+                    android:maxLines="5"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="14sp"
+                    tools:maxLines="5"
+                    tools:text="@tools:sample/lorem/random" />
+
+                <TextView
+                    android:id="@+id/authorCharacterDescToggle"
+                    style="@style/Widget.Editotsu.BioToggle"
+                    android:text="@string/show_more"
+                    android:visibility="gone"
+                    app:drawableEndCompat="@drawable/ic_round_arrow_drop_down_24"
+                    app:drawableTint="?attr/colorPrimary"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/AuthorCharactersText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/poppins_bold"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="8dp"
+                style="@style/Widget.Editotsu.SectionTitle"
+                android:accessibilityHeading="true"
                 android:text="@string/characters"
-                android:textSize="18sp"
                 android:visibility="gone"
-                app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+                tools:ignore="UnusedAttribute" />
 
             <ani.dantotsu.FadingEdgeRecyclerView
                 android:id="@+id/authorCharactersRecycler"
@@ -149,11 +191,13 @@
                 android:layout_height="wrap_content"
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="true"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
                 android:requiresFadingEdge="horizontal"
                 android:visibility="gone"
                 tools:itemCount="4"
-                tools:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
-                tools:listitem="@layout/item_media_compact"
+                tools:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                tools:listitem="@layout/item_character"
                 tools:orientation="horizontal"
                 tools:visibility="visible" />
 
@@ -162,10 +206,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:clipToPadding="false"
-                android:paddingVertical="16dp"
+                android:paddingBottom="16dp"
                 android:requiresFadingEdge="vertical"
                 android:visibility="gone"
-                app:layout_behavior="@string/appbar_scrolling_view_behavior"
                 app:spanCount="2"
                 tools:itemCount="10"
                 tools:layoutManager="GridLayoutManager"
@@ -175,25 +218,36 @@
 
     </androidx.core.widget.NestedScrollView>
 
-    <androidx.cardview.widget.CardView
+    <FrameLayout
         android:id="@+id/characterClose"
-        android:contentDescription="@string/close"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="end"
-        android:layout_margin="16dp"
-        android:translationZ="2dp"
-        app:cardBackgroundColor="?android:colorBackground"
-        app:cardCornerRadius="16dp">
+        android:layout_margin="8dp"
+        android:clickable="true"
+        android:contentDescription="@string/close"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackgroundBorderless"
+        android:translationZ="2dp">
 
-        <androidx.constraintlayout.utils.widget.ImageFilterView
-            android:id="@+id/characterCloseImage"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+        <androidx.cardview.widget.CardView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_gravity="center"
-            android:src="@drawable/ic_round_close_24"
-            tools:ignore="ContentDescription" />
-    </androidx.cardview.widget.CardView>
+            app:cardBackgroundColor="?android:colorBackground"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="2dp">
+
+            <androidx.constraintlayout.utils.widget.ImageFilterView
+                android:id="@+id/characterCloseImage"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_round_close_24"
+                app:tint="?attr/colorOnSurface"
+                tools:ignore="ContentDescription" />
+        </androidx.cardview.widget.CardView>
+    </FrameLayout>
 
     <androidx.cardview.widget.CardView
         android:id="@+id/characterCover"

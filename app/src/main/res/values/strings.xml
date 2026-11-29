@@ -2220,4 +2220,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="feed_like">Like activity</string>
     <string name="feed_replies">View replies</string>
     <string name="feed_private">Private message</string>
+    <string name="show_more">Show more</string>
+    <string name="appearances">Appearances</string>
+    <string name="blood_type">Blood type</string>
+    <string name="occupations">Occupations</string>
+    <string name="years_active_present">%1$d–present</string>
 </resources>

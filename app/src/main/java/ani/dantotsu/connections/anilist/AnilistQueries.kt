@@ -2187,22 +2187,22 @@ Page(page:$page,perPage:50) {
 }""".prepare()
         executeQuery<Query.Character>(query, force = true)?.data?.character?.let { i ->
             return Character(
-                i.id,
-                i.name?.full,
-                i.image?.large ?: i.image?.medium,
-                null,
-                null.toString(),
-                i.isFavourite ?: false,
-                i.description,
-                i.age,
-                i.gender,
-                i.dateOfBirth,
-                i.media?.edges?.map {
+                id = i.id,
+                name = i.name?.full ?: i.name?.userPreferred,
+                image = i.image?.large ?: i.image?.medium,
+                banner = character.banner,
+                role = character.role,
+                isFav = i.isFavourite ?: false,
+                description = i.description,
+                age = i.age,
+                gender = i.gender,
+                dateOfBirth = i.dateOfBirth,
+                roles = i.media?.edges?.map {
                     val m = Media(it)
-                    m.relation = it.characterRole.toString()
+                    m.relation = ani.dantotsu.media.AnilistBioParser.formatRoleLabel(it.characterRole)
                     m
                 }?.let { ArrayList(it) },
-                i.media?.edges?.flatMap { edge ->
+                voiceActor = i.media?.edges?.flatMap { edge ->
                     edge.voiceActors?.map { va ->
                         Author(
                             va.id,
@@ -2211,7 +2211,8 @@ Page(page:$page,perPage:50) {
                             va.languageV2
                         )
                     } ?: emptyList()
-                }?.distinctBy { it.id }?.let { ArrayList(it) }
+                }?.distinctBy { it.id }?.let { ArrayList(it) },
+                bloodType = i.bloodType?.takeIf { it.isNotBlank() }
             )
         }
         return character
@@ -2261,7 +2262,7 @@ Page(page:$page,perPage:50) {
     suspend fun getAuthorDetails(author: Author): Author {
         fun query(page: Int = 0) = """ {
   Staff(id: ${author.id}) {
-    ${staffInformation(page, ITEMS_PER_PAGE)}
+    ${staffInformation(page, ITEMS_PER_PAGE, includeDetails = page == 1)}
     characters(page: $page,sort:FAVOURITES_DESC) {
       $standardPageInformation
       nodes{
@@ -2280,16 +2281,21 @@ Page(page:$page,perPage:50) {
             val query = executeQuery<Query.Author>(
                 query(page), force = true
             )?.data?.author
-            author.age = query?.age
-            author.yearsActive =
-                if (query?.yearsActive?.isEmpty() == true) null else query?.yearsActive
-            author.homeTown = if (query?.homeTown?.isBlank() == true) null else query?.homeTown
-            author.dateOfDeath = if (query?.dateOfDeath?.toStringOrEmpty()
-                    ?.isBlank() == true
-            ) null else query?.dateOfDeath?.toStringOrEmpty()
-            author.dateOfBirth = if (query?.dateOfBirth?.toStringOrEmpty()
-                    ?.isBlank() == true
-            ) null else query?.dateOfBirth?.toStringOrEmpty()
+            if (page == 1 && query != null) {
+                query.name?.userPreferred?.takeIf { it.isNotBlank() }?.let { author.name = it }
+                (query.image?.large ?: query.image?.medium)?.takeIf { it.isNotBlank() }?.let {
+                    author.image = it
+                }
+                author.age = query.age
+                author.yearsActive = query.yearsActive?.takeIf { it.isNotEmpty() }
+                author.homeTown = query.homeTown?.takeIf { it.isNotBlank() }
+                author.dateOfDeath = query.dateOfDeath?.toStringOrEmpty()?.takeIf { it.isNotBlank() }
+                author.dateOfBirth = query.dateOfBirth?.toStringOrEmpty()?.takeIf { it.isNotBlank() }
+                author.about = query.description?.takeIf { it.isNotBlank() }
+                author.gender = query.gender?.takeIf { it.isNotBlank() }
+                author.bloodType = query.bloodType?.takeIf { it.isNotBlank() }
+                author.primaryOccupations = query.primaryOccupations?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+            }
             hasNextPage = query?.staffMedia?.let {
                 it.edges?.forEach { i ->
                     i.node?.apply {

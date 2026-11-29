@@ -27,7 +27,8 @@ fun characterInformation(includeMediaInfo: Boolean) = """
       medium
     }
     age
-    gender
+    gender,
+    ${if (includeMediaInfo) "bloodType," else ""}
     description
     dateOfBirth {
       year
@@ -127,7 +128,7 @@ fun studioInformation(page: Int, perPage: Int) = """
     }
 """.prepare()
 
-fun staffInformation(page: Int, perPage: Int) = """
+fun staffInformation(page: Int, perPage: Int, includeDetails: Boolean = false) = """
     id
     name {
       first
@@ -153,7 +154,15 @@ fun staffInformation(page: Int, perPage: Int) = """
     }
     age
     yearsActive
-    homeTown
+    homeTown,
+    ${
+    if (includeDetails) """
+    description
+    gender
+    bloodType
+    primaryOccupations
+    """.prepare() else ""
+}
     staffMedia(page: $page,sort:START_DATE_DESC, perPage: $perPage) {
       $standardPageInformation
       edges {

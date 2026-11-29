@@ -172,11 +172,45 @@ fun Activity.followThemeStatusBarIcons() {
 
 /**
  * White icons while artwork sits under the status bar, theme icons once a plain background does.
+ *
+ * Artwork can be any colour (a white portrait, a pale banner, a manga page), so white icons alone
+ * are not enough: a short dark gradient is drawn behind the status bar while artwork is there, the
+ * way Google's own apps protect their bars. It lives on the window's decor view, so every screen
+ * that calls this gets it with no layout changes. The player passes scrim = false: its controls
+ * already shade the top edge and the video should stay untouched.
  */
-fun Activity.statusBarOverArtwork(artwork: Boolean) {
+fun Activity.statusBarOverArtwork(artwork: Boolean, scrim: Boolean = true) {
     if (artwork) {
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
     } else {
         followThemeStatusBarIcons()
     }
+    if (scrim || !artwork) statusBarScrim().animate().alpha(if (artwork) 1f else 0f).setDuration(150).start()
 }
+
+private fun Activity.statusBarScrim(): android.view.View {
+    val decor = window.decorView as android.view.ViewGroup
+    decor.findViewWithTag<android.view.View>(STATUS_BAR_SCRIM_TAG)?.let { return it }
+    val scrim = android.view.View(this).apply {
+        tag = STATUS_BAR_SCRIM_TAG
+        alpha = 0f
+        isClickable = false
+        isFocusable = false
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x66000000, 0x00000000),
+        )
+    }
+    decor.addView(scrim, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0))
+    // the gradient covers the status bar plus a little below it, so the fade ends past the icons
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scrim) { v, insets ->
+        val top = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
+        v.layoutParams = v.layoutParams.apply { height = if (top == 0) 0 else top + (16 * resources.displayMetrics.density).toInt() }
+        insets
+    }
+    androidx.core.view.ViewCompat.requestApplyInsets(scrim)
+    return scrim
+}
+
+private const val STATUS_BAR_SCRIM_TAG = "editotsu-status-bar-scrim"

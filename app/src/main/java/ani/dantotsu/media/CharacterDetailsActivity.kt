@@ -72,7 +72,7 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         binding.characterClose.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         binding.characterCollapsing.minimumHeight = statusBarHeight
         binding.characterCover.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
-        binding.characterRecyclerView.updatePadding(bottom = 64f.px + navBarHeight)
+        binding.characterScrollContent.updatePadding(bottom = 64f.px + navBarHeight)
         binding.characterTitle.isSelected = true
         binding.characterAppBar.addOnOffsetChangedListener(this)
 
@@ -82,15 +82,13 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
 
         binding.authorCharactersRecycler.isVisible = false
         binding.AuthorCharactersText.isVisible = false
-        binding.authorCharacterDesc.isVisible = false
+        binding.authorBioContainer.isVisible = false
 
         character = intent.getSerialized("character") ?: return
         binding.characterTitle.text = character.name
-        banner.loadImage(character.banner)
+        banner.loadImage(character.banner ?: character.image)
         binding.characterCoverImage.loadImage(character.image)
-        binding.characterFav.setImageResource(
-            if (character.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-        )
+        showFav(character.isFav)
         binding.characterCoverImage.setOnLongClickListener {
             ImageViewDialog.newInstance(
                 this,
@@ -121,18 +119,14 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
                         Anilist.query.isUserFav(AnilistMutations.FavType.CHARACTER, character.id)
                 }
                 withContext(Dispatchers.Main) {
-                    binding.characterFav.setImageResource(
-                        if (character.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-                    )
+                    showFav(character.isFav)
                 }
             }
             binding.characterFav.setOnClickListener {
                 lifecycleScope.launch {
                     if (Anilist.mutation.toggleFav(AnilistMutations.FavType.CHARACTER, character.id)) {
                         character.isFav = !character.isFav
-                        binding.characterFav.setImageResource(
-                            if (character.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-                        )
+                        showFav(character.isFav)
                     } else {
                         snackString("Failed to toggle favorite")
                     }
@@ -144,18 +138,35 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         model.getCharacter().observe(this) {
             if (it != null && !loaded) {
                 val preservedFavState = character.isFav
+                val oldBanner = character.banner
+                val oldImage = character.image
                 character = it
                 character.isFav = preservedFavState
                 loaded = true
                 binding.characterProgress.visibility = View.GONE
                 binding.characterRecyclerView.visibility = View.VISIBLE
 
+                if (!character.name.isNullOrBlank()) {
+                    binding.characterTitle.text = character.name
+                }
+                if (!character.image.isNullOrBlank() && character.image != oldImage) {
+                    binding.characterCoverImage.loadImage(character.image)
+                }
+                if (oldBanner.isNullOrBlank()) {
+                    val upgradedBanner = character.roles?.firstOrNull { media ->
+                        !media.banner.isNullOrBlank()
+                    }?.banner ?: character.image
+                    if (!upgradedBanner.isNullOrBlank()) {
+                        banner.loadImage(upgradedBanner)
+                    }
+                }
+
                 val roles = character.roles ?: arrayListOf()
                 val mediaAdaptor = MediaAdaptor(0, roles, this, matchParent = true)
                 val concatAdaptor =
                     ConcatAdapter(CharacterDetailsAdapter(character, this), mediaAdaptor)
 
-                val gridSize = (screenWidth / 124f).toInt()
+                val gridSize = (screenWidth / 124f).toInt().coerceAtLeast(2)
                 val gridLayoutManager = GridLayoutManager(this, gridSize)
                 gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                     override fun getSpanSize(position: Int): Int {
@@ -178,13 +189,21 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         }
     }
 
+    private fun showFav(fav: Boolean) {
+        binding.characterFav.setImageResource(
+            if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
+        )
+        binding.characterFav.contentDescription =
+            getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
+    }
+
     override fun onResume() {
         binding.characterProgress.isGone = loaded
         super.onResume()
     }
 
     override fun onOffsetChanged(appBar: AppBarLayout, i: Int) {
-        if (mMaxScrollSize == 0) mMaxScrollSize = appBar.totalScrollRange
+        mMaxScrollSize = appBar.totalScrollRange
         if (mMaxScrollSize == 0) return
         val percentage = abs(i) * 100 / mMaxScrollSize
         val cap = clamp((percent - percentage) / percent.toFloat(), 0f, 1f)
@@ -196,13 +215,13 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         binding.characterCover.visibility =
             if (binding.characterCover.scaleX == 0f) View.GONE else View.VISIBLE
         val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-        if (percentage >= percent && !isCollapsed) {
+        if (percentage >= ICONS_AT && !isCollapsed) {
             isCollapsed = true
             statusBarOverArtwork(false)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.nav_bg)
         }
-        if (percentage <= percent && isCollapsed) {
+        if (percentage < ICONS_AT && isCollapsed) {
             isCollapsed = false
             statusBarOverArtwork(true)
             if (immersiveMode) this.window.statusBarColor =
@@ -210,3 +229,6 @@ class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChang
         }
     }
 }
+
+/** Scroll percentage at which the banner has left the status bar. */
+private const val ICONS_AT = 90

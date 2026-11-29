@@ -410,7 +410,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         ThemeManager(this).applyTheme()
-        statusBarOverArtwork(true)
+        statusBarOverArtwork(true, scrim = false)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -2,16 +2,18 @@ package ani.dantotsu.media
 
 import android.app.Activity
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
-import ani.dantotsu.buildMarkwon
 import ani.dantotsu.databinding.ItemCharacterDetailsBinding
 
 class CharacterDetailsAdapter(private val character: Character, private val activity: Activity) :
     RecyclerView.Adapter<CharacterDetailsAdapter.GenreViewHolder>() {
+
+    private var descExpanded = false
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): GenreViewHolder {
         val binding =
             ItemCharacterDetailsBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -20,38 +22,61 @@ class CharacterDetailsAdapter(private val character: Character, private val acti
 
     override fun onBindViewHolder(holder: GenreViewHolder, position: Int) {
         val binding = holder.binding
-        val desc =
-            (if (character.id == 4004)
-                "![za wardo](https://media1.tenor.com/m/_z1tmCJnL2wAAAAd/za-warudo.gif) \n" else "") +
-                    (if (character.age != null && character.age != "null") "**${binding.root.context.getString(R.string.age)}** ${character.age}  \n" else "") +
-                    (if (character.dateOfBirth != null && character.dateOfBirth.toString() != "??" && character.dateOfBirth.toString().isNotEmpty())
-                        "**${binding.root.context.getString(R.string.birthday)}** ${character.dateOfBirth.toString()}  \n" else "") +
-                    (if (character.gender != null && character.gender != "null")
-                        "**${binding.root.context.getString(R.string.gender)}** " + when (character.gender) {
-                            binding.root.context.getString(R.string.male) -> binding.root.context.getString(
-                                R.string.male
-                            )
+        val ctx = binding.root.context
 
-                            binding.root.context.getString(R.string.female) -> binding.root.context.getString(
-                                R.string.female
-                            )
-
-                            else -> character.gender
-                        } + "  \n" else "") + "\n" + (character.description ?: "")
-
-        binding.characterDesc.isTextSelectable
-        val markWon = buildMarkwon(activity)
-        markWon.setMarkdown(binding.characterDesc, desc.replace("~!", "||").replace("!~", "||"))
-        binding.voiceActorRecycler.adapter = AuthorAdapter(character.voiceActor ?: arrayListOf())
-        binding.voiceActorRecycler.layoutManager = LinearLayoutManager(
-            activity, LinearLayoutManager.HORIZONTAL, false
-        )
-        if (binding.voiceActorRecycler.adapter!!.itemCount == 0) {
-            binding.voiceActorContainer.visibility = View.GONE
+        val structuredFacts = buildList {
+            character.age?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let {
+                add(BioFact(ctx.getString(R.string.age), it))
+            }
+            character.dateOfBirth?.toStringOrEmpty()?.takeIf { it.isNotBlank() && it != "??" }?.let {
+                add(BioFact(ctx.getString(R.string.birthday), it))
+            }
+            character.gender?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let { gender ->
+                val localized = when (gender) {
+                    ctx.getString(R.string.male) -> ctx.getString(R.string.male)
+                    ctx.getString(R.string.female) -> ctx.getString(R.string.female)
+                    else -> gender
+                }
+                add(BioFact(ctx.getString(R.string.gender), localized))
+            }
+            character.bloodType?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let {
+                add(BioFact(ctx.getString(R.string.blood_type), it))
+            }
         }
+
+        val parsed = AnilistBioParser.parse(structuredFacts, character.description)
+        val bodyWithEasterEgg = if (character.id == 4004) {
+            val gif = "![za wardo](https://media1.tenor.com/m/_z1tmCJnL2wAAAAd/za-warudo.gif)"
+            if (parsed.body.isNotBlank()) "$gif\n\n${parsed.body}" else gif
+        } else {
+            parsed.body
+        }
+
+        AnilistBioBinder.bind(
+            activity = activity,
+            factsContainer = binding.characterFactsContainer,
+            descHeading = binding.characterDescTitle,
+            descView = binding.characterDesc,
+            toggleView = binding.characterDescToggle,
+            bio = parsed.copy(body = bodyWithEasterEgg),
+            initialExpanded = descExpanded,
+            onExpandedChanged = { descExpanded = it },
+        )
+
+        val voiceActors = character.voiceActor ?: arrayListOf()
+        binding.voiceActorContainer.isVisible = voiceActors.isNotEmpty()
+        if (voiceActors.isNotEmpty()) {
+            binding.voiceActorRecycler.adapter = AuthorAdapter(voiceActors)
+            binding.voiceActorRecycler.layoutManager = LinearLayoutManager(
+                activity, LinearLayoutManager.HORIZONTAL, false
+            )
+        }
+
+        binding.characterRolesTitle.isVisible = !character.roles.isNullOrEmpty()
     }
 
     override fun getItemCount(): Int = 1
+
     inner class GenreViewHolder(val binding: ItemCharacterDetailsBinding) :
         RecyclerView.ViewHolder(binding.root)
 }

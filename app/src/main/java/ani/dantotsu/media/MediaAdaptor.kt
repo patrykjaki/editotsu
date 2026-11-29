@@ -205,21 +205,16 @@ class MediaAdaptor(
                         )
                         b.itemCompactUserProgress.text = (media.userProgress ?: "~").toString()
                         if (media.relation != null) {
-                            b.itemCompactRelation.text = "${media.relation}  "
+                            b.itemCompactRelation.text = relationLabel(media.relation!!)
                             b.itemCompactType.visibility = View.VISIBLE
 
-                            if (media.relation!!.contains("\n")) {
-                                b.itemCompactRelation.apply {
-                                    isSingleLine = false
-                                    maxLines = 2
-                                    ellipsize = TextUtils.TruncateAt.START
-
-                                    includeFontPadding = false
-                                    setLineSpacing(0f, 0.9f)
-                                }
-                            } else {
-                                b.itemCompactRelation.isSingleLine = true
-                                b.itemCompactRelation.maxLines = 1
+                            // staff roles ("Painting Assistance (ep 3)") need two lines to be readable
+                            b.itemCompactRelation.apply {
+                                isSingleLine = false
+                                maxLines = 2
+                                ellipsize = TextUtils.TruncateAt.END
+                                includeFontPadding = false
+                                setLineSpacing(0f, 0.9f)
                             }
                         } else {
                             b.itemCompactType.visibility = View.GONE
@@ -919,3 +914,11 @@ class MediaAdaptor(
         private const val PAYLOAD_PLAY_STATE = "play_state"
     }
 }
+
+/** AniList relation enums ("SIDE_STORY") read as "Side story"; staff roles are already text. */
+internal fun relationLabel(relation: String): String =
+    if (relation.matches(Regex("[A-Z_]+"))) {
+        relation.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+    } else {
+        relation
+    }

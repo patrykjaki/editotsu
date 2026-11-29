@@ -8,7 +8,9 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.core.util.Pair
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.setAnimation
@@ -28,7 +30,9 @@ class AuthorAdapter(
         val binding = holder.binding
         setAnimation(binding.root.context, holder.binding.root)
         val author = authorList.getOrNull(position) ?: return
-        binding.itemCompactRelation.text = author.role
+        val role = AnilistBioParser.formatRoleLabel(author.role)
+        binding.itemCompactRelation.isVisible = role != null
+        binding.itemCompactRelation.text = role.orEmpty()
         binding.itemCompactImage.loadImage(author.image)
         binding.itemCompactTitle.text = author.name
     }
@@ -39,7 +43,7 @@ class AuthorAdapter(
         init {
             itemView.setOnClickListener {
                 if (!clickEnabled) return@setOnClickListener
-                val author = authorList[bindingAdapterPosition]
+                val author = authorList.getOrNull(bindingAdapterPosition) ?: return@setOnClickListener
                 ContextCompat.startActivity(
                     itemView.context,
                     Intent(
@@ -50,10 +54,15 @@ class AuthorAdapter(
                         itemView.context as Activity,
                         Pair.create(
                             binding.itemCompactImage,
-                            ViewCompat.getTransitionName(binding.itemCompactImage)!!
+                            ViewCompat.getTransitionName(binding.itemCompactImage) ?: "characterCover"
                         ),
                     ).toBundle()
                 )
+            }
+            itemView.setOnLongClickListener {
+                val name = authorList.getOrNull(bindingAdapterPosition)?.name ?: return@setOnLongClickListener false
+                copyToClipboard(name)
+                true
             }
         }
     }

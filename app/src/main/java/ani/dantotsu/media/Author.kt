@@ -15,5 +15,8 @@ data class Author(
     var about: String? = null,
     var yearMedia: MutableMap<String, ArrayList<Media>>? = null,
     var character: ArrayList<Character>? = null,
-    var isFav: Boolean = false
+    var isFav: Boolean = false,
+    var gender: String? = null,
+    var bloodType: String? = null,
+    var primaryOccupations: List<String>? = null,
 ) : Serializable

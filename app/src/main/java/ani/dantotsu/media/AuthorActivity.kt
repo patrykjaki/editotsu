@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.math.MathUtils.clamp
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.MutableLiveData
@@ -23,7 +24,6 @@ import ani.dantotsu.loadImage
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.others.ImageViewDialog
-import ani.dantotsu.others.SpoilerPlugin
 import ani.dantotsu.others.getSerialized
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
@@ -33,8 +33,6 @@ import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import com.google.android.material.appbar.AppBarLayout
-import io.noties.markwon.Markwon
-import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +70,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         binding.characterClose.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         binding.characterCollapsing.minimumHeight = statusBarHeight
         binding.characterCover.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
-        binding.characterRecyclerView.updatePadding(bottom = 64f.px + navBarHeight)
+        binding.characterScrollContent.updatePadding(bottom = 64f.px + navBarHeight)
         binding.characterTitle.isSelected = true
         binding.characterAppBar.addOnOffsetChangedListener(this)
 
@@ -82,10 +80,9 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
 
         author = intent.getSerialized("author") ?: return
         binding.characterTitle.text = author.name
+        banner.loadImage(author.image)
         binding.characterCoverImage.loadImage(author.image)
-        binding.characterFav.setImageResource(
-            if (author.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-        )
+        showFav(author.isFav)
         binding.characterCoverImage.setOnLongClickListener {
             ImageViewDialog.newInstance(
                 this,
@@ -116,18 +113,14 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                         Anilist.query.isUserFav(AnilistMutations.FavType.STAFF, author.id)
                 }
                 withContext(Dispatchers.Main) {
-                    binding.characterFav.setImageResource(
-                        if (author.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-                    )
+                    showFav(author.isFav)
                 }
             }
             binding.characterFav.setOnClickListener {
                 lifecycleScope.launch {
                     if (Anilist.mutation.toggleFav(AnilistMutations.FavType.STAFF, author.id)) {
                         author.isFav = !author.isFav
-                        binding.characterFav.setImageResource(
-                            if (author.isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-                        )
+                        showFav(author.isFav)
                     } else {
                         snackString("Failed to toggle favorite")
                     }
@@ -138,37 +131,61 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         }
         model.getAuthor().observe(this) {
             if (it != null) {
+                val preservedFavState = author.isFav
+                val oldImage = author.image
                 author = it
+                author.isFav = preservedFavState
                 loaded = true
                 binding.characterProgress.visibility = View.GONE
+
+                if (!author.name.isNullOrBlank()) {
+                    binding.characterTitle.text = author.name
+                }
+                if (!author.image.isNullOrBlank() && author.image != oldImage) {
+                    binding.characterCoverImage.loadImage(author.image)
+                }
+                val workBanner = author.yearMedia?.values
+                    ?.asSequence()
+                    ?.flatten()
+                    ?.firstOrNull { media -> !media.banner.isNullOrBlank() }
+                    ?.banner
+                if (workBanner != null) {
+                    banner.loadImage(workBanner)
+                } else if (!author.image.isNullOrBlank() && author.image != oldImage) {
+                    banner.loadImage(author.image)
+                }
+
+                val parsedBio = AnilistBioParser.parse(buildAuthorFacts(author), author.about)
+                val hasBio = parsedBio.facts.isNotEmpty() || parsedBio.body.isNotBlank()
+                binding.authorBioContainer.isVisible = hasBio
+                if (hasBio) {
+                    AnilistBioBinder.bind(
+                        activity = this,
+                        factsContainer = binding.authorFactsContainer,
+                        descHeading = binding.authorDescTitle,
+                        descView = binding.authorCharacterDesc,
+                        toggleView = binding.authorCharacterDescToggle,
+                        bio = parsedBio,
+                    )
+                }
+
+                val voicedCharacters = author.character ?: arrayListOf()
+                binding.authorCharactersRecycler.isVisible = voicedCharacters.isNotEmpty()
+                binding.AuthorCharactersText.isVisible = voicedCharacters.isNotEmpty()
+                if (voicedCharacters.isNotEmpty()) {
+                    binding.authorCharactersRecycler.adapter = CharacterAdapter(voicedCharacters)
+                    binding.authorCharactersRecycler.layoutManager =
+                        LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+                }
+
                 binding.characterRecyclerView.visibility = View.VISIBLE
                 if (author.yearMedia.isNullOrEmpty()) {
                     binding.characterRecyclerView.visibility = View.GONE
                 }
                 val map = author.yearMedia ?: return@observe
-                val desc = createDesc(author)
-                if (desc.isNotBlank()) {
-                    binding.authorCharacterDesc.visibility = View.VISIBLE
-                    val markWon = Markwon.builder(this).usePlugin(SoftBreakAddsNewLinePlugin.create())
-                        .usePlugin(SpoilerPlugin()).build()
-                    markWon.setMarkdown(binding.authorCharacterDesc, desc)
-                } else {
-                    binding.authorCharacterDesc.visibility = View.GONE
-                }
                 // one home-style row per year, same as the studio page
                 binding.characterRecyclerView.adapter = YearRowsAdapter(map, this)
                 binding.characterRecyclerView.layoutManager = LinearLayoutManager(this)
-
-                binding.authorCharactersRecycler.visibility = View.VISIBLE
-                binding.AuthorCharactersText.visibility = View.VISIBLE
-                binding.authorCharactersRecycler.adapter =
-                    CharacterAdapter(author.character ?: arrayListOf())
-                binding.authorCharactersRecycler.layoutManager =
-                    LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-                if (author.character.isNullOrEmpty()) {
-                    binding.authorCharactersRecycler.visibility = View.GONE
-                    binding.AuthorCharactersText.visibility = View.GONE
-                }
             }
         }
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
@@ -182,27 +199,37 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         }
     }
 
-    private fun createDesc(author: Author): String {
-        val age = if (author.age != null) "**${getString(R.string.age)}** ${author.age}" else ""
-        val yearsActive =
-            if (author.yearsActive != null) "**${getString(R.string.years_active)}** ${author.yearsActive}" else ""
-        val dob =
-            if (author.dateOfBirth != null) "**${getString(R.string.birthday)}** ${author.dateOfBirth}" else ""
-        val homeTown =
-            if (author.homeTown != null) "**${getString(R.string.hometown)}** ${author.homeTown}" else ""
-        val dod =
-            if (author.dateOfDeath != null) "**${getString(R.string.date_of_death)}** ${author.dateOfDeath}" else ""
-        val about = author.about ?: ""
-
-        val infoLine = listOf(age, yearsActive, dob, homeTown, dod)
-            .filter { it.isNotBlank() }
-            .joinToString("  \n")
-
-        return if (about.isNotBlank()) {
-            if (infoLine.isNotBlank()) "$infoLine\n\n$about" else about
-        } else {
-            infoLine
+    private fun buildAuthorFacts(author: Author): List<BioFact> = buildList {
+        author.age?.let { add(BioFact(getString(R.string.age), it.toString())) }
+        AnilistBioParser.formatYearsActive(author.yearsActive) { start ->
+            getString(R.string.years_active_present, start)
+        }?.let { add(BioFact(getString(R.string.years_active), it)) }
+        author.dateOfBirth?.takeIf { it.isNotBlank() }?.let {
+            add(BioFact(getString(R.string.birthday), it))
         }
+        author.dateOfDeath?.takeIf { it.isNotBlank() }?.let {
+            add(BioFact(getString(R.string.date_of_death), it))
+        }
+        author.gender?.takeIf { it.isNotBlank() }?.let {
+            add(BioFact(getString(R.string.gender), it))
+        }
+        author.bloodType?.takeIf { it.isNotBlank() }?.let {
+            add(BioFact(getString(R.string.blood_type), it))
+        }
+        author.homeTown?.takeIf { it.isNotBlank() }?.let {
+            add(BioFact(getString(R.string.hometown), it))
+        }
+        author.primaryOccupations?.takeIf { it.isNotEmpty() }?.let {
+            add(BioFact(getString(R.string.occupations), it.joinToString(", ")))
+        }
+    }
+
+    private fun showFav(fav: Boolean) {
+        binding.characterFav.setImageResource(
+            if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
+        )
+        binding.characterFav.contentDescription =
+            getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
     }
 
 
@@ -221,7 +248,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     }
 
     override fun onOffsetChanged(appBar: AppBarLayout, i: Int) {
-        if (mMaxScrollSize == 0) mMaxScrollSize = appBar.totalScrollRange
+        mMaxScrollSize = appBar.totalScrollRange
         if (mMaxScrollSize == 0) return
         val percentage = abs(i) * 100 / mMaxScrollSize
         val cap = clamp((percent - percentage) / percent.toFloat(), 0f, 1f)
@@ -233,13 +260,13 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         binding.characterCover.visibility =
             if (binding.characterCover.scaleX == 0f) View.GONE else View.VISIBLE
         val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-        if (percentage >= percent && !isCollapsed) {
+        if (percentage >= ICONS_AT && !isCollapsed) {
             isCollapsed = true
             statusBarOverArtwork(false)
             if (immersiveMode) this.window.statusBarColor =
                 ContextCompat.getColor(this, R.color.nav_bg)
         }
-        if (percentage <= percent && isCollapsed) {
+        if (percentage < ICONS_AT && isCollapsed) {
             isCollapsed = false
             statusBarOverArtwork(true)
             if (immersiveMode) this.window.statusBarColor =
@@ -247,3 +274,6 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         }
     }
 }
+
+/** Scroll percentage at which the banner has left the status bar. */
+private const val ICONS_AT = 90
