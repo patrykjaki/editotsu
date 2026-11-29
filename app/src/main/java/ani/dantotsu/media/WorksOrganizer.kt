@@ -33,18 +33,21 @@ internal object WorksOrganizer {
         a.id.compareTo(b.id)
     }
 
+    /**
+     * One sort key per item, so the order stays transitive when counts and ranks are mixed:
+     * user counts first (higher first), then MAL ranks (lower first), then items without a value.
+     */
     private fun comparePopularity(a: Media, b: Media, rescueMode: Boolean): Int {
-        val aMal = isMalIdentityMode(rescueMode, a.id, a.idMAL)
-        val bMal = isMalIdentityMode(rescueMode, b.id, b.idMAL)
-        return if (aMal && bMal) {
-            val aRank = a.popularity?.takeIf { it > 0 } ?: Int.MAX_VALUE
-            val bRank = b.popularity?.takeIf { it > 0 } ?: Int.MAX_VALUE
-            aRank.compareTo(bRank)
-        } else {
-            val aPop = a.popularity?.takeIf { it > 0 } ?: -1
-            val bPop = b.popularity?.takeIf { it > 0 } ?: -1
-            bPop.compareTo(aPop)
-        }
+        val ka = popularityKey(a, rescueMode)
+        val kb = popularityKey(b, rescueMode)
+        if (ka.first != kb.first) return ka.first.compareTo(kb.first)
+        return ka.second.compareTo(kb.second)
+    }
+
+    private fun popularityKey(m: Media, rescueMode: Boolean): Pair<Int, Long> {
+        val value = m.popularity?.takeIf { it > 0 } ?: return 2 to 0L
+        val isRank = m.popularityIsRank || (rescueMode && isMalIdentityMode(true, m.id, m.idMAL))
+        return if (isRank) 1 to value.toLong() else 0 to -value.toLong()
     }
 
     /** Flattens [yearMedia], deduplicates by media id, and sorts by popularity. */

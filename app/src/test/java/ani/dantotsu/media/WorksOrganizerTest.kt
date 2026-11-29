@@ -51,6 +51,21 @@ class WorksOrganizerTest {
     }
 
     @Test
+    fun sortPopularStaysConsistentWhenCountsAndRanksMix() {
+        // ids equal to MAL ids on AniList entries used to switch the comparison per pair and crash TimSort
+        val items = (1..200).map { i ->
+            stubMedia(id = i, idMal = if (i % 3 == 0) i else i + 10_000, popularity = (i * 7919) % 5000 + 1)
+        } + (201..260).map { i ->
+            stubMedia(id = i, popularity = i - 200).apply { popularityIsRank = true }
+        }
+        val sorted = WorksOrganizer.sortPopular(mapOf("2020" to items), rescueMode = false)
+        val counts = sorted.takeWhile { !it.popularityIsRank }
+        assertEquals(200, counts.size)
+        assertEquals(counts.sortedByDescending { it.popularity }.map { it.popularity }, counts.map { it.popularity })
+        assertEquals((201..260).toList(), sorted.drop(200).map { it.id })
+    }
+
+    @Test
     fun pickPopularBannerUsesMostPopularWorkNotFirstEntry() {
         val tba = stubMedia(id = 1, popularity = 500, banner = "https://tba.banner")
         val hit = stubMedia(id = 2, popularity = 400_000, banner = "https://hit.banner")
