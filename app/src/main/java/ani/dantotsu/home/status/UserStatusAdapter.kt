@@ -51,7 +51,9 @@ class UserStatusAdapter(userList: ArrayList<User>) :
         RecyclerView.ViewHolder(binding.root) {
         init {
             itemView.setOnClickListener {
-                if (user[bindingAdapterPosition].activity.isEmpty()) {
+                val pos = bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION || pos >= user.size) return@setOnClickListener
+                if (user[pos].activity.isEmpty()) {
                     snackString(R.string.no_activity)
                     return@setOnClickListener
                 }
@@ -61,12 +63,14 @@ class UserStatusAdapter(userList: ArrayList<User>) :
                     Intent(
                         itemView.context,
                         StatusActivity::class.java
-                    ).putExtra("position", bindingAdapterPosition),
+                    ).putExtra("position", pos),
                     null
                 )
             }
             itemView.setOnLongClickListener {
-                if (user[bindingAdapterPosition].id == Anilist.userid) {
+                val pos = bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION || pos >= user.size) return@setOnLongClickListener true
+                if (user[pos].id == Anilist.userid) {
                     ContextCompat.startActivity(
                         itemView.context,
                         Intent(itemView.context, ActivityMarkdownCreator::class.java)
@@ -79,7 +83,7 @@ class UserStatusAdapter(userList: ArrayList<User>) :
                         Intent(
                             itemView.context,
                             ProfileActivity::class.java
-                        ).putExtra("userId", user[bindingAdapterPosition].id),
+                        ).putExtra("userId", user[pos].id),
                         null
                     )
                 }
@@ -101,20 +105,23 @@ class UserStatusAdapter(userList: ArrayList<User>) :
     override fun onBindViewHolder(holder: UsersViewHolder, position: Int) {
         val b = holder.binding
         setAnimation(b.root.context, b.root)
-        val user = user[position]
-        b.profileUserAvatar.loadImage(user.pfp)
+        val u = user[position]
+        if (u.pfp != null) {
+            b.profileUserAvatar.loadImage(u.pfp)
+        } else {
+            b.profileUserAvatar.setImageResource(R.drawable.ic_round_person_24)
+        }
         b.profileUserName.text =
-            if (Anilist.userid == user.id) getAppString(R.string.your_story) else user.name
+            if (Anilist.userid == u.id) getAppString(R.string.your_story) else u.name
         // Upstream 5ffa682b: harmonized string set (see PrefManager sanitize).
         val watchedActivity = PrefManager.getCustomVal<Set<String>>("activities", emptySet())
             .mapNotNull { it.toIntOrNull() }.toSet()
-        val booleanList = user.activity.map { watchedActivity.contains(it.id) }
+        val booleanList = u.activity.map { watchedActivity.contains(it.id) }
         b.profileUserStatusIndicator.setParts(
-            user.activity.size,
+            u.activity.size,
             booleanList,
-            user.id == Anilist.userid
+            u.id == Anilist.userid
         )
-
     }
 
     override fun getItemCount(): Int = user.size

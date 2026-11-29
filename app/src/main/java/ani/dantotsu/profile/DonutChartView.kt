@@ -37,6 +37,14 @@ internal class DonutChartView @JvmOverloads constructor(
     private var totalText: String = ""
     private var totalLabel: String = ""
     private var steps = STEPS
+    /** PROPORTION_BAR: one rounded bar split by share instead of the ring; same legend */
+    private var asBar = false
+    private var segLeft: FloatArray = FloatArray(0)
+    private var segRight: FloatArray = FloatArray(0)
+    private val barHeight = dp(20f)
+    private val barHeightSelected = dp(26f)
+    private val barGap = dp(2f)
+    private val barClip = android.graphics.Path()
 
     private val ringSize = dp(168f)
     private val ringStroke = dp(22f)
@@ -99,6 +107,7 @@ internal class DonutChartView @JvmOverloads constructor(
 
     fun bind(chartSection: ChartSection, selectedKey: String? = null) {
         section = chartSection
+        asBar = chartSection.kind == ChartBuilder.ChartKind.PROPORTION_BAR
         entries = chartSection.entries.filter { it.value > 0.0 }
         total = entries.sumOf { it.value }
         val n = entries.size
@@ -125,6 +134,7 @@ internal class DonutChartView @JvmOverloads constructor(
             append(chartSection.title).append(", ").append(totalText)
             entries.forEachIndexed { i, e -> append(", ${e.label} ${shareText[i]}") }
         }
+        layoutSegments()
         requestLayout()
         invalidate()
     }
@@ -133,19 +143,54 @@ internal class DonutChartView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        val desired = paddingTop + ringSize + legendTop + entries.size * legendRow + paddingBottom
+        val desired = paddingTop + figureHeight() + legendTop + entries.size * legendRow + paddingBottom
         setMeasuredDimension(width, resolveSize(desired.roundToInt(), heightMeasureSpec))
     }
 
+    private fun figureHeight() = if (asBar) barHeightSelected + dp(4f) else ringSize
     private fun ringCentreX() = width / 2f
     private fun ringCentreY() = paddingTop + ringSize / 2f
-    private fun legendStartY() = paddingTop + ringSize + legendTop
+    private fun legendStartY() = paddingTop + figureHeight() + legendTop
+    private fun barCentreY() = paddingTop + figureHeight() / 2f
+    private fun barLeft() = paddingLeft + dp(16f)
+    private fun barRight() = width - paddingRight - dp(16f)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        layoutSegments()
+    }
+
+    /** Segment edges along the bar; every slice keeps at least a sliver so it stays tappable. */
+    private fun layoutSegments() {
+        val n = entries.size
+        segLeft = FloatArray(n)
+        segRight = FloatArray(n)
+        if (!asBar || n == 0 || width == 0) return
+        val l = barLeft()
+        val usable = barRight() - l - barGap * (n - 1)
+        val minW = dp(4f)
+        val raw = FloatArray(n) { if (total > 0) (entries[it].value / total).toFloat() * usable else 0f }
+        val boosted = raw.sumOf { if (it < minW) (minW - it).toDouble() else 0.0 }.toFloat()
+        val bigTotal = raw.filter { it >= minW }.sum().coerceAtLeast(1f)
+        var x = l
+        for (i in 0 until n) {
+            val w = if (raw[i] < minW) minW else raw[i] - boosted * (raw[i] / bigTotal)
+            segLeft[i] = x
+            segRight[i] = x + w
+            x += w + barGap
+        }
+    }
 
     override fun hitTestIndex(x: Float, y: Float): Int {
         if (entries.isEmpty()) return -1
         if (y >= legendStartY()) {
             val i = ((y - legendStartY()) / legendRow).toInt()
             return if (i in entries.indices) i else -1
+        }
+        if (asBar) {
+            if (kotlin.math.abs(y - barCentreY()) > dp(20f)) return -1
+            for (i in entries.indices) if (x >= segLeft[i] - barGap && x <= segRight[i] + barGap) return i
+            return -1
         }
         val dx = x - ringCentreX()
         val dy = y - ringCentreY()
@@ -163,6 +208,34 @@ internal class DonutChartView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (entries.isEmpty()) return
+        val n = entries.size
+        if (asBar) {
+            if (segLeft.size != n) layoutSegments()
+            drawBar(canvas)
+        } else {
+            drawRing(canvas)
+        }
+        drawLegend(canvas)
+    }
+
+    private fun drawBar(canvas: Canvas) {
+        val cy = barCentreY()
+        // round the two outer ends only: clip the whole bar to one pill
+        barClip.reset()
+        arcRect.set(barLeft(), cy - barHeightSelected / 2f, barRight(), cy + barHeightSelected / 2f)
+        barClip.addRoundRect(arcRect, barHeightSelected / 2f, barHeightSelected / 2f, android.graphics.Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(barClip)
+        for (i in entries.indices) {
+            val h = if (i == selectedIndex) barHeightSelected else barHeight
+            dotPaint.color = sliceColor(i)
+            arcRect.set(segLeft[i], cy - h / 2f, segRight[i], cy + h / 2f)
+            canvas.drawRoundRect(arcRect, dp(3f), dp(3f), dotPaint)
+        }
+        canvas.restore()
+    }
+
+    private fun drawRing(canvas: Canvas) {
         val cx = ringCentreX()
         val cy = ringCentreY()
         val n = entries.size
@@ -186,7 +259,10 @@ internal class DonutChartView @JvmOverloads constructor(
         val small = TextUtils.ellipsize(smallText, centreLabelPaint, maxCentre, TextUtils.TruncateAt.END)
         canvas.drawText(big, 0, big.length, cx, cy + dp(2f), centreValuePaint)
         canvas.drawText(small, 0, small.length, cx, cy + dp(2f) + centreLabelPaint.fontSpacing, centreLabelPaint)
+    }
 
+    private fun drawLegend(canvas: Canvas) {
+        val n = entries.size
         val left = paddingLeft + dp(16f)
         val right = width - paddingRight - dp(16f)
         var top = legendStartY()

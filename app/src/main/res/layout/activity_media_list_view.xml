@@ -1,63 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
 
-        <com.google.android.material.appbar.AppBarLayout
-            android:id="@+id/listAppBar"
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/listAppBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
+
+        <LinearLayout
+            android:id="@+id/settingsContainer"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/colorSurface">
+            android:layout_height="64dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
-            <LinearLayout
-                android:id="@+id/settingsContainer"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/listBack"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/back"
+                app:icon="@drawable/ic_round_arrow_back_ios_new_24"
+                app:iconTint="?attr/colorOnSurface" />
 
-                <TextView
-                    android:id="@+id/listTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_marginStart="24dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:fontFamily="@font/poppins_bold"
-                    android:gravity="center|start"
-                    android:singleLine="true"
-                    android:textAppearance="@style/TextAppearance.Widget.AppCompat.Toolbar.Title"
-                    android:textColor="?attr/colorOnBackground"
-                    android:textSize="16sp"
-                    tools:text="@string/app_name" />
+            <TextView
+                android:id="@+id/listTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:accessibilityHeading="true"
+                android:ellipsize="end"
+                android:fontFamily="@font/poppins_bold"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="20sp"
+                tools:ignore="UnusedAttribute"
+                tools:text="@string/recommended" />
 
-                <ImageView
-                    android:id="@+id/mediaList"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:alpha="0.33"
-                    android:padding="8dp"
-                    app:srcCompat="@drawable/ic_round_view_list_24"
-                    app:tint="?attr/colorOnBackground"
-                    tools:ignore="ContentDescription,ImageContrastCheck" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mediaGrid"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/grid_view"
+                android:tooltipText="@string/grid_view"
+                app:icon="@drawable/ic_round_grid_view_24"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute" />
 
-                <ImageView
-                    android:id="@+id/mediaGrid"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="end"
-                    android:alpha="0.33"
-                    android:padding="8dp"
-                    android:layout_marginEnd="24dp"
-                    app:srcCompat="@drawable/ic_round_grid_view_24"
-                    app:tint="?attr/colorOnBackground"
-                    tools:ignore="ContentDescription,ImageContrastCheck" />
-            </LinearLayout>
-
-        </com.google.android.material.appbar.AppBarLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/mediaList"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/list_view"
+                android:tooltipText="@string/list_view"
+                app:icon="@drawable/ic_round_view_list_24"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute" />
+        </LinearLayout>
+    </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -69,23 +84,37 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="20dp"
-            android:requiresFadingEdge="horizontal"
             android:nestedScrollingEnabled="false"
-            tools:itemCount="4"
-            tools:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            android:paddingHorizontal="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="16dp"
+            android:requiresFadingEdge="vertical"
+            tools:itemCount="6"
+            tools:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
             tools:listitem="@layout/item_media_compact"
-            tools:orientation="horizontal" />
+            tools:spanCount="3" />
 
-        <ProgressBar
+        <ani.dantotsu.others.SkeletonView
+            android:id="@+id/mediaListSkeleton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:tag="grid"
+            android:visibility="gone" />
+
+        <include
+            android:id="@+id/emptyState"
+            layout="@layout/view_empty_state" />
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/mediaListProgressBar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="16dp"
-            android:visibility="gone" />
+            android:layout_marginBottom="20dp"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorSize="32dp"
+            app:trackThickness="3dp" />
     </FrameLayout>
-
 </LinearLayout>

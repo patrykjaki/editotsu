@@ -4,37 +4,52 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bottom_sheet_background"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:paddingBottom="16dp">
 
-    <androidx.cardview.widget.CardView
+    <View
+        android:id="@+id/usersSheetHandle"
         android:layout_width="32dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="14dp"
-        app:cardBackgroundColor="?attr/colorPrimary"
-        app:cardCornerRadius="2dp"
-        app:cardElevation="0dp" />
+        android:background="@drawable/shape_choice_handle"
+        android:importantForAccessibility="no" />
 
     <TextView
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:fontFamily="@font/poppins"
-        android:gravity="bottom|center_horizontal"
-        android:text="@string/liked_by"
-        android:textSize="20sp"
-        android:textStyle="bold" />
-
-    <ani.dantotsu.FadingEdgeRecyclerView
-        android:id="@+id/usersRecyclerView"
+        android:id="@+id/usersSheetTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:clipToPadding="false"
-        android:padding="16dp"
-        android:requiresFadingEdge="vertical"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        tools:itemCount="10"
-        tools:listitem="@layout/item_follower"
-        tools:orientation="vertical" />
+        android:layout_marginTop="16dp"
+        android:accessibilityHeading="true"
+        android:fontFamily="@font/poppins_bold"
+        android:paddingHorizontal="24dp"
+        android:text="@string/liked_by"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="20sp"
+        tools:ignore="UnusedAttribute" />
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp">
+
+        <ani.dantotsu.FadingEdgeRecyclerView
+            android:id="@+id/usersRecyclerView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp"
+            android:requiresFadingEdge="vertical"
+            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+            tools:itemCount="4"
+            tools:listitem="@layout/item_follower"
+            tools:orientation="vertical" />
+
+        <include
+            android:id="@+id/emptyState"
+            layout="@layout/view_empty_state" />
+    </FrameLayout>
 </LinearLayout>

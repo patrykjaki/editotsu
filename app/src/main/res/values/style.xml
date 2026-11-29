@@ -137,8 +137,12 @@
         <item name="chipEndPadding">8dp</item>
     </style>
 
-    <!-- a dropdown chip: the arrow in the label already carries the 8dp gap -->
+    <!--
+      a dropdown chip: the arrow in the label already carries the 8dp gap. It always holds a value
+      (it opens a menu, it isn't an on/off filter), so no check: 8dp + 8dp = M3's 16dp text-only start.
+    -->
     <style name="Widget.Editotsu.Chip.Dropdown" parent="Widget.Editotsu.Chip.Filter">
+        <item name="checkedIconVisible">false</item>
         <item name="textEndPadding">0dp</item>
         <item name="chipEndPadding">5dp</item>
     </style>

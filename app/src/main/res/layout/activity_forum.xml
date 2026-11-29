@@ -68,7 +68,7 @@
                 app:singleLine="true"
                 app:singleSelection="true">
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipAll"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"
@@ -76,35 +76,35 @@
                     android:checked="true"
                     android:text="@string/all" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipGeneral"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/general" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipAnime"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/anime" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipManga"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/manga" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipRelease"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/release_discussions" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/chipNews"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"

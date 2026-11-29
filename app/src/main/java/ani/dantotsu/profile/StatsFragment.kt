@@ -1,6 +1,5 @@
 package ani.dantotsu.profile
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -66,10 +65,7 @@ class StatsFragment : Fragment() {
         mediaType = MediaType.fromOrdinal(PrefManager.getVal(PrefName.StatsMediaType))
         statType = StatType.fromOrdinal(PrefManager.getVal(PrefName.StatsMetric))
 
-        adapter = StatsAdapter { section ->
-            SingleStatActivity.chartSection = section
-            startActivity(Intent(requireContext(), SingleStatActivity::class.java))
-        }
+        adapter = StatsAdapter()
 
         binding.statisticList.apply {
             layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false)
@@ -92,11 +88,11 @@ class StatsFragment : Fragment() {
         val b = binding
         val initialSegmentId = if (mediaType == MediaType.ANIME) R.id.segmentAnime else R.id.segmentManga
         b.mediaTypeGroup.check(initialSegmentId)
-        listOf(b.segmentAnime, b.segmentManga).forEach { markSegment(it, null, it.isChecked) }
+        listOf(b.segmentAnime, b.segmentManga).forEach { markSegment(it, null) }
 
         b.mediaTypeGroup.addOnButtonCheckedListener { group, checkedId, isChecked ->
             group.findViewById<com.google.android.material.button.MaterialButton>(checkedId)?.let {
-                markSegment(it, null, isChecked)
+                markSegment(it, null)
             }
             if (!isChecked) return@addOnButtonCheckedListener
             val next = if (checkedId == R.id.segmentManga) MediaType.MANGA else MediaType.ANIME

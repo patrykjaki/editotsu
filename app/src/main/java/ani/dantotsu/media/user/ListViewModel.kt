@@ -15,27 +15,51 @@ class ListViewModel : ViewModel() {
 
     private val lists = MutableLiveData<MutableMap<String, ArrayList<Media>>>()
     private val unfilteredLists = MutableLiveData<MutableMap<String, ArrayList<Media>>>()
+    val filter = UserListFilter()
+
     fun getLists(): LiveData<MutableMap<String, ArrayList<Media>>> = lists
+
+    private fun isRescueMode(): Boolean = PrefManager.getVal(PrefName.RescueMode)
+
+    fun activeFilterCount(): Int =
+        UserListFilterPolicy.activeCount(filter, rescue = isRescueMode(), adultEnabled = Anilist.adult)
+
+    fun hasActiveFilters(): Boolean =
+        UserListFilterPolicy.hasAnyFilter(filter, rescue = isRescueMode(), adultEnabled = Anilist.adult)
+
     suspend fun loadLists(anime: Boolean, userId: Int, sortOrder: String? = null) {
-        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        if (rescueMode) {
+        if (isRescueMode()) {
             loadListsFromMAL(anime)
             return
         }
         tryWithSuspend {
             val res = Anilist.query.getMediaLists(anime, userId, sortOrder)
-            lists.postValue(res)
             unfilteredLists.postValue(res)
+            lists.postValue(
+                UserListFilterPolicy.apply(res, filter, rescue = false, adultEnabled = Anilist.adult),
+            )
         }
     }
+
     private suspend fun loadListsFromMAL(anime: Boolean) {
         tryWithSuspend {
-            val statuses = if (anime)
-                listOf("watching" to "Watching", "completed" to "Completed", "plan_to_watch" to "Planned",
-                    "on_hold" to "Paused", "dropped" to "Dropped")
-            else
-                listOf("reading" to "Reading", "completed" to "Completed", "plan_to_read" to "Planned",
-                    "on_hold" to "Paused", "dropped" to "Dropped")
+            val statuses = if (anime) {
+                listOf(
+                    "watching" to "Watching",
+                    "completed" to "Completed",
+                    "plan_to_watch" to "Planned",
+                    "on_hold" to "Paused",
+                    "dropped" to "Dropped",
+                )
+            } else {
+                listOf(
+                    "reading" to "Reading",
+                    "completed" to "Completed",
+                    "plan_to_read" to "Planned",
+                    "on_hold" to "Paused",
+                    "dropped" to "Dropped",
+                )
+            }
 
             val result = mutableMapOf<String, ArrayList<Media>>()
             for ((malStatus, label) in statuses) {
@@ -44,10 +68,11 @@ class ListViewModel : ViewModel() {
                 val mediaList = ArrayList<Media>()
                 var hasNext = true
                 while (hasNext) {
-                    val response = if (anime)
+                    val response = if (anime) {
                         MAL.query.getUserAnimeList(status = malStatus, limit = limit, offset = offset)
-                    else
+                    } else {
                         MAL.query.getUserMangaList(status = malStatus, limit = limit, offset = offset)
+                    }
 
                     response?.data?.let { entries ->
                         mediaList.addAll(entries.map { Media(it, anime) })
@@ -62,39 +87,35 @@ class ListViewModel : ViewModel() {
                     result[label] = mediaList
                 }
             }
-            lists.postValue(result)
             unfilteredLists.postValue(result)
+            lists.postValue(
+                UserListFilterPolicy.apply(result, filter, rescue = true, adultEnabled = Anilist.adult),
+            )
         }
+    }
+
+    fun applyFilter() {
+        val raw = unfilteredLists.value ?: return
+        lists.postValue(
+            UserListFilterPolicy.apply(raw, filter, rescue = isRescueMode(), adultEnabled = Anilist.adult),
+        )
+    }
+
+    fun resetFilters(keepQuery: Boolean = false) {
+        filter.clearFilters(keepQuery = keepQuery)
+        applyFilter()
     }
 
     fun filterLists(genre: String) {
-        if (genre == "All") {
-            lists.postValue(unfilteredLists.value)
-            return
-        }
-        val currentLists = unfilteredLists.value ?: return
-        val filteredLists = currentLists.mapValues { entry ->
-            entry.value.filter { media ->
-                genre in media.genres
-            } as ArrayList<Media>
-        }.toMutableMap()
-
-        lists.postValue(filteredLists)
+        filter.genres.clear()
+        if (genre != "All") filter.genres.add(genre)
+        applyFilter()
     }
 
     fun filterListsByTag(tag: String) {
-        if (tag == "All") {
-            lists.postValue(unfilteredLists.value)
-            return
-        }
-        val currentLists = unfilteredLists.value ?: return
-        val filteredLists = currentLists.mapValues { entry ->
-            entry.value.filter { media ->
-                tag in media.tags
-            } as ArrayList<Media>
-        }.toMutableMap()
-
-        lists.postValue(filteredLists)
+        filter.tags.clear()
+        if (tag != "All") filter.tags.add(tag)
+        applyFilter()
     }
 
     fun getAllTags(): List<String> {
@@ -115,30 +136,27 @@ class ListViewModel : ViewModel() {
         return if (listGenres.isNotEmpty()) listGenres else PrefManager.getVal<Set<String>>(PrefName.GenresList).sorted()
     }
 
-    fun searchLists(search: String) {
-        if (search.isEmpty()) {
-            lists.postValue(unfilteredLists.value)
-            return
-        }
-        val currentLists = unfilteredLists.value ?: return
-        val filteredLists = currentLists.mapValues { entry ->
-            entry.value.filter { media ->
-                media.name?.contains(
-                    search,
-                    ignoreCase = true
-                ) == true || media.synonyms.any { it.contains(search, ignoreCase = true) } ||
-                        media.nameRomaji.contains(
-                            search,
-                            ignoreCase = true
-                        )
-            } as ArrayList<Media>
-        }.toMutableMap()
+    fun getAvailableFormats(anime: Boolean): List<String> {
+        val canonical = if (anime) Anilist.animeFormats else Anilist.mangaFormats
+        val raw = unfilteredLists.value ?: return canonical
+        return UserListFilterPolicy.availableFormats(raw, canonical)
+    }
 
-        lists.postValue(filteredLists)
+    fun getAvailableStatuses(anime: Boolean): List<String> {
+        val canonical = if (anime) Anilist.animeStatus else Anilist.mangaStatus
+        val raw = unfilteredLists.value ?: return canonical
+        return UserListFilterPolicy.availableStatuses(raw, canonical)
+    }
+
+    fun getMaxYear(): Int? = unfilteredLists.value?.let(UserListFilterPolicy::maxYear)
+
+    fun searchLists(search: String) {
+        if (filter.query == search) return
+        filter.query = search
+        applyFilter()
     }
 
     fun unfilterLists() {
-        lists.postValue(unfilteredLists.value)
+        resetFilters(keepQuery = false)
     }
-
 }

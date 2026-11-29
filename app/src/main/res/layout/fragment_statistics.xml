@@ -73,7 +73,7 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/metricChip"
                     style="@style/Widget.Editotsu.Chip.Dropdown"
                     android:layout_width="wrap_content"
@@ -83,7 +83,7 @@
                     android:checked="true"
                     tools:text="Count" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/compareChip"
                     style="@style/Widget.Editotsu.Chip.Filter"
                     android:layout_width="wrap_content"

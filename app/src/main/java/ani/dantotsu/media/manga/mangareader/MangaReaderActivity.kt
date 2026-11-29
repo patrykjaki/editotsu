@@ -1224,14 +1224,14 @@ class MangaReaderActivity : AppCompatActivity() {
                 hideSystemBars()
                 checkNotch()
             }
-            // Hide the scrollbar completely
+            // Hide or orient the page slider pill
             if (defaultSettings.hideScrollBar) {
                 binding.mangaReaderSliderContainer.visibility = View.GONE
             } else {
                 if (defaultSettings.horizontalScrollBar) {
                     binding.mangaReaderSliderContainer.updateLayoutParams {
                         height = ViewGroup.LayoutParams.WRAP_CONTENT
-                        width = ViewGroup.LayoutParams.WRAP_CONTENT
+                        width = ViewGroup.LayoutParams.MATCH_PARENT
                     }
 
                     binding.mangaReaderSlider.apply {
@@ -1240,48 +1240,29 @@ class MangaReaderActivity : AppCompatActivity() {
                         }
                         rotation = 0f
                     }
-
                 } else {
                     binding.mangaReaderSliderContainer.updateLayoutParams {
                         height = ViewGroup.LayoutParams.MATCH_PARENT
                         width = 48f.px
                     }
 
-                    binding.mangaReaderSlider.apply {
-                        updateLayoutParams {
-                            width = binding.mangaReaderSliderContainer.height - 16f.px
+                    val applyVerticalSliderWidth = {
+                        val targetWidth =
+                            (binding.mangaReaderSliderContainer.height - 24f.px).coerceAtLeast(1)
+                        if (binding.mangaReaderSlider.layoutParams.width != targetWidth) {
+                            binding.mangaReaderSlider.updateLayoutParams {
+                                width = targetWidth
+                            }
                         }
-                        rotation = 90f
+                    }
+                    binding.mangaReaderSlider.rotation = 90f
+                    if (binding.mangaReaderSliderContainer.height > 24f.px) {
+                        applyVerticalSliderWidth()
+                    } else {
+                        binding.mangaReaderSliderContainer.post { applyVerticalSliderWidth() }
                     }
                 }
                 binding.mangaReaderSliderContainer.visibility = View.VISIBLE
-            }
-            //horizontal scrollbar
-            if (defaultSettings.horizontalScrollBar) {
-                binding.mangaReaderSliderContainer.updateLayoutParams {
-                    height = ViewGroup.LayoutParams.WRAP_CONTENT
-                    width = ViewGroup.LayoutParams.WRAP_CONTENT
-                }
-
-                binding.mangaReaderSlider.apply {
-                    updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                        width = ViewGroup.LayoutParams.MATCH_PARENT
-                    }
-                    rotation = 0f
-                }
-
-            } else {
-                binding.mangaReaderSliderContainer.updateLayoutParams {
-                    height = ViewGroup.LayoutParams.MATCH_PARENT
-                    width = 48f.px
-                }
-
-                binding.mangaReaderSlider.apply {
-                    updateLayoutParams {
-                        width = binding.mangaReaderSliderContainer.height - 16f.px
-                    }
-                    rotation = 90f
-                }
             }
             binding.mangaReaderSlider.layoutDirection =
                 if (directionRLBT)

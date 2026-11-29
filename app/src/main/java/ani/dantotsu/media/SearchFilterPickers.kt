@@ -26,6 +26,7 @@ import ani.dantotsu.databinding.ItemFilterOptionBinding
 import ani.dantotsu.databinding.ItemYearCellBinding
 import ani.dantotsu.databinding.SheetFilterPickerBinding
 import ani.dantotsu.databinding.SheetYearPickerBinding
+import ani.dantotsu.others.useChoiceChips
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.chip.Chip
@@ -165,7 +166,7 @@ object SearchFilterPickers {
 
         val decadeChips = LinkedHashMap<Int, Chip>(decades.size)
         decades.forEach { jump ->
-            val chip = inflater.inflate(R.layout.item_search_chip, b.yearPickerDecades, false) as Chip
+            val chip = inflater.inflate(R.layout.item_picker_filter_chip, b.yearPickerDecades, false) as Chip
             chip.id = View.generateViewId()
             chip.text = context.getString(R.string.search_filter_decade, jump.decade)
             chip.isChecked = jump.decade == activeDecade
@@ -177,6 +178,7 @@ object SearchFilterPickers {
             decadeChips[jump.decade] = chip
             b.yearPickerDecades.addView(chip)
         }
+        b.yearPickerDecades.useChoiceChips()
 
         applyNavBarInset(b.root)
         if (host != null) {

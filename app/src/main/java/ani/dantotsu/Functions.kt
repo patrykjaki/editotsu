@@ -445,12 +445,13 @@ open class BottomSheetDialogFragment :
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
             }
 
+            // M3 sheet surface, one step above the page, so the sheet keeps an edge on OLED black
             val surfaceColor = requireContext().getThemeColor(
-                com.google.android.material.R.attr.colorSurface
+                com.google.android.material.R.attr.colorSurfaceContainerLow
             )
 
             // The sheet container behind the content (it shows in the gesture bar strip on
-            // Android 15+) defaults to a tinted colour; use the theme surface like the content.
+            // Android 15+) defaults to a tinted colour; use the sheet surface like the content.
             (requireView().parent as? View)?.backgroundTintList =
                 android.content.res.ColorStateList.valueOf(surfaceColor)
 

@@ -78,15 +78,11 @@ object SearchFilterPolicy {
         }
     }
 
-    /** In-session memory: keep "More" open if the user expanded it, and remember the last decade jumped to. */
-    @Volatile
-    var moreExpanded: Boolean = false
-
+    /** In-session memory: remember the last decade jumped to in the Year picker. */
     @Volatile
     var lastYearDecade: Int? = null
 
     fun resetSessionMemory() {
-        moreExpanded = false
         lastYearDecade = null
     }
 
@@ -99,43 +95,19 @@ object SearchFilterPolicy {
         if (adultEnabled) add(Facet.ADULT)
     }
 
-    /** High-frequency facets always visible on the sheet. Season is anime + AniList only. */
-    fun visibleCommonFacets(anime: Boolean, rescue: Boolean): List<Facet> = buildList {
+    /** Long-list facets kept as dropdown pickers (Format, Year, and Source on AniList). Fits one row with no fold. */
+    fun visiblePickerFacets(rescue: Boolean): List<Facet> = buildList {
         add(Facet.FORMAT)
-        add(Facet.STATUS)
         add(Facet.YEAR)
+        if (!rescue) add(Facet.SOURCE)
+    }
+
+    /** Short (2–5 option) facets shown as inline single-choice chip rows inside the sheet. */
+    fun visibleInlineFacets(anime: Boolean, rescue: Boolean, signedIn: Boolean): List<Facet> = buildList {
+        add(Facet.STATUS)
         if (anime && !rescue) add(Facet.SEASON)
-    }
-
-    /** Secondary facets tucked under "More". Completely hidden in Rescue mode (unsupported by Jikan). */
-    fun visibleMoreFacets(rescue: Boolean, signedIn: Boolean): List<Facet> {
-        if (rescue) return emptyList()
-        return buildList {
-            add(Facet.SOURCE)
-            add(Facet.COUNTRY)
-            if (signedIn) add(Facet.LIST)
-        }
-    }
-
-    /** Number of active facets inside the "More" group. */
-    fun activeMoreCount(filters: AniMangaSearchResults, rescue: Boolean, signedIn: Boolean): Int {
-        if (rescue) return 0
-        var count = 0
-        if (filters.source != null) count++
-        if (filters.countryOfOrigin != null) count++
-        if (signedIn && filters.onList != null) count++
-        return count
-    }
-
-    /** Auto-expand "More" on open if the user previously expanded it or any rare facet is active. */
-    fun shouldExpandMore(
-        filters: AniMangaSearchResults,
-        userExpanded: Boolean,
-        rescue: Boolean,
-        signedIn: Boolean,
-    ): Boolean {
-        if (visibleMoreFacets(rescue, signedIn).isEmpty()) return false
-        return userExpanded || activeMoreCount(filters, rescue, signedIn) > 0
+        if (!rescue) add(Facet.COUNTRY)
+        if (!rescue && signedIn) add(Facet.LIST)
     }
 
     /** Count of active filter items that apply to the current media type and mode. */

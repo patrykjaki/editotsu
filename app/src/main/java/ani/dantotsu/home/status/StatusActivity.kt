@@ -1,22 +1,21 @@
 package ani.dantotsu.home.status
 
 import android.os.Bundle
-import android.view.ViewGroup
 import android.view.animation.Animation
 import android.view.animation.AnimationUtils
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.databinding.ActivityStatusBinding
 import ani.dantotsu.home.status.listener.StoriesCallback
 import ani.dantotsu.initActivity
-import ani.dantotsu.navBarHeight
 import ani.dantotsu.profile.User
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.Logger
 
 class StatusActivity : AppCompatActivity(), StoriesCallback {
@@ -27,18 +26,27 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
     private lateinit var slideOutRight: Animation
     private lateinit var slideOutLeft: Animation
     private lateinit var slideInRight: Animation
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true, scrim = false)
         initActivity(this)
         binding = ActivityStatusBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val bottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.stories.applySystemInsets(topInset, bottomInset)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
+        binding.stories.onCloseRequested = { finish() }
+
         activity = user
         position = intent.getIntExtra("position", -1)
-        binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = statusBarHeight
-            bottomMargin = navBarHeight
-        }
         slideInLeft = AnimationUtils.loadAnimation(this, R.anim.slide_in_left)
         slideOutRight = AnimationUtils.loadAnimation(this, R.anim.slide_out_right)
         slideOutLeft = AnimationUtils.loadAnimation(this, R.anim.slide_out_left)
@@ -59,7 +67,6 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
             Logger.log("index out of bounds for position $position of size ${activity.size}")
             finish()
         }
-
     }
 
     private fun findFirstNonMatch(watchedActivity: Set<Int>, activity: List<Activity>): Int {
@@ -78,8 +85,9 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
 
     override fun onResume() {
         super.onResume()
-        if (hasWindowFocus())
+        if (hasWindowFocus()) {
             binding.stories.resume()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -95,9 +103,6 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
         position += 1
         if (position < activity.size) {
             val key = "activities"
-            // Batch 2 correction: harmonized string set (upstream left this
-            // site Int-typed; the empty-default sample inference cannot
-            // recover Int from erasure, so convert explicitly like site 1).
             val watchedActivity = PrefManager.getCustomVal<Set<String>>(key, emptySet())
                 .mapNotNull { it.toIntOrNull() }.toSet()
             val startFrom = findFirstNonMatch(watchedActivity, activity[position].activity)
@@ -114,7 +119,6 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
         position -= 1
         if (position >= 0 && activity[position].activity.isNotEmpty()) {
             val key = "activities"
-            // Batch 2 correction: same harmonization as above.
             val watchedActivity = PrefManager.getCustomVal<Set<String>>(key, emptySet())
                 .mapNotNull { it.toIntOrNull() }.toSet()
             val startFrom = findFirstNonMatch(watchedActivity, activity[position].activity)

@@ -1,6 +1,7 @@
 package ani.dantotsu.media
 
 import android.content.res.ColorStateList
+import ani.dantotsu.others.labelWithActiveCount
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -88,17 +89,15 @@ class SearchFilterChips(
             R.string.users,
         ).map(activity::getString)
         val currentIdx = types.indexOf(type).coerceAtLeast(0)
-        val chip = LayoutInflater.from(activity).inflate(R.layout.item_search_chip, row, false) as Chip
+        // the shared dropdown chip: always holds a value, so no check; tonal only when it narrows ("All" is plain)
+        val chip = LayoutInflater.from(activity).inflate(R.layout.item_filter_dropdown_chip, row, false) as Chip
         chip.setDropdownText(names[currentIdx])
-        chip.textEndPadding = 0f
-        chip.chipEndPadding = 5 * activity.resources.displayMetrics.density
-        chip.isCheckedIconVisible = true
-        chip.isChecked = true
+        chip.isChecked = type != SearchType.ALL
         chip.contentDescription = activity.getString(R.string.search_type_of, names[currentIdx])
         row.addView(chip)
 
         chip.setOnClickListener {
-            chip.isChecked = true
+            chip.isChecked = type != SearchType.ALL
             ChoiceSheet.single(
                 activity,
                 activity.getString(R.string.search_type),
@@ -119,14 +118,10 @@ class SearchFilterChips(
     /** Single entry point to the unified Filters sheet; displays a live count when any filter is set. */
     private fun filtersButtonChip(f: AniMangaSearchResults) {
         val count = SearchStatePolicy.activeFilterCount(f)
-        val label = if (count > 0) {
-            activity.getString(R.string.search_filters_count, count)
-        } else {
-            activity.getString(R.string.search_filters)
-        }
+        val label = activity.getString(R.string.search_filters)
         val chip = LayoutInflater.from(activity).inflate(R.layout.item_search_chip, row, false) as Chip
-        chip.text = label
-        chip.contentDescription = label
+        chip.text = if (count > 0) activity.labelWithActiveCount(label, count) else label
+        chip.contentDescription = if (count > 0) "$label $count" else label
         chip.isCheckedIconVisible = false
         chip.chipIcon = AppCompatResources.getDrawable(activity, R.drawable.ic_round_tune_24)
         chip.isChipIconVisible = true
@@ -165,7 +160,7 @@ class SearchFilterChips(
         f.genres?.toList()?.forEach { genre ->
             activeInputChip(
                 text = genre,
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged) },
+                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.genres?.remove(genre)
                     if (f.genres.isNullOrEmpty()) f.genres = null
@@ -177,7 +172,7 @@ class SearchFilterChips(
         f.tags?.toList()?.forEach { tag ->
             activeInputChip(
                 text = tag,
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged) },
+                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.tags?.remove(tag)
                     if (f.tags.isNullOrEmpty()) f.tags = null
@@ -189,7 +184,7 @@ class SearchFilterChips(
         f.excludedGenres?.toList()?.forEach { genre ->
             activeInputChip(
                 text = "\u2212$genre",
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged) },
+                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.excludedGenres?.remove(genre)
                     if (f.excludedGenres.isNullOrEmpty()) f.excludedGenres = null
@@ -201,7 +196,7 @@ class SearchFilterChips(
         f.excludedTags?.toList()?.forEach { tag ->
             activeInputChip(
                 text = "\u2212$tag",
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged) },
+                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.excludedTags?.remove(tag)
                     if (f.excludedTags.isNullOrEmpty()) f.excludedTags = null

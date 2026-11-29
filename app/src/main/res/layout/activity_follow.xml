@@ -4,139 +4,141 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:orientation="vertical">
 
+    <!-- 64dp M3 Small Top App Bar shared by FollowActivity and ReviewActivity -->
     <LinearLayout
-        android:id="@+id/listProgressBar"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        tools:visibility="gone">
-
-        <ProgressBar
-            style="?android:attr/progressBarStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-    </LinearLayout>
-
-    <FrameLayout
         android:id="@+id/listToolbar"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:orientation="horizontal">
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        android:gravity="center_vertical"
+        android:minHeight="64dp"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp">
 
-        <ImageView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/listBack"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="12dp"
-            android:src="@drawable/ic_round_arrow_back_ios_new_24"
-            app:tint="?attr/colorOnBackground"
-            tools:ignore="ContentDescription" />
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/back"
+            app:icon="@drawable/ic_round_arrow_back_ios_new_24"
+            app:iconTint="?attr/colorOnSurface" />
 
         <TextView
             android:id="@+id/listTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="44dp"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:accessibilityHeading="true"
             android:ellipsize="end"
             android:fontFamily="@font/poppins_bold"
-            android:gravity="center|start"
-            android:singleLine="true"
-            android:textAppearance="@style/TextAppearance.Widget.AppCompat.Toolbar.Title"
-            android:textColor="?attr/colorOnBackground"
-            android:textSize="18sp"
-            tools:text="Follow" />
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="20sp"
+            tools:ignore="UnusedAttribute"
+            tools:text="@string/followers" />
 
-        <ImageView
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/followerGrid"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/grid_view"
+            android:tooltipText="@string/grid_view"
+            app:icon="@drawable/ic_round_grid_view_24"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            tools:ignore="UnusedAttribute" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/followerList"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/list_view"
+            android:tooltipText="@string/list_view"
+            app:icon="@drawable/ic_round_view_list_24"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            tools:ignore="UnusedAttribute" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/followFilterButton"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginEnd="8dp"
-            android:layout_gravity="end|center_vertical"
-            android:contentDescription="@string/menu"
-            android:src="@drawable/ic_round_filter_alt_24"
-            app:tint="?attr/colorOnBackground" />
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="8dp"
-            app:cardBackgroundColor="@color/nav_bg_inv"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
-
-            <ImageButton
-                android:id="@+id/followerList"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:alpha="0.33"
-                android:background="?android:attr/selectableItemBackground"
-                android:scaleX="-1"
-                app:srcCompat="@drawable/ic_round_view_list_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription,SpeakableTextPresentCheck,ImageContrastCheck" />
-        </androidx.cardview.widget.CardView>
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
-            android:layout_marginEnd="46dp"
-            app:cardBackgroundColor="@color/nav_bg_inv"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
-
-            <ImageButton
-                android:id="@+id/followerGrid"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:alpha="0.33"
-                android:background="?android:attr/selectableItemBackground"
-                app:srcCompat="@drawable/ic_round_grid_view_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription,SpeakableTextPresentCheck,ImageContrastCheck" />
-        </androidx.cardview.widget.CardView>
-
-    </FrameLayout>
+            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@string/create_new_review"
+            android:insetLeft="4dp"
+            android:insetTop="4dp"
+            android:insetRight="4dp"
+            android:insetBottom="4dp"
+            android:tooltipText="@string/create_new_review"
+            android:visibility="gone"
+            app:icon="@drawable/ic_add"
+            app:iconSize="24dp"
+            tools:ignore="UnusedAttribute" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/listFrameLayout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:gravity="center_horizontal">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <ani.dantotsu.others.ThemedSwipeRefreshLayout
-            android:id="@+id/followSwipeRefresh"
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:clipChildren="false"
-            android:clipToPadding="false">
+            android:layout_weight="1">
 
-            <ani.dantotsu.FadingEdgeRecyclerView
-                android:id="@+id/listRecyclerView"
+            <ani.dantotsu.others.ThemedSwipeRefreshLayout
+                android:id="@+id/followSwipeRefresh"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:nestedScrollingEnabled="true"
-                android:requiresFadingEdge="vertical"
-                tools:listitem="@layout/item_follower" />
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
-        </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+                <ani.dantotsu.FadingEdgeRecyclerView
+                    android:id="@+id/listRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="true"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="16dp"
+                    android:requiresFadingEdge="vertical"
+                    tools:listitem="@layout/item_follower" />
+            </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+
+            <!-- Initial load: skeleton starts at the top -->
+            <ani.dantotsu.others.SkeletonView
+                android:id="@+id/listProgressBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:layout_marginTop="8dp"
+                android:tag="rows"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <include
+                android:id="@+id/emptyState"
+                layout="@layout/view_empty_state" />
+        </FrameLayout>
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/followRefresh"
-        android:tag="rows"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="32dp"
-            android:visibility="gone"
-            android:layout_gravity="top" />
+            android:layout_marginBottom="16dp"
+            android:tag="rows"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

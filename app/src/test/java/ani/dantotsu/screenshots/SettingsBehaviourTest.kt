@@ -180,7 +180,7 @@ class SettingsBehaviourTest : ScreenshotTest() {
     }
 
     /** Icon-only segments keep their own icon when selected; text segments show a check icon when selected. */
-    @Test fun segmented_toggles_keep_icon_on_icon_only_segments_and_show_check_on_text_segments() {
+    @Test fun segmented_toggles_keep_icon_on_icon_only_segments_and_no_check_on_text_segments() {
         val intent = SettingsScreenActivity.intent(context, ani.dantotsu.settings.screens.ReaderScreen)
         ActivityScenario.launch<SettingsScreenActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
@@ -212,14 +212,13 @@ class SettingsBehaviourTest : ScreenshotTest() {
                 val firstTextBtn = viewGroup.getChildAt(0) as com.google.android.material.button.MaterialButton
                 val secondTextBtn = viewGroup.getChildAt(1) as com.google.android.material.button.MaterialButton
                 viewGroup.check(firstTextBtn.id)
-                assertNotNull("selected text segment must show check icon", firstTextBtn.icon)
-                assertEquals(R.drawable.ic_chip_check, org.robolectric.Shadows.shadowOf(firstTextBtn.icon).createdFromResId)
+                assertEquals("selected text segment: selection by fill, no check", null, firstTextBtn.icon)
                 assertEquals("unselected text segment must have no icon", null, secondTextBtn.icon)
             }
         }
     }
 
-    @Test fun narrow_text_segment_drops_the_check_instead_of_cutting_the_label() {
+    @Test fun text_segments_never_show_a_check() {
         val d = context.resources.displayMetrics.density
         fun laidOut(widthDp: Int) = com.google.android.material.button.MaterialButton(
             androidx.appcompat.view.ContextThemeWrapper(context, R.style.Theme_Dantotsu_NoActionBar),
@@ -238,11 +237,12 @@ class SettingsBehaviourTest : ScreenshotTest() {
         }
         val narrow = laidOut(80)
         narrow.isChecked = true
-        ani.dantotsu.settings.rows.markSegment(narrow, null, true)
+        ani.dantotsu.settings.rows.markSegment(narrow, null)
         assertEquals("narrow segment: selection by fill only", null, narrow.icon)
         val wide = laidOut(200)
         wide.isChecked = true
-        ani.dantotsu.settings.rows.markSegment(wide, null, true)
-        assertEquals(R.drawable.ic_chip_check, org.robolectric.Shadows.shadowOf(wide.icon).createdFromResId)
+        ani.dantotsu.settings.rows.markSegment(wide, null)
+        // M3 Expressive: no check at any width, the label stays centred
+        assertEquals("wide segment: selection by fill only", null, wide.icon)
     }
 }

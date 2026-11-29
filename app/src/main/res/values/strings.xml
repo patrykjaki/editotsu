@@ -1480,7 +1480,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="tab_data_preload">Data</string>
     <string name="one_hand_zoom">One-hand zoom</string>
     <string name="one_hand_zoom_info">Double-tap and hold, then drag up or down to zoom smoothly</string>
-    <string name="auto_scroll">Auto-Scroll</string>
+    <string name="auto_scroll">Auto-scroll</string>
     <string name="auto_scroll_speed">Auto-scroll speed</string>
     <string name="reader_bg_color">Reader background</string>
     <string name="reader_bg_auto">Auto</string>
@@ -2150,7 +2150,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="downloads_storage_only">Downloads %1$s</string>
     <string name="search_hint_all">Search everything</string>
     <string name="search_filters">Filters</string>
-    <string name="search_filters_count">Filters · %1$d</string>
     <string name="search_filter_sort_chip">Sort: %1$s</string>
     <string name="search_show_results">Show results</string>
     <string name="search_filters_more">More</string>
@@ -2202,7 +2201,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="stats_compare_you">You</string>
     <string name="stats_compare_vs">vs %1$s</string>
     <string name="stats_compare_failed">Couldn\'t load your stats</string>
-    <string name="stats_open_fullscreen">Open full screen</string>
     <string name="stats_show_all">Show all (%1$d)</string>
     <string name="stats_show_fewer">Show fewer</string>
     <string name="stats_top_of">Top %1$d of %2$d</string>
@@ -2251,4 +2249,33 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="works_title">Works</string>
     <string name="works_sort_popular">Popular</string>
     <string name="works_sort_title">Sort works</string>
+    <string name="followers_empty">No followers yet</string>
+    <string name="following_empty">Not following anyone yet</string>
+    <string name="follow_load_failed">Couldn\'t load people</string>
+    <string name="reviews_empty">No reviews yet</string>
+    <string name="reviews_load_failed">Couldn\'t load reviews</string>
+    <string name="recommended_load_failed">Couldn\'t load more titles</string>
+    <string name="liked_by_empty">No likes yet</string>
+
+    <!-- Reader chrome & sheets -->
+    <string name="reader_speed_up">Increase auto-scroll speed</string>
+    <string name="reader_speed_down">Decrease auto-scroll speed</string>
+    <string name="reader_play_pause">Play or pause auto-scroll</string>
+    <string name="reader_tts">Read aloud</string>
+    <string name="reader_tts_play_pause">Play or pause read aloud</string>
+    <string name="reader_tts_speed">Read aloud speed</string>
+    <string name="reader_tts_stop">Stop reading aloud</string>
+    <string name="reader_decrease">Decrease</string>
+    <string name="reader_increase">Increase</string>
+    <string name="novel_font">Font</string>
+    <string name="novel_font_size">Font size</string>
+    <string name="novel_side_margin">Side margin</string>
+    <string name="novel_bold_text">Bold text</string>
+    <string name="list_sort_default">Default</string>
+    <string name="list_sort_score">Score</string>
+    <string name="list_sort_title">Title</string>
+    <string name="list_sort_release">Release date</string>
+    <string name="list_sort_updated">Last updated</string>
+    <string name="list_filter_release_status">Release status</string>
+    <string name="list_empty_filtered">No matches</string>
 </resources>

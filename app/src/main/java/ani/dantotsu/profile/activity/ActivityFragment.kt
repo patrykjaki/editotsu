@@ -60,10 +60,10 @@ class ActivityFragment : Fragment() {
         }
         binding.titleBar.visibility =
             if (type != ActivityType.ONE) View.VISIBLE else View.GONE
-        val postLabel = when (type) {
-            ActivityType.OTHER_USER -> if (userId == null || userId == Anilist.userid) getString(R.string.create_new_activity) else getString(R.string.write_a_message)
-            else -> getString(R.string.create_new_activity)
-        }
+        // on someone else's profile the button writes on their wall: a mail icon, not the "new post" plus
+        val writesMessage = type == ActivityType.OTHER_USER && userId != null && userId != Anilist.userid
+        val postLabel = getString(if (writesMessage) R.string.write_a_message else R.string.create_new_activity)
+        binding.titleImage.setIconResource(if (writesMessage) R.drawable.ic_round_mail_24 else R.drawable.ic_add)
         binding.titleImage.contentDescription = postLabel
         binding.titleImage.tooltipText = postLabel
         binding.titleImage.visibility = when (type) {

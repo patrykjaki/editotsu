@@ -321,7 +321,7 @@
                 android:textSize="14sp"
                 tools:text="12 of 31 releases" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/selectorFilterClear"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"

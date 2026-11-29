@@ -168,9 +168,9 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
             }
         )
         listOf(binding.offlineTypeAnime, binding.offlineTypeManga, binding.offlineTypeNovel)
-            .forEach { markSegment(it, null, it.isChecked) }
+            .forEach { markSegment(it, null) }
         binding.offlineTypeToggle.addOnButtonCheckedListener { group, checkedId, isChecked ->
-            group.findViewById<MaterialButton>(checkedId)?.let { markSegment(it, null, isChecked) }
+            group.findViewById<MaterialButton>(checkedId)?.let { markSegment(it, null) }
             if (!isChecked) return@addOnButtonCheckedListener
             val nextMode = when (checkedId) {
                 R.id.offlineTypeManga -> LocalMediaType.MANGA

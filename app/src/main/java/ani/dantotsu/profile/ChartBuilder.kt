@@ -26,7 +26,19 @@ object ChartBuilder {
         }
     }
 
-    private val DONUT_SECTIONS = setOf(SectionId.STATUS, SectionId.FORMAT, SectionId.COUNTRY)
+    /**
+     * One visual per kind of data, so the page doesn't read as a wall of bars. Comparing two users
+     * keeps paired bars everywhere; the shapes below are single-user only.
+     */
+    private fun singleUserKind(id: SectionId, statType: StatType): ChartKind? = when (id) {
+        SectionId.FORMAT -> if (statType == StatType.AVG_SCORE) null else ChartKind.DONUT
+        SectionId.STATUS, SectionId.COUNTRY -> if (statType == StatType.AVG_SCORE) null else ChartKind.PROPORTION_BAR
+        SectionId.TAGS -> ChartKind.TAG_FLOW
+        else -> null
+    }
+
+    /** Start years usually span a few years: columns read better than a second area line. */
+    const val MAX_START_YEAR_COLUMNS = 16
 
     enum class StatType {
         COUNT, TIME, AVG_SCORE;
@@ -39,6 +51,10 @@ object ChartBuilder {
     enum class ChartKind {
         RANKED_BARS,
         DONUT,
+        /** one rounded bar split by share, with the donut's legend */
+        PROPORTION_BAR,
+        /** wrapped tonal pills, shade by rank */
+        TAG_FLOW,
         SCORE_HISTOGRAM,
         YEAR_TIMELINE,
     }
@@ -84,6 +100,9 @@ object ChartBuilder {
         val compareCount: Int? = null,
         val compareTimeValue: Double? = null,
         val compareMeanScore: Float? = null,
+        /** AniList id of the person or studio, so the row can open its page */
+        val entityId: Int? = null,
+        val imageUrl: String? = null,
     ) : Serializable
 
     data class ChartSection(
@@ -97,6 +116,8 @@ object ChartBuilder {
         val entries: List<ChartEntry>,
         val defaultCollapsedLimit: Int = DEFAULT_BAR_LIMIT,
         val subtitle: String? = null,
+        /** rows show their mean score next to the label (genres) */
+        val showMeanScore: Boolean = false,
     ) : Serializable {
         val isComparing: Boolean get() = compareUser != null
     }
@@ -118,9 +139,12 @@ object ChartBuilder {
         val minutesWatched: Int,
         val chaptersRead: Int,
         val meanScore: Float,
+        val entityId: Int? = null,
+        val imageUrl: String? = null,
     )
 
     const val DEFAULT_BAR_LIMIT = 8
+    const val TAG_FLOW_LIMIT = 15
     const val MAX_TIMELINE_GAP_FILL_SPAN = 45
 
     private val numberFormat: NumberFormat
@@ -187,6 +211,28 @@ object ChartBuilder {
         } else {
             "$pretty ch"
         }
+    }
+
+    /** Axis label for a length bucket: the range alone ("2–6"), "?" when unknown. */
+    fun shortLengthLabel(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty() || trimmed.equals("unknown", ignoreCase = true)) return "?"
+        return trimmed.replace('-', '–')
+    }
+
+    /**
+     * Score spread as "±11.4" on the axis the histogram uses. AniList gives it on the 100 scale;
+     * small native formats (10, 5 points) get it scaled down, smileys get none.
+     */
+    fun formatSpread(standardDeviation: Float, format: ScoreFormat): String? {
+        if (standardDeviation <= 0f) return null
+        val scaled = when (format) {
+            ScoreFormat.POINT_3 -> return null
+            ScoreFormat.POINT_5 -> standardDeviation / 20f
+            ScoreFormat.POINT_10 -> standardDeviation / 10f
+            else -> standardDeviation
+        }
+        return "±" + String.format(Locale.US, "%.1f", scaled)
     }
 
     fun lengthSortKey(raw: String?): Int {
@@ -278,39 +324,6 @@ object ChartBuilder {
         }
         val candidate = niceFraction * magnitude
         return if (candidate < rawMax) ceil(rawMax) else candidate
-    }
-
-    /** Formats the tap-to-inspect detail string for any chart entry. */
-    fun formatEntryDetail(section: ChartSection, entry: ChartEntry): String {
-        val unitTime = if (section.mediaType == MediaType.ANIME) {
-            formatHours(entry.timeValue)
-        } else {
-            "${formatInt(entry.timeValue.roundToInt())} ch"
-        }
-        return if (section.isComparing) {
-            val primaryVal = formatMetricValue(entry.value, section.statType, section.mediaType)
-            val compareVal = formatMetricValue(entry.compareValue ?: 0.0, section.statType, section.mediaType)
-            "${entry.label} · ${section.primaryUser}: $primaryVal · ${section.compareUser}: $compareVal"
-        } else {
-            val parts = mutableListOf(entry.label)
-            val countPart = buildString {
-                append(formatInt(entry.count))
-                append(if (entry.count == 1) " title" else " titles")
-                entry.sharePercent?.let { pct ->
-                    if (section.statType == StatType.COUNT && pct > 0.0) {
-                        append(" (${String.format(Locale.US, "%.1f", pct)}%)")
-                    }
-                }
-            }
-            parts += countPart
-            if (entry.timeValue > 0.0) {
-                parts += unitTime
-            }
-            if (entry.meanScore > 0f) {
-                parts += "Mean ${formatScore(entry.meanScore)}"
-            }
-            parts.joinToString(" · ")
-        }
     }
 
     // ---- Metric extraction ----
@@ -435,7 +448,15 @@ object ChartBuilder {
             compareUser = compareName,
             compareFormat = compare?.let { ScoreFormats.parse(it.mediaListOptions.scoreFormat?.name) },
             compareScores = compareStats?.scores,
-        )?.let(sections::add)
+        )?.let { section ->
+            val spread = if (compareName == null) formatSpread(
+                primaryStats.standardDeviation,
+                ScoreFormats.parse(primary.mediaListOptions.scoreFormat?.name),
+            ) else null
+            sections += if (spread == null) section else section.copy(
+                subtitle = listOfNotNull(section.subtitle, spread).joinToString(" · ")
+            )
+        }
 
         // 4. Genres
         buildRankedSection(
@@ -452,7 +473,7 @@ object ChartBuilder {
                 RawStatRow(it.genre, it.genre, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
             },
             defaultLimit = DEFAULT_BAR_LIMIT,
-        )?.let(sections::add)
+        )?.let { sections += it.copy(showMeanScore = statType != StatType.AVG_SCORE && compareName == null) }
 
         // 5. Tags
         buildRankedSection(
@@ -468,7 +489,7 @@ object ChartBuilder {
             compareRows = compareStats?.tags?.map {
                 RawStatRow(it.tag.name, it.tag.name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
             },
-            defaultLimit = DEFAULT_BAR_LIMIT,
+            defaultLimit = if (compareName == null) TAG_FLOW_LIMIT else DEFAULT_BAR_LIMIT,
         )?.let(sections::add)
 
         // 6. Release year
@@ -501,7 +522,9 @@ object ChartBuilder {
             compareYears = compareStats?.startYears?.map {
                 YearPoint(it.startYear, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
             },
-        )?.let(sections::add)
+        )?.let {
+            sections += if (it.entries.size <= MAX_START_YEAR_COLUMNS) it.copy(kind = ChartKind.SCORE_HISTOGRAM) else it
+        }
 
         // 8. Length (sorted naturally from shortest to longest)
         buildRankedSection(
@@ -535,7 +558,15 @@ object ChartBuilder {
             },
             defaultLimit = Int.MAX_VALUE,
             customComparator = compareBy<ChartEntry> { lengthSortKey(it.key) }.thenBy { it.label },
-        )?.let(sections::add)
+        )?.let { section ->
+            // ordered ranges, not a ranking: columns, with the unit once in the subtitle
+            sections += section.copy(
+                kind = ChartKind.SCORE_HISTOGRAM,
+                entries = section.entries.map { it.copy(label = shortLengthLabel(it.key)) },
+                defaultCollapsedLimit = section.entries.size,
+                subtitle = if (mediaType == MediaType.ANIME) "Episodes" else "Chapters",
+            )
+        }
 
         // 9. Country
         buildRankedSection(
@@ -579,10 +610,10 @@ object ChartBuilder {
             primaryUser = primary.name,
             compareUser = compareName,
             primaryRows = primaryStats.studios.map {
-                RawStatRow(it.studio.name, it.studio.name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(it.studio.name, it.studio.name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore, entityId = it.studio.id)
             },
             compareRows = compareStats?.studios?.map {
-                RawStatRow(it.studio.name, it.studio.name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(it.studio.name, it.studio.name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore, entityId = it.studio.id)
             },
             defaultLimit = DEFAULT_BAR_LIMIT,
         )?.let(sections::add)
@@ -599,13 +630,19 @@ object ChartBuilder {
                 val name = it.voiceActor.name.userPreferred
                     ?: it.voiceActor.name.full
                     ?: "Unknown"
-                RawStatRow(name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(
+                    name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore,
+                    entityId = it.voiceActor.id, imageUrl = it.voiceActor.image?.medium,
+                )
             },
             compareRows = compareStats?.voiceActors?.map {
                 val name = it.voiceActor.name.userPreferred
                     ?: it.voiceActor.name.full
                     ?: "Unknown"
-                RawStatRow(name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(
+                    name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore,
+                    entityId = it.voiceActor.id, imageUrl = it.voiceActor.image?.medium,
+                )
             },
             defaultLimit = DEFAULT_BAR_LIMIT,
         )?.let(sections::add)
@@ -622,13 +659,19 @@ object ChartBuilder {
                 val name = it.staff.name.userPreferred
                     ?: it.staff.name.full
                     ?: "Unknown"
-                RawStatRow(name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(
+                    name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore,
+                    entityId = it.staff.id, imageUrl = it.staff.image?.medium,
+                )
             },
             compareRows = compareStats?.staff?.map {
                 val name = it.staff.name.userPreferred
                     ?: it.staff.name.full
                     ?: "Unknown"
-                RawStatRow(name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore)
+                RawStatRow(
+                    name, name, it.count, it.minutesWatched, it.chaptersRead, it.meanScore,
+                    entityId = it.staff.id, imageUrl = it.staff.image?.medium,
+                )
             },
             defaultLimit = DEFAULT_BAR_LIMIT,
         )?.let(sections::add)
@@ -700,6 +743,8 @@ object ChartBuilder {
                     c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
                 } else null,
                 compareMeanScore = if (compareUser != null) c?.meanScore ?: 0f else null,
+                entityId = p?.entityId ?: c?.entityId,
+                imageUrl = p?.imageUrl ?: c?.imageUrl,
             )
         }
 
@@ -710,19 +755,18 @@ object ChartBuilder {
             .thenBy { it.label.lowercase(Locale.ROOT) }
 
         val sorted = entries.sortedWith(comparator)
-        val subtitle = if (sorted.size > defaultLimit) {
-            "Top $defaultLimit of ${sorted.size}"
-        } else null
+        val kind = (if (compareUser == null) singleUserKind(id, statType) else null) ?: ChartKind.RANKED_BARS
+        val subtitle = when {
+            // the bar has no centre for the total, so it goes under the title
+            kind == ChartKind.PROPORTION_BAR -> "${formatMetricValue(totalPrimary, statType, mediaType)} total"
+            sorted.size > defaultLimit -> "Top $defaultLimit of ${sorted.size}"
+            else -> null
+        }
 
         return ChartSection(
             id = id,
             title = title,
-            // part-of-a-whole counts/time read best as a donut; comparing two users or averages stay bars
-            kind = if (compareUser == null && statType != StatType.AVG_SCORE && id in DONUT_SECTIONS) {
-                ChartKind.DONUT
-            } else {
-                ChartKind.RANKED_BARS
-            },
+            kind = kind,
             mediaType = mediaType,
             statType = statType,
             primaryUser = primaryUser,

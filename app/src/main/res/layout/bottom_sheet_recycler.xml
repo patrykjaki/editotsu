@@ -63,7 +63,7 @@
     </LinearLayout>
 
     <!-- which of a franchise's orders is shown; only when there is more than one. Same chip as the calendar filter -->
-    <com.google.android.material.chip.Chip
+    <ani.dantotsu.others.ExpressiveChip
         android:id="@+id/orderChip"
         style="@style/Widget.Editotsu.Chip.Dropdown"
         android:layout_width="wrap_content"

@@ -1,5 +1,6 @@
 package ani.dantotsu.forum
 
+import ani.dantotsu.others.useChoiceChips
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -67,6 +68,7 @@ class ForumActivity : AppCompatActivity() {
             loadThreads(true)
         }
 
+        binding.forumCategoryChips.useChoiceChips()
         binding.forumCategoryChips.setOnCheckedStateChangeListener { _, checkedIds ->
             // Shared catalog IDs (verified live): General=7, Anime=1,
             // Manga=2, Release Discussion=5, News=8. Null = All (no filter).

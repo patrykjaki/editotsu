@@ -101,7 +101,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
 
         val afterInclude = chips(chipRow)
         assertEquals(3, afterInclude.size)
-        assertEquals("Filters · 1", afterInclude[1].text.toString())
+        assertEquals("Filters 1", afterInclude[1].text.toString())
         assertTrue(afterInclude[1].isChecked)
         assertEquals("Action", afterInclude[2].text.toString())
         assertTrue(afterInclude[2].isCloseIconVisible)
@@ -112,7 +112,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         assertEquals(listOf("Action"), activity.aniMangaResult.excludedGenres)
         assertEquals(listOf("\u2212Action"), chips(pinnedRow).map { it.text.toString() })
         val afterExclude = chips(chipRow)
-        assertEquals("Filters · 1", afterExclude[1].text.toString())
+        assertEquals("Filters 1", afterExclude[1].text.toString())
         assertEquals("\u2212Action", afterExclude[2].text.toString())
 
         actionChip.performClick() // EXCLUDE -> NONE
@@ -172,7 +172,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
     }
 
     @Test
-    fun `filters sheet shows compact dropdown facets, collapsible more, long-press clear, reset and commits on dismiss`() {
+    fun `filters sheet shows picker dropdowns, inline choice rows, long-press clear, reset and commits on dismiss`() {
         val activity = Robolectric.buildActivity(SearchActivity::class.java).setup().get()
         activity.aniMangaResult.genres = mutableListOf("Action")
         activity.aniMangaResult.format = "TV"
@@ -181,7 +181,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         idle()
 
         val chipRow = activity.findViewById<LinearLayout>(R.id.searchChips)
-        assertEquals("Filters · 3", chips(chipRow)[1].text.toString())
+        assertEquals("Filters 3", chips(chipRow)[1].text.toString())
         assertEquals(listOf("Action", "TV", "2024"), chips(chipRow).drop(2).map { it.text.toString() })
 
         var commitCount = 0
@@ -199,29 +199,46 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         fun groupChips(group: ChipGroup) = (0 until group.childCount).map { group.getChildAt(it) as Chip }
         assertEquals(listOf("Sort", "Genres & tags: Action"), groupChips(primary).take(2).map { it.contentDescription.toString() })
         assertEquals(listOf(false, true), groupChips(primary).take(2).map { it.isChecked })
+        assertTrue(groupChips(primary).take(2).none { it.isCheckedIconVisible })
 
-        val common = sheet.findViewById<ChipGroup>(R.id.searchFiltersCommon)!!
+        val pickers = sheet.findViewById<ChipGroup>(R.id.searchFiltersPickers)!!
         assertEquals(
-            listOf("Format: TV", "Status", "Year: 2024", "Season"),
-            groupChips(common).map { it.contentDescription.toString() },
+            listOf("Format: TV", "Year: 2024", "Source"),
+            groupChips(pickers).map { it.contentDescription.toString() },
         )
-        assertEquals(listOf(true, false, true, false), groupChips(common).map { it.isChecked })
+        assertEquals(listOf(true, true, false), groupChips(pickers).map { it.isChecked })
+        assertTrue(groupChips(pickers).none { it.isCheckedIconVisible })
 
-        // Rare filters stay collapsed behind "More" by default when none are set.
-        val moreGroup = sheet.findViewById<ChipGroup>(R.id.searchFiltersMoreGroup)!!
-        assertEquals(View.GONE, moreGroup.visibility)
-        sheet.findViewById<View>(R.id.searchFiltersMoreHeader)!!.performClick()
+        // Inline choice rows render directly (Status, Season, Country; no "More" fold) with no checkmarks.
+        val inlineContainer = sheet.findViewById<LinearLayout>(R.id.searchFiltersInlineContainer)!!
+        val inlineTitles = (0 until inlineContainer.childCount).map {
+            inlineContainer.getChildAt(it).findViewById<TextView>(R.id.filterInlineTitle)!!.text.toString()
+        }
+        assertEquals(listOf("Status", "Season", "Country"), inlineTitles)
+
+        val statusGroup = inlineContainer.getChildAt(0).findViewById<ChipGroup>(R.id.filterInlineChips)!!
+        val statusChips = groupChips(statusGroup)
+        assertTrue(statusChips.none { it.isCheckedIconVisible })
+        statusChips.first { it.text.toString() == "Finished" }.performClick()
         idle()
-        assertEquals(View.VISIBLE, moreGroup.visibility)
-        assertTrue(groupChips(moreGroup).map { it.contentDescription.toString() }.containsAll(listOf("Source", "Country")))
+        assertEquals("FINISHED", activity.aniMangaResult.status)
+        assertEquals("4", countBadge.text.toString())
+        assertTrue(statusChips.first { it.text.toString() == "Finished" }.isChecked)
+        assertFalse(statusChips.first { it.text.toString() == "Finished" }.isCheckedIconVisible)
+
+        // Tapping the active inline choice chip clears it back to unset.
+        statusChips.first { it.text.toString() == "Finished" }.performClick()
+        idle()
+        assertEquals(null, activity.aniMangaResult.status)
+        assertEquals("3", countBadge.text.toString())
 
         // Long-pressing an active dropdown chip clears just that filter.
-        groupChips(common).first { it.contentDescription.toString() == "Format: TV" }.performLongClick()
+        groupChips(pickers).first { it.contentDescription.toString() == "Format: TV" }.performLongClick()
         idle()
         assertEquals(null, activity.aniMangaResult.format)
         assertEquals("2", countBadge.text.toString())
-        assertEquals("Format", groupChips(common)[0].contentDescription.toString())
-        assertFalse(groupChips(common)[0].isChecked)
+        assertEquals("Format", groupChips(pickers)[0].contentDescription.toString())
+        assertFalse(groupChips(pickers)[0].isChecked)
 
         // Reset clears all filters inside the sheet and hides the reset icon and count pill.
         val reset = sheet.findViewById<View>(R.id.searchFiltersReset)!!
@@ -230,12 +247,14 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         idle()
         assertEquals(View.GONE, reset.visibility)
         assertEquals(View.GONE, countBadge.visibility)
-        assertTrue(groupChips(common).none { it.isChecked })
+        assertTrue(groupChips(pickers).none { it.isChecked })
         assertTrue(groupChips(primary).none { it.isChecked })
 
-        // Primary CTA ("Show results") commits once and dismisses.
+        // Primary CTA ("Show results", no check icon) commits once and dismisses.
         assertEquals(0, commitCount)
-        sheet.findViewById<View>(R.id.searchFiltersApply)!!.performClick()
+        val apply = sheet.findViewById<com.google.android.material.button.MaterialButton>(R.id.searchFiltersApply)!!
+        assertEquals(null, apply.icon)
+        apply.performClick()
         idle()
         assertEquals(1, commitCount)
         assertEquals(2, chips(chipRow).size)
@@ -255,9 +274,11 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         }!!
         idle()
 
-        val common = mangaSheet.findViewById<ChipGroup>(R.id.searchFiltersCommon)!!
-        val commonLabels = (0 until common.childCount).map { (common.getChildAt(it) as Chip).contentDescription.toString() }
-        assertEquals(listOf("Format", "Status", "Year"), commonLabels)
+        val mangaInline = mangaSheet.findViewById<LinearLayout>(R.id.searchFiltersInlineContainer)!!
+        val mangaInlineTitles = (0 until mangaInline.childCount).map {
+            mangaInline.getChildAt(it).findViewById<TextView>(R.id.filterInlineTitle)!!.text.toString()
+        }
+        assertEquals(listOf("Status", "Country"), mangaInlineTitles)
 
         // Pick a year via the compact 4-column Year grid picker (no duplicate years) and swipe-dismiss the sheet.
         val yearPicker = SearchFiltersSheet.openYear(activity, anime = false, activity.aniMangaResult) {}!!
@@ -274,10 +295,20 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         assertEquals(1, commits)
         assertNotNull(activity.aniMangaResult.startYear)
 
-        // Rescue mode hides the entire "More" section (Source, Country, List).
+        // Rescue mode hides Source from pickers and shows only Status inline (hiding Season, Country, List).
         val rescueSheet = SearchFiltersSheet.show(activity, SearchType.ANIME, activity.aniMangaResult, rescue = true) {}!!
         idle()
-        assertEquals(View.GONE, rescueSheet.findViewById<View>(R.id.searchFiltersMoreContainer)!!.visibility)
+        val rescuePickers = rescueSheet.findViewById<ChipGroup>(R.id.searchFiltersPickers)!!
+        val rescuePickerLabels = (0 until rescuePickers.childCount).map {
+            (rescuePickers.getChildAt(it) as Chip).contentDescription.toString()
+        }
+        assertEquals(listOf("Format", "Year"), rescuePickerLabels)
+        val rescueInline = rescueSheet.findViewById<LinearLayout>(R.id.searchFiltersInlineContainer)!!
+        assertEquals(1, rescueInline.childCount)
+        assertEquals(
+            "Status",
+            rescueInline.getChildAt(0).findViewById<TextView>(R.id.filterInlineTitle)!!.text.toString(),
+        )
         rescueSheet.dismiss()
     }
 

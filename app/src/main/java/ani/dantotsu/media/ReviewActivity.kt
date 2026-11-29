@@ -1,28 +1,31 @@
 package ani.dantotsu.media
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.databinding.ActivityFollowBinding
 import ani.dantotsu.initActivity
-import ani.dantotsu.navBarHeight
-import ani.dantotsu.statusBarHeight
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.showEmpty
+import ani.dantotsu.others.showError
+import ani.dantotsu.px
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.util.ActivityMarkdownCreator
 import com.xwray.groupie.GroupieAdapter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,28 +36,40 @@ class ReviewActivity : AppCompatActivity() {
     var mediaId = 0
     private var currentPage: Int = 1
     private var hasNextPage: Boolean = true
+    private var loadingPage: Boolean = false
+    private var loadJob: Job? = null
 
-    @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
         initActivity(this)
         binding = ActivityFollowBinding.inflate(layoutInflater)
-        binding.listToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = statusBarHeight
-        }
-        binding.listFrameLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin = navBarHeight
-        }
         setContentView(binding.root)
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val bottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.listToolbar.updatePadding(top = topInset)
+            // item_reviews.xml has 8dp horizontal margin; 8dp here lands on the 16dp gutter.
+            binding.listRecyclerView.updatePadding(
+                left = 8f.px,
+                right = 8f.px,
+                bottom = bottomInset + 16f.px
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
         mediaId = intent.getIntExtra("mediaId", -1)
         if (mediaId == -1) {
             finish()
             return
         }
-        binding.followerGrid.visibility = View.GONE
-        binding.followerList.visibility = View.GONE
-        binding.followFilterButton.setImageResource(R.drawable.ic_add)
+
+        binding.followerGrid.isVisible = false
+        binding.followerList.isVisible = false
+        binding.followFilterButton.setIconResource(R.drawable.ic_add)
+        binding.followFilterButton.contentDescription = getString(R.string.create_new_review)
         binding.followFilterButton.setOnClickListener {
             ContextCompat.startActivity(
                 this,
@@ -64,64 +79,105 @@ class ReviewActivity : AppCompatActivity() {
                 null
             )
         }
-        binding.followFilterButton.visibility = if (Anilist.token != null) View.VISIBLE else View.GONE
+        binding.followFilterButton.isVisible = Anilist.token != null
         binding.listTitle.text = getString(R.string.reviews)
-        binding.listRecyclerView.adapter = adapter
-        binding.listRecyclerView.layoutManager = LinearLayoutManager(
-            this,
-            LinearLayoutManager.VERTICAL,
-            false
-        )
-        binding.listProgressBar.visibility = View.VISIBLE
         binding.listBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
-        lifecycleScope.launch(Dispatchers.IO) {
-            val response = Anilist.query.getReviews(mediaId)?.data?.page
-            withContext(Dispatchers.Main) {
-                binding.listProgressBar.visibility = View.GONE
-                binding.listRecyclerView.setOnTouchListener { _, event ->
-                    if (event?.action == MotionEvent.ACTION_UP) {
-                        if (hasNextPage && !binding.listRecyclerView.canScrollVertically(1) && !binding.followRefresh.isVisible
-                            && binding.listRecyclerView.adapter!!.itemCount != 0 &&
-                            (binding.listRecyclerView.layoutManager as LinearLayoutManager).findLastVisibleItemPosition() == (binding.listRecyclerView.adapter!!.itemCount - 1)
-                        ) {
-                            binding.followRefresh.visibility = ViewGroup.VISIBLE
-                            loadPage(++currentPage) {
-                                binding.followRefresh.visibility = ViewGroup.GONE
-                            }
-                        }
-                    }
-                    false
-                }
-                currentPage = response?.pageInfo?.currentPage ?: 1
-                hasNextPage = response?.pageInfo?.hasNextPage ?: false
-                response?.reviews?.let {
-                    reviews.addAll(it)
-                    fillList()
+        val layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
+        binding.listRecyclerView.layoutManager = layoutManager
+        binding.listRecyclerView.adapter = adapter
+        binding.listRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                super.onScrolled(recyclerView, dx, dy)
+                if (dy > 0 && hasNextPage && !loadingPage && !recyclerView.canScrollVertically(1) &&
+                    adapter.itemCount > 0 &&
+                    layoutManager.findLastVisibleItemPosition() == adapter.itemCount - 1
+                ) {
+                    loadNextPage()
                 }
             }
+        })
+
+        binding.followSwipeRefresh.setOnRefreshListener {
+            loadInitial(fromSwipe = true)
+        }
+
+        loadInitial(fromSwipe = false)
+    }
+
+    private fun loadInitial(fromSwipe: Boolean) {
+        loadJob?.cancel()
+        loadingPage = true
+        if (!fromSwipe) {
+            binding.emptyState.hide()
+            binding.listProgressBar.isVisible = true
+        }
+        loadJob = lifecycleScope.launch {
+            val response = withContext(Dispatchers.IO) {
+                try {
+                    Anilist.query.getReviews(mediaId, 1)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            loadingPage = false
+            binding.listProgressBar.isVisible = false
+            binding.followSwipeRefresh.isRefreshing = false
+            val page = response?.data?.page
+            if (page == null) {
+                if (reviews.isEmpty()) {
+                    binding.emptyState.showError(R.string.reviews_load_failed) {
+                        loadInitial(fromSwipe = false)
+                    }
+                }
+                return@launch
+            }
+            currentPage = page.pageInfo?.currentPage ?: 1
+            hasNextPage = page.pageInfo?.hasNextPage ?: false
+            reviews.clear()
+            page.reviews?.let { reviews.addAll(it) }
+            fillList()
         }
     }
 
-    private fun loadPage(page: Int, callback: () -> Unit) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            val response = Anilist.query.getReviews(mediaId, page)
-            currentPage = response?.data?.page?.pageInfo?.currentPage ?: 1
-            hasNextPage = response?.data?.page?.pageInfo?.hasNextPage ?: false
-            withContext(Dispatchers.Main) {
-                response?.data?.page?.reviews?.let {
-                    reviews.addAll(it)
-                    fillList()
+    private fun loadNextPage() {
+        loadingPage = true
+        binding.followRefresh.isVisible = true
+        lifecycleScope.launch {
+            val nextPage = currentPage + 1
+            val response = withContext(Dispatchers.IO) {
+                try {
+                    Anilist.query.getReviews(mediaId, nextPage)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
                 }
-                callback()
+            }
+            loadingPage = false
+            binding.followRefresh.isVisible = false
+            val page = response?.data?.page
+            if (page != null) {
+                currentPage = page.pageInfo?.currentPage ?: nextPage
+                hasNextPage = page.pageInfo?.hasNextPage ?: false
+                val incoming = page.reviews.orEmpty()
+                if (incoming.isNotEmpty()) {
+                    reviews.addAll(incoming)
+                    incoming.forEach { adapter.add(ReviewAdapter(it)) }
+                }
             }
         }
     }
 
     private fun fillList() {
         adapter.clear()
-        reviews.forEach {
-            adapter.add(ReviewAdapter(it))
+        if (reviews.isEmpty()) {
+            binding.emptyState.showEmpty(R.string.reviews_empty)
+            return
         }
+        binding.emptyState.hide()
+        reviews.forEach { adapter.add(ReviewAdapter(it)) }
     }
 }

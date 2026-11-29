@@ -830,7 +830,10 @@ class Query {
         @SerialName("id")
         val id: Int,
         @SerialName("name")
-        val name: StaffName
+        val name: StaffName,
+        // portrait for the stats rows; older cached payloads have none
+        @SerialName("image")
+        val image: StaffImage? = null,
     ) : java.io.Serializable
 
     @Serializable

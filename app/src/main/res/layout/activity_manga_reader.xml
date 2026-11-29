@@ -55,23 +55,25 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="16dp"
-            app:contentPadding="8dp"
-            app:strokeColor="?attr/colorSecondary"
-            app:strokeWidth="2dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp"
+            app:contentPaddingBottom="10dp"
+            app:contentPaddingLeft="16dp"
+            app:contentPaddingRight="16dp"
+            app:contentPaddingTop="10dp"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1.5dp">
 
             <TextView
                 android:id="@+id/BottomSwipeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/app_name"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp" />
+                android:textSize="14sp" />
         </com.google.android.material.card.MaterialCardView>
 
     </FrameLayout>
@@ -93,23 +95,25 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|center_horizontal"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="16dp"
-            app:contentPadding="8dp"
-            app:strokeColor="?attr/colorSecondary"
-            app:strokeWidth="2dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp"
+            app:contentPaddingBottom="10dp"
+            app:contentPaddingLeft="16dp"
+            app:contentPaddingRight="16dp"
+            app:contentPaddingTop="10dp"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1.5dp">
 
             <TextView
                 android:id="@+id/TopSwipeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/app_name"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp" />
+                android:textSize="14sp" />
         </com.google.android.material.card.MaterialCardView>
 
     </FrameLayout>
@@ -133,23 +137,25 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="16dp"
-            app:contentPadding="8dp"
-            app:strokeColor="?attr/colorSecondary"
-            app:strokeWidth="2dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp"
+            app:contentPaddingBottom="10dp"
+            app:contentPaddingLeft="16dp"
+            app:contentPaddingRight="16dp"
+            app:contentPaddingTop="10dp"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1.5dp">
 
             <TextView
                 android:id="@+id/RightSwipeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/app_name"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp" />
+                android:textSize="14sp" />
         </com.google.android.material.card.MaterialCardView>
 
     </FrameLayout>
@@ -170,23 +176,25 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            app:cardBackgroundColor="?attr/colorSurface"
-            app:cardCornerRadius="16dp"
-            app:contentPadding="8dp"
-            app:strokeColor="?attr/colorSecondary"
-            app:strokeWidth="2dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="4dp"
+            app:contentPaddingBottom="10dp"
+            app:contentPaddingLeft="16dp"
+            app:contentPaddingRight="16dp"
+            app:contentPaddingTop="10dp"
+            app:strokeColor="?attr/colorPrimary"
+            app:strokeWidth="1.5dp">
 
             <TextView
                 android:id="@+id/LeftSwipeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/app_name"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="16sp" />
+                android:textSize="14sp" />
         </com.google.android.material.card.MaterialCardView>
 
     </FrameLayout>
@@ -208,42 +216,43 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:scaleY="-1"
-                app:srcCompat="@drawable/linear_gradient_black"
-                tools:ignore="ContentDescription" />
-
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleY="-1"
-                app:srcCompat="@drawable/linear_gradient_black"
+                app:srcCompat="@drawable/bg_reader_scrim"
                 tools:ignore="ContentDescription" />
 
             <LinearLayout
                 android:id="@+id/mangaReaderTopLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="32dp"
                 android:clipToPadding="false"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:paddingStart="4dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="24dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="end"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <ImageButton
                         android:id="@+id/mangaReaderBack"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:backgroundTint="#00FFFFFF"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/player_cd_back"
+                        android:padding="12dp"
                         android:src="@drawable/ic_round_arrow_back_ios_new_24"
-                        tools:ignore="ContentDescription,SpeakableTextPresentCheck,ImageContrastCheck" />
+                        android:tooltipText="@string/player_cd_back"
+                        app:tint="@android:color/white"
+                        tools:ignore="UnusedAttribute" />
 
                     <LinearLayout
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="4dp"
                         android:layout_weight="1"
                         android:gravity="center_vertical"
                         android:orientation="vertical">
@@ -252,10 +261,9 @@
                             android:id="@+id/mangaReaderChapterSelect"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:layout_marginEnd="0dp"
                             android:layout_marginBottom="-10dp"
                             android:background="@drawable/spinner_icon_manga"
-                            android:backgroundTint="#fff"
+                            android:backgroundTint="@android:color/white"
                             android:backgroundTintMode="src_atop"
                             android:entries="@array/tips"
                             android:popupBackground="@drawable/round_corner"
@@ -265,15 +273,14 @@
                             android:id="@+id/mangaReaderTitle"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="48dp"
                             android:ellipsize="end"
                             android:fontFamily="@font/poppins"
-                            android:shadowColor="#000"
-                            android:shadowDx="1"
-                            android:shadowDy="1"
-                            android:shadowRadius="1"
                             android:maxLines="1"
-                            android:textColor="@color/bg_white"
+                            android:shadowColor="#CC000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="2"
+                            android:textColor="@android:color/white"
                             android:textSize="12sp"
                             tools:ignore="TextContrastCheck"
                             tools:text="@string/popular_anime" />
@@ -283,39 +290,45 @@
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <ImageButton
                             android:id="@+id/mangaReaderDownload"
-                            android:layout_width="wrap_content"
+                            android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:backgroundTint="#00FFFFFF"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/download"
+                            android:padding="12dp"
                             android:src="@drawable/ic_download_24"
+                            android:tooltipText="@string/download"
                             android:visibility="gone"
-                            app:layout_constraintBottom_toBottomOf="parent"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            tools:ignore="ContentDescription,SpeakableTextPresentCheck,ImageContrastCheck" />
+                            app:tint="@android:color/white"
+                            tools:ignore="UnusedAttribute" />
 
                         <ImageButton
                             android:id="@+id/mangaReaderTranslate"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:backgroundTint="#00FFFFFF"
+                            android:background="?attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@string/manga_translator"
-                            android:scaleType="fitCenter"
+                            android:padding="12dp"
                             android:src="@drawable/ic_round_translate_24"
-                            app:tint="#fff"
-                            tools:ignore="SpeakableTextPresentCheck" />
+                            android:tooltipText="@string/manga_translator"
+                            app:tint="@android:color/white"
+                            tools:ignore="UnusedAttribute" />
 
                         <ImageButton
                             android:id="@+id/mangaReaderSettings"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:backgroundTint="#00FFFFFF"
-                            android:scaleType="fitCenter"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/reader_settings"
+                            android:padding="12dp"
                             android:src="@drawable/ic_round_settings_24"
-                            app:tint="#fff"
-                            tools:ignore="ContentDescription,SpeakableTextPresentCheck,ImageContrastCheck" />
+                            android:tooltipText="@string/reader_settings"
+                            app:tint="@android:color/white"
+                            tools:ignore="UnusedAttribute" />
 
                     </LinearLayout>
 
@@ -325,11 +338,15 @@
                     android:id="@+id/mangaReaderSource"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="-8dp"
-                    android:layout_marginEnd="16dp"
-                    android:fontFamily="@font/poppins_bold"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="12dp"
+                    android:fontFamily="@font/poppins_semi_bold"
+                    android:shadowColor="#CC000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="2"
                     android:textAlignment="textEnd"
-                    android:textColor="#fff"
+                    android:textColor="@android:color/white"
                     android:textSize="12sp"
                     tools:ignore="TextContrastCheck"
                     tools:text="@string/server_selector" />
@@ -340,8 +357,6 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="-24dp"
-            android:layout_marginBottom="-24dp"
             android:layout_weight="1">
 
             <FrameLayout
@@ -349,22 +364,18 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|end"
-                android:layout_margin="16dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_reader_pill_scrim"
+                android:minHeight="48dp"
                 tools:ignore="UselessParent">
-
-                <ImageView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    app:srcCompat="@drawable/rounded_top_nav"
-                    tools:ignore="ContentDescription,ImageContrastCheck" />
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/mangaReaderSlider"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginHorizontal="12dp"
                     android:contentDescription="@string/current_page"
                     android:stepSize="1"
                     android:valueFrom="1.0"
@@ -374,8 +385,8 @@
                     app:thumbRadius="8dp"
                     app:tickColor="#0000"
                     app:trackColorActive="?attr/colorPrimary"
-                    app:trackColorInactive="@color/grey_60"
-                    app:trackHeight="2dp" />
+                    app:trackColorInactive="#4DFFFFFF"
+                    app:trackHeight="4dp" />
 
             </FrameLayout>
 
@@ -385,113 +396,91 @@
             android:id="@+id/mangaReaderBottomCont"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:layout_marginBottom="-48dp">
+            android:layout_gravity="bottom">
 
             <ImageView
                 android:id="@+id/imageView3"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                app:srcCompat="@drawable/linear_gradient_black"
-                tools:ignore="ContentDescription" />
-
-            <ImageView
-                android:id="@+id/imageView4"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                app:srcCompat="@drawable/linear_gradient_black"
+                app:srcCompat="@drawable/bg_reader_scrim"
                 tools:ignore="ContentDescription" />
 
             <LinearLayout
                 android:id="@+id/mangaReaderBottomLayout"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="8dp">
+                android:paddingStart="4dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="24dp">
 
-                <androidx.cardview.widget.CardView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                <ImageButton
+                    android:id="@+id/mangaReaderPreviousChapter"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/previous"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_round_skip_previous_24"
+                    android:tooltipText="@string/previous"
+                    app:tint="@android:color/white"
+                    tools:ignore="UnusedAttribute" />
 
-                    <ImageButton
-                        android:id="@+id/mangaReaderPreviousChapter"
-                        style="@style/ExoMediaButton.Pause"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:contentDescription="@string/previous"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
-                        android:src="@drawable/ic_round_skip_previous_24"
-                        tools:ignore="DuplicateSpeakableTextCheck,ImageContrastCheck" />
-
-                </androidx.cardview.widget.CardView>
-
-                <LinearLayout
+                <TextView
+                    android:id="@+id/mangaReaderPrevChap"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_margin="8dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/mangaReaderPrevChap"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:elegantTextHeight="true"
-                        android:ellipsize="end"
-                        android:fontFamily="@font/poppins_bold"
-                        android:maxLines="1"
-                        android:textColor="#fff"
-                        tools:ignore="NestedWeights" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_margin="8dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:id="@+id/mangaReaderNextChap"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:elegantTextHeight="true"
-                        android:ellipsize="end"
-                        android:fontFamily="@font/poppins_bold"
-                        android:maxLines="1"
-                        android:textAlignment="viewEnd"
-                        android:textColor="#fff"
-                        tools:ignore="NestedWeights"
-                        tools:text="Chapter 200" />
-                </LinearLayout>
-
-                <androidx.cardview.widget.CardView
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_bold"
+                    android:gravity="center_vertical|start"
+                    android:maxLines="1"
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="6dp"
+                    android:shadowColor="#CC000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="2"
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp" />
 
-                    <ImageButton
-                        android:id="@+id/mangaReaderNextChapter"
-                        style="@style/ExoMediaButton.Pause"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:contentDescription="@string/next"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
-                        android:src="@drawable/ic_round_skip_next_24"
-                        tools:ignore="ImageContrastCheck,DuplicateSpeakableTextCheck" />
-                </androidx.cardview.widget.CardView>
+                <TextView
+                    android:id="@+id/mangaReaderNextChap"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_bold"
+                    android:gravity="center_vertical|end"
+                    android:maxLines="1"
+                    android:minHeight="48dp"
+                    android:paddingHorizontal="6dp"
+                    android:shadowColor="#CC000000"
+                    android:shadowDx="0"
+                    android:shadowDy="1"
+                    android:shadowRadius="2"
+                    android:textAlignment="viewEnd"
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp"
+                    tools:text="Chapter 200" />
+
+                <ImageButton
+                    android:id="@+id/mangaReaderNextChapter"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/next"
+                    android:padding="10dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_round_skip_next_24"
+                    android:tooltipText="@string/next"
+                    app:tint="@android:color/white"
+                    tools:ignore="UnusedAttribute" />
 
             </LinearLayout>
         </FrameLayout>
@@ -504,24 +493,28 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center"
         android:fontFamily="@font/poppins_bold"
-        android:padding="4dp"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="6dp"
         android:textAlignment="center"
         android:textColor="#FFFFFF"
-        app:outlineColor="#A9000000"
-        app:outlineWidth="1"
+        android:textSize="12sp"
+        app:outlineColor="#CC000000"
+        app:outlineWidth="1.5"
         tools:text="1/10" />
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/mangaReaderAutoScrollPlayBar"
+        style="@style/Widget.Material3.CardView.Filled"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical|end"
         android:layout_marginEnd="16dp"
         android:visibility="gone"
-        app:cardCornerRadius="24dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        app:cardCornerRadius="28dp"
         app:cardElevation="6dp"
-        app:cardBackgroundColor="?attr/colorSurface"
-        app:strokeColor="?attr/colorSecondary"
+        app:strokeColor="?attr/colorOutlineVariant"
         app:strokeWidth="1dp"
         tools:visibility="visible">
 
@@ -529,36 +522,43 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="8dp">
+            android:padding="4dp">
 
             <ImageButton
                 android:id="@+id/autoScrollSpeedUp"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/reader_speed_up"
+                android:padding="12dp"
                 android:src="@drawable/ic_add"
-                android:contentDescription="Speed Up"
-                app:tint="?attr/colorPrimary" />
+                android:tooltipText="@string/reader_speed_up"
+                app:tint="?attr/colorPrimary"
+                tools:ignore="UnusedAttribute" />
 
             <ImageButton
                 android:id="@+id/autoScrollPlayPause"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/reader_play_pause"
+                android:padding="12dp"
                 android:src="@drawable/ic_round_play_arrow_24"
-                android:contentDescription="Play/Pause"
-                app:tint="?attr/colorPrimary" />
+                android:tooltipText="@string/reader_play_pause"
+                app:tint="?attr/colorPrimary"
+                tools:ignore="UnusedAttribute" />
 
             <ImageButton
                 android:id="@+id/autoScrollSpeedDown"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/reader_speed_down"
+                android:padding="12dp"
                 android:src="@drawable/ic_minus"
-                android:contentDescription="Speed Down"
-                app:tint="?attr/colorPrimary" />
+                android:tooltipText="@string/reader_speed_down"
+                app:tint="?attr/colorPrimary"
+                tools:ignore="UnusedAttribute" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

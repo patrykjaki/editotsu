@@ -37,6 +37,7 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
         val activity = requireActivity() as NovelReaderActivity
         val settings = activity.defaultSettings
+        binding.closeNovelReaderSheet.setOnClickListener { dismiss() }
         val themeLabels = activity.themes.map { it.name }
         binding.themeSelect.adapter =
             NoPaddingArrayAdapter(activity, R.layout.item_dropdown, themeLabels)
@@ -146,44 +147,48 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             PrefManager.setCustomVal(ExtraNovelReaderPrefs.PREF_BOLD_FONT, isChecked)
             activity.applySettings()
         }
-        val layoutList = listOf(
-            binding.paged,
-            binding.continuous
+        val layoutButtonIds = listOf(
+            R.id.paged,
+            R.id.continuous
         )
 
         binding.layoutText.text = settings.layout.string
-        var selected = layoutList[settings.layout.ordinal]
-        selected.alpha = 1f
+        binding.novelLayoutToggle.check(
+            layoutButtonIds.getOrElse(settings.layout.ordinal) { R.id.paged }
+        )
 
-        layoutList.forEachIndexed { index, imageButton ->
-            imageButton.setOnClickListener {
-                selected.alpha = 0.33f
-                selected = imageButton
-                selected.alpha = 1f
-                settings.layout = CurrentNovelReaderSettings.Layouts[index]
-                    ?: CurrentNovelReaderSettings.Layouts.PAGED
+        binding.novelLayoutToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val index = layoutButtonIds.indexOf(checkedId)
+            if (index < 0) return@addOnButtonCheckedListener
+            val newLayout = CurrentNovelReaderSettings.Layouts[index]
+                ?: CurrentNovelReaderSettings.Layouts.PAGED
+            if (newLayout != settings.layout) {
+                settings.layout = newLayout
                 binding.layoutText.text = settings.layout.string
                 activity.applySettings()
             }
         }
 
-        val dualList = listOf(
-            binding.dualNo,
-            binding.dualAuto,
-            binding.dualForce
+        val dualButtonIds = listOf(
+            R.id.dualNo,
+            R.id.dualAuto,
+            R.id.dualForce
         )
 
         binding.dualPageText.text = settings.dualPageMode.toString()
-        var selectedDual = dualList[settings.dualPageMode.ordinal]
-        selectedDual.alpha = 1f
+        binding.novelDualPageToggle.check(
+            dualButtonIds.getOrElse(settings.dualPageMode.ordinal) { R.id.dualAuto }
+        )
 
-        dualList.forEachIndexed { index, imageButton ->
-            imageButton.setOnClickListener {
-                selectedDual.alpha = 0.33f
-                selectedDual = imageButton
-                selectedDual.alpha = 1f
-                settings.dualPageMode = CurrentReaderSettings.DualPageModes[index]
-                    ?: CurrentReaderSettings.DualPageModes.Automatic
+        binding.novelDualPageToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val index = dualButtonIds.indexOf(checkedId)
+            if (index < 0) return@addOnButtonCheckedListener
+            val newMode = CurrentReaderSettings.DualPageModes[index]
+                ?: CurrentReaderSettings.DualPageModes.Automatic
+            if (newMode != settings.dualPageMode) {
+                settings.dualPageMode = newMode
                 binding.dualPageText.text = settings.dualPageMode.toString()
                 activity.applySettings()
             }
@@ -318,9 +323,7 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             if (isChecked && settings.layout == CurrentNovelReaderSettings.Layouts.PAGED) {
                 settings.layout = CurrentNovelReaderSettings.Layouts.SCROLLED
                 binding.layoutText.text = settings.layout.string
-                selected.alpha = 0.33f
-                selected = binding.continuous
-                selected.alpha = 1f
+                binding.novelLayoutToggle.check(R.id.continuous)
             }
             activity.applySettings()
         }

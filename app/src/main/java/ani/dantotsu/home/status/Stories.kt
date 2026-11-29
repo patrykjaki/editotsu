@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ProgressBar
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
@@ -15,14 +17,16 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.blurImage
 import ani.dantotsu.buildMarkwon
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.databinding.FragmentStatusBinding
-import ani.dantotsu.getThemeColor
 import ani.dantotsu.home.status.listener.StoriesCallback
 import ani.dantotsu.loadImage
 import ani.dantotsu.media.MediaDetailsActivity
@@ -42,11 +46,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.lifecycle.lifecycleScope
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
-
+import kotlin.math.roundToInt
 
 class Stories @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
@@ -56,10 +59,10 @@ class Stories @JvmOverloads constructor(
     private lateinit var storiesListener: StoriesCallback
     private var userClicked: Boolean = false
     private var storyIndex: Int = 1
-    private var primaryColor: Int = 0
-    private var onPrimaryColor: Int = 0
     private var storyDuration: Int = 6
     private val timer: StoryTimer = StoryTimer(secondsToMillis(storyDuration))
+
+    var onCloseRequested: (() -> Unit)? = null
 
     init {
         initLayout()
@@ -71,14 +74,23 @@ class Stories @JvmOverloads constructor(
         binding = FragmentStatusBinding.inflate(inflater, this, false)
         addView(binding.root)
 
-        primaryColor = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-        onPrimaryColor = context.getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
-
         if (context is StoriesCallback) storiesListener = context as StoriesCallback
 
         binding.touchPanel.setOnTouchListener(this)
+        binding.storyCloseButton.setOnClickListener {
+            onCloseRequested?.invoke() ?: (context as? android.app.Activity)?.finish()
+        }
     }
 
+    fun applySystemInsets(topInset: Int, bottomInset: Int) {
+        val density = resources.displayMetrics.density
+        binding.storyTopContainer.updatePadding(top = topInset + (8 * density).roundToInt())
+        binding.linearLayout.updatePadding(bottom = bottomInset + (12 * density).roundToInt())
+        binding.textActivityContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = topInset + (88 * density).roundToInt()
+            bottomMargin = bottomInset + (96 * density).roundToInt()
+        }
+    }
 
     fun setStoriesList(
         activityList: List<Activity>, startIndex: Int = 1
@@ -89,18 +101,21 @@ class Stories @JvmOverloads constructor(
     }
 
     private fun addLoadingViews(storiesList: List<Activity>) {
+        binding.progressBarContainer.removeAllViews()
+        val density = resources.displayMetrics.density
+        val barHeight = (3 * density).roundToInt().coerceAtLeast(3)
+        val gap = (3 * density).roundToInt()
         var idCounter = 1
         storiesList.forEach { _ ->
-            binding.progressBarContainer.removeView(findViewWithTag<ProgressBar>("story${idCounter}"))
             val progressBar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal)
             progressBar.visibility = VISIBLE
             progressBar.id = idCounter
             progressBar.tag = "story${idCounter++}"
-            progressBar.progressBackgroundTintList = ColorStateList.valueOf(primaryColor)
-            progressBar.progressTintList = ColorStateList.valueOf(onPrimaryColor)
-            val params = LayoutParams(0, LayoutParams.WRAP_CONTENT)
-            params.marginEnd = 5
-            params.marginStart = 5
+            progressBar.progressBackgroundTintList = ColorStateList.valueOf(0x59FFFFFF)
+            progressBar.progressTintList = ColorStateList.valueOf(Color.WHITE)
+            val params = LayoutParams(0, barHeight)
+            params.marginEnd = gap
+            params.marginStart = gap
             binding.progressBarContainer.addView(progressBar, params)
         }
 
@@ -221,18 +236,16 @@ class Stories @JvmOverloads constructor(
                     storyIndex += 1
                     showStory()
                 } else {
-                    // on stories end
                     binding.androidStoriesLoadingView.visibility = GONE
                     onStoriesCompleted()
                 }
             } else {
-                // on stories end
                 binding.androidStoriesLoadingView.visibility = GONE
                 onStoriesCompleted()
             }
         }
         timer.setOnPercentTickListener {
-            progressBar.progress = it
+            progressBar?.progress = it
         }
         loadStory(activityList[storyIndex - 1])
     }
@@ -242,27 +255,20 @@ class Stories @JvmOverloads constructor(
     }
 
     private fun secondsToMillis(seconds: Int): Long {
-        return (seconds.toLong()).times(1000)
+        return seconds.toLong() * 1000L
     }
 
     private fun resetProgressBar(storyIndex: Int) {
         for (i in storyIndex until activityList.size + 1) {
-            val progressBar = findViewWithTag<ProgressBar>("story${i}")
-            progressBar?.let {
-                it.progress = 0
-            }
+            findViewWithTag<ProgressBar>("story${i}")?.progress = 0
         }
     }
 
     private fun completeProgressBar(storyIndex: Int) {
         for (i in 1 until storyIndex + 1) {
-            val progressBar = findViewWithTag<ProgressBar>("story${i}")
-            progressBar?.let {
-                it.progress = 100
-            }
+            findViewWithTag<ProgressBar>("story${i}")?.progress = 100
         }
     }
-
 
     private fun rightPanelTouch() {
         Logger.log("rightPanelTouch: $storyIndex")
@@ -315,24 +321,49 @@ class Stories @JvmOverloads constructor(
         timer.resume()
     }
 
+    private fun resumeIfFocused(hostActivity: FragmentActivity) {
+        hostActivity.window?.decorView?.post {
+            if (!hostActivity.isFinishing && !hostActivity.isDestroyed && hostActivity.hasWindowFocus()) {
+                resume()
+            }
+        }
+    }
+
+    private fun renderLikeState(story: Activity) {
+        val liked = story.isLiked == true
+        binding.activityLike.setImageResource(
+            if (liked) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
+        )
+        binding.activityLike.setColorFilter(
+            if (liked) ContextCompat.getColor(context, R.color.yt_red) else Color.WHITE
+        )
+        binding.activityLikeCount.text = (story.likeCount ?: 0).toString()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun loadStory(story: Activity) {
         binding.linkPreviewContainer.removeAllViews()
         binding.linkPreviewContainer.visibility = GONE
-        
+
         val key = "activities"
         // Upstream 5ffa682b: harmonized string set (see PrefManager sanitize).
         val set = PrefManager.getCustomVal<Set<String>>(key, emptySet())
             .mapNotNull { it.toIntOrNull() }.toSet().plus(story.id)
         val newList = set.sorted().takeLast(200).map { it.toString() }.toSet()
         PrefManager.setCustomVal(key, newList)
-        binding.statusUserAvatar.loadImage(story.user?.avatar?.large)
+
+        val avatarUrl = story.user?.avatar?.large ?: story.user?.avatar?.medium
+        if (avatarUrl != null) {
+            binding.statusUserAvatar.loadImage(avatarUrl)
+        } else {
+            binding.statusUserAvatar.setImageResource(R.drawable.ic_round_person_24)
+        }
         binding.statusUserName.text = story.user?.name
         binding.statusUserTime.text = ActivityItemBuilder.getDateTime(story.createdAt)
-        binding.statusUserContainer.setOnClickListener {
+        binding.statusUserTapArea.setOnClickListener {
             context.startActivity(
                 Intent(context, ProfileActivity::class.java).apply {
-                    putExtra("userId",story.userId)
+                    putExtra("userId", story.userId)
                 }
             )
         }
@@ -345,15 +376,17 @@ class Stories @JvmOverloads constructor(
             onTouchView(v, event, true)
             v.onTouchEvent(event)
         }
+
+        val bannerAnimations: Boolean = PrefManager.getVal(PrefName.BannerAnimations)
         fun visible(isList: Boolean) {
-            binding.textActivity.isVisible = !isList
             binding.textActivityContainer.isVisible = !isList
-            binding.infoText.isVisible = isList
+            binding.itemCompactCard.isVisible = isList
             binding.coverImage.isVisible = isList
+            binding.storyScrim.isVisible = isList
             binding.infoText.visibility = if (isList) VISIBLE else INVISIBLE
             binding.infoText.text = ""
-            binding.contentImageViewKen.isVisible = isList
-            binding.contentImageView.isVisible = isList
+            binding.contentImageViewKen.isVisible = isList && bannerAnimations
+            binding.contentImageView.isVisible = isList && !bannerAnimations
         }
 
         when (story.typename) {
@@ -368,19 +401,18 @@ class Stories @JvmOverloads constructor(
                         }
                     }
                 } ${story.progress ?: story.media?.title?.userPreferred} " +
-                        if (
-                            story.status?.contains("completed") == false &&
-                            !story.status.contains("plans") &&
-                            !story.status.contains("repeating") &&
-                            !story.status.contains("paused") &&
-                            !story.status.contains("dropped")
-                        ) {
-                            "of ${story.media?.title?.userPreferred}"
-                        } else {
-                            ""
-                        }
-                binding.infoText.text = text
-                val bannerAnimations: Boolean = PrefManager.getVal(PrefName.BannerAnimations)
+                    if (
+                        story.status?.contains("completed") == false &&
+                        !story.status.contains("plans") &&
+                        !story.status.contains("repeating") &&
+                        !story.status.contains("paused") &&
+                        !story.status.contains("dropped")
+                    ) {
+                        "of ${story.media?.title?.userPreferred}"
+                    } else {
+                        ""
+                    }
+                binding.infoText.text = text.trim()
                 blurImage(
                     if (bannerAnimations) binding.contentImageViewKen else binding.contentImageView,
                     story.media?.bannerImage ?: story.media?.coverImage?.extraLarge
@@ -427,44 +459,45 @@ class Stories @JvmOverloads constructor(
                 }
             }
         }
+
         val userList = arrayListOf<User>()
         story.likes?.forEach { i ->
-            userList.add(User(i.id, i.name.toString(), i.avatar?.medium, i.bannerImage, isFollowing = i.isFollowing, isFollower = i.isFollower))
+            userList.add(
+                User(
+                    i.id,
+                    i.name.toString(),
+                    i.avatar?.medium,
+                    i.bannerImage,
+                    isFollowing = i.isFollowing,
+                    isFollower = i.isFollower
+                )
+            )
         }
-        val likeColor = ContextCompat.getColor(context, R.color.yt_red)
-        val notLikeColor = ContextCompat.getColor(context, R.color.bg_opp)
         binding.replyCount.text = story.replyCount.toString()
-        binding.activityReplies.setColorFilter(ContextCompat.getColor(context, R.color.bg_opp))
+        binding.activityReplies.setColorFilter(Color.WHITE)
         binding.activityRepliesContainer.setOnClickListener {
             val hostActivity = it.context as? FragmentActivity ?: return@setOnClickListener
             pause()
             RepliesBottomDialog.newInstance(story.id).apply {
-                onDialogClosed = {
-                    hostActivity.window?.decorView?.post {
-                        if (!hostActivity.isFinishing &&
-                            !hostActivity.isDestroyed &&
-                            hostActivity.hasWindowFocus()
-                        ) {
-                            resume()
-                        }
-                    }
-                }
+                onDialogClosed = { resumeIfFocused(hostActivity) }
             }.show(hostActivity.supportFragmentManager, "replies")
         }
-        binding.activityLike.setColorFilter(if (story.isLiked == true) likeColor else notLikeColor)
-        binding.activityLikeCount.text = story.likeCount.toString()
-        binding.activityLikeContainer.setOnClickListener {
-            like()
-        }
+
+        renderLikeState(story)
+        binding.activityLikeContainer.setOnClickListener { like() }
         binding.activityLikeContainer.setOnLongClickListener {
             val hostActivity = it.context as? FragmentActivity ?: return@setOnLongClickListener true
-            if (userList.isNotEmpty()) {
+            pause()
+            fun openLikesSheet(list: ArrayList<User>) {
                 UsersDialogFragment().apply {
-                    userList(userList)
+                    userList(list)
+                    onDialogClosed = { resumeIfFocused(hostActivity) }
                     show(hostActivity.supportFragmentManager, "dialog")
                 }
+            }
+            if (userList.isNotEmpty()) {
+                openLikesSheet(userList)
             } else if ((story.likeCount ?: 0) > 0) {
-                pause()
                 val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
                 scope.launch {
                     val feed = Anilist.query.getFeed(userId = null, page = 1, activityId = story.id)
@@ -474,25 +507,28 @@ class Stories @JvmOverloads constructor(
                         if (!hostActivity.isFinishing && !hostActivity.isDestroyed) {
                             val fetchedUserList = arrayListOf<User>()
                             fetchedLikes?.forEach { i ->
-                                fetchedUserList.add(User(i.id, i.name.toString(), i.avatar?.medium, i.bannerImage, isFollowing = i.isFollowing, isFollower = i.isFollower))
+                                fetchedUserList.add(
+                                    User(
+                                        i.id,
+                                        i.name.toString(),
+                                        i.avatar?.medium,
+                                        i.bannerImage,
+                                        isFollowing = i.isFollowing,
+                                        isFollower = i.isFollower
+                                    )
+                                )
                             }
                             if (fetchedUserList.isNotEmpty()) {
                                 story.likes = fetchedLikes
                                 userList.clear()
                                 userList.addAll(fetchedUserList)
                             }
-                            UsersDialogFragment().apply {
-                                userList(if (fetchedUserList.isNotEmpty()) fetchedUserList else userList)
-                                show(hostActivity.supportFragmentManager, "dialog")
-                            }
+                            openLikesSheet(if (fetchedUserList.isNotEmpty()) fetchedUserList else userList)
                         }
                     }
                 }
             } else {
-                UsersDialogFragment().apply {
-                    userList(userList)
-                    show(hostActivity.supportFragmentManager, "dialog")
-                }
+                openLikesSheet(userList)
             }
             true
         }
@@ -502,8 +538,6 @@ class Stories @JvmOverloads constructor(
 
     fun like() {
         val story = activityList[storyIndex - 1]
-        val likeColor = ContextCompat.getColor(context, R.color.yt_red)
-        val notLikeColor = ContextCompat.getColor(context, R.color.bg_opp)
         val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         scope.launch {
             val res = Anilist.mutation.toggleLike(story.id, "ACTIVITY")
@@ -514,10 +548,8 @@ class Stories @JvmOverloads constructor(
                     } else {
                         story.likeCount = story.likeCount?.plus(1)
                     }
-                    binding.activityLikeCount.text = (story.likeCount ?: 0).toString()
-                    story.isLiked = !story.isLiked!!
-                    binding.activityLike.setColorFilter(if (story.isLiked == true) likeColor else notLikeColor)
-
+                    story.isLiked = !(story.isLiked ?: false)
+                    renderLikeState(story)
                 } else {
                     snackString(R.string.activity_like_failed)
                 }
@@ -541,7 +573,6 @@ class Stories @JvmOverloads constructor(
                 }
                 val mediaMap = mediaList?.associateBy { it.id } ?: emptyMap()
                 withContext(Dispatchers.Main) {
-                    // Re-render the text view: replace AniList URLs with media titles
                     if (mediaMap.isNotEmpty() && !(context as android.app.Activity).isDestroyed) {
                         val titleMap = mediaMap.mapValues { (_, media) -> media.userPreferredName }
                         val htmlWithTitles = AnilistLinkParser.replaceAnilistUrlsInHtml(
@@ -550,7 +581,6 @@ class Stories @JvmOverloads constructor(
                         val markwon = buildMarkwon(context, false)
                         markwon.setMarkdown(binding.textActivity, htmlWithTitles)
                     }
-                    // Add preview cards
                     links.forEach { link ->
                         val previewView = AnilistLinkPreviewView(context)
                         val media = mediaMap[link.id]
@@ -571,6 +601,7 @@ class Stories @JvmOverloads constructor(
     private var startY = 0f
     private var isLongPress = false
     private val swipeThreshold = 100
+
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         onTouchView(view, event)
         return true
@@ -630,7 +661,6 @@ class Stories @JvmOverloads constructor(
                     if (deltaX > 0) onStoriesPrevious()
                     else onStoriesCompleted()
                 }
-
             }
         }
     }

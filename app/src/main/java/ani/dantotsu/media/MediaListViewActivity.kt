@@ -1,25 +1,27 @@
 package ani.dantotsu.media
 
 import android.os.Bundle
-import android.view.View
-import android.view.ViewGroup
-import android.view.Window
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityMediaListViewBinding
-import ani.dantotsu.getThemeColor
-import ani.dantotsu.hideSystemBarsExtendView
 import ani.dantotsu.initActivity
 import ani.dantotsu.others.getSerialized
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.setIconToggleSelected
+import ani.dantotsu.others.showEmpty
+import ani.dantotsu.others.showError
+import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.statusBarHeight
+import ani.dantotsu.snackString
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
@@ -29,126 +31,164 @@ import kotlinx.coroutines.withContext
 
 class MediaListViewActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMediaListViewBinding
+    private var navBottomInset: Int = 0
+    private var currentMode: Int = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMediaListViewBinding.inflate(layoutInflater)
         ThemeManager(this).applyTheme()
         initActivity(this)
-        if (!PrefManager.getVal<Boolean>(PrefName.ImmersiveMode)) {
-            this.window.statusBarColor =
-                ContextCompat.getColor(this, R.color.nav_bg_inv)
-            binding.root.fitsSystemWindows = true
-
-        } else {
-            binding.root.fitsSystemWindows = false
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            hideSystemBarsExtendView()
-            binding.settingsContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = statusBarHeight
-            }
-        }
-
+        binding = ActivityMediaListViewBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val primaryColor = getThemeColor(com.google.android.material.R.attr.colorSurface)
-        val primaryTextColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-        val secondaryTextColor = getThemeColor(com.google.android.material.R.attr.colorOutline)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            navBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.listAppBar.updatePadding(top = topInset)
+            applyRecyclerPadding()
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
 
-        window.statusBarColor = primaryColor
-        window.navigationBarColor = primaryColor
-        binding.listAppBar.setBackgroundColor(primaryColor)
-        binding.listTitle.setTextColor(primaryTextColor)
+        binding.listBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+
         val screenWidth = resources.displayMetrics.run { widthPixels / density }
         val mediaList =
             passedMedia ?: intent.getSerialized("media") as? ArrayList<Media> ?: ArrayList()
         if (passedMedia != null) passedMedia = null
-        val view = PrefManager.getCustomVal("mediaView", 0)
-        var mediaView: View = when (view) {
-            1 -> binding.mediaList
-            0 -> binding.mediaGrid
-            else -> binding.mediaGrid
+
+        val rawTitle = intent.getStringExtra("title") ?: getString(R.string.recommended)
+        val isRecommended = intent.getStringExtra("type") == "RECOMMENDED" ||
+            rawTitle == getString(R.string.recommended)
+        val canPaginate = isRecommended && !PrefManager.getVal<Boolean>(PrefName.RescueMode)
+
+        fun updateTitle() {
+            binding.listTitle.text = if (mediaList.isEmpty()) rawTitle else "$rawTitle (${mediaList.size})"
         }
-        mediaView.alpha = 1f
-        fun changeView(mode: Int, current: View) {
-            mediaView.alpha = 0.33f
-            mediaView = current
-            current.alpha = 1f
-            PrefManager.setCustomVal("mediaView", mode)
-            binding.mediaRecyclerView.adapter = MediaAdaptor(mode, mediaList, this)
+
+        fun applyViewMode(mode: Int) {
+            currentMode = if (mode == 1) 1 else 0
+            binding.mediaGrid.setIconToggleSelected(currentMode == 0)
+            binding.mediaList.setIconToggleSelected(currentMode == 1)
+            binding.mediaListSkeleton.setMode(if (currentMode == 1) "media_list" else "grid")
+            PrefManager.setCustomVal("mediaView", currentMode)
+            applyRecyclerPadding()
+            binding.mediaRecyclerView.adapter = MediaAdaptor(currentMode, mediaList, this)
             binding.mediaRecyclerView.layoutManager = GridLayoutManager(
                 this,
-                if (mode == 1) 1 else (screenWidth / 120f).toInt()
+                if (currentMode == 1) 1 else (screenWidth / 120f).toInt().coerceAtLeast(2)
             )
         }
-        binding.mediaList.setOnClickListener {
-            changeView(1, binding.mediaList)
+
+        var page = intent.getIntExtra("page", 1)
+        var loading = false
+        var hasNextPage = true
+
+        fun loadMoreRecommended(isRetryFromEmpty: Boolean = false) {
+            if (!canPaginate || loading || !hasNextPage) return
+            loading = true
+            if (isRetryFromEmpty) {
+                binding.emptyState.hide()
+                binding.mediaListSkeleton.isVisible = true
+            } else {
+                binding.mediaListProgressBar.isVisible = true
+            }
+            lifecycleScope.launch(Dispatchers.IO) {
+                var curPage = page
+                val addedMedia = arrayListOf<Media>()
+                var attempts = 0
+                var failed = false
+                while (addedMedia.isEmpty() && hasNextPage && attempts < 3) {
+                    attempts++
+                    curPage++
+                    try {
+                        val (newMedia, hasNext) = Anilist.query.getRecommendations(curPage)
+                        hasNextPage = hasNext
+                        page = curPage
+                        val existingIds = mediaList.map { it.id }.toSet()
+                        val uniqueNew = newMedia.filter { it.id !in existingIds }
+                        if (uniqueNew.isNotEmpty()) {
+                            addedMedia.addAll(uniqueNew)
+                        }
+                    } catch (e: CancellationException) {
+                        // V4 Blocker 2: cancellation is not a load failure.
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.log("Failed to load more recommendations: ${e.message}")
+                        failed = true
+                        break
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    loading = false
+                    binding.mediaListSkeleton.isVisible = false
+                    binding.mediaListProgressBar.isVisible = false
+                    if (addedMedia.isNotEmpty()) {
+                        val startPos = mediaList.size
+                        mediaList.addAll(addedMedia)
+                        binding.mediaRecyclerView.adapter?.notifyItemRangeInserted(startPos, addedMedia.size)
+                        binding.mediaRecyclerView.isVisible = true
+                        binding.emptyState.hide()
+                        updateTitle()
+                    } else if (mediaList.isEmpty()) {
+                        binding.mediaRecyclerView.isVisible = false
+                        if (failed) {
+                            binding.emptyState.showError(R.string.recommended_load_failed) {
+                                loadMoreRecommended(isRetryFromEmpty = true)
+                            }
+                        } else {
+                            binding.emptyState.showEmpty(R.string.nothing_here)
+                        }
+                    } else if (failed) {
+                        snackString(R.string.recommended_load_failed)
+                    }
+                }
+            }
         }
+
         binding.mediaGrid.setOnClickListener {
-            changeView(0, binding.mediaGrid)
+            if (currentMode != 0) applyViewMode(0)
         }
-        val text = "${intent.getStringExtra("title")} (${mediaList.count()})"
-        binding.listTitle.text = text
-        binding.mediaRecyclerView.adapter = MediaAdaptor(view, mediaList, this)
-        binding.mediaRecyclerView.layoutManager = GridLayoutManager(
-            this,
-            if (view == 1) 1 else (screenWidth / 120f).toInt()
-        )
+        binding.mediaList.setOnClickListener {
+            if (currentMode != 1) applyViewMode(1)
+        }
 
-        val isRecommended = intent.getStringExtra("type") == "RECOMMENDED" ||
-                intent.getStringExtra("title") == getString(R.string.recommended)
-        if (isRecommended && !PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
-            var page = intent.getIntExtra("page", 1)
-            var loading = false
-            var hasNextPage = true
+        updateTitle()
+        applyViewMode(PrefManager.getCustomVal("mediaView", 0))
 
+        if (mediaList.isEmpty()) {
+            binding.mediaRecyclerView.isVisible = false
+            if (canPaginate) {
+                page = 0
+                loadMoreRecommended(isRetryFromEmpty = true)
+            } else {
+                binding.emptyState.showEmpty(R.string.nothing_here)
+            }
+        } else {
+            binding.mediaRecyclerView.isVisible = true
+            binding.emptyState.hide()
+        }
+
+        if (canPaginate) {
             binding.mediaRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(v: RecyclerView, dx: Int, dy: Int) {
-                    if (!v.canScrollVertically(1)) {
-                        if (hasNextPage && !loading) {
-                            loading = true
-                            binding.mediaListProgressBar.visibility = View.VISIBLE
-                            lifecycleScope.launch(Dispatchers.IO) {
-                                var curPage = page
-                                val addedMedia = arrayListOf<Media>()
-                                var attempts = 0
-                                while (addedMedia.isEmpty() && hasNextPage && attempts < 3) {
-                                    attempts++
-                                    curPage++
-                                    try {
-                                        val (newMedia, hasNext) = Anilist.query.getRecommendations(curPage)
-                                        hasNextPage = hasNext
-                                        page = curPage
-                                        val existingIds = mediaList.map { it.id }.toSet()
-                                        val uniqueNew = newMedia.filter { it.id !in existingIds }
-                                        if (uniqueNew.isNotEmpty()) {
-                                            addedMedia.addAll(uniqueNew)
-                                        }
-                                    } catch (e: CancellationException) {
-                                        // V4 Blocker 2: cancellation is not a load failure.
-                                        throw e
-                                    } catch (e: Exception) {
-                                        Logger.log("Failed to load more recommendations: ${e.message}")
-                                        break
-                                    }
-                                }
-                                withContext(Dispatchers.Main) {
-                                    if (addedMedia.isNotEmpty()) {
-                                        val startPos = mediaList.size
-                                        mediaList.addAll(addedMedia)
-                                        binding.mediaRecyclerView.adapter?.notifyItemRangeInserted(startPos, addedMedia.size)
-                                        val title = intent.getStringExtra("title") ?: getString(R.string.recommended)
-                                        binding.listTitle.text = "$title (${mediaList.size})"
-                                    }
-                                    loading = false
-                                    binding.mediaListProgressBar.visibility = View.GONE
-                                }
-                            }
-                        }
+                    if (dy > 0 && !v.canScrollVertically(1)) {
+                        loadMoreRecommended(isRetryFromEmpty = false)
                     }
                     super.onScrolled(v, dx, dy)
                 }
             })
         }
+    }
+
+    private fun applyRecyclerPadding() {
+        // grid: 8dp like the user lists; cards sit at the start of each column, so 8dp is what centres the grid
+        val horizontal = if (currentMode == 1) 16f.px else 8f.px
+        binding.mediaRecyclerView.updatePadding(
+            left = horizontal,
+            right = horizontal,
+            bottom = navBottomInset + 16f.px
+        )
     }
 
     companion object {

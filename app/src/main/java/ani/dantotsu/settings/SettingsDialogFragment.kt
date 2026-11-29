@@ -123,6 +123,8 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 requireContext(), Intent(requireContext(), ProfileActivity::class.java)
                     .putExtra("userId", Anilist.userid), null
             )
+            // like every other entry: the menu closes, so coming back lands on a clean page
+            dismiss()
         }
 
         binding.settingsIncognito.isChecked = PrefManager.getVal(PrefName.Incognito)

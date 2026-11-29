@@ -4,9 +4,11 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.recyclerview.widget.GridLayoutManager
+import ani.dantotsu.R
 import ani.dantotsu.databinding.FragmentListBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
@@ -17,13 +19,16 @@ class ListFragment : Fragment() {
     private val binding get() = _binding!!
     private var pos: Int? = null
     private var calendar = false
+    private var isOtherUser = false
     private var grid: Boolean? = null
     private var list: MutableList<Media>? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let {
             pos = it.getInt("list")
             calendar = it.getBoolean("calendar")
+            isOtherUser = it.getBoolean("isOtherUser", false)
         }
     }
 
@@ -39,17 +44,40 @@ class ListFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val screenWidth = resources.displayMetrics.run { widthPixels / density }
+        val listModel: ListViewModel by activityViewModels()
+
+        binding.listEmptyReset.setOnClickListener {
+            listModel.resetFilters(keepQuery = false)
+        }
 
         fun update() {
-            if (grid != null && list != null) {
-                val adapter = MediaAdaptor(if (grid!!) 0 else 1, list!!, requireActivity(), true)
-                binding.listRecyclerView.layoutManager =
-                    GridLayoutManager(
-                        requireContext(),
-                        if (grid!!) (screenWidth / 120f).toInt() else 1
-                    )
-                binding.listRecyclerView.adapter = adapter
+            val g = grid ?: return
+            val items = list ?: return
+            if (items.isEmpty()) {
+                binding.listRecyclerView.adapter = null
+                binding.listRecyclerView.isVisible = false
+                binding.listEmptyState.isVisible = true
+                val filtered = !calendar && listModel.hasActiveFilters()
+                binding.listEmptyText.setText(
+                    if (filtered) R.string.list_empty_filtered else R.string.nothing_here,
+                )
+                binding.listEmptyReset.isVisible = filtered
+                return
             }
+            binding.listEmptyState.isVisible = false
+            binding.listRecyclerView.isVisible = true
+            val adapter = MediaAdaptor(
+                type = if (g) 0 else 1,
+                mediaList = items,
+                activity = requireActivity(),
+                matchParent = true,
+                isOtherUser = isOtherUser,
+            )
+            binding.listRecyclerView.layoutManager = GridLayoutManager(
+                requireContext(),
+                if (g) (screenWidth / 120f).toInt().coerceAtLeast(2) else 1,
+            )
+            binding.listRecyclerView.adapter = adapter
         }
 
         if (calendar) {
@@ -62,14 +90,13 @@ class ListFragment : Fragment() {
             }
             grid = true
         } else {
-            val model: ListViewModel by activityViewModels()
-            model.getLists().observe(viewLifecycleOwner) {
+            listModel.getLists().observe(viewLifecycleOwner) {
                 if (it != null) {
                     list = it.values.toList().getOrNull(pos!!)
                     update()
                 }
             }
-            model.grid.observe(viewLifecycleOwner) {
+            listModel.grid.observe(viewLifecycleOwner) {
                 grid = it
                 update()
             }
@@ -77,18 +104,22 @@ class ListFragment : Fragment() {
     }
 
     fun randomOptionClick() {
-        val adapter = binding.listRecyclerView.adapter as MediaAdaptor
-        adapter.randomOptionClick()
+        val adapter = binding.listRecyclerView.adapter as? MediaAdaptor ?: return
+        if (adapter.itemCount > 0) adapter.randomOptionClick()
     }
 
     companion object {
-        fun newInstance(pos: Int, calendar: Boolean = false): ListFragment =
-            ListFragment().apply {
-                arguments = Bundle().apply {
-                    putInt("list", pos)
-                    putBoolean("calendar", calendar)
-                }
+        fun newInstance(
+            pos: Int,
+            calendar: Boolean = false,
+            isOtherUser: Boolean = false,
+        ): ListFragment = ListFragment().apply {
+            arguments = Bundle().apply {
+                putInt("list", pos)
+                putBoolean("calendar", calendar)
+                putBoolean("isOtherUser", isOtherUser)
             }
+        }
     }
 
     override fun onDestroyView() {

@@ -104,7 +104,7 @@ class ExtensionsActivity : AppCompatActivity() {
             if (startInstalled) R.id.extensionsStatusInstalled else R.id.extensionsStatusAvailable
         )
         listOf(binding.extensionsStatusInstalled, binding.extensionsStatusAvailable).forEach { button ->
-            markSegment(button, null, button.isChecked)
+            markSegment(button, null)
         }
 
         var lastDisplayedPage = startPage
@@ -174,7 +174,7 @@ class ExtensionsActivity : AppCompatActivity() {
         })
 
         binding.extensionsStatusToggle.addOnButtonCheckedListener { group, id, isChecked ->
-            markSegment(group.findViewById(id), null, isChecked)
+            markSegment(group.findViewById(id), null)
             if (isChecked) selectPage(smoothStatusSwitch = true)
         }
 

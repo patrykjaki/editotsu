@@ -23,9 +23,7 @@ import kotlin.math.roundToInt
  * Each chart kind has its own view type so native Canvas views are reused on scroll with zero
  * inflation churn or WebView overhead.
  */
-class StatsAdapter(
-    private val onOpenFullScreen: (ChartSection) -> Unit,
-) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+class StatsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private sealed interface Item {
         data class Summary(val summary: StatsSummary) : Item
@@ -52,7 +50,8 @@ class StatsAdapter(
         is Item.Summary -> TYPE_SUMMARY
         is Item.Chart -> when (item.section.kind) {
             ChartKind.RANKED_BARS -> TYPE_RANKED
-            ChartKind.DONUT -> TYPE_DONUT
+            ChartKind.DONUT, ChartKind.PROPORTION_BAR -> TYPE_DONUT
+            ChartKind.TAG_FLOW -> TYPE_TAGS
             ChartKind.SCORE_HISTOGRAM -> TYPE_HISTOGRAM
             ChartKind.YEAR_TIMELINE -> TYPE_TIMELINE
         }
@@ -68,6 +67,7 @@ class StatsAdapter(
                     TYPE_HISTOGRAM -> ScoreHistogramView(parent.context)
                     TYPE_TIMELINE -> YearTimelineView(parent.context)
                     TYPE_DONUT -> DonutChartView(parent.context)
+                    TYPE_TAGS -> TagFlowView(parent.context)
                     else -> RankedBarChartView(parent.context)
                 }
                 binding.chartHost.addView(
@@ -158,7 +158,7 @@ class StatsAdapter(
             b.typeText.text = section.title
 
             val isExpanded = section.id in expandedSections
-            val canExpand = section.kind == ChartKind.RANKED_BARS &&
+            val canExpand = (section.kind == ChartKind.RANKED_BARS || section.kind == ChartKind.TAG_FLOW) &&
                 section.entries.size > section.defaultCollapsedLimit
 
             val subtitleText = when {
@@ -192,24 +192,23 @@ class StatsAdapter(
                 is ScoreHistogramView -> chartView.bind(section, selectedKey = selectedKey)
                 is YearTimelineView -> chartView.bind(section, selectedKey = selectedKey)
                 is DonutChartView -> chartView.bind(section, selectedKey = selectedKey)
+                is TagFlowView -> {
+                    val limit = if (isExpanded) Int.MAX_VALUE else section.defaultCollapsedLimit
+                    chartView.bind(section, maxItems = limit, selectedKey = selectedKey)
+                }
             }
 
-            val selectedEntry = selectedKey?.let { key -> section.entries.firstOrNull { it.key == key } }
-            updateSelectionBanner(section, selectedEntry)
-
-            chartView.onEntrySelected = { entry ->
+            chartView.tappable = section.kind !in readOnlyKinds || opensPage(section)
+            chartView.onEntrySelected = select@{ entry ->
+                if (entry != null && openEntryPage(b.root.context, section, entry)) {
+                    chartView.clearSelection()
+                    return@select
+                }
                 if (entry == null) {
                     selectedEntryKeys.remove(section.id)
                 } else {
                     selectedEntryKeys[section.id] = entry.key
                 }
-                updateSelectionBanner(section, entry)
-            }
-
-            b.chartSelectionBanner.setOnClickListener {
-                selectedEntryKeys.remove(section.id)
-                chartView.clearSelection()
-                b.chartSelectionBanner.isVisible = false
             }
 
             b.chartExpandButton.isVisible = canExpand
@@ -235,18 +234,8 @@ class StatsAdapter(
                     }
                 }
             }
-
-            b.openButton.setOnClickListener { onOpenFullScreen(section) }
         }
 
-        private fun updateSelectionBanner(section: ChartSection, entry: ChartEntry?) {
-            if (entry == null) {
-                b.chartSelectionBanner.isVisible = false
-            } else {
-                b.chartSelectionText.text = ChartBuilder.formatEntryDetail(section, entry)
-                b.chartSelectionBanner.isVisible = true
-            }
-        }
     }
 
     companion object {
@@ -255,6 +244,44 @@ class StatsAdapter(
         private const val TYPE_HISTOGRAM = 2
         private const val TYPE_TIMELINE = 3
         private const val TYPE_DONUT = 4
+        private const val TYPE_TAGS = 5
+
+        /** Voice actor, staff and studio rows open their page. False when the row has nowhere to go. */
+        /** Rows that lead somewhere take a tap; the rest are read-only (every number is already on the row). */
+        /** Ranked rows and tag pills show every number already, so a tap there only makes sense when it opens something. */
+        private val readOnlyKinds = setOf(ChartKind.RANKED_BARS, ChartKind.TAG_FLOW)
+
+        internal fun opensPage(section: ChartSection): Boolean = when (section.id) {
+            SectionId.VOICE_ACTORS, SectionId.STAFF, SectionId.STUDIOS, SectionId.GENRES, SectionId.TAGS -> true
+            else -> false
+        }
+
+        internal fun openEntryPage(context: android.content.Context, section: ChartSection, entry: ChartEntry): Boolean {
+            val intent = when (section.id) {
+                SectionId.VOICE_ACTORS, SectionId.STAFF -> android.content.Intent(
+                    context, ani.dantotsu.media.AuthorActivity::class.java
+                ).putExtra(
+                    "author",
+                    ani.dantotsu.media.Author(entry.entityId ?: return false, entry.label, entry.imageUrl, null) as java.io.Serializable
+                )
+                SectionId.STUDIOS -> android.content.Intent(
+                    context, ani.dantotsu.media.StudioActivity::class.java
+                ).putExtra(
+                    "studio",
+                    ani.dantotsu.media.Studio((entry.entityId ?: return false).toString(), entry.label, null, null, null) as java.io.Serializable
+                )
+                // a genre or tag opens search for it, like the genre tiles and a show's tag chips
+                SectionId.GENRES, SectionId.TAGS -> android.content.Intent(
+                    context, ani.dantotsu.media.SearchActivity::class.java
+                ).putExtra("type", section.mediaType.name)
+                    .putExtra(if (section.id == SectionId.GENRES) "genre" else "tag", entry.key)
+                    .putExtra("sortBy", ani.dantotsu.connections.anilist.Anilist.sortBy[2])
+                    .putExtra("search", true)
+                else -> return false
+            }
+            context.startActivity(intent)
+            return true
+        }
 
         internal fun mutedCompareColor(view: View): Int {
             val base = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant)

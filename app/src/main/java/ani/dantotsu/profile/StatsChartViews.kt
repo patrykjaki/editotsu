@@ -1,6 +1,7 @@
 package ani.dantotsu.profile
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -22,6 +23,9 @@ import ani.dantotsu.R
 import ani.dantotsu.profile.ChartBuilder.ChartEntry
 import ani.dantotsu.profile.ChartBuilder.ChartSection
 import ani.dantotsu.profile.ChartBuilder.StatType
+import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.google.android.material.color.MaterialColors
 import kotlin.math.hypot
 import kotlin.math.max
@@ -47,6 +51,9 @@ internal sealed class BaseStatsChartView @JvmOverloads constructor(
     protected var section: ChartSection? = null
     protected var selectedIndex: Int = -1
     var onEntrySelected: ((ChartEntry?) -> Unit)? = null
+
+    /** False for charts whose entries lead nowhere: taps pass through, nothing gets selected. */
+    var tappable: Boolean = true
 
     protected val density: Float = resources.displayMetrics.density
     protected val touchSlop: Int = ViewConfiguration.get(context).scaledTouchSlop
@@ -146,7 +153,7 @@ internal sealed class BaseStatsChartView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val entries = visibleEntries()
-        if (entries.isEmpty()) return false
+        if (!tappable || entries.isEmpty()) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -189,8 +196,8 @@ internal sealed class BaseStatsChartView @JvmOverloads constructor(
 }
 
 /**
- * Ranked horizontal bar list. Every label and exact value is legible without tapping; tapping a row
- * highlights it and reports the entry for a full multi-metric readout.
+ * Ranked horizontal bar list. Every label and exact value is legible without tapping; a row that leads
+ * somewhere (a person, studio, genre or tag) opens it on tap.
  */
 internal class RankedBarChartView @JvmOverloads constructor(
     context: Context,
@@ -202,6 +209,16 @@ internal class RankedBarChartView @JvmOverloads constructor(
     private var maxValue: Double = 1.0
     private var isComparing: Boolean = false
     private var rowHeightPx: Float = dp(48f)
+
+    // people rows (voice actors, staff): a round portrait leads each row
+    private var showAvatars = false
+    private var initials: Array<String> = emptyArray()
+    private var meanTexts: Array<String?> = emptyArray()
+    private val avatars = HashMap<String, Bitmap>()
+    private val avatarTargets = ArrayList<CustomTarget<Bitmap>>()
+    private val avatarSize = dp(40f)
+    private val avatarGap = dp(12f)
+    private val avatarRect = RectF()
 
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val comparePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -221,6 +238,16 @@ internal class RankedBarChartView @JvmOverloads constructor(
         typeface = fontRegular ?: Typeface.DEFAULT
         textAlign = Paint.Align.RIGHT
     }
+    private val meanPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sp(11.5f)
+        typeface = fontRegular ?: Typeface.DEFAULT
+    }
+    private val initialPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sp(15f)
+        typeface = fontSemiBold ?: Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
+    private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val rect = RectF()
     private val selectionRect = RectF()
 
@@ -245,6 +272,8 @@ internal class RankedBarChartView @JvmOverloads constructor(
         labelPaint.color = colorOnSurface
         valuePaint.color = colorOnSurface
         sharePaint.color = colorOnSurfaceVariant
+        meanPaint.color = colorOnSurfaceVariant
+        initialPaint.color = colorOnSurfaceVariant
     }
 
     fun bind(chartSection: ChartSection, maxRows: Int = Int.MAX_VALUE, selectedKey: String? = null) {
@@ -259,11 +288,18 @@ internal class RankedBarChartView @JvmOverloads constructor(
             1.0,
             entries.maxOfOrNull { max(it.value, it.compareValue ?: 0.0) } ?: 1.0
         )
+        showAvatars = !isComparing && entries.any { it.imageUrl != null }
+        initials = Array(entries.size) { i -> entries[i].label.trim().take(1).uppercase() }
+        meanTexts = Array(entries.size) { i ->
+            entries[i].meanScore.takeIf { chartSection.showMeanScore && it > 0f }
+                ?.let { "★ ${ChartBuilder.formatScore(it)}" }
+        }
+        if (showAvatars) loadAvatars()
         val textLineHeight = labelPaint.fontSpacing
-        rowHeightPx = if (isComparing) {
-            max(dp(58f), textLineHeight + dp(28f))
-        } else {
-            max(dp(48f), textLineHeight + dp(22f))
+        rowHeightPx = when {
+            isComparing -> max(dp(58f), textLineHeight + dp(28f))
+            showAvatars -> max(dp(60f), textLineHeight + dp(26f))
+            else -> max(dp(48f), textLineHeight + dp(22f))
         }
         selectedIndex = if (selectedKey == null) -1 else entries.indexOfFirst { it.key == selectedKey }
         contentDescription = buildString {
@@ -278,6 +314,37 @@ internal class RankedBarChartView @JvmOverloads constructor(
     }
 
     override fun visibleEntries(): List<ChartEntry> = entries
+
+    private fun loadAvatars() {
+        val size = avatarSize.roundToInt()
+        for (entry in entries) {
+            val url = entry.imageUrl ?: continue
+            if (avatars.containsKey(url)) continue
+            val target = object : CustomTarget<Bitmap>(size, size) {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    avatars[url] = resource
+                    invalidate()
+                }
+                override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {
+                    avatars.remove(url)
+                }
+            }
+            avatarTargets += target
+            runCatching { Glide.with(this).asBitmap().load(url).circleCrop().into(target) }
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        avatarTargets.forEach { runCatching { Glide.with(this).clear(it) } }
+        avatarTargets.clear()
+        avatars.clear()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (showAvatars && avatars.isEmpty()) loadAvatars()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
@@ -298,7 +365,8 @@ internal class RankedBarChartView @JvmOverloads constructor(
         val sec = section ?: return
         if (entries.isEmpty()) return
 
-        val left = paddingLeft.toFloat()
+        val rowLeft = paddingLeft.toFloat()
+        val left = if (showAvatars) rowLeft + avatarSize + avatarGap else rowLeft
         val right = (width - paddingRight).toFloat()
         val chartWidth = (right - left).coerceAtLeast(1f)
         val fm = labelPaint.fontMetrics
@@ -308,9 +376,22 @@ internal class RankedBarChartView @JvmOverloads constructor(
             val rowTop = paddingTop + i * rowHeightPx
             val rowBottom = rowTop + rowHeightPx
 
+            if (showAvatars) {
+                val cy = (rowTop + rowBottom) / 2f
+                avatarRect.set(rowLeft, cy - avatarSize / 2f, rowLeft + avatarSize, cy + avatarSize / 2f)
+                val bmp = entry.imageUrl?.let { avatars[it] }
+                if (bmp != null) {
+                    canvas.drawBitmap(bmp, null, avatarRect, bitmapPaint)
+                } else {
+                    canvas.drawOval(avatarRect, trackPaint)
+                    val ifm = initialPaint.fontMetrics
+                    canvas.drawText(initials[i], avatarRect.centerX(), cy - (ifm.ascent + ifm.descent) / 2f, initialPaint)
+                }
+            }
+
             if (i == selectedIndex) {
                 selectionRect.set(
-                    (left - rowHighlightInset).coerceAtLeast(0f),
+                    (rowLeft - rowHighlightInset).coerceAtLeast(0f),
                     rowTop + dp(2f),
                     (right + rowHighlightInset).coerceAtMost(width.toFloat()),
                     rowBottom - dp(2f)
@@ -318,7 +399,7 @@ internal class RankedBarChartView @JvmOverloads constructor(
                 canvas.drawRoundRect(selectionRect, rowHighlightCorner, rowHighlightCorner, selectionPaint)
             }
 
-            val baseline = rowTop + dp(6f) - fm.ascent
+            val baseline = if (showAvatars) rowTop + dp(9f) - fm.ascent else rowTop + dp(6f) - fm.ascent
 
             val rightTextWidth: Float
             if (isComparing) {
@@ -346,7 +427,9 @@ internal class RankedBarChartView @JvmOverloads constructor(
                 }
             }
 
-            val availLabelWidth = (chartWidth - rightTextWidth - labelValueGap).coerceAtLeast(dp(40f))
+            val meanText = meanTexts.getOrNull(i)
+            val meanWidth = if (meanText != null) meanPaint.measureText(meanText) + dp(8f) else 0f
+            val availLabelWidth = (chartWidth - rightTextWidth - labelValueGap - meanWidth).coerceAtLeast(dp(40f))
             val ellipsizedLabel = TextUtils.ellipsize(
                 entry.label,
                 labelPaint,
@@ -354,6 +437,10 @@ internal class RankedBarChartView @JvmOverloads constructor(
                 TextUtils.TruncateAt.END
             )
             canvas.drawText(ellipsizedLabel, 0, ellipsizedLabel.length, left, baseline, labelPaint)
+            if (meanText != null) {
+                val labelWidth = labelPaint.measureText(ellipsizedLabel, 0, ellipsizedLabel.length)
+                canvas.drawText(meanText, left + labelWidth + dp(8f), baseline, meanPaint)
+            }
 
             val barTop = baseline + fm.descent + dp(5f)
             if (isComparing) {
@@ -504,6 +591,10 @@ internal class ScoreHistogramView @JvmOverloads constructor(
 
         val slotWidth = plotWidth / entries.size
         val xLabelY = plotBottom + dp(16f)
+        // long labels (years) on narrow slots: draw every n-th, always the last one
+        var widest = 0f
+        for (e in entries) widest = max(widest, axisLabelPaint.measureText(e.label))
+        val labelStep = max(1, kotlin.math.ceil((widest + dp(6f)) / slotWidth).toInt())
 
         for (i in entries.indices) {
             val entry = entries[i]
@@ -551,7 +642,11 @@ internal class ScoreHistogramView @JvmOverloads constructor(
             } else {
                 fontRegular ?: Typeface.DEFAULT
             }
-            canvas.drawText(entry.label, slotCenter, xLabelY, axisLabelPaint)
+            val lastIndex = entries.lastIndex
+            val onStep = (lastIndex - i) % labelStep == 0
+            if (onStep) {
+                canvas.drawText(entry.label, slotCenter, xLabelY, axisLabelPaint)
+            }
         }
     }
 

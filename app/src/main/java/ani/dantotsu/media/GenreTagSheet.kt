@@ -47,11 +47,13 @@ object GenreTagSheet {
         context: Context,
         filters: AniMangaSearchResults,
         rescue: Boolean = PrefManager.getVal(PrefName.RescueMode),
+        availableGenres: List<String>? = null,
+        availableTags: List<String>? = null,
         onChanged: () -> Unit,
     ): BottomSheetDialog? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
-        val genres = Anilist.genres.orEmpty().filter { Anilist.adult || !it.equals("hentai", true) }
-        val tags = if (rescue) emptyList() else Anilist.tags?.get(filters.isAdult).orEmpty()
+        val genres = (availableGenres ?: Anilist.genres.orEmpty()).filter { Anilist.adult || !it.equals("hentai", true) }
+        val tags = if (rescue) emptyList() else (availableTags ?: Anilist.tags?.get(filters.isAdult).orEmpty())
         val categories = Anilist.tagCategories.ifEmpty {
             GenreTagGroups.decodeCategories(PrefManager.getVal(PrefName.TagCategories))
         }

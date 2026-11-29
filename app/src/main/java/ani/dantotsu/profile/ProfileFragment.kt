@@ -59,6 +59,17 @@ class ProfileFragment : Fragment() {
         activity = requireActivity() as ProfileActivity
 
         binding.root.setBaseline(activity.binding.profileNavBarContainer)
+        // nothing to scroll when everything fits under the expanded banner (no favourites, no bio)
+        val updateFits = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val sv = binding.root
+            val content = sv.getChildAt(0) ?: return@OnLayoutChangeListener
+            val fits = content.height + sv.paddingTop + sv.paddingBottom <= sv.height - activity.bannerScrollRange()
+            sv.isNestedScrollingEnabled = !fits
+            sv.overScrollMode = if (fits) View.OVER_SCROLL_NEVER else View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            if (activity.profilePageFits != fits) activity.profilePageFits = fits
+        }
+        binding.root.addOnLayoutChangeListener(updateFits)
+        binding.root.getChildAt(0)?.addOnLayoutChangeListener(updateFits)
 
         user = arguments?.getSerializableCompat<Query.UserProfile>("user") as Query.UserProfile
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
@@ -109,7 +120,6 @@ class ProfileFragment : Fragment() {
         binding.statsMangaMeanScore.text = ChartBuilder.formatScore(user.statistics.manga.meanScore)
 
         val openStats = View.OnClickListener { activity.openStatsTab() }
-        binding.profileStatsHeader.setOnClickListener(openStats)
         binding.profileStatsCard.setOnClickListener(openStats)
 
         initRecyclerView(

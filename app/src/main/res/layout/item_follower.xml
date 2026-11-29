@@ -1,102 +1,113 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.Material3.CardView.Filled"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="16dp"
-    android:orientation="horizontal">
+    android:layout_height="80dp"
+    android:layout_marginVertical="4dp"
+    android:foreground="?attr/selectableItemBackground"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="0dp">
 
-    <androidx.cardview.widget.CardView
+    <ImageView
+        android:id="@+id/profileBannerImage"
         android:layout_width="match_parent"
-        android:layout_height="90dp"
-        android:layout_gravity="start|center_vertical"
-        android:backgroundTint="@color/bg_white"
-        app:cardCornerRadius="24dp"
-        app:strokeWidth="0dp">
+        android:layout_height="match_parent"
+        android:alpha="0.45"
+        android:scaleType="centerCrop"
+        tools:ignore="ContentDescription"
+        tools:srcCompat="@tools:sample/backgrounds/scenic" />
 
-        <ImageView
-            android:id="@+id/profileBannerImage"
-            android:layout_width="match_parent"
-            android:layout_height="90dp"
-            android:scaleType="centerCrop"
-            tools:ignore="ContentDescription"
-            tools:srcCompat="@tools:sample/backgrounds/scenic" />
+    <ImageView
+        android:id="@+id/imageView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:srcCompat="@drawable/bg_media_card_scrim"
+        tools:ignore="ContentDescription" />
 
-        <ImageView
-            android:id="@+id/imageView"
-            android:layout_width="match_parent"
-            android:layout_height="92dp"
-            app:srcCompat="@drawable/linear_gradient_nav"
-            tools:ignore="ContentDescription" />
-
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp">
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/profileUserAvatarContainer"
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="16dp"
-            android:backgroundTint="@color/transparent"
-            app:cardCornerRadius="64dp"
-            app:strokeColor="@color/transparent">
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
+            app:cardCornerRadius="28dp"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorSurface"
+            app:strokeWidth="1.5dp">
 
             <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/profileUserAvatar"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:layout_gravity="center"
-                app:srcCompat="@drawable/ic_round_add_circle_24"
-                tools:ignore="ContentDescription,ImageContrastCheck"
-                tools:tint="@color/transparent" />
-
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                app:srcCompat="@drawable/ic_round_person_24"
+                tools:ignore="ContentDescription,ImageContrastCheck" />
         </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
             android:id="@+id/profileUserInfoContainer"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="100dp"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
             android:gravity="center_vertical"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/profileUserName"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:fontFamily="@font/poppins_semi_bold"
-                android:text="@string/username"
-                android:textSize="18sp" />
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="15sp"
+                tools:text="@string/username" />
 
             <TextView
                 android:id="@+id/altText"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="start|center_vertical"
-                android:fontFamily="@font/poppins_semi_bold"
+                android:layout_marginTop="2dp"
                 android:ellipsize="end"
-                android:alpha="0.75"
+                android:fontFamily="@font/poppins"
+                android:includeFontPadding="false"
                 android:maxLines="2"
-                android:text="@string/lorem_ipsum"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp"
-                android:visibility="gone" />
+                android:visibility="gone"
+                tools:text="@string/lorem_ipsum" />
         </LinearLayout>
+
         <com.google.android.material.chip.Chip
             android:id="@+id/followStatusChip"
+            style="@style/Widget.Editotsu.Chip.Filter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical|end"
-            android:layout_marginEnd="12dp"
-            android:textSize="10dp"
-            android:text="@string/mutual"
+            android:checkable="false"
             android:fontFamily="@font/poppins_semi_bold"
-            android:textColor="?attr/colorPrimary"
-            app:chipBackgroundColor="?attr/colorOnPrimary"
+            android:text="@string/mutual"
+            android:textSize="12sp"
+            app:checkedIconVisible="false"
             app:chipCornerRadius="16dp"
-            app:chipStrokeWidth="0dp"
-            app:chipStrokeColor="@android:color/transparent"
-            app:chipMinHeight="24dp"
-            app:chipIconVisible="false" />
-    </androidx.cardview.widget.CardView>
-</FrameLayout>
+            app:chipEndPadding="6dp"
+            app:chipIconVisible="false"
+            app:chipMinHeight="32dp"
+            app:chipStartPadding="6dp"
+            app:ensureMinTouchTargetSize="true"
+            app:textEndPadding="6dp"
+            app:textStartPadding="6dp" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

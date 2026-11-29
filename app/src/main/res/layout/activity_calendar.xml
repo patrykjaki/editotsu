@@ -49,7 +49,7 @@
             android:orientation="horizontal"
             android:paddingHorizontal="16dp">
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/calendarFilter"
                 style="@style/Widget.Editotsu.Chip.Dropdown"
                 android:layout_width="wrap_content"

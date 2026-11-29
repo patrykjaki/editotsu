@@ -25,29 +25,32 @@ class SearchFilterPolicyTest {
     )
 
     @Test
-    fun `facet visibility hides season on manga and hides unsupported facets in rescue mode`() {
+    fun `facet visibility separates pickers from inline rows and hides unsupported facets on manga and rescue`() {
         assertEquals(
-            listOf(Facet.FORMAT, Facet.STATUS, Facet.YEAR, Facet.SEASON),
-            SearchFilterPolicy.visibleCommonFacets(anime = true, rescue = false),
+            listOf(Facet.FORMAT, Facet.YEAR, Facet.SOURCE),
+            SearchFilterPolicy.visiblePickerFacets(rescue = false),
         )
         assertEquals(
-            listOf(Facet.FORMAT, Facet.STATUS, Facet.YEAR),
-            SearchFilterPolicy.visibleCommonFacets(anime = false, rescue = false),
-        )
-        assertEquals(
-            listOf(Facet.FORMAT, Facet.STATUS, Facet.YEAR),
-            SearchFilterPolicy.visibleCommonFacets(anime = true, rescue = true),
+            listOf(Facet.FORMAT, Facet.YEAR),
+            SearchFilterPolicy.visiblePickerFacets(rescue = true),
         )
 
         assertEquals(
-            listOf(Facet.SOURCE, Facet.COUNTRY, Facet.LIST),
-            SearchFilterPolicy.visibleMoreFacets(rescue = false, signedIn = true),
+            listOf(Facet.STATUS, Facet.SEASON, Facet.COUNTRY, Facet.LIST),
+            SearchFilterPolicy.visibleInlineFacets(anime = true, rescue = false, signedIn = true),
         )
         assertEquals(
-            listOf(Facet.SOURCE, Facet.COUNTRY),
-            SearchFilterPolicy.visibleMoreFacets(rescue = false, signedIn = false),
+            listOf(Facet.STATUS, Facet.COUNTRY, Facet.LIST),
+            SearchFilterPolicy.visibleInlineFacets(anime = false, rescue = false, signedIn = true),
         )
-        assertTrue(SearchFilterPolicy.visibleMoreFacets(rescue = true, signedIn = true).isEmpty())
+        assertEquals(
+            listOf(Facet.STATUS, Facet.SEASON, Facet.COUNTRY),
+            SearchFilterPolicy.visibleInlineFacets(anime = true, rescue = false, signedIn = false),
+        )
+        assertEquals(
+            listOf(Facet.STATUS),
+            SearchFilterPolicy.visibleInlineFacets(anime = true, rescue = true, signedIn = true),
+        )
 
         assertEquals(
             listOf(Facet.SORT, Facet.GENRES_TAGS, Facet.ADULT),
@@ -101,21 +104,6 @@ class SearchFilterPolicyTest {
                 assertTrue(SearchFilterPolicy.decadeOf(years[jump.firstIndex - 1]) > jump.decade)
             }
         }
-    }
-
-    @Test
-    fun `shouldExpandMore auto-expands when any rare filter is active or remembered`() {
-        val empty = filters()
-        assertFalse(SearchFilterPolicy.shouldExpandMore(empty, userExpanded = false, rescue = false, signedIn = true))
-        assertTrue(SearchFilterPolicy.shouldExpandMore(empty, userExpanded = true, rescue = false, signedIn = true))
-
-        val withCountry = filters().apply { countryOfOrigin = "JP" }
-        assertTrue(SearchFilterPolicy.shouldExpandMore(withCountry, userExpanded = false, rescue = false, signedIn = false))
-        assertFalse(SearchFilterPolicy.shouldExpandMore(withCountry, userExpanded = true, rescue = true, signedIn = true))
-
-        val withList = filters().apply { onList = true }
-        assertTrue(SearchFilterPolicy.shouldExpandMore(withList, userExpanded = false, rescue = false, signedIn = true))
-        assertFalse(SearchFilterPolicy.shouldExpandMore(withList, userExpanded = false, rescue = false, signedIn = false))
     }
 
     @Test

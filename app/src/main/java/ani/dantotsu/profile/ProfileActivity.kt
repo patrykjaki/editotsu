@@ -54,6 +54,20 @@ import kotlin.math.abs
 class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener {
     lateinit var binding: ActivityProfileBinding
     private lateinit var bindingProfileAppBar: ItemProfileAppBarBinding
+
+    /** Set by the profile tab: its content fits under the expanded banner, so nothing should scroll. */
+    var profilePageFits = false
+        set(value) {
+            field = value
+            if (value && selectedPage == 0 && this::bindingProfileAppBar.isInitialized) {
+                bindingProfileAppBar.profileAppBar.setExpanded(true, true)
+            }
+        }
+    private var selectedPage = 0
+
+    /** How far the banner collapses; the profile tab measures its fit against it. */
+    fun bannerScrollRange(): Int =
+        if (this::bindingProfileAppBar.isInitialized) bindingProfileAppBar.profileAppBar.totalScrollRange else 0
     private var selected: Int = 0
     lateinit var navBar: AnimatedBottomBar
 
@@ -103,6 +117,10 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                 // swiping between pages moves the tab bar with it
                 binding.profileViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                     override fun onPageSelected(position: Int) {
+                        selectedPage = position
+                        if (position == 0 && profilePageFits && this@ProfileActivity::bindingProfileAppBar.isInitialized) {
+                            bindingProfileAppBar.profileAppBar.setExpanded(true, true)
+                        }
                         if (position == selected) return
                         selected = position
                         navBar.selectTabAt(position)
@@ -272,6 +290,14 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
 
                     mMaxScrollSize = profileAppBar.totalScrollRange
                     profileAppBar.addOnOffsetChangedListener(context)
+                    // a short profile (no favourites, no bio) has nothing below the banner: the banner
+                    // itself must not drag-collapse there either
+                    val appBarParams = profileAppBar.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
+                    appBarParams.behavior = ((appBarParams.behavior as? AppBarLayout.Behavior) ?: AppBarLayout.Behavior()).apply {
+                        setDragCallback(object : AppBarLayout.Behavior.DragCallback() {
+                            override fun canDrag(appBarLayout: AppBarLayout) = !(selectedPage == 0 && profilePageFits)
+                        })
+                    }
 
                     profileFollowerCount.text =
                         ChartBuilder.formatInt(respond.data.followerPage?.pageInfo?.total ?: 0)

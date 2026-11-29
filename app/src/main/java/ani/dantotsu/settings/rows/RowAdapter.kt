@@ -290,12 +290,12 @@ class RowAdapter(
                     // Equal segments across the row, as in the Material 3 segmented button.
                     b.rowSegments.addView(button, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                     if (i == kind.get()) b.rowSegments.check(button.id)
-                    markSegment(button, option.icon, button.isChecked)
+                    markSegment(button, option.icon)
                 }
                 b.rowSegments.addOnButtonCheckedListener { group, checkedId, isChecked ->
                     val checkedButton = group.findViewById<MaterialButton>(checkedId)
                     val option = (checkedButton?.tag as? Int)?.let { kind.options.getOrNull(it) }
-                    if (checkedButton != null && option != null) markSegment(checkedButton, option.icon, isChecked)
+                    if (checkedButton != null && option != null) markSegment(checkedButton, option.icon)
                     if (!isChecked) return@addOnButtonCheckedListener
                     val index = group.findViewById<View>(checkedId)?.tag as? Int ?: return@addOnButtonCheckedListener
                     if (index != kind.get()) {
@@ -439,50 +439,16 @@ private fun repeatOnHold(button: View, action: () -> Unit) {
 }
 
 /**
- * Material 3 segmented button: a text segment leads with an 18dp check when selected;
- * an icon-only segment keeps its own icon and shows selection by the fill only.
+ * Segmented button, M3 Expressive style: selection is the fill alone, never a check. A leading check
+ * pushed the selected label 13dp off centre and made it jump on every tap. An icon-only segment
+ * keeps its own icon.
  */
-internal fun markSegment(button: MaterialButton, icon: Int?, checked: Boolean) {
-    val size = (18 * button.resources.displayMetrics.density).roundToInt()
-    val hasText = !button.text.isNullOrBlank()
-    when {
-        icon != null && !hasText -> {
-            button.setIconResource(icon)
-            button.iconPadding = 0
-        }
-        checked -> {
-            // the check only when the label still fits beside it; a narrow segment ("Original" in
-            // a three-way row) shows selection by the fill alone instead of cutting the label
-            val gap = (8 * button.resources.displayMetrics.density).roundToInt()
-            fun apply() {
-                if (!button.isChecked) return
-                if (segmentCheckFits(button, size + gap)) {
-                    button.setIconResource(R.drawable.ic_chip_check)
-                    button.iconSize = size
-                    button.iconPadding = gap
-                } else {
-                    button.icon = null
-                }
-                // MaterialButton places a TEXT_START icon only when its gravity changes or on layout;
-                // after layout neither happens, so the check would sit at the padding edge
-                button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_END
-                button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-                button.requestLayout()
-            }
-            // after the first layout, not inside it: a change made during layout is not re-placed
-            if (button.width > 0) apply() else button.doOnLayout { button.post { apply() } }
-        }
-        icon != null -> {
-            button.setIconResource(icon)
-            button.iconPadding = 0
-        }
-        else -> button.icon = null
+internal fun markSegment(button: MaterialButton, icon: Int?) {
+    if (icon != null) {
+        button.setIconResource(icon)
+        button.iconPadding = 0
+    } else {
+        button.icon = null
     }
     button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-}
-
-/** Whether [button]'s label fits next to an icon taking [iconSpace] px inside its padding. */
-internal fun segmentCheckFits(button: MaterialButton, iconSpace: Int): Boolean {
-    val inner = button.width - button.paddingStart - button.paddingEnd
-    return button.paint.measureText(button.text.toString()) + iconSpace <= inner
 }

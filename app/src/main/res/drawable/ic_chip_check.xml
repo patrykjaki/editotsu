@@ -1,4 +1,5 @@
-<!-- The filled "done" check Google's chips use: bolder than the view library's chip check and centred in its box. -->
+<!-- The filled "done" check Google's chips use, one unit higher than Material's path: its heavy lower
+     corner sat 0.8dp under the Poppins label's centre (measured on the forum chip). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -6,5 +7,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="@android:color/white"
-        android:pathData="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z" />
+        android:pathData="M9,15.17L4.83,11l-1.42,1.41L9,18 21,6l-1.41,-1.41z" />
 </vector>

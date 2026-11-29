@@ -212,10 +212,10 @@ class DownloadQueueActivity : AppCompatActivity() {
             binding.downloadsTypeAnime,
             binding.downloadsTypeManga,
             binding.downloadsTypeNovel,
-        ).forEach { markSegment(it, null, it.isChecked) }
+        ).forEach { markSegment(it, null) }
 
         binding.downloadsTypeToggle.addOnButtonCheckedListener { group, id, isChecked ->
-            group.findViewById<MaterialButton>(id)?.let { markSegment(it, null, isChecked) }
+            group.findViewById<MaterialButton>(id)?.let { markSegment(it, null) }
             if (!isChecked) return@addOnButtonCheckedListener
             val nextType = when (id) {
                 R.id.downloadsTypeManga -> MediaType.MANGA
@@ -331,7 +331,7 @@ class DownloadQueueActivity : AppCompatActivity() {
         val next = DownloadsSummary.segmentLabel(baseLabel, count)
         if (button.text.toString() != next) {
             button.text = next
-            if (button.isChecked) markSegment(button, null, true)
+            if (button.isChecked) markSegment(button, null)
         }
     }
 

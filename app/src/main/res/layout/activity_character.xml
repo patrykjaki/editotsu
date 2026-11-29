@@ -246,7 +246,7 @@
                     android:textSize="16sp"
                     tools:ignore="UnusedAttribute" />
 
-                <com.google.android.material.chip.Chip
+                <ani.dantotsu.others.ExpressiveChip
                     android:id="@+id/worksSortChip"
                     style="@style/Widget.Editotsu.Chip.Dropdown"
                     android:layout_width="wrap_content"

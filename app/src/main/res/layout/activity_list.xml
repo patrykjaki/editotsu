@@ -7,10 +7,13 @@
     android:background="?attr/colorSurface"
     tools:context=".media.user.ListActivity">
 
+    <!-- Loading skeleton pinned to the top of the content area while the list loads. -->
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/listProgressBar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginTop="8dp"
         android:tag="grid"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
@@ -65,29 +68,6 @@
                     tools:ignore="UnusedAttribute" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/listed"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/listed_in_library"
-                    android:tooltipText="@string/listed_in_library"
-                    app:icon="@drawable/ic_round_library_books_24"
-                    app:iconTint="?attr/colorOnSurfaceVariant"
-                    tools:ignore="UnusedAttribute" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/listDubbed"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/filter_dubbed"
-                    android:tooltipText="@string/filter_dubbed"
-                    android:visibility="gone"
-                    app:icon="@drawable/ic_round_mic_24"
-                    app:iconTint="?attr/colorOnSurfaceVariant"
-                    tools:ignore="UnusedAttribute" />
-
-                <com.google.android.material.button.MaterialButton
                     android:id="@+id/random"
                     style="@style/Widget.Material3.Button.IconButton"
                     android:layout_width="48dp"
@@ -97,29 +77,6 @@
                     app:icon="@drawable/ic_shuffle_24"
                     app:iconTint="?attr/colorOnSurfaceVariant"
                     tools:ignore="UnusedAttribute" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/filter"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/filter"
-                    android:tooltipText="@string/filter"
-                    app:icon="@drawable/ic_round_filter_alt_24"
-                    app:iconTint="?attr/colorOnSurfaceVariant"
-                    tools:ignore="UnusedAttribute" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/listSort"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/sort_by"
-                    android:tooltipText="@string/sort_by"
-                    app:icon="@drawable/ic_round_sort_24"
-                    app:iconTint="?attr/colorOnSurfaceVariant"
-                    tools:ignore="UnusedAttribute" />
-
             </LinearLayout>
 
             <!-- M3 Pill Search Bar matching fragment_offline_page.xml / layout_trending.xml -->
@@ -130,7 +87,7 @@
                 android:layout_height="56dp"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="4dp"
                 android:transitionName="@string/search"
                 android:visibility="gone"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
@@ -185,31 +142,57 @@
                         tools:ignore="UnusedAttribute" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <!-- Dropdown-chip filter bar directly under the title (Filters sheet + Sort, Genres & tags, Format, Year, Release status). -->
+            <HorizontalScrollView
+                android:id="@+id/listFilterScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingHorizontal="16dp"
+                android:scrollbars="none"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/listFilterRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <!-- Horizontal single-choice status pill strip (replaces top TabLayout; stays synced with ViewPager2 swipe). -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp">
+
+                <HorizontalScrollView
+                    android:id="@+id/listStatusScroll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:paddingHorizontal="16dp"
+                    android:scrollbars="none">
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/listStatusChips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacingHorizontal="8dp"
+                        app:chipSpacingVertical="0dp"
+                        app:singleLine="true" />
+                </HorizontalScrollView>
+
+                <ani.dantotsu.others.SkeletonView
+                    android:id="@+id/listTabsSkeleton"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:tag="tabs" />
+            </FrameLayout>
         </LinearLayout>
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp">
-
-            <com.google.android.material.tabs.TabLayout
-                android:id="@+id/listTabLayout"
-                style="@style/Widget.Material3.TabLayout"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                app:tabContentStart="16dp"
-                app:tabMode="scrollable"
-                app:tabPaddingEnd="16dp"
-                app:tabPaddingStart="16dp"
-                app:tabTextAppearance="@style/TextAppearance.Editotsu.Tab"
-                tools:ignore="SpeakableTextPresentCheck" />
-
-            <!-- stands in for the status tabs until the list arrives; above the tab strip, which has its own background -->
-            <ani.dantotsu.others.SkeletonView
-                android:id="@+id/listTabsSkeleton"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:tag="tabs" />
-        </FrameLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.viewpager2.widget.ViewPager2

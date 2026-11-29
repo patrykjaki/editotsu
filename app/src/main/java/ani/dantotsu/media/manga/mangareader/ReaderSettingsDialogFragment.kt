@@ -1,12 +1,11 @@
 package ani.dantotsu.media.manga.mangareader
 
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.BottomSheetCurrentReaderSettingsBinding
@@ -16,8 +15,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.getThemeColor
 import com.google.android.material.slider.Slider
-import uy.kohesive.injekt.api.get
-
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 
 class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
@@ -77,19 +74,23 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             binding.tabDataContent
         )
 
-        val primaryColor = requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-        val containerColor = requireContext().getThemeColor(com.google.android.material.R.attr.colorPrimaryContainer)
-        val unselectedColor = ContextCompat.getColor(requireContext(), R.color.grey_60)
+        val selectedContainer = requireContext().getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer)
+        val selectedText = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSecondaryContainer)
+        val unselectedText = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+        val pillRadius = 24f * resources.displayMetrics.density
 
         fun selectTab(selectedIdx: Int) {
             tabButtons.forEachIndexed { idx, btn ->
                 if (idx == selectedIdx) {
-                    btn.setBackgroundResource(R.drawable.badge_bg_rounded)
-                    btn.backgroundTintList = ColorStateList.valueOf(containerColor)
-                    btn.setTextColor(primaryColor)
+                    btn.background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = pillRadius
+                        setColor(selectedContainer)
+                    }
+                    btn.setTextColor(selectedText)
                 } else {
                     btn.setBackgroundColor(Color.TRANSPARENT)
-                    btn.setTextColor(unselectedColor)
+                    btn.setTextColor(unselectedText)
                 }
             }
             tabContents.forEachIndexed { idx, layout ->
@@ -98,40 +99,41 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             binding.readerSettingsScrollView.scrollTo(0, 0)
         }
 
+        selectTab(0)
         tabButtons.forEachIndexed { idx, btn ->
             btn.setOnClickListener { selectTab(idx) }
         }
 
         // ================= TAB 1: LAYOUT =================
-        val layoutButtons = listOf(
-            binding.readerPaged,
-            binding.readerContinuousPaged,
-            binding.readerContinuous
-        )
-
         binding.readerPadding.isEnabled = settings.layout.ordinal != 0
         fun paddingAvailable(enable: Boolean) {
             binding.readerPadding.isEnabled = enable
         }
 
-        binding.readerLayoutText.text =
-            resources.getStringArray(R.array.manga_layouts)[settings.layout.ordinal]
-        var selectedLayoutBtn = layoutButtons[settings.layout.ordinal]
-        selectedLayoutBtn.alpha = 1f
-
-        layoutButtons.forEachIndexed { index, imageButton ->
-            imageButton.setOnClickListener {
-                selectedLayoutBtn.alpha = 0.33f
-                selectedLayoutBtn = imageButton
-                selectedLayoutBtn.alpha = 1f
-                settings.layout =
-                    CurrentReaderSettings.Layouts[index] ?: CurrentReaderSettings.Layouts.CONTINUOUS
-                val layoutText = resources.getStringArray(R.array.manga_layouts)[settings.layout.ordinal]
-                binding.readerLayoutText.text = layoutText
-                binding.readerSheetSubtitle.text = layoutText
-                activity.applySettings()
-                paddingAvailable(settings.layout.ordinal != 0)
+        val layoutNames = resources.getStringArray(R.array.manga_layouts)
+        binding.readerLayoutText.text = layoutNames[settings.layout.ordinal]
+        binding.readerLayoutToggle.check(
+            when (settings.layout.ordinal) {
+                0 -> R.id.readerPaged
+                1 -> R.id.readerContinuousPaged
+                else -> R.id.readerContinuous
             }
+        )
+        binding.readerLayoutToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val index = when (checkedId) {
+                R.id.readerPaged -> 0
+                R.id.readerContinuousPaged -> 1
+                else -> 2
+            }
+            if (index == settings.layout.ordinal) return@addOnButtonCheckedListener
+            settings.layout =
+                CurrentReaderSettings.Layouts[index] ?: CurrentReaderSettings.Layouts.CONTINUOUS
+            val layoutText = layoutNames[settings.layout.ordinal]
+            binding.readerLayoutText.text = layoutText
+            binding.readerSheetSubtitle.text = layoutText
+            activity.applySettings()
+            paddingAvailable(settings.layout.ordinal != 0)
         }
 
         binding.readerDirectionText.text =
@@ -146,26 +148,26 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             activity.applySettings()
         }
 
-        val dualList = listOf(
-            binding.readerDualNo,
-            binding.readerDualAuto,
-            binding.readerDualForce
-        )
-
         binding.readerDualPageText.text = settings.dualPageMode.toString()
-        var selectedDual = dualList[settings.dualPageMode.ordinal]
-        selectedDual.alpha = 1f
-
-        dualList.forEachIndexed { index, imageButton ->
-            imageButton.setOnClickListener {
-                selectedDual.alpha = 0.33f
-                selectedDual = imageButton
-                selectedDual.alpha = 1f
-                settings.dualPageMode = CurrentReaderSettings.DualPageModes[index]
-                    ?: CurrentReaderSettings.DualPageModes.Automatic
-                binding.readerDualPageText.text = settings.dualPageMode.toString()
-                activity.applySettings()
+        binding.readerDualPageToggle.check(
+            when (settings.dualPageMode.ordinal) {
+                0 -> R.id.readerDualNo
+                1 -> R.id.readerDualAuto
+                else -> R.id.readerDualForce
             }
+        )
+        binding.readerDualPageToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val index = when (checkedId) {
+                R.id.readerDualNo -> 0
+                R.id.readerDualAuto -> 1
+                else -> 2
+            }
+            if (index == settings.dualPageMode.ordinal) return@addOnButtonCheckedListener
+            settings.dualPageMode = CurrentReaderSettings.DualPageModes[index]
+                ?: CurrentReaderSettings.DualPageModes.Automatic
+            binding.readerDualPageText.text = settings.dualPageMode.toString()
+            activity.applySettings()
         }
 
         // Continuous Side Padding Slider
@@ -360,12 +362,12 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
 
         // ================= TAB 4: DATA & PRELOAD =================
         binding.readerPreloadSlider.value = settings.preloadAmount.toFloat()
-        binding.readerPreloadText.text = "${settings.preloadAmount} Pages"
+        binding.readerPreloadText.text = "${settings.preloadAmount} pages"
         binding.readerPreloadSlider.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 val amount = value.toInt()
                 settings.preloadAmount = amount
-                binding.readerPreloadText.text = "${amount} Pages"
+                binding.readerPreloadText.text = "$amount pages"
                 PrefManager.setVal(PrefName.PagePreloadAmount, amount)
                 activity.updatePreloadAmount(amount)
             }
@@ -378,35 +380,41 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             activity.saveCurrentSettings()
         }
 
-        // Data Saver Modes
-        val dataSaverModes = listOf(
-            binding.dataSaverNone,
-            binding.dataSaverBandwidthHero,
-            binding.dataSaverWsrvNl
-        )
+        // Data Saver Modes (icon-only segmented toggle, keeps icon when selected)
         val dataSaverModeNames = arrayOf(
             getString(R.string.disabled),
             getString(R.string.bandwidth_hero),
             getString(R.string.wsrv_nl)
         )
 
-        binding.dataSaverModeText.text = dataSaverModeNames[settings.dataSaverMode]
-        dataSaverModes[settings.dataSaverMode].alpha = 1f
+        binding.dataSaverModeText.text = dataSaverModeNames.getOrElse(settings.dataSaverMode) { dataSaverModeNames[0] }
+        binding.dataSaverModeToggle.check(
+            when (settings.dataSaverMode) {
+                1 -> R.id.dataSaverBandwidthHero
+                2 -> R.id.dataSaverWsrvNl
+                else -> R.id.dataSaverNone
+            }
+        )
 
         binding.dataSaverQualitySlider.value = settings.dataSaverImageQuality.toFloat()
+        binding.dataSaverQualityLabel.text =
+            "${getString(R.string.data_saver_quality)} (${settings.dataSaverImageQuality}%)"
         binding.dataSaverIgnoreJpeg.isChecked = settings.dataSaverIgnoreJpeg
         binding.dataSaverIgnoreGif.isChecked = settings.dataSaverIgnoreGif
         binding.dataSaverImageFormat.isChecked = settings.dataSaverImageFormatJpeg
 
-        dataSaverModes.forEachIndexed { index, button ->
-            button.setOnClickListener {
-                dataSaverModes.forEach { it.alpha = 0.33f }
-                button.alpha = 1f
-                settings.dataSaverMode = index
-                binding.dataSaverModeText.text = dataSaverModeNames[index]
-                PrefManager.setVal(PrefName.DataSaverMode, index)
-                activity.applySettings()
+        binding.dataSaverModeToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val index = when (checkedId) {
+                R.id.dataSaverBandwidthHero -> 1
+                R.id.dataSaverWsrvNl -> 2
+                else -> 0
             }
+            if (index == settings.dataSaverMode) return@addOnButtonCheckedListener
+            settings.dataSaverMode = index
+            binding.dataSaverModeText.text = dataSaverModeNames[index]
+            PrefManager.setVal(PrefName.DataSaverMode, index)
+            activity.applySettings()
         }
 
         binding.dataSaverQualitySlider.addOnChangeListener { _, value, fromUser ->

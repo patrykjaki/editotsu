@@ -62,16 +62,6 @@
                     tools:text="Top 8 of 24"
                     tools:visibility="visible" />
             </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/openButton"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="@string/stats_open_fullscreen"
-                android:tooltipText="@string/stats_open_fullscreen"
-                app:icon="@drawable/ic_round_fullscreen_24"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
         <LinearLayout
@@ -122,31 +112,6 @@
                 android:textSize="12sp"
                 tools:text="You" />
         </LinearLayout>
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/chartSelectionBanner"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="8dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorSecondaryContainer"
-            app:cardCornerRadius="8dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            tools:visibility="visible">
-
-            <TextView
-                android:id="@+id/chartSelectionText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="8dp"
-                android:textColor="?attr/colorOnSecondaryContainer"
-                android:textSize="12sp"
-                tools:text="TV · 142 titles (48.3%) · 412h · Mean 77.2" />
-        </com.google.android.material.card.MaterialCardView>
 
         <FrameLayout
             android:id="@+id/chartHost"

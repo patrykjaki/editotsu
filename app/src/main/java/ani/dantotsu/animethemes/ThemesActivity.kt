@@ -176,9 +176,9 @@ class ThemesActivity : AppCompatActivity() {
                     ThemeKinds.BOTH -> R.id.kindBoth
                 }
             )
-            listOf(b.kindBoth, b.kindOpenings, b.kindEndings).forEach { markSegment(it, null, it.isChecked) }
+            listOf(b.kindBoth, b.kindOpenings, b.kindEndings).forEach { markSegment(it, null) }
             b.themesKinds.addOnButtonCheckedListener { group, id, checked ->
-                markSegment(group.findViewById(id), null, checked)
+                markSegment(group.findViewById(id), null)
                 if (!checked) return@addOnButtonCheckedListener
                 val k = when (id) {
                     R.id.kindOpenings -> ThemeKinds.OPENINGS

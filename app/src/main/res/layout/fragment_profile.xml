@@ -15,7 +15,7 @@
         android:paddingTop="8dp"
         android:paddingBottom="16dp">
 
-        <!-- Compact stats overview (taps through to full Stats tab) -->
+        <!-- Compact stats overview; the card opens the Stats tab, the heading is just a heading -->
         <LinearLayout
             android:id="@+id/userStatsContainer"
             android:layout_width="match_parent"
@@ -26,7 +26,6 @@
                 android:id="@+id/profileStatsHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:minHeight="48dp"
                 android:orientation="horizontal"
@@ -45,12 +44,6 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp" />
 
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:contentDescription="@string/profile_view_all_stats"
-                    app:srcCompat="@drawable/ic_round_arrow_forward_ios_24"
-                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
