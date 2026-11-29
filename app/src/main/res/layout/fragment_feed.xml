@@ -6,92 +6,58 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
+    <!-- Filter as a dropdown chip (opens the filter sheet), post as a tonal icon button. -->
     <LinearLayout
-        android:id="@+id/listProgressBar"
+        android:id="@+id/titleBar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        tools:visibility="gone">
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:visibility="gone"
+        tools:visibility="visible">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
+        <com.google.android.material.chip.Chip
+            android:id="@+id/filterButton"
+            style="@style/Widget.Editotsu.Chip.Dropdown"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:indeterminate="true" />
+            android:checkable="false"
+            tools:text="All" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/titleImage"
+            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/create_new_activity"
+            android:insetLeft="4dp"
+            android:insetTop="4dp"
+            android:insetRight="4dp"
+            android:insetBottom="4dp"
+            android:tooltipText="@string/create_new_activity"
+            app:icon="@drawable/ic_add"
+            app:iconSize="24dp"
+            tools:ignore="UnusedAttribute" />
     </LinearLayout>
 
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/titleBar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:gravity="center_vertical"
-            android:minHeight="48dp"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="4dp"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <TextView
-                android:id="@+id/titleText"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="15sp"
-                tools:text="Create new activity" />
-
-            <ImageButton
-                android:id="@+id/filterButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/filter"
-                android:padding="12dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_round_filter_alt_24"
-                android:tooltipText="@string/filter"
-                app:tint="?attr/colorOnSurfaceVariant" />
-
-            <ImageButton
-                android:id="@+id/titleImage"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/create_new_activity"
-                android:padding="12dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_add"
-                android:tooltipText="@string/create_new_activity"
-                app:tint="?attr/colorPrimary" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/emptyTextView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:gravity="center"
-            android:paddingHorizontal="32dp"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="14sp"
-            android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <ani.dantotsu.others.ThemedSwipeRefreshLayout
             android:id="@+id/feedSwipeRefresh"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:clipChildren="false"
             android:clipToPadding="false">
 
@@ -107,13 +73,65 @@
                 tools:listitem="@layout/item_activity" />
         </ani.dantotsu.others.ThemedSwipeRefreshLayout>
 
+        <!-- First load: rows from the top, like every other list. -->
         <ani.dantotsu.others.SkeletonView
-            android:id="@+id/feedRefresh"
+            android:id="@+id/listProgressBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="32dp"
+            android:layout_gravity="top"
+            android:layout_marginTop="8dp"
             android:tag="rows"
-            android:visibility="gone" />
-    </LinearLayout>
+            tools:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/feedEmptyState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingHorizontal="32dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <ImageView
+                android:id="@+id/feedEmptyIcon"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/inbox_empty"
+                app:tint="?attr/colorOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/emptyTextView"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:gravity="center"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="14sp"
+                tools:text="@string/nothing_here" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/feedRetry"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/retry"
+                android:visibility="gone"
+                app:icon="@drawable/ic_round_refresh_24"
+                tools:visibility="visible" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Loading the next page, under the list. -->
+    <ani.dantotsu.others.SkeletonView
+        android:id="@+id/feedRefresh"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="32dp"
+        android:tag="rows"
+        android:visibility="gone" />
 </LinearLayout>

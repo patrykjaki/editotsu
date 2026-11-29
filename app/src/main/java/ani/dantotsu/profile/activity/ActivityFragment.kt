@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.others.setDropdownText
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.databinding.FragmentFeedBinding
@@ -39,6 +40,7 @@ class ActivityFragment : Fragment() {
     private var currentFilter: ActivityFilterType = ActivityFilterType.ALL
     private var hasMoreActivities: Boolean = true
     private var shouldRefreshOnResume: Boolean = false
+    private var lastLoadFailed: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,11 +60,12 @@ class ActivityFragment : Fragment() {
         }
         binding.titleBar.visibility =
             if (type != ActivityType.ONE) View.VISIBLE else View.GONE
-        binding.titleText.text = when (type) {
+        val postLabel = when (type) {
             ActivityType.OTHER_USER -> if (userId == null || userId == Anilist.userid) getString(R.string.create_new_activity) else getString(R.string.write_a_message)
-            ActivityType.USER, ActivityType.GLOBAL -> getString(R.string.create_new_activity)
-            ActivityType.ONE -> ""
+            else -> getString(R.string.create_new_activity)
         }
+        binding.titleImage.contentDescription = postLabel
+        binding.titleImage.tooltipText = postLabel
         binding.titleImage.visibility = when (type) {
             ActivityType.OTHER_USER -> View.VISIBLE
             ActivityType.USER, ActivityType.GLOBAL -> if (Anilist.token != null) View.VISIBLE else View.GONE
@@ -73,8 +76,10 @@ class ActivityFragment : Fragment() {
         binding.filterButton.visibility = if (type != ActivityType.ONE) View.VISIBLE else View.GONE
         updateFilterButtonTint()
         binding.filterButton.setOnClickListener {
+            updateFilterButtonTint()
             showFilterBottomSheet()
         }
+        binding.feedRetry.setOnClickListener { refreshFeed() }
 
         binding.titleImage.setOnClickListener { handleTitleImageClick() }
         binding.listRecyclerView.adapter = adapter
@@ -90,9 +95,7 @@ class ActivityFragment : Fragment() {
         binding.emptyTextView.text = getString(R.string.nothing_here)
         lifecycleScope.launch {
             getList()
-            if (adapter.itemCount == 0) {
-                binding.emptyTextView.isVisible = true
-            }
+            showEmptyState()
             binding.listProgressBar.isVisible = false
         }
         binding.feedSwipeRefresh.setOnRefreshListener {
@@ -113,14 +116,35 @@ class ActivityFragment : Fragment() {
         })
     }
 
+    /** Dropdown chip: current filter + arrow; selected look (check, container fill) when not "All". */
     private fun updateFilterButtonTint() {
-        val attr = if (currentFilter == ActivityFilterType.ALL) {
-            com.google.android.material.R.attr.colorOnSurfaceVariant
-        } else {
-            androidx.appcompat.R.attr.colorPrimary
-        }
-        val tint = MaterialColors.getColor(binding.filterButton, attr)
-        ImageViewCompat.setImageTintList(binding.filterButton, ColorStateList.valueOf(tint))
+        val chip = binding.filterButton
+        val active = currentFilter != ActivityFilterType.ALL
+        chip.isCheckable = true
+        chip.isChecked = active
+        chip.isCheckedIconVisible = active
+        chip.setDropdownText(getString(filterLabel(currentFilter)))
+    }
+
+    private fun filterLabel(filter: ActivityFilterType): Int = when (filter) {
+        ActivityFilterType.ALL -> R.string.all
+        ActivityFilterType.TEXT -> R.string.text
+        ActivityFilterType.ANIME_PROGRESS -> R.string.anime_progress
+        ActivityFilterType.MANGA_PROGRESS -> R.string.manga_progress
+        ActivityFilterType.ALL_PROGRESS -> R.string.all_progress
+        ActivityFilterType.MESSAGES -> R.string.messages
+        ActivityFilterType.PINNED -> R.string.pinned
+        ActivityFilterType.SUBSCRIBED -> R.string.subscribed_activities
+    }
+
+    /** Empty list: an error with Retry when the last request failed, else the filter's empty text. */
+    private fun showEmptyState() {
+        val empty = adapter.itemCount == 0
+        binding.feedEmptyState.isVisible = empty
+        if (!empty) return
+        binding.feedRetry.isVisible = lastLoadFailed
+        binding.feedEmptyIcon.setImageResource(if (lastLoadFailed) R.drawable.ic_round_refresh_24 else R.drawable.inbox_empty)
+        if (lastLoadFailed) binding.emptyTextView.setText(R.string.feed_load_failed)
     }
 
     private fun showFilterBottomSheet() {
@@ -134,6 +158,7 @@ class ActivityFragment : Fragment() {
                 page = 1
                 hasMoreActivities = true
                 getList()
+                showEmptyState()
                 binding.listProgressBar.isVisible = false
             }
         }.show(childFragmentManager, "ActivityFilterBottomSheet")
@@ -145,7 +170,9 @@ class ActivityFragment : Fragment() {
         adapter.clear()
         adapter.addAll(filteredActivities.map { ActivityItem(it, adapter, ::onActivityClick) })
 
-        binding.emptyTextView.isVisible = filteredActivities.isEmpty()
+        binding.feedEmptyState.isVisible = filteredActivities.isEmpty()
+        binding.feedRetry.isVisible = false
+        binding.feedEmptyIcon.setImageResource(R.drawable.inbox_empty)
         binding.emptyTextView.text = when (currentFilter) {
             ActivityFilterType.ALL -> getString(R.string.nothing_here)
             ActivityFilterType.TEXT -> getString(R.string.no_text_activities)
@@ -178,9 +205,10 @@ class ActivityFragment : Fragment() {
             allActivities.clear()
             page = 1
             hasMoreActivities = true
+            binding.feedEmptyState.isVisible = false
             binding.listProgressBar.isVisible = true
             getList()
-            binding.emptyTextView.isVisible = adapter.itemCount == 0
+            showEmptyState()
             binding.listProgressBar.isVisible = false
             binding.feedSwipeRefresh.isRefreshing = false
         }
@@ -244,6 +272,7 @@ class ActivityFragment : Fragment() {
         filter: Boolean = false
     ): List<Activity> {
         val pageData = Anilist.query.getFeed(userId, global, page, activityId)?.data?.page
+        lastLoadFailed = pageData == null
         val res = pageData?.activities
         hasMoreActivities = pageData?.pageInfo?.hasNextPage ?: false
         if (hasMoreActivities) {
