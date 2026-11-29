@@ -166,7 +166,7 @@
         android:tag="covers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="top" />
 
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTrendingMangaRecyclerView"
@@ -224,7 +224,7 @@
         android:tag="covers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="top" />
 
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTrendingManhwaRecyclerView"
@@ -282,7 +282,7 @@
         android:tag="covers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="top" />
 
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaNovelRecyclerView"
@@ -340,7 +340,7 @@
         android:tag="covers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="top" />
 
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTopRatedRecyclerView"
@@ -398,7 +398,7 @@
         android:tag="covers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+            android:layout_gravity="top" />
 
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaMostFavRecyclerView"

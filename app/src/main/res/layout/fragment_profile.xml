@@ -346,7 +346,7 @@
                     android:id="@+id/profileFavAnimeProgressBar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
+                    android:layout_gravity="top"
                     android:tag="covers" />
 
                 <ani.dantotsu.FadingEdgeRecyclerView
@@ -394,7 +394,7 @@
                     android:id="@+id/profileFavMangaProgressBar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
+                    android:layout_gravity="top"
                     android:tag="covers" />
 
                 <ani.dantotsu.FadingEdgeRecyclerView

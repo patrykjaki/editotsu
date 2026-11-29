@@ -573,7 +573,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeWatchingRecyclerView"
@@ -664,7 +664,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeFavAnimeRecyclerView"
@@ -727,7 +727,7 @@
                         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeWatchNextRecyclerView"
@@ -821,7 +821,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homePlannedAnimeRecyclerView"
@@ -915,7 +915,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeReadingRecyclerView"
@@ -1005,7 +1005,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeFavMangaRecyclerView"
@@ -1100,7 +1100,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homePlannedMangaRecyclerView"
@@ -1189,7 +1189,7 @@
         android:tag="covers"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center" />
+                        android:layout_gravity="top" />
 
                     <ani.dantotsu.FadingEdgeRecyclerView
                         android:id="@+id/homeRecommendedRecyclerView"
