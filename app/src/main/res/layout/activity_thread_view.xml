@@ -189,7 +189,7 @@
         android:tag="rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
+                android:layout_gravity="top"
                 android:layout_marginTop="16dp"
                 android:visibility="gone" />
 
@@ -199,6 +199,24 @@
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="false"
                 android:paddingTop="8dp" />
+
+            <!-- No replies yet: icon + one line, room left for the reply button. -->
+            <TextView
+                android:id="@+id/threadNoReplies"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:drawablePadding="12dp"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:gravity="center"
+                android:paddingBottom="96dp"
+                android:text="@string/no_replies_yet"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="14sp"
+                android:visibility="gone"
+                app:drawableTint="?attr/colorOnSurfaceVariant"
+                app:drawableTopCompat="@drawable/ic_round_comment_24"
+                tools:visibility="visible" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

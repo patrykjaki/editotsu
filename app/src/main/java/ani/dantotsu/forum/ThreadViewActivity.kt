@@ -257,6 +257,7 @@ class ThreadViewActivity : AppCompatActivity() {
             generation = gate.startRefresh()
             page = 1
             binding.commentsProgressBar.visibility = View.VISIBLE
+            binding.threadNoReplies.visibility = View.GONE
         } else {
             val next = gate.requestNext() ?: return
             generation = next.generation
@@ -288,6 +289,7 @@ class ThreadViewActivity : AppCompatActivity() {
                 if (comments.isNotEmpty()) {
                     commentsAdapter.addAll(flattenThreadComments(comments))
                 }
+                if (refresh) binding.threadNoReplies.visibility = if (comments.isEmpty()) View.VISIBLE else View.GONE
             }
         }
     }
