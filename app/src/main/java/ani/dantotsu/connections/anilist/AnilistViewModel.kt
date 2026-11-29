@@ -72,6 +72,11 @@ class AnilistHomeViewModel : ViewModel() {
 
     fun getWatchNext(): LiveData<ArrayList<Media>> = watchNext
 
+    private val animePlanned: MutableLiveData<ArrayList<Media>> =
+        MutableLiveData<ArrayList<Media>>(null)
+
+    fun getAnimePlanned(): LiveData<ArrayList<Media>> = animePlanned
+
     private val mangaContinue: MutableLiveData<ArrayList<Media>> =
         MutableLiveData<ArrayList<Media>>(null)
 
@@ -222,6 +227,7 @@ class AnilistHomeViewModel : ViewModel() {
         res["currentAnime"]?.let { animeContinue.postValue(it) }
         res["favoriteAnime"]?.let { animeFav.postValue(it) }
         res["watchNext"]?.let { watchNext.postValue(it) }
+        res["currentAnimePlanned"]?.let { animePlanned.postValue(it) }
         res["currentManga"]?.let { mangaContinue.postValue(it) }
         res["favoriteManga"]?.let { mangaFav.postValue(it) }
         res["currentMangaPlanned"]?.let { mangaPlanned.postValue(it) }
@@ -257,6 +263,11 @@ class AnilistHomeViewModel : ViewModel() {
         tryWithSuspend {
             MAL.query.getUserAnimeList(status = "watching", limit = 20)?.data?.let { entries ->
                 animeContinue.postValue(ArrayList(entries.map { Media(it, true) }))
+            }
+        }
+        tryWithSuspend {
+            MAL.query.getUserAnimeList(status = "plan_to_watch", limit = 20)?.data?.let { entries ->
+                animePlanned.postValue(ArrayList(entries.map { Media(it, true) }))
             }
         }
         tryWithSuspend {

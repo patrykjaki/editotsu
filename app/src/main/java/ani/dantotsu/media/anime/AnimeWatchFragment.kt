@@ -317,10 +317,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         }
 
                         // Title fallback order: AniZip English -> Kitsu -> Jikan/MAL -> "Episode X"
-                        val anifyTitle = cleanTitle((media.anime?.anifyEpisodes?.get(epNum) ?: media.anime?.anifyEpisodes?.getEpisode(epNum))?.title)
-                        val kitsuTitle = cleanTitle((media.anime?.kitsuEpisodes?.get(epNum) ?: media.anime?.kitsuEpisodes?.getEpisode(epNum))?.title)
-                        val jikanTitle = cleanTitle((media.anime?.fillerEpisodes?.get(epNum) ?: media.anime?.fillerEpisodes?.getEpisode(epNum))?.title)
-                        episode.title = anifyTitle ?: kitsuTitle ?: jikanTitle ?: buildFallbackEpisodeTitle(i, episode)
+                        episode.title = EpisodeTitles.fromMetadata(media.anime, epNum)
+                            ?: EpisodeTitles.fallback(i, episode)
                     }
                     // the picker may have loaded streams into the cached episodes
                     ani.dantotsu.media.anime.selector.EpisodeStreamCarryOver.carryAll(media.anime?.episodes, episodes)
@@ -357,15 +355,6 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 if (loaded) model.remergeEpisodeMetadata(media.selected!!.sourceIndex)
             }
         }
-    }
-
-    private fun cleanTitle(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() }
-    private fun buildFallbackEpisodeTitle(index: String, currentEpisode: Episode): String {
-        val parsedNumber = MediaNameAdapter.findEpisodeNumber(currentEpisode.number)
-            ?: MediaNameAdapter.findEpisodeNumber(index)
-            ?: currentEpisode.number
-        // whole numbers without ".0": "Episode 1", not "Episode 1.0"
-        return "Episode ${ani.dantotsu.media.anime.player.PlayerDisplayFormat.episodeNumber(parsedNumber.toString())}"
     }
 
     override fun onScanlatorsSelected() {

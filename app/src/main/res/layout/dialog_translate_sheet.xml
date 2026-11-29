@@ -64,7 +64,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/poppins_bold"
-                android:text="Original Text"
+                android:text="Original text"
                 android:textColor="@color/grey_60"
                 android:textSize="12sp" />
 
@@ -143,7 +143,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:fontFamily="@font/poppins_bold"
-                        android:text="Copy Translation" />
+                        android:text="Copy translation" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/translateCloseButton"

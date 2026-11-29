@@ -65,7 +65,7 @@ class Compat {
                 }
                 if (PrefManager.contains(PrefName.HomeLayoutOrder)) {
                     val savedOrder: List<Int> = PrefManager.getVal(PrefName.HomeLayoutOrder)
-                    PrefManager.setVal(PrefName.HomeLayoutOrder, HomeLayoutDefaults.normalizeOrder(savedOrder))
+                    PrefManager.setVal(PrefName.HomeLayoutOrder, HomeLayoutDefaults.migrateLegacyOrder(savedOrder))
                 }
             } catch (e: Exception) {
                 Logger.log("Failed to migrate HomeLayout for Watch next: $e")
