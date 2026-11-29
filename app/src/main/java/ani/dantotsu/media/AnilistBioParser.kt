@@ -20,7 +20,27 @@ sealed interface BioLink {
     data object Unsupported : BioLink
 }
 
+data class BioLinkPill(val label: String, val url: String)
+
 object AnilistBioParser {
+
+    private val MD_LINK = Regex("""\[([^\]]+)]\((https?://[^)\s]+)\)""")
+    private val LINK_SEPARATORS = Regex("""^[\s|,·•/]*$""")
+
+    /**
+     * Pulls a leading paragraph made only of markdown links ("[Twitter](..) | [Instagram](..)")
+     * out of [body], so the screen can show them as link pills instead of a pipe-joined line.
+     */
+    fun extractLeadingLinks(body: String): Pair<List<BioLinkPill>, String> {
+        val trimmed = body.trimStart()
+        val end = trimmed.indexOf("\n\n").let { if (it < 0) trimmed.length else it }
+        val first = trimmed.substring(0, end)
+        val links = MD_LINK.findAll(first).toList()
+        if (links.isEmpty()) return emptyList<BioLinkPill>() to body
+        if (!LINK_SEPARATORS.matches(MD_LINK.replace(first, ""))) return emptyList<BioLinkPill>() to body
+        val pills = links.map { BioLinkPill(it.groupValues[1].trim(), it.groupValues[2]) }
+        return pills to trimmed.substring(end).trimStart()
+    }
 
     private val BR_TAG = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE)
     private val HR_LINE = Regex("""^[-*_]{3,}$""")

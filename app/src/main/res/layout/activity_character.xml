@@ -153,18 +153,20 @@
                     android:id="@+id/authorFactsContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_info_card"
                     android:orientation="vertical"
-                    android:paddingStart="16dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="16dp"
-                    android:paddingBottom="4dp"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="10dp"
                     android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/authorDescTitle"
                     style="@style/Widget.Editotsu.SectionTitle"
                     android:accessibilityHeading="true"
-                    android:text="@string/description"
+                    android:text="@string/about"
                     android:visibility="gone"
                     tools:ignore="UnusedAttribute"
                     tools:visibility="visible" />

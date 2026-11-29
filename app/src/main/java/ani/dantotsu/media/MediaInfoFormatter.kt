@@ -27,18 +27,11 @@ internal object MediaInfoFormatter {
         }
     }
 
-    fun formatEpisodeStat(
-        totalEpisodes: Int?,
-        nextAiringEpisode: Int?,
-        durationMinutes: Int?,
-    ): String? {
-        val countPart = when {
-            nextAiringEpisode != null -> "$nextAiringEpisode | ${totalEpisodes ?: "~"}"
-            totalEpisodes != null && totalEpisodes > 0 -> totalEpisodes.toString()
-            else -> null
-        }
-        val durationPart = formatCompactDuration(durationMinutes)
-        return listOfNotNull(countPart, durationPart).joinToString(" · ").ifEmpty { null }
+    /** One number for the strip: "24", or "7/12" while airing (episodes out so far / total). */
+    fun formatEpisodeCount(totalEpisodes: Int?, nextAiringEpisode: Int?): String? = when {
+        nextAiringEpisode != null -> "${(nextAiringEpisode - 1).coerceAtLeast(0)}/${totalEpisodes ?: "?"}"
+        totalEpisodes != null && totalEpisodes > 0 -> totalEpisodes.toString()
+        else -> null
     }
 
     fun formatChapterStat(totalChapters: Int?): String? =

@@ -16,7 +16,12 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
 import ani.dantotsu.buildMarkwon
+import ani.dantotsu.R
+import ani.dantotsu.copyToClipboard
+import ani.dantotsu.databinding.ItemChipBinding
 import ani.dantotsu.databinding.ItemMediaInfoRowBinding
+import ani.dantotsu.databinding.ItemTitleChipgroupBinding
+import android.view.ViewGroup
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.openLinkInCustomTab
 import ani.dantotsu.openOrCopyAnilistLink
@@ -65,7 +70,10 @@ object AnilistBioBinder {
             }
         }
 
-        if (bio.body.isBlank()) {
+        val (linkPills, body) = AnilistBioParser.extractLeadingLinks(bio.body)
+        bindLinkPills(activity, inflater, toggleView, linkPills)
+
+        if (body.isBlank()) {
             descHeading?.isVisible = false
             descView.isVisible = false
             toggleView.isVisible = false
@@ -74,13 +82,38 @@ object AnilistBioBinder {
 
         descHeading?.isVisible = true
         descView.isVisible = true
-        setMarkdownWithLinks(activity, markwon, descView, bio.body)
+        setMarkdownWithLinks(activity, markwon, descView, body)
         CollapsibleTextBinder.bind(
             textView = descView,
             toggleView = toggleView,
             initialExpanded = initialExpanded,
             onExpandedChanged = onExpandedChanged,
         )
+    }
+
+    private const val LINKS_TAG = "bio_link_pills"
+
+    /** Link pills (same look as the info tab's External links) right after the bio toggle. */
+    private fun bindLinkPills(
+        activity: Activity,
+        inflater: LayoutInflater,
+        anchor: View,
+        pills: List<BioLinkPill>,
+    ) {
+        val parent = anchor.parent as? ViewGroup ?: return
+        parent.findViewWithTag<View>(LINKS_TAG)?.let { parent.removeView(it) }
+        if (pills.isEmpty()) return
+        val bind = ItemTitleChipgroupBinding.inflate(inflater, parent, false)
+        bind.itemTitle.setText(R.string.links)
+        pills.forEach { pill ->
+            val chip = ItemChipBinding.inflate(inflater, bind.itemChipGroup, false).root
+            chip.text = pill.label
+            chip.setOnClickListener { openLinkInCustomTab(pill.url) }
+            chip.setOnLongClickListener { copyToClipboard(pill.url); true }
+            bind.itemChipGroup.addView(chip)
+        }
+        bind.root.tag = LINKS_TAG
+        parent.addView(bind.root, parent.indexOfChild(anchor) + 1)
     }
 
     private fun setMarkdownWithLinks(

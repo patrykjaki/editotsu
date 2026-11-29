@@ -79,6 +79,8 @@ data class Media(
     var startDate: FuzzyDate? = null,
     var endDate: FuzzyDate? = null,
     var popularity: Int? = null,
+    /** MAL and Jikan give popularity as a rank (#12), AniList as a user count (412k). */
+    var popularityIsRank: Boolean = false,
 
     var timeUntilAiring: Long? = null,
 
@@ -249,6 +251,7 @@ data class Media(
         isAdult = node.rating == "rx",
         meanScore = node.mean?.times(10)?.toInt(),
         popularity = node.popularity,
+        popularityIsRank = true,
         format = node.mediaType?.uppercase(),
         source = node.source?.replace("_", " "),
         genres = ArrayList(node.genres?.map { it.name } ?: emptyList()),
@@ -378,6 +381,7 @@ data class Media(
                     status = null,
                     meanScore = it.mean?.times(10)?.toInt(),
                     popularity = it.popularity,
+                    popularityIsRank = true,
                     format = it.mediaType?.uppercase(),
                     anime = if (isAnime) Anime(totalEpisodes = it.numEpisodes) else null,
                     manga = if (!isAnime) Manga(totalChapters = it.numChapters) else null
@@ -406,6 +410,7 @@ data class Media(
                     status = null,
                     meanScore = relatedNode.mean?.times(10)?.toInt(),
                     popularity = relatedNode.popularity,
+                    popularityIsRank = true,
                     format = relatedNode.mediaType?.uppercase(),
                     anime = if (isRelAnime) {
                         Anime(totalEpisodes = relatedNode.numEpisodes)
@@ -464,6 +469,7 @@ data class Media(
         isAdult = jikan.rating?.contains("rx", true) == true,
         meanScore = jikan.score?.times(10)?.toInt(),
         popularity = jikan.popularity,
+        popularityIsRank = true,
         favourites = jikan.favorites,
         format = jikan.type?.uppercase(),
         source = jikan.source?.replace("_", " "),

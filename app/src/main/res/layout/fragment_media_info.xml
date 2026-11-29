@@ -70,68 +70,6 @@
                     </com.google.android.material.card.MaterialCardView>
 
 
-                    <LinearLayout
-                        android:id="@+id/mediaInfoTitlesBlock"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="10dp"
-                        android:layout_marginEnd="16dp"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:id="@+id/mediaInfoNameRomajiContainer"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:visibility="gone"
-                            tools:visibility="visible">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:fontFamily="@font/poppins_semi_bold"
-                                android:text="@string/name_romaji"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textSize="12sp" />
-
-                            <TextView
-                                android:id="@+id/mediaInfoNameRomaji"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:breakStrategy="balanced"
-                                android:fontFamily="@font/poppins_bold"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="14sp"
-                                tools:targetApi="m" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:id="@+id/mediaInfoNameContainer"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:fontFamily="@font/poppins_semi_bold"
-                                android:text="@string/label_name"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textSize="12sp" />
-
-                            <TextView
-                                android:id="@+id/mediaInfoName"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:breakStrategy="balanced"
-                                android:fontFamily="@font/poppins_bold"
-                                android:textColor="?attr/colorOnSurface"
-                                android:textSize="14sp"
-                                tools:targetApi="m" />
-                        </LinearLayout>
-                    </LinearLayout>
                 </LinearLayout>
 
                 <TextView
@@ -219,6 +157,39 @@
 
                 <TextView
                     android:id="@+id/mediaInfoDescriptionToggle"
+                    style="@style/Widget.Editotsu.BioToggle"
+                    android:text="@string/show_more"
+                    android:visibility="gone"
+                    app:drawableEndCompat="@drawable/ic_round_arrow_drop_down_24"
+                    app:drawableTint="?attr/colorPrimary"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/mediaInfoOtherTitlesTitle"
+                    style="@style/Widget.Editotsu.SectionTitle"
+                    android:accessibilityHeading="true"
+                    android:text="@string/other_titles"
+                    android:visibility="gone"
+                    tools:ignore="UnusedAttribute"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:id="@+id/mediaInfoOtherTitles"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginEnd="16dp"
+                    android:background="@drawable/bg_info_card"
+                    android:divider="@drawable/divider_inset_12"
+                    android:orientation="vertical"
+                    android:paddingVertical="4dp"
+                    android:showDividers="middle"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/mediaInfoOtherTitlesToggle"
                     style="@style/Widget.Editotsu.BioToggle"
                     android:text="@string/show_more"
                     android:visibility="gone"

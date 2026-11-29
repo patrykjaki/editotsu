@@ -93,6 +93,11 @@
     </string-array>
 
     <string name="nothing_here">Nothing here</string>
+    <string name="feed_load_failed">Couldn\'t load the feed</string>
+    <string name="retry">Retry</string>
+    <string name="total">Total</string>
+    <string name="no_replies_yet">No replies yet</string>
+    <string name="release_discussions">Release discussions</string>
     <string name="followers">Followers</string>
     <string name="write_a_message">Write a message</string>
     <string name="status">Status</string>
@@ -130,8 +135,8 @@
     <string name="delete">Delete</string>
     <string name="remove">Remove</string>
 
-    <string name="label_name">English title</string>
-    <string name="name_romaji">Romaji title</string>
+    <string name="label_name">Name</string>
+    <string name="name_romaji">Name Romaji</string>
     <string name="mean_score">Mean score</string>
     <string name="format">Format</string>
     <string name="status_title">Status</string>
@@ -151,6 +156,11 @@
     <string name="main_studio">Studio</string>
     <string name="producers">Producers</string>
     <string name="studio">Studio</string>
+    <string name="other_titles">Other titles</string>
+    <string name="title_kind_english">English</string>
+    <string name="title_kind_romaji">Romaji</string>
+    <string name="title_kind_native">Native</string>
+    <string name="title_kind_alternative">Alternative</string>
     <string name="external_links">External links</string>
     <string name="genres">Genres</string>
     <string name="description">Synopsis</string>
@@ -433,6 +443,7 @@
     <string name="theme">Theme</string>
     <string name="ui_settings">UI settings</string>
     <string name="about">About</string>
+    <string name="links">Links</string>
     <string name="desc">"    Editotsu is crafted from the ashes of Saikou and Dantotsu, based on simplistic yet state-of-the-art elegance with a native libmpv video pipeline. It tracks with AniList and MyAnimeList, and lets you stream and download anime and manga through extensions.\nEditotsu brings native libmpv playback, modern PiP, torrent streaming, and rich tracking to Android."</string>
     <string name="devs">Developers/helpers</string>
     <string name="disclaimer">Disclaimer</string>
@@ -2230,6 +2241,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="occupations">Occupations</string>
     <string name="years_active_present">%1$d–present</string>
     <string name="info_stat_episodes">Episodes</string>
+    <string name="info_stat_runtime">Runtime</string>
+    <string name="rank">Rank</string>
+    <string name="duration">Duration</string>
     <string name="info_stat_chapters">Chapters</string>
     <string name="info_aired">Aired</string>
     <string name="info_published">Published</string>

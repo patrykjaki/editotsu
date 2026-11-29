@@ -18,12 +18,12 @@ class MediaInfoFormatterTest {
         assertEquals("2h 5m", MediaInfoFormatter.formatCompactDuration(125))
         assertNull(MediaInfoFormatter.formatCompactDuration(null))
 
-        assertEquals("25 · 24m", MediaInfoFormatter.formatEpisodeStat(25, null, 24))
-        assertEquals("6 | 12 · 24m", MediaInfoFormatter.formatEpisodeStat(12, 6, 24))
-        assertEquals("6 | ~ · 24m", MediaInfoFormatter.formatEpisodeStat(null, 6, 24))
-        assertEquals("1 · 1h 55m", MediaInfoFormatter.formatEpisodeStat(1, null, 115))
-        assertEquals("24m", MediaInfoFormatter.formatEpisodeStat(null, null, 24))
-        assertNull(MediaInfoFormatter.formatEpisodeStat(null, null, null))
+        assertEquals("25", MediaInfoFormatter.formatEpisodeCount(25, null))
+        assertEquals("5/12", MediaInfoFormatter.formatEpisodeCount(12, 6))
+        assertEquals("5/?", MediaInfoFormatter.formatEpisodeCount(null, 6))
+        assertEquals("0/12", MediaInfoFormatter.formatEpisodeCount(12, 1))
+        assertNull(MediaInfoFormatter.formatEpisodeCount(null, null))
+        assertNull(MediaInfoFormatter.formatEpisodeCount(0, null))
 
         assertEquals("120", MediaInfoFormatter.formatChapterStat(120))
         assertNull(MediaInfoFormatter.formatChapterStat(0))

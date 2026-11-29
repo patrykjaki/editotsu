@@ -32,8 +32,7 @@ class ReviewAdapter(
         binding.reviewUserAvatar.loadImage(review.user?.avatar?.medium)
         binding.reviewText.text = review.summary
         binding.reviewPostTime.text = ActivityItemBuilder.getDateTime(review.createdAt)
-        val text = "[${review.score / 10.0f}]"
-        binding.reviewTag.text = text
+        binding.reviewTag.text = formatReviewScore(review.score)
         binding.root.setOnClickListener {
             ContextCompat.startActivity(
                 context,
@@ -157,4 +156,10 @@ class ReviewAdapter(
         binding.reviewUpVote.isEnabled = true
         binding.reviewDownVote.isEnabled = true
     }
+}
+
+/** AniList review scores are 0-100; shown out of 10 without a trailing ".0". */
+internal fun formatReviewScore(score: Int): String {
+    val tenth = score / 10.0
+    return if (score % 10 == 0) (score / 10).toString() else String.format(java.util.Locale.US, "%.1f", tenth)
 }

@@ -43,16 +43,19 @@
 
     <LinearLayout
         android:id="@+id/reviewUserDetailsLayout"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="@+id/reviewText"
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
             android:id="@+id/reviewUserName"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:layout_marginEnd="4dp"
             android:ellipsize="end"
             android:fontFamily="@font/poppins_bold"
@@ -64,33 +67,33 @@
             android:textSize="15sp"
             tools:ignore="HardcodedText,RtlSymmetry" />
 
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:layout_marginEnd="2dp"
+            android:importantForAccessibility="no"
+            app:srcCompat="@drawable/ic_round_star_24"
+            app:tint="?attr/colorPrimary" />
+
         <TextView
             android:id="@+id/reviewTag"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="6dp"
-            android:alpha="0.8"
+            android:layout_marginEnd="8dp"
             android:fontFamily="@font/poppins_bold"
-            android:text="[1]"
+            android:gravity="center_vertical"
+            android:text="10"
+            android:textColor="?attr/colorPrimary"
             android:textSize="12sp"
-            tools:ignore="HardcodedText" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:alpha="0.6"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:text="•"
-            android:textSize="16sp"
-            tools:ignore="HardcodedText,RtlSymmetry" />
+            tools:ignore="HardcodedText" />
 
         <TextView
             android:id="@+id/reviewPostTime"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
-            android:alpha="0.6"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:fontFamily="@font/poppins_semi_bold"
             android:text="Time"
             android:textSize="12sp"
@@ -102,6 +105,7 @@
         android:id="@+id/reviewText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:textColor="?attr/colorOnSurface"
         android:ellipsize="end"
         android:fontFamily="@font/poppins_semi_bold"
         android:maxLines="2"

@@ -104,6 +104,8 @@ class MediaInfoFragment : Fragment() {
             MaterialColors.getColor(row.root, androidx.appcompat.R.attr.colorPrimary)
         )
         if (onClick != null) {
+            // colour alone vanishes in the monochrome theme; the underline still says "link"
+            row.infoRowValue.paintFlags = row.infoRowValue.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
             val ripple = android.util.TypedValue()
             row.root.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
             row.root.setBackgroundResource(ripple.resourceId)
@@ -111,6 +113,72 @@ class MediaInfoFragment : Fragment() {
         }
         row.root.setOnLongClickListener { copyToClipboard(value); true }
         parent.addView(row.root)
+    }
+
+    /**
+     * Every name the show goes by except the one the page title already shows: the other main
+     * title first in bold, then the synonyms. Plain text, not chips: tapping a title copies it.
+     * Long lists collapse after three, with the same toggle as the synopsis.
+     */
+    private fun bindOtherTitles(media: Media) {
+        val shown = media.userPreferredName
+        val titles = (listOf(media.name, media.nameRomaji) + media.synonyms)
+            .mapNotNull { it?.trim()?.takeIf { t -> t.isNotEmpty() && t != "null" } }
+            .distinctBy { it.lowercase() }
+            .filterNot { it.equals(shown, ignoreCase = true) }
+        val list = binding.mediaInfoOtherTitles
+        list.removeAllViews()
+        binding.mediaInfoOtherTitlesTitle.isVisible = titles.isNotEmpty()
+        list.isVisible = titles.isNotEmpty()
+        val ripple = android.util.TypedValue().also {
+            requireContext().theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+        }.resourceId
+        val english = media.name?.trim()
+        val romaji = media.nameRomaji.trim()
+        titles.forEachIndexed { i, title ->
+            val kind = when {
+                title == english && english != romaji -> R.string.title_kind_english
+                title == romaji -> R.string.title_kind_romaji
+                title.any { java.lang.Character.UnicodeScript.of(it.code) in NATIVE_SCRIPTS } -> R.string.title_kind_native
+                else -> R.string.title_kind_alternative
+            }
+            list.addView(LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                minimumHeight = 48f.px
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(12f.px, 8f.px, 12f.px, 8f.px)
+                setBackgroundResource(ripple)
+                addView(TextView(context).apply {
+                    text = title
+                    textSize = 14f
+                    typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
+                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
+                })
+                addView(TextView(context).apply {
+                    setText(kind)
+                    textSize = 11f
+                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                })
+                contentDescription = "$title, ${getString(kind)}"
+                setOnClickListener { copyToClipboard(title) }
+                setOnLongClickListener { copyToClipboard(title); true }
+                isVisible = i < OTHER_TITLES_SHOWN
+            })
+        }
+        val toggle = binding.mediaInfoOtherTitlesToggle
+        toggle.isVisible = titles.size > OTHER_TITLES_SHOWN
+        var expanded = false
+        fun update() {
+            for (i in OTHER_TITLES_SHOWN until list.childCount) list.getChildAt(i).isVisible = expanded
+            toggle.text = getString(if (expanded) R.string.theme_show_less else R.string.show_more)
+            toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                0, 0,
+                if (expanded) R.drawable.ic_round_arrow_drop_up_24 else R.drawable.ic_round_arrow_drop_down_24,
+                0,
+            )
+        }
+        update()
+        toggle.setOnClickListener { expanded = !expanded; update() }
     }
 
     /** "Vol 1–7 · Ch 1–58", "Ch 126 onward", or whatever part of that is known. */
@@ -234,27 +302,7 @@ class MediaInfoFragment : Fragment() {
                 binding.mediaInfoProgressBar.visibility = View.GONE
                 binding.mediaInfoContainer.visibility = View.VISIBLE
 
-                // the page title already shows the user's preferred title; list only the other ones
-                fun other(title: String?) = title?.takeIf {
-                    it.isNotBlank() && !it.equals(media.userPreferredName, ignoreCase = true)
-                }
-                val english = other(media.name)
-                val romaji = other(media.nameRomaji)?.takeIf { !it.equals(media.name, ignoreCase = true) }
-                binding.mediaInfoNameContainer.isVisible = english != null
-                binding.mediaInfoName.text = english
-                binding.mediaInfoName.setOnLongClickListener {
-                    copyToClipboard(english ?: "")
-                    true
-                }
-                binding.mediaInfoNameRomajiContainer.isVisible = romaji != null
-                binding.mediaInfoNameRomaji.text = romaji
-                binding.mediaInfoNameRomaji.setOnLongClickListener {
-                    copyToClipboard(romaji ?: "")
-                    true
-                }
-
                 val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                val isMalMode = isMalIdentityMode(rescueMode, media.id, media.idMAL)
                 val stats = binding.mediaInfoStatStrip
 
                 val scoreText = MediaInfoFormatter.formatScore(media.meanScore)
@@ -267,13 +315,16 @@ class MediaInfoFragment : Fragment() {
 
                 val countText = when {
                     media.anime != null -> {
-                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_video_library_24)
-                        stats.mediaStatCountLabel.setText(R.string.info_stat_episodes)
-                        MediaInfoFormatter.formatEpisodeStat(
-                            media.anime.totalEpisodes,
-                            media.anime.nextAiringEpisode,
-                            media.anime.episodeDuration,
+                        // one number per cell: a single-episode title (movie, special) shows its
+                        // runtime, a series its episode count; per-episode length is in the card below
+                        val single = media.anime.totalEpisodes == 1 && media.anime.nextAiringEpisode == null &&
+                            (media.anime.episodeDuration ?: 0) > 0
+                        stats.mediaStatCountIcon.setImageResource(
+                            if (single) R.drawable.ic_round_timer_24 else R.drawable.ic_round_video_library_24
                         )
+                        stats.mediaStatCountLabel.setText(if (single) R.string.info_stat_runtime else R.string.info_stat_episodes)
+                        if (single) MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration)
+                        else MediaInfoFormatter.formatEpisodeCount(media.anime.totalEpisodes, media.anime.nextAiringEpisode)
                     }
                     media.manga != null -> {
                         type = "MANGA"
@@ -290,9 +341,10 @@ class MediaInfoFragment : Fragment() {
                         "${stats.mediaStatCountLabel.text}: $countText"
                 }
 
-                val popText = MediaInfoFormatter.formatPopularity(media.popularity, isMalRank = isMalMode)
+                val popText = MediaInfoFormatter.formatPopularity(media.popularity, isMalRank = media.popularityIsRank)
                 stats.mediaStatPopCell.isVisible = popText != null
                 if (popText != null) {
+                    stats.mediaStatPopLabel.setText(if (media.popularityIsRank) R.string.rank else R.string.popularity)
                     stats.mediaStatPopValue.text = popText
                     stats.mediaStatPopCell.contentDescription = "${getString(R.string.popularity)}: $popText"
                 }
@@ -313,7 +365,7 @@ class MediaInfoFragment : Fragment() {
                 factsBox.removeAllViews()
                 // one fact per row, label left and value right, like Dantotsu's info card
                 fun fact(label: Int, value: String?, onClick: (() -> Unit)? = null) {
-                    if (!value.isNullOrBlank()) addInfoRow(factsBox, getString(label), value, onClick = onClick)
+                    if (!value.isNullOrBlank()) addInfoRow(factsBox, getString(label), value.trim(), onClick = onClick)
                 }
                 fun openStudio(studio: Studio) = ContextCompat.startActivity(
                     requireActivity(),
@@ -327,6 +379,9 @@ class MediaInfoFragment : Fragment() {
                 )
                 fact(R.string.status_title, MediaInfoFormatter.formatMediaLabel(media.status))
                 fact(R.string.format, MediaInfoFormatter.formatMediaLabel(media.format))
+                if (media.anime != null && media.anime.totalEpisodes != 1) {
+                    fact(R.string.duration, MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration))
+                }
                 fact(R.string.source, MediaInfoFormatter.formatMediaLabel(media.source))
                 media.anime?.mainStudio?.let { studio -> fact(R.string.studio, studio.name) { openStudio(studio) } }
                 // other companies: one row, each name its own link
@@ -340,10 +395,10 @@ class MediaInfoFragment : Fragment() {
                     producers.forEachIndexed { i, producer ->
                         if (i > 0) names.append(", ")
                         val from = names.length
-                        names.append(producer.name)
+                        names.append(producer.name.trim())
                         names.setSpan(object : android.text.style.ClickableSpan() {
                             override fun onClick(widget: View) { openStudio(producer) }
-                            override fun updateDrawState(ds: android.text.TextPaint) { ds.color = accent }
+                            override fun updateDrawState(ds: android.text.TextPaint) { ds.color = accent; ds.isUnderlineText = true }
                         }, from, names.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     }
                     addInfoRow(factsBox, getString(R.string.producers), names.toString())
@@ -398,25 +453,7 @@ class MediaInfoFragment : Fragment() {
                         it?.let { displayNextChapterPrediction(it) }
                     }
                 }
-                if (media.synonyms.isNotEmpty()) {
-                    val bind = ItemTitleChipgroupBinding.inflate(
-                        LayoutInflater.from(context),
-                        parent,
-                        false
-                    )
-                    bind.root.tag = "dynamic_view"
-                    for (position in media.synonyms.indices) {
-                        val chip = ItemChipBinding.inflate(
-                            LayoutInflater.from(context),
-                            bind.itemChipGroup,
-                            false
-                        ).root
-                        chip.text = media.synonyms[position]
-                        chip.setOnLongClickListener { copyToClipboard(media.synonyms[position]);true }
-                        bind.itemChipGroup.addView(chip)
-                    }
-                    parent.addView(bind.root)
-                }
+                bindOtherTitles(media)
                 if (!media.users.isNullOrEmpty() && !offline) {
                     val users: ArrayList<User> = media.users ?: arrayListOf()
                     val currentUserId = Anilist.userid
@@ -596,7 +633,7 @@ class MediaInfoFragment : Fragment() {
                                     .thumbnail {
                                         width: 100%;
                                         height: 100%;
-                                        object-fit: contain;
+                                        object-fit: cover;
                                     }
                                     .play-button {
                                         position: absolute;
@@ -825,13 +862,14 @@ class MediaInfoFragment : Fragment() {
                             }
                         val formattedContext = rawContext.split(" ")
                             .filter { it.isNotBlank() }
-                            .joinToString(" ") { word -> word.replaceFirstChar(Char::titlecase) }
+                            .joinToString(" ") { it.lowercase() }
+                            .replaceFirstChar(Char::titlecase)
 
                         val isAllTime = rank.allTime == true || formattedContext.contains("All Time", ignoreCase = true)
                         val seasonName = rank.season?.name?.lowercase()?.replaceFirstChar(Char::titlecase)
 
                         val timePeriod = when {
-                            isAllTime -> if (formattedContext.contains("All Time", ignoreCase = true)) "" else "All Time"
+                            isAllTime -> if (formattedContext.contains("All Time", ignoreCase = true)) "" else "all time"
                             seasonName != null && rank.year != null -> "$seasonName ${rank.year}"
                             rank.year != null -> "${rank.year}"
                             seasonName != null -> seasonName
@@ -845,6 +883,20 @@ class MediaInfoFragment : Fragment() {
                         }
 
                         chip.text = "#${rank.rank} $rankingText"
+                        chip.isClickable = false
+                        chip.isFocusable = false
+                        chip.chipStrokeWidth = 0f
+                        chip.chipBackgroundColor = android.content.res.ColorStateList.valueOf(
+                            MaterialColors.getColor(chip, com.google.android.material.R.attr.colorSecondaryContainer)
+                        )
+                        val onTonal = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnSecondaryContainer)
+                        chip.setTextColor(onTonal)
+                        chip.setChipIconResource(
+                            if (rank.type == "POPULAR") R.drawable.ic_round_favorite_24 else R.drawable.ic_round_star_24
+                        )
+                        chip.chipIconSize = 16f.px.toFloat()
+                        chip.chipIconTint = android.content.res.ColorStateList.valueOf(onTonal)
+                        chip.isChipIconVisible = true
                         bind.itemChipGroup.addView(chip)
                     }
                     parent.addView(bind.root)
@@ -1114,3 +1166,9 @@ class MediaInfoFragment : Fragment() {
         super.onDestroy()
     }
 }
+
+private const val OTHER_TITLES_SHOWN = 3
+private val NATIVE_SCRIPTS: Set<java.lang.Character.UnicodeScript> = setOf(
+    java.lang.Character.UnicodeScript.HAN, java.lang.Character.UnicodeScript.HIRAGANA, java.lang.Character.UnicodeScript.KATAKANA,
+    java.lang.Character.UnicodeScript.HANGUL,
+)
