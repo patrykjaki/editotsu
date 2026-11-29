@@ -187,7 +187,7 @@ abstract class AnimeParser : BaseParser() {
                     if (selected) currContext()!!.getString(R.string.source_selected) else currContext()!!.getString(
                         R.string.found
                     )
-                } : ${response.name}"
+                }: ${response.name}"
             )
             val dub = if (isDubAvailableSeparately()) "_${if (selectDub) "dub" else "sub"}" else ""
             PrefManager.setCustomVal("${saveName}${dub}_$mediaId", response)

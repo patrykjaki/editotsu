@@ -43,12 +43,14 @@ class SkeletonView @JvmOverloads constructor(
 
     // On the bare page the tone comes from the text colour over the surface, which reads in
     // every theme; a card keeps the card colour the real rows use.
+    // on a near-black surface (dark, OLED) 11% ink reads as nothing once the rows fade out
+    private val darkSurface = ColorUtils.calculateLuminance(surface) < 0.05
     private val blockColor
         get() = if (onCard) ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, 30), cardColor)
-        else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, 28), surface)
+        else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, if (darkSurface) 46 else 28), surface)
     private val shineColor
         get() = if (onCard) ColorUtils.blendARGB(cardColor, surface, 0.7f)
-        else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, 8), surface)
+        else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, if (darkSurface) 18 else 8), surface)
 
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardColor }
     private val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG)

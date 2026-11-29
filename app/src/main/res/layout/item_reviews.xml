@@ -107,7 +107,7 @@
         android:layout_height="wrap_content"
         android:textColor="?attr/colorOnSurface"
         android:ellipsize="end"
-        android:fontFamily="@font/poppins_semi_bold"
+        android:fontFamily="@font/poppins"
         android:maxLines="2"
         android:scrollHorizontally="false"
         android:text="@string/slogan"

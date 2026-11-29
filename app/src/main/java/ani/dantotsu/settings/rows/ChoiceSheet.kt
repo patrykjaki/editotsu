@@ -201,7 +201,7 @@ object ChoiceSheet {
         // custom themes match the screen behind it.
         dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
             android.content.res.ColorStateList.valueOf(
-                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurface)
+                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
             )
         ViewCompat.requestApplyInsets(b.root)
         return sheet

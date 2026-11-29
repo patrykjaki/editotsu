@@ -236,7 +236,7 @@ abstract class BaseParser {
                     if (selected) currContext()!!.getString(R.string.source_selected) else currContext()!!.getString(
                         R.string.found
                     )
-                } : ${response.name}"
+                }: ${response.name}"
             )
             PrefManager.setCustomVal("${saveName}_$mediaId", response)
         }

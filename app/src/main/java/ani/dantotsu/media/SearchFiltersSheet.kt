@@ -373,7 +373,7 @@ object SearchFiltersSheet {
         }
         dialog.show()
         dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
-            ColorStateList.valueOf(MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurface))
+            ColorStateList.valueOf(MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow))
         ViewCompat.requestApplyInsets(b.root)
         return dialog
     }

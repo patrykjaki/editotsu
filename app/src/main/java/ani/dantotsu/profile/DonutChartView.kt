@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.core.graphics.ColorUtils
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -35,6 +36,7 @@ internal class DonutChartView @JvmOverloads constructor(
     private var valueText: Array<String> = emptyArray()
     private var totalText: String = ""
     private var totalLabel: String = ""
+    private var steps = STEPS
 
     private val ringSize = dp(168f)
     private val ringStroke = dp(22f)
@@ -82,6 +84,8 @@ internal class DonutChartView @JvmOverloads constructor(
     }
 
     override fun onColorsResolved() {
+        // the faint tail steps vanish on a near-black card (dark, OLED); keep them above 3:1 there
+        steps = if (ColorUtils.calculateLuminance(colorSurfaceCard) < 0.05) DARK_STEPS else STEPS
         selectionPaint.color = withAlpha(colorSelection, 0.72f)
         centreValuePaint.color = colorOnSurface
         centreLabelPaint.color = colorOnSurfaceVariant
@@ -91,7 +95,7 @@ internal class DonutChartView @JvmOverloads constructor(
     }
 
     /** Tonal step of the accent for slice [i]; the long tail shares the faintest step. */
-    private fun sliceColor(i: Int): Int = withAlpha(colorPrimary, STEPS[min(i, STEPS.lastIndex)])
+    private fun sliceColor(i: Int): Int = withAlpha(colorPrimary, steps[min(i, steps.lastIndex)])
 
     fun bind(chartSection: ChartSection, selectedKey: String? = null) {
         section = chartSection
@@ -209,5 +213,6 @@ internal class DonutChartView @JvmOverloads constructor(
 
     private companion object {
         val STEPS = floatArrayOf(1f, 0.74f, 0.54f, 0.38f, 0.26f, 0.17f)
+        val DARK_STEPS = floatArrayOf(1f, 0.8f, 0.66f, 0.54f, 0.44f, 0.36f)
     }
 }
