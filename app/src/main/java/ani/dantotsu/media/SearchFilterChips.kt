@@ -154,7 +154,7 @@ class SearchFilterChips(
             )
             activeInputChip(
                 text = label,
-                onTap = { SearchFiltersSheet.openSort(activity, f, onChanged) },
+                onTap = { SearchFiltersSheet.openSort(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.sort = null
                     onChanged()
@@ -213,7 +213,7 @@ class SearchFilterChips(
         f.format?.let { fmt ->
             activeInputChip(
                 text = SearchFiltersSheet.pretty(fmt),
-                onTap = { SearchFiltersSheet.openFormat(activity, anime, f, onChanged) },
+                onTap = { SearchFiltersSheet.openFormat(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     f.format = null
                     onChanged()
@@ -224,7 +224,7 @@ class SearchFilterChips(
         f.status?.let { st ->
             activeInputChip(
                 text = SearchFiltersSheet.pretty(st),
-                onTap = { SearchFiltersSheet.openStatus(activity, anime, f, onChanged) },
+                onTap = { SearchFiltersSheet.openStatus(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     f.status = null
                     onChanged()
@@ -236,7 +236,7 @@ class SearchFilterChips(
         year?.let { y ->
             activeInputChip(
                 text = y.toString(),
-                onTap = { SearchFiltersSheet.openYear(activity, anime, f, onChanged) },
+                onTap = { SearchFiltersSheet.openYear(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     if (anime) f.seasonYear = null else f.startYear = null
                     onChanged()
@@ -247,7 +247,7 @@ class SearchFilterChips(
         f.season?.let { season ->
             activeInputChip(
                 text = SearchFiltersSheet.pretty(season),
-                onTap = { SearchFiltersSheet.openSeason(activity, f, onChanged) },
+                onTap = { SearchFiltersSheet.openSeason(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.season = null
                     onChanged()
@@ -259,7 +259,7 @@ class SearchFilterChips(
             val label = SearchFiltersSheet.listLabel(activity, onList) ?: return@let
             activeInputChip(
                 text = label,
-                onTap = { SearchFiltersSheet.openList(activity, f, onChanged) },
+                onTap = { SearchFiltersSheet.openList(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.onList = null
                     onChanged()
@@ -282,7 +282,7 @@ class SearchFilterChips(
             val label = SearchFiltersSheet.countryLabel(activity, code) ?: code
             activeInputChip(
                 text = label,
-                onTap = { SearchFiltersSheet.openCountry(activity, f, onChanged) },
+                onTap = { SearchFiltersSheet.openCountry(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.countryOfOrigin = null
                     onChanged()

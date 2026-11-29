@@ -72,6 +72,32 @@ object SearchFiltersSheet {
 
         val dialog = BottomSheetDialog(context)
         val b = SheetSearchFiltersBinding.inflate(LayoutInflater.from(context))
+        val container = android.widget.FrameLayout(context).apply { addView(b.root) }
+        var pickerView: View? = null
+        val backToFilters = object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() { host?.close() }
+            var host: SearchFilterPickers.PickerHost? = null
+        }
+        val host = object : SearchFilterPickers.PickerHost {
+            override fun show(content: View) {
+                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
+                pickerView?.let(container::removeView)
+                pickerView = content
+                b.root.visibility = View.GONE
+                container.addView(content)
+                backToFilters.isEnabled = true
+            }
+            override fun close() {
+                val v = pickerView ?: return
+                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
+                container.removeView(v)
+                pickerView = null
+                b.root.visibility = View.VISIBLE
+                backToFilters.isEnabled = false
+            }
+        }
+        backToFilters.host = host
+        dialog.onBackPressedDispatcher.addCallback(backToFilters)
 
         fun hasGenreData(): Boolean = !Anilist.genres.isNullOrEmpty() ||
             (!rescue && !Anilist.tags?.get(filters.isAdult).isNullOrEmpty()) ||
@@ -82,19 +108,19 @@ object SearchFiltersSheet {
 
         fun openFacet(facet: Facet) {
             when (facet) {
-                Facet.SORT -> openSort(context, filters, sync)
+                Facet.SORT -> openSort(context, filters, host = host, onChanged = sync)
                 Facet.GENRES_TAGS -> GenreTagSheet.show(context, filters, rescue, sync)
                 Facet.ADULT -> {
                     filters.isAdult = !filters.isAdult
                     sync()
                 }
-                Facet.FORMAT -> openFormat(context, anime, filters, sync)
-                Facet.STATUS -> openStatus(context, anime, filters, sync)
-                Facet.YEAR -> openYear(context, anime, filters, sync)
-                Facet.SEASON -> openSeason(context, filters, sync)
-                Facet.SOURCE -> openSource(context, filters, sync, anime)
-                Facet.COUNTRY -> openCountry(context, filters, sync)
-                Facet.LIST -> openList(context, filters, sync)
+                Facet.FORMAT -> openFormat(context, anime, filters, host = host, onChanged = sync)
+                Facet.STATUS -> openStatus(context, anime, filters, host = host, onChanged = sync)
+                Facet.YEAR -> openYear(context, anime, filters, host = host, onChanged = sync)
+                Facet.SEASON -> openSeason(context, filters, host = host, onChanged = sync)
+                Facet.SOURCE -> openSource(context, filters, sync, anime, host = host)
+                Facet.COUNTRY -> openCountry(context, filters, host = host, onChanged = sync)
+                Facet.LIST -> openList(context, filters, host = host, onChanged = sync)
             }
         }
 
@@ -333,7 +359,7 @@ object SearchFiltersSheet {
 
         sync()
 
-        dialog.setContentView(b.root)
+        dialog.setContentView(container)
         val basePadding = b.root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
@@ -443,7 +469,7 @@ object SearchFiltersSheet {
 
     fun pretty(raw: String): String = SearchFilterPolicy.pretty(raw)
 
-    fun openSort(context: Context, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openSort(context: Context, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val labels = context.resources.getStringArray(R.array.sort_by).toList()
         val options = Anilist.sortBy.indices.map { i ->
             SearchFilterPickers.Option(
@@ -454,6 +480,7 @@ object SearchFiltersSheet {
         val current = f.sort ?: DEFAULT_SORT
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.chip_sort),
             primaryOptions = options,
             selectedKey = current,
@@ -464,12 +491,13 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openFormat(context: Context, anime: Boolean, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openFormat(context: Context, anime: Boolean, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val formats = if (anime) Anilist.animeFormats else Anilist.mangaFormats
         val options = formats.map { SearchFilterPickers.Option(it, pretty(it)) }
         val selected = SearchFilterPolicy.findMatchingKey(formats, f.format)
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.format),
             primaryOptions = options,
             selectedKey = selected,
@@ -479,12 +507,13 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openStatus(context: Context, anime: Boolean, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openStatus(context: Context, anime: Boolean, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val statuses = if (anime) Anilist.animeStatus else Anilist.mangaStatus
         val options = statuses.map { SearchFilterPickers.Option(it.replace(" ", "_"), pretty(it)) }
         val selected = f.status?.replace(" ", "_")
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.chip_status),
             primaryOptions = options,
             selectedKey = selected,
@@ -494,10 +523,11 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openYear(context: Context, anime: Boolean, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openYear(context: Context, anime: Boolean, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val current = if (anime) f.seasonYear else f.startYear
         return SearchFilterPickers.showYearGrid(
             context = context,
+            host = host,
             selectedYear = current,
         ) { picked ->
             if (anime) f.seasonYear = picked else f.startYear = picked
@@ -505,10 +535,11 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openSeason(context: Context, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openSeason(context: Context, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val options = Anilist.seasons.map { SearchFilterPickers.Option(it, pretty(it)) }
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.season),
             primaryOptions = options,
             selectedKey = f.season,
@@ -518,7 +549,7 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openList(context: Context, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openList(context: Context, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val options = listOf(
             SearchFilterPickers.Option("IN", context.getString(R.string.filter_on_list_in)),
             SearchFilterPickers.Option("NOT_IN", context.getString(R.string.filter_on_list_not_in)),
@@ -530,6 +561,7 @@ object SearchFiltersSheet {
         }
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.list),
             primaryOptions = options,
             selectedKey = selected,
@@ -548,6 +580,7 @@ object SearchFiltersSheet {
         f: AniMangaSearchResults,
         onChanged: () -> Unit,
         anime: Boolean = true,
+        host: SearchFilterPickers.PickerHost? = null,
     ): BottomSheetDialog? {
         val partition = SearchFilterPolicy.sourceGroups(Anilist.source, anime)
         val primary = partition.common.map { SearchFilterPickers.Option(it.replace(" ", "_"), pretty(it)) }
@@ -555,6 +588,7 @@ object SearchFiltersSheet {
         val selected = f.source?.replace(" ", "_")
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.source),
             primaryOptions = primary,
             selectedKey = selected,
@@ -566,12 +600,13 @@ object SearchFiltersSheet {
         }
     }
 
-    fun openCountry(context: Context, f: AniMangaSearchResults, onChanged: () -> Unit): BottomSheetDialog? {
+    fun openCountry(context: Context, f: AniMangaSearchResults, host: SearchFilterPickers.PickerHost? = null, onChanged: () -> Unit): BottomSheetDialog? {
         val options = COUNTRY_CODES.indices.map { i ->
             SearchFilterPickers.Option(COUNTRY_CODES[i], context.getString(COUNTRY_LABEL_RES[i]))
         }
         return SearchFilterPickers.showOptions(
             context = context,
+            host = host,
             title = context.getString(R.string.chip_country),
             primaryOptions = options,
             selectedKey = f.countryOfOrigin,

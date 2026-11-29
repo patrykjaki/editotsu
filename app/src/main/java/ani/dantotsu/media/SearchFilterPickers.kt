@@ -43,6 +43,15 @@ object SearchFilterPickers {
 
     data class Option(val key: String, val label: String)
 
+    /**
+     * Where a picker shows. Null: its own bottom sheet (opened from the search bar chips).
+     * Inside the filters sheet the picker swaps in place with a back arrow, never a sheet on a sheet.
+     */
+    interface PickerHost {
+        fun show(content: View)
+        fun close()
+    }
+
     fun showOptions(
         context: Context,
         title: CharSequence,
@@ -51,11 +60,13 @@ object SearchFilterPickers {
         moreOptions: List<Option> = emptyList(),
         moreTitle: CharSequence? = null,
         allowClear: Boolean = true,
+        host: PickerHost? = null,
         onPick: (String?) -> Unit,
     ): BottomSheetDialog? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
-        val dialog = BottomSheetDialog(context)
+        val dialog = if (host == null) BottomSheetDialog(context) else null
         val b = SheetFilterPickerBinding.inflate(LayoutInflater.from(context))
+        val close: () -> Unit = { if (host != null) host.close() else dialog?.dismiss() }
 
         b.filterPickerTitle.text = title
         val clearCd = context.getString(R.string.search_filter_clear_cd, title)
@@ -64,7 +75,7 @@ object SearchFilterPickers {
         TooltipCompat.setTooltipText(b.filterPickerClear, clearCd)
         b.filterPickerClear.setOnClickListener {
             onPick(null)
-            dialog.dismiss()
+            close()
         }
 
         val initialExpanded = selectedKey != null && moreOptions.any { it.key == selectedKey }
@@ -77,7 +88,7 @@ object SearchFilterPickers {
         ) { pickedKey ->
             val next = if (allowClear && pickedKey == selectedKey) null else pickedKey
             onPick(next)
-            dialog.dismiss()
+            close()
         }
 
         val layoutManager = LinearLayoutManager(context)
@@ -90,8 +101,16 @@ object SearchFilterPickers {
             layoutManager.scrollToPositionWithOffset(selectedPos, (48 * context.resources.displayMetrics.density).toInt())
         }
 
-        dialog.setContentView(b.root)
         applyNavBarInset(b.root)
+        if (host != null) {
+            b.filterPickerHandle.isVisible = false
+            b.filterPickerBack.isVisible = true
+            b.filterPickerBack.setOnClickListener { host.close() }
+            host.show(b.root)
+            ViewCompat.requestApplyInsets(b.root)
+            return null
+        }
+        dialog!!.setContentView(b.root)
         dialog.setTitle(title)
         dialog.behavior.apply {
             skipCollapsed = true
@@ -107,12 +126,14 @@ object SearchFilterPickers {
         context: Context,
         selectedYear: Int?,
         maxYear: Int = Calendar.getInstance().get(Calendar.YEAR) + 1,
+        host: PickerHost? = null,
         onPick: (Int?) -> Unit,
     ): BottomSheetDialog? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
         val years = SearchFilterPolicy.yearsDescending(maxYear)
         val decades = SearchFilterPolicy.decades(years)
-        val dialog = BottomSheetDialog(context)
+        val dialog = if (host == null) BottomSheetDialog(context) else null
+        val close: () -> Unit = { if (host != null) host.close() else dialog?.dismiss() }
         val inflater = LayoutInflater.from(context)
         val b = SheetYearPickerBinding.inflate(inflater)
 
@@ -123,7 +144,7 @@ object SearchFilterPickers {
         TooltipCompat.setTooltipText(b.yearPickerClear, clearCd)
         b.yearPickerClear.setOnClickListener {
             onPick(null)
-            dialog.dismiss()
+            close()
         }
 
         val activeDecade = selectedYear?.let(SearchFilterPolicy::decadeOf)
@@ -136,7 +157,7 @@ object SearchFilterPickers {
             SearchFilterPolicy.lastYearDecade = SearchFilterPolicy.decadeOf(picked)
             val next = if (picked == selectedYear) null else picked
             onPick(next)
-            dialog.dismiss()
+            close()
         }
         b.yearPickerGrid.layoutManager = GridLayoutManager(context, YEAR_COLUMNS)
         b.yearPickerGrid.adapter = adapter
@@ -157,8 +178,16 @@ object SearchFilterPickers {
             b.yearPickerDecades.addView(chip)
         }
 
-        dialog.setContentView(b.root)
         applyNavBarInset(b.root)
+        if (host != null) {
+            b.yearPickerHandle.isVisible = false
+            b.yearPickerBack.isVisible = true
+            b.yearPickerBack.setOnClickListener { host.close() }
+            host.show(b.root)
+            ViewCompat.requestApplyInsets(b.root)
+            return null
+        }
+        dialog!!.setContentView(b.root)
         dialog.setTitle(title)
         dialog.behavior.apply {
             skipCollapsed = true
