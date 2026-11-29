@@ -299,4 +299,14 @@ class StatsChartBuilderTest {
         staff = emptyList(),
         studios = emptyList(),
     )
+
+    @Test
+    fun planningIsLeftOutOfTimeButKeptInCounts() {
+        val rows = listOf(
+            ChartBuilder.RawStatRow("PLANNING", "Planning", 40, 66780, 0, 0f),
+            ChartBuilder.RawStatRow("COMPLETED", "Completed", 20, 16380, 0, 85f),
+        )
+        assertEquals(listOf("COMPLETED"), ChartBuilder.dropUnwatchedPlanning(ChartBuilder.StatType.TIME, rows).map { it.key })
+        assertEquals(2, ChartBuilder.dropUnwatchedPlanning(ChartBuilder.StatType.COUNT, rows).size)
+    }
 }

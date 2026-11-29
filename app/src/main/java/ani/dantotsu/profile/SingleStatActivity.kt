@@ -64,6 +64,9 @@ class SingleStatActivity : AppCompatActivity() {
             ChartKind.RANKED_BARS -> RankedBarChartView(this).apply {
                 bind(section, maxRows = Int.MAX_VALUE)
             }
+            ChartKind.DONUT -> DonutChartView(this).apply {
+                bind(section)
+            }
             ChartKind.SCORE_HISTOGRAM -> ScoreHistogramView(this).apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260))
                 bind(section)

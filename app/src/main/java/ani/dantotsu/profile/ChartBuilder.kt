@@ -26,6 +26,8 @@ object ChartBuilder {
         }
     }
 
+    private val DONUT_SECTIONS = setOf(SectionId.STATUS, SectionId.FORMAT, SectionId.COUNTRY)
+
     enum class StatType {
         COUNT, TIME, AVG_SCORE;
 
@@ -36,6 +38,7 @@ object ChartBuilder {
 
     enum class ChartKind {
         RANKED_BARS,
+        DONUT,
         SCORE_HISTOGRAM,
         YEAR_TIMELINE,
     }
@@ -368,7 +371,7 @@ object ChartBuilder {
             statType = statType,
             primaryUser = primary.name,
             compareUser = compareName,
-            primaryRows = primaryStats.statuses.map {
+            primaryRows = dropUnwatchedPlanning(statType, primaryStats.statuses.map {
                 RawStatRow(
                     key = it.status.uppercase(Locale.ROOT),
                     label = formatMediaStatus(it.status, mediaType),
@@ -377,7 +380,7 @@ object ChartBuilder {
                     chaptersRead = it.chaptersRead,
                     meanScore = it.meanScore,
                 )
-            },
+            }),
             compareRows = compareStats?.statuses?.map {
                 RawStatRow(
                     key = it.status.uppercase(Locale.ROOT),
@@ -387,7 +390,7 @@ object ChartBuilder {
                     chaptersRead = it.chaptersRead,
                     meanScore = it.meanScore,
                 )
-            },
+            }?.let { dropUnwatchedPlanning(statType, it) },
             defaultLimit = Int.MAX_VALUE,
         )?.let(sections::add)
 
@@ -639,6 +642,13 @@ object ChartBuilder {
         )
     }
 
+    /**
+     * AniList gives planned titles their full runtime as "minutes watched". In a time chart that
+     * counts hours nobody watched, so planning is left out there; counts keep it.
+     */
+    internal fun dropUnwatchedPlanning(statType: StatType, rows: List<RawStatRow>): List<RawStatRow> =
+        if (statType == StatType.TIME) rows.filterNot { it.key == "PLANNING" } else rows
+
     private fun selectMediaStats(user: Query.StatisticsUser, mediaType: MediaType): Query.Statistics =
         if (mediaType == MediaType.ANIME) user.statistics.anime else user.statistics.manga
 
@@ -707,7 +717,12 @@ object ChartBuilder {
         return ChartSection(
             id = id,
             title = title,
-            kind = ChartKind.RANKED_BARS,
+            // part-of-a-whole counts/time read best as a donut; comparing two users or averages stay bars
+            kind = if (compareUser == null && statType != StatType.AVG_SCORE && id in DONUT_SECTIONS) {
+                ChartKind.DONUT
+            } else {
+                ChartKind.RANKED_BARS
+            },
             mediaType = mediaType,
             statType = statType,
             primaryUser = primaryUser,

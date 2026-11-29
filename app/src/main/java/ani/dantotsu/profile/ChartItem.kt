@@ -52,6 +52,7 @@ class StatsAdapter(
         is Item.Summary -> TYPE_SUMMARY
         is Item.Chart -> when (item.section.kind) {
             ChartKind.RANKED_BARS -> TYPE_RANKED
+            ChartKind.DONUT -> TYPE_DONUT
             ChartKind.SCORE_HISTOGRAM -> TYPE_HISTOGRAM
             ChartKind.YEAR_TIMELINE -> TYPE_TIMELINE
         }
@@ -66,6 +67,7 @@ class StatsAdapter(
                 val chartView: BaseStatsChartView = when (viewType) {
                     TYPE_HISTOGRAM -> ScoreHistogramView(parent.context)
                     TYPE_TIMELINE -> YearTimelineView(parent.context)
+                    TYPE_DONUT -> DonutChartView(parent.context)
                     else -> RankedBarChartView(parent.context)
                 }
                 binding.chartHost.addView(
@@ -189,6 +191,7 @@ class StatsAdapter(
                 }
                 is ScoreHistogramView -> chartView.bind(section, selectedKey = selectedKey)
                 is YearTimelineView -> chartView.bind(section, selectedKey = selectedKey)
+                is DonutChartView -> chartView.bind(section, selectedKey = selectedKey)
             }
 
             val selectedEntry = selectedKey?.let { key -> section.entries.firstOrNull { it.key == key } }
@@ -251,6 +254,7 @@ class StatsAdapter(
         private const val TYPE_RANKED = 1
         private const val TYPE_HISTOGRAM = 2
         private const val TYPE_TIMELINE = 3
+        private const val TYPE_DONUT = 4
 
         internal fun mutedCompareColor(view: View): Int {
             val base = MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant)
