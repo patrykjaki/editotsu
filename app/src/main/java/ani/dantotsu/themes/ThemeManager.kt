@@ -72,8 +72,9 @@ class ThemeManager(private val context: Activity) {
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         // one place for every screen: dark icons on light backgrounds, light on dark. Screens with
         // artwork under the status bar (home banners, media page, character banner, player,
-        // readers) switch to white icons themselves with statusBarOverArtwork(true).
-        context.followThemeStatusBarIcons()
+        // readers) switch to white icons themselves with statusBarOverArtwork(true). The plain case
+        // also gets the background-coloured backdrop, so scrolled content never sits under the clock.
+        context.statusBarOverArtwork(false)
     }
 
     fun setWindowFlag(activity: Activity, bits: Int, on: Boolean) {
@@ -175,9 +176,10 @@ fun Activity.followThemeStatusBarIcons() {
  *
  * Artwork can be any colour (a white portrait, a pale banner, a manga page), so white icons alone
  * are not enough: a short dark gradient is drawn behind the status bar while artwork is there, the
- * way Google's own apps protect their bars. It lives on the window's decor view, so every screen
- * that calls this gets it with no layout changes. The player passes scrim = false: its controls
- * already shade the top edge and the video should stay untouched.
+ * way Google's own apps protect their bars. Otherwise the bar gets the page background, fading out
+ * just below it, so cards scrolling up never pass under the clock. Both live on the window's decor
+ * view, so every screen that calls this gets them with no layout changes. The player passes
+ * scrim = false: its controls already shade the top edge and the video should stay untouched.
  */
 fun Activity.statusBarOverArtwork(artwork: Boolean, scrim: Boolean = true) {
     if (artwork) {
@@ -185,32 +187,46 @@ fun Activity.statusBarOverArtwork(artwork: Boolean, scrim: Boolean = true) {
     } else {
         followThemeStatusBarIcons()
     }
-    if (scrim || !artwork) statusBarScrim().animate().alpha(if (artwork) 1f else 0f).setDuration(150).start()
+    if (scrim || !artwork) statusBarLayer(STATUS_BAR_SCRIM_TAG, 0x66000000, solidBar = false)
+        .fadeTo(if (artwork) 1f else 0f)
+    statusBarLayer(STATUS_BAR_BACKDROP_TAG, getThemeColor(android.R.attr.colorBackground), solidBar = true)
+        .fadeTo(if (artwork) 0f else 1f)
 }
 
-private fun Activity.statusBarScrim(): android.view.View {
+/** Fades on a shown screen; before the first frame the layer just takes the value, so nothing flashes. */
+private fun android.view.View.fadeTo(target: Float) {
+    animate().cancel()
+    if (isLaidOut) animate().alpha(target).setDuration(150).start() else alpha = target
+}
+
+private fun Activity.statusBarLayer(layerTag: String, color: Int, solidBar: Boolean): android.view.View {
     val decor = window.decorView as android.view.ViewGroup
-    decor.findViewWithTag<android.view.View>(STATUS_BAR_SCRIM_TAG)?.let { return it }
-    val scrim = android.view.View(this).apply {
-        tag = STATUS_BAR_SCRIM_TAG
+    decor.findViewWithTag<android.view.View>(layerTag)?.let { return it }
+    val transparent = androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0)
+    val layer = android.view.View(this).apply {
+        tag = layerTag
         alpha = 0f
         isClickable = false
         isFocusable = false
         importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0x66000000, 0x00000000),
-        )
     }
-    decor.addView(scrim, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0))
-    // the gradient covers the status bar plus a little below it, so the fade ends past the icons
-    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scrim) { v, insets ->
+    decor.addView(layer, android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0))
+    // the backdrop is solid behind the bar and fades over 16dp below it; the artwork scrim fades all the way
+    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(layer) { v, insets ->
         val top = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
-        v.layoutParams = v.layoutParams.apply { height = if (top == 0) 0 else top + (16 * resources.displayMetrics.density).toInt() }
+        val fade = (16 * resources.displayMetrics.density).toInt()
+        val height = if (top == 0) 0 else top + fade
+        v.layoutParams = v.layoutParams.apply { this.height = height }
+        val solidUntil = if (height == 0 || !solidBar) 0f else top.toFloat() / height
+        v.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(color, color, transparent),
+        ).apply { setGradientCenter(0.5f, solidUntil.coerceIn(0f, 1f)) }
         insets
     }
-    androidx.core.view.ViewCompat.requestApplyInsets(scrim)
-    return scrim
+    androidx.core.view.ViewCompat.requestApplyInsets(layer)
+    return layer
 }
 
 private const val STATUS_BAR_SCRIM_TAG = "editotsu-status-bar-scrim"
+private const val STATUS_BAR_BACKDROP_TAG = "editotsu-status-bar-backdrop"

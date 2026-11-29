@@ -40,6 +40,7 @@ import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.appbar.AppBarLayout
@@ -59,6 +60,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
+        statusBarOverArtwork(true)
         initActivity(this)
         if (savedInstanceState != null) {
             selected = savedInstanceState.getInt("selectedTab", 0)
@@ -339,16 +341,18 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
     private var mMaxScrollSize = 0
 
     override fun onOffsetChanged(appBar: AppBarLayout, verticalOffset: Int) {
-        if (mMaxScrollSize == 0) mMaxScrollSize = appBar.totalScrollRange
+        mMaxScrollSize = appBar.totalScrollRange
         if (mMaxScrollSize == 0) return
         val percentage = abs(verticalOffset) * 100 / mMaxScrollSize
 
         with(bindingProfileAppBar) {
             if (percentage >= collapseThresholdPercent && !isCollapsed) {
                 isCollapsed = true
+                statusBarOverArtwork(false)
                 profileBannerImage.pause()
             } else if (percentage < collapseThresholdPercent && isCollapsed) {
                 isCollapsed = false
+                statusBarOverArtwork(true)
                 if (PrefManager.getVal(PrefName.BannerAnimations)) {
                     profileBannerImage.resume()
                 }

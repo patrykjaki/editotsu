@@ -535,8 +535,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homeWatchingEmpty"
@@ -630,8 +629,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homeFavAnimeEmpty"
@@ -722,8 +720,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <ani.dantotsu.others.SkeletonView
                         android:id="@+id/homeWatchNextProgressBar"
@@ -786,8 +783,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homePlannedAnimeEmpty"
@@ -881,8 +877,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homeReadingEmpty"
@@ -975,8 +970,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homeFavMangaEmpty"
@@ -1068,8 +1062,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homePlannedMangaEmpty"
@@ -1163,8 +1156,7 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="250dp">
+                    android:layout_height="wrap_content">
 
                     <LinearLayout
                         android:id="@+id/homeRecommendedEmpty"

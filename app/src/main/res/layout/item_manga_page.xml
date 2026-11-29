@@ -159,8 +159,7 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="250dp">
+        android:layout_height="wrap_content">
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/mangaTrendingMangaProgressBar"
@@ -218,8 +217,7 @@
     </LinearLayout>
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="250dp">
+        android:layout_height="wrap_content">
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/mangaTrendingManhwaProgressBar"
@@ -277,8 +275,7 @@
     </LinearLayout>
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="250dp">
+        android:layout_height="wrap_content">
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/mangaNovelProgressBar"
@@ -336,8 +333,7 @@
     </LinearLayout>
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="250dp">
+        android:layout_height="wrap_content">
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/mangaTopRatedProgressBar"
@@ -395,8 +391,7 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="250dp">
+        android:layout_height="wrap_content">
 
         <ani.dantotsu.others.SkeletonView
             android:id="@+id/mangaMostFavProgressBar"
