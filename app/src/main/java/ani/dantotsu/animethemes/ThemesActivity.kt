@@ -8,6 +8,8 @@ import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +23,8 @@ import ani.dantotsu.databinding.ItemThemesHeaderBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.sharedAxisDirection
+import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -186,11 +190,23 @@ class ThemesActivity : AppCompatActivity() {
                     else -> ThemeKinds.BOTH
                 }
                 if (k != kinds) {
+                    val direction = sharedAxisDirection(kindOrder(kinds), kindOrder(k))
                     PrefManager.setVal(PrefName.AnimeThemesRadioKinds, k.value)
                     shuffleJob?.cancel()
                     shuffleLoading = false
                     status = null
-                    binding.themesList.post { adapter.notifyDataSetChanged() }
+                    binding.themesList.post {
+                        adapter.notifyDataSetChanged()
+                        binding.themesList.doOnPreDraw {
+                            binding.themesList.children.forEach { child ->
+                                val pos = binding.themesList.getChildAdapterPosition(child)
+                                if (pos > 0) child.sharedAxisX(direction)
+                            }
+                            if (b.themesEmpty.isVisible) {
+                                b.themesEmpty.sharedAxisX(direction)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -243,8 +259,17 @@ class ThemesActivity : AppCompatActivity() {
         }
     }
 
+    private fun kindOrder(k: ThemeKinds): Int = when (k) {
+        ThemeKinds.BOTH -> 0
+        ThemeKinds.OPENINGS -> 1
+        ThemeKinds.ENDINGS -> 2
+    }
+
     private inner class Row(val b: ItemThemeFavouriteBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(i: Int) {
+            b.root.animate().cancel()
+            b.root.translationX = 0f
+            b.root.alpha = 1f
             val shown = visibleFavourites
             val fav = shown[i]
             val t = fav.track

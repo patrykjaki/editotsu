@@ -13,10 +13,11 @@ import org.junit.Test
 class GenreTagGroupsTest {
 
     @Test
-    fun `a tap moves blank to include to exclude to blank`() {
-        assertEquals(Mark.INCLUDE, Mark.NONE.next())
-        assertEquals(Mark.EXCLUDE, Mark.INCLUDE.next())
-        assertEquals(Mark.NONE, Mark.EXCLUDE.next())
+    fun `a tap sets the mode, the same tap clears it, the other mode switches it`() {
+        assertEquals(Mark.INCLUDE, Mark.NONE.tapped(Mark.INCLUDE))
+        assertEquals(Mark.NONE, Mark.INCLUDE.tapped(Mark.INCLUDE))
+        assertEquals(Mark.EXCLUDE, Mark.INCLUDE.tapped(Mark.EXCLUDE))
+        assertEquals(Mark.INCLUDE, Mark.EXCLUDE.tapped(Mark.INCLUDE))
     }
 
     @Test
@@ -61,24 +62,17 @@ class GenreTagGroupsTest {
     }
 
     @Test
-    fun `search keeps matching names and whole matching groups`() {
+    fun `search is one list, names that start with it first, then matching categories`() {
         val groups = GenreTagGroups.groups(
             listOf("Action", "Comedy"), listOf("Time Travel", "Travel", "Swordplay"),
             mapOf("Time Travel" to "Theme-Fantasy", "Travel" to "Setting-Scene", "Swordplay" to "Theme-Action"),
             "Genres", "Tags",
         )
-        val travel = GenreTagGroups.search(groups, " travel ")
-        assertEquals(listOf("Setting / Scene", "Theme / Fantasy"), travel.map { it.title })
-        assertEquals(listOf("Travel"), travel[0].entries.map { it.name })
-
-        val action = GenreTagGroups.search(groups, "action")
-        // the genre matches by name, the "Theme / Action" group by its title
-        assertEquals(listOf("Genres", "Theme / Action"), action.map { it.title })
-        assertEquals(listOf("Action"), action[0].entries.map { it.name })
-        assertEquals(listOf("Swordplay"), action[1].entries.map { it.name })
-
-        assertEquals(groups, GenreTagGroups.search(groups, "  "))
-        assertEquals(emptyList<GenreTagGroups.Group>(), GenreTagGroups.search(groups, "zzz"))
+        assertEquals(listOf("Travel", "Time Travel"), GenreTagGroups.search(groups, " travel ").map { it.name })
+        // the genre matches by name, "Theme / Action" by its title
+        assertEquals(listOf("Action", "Swordplay"), GenreTagGroups.search(groups, "action").map { it.name })
+        assertEquals(emptyList<Entry>(), GenreTagGroups.search(groups, "  "))
+        assertEquals(emptyList<Entry>(), GenreTagGroups.search(groups, "zzz"))
     }
 
     @Test
@@ -98,24 +92,20 @@ class GenreTagGroupsTest {
     }
 
     @Test
-    fun `genres stay open while tag categories start collapsed and auto-expand on search`() {
-        val groups = GenreTagGroups.groups(
-            genres = listOf("Action"),
-            tags = listOf("Isekai"),
-            categories = mapOf("Isekai" to "Theme-Fantasy"),
-            genresTitle = "Genres",
-            otherTitle = "Tags",
+    fun `a closed category shows its marked tags and then the first few`() {
+        val tags = ('a'..'t').map { "Tag $it" }
+        val groups = GenreTagGroups.groups(tags, tags, tags.associateWith { "Theme-Other" }, "Genres", "Tags")
+        assertEquals("Theme", groups[1].section)
+        assertEquals(tags, GenreTagGroups.preview(groups[0]) { false }.map { it.name })
+
+        assertEquals(tags.take(8), GenreTagGroups.preview(groups[1]) { false }.map { it.name })
+        assertEquals(
+            listOf("Tag t") + tags.take(7),
+            GenreTagGroups.preview(groups[1]) { it.name == "Tag t" }.map { it.name },
         )
-        val genresGroup = groups[0]
-        val fantasyGroup = groups[1]
-
-        assertFalse(genresGroup.isCollapsible)
-        assertTrue(fantasyGroup.isCollapsible)
-
-        assertTrue(GenreTagGroups.isGroupExpanded(genresGroup, emptySet(), ""))
-        assertFalse(GenreTagGroups.isGroupExpanded(fantasyGroup, emptySet(), ""))
-        assertTrue(GenreTagGroups.isGroupExpanded(fantasyGroup, setOf("Theme / Fantasy"), ""))
-        assertTrue(GenreTagGroups.isGroupExpanded(fantasyGroup, emptySet(), "ise"))
+        // nothing worth folding
+        val short = GenreTagGroups.Group("Theme / Short", groups[1].entries.take(10))
+        assertEquals(10, GenreTagGroups.preview(short) { false }.size)
     }
 
     @Test

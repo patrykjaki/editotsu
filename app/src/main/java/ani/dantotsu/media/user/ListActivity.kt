@@ -5,14 +5,12 @@ import ani.dantotsu.others.ChipRowTransition
 import ani.dantotsu.others.labelWithActiveCount
 import ani.dantotsu.others.labelWithCount
 import android.os.Bundle
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.inputmethod.InputMethodManager
-import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
@@ -28,7 +26,6 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityListBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.hideSystemBarsExtendView
-import ani.dantotsu.media.GenreTagGroups
 import ani.dantotsu.media.SearchFiltersSheet
 import ani.dantotsu.others.useChoiceChips
 import ani.dantotsu.settings.saving.PrefManager
@@ -41,7 +38,6 @@ import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 class ListActivity : AppCompatActivity() {
     private lateinit var binding: ActivityListBinding
@@ -253,27 +249,16 @@ class ListActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderFilterBar() = ChipRowTransition.rebuild(binding.listFilterRow) { buildFilterBar() }
-
-    private fun buildFilterBar() {
+    /** Filters, the sort, then a pill for each filter that's on; the same row as Search's. */
+    private fun renderFilterBar() {
         val row = binding.listFilterRow
-        val inflater = LayoutInflater.from(this)
-        val density = resources.displayMetrics.density
-        val gapPx = (8 * density).roundToInt()
-        row.removeAllViews()
-
-        fun applyGap(view: View) {
-            val lp = view.layoutParams as? LinearLayout.LayoutParams
-                ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.marginEnd = gapPx
-            view.layoutParams = lp
-        }
-
         val filter = model.filter
         val activeCount = model.activeFilterCount()
+        val inflater = LayoutInflater.from(this)
+        val transition = ChipRowTransition(row)
+        fun chip(key: String, layout: Int) = transition.chip(key) { inflater.inflate(layout, row, false) } as Chip
 
-        // 1. Filters button-chip (same pattern as SearchFilterChips) opening the shared Filters sheet
-        val filtersChip = inflater.inflate(R.layout.item_search_chip, row, false) as Chip
+        val filtersChip = chip("filters", R.layout.item_search_chip)
         val filtersLabel = getString(R.string.search_filters)
         filtersChip.text = if (activeCount > 0) labelWithActiveCount(filtersLabel, activeCount) else filtersLabel
         filtersChip.contentDescription = if (activeCount > 0) "$filtersLabel $activeCount" else filtersLabel
@@ -301,13 +286,10 @@ class ListActivity : AppCompatActivity() {
                 onChanged = ::onFiltersChanged,
             )
         }
-        row.addView(filtersChip)
 
-        // 2. Sort dropdown chip
         val sortActive = filter.sort != ListSort.DEFAULT
-        SearchFiltersSheet.dropdownChip(
-            inflater = inflater,
-            group = row,
+        SearchFiltersSheet.bindDropdown(
+            chip = chip("sort", R.layout.item_filter_row_dropdown_chip),
             facetName = getString(R.string.chip_sort),
             label = SearchFiltersSheet.listSortLabel(this, filter.sort),
             selected = sortActive,
@@ -322,113 +304,24 @@ class ListActivity : AppCompatActivity() {
                 filter.sort = ListSort.DEFAULT
                 onFiltersChanged()
             }) else null,
-        ).also(::applyGap)
-
-        // 3. Genres & tags dropdown chip
-        val availGenres = model.getAllGenres()
-        val availTags = if (rescue) emptyList() else model.getAllTags()
-        val hasGenresOrTags = availGenres.isNotEmpty() || availTags.isNotEmpty() ||
-            filter.genres.isNotEmpty() || filter.excludedGenres.isNotEmpty() ||
-            (!rescue && (filter.tags.isNotEmpty() || filter.excludedTags.isNotEmpty()))
-        if (hasGenresOrTags) {
-            val inc = filter.genres + if (rescue) emptyList() else filter.tags
-            val exc = filter.excludedGenres + if (rescue) emptyList() else filter.excludedTags
-            val summary = GenreTagGroups.summary(inc, exc)
-            val facetName = getString(if (rescue) R.string.genres else R.string.genres_and_tags)
-            val selected = summary != null
-            SearchFiltersSheet.dropdownChip(
-                inflater = inflater,
-                group = row,
-                facetName = facetName,
-                label = summary ?: facetName,
-                selected = selected,
-                unselectedIcon = R.drawable.ic_label_24,
-                onTap = {
-                    SearchFiltersSheet.openListGenresAndTags(
-                        context = this,
-                        filter = filter,
-                        rescue = rescue,
-                        availableGenres = availGenres,
-                        availableTags = availTags,
-                        onChanged = ::onFiltersChanged,
-                    )
-                },
-                onClear = if (selected) ({
-                    filter.genres.clear()
-                    filter.excludedGenres.clear()
-                    filter.tags.clear()
-                    filter.excludedTags.clear()
-                    onFiltersChanged()
-                }) else null,
-            ).apply {
-                ellipsize = TextUtils.TruncateAt.END
-                maxWidth = (220 * density).roundToInt()
-                applyGap(this)
-            }
-        }
-
-        // 4. Format dropdown chip
-        val fmtFacet = getString(R.string.format)
-        val fmtVal = filter.format?.let(SearchFiltersSheet::pretty)
-        SearchFiltersSheet.dropdownChip(
-            inflater = inflater,
-            group = row,
-            facetName = fmtFacet,
-            label = fmtVal ?: fmtFacet,
-            selected = fmtVal != null,
-            onTap = {
-                SearchFiltersSheet.openListFormat(this, model.getAvailableFormats(anime), filter.format) { picked ->
-                    filter.format = picked
-                    onFiltersChanged()
-                }
-            },
-            onClear = if (fmtVal != null) ({
-                filter.format = null
-                onFiltersChanged()
-            }) else null,
-        ).also(::applyGap)
-
-        // 5. Year dropdown chip
-        val yearFacet = getString(R.string.year)
-        val yearVal = filter.year
-        SearchFiltersSheet.dropdownChip(
-            inflater = inflater,
-            group = row,
-            facetName = yearFacet,
-            label = yearVal?.toString() ?: yearFacet,
-            selected = yearVal != null,
-            onTap = {
-                SearchFiltersSheet.openListYear(this, yearVal, model.getMaxYear()) { picked ->
-                    filter.year = picked
-                    onFiltersChanged()
-                }
-            },
-            onClear = if (yearVal != null) ({
-                filter.year = null
-                onFiltersChanged()
-            }) else null,
-        ).also(::applyGap)
-
-        // 6. Release status dropdown chip
-        val statusFacet = getString(R.string.list_filter_release_status)
-        val statusVal = filter.status?.let(SearchFiltersSheet::pretty)
-        SearchFiltersSheet.dropdownChip(
-            inflater = inflater,
-            group = row,
-            facetName = statusFacet,
-            label = statusVal ?: statusFacet,
-            selected = statusVal != null,
-            onTap = {
-                SearchFiltersSheet.openListStatus(this, model.getAvailableStatuses(anime), filter.status) { picked ->
-                    filter.status = picked
-                    onFiltersChanged()
-                }
-            },
-            onClear = if (statusVal != null) ({
-                filter.status = null
-                onFiltersChanged()
-            }) else null,
         )
+
+        fun active(text: String, clear: () -> Unit) =
+            SearchFiltersSheet.bindActive(chip("set:$text", R.layout.item_search_chip), text) {
+                clear()
+                onFiltersChanged()
+            }
+        filter.genres.toList().forEach { active(it) { filter.genres.remove(it) } }
+        filter.excludedGenres.toList().forEach { active("−$it") { filter.excludedGenres.remove(it) } }
+        if (!rescue) {
+            filter.tags.toList().forEach { active(it) { filter.tags.remove(it) } }
+            filter.excludedTags.toList().forEach { active("−$it") { filter.excludedTags.remove(it) } }
+        }
+        filter.format?.let { active(SearchFiltersSheet.pretty(it)) { filter.format = null } }
+        filter.status?.let { active(SearchFiltersSheet.pretty(it)) { filter.status = null } }
+        filter.year?.let { active(it.toString()) { filter.year = null } }
+        if (filter.adultOnly && Anilist.adult) active(getString(R.string.adult)) { filter.adultOnly = false }
+        transition.commit()
     }
 
     private fun toggleSearchView(isVisible: Boolean) {

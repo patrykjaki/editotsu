@@ -53,9 +53,9 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <!-- Loader -->
-    <ProgressBar
+    <com.google.android.material.loadingindicator.LoadingIndicator
         android:id="@+id/gifProgressBar"
-        style="?android:attr/progressBarStyleSmall"
+        style="@style/Widget.Material3.LoadingIndicator"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"

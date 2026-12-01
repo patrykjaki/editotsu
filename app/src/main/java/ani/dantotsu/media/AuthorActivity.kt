@@ -121,7 +121,7 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                 lifecycleScope.launch {
                     if (Anilist.mutation.toggleFav(AnilistMutations.FavType.STAFF, author.id)) {
                         author.isFav = !author.isFav
-                        showFav(author.isFav)
+                        showFav(author.isFav, animate = true)
                     } else {
                         snackString("Failed to toggle favorite")
                     }
@@ -232,10 +232,8 @@ class AuthorActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         }
     }
 
-    private fun showFav(fav: Boolean) {
-        binding.characterFav.setImageResource(
-            if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-        )
+    private fun showFav(fav: Boolean, animate: Boolean = false) {
+        ani.dantotsu.others.applyFavouriteHeart(binding.characterFav, fav, animate)
         binding.characterFav.contentDescription =
             getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
     }

@@ -50,6 +50,8 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.sharedAxisDirection
+import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.settings.data.SettingsDataActivity
 import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.rows.markSegment
@@ -223,10 +225,26 @@ class DownloadQueueActivity : AppCompatActivity() {
                 else -> MediaType.ANIME
             }
             if (nextType != selectedType) {
+                val direction = sharedAxisDirection(
+                    mediaTypeOrder(selectedType),
+                    mediaTypeOrder(nextType),
+                )
                 selectedType = nextType
                 refreshUI()
+                val target = if (binding.downloadQueueEmptyState.isVisible) {
+                    binding.downloadQueueEmptyState
+                } else {
+                    binding.downloadQueueRecyclerView
+                }
+                target.sharedAxisX(direction)
             }
         }
+    }
+
+    private fun mediaTypeOrder(type: MediaType): Int = when (type) {
+        MediaType.ANIME -> 0
+        MediaType.MANGA -> 1
+        MediaType.NOVEL -> 2
     }
 
     private fun updateDeviceStorage() {
@@ -303,8 +321,6 @@ class DownloadQueueActivity : AppCompatActivity() {
             novelQueue.count { it.isActive }
         val totalQueued = (animeQueue.size + mangaQueue.size + novelQueue.size) - totalActive
 
-        updateSummaryCard(totalActive, totalQueued)
-
         val currentQueue = when (selectedType) {
             MediaType.ANIME -> animeQueue
             MediaType.MANGA -> mangaQueue
@@ -314,6 +330,8 @@ class DownloadQueueActivity : AppCompatActivity() {
         adapter.submitList(newItems)
 
         val empty = newItems.isEmpty()
+        updateSummaryCard(totalActive, totalQueued, empty)
+
         binding.downloadQueueEmptyState.isVisible = empty
         binding.downloadQueueRecyclerView.isVisible = !empty
         if (empty) {
@@ -335,7 +353,7 @@ class DownloadQueueActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSummaryCard(totalActive: Int, totalQueued: Int) {
+    private fun updateSummaryCard(totalActive: Int, totalQueued: Int, emptyStateVisible: Boolean) {
         val dm = Injekt.get<DownloadsManager>()
         val overview = DownloadsSummary.computeOverview(
             animeTitleSet = dm.animeDownloadedTypes.map { it.titleName }.toSet(),
@@ -365,10 +383,14 @@ class DownloadQueueActivity : AppCompatActivity() {
                 add(resources.getQuantityString(R.plurals.downloads_summary_novel_count, overview.novelTitles, overview.novelTitles))
             }
         }
-        binding.downloadsBreakdown.text = if (breakdownParts.isEmpty()) {
-            getString(R.string.downloads_no_titles)
-        } else {
-            breakdownParts.joinToString(" · ")
+        val hideEmptyLine = breakdownParts.isEmpty() && emptyStateVisible
+        binding.downloadsBreakdown.isVisible = !hideEmptyLine
+        if (!hideEmptyLine) {
+            binding.downloadsBreakdown.text = if (breakdownParts.isEmpty()) {
+                getString(R.string.downloads_no_titles)
+            } else {
+                breakdownParts.joinToString(" · ")
+            }
         }
 
         val activeText = formatInProgress(overview.activeCount, overview.queuedCount)

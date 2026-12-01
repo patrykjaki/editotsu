@@ -101,8 +101,8 @@ abstract class BaseParser {
             // the same time now, in two rounds, and judged in the same order as before.
             val mainName = mediaObj.mainName()
             val romaji = mediaObj.nameRomaji
-            setUserText("Searching : $mainName")
-            Logger.log("Searching : $mainName")
+            setUserText("Searching: $mainName")
+            Logger.log("Searching: $mainName")
             val (results, romajiResults) = coroutineScope {
                 val romajiSearch = if (romaji.isNotBlank() && romaji != mainName) {
                     async { searchOrEmpty(romaji) }
@@ -130,8 +130,8 @@ abstract class BaseParser {
                 val synonyms = mediaObj.synonyms.take(MAX_SYNONYM_SEARCHES)
                     .filter { it.isNotBlank() && it != mainName && it != romaji }
                 if (synonyms.isNotEmpty()) {
-                    setUserText("Searching : ${synonyms.first()}")
-                    Logger.log("Searching : $synonyms")
+                    setUserText("Searching: ${synonyms.first()}")
+                    Logger.log("Searching: $synonyms")
                     val synonymResults = coroutineScope {
                         synonyms.map { synonym -> async { searchOrEmpty(synonym) } }.map { it.await() }
                     }

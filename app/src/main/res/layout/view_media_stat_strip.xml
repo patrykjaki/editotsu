@@ -34,21 +34,19 @@
             <TextView
                 android:id="@+id/mediaStatScoreValue"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="wrap_content"
                 android:fontFamily="@font/poppins_bold"
                 android:gravity="center_horizontal"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="15sp"
-                app:autoSizeMaxTextSize="15sp"
-                app:autoSizeMinTextSize="11sp"
-                app:autoSizeTextType="uniform"
                 tools:text="8.6" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -66,6 +64,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/score"
                     android:textColor="?attr/colorOnSurfaceVariant"
@@ -85,21 +84,19 @@
             <TextView
                 android:id="@+id/mediaStatCountValue"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
                 android:fontFamily="@font/poppins_bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="15sp"
-                app:autoSizeMaxTextSize="15sp"
-                app:autoSizeMinTextSize="11sp"
-                app:autoSizeTextType="uniform"
                 tools:text="24" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -117,6 +114,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/info_stat_runtime"
                     android:textColor="?attr/colorOnSurfaceVariant"
@@ -136,21 +134,19 @@
             <TextView
                 android:id="@+id/mediaStatPopValue"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
                 android:fontFamily="@font/poppins_bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="15sp"
-                app:autoSizeMaxTextSize="15sp"
-                app:autoSizeMinTextSize="11sp"
-                app:autoSizeTextType="uniform"
                 tools:text="412k" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -168,6 +164,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/popularity"
                     android:textColor="?attr/colorOnSurfaceVariant"
@@ -187,21 +184,19 @@
             <TextView
                 android:id="@+id/mediaStatFavValue"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
                 android:fontFamily="@font/poppins_bold"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="15sp"
-                app:autoSizeMaxTextSize="15sp"
-                app:autoSizeMinTextSize="11sp"
-                app:autoSizeTextType="uniform"
                 tools:text="19k" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -219,6 +214,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
+                    android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/favourites"
                     android:textColor="?attr/colorOnSurfaceVariant"

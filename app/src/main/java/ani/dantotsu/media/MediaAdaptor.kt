@@ -197,11 +197,12 @@ class MediaAdaptor(
                         if (watchNextReason != null) {
                             b.itemCompactReason.text = watchNextReason
                         }
-                        b.itemCompactScore.text =
-                            ani.dantotsu.connections.anilist.cardScoreText(media.userScore, media.meanScore)
-                        b.itemCompactScoreBG.background = ContextCompat.getDrawable(
-                            b.root.context,
-                            (if (media.userScore != 0) R.drawable.item_user_score else R.drawable.item_score)
+                        ani.dantotsu.connections.anilist.bindScoreBadge(
+                            b.itemCompactScoreBG,
+                            b.itemCompactScore,
+                            b.imageView2,
+                            media.userScore,
+                            media.meanScore,
                         )
                         b.itemCompactUserProgress.text = (media.userProgress ?: "~").toString()
                         if (media.relation != null) {
@@ -251,32 +252,14 @@ class MediaAdaptor(
                         media.status == b.root.context.getString(R.string.status_releasing)
                     b.itemCompactTitle.text = media.userPreferredName
                     b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
-                    b.itemCompactScore.text =
-                        ani.dantotsu.connections.anilist.cardScoreText(media.userScore, media.meanScore)
-                    b.itemCompactScoreBG.background = ContextCompat.getDrawable(
-                        b.root.context,
-                        (if (media.userScore != 0) R.drawable.item_user_score else R.drawable.item_score)
+                    ani.dantotsu.connections.anilist.bindScoreBadge(
+                        b.itemCompactScoreBG,
+                        b.itemCompactScore,
+                        b.imageView2,
+                        media.userScore,
+                        media.meanScore,
                     )
-                    if (media.anime != null) {
-                        val itemTotal = " " + if ((media.anime.totalEpisodes
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.episode_plural) else b.root.context.getString(
-                            R.string.episode_singular
-                        )
-                        b.itemTotal.text = itemTotal
-                        b.itemCompactTotal.text =
-                            if (media.anime.nextAiringEpisode != null) (media.anime.nextAiringEpisode.toString() + " / " + (media.anime.totalEpisodes
-                                ?: "??").toString()) else (media.anime.totalEpisodes
-                                ?: "??").toString()
-                    } else if (media.manga != null) {
-                        val itemTotal = " " + if ((media.manga.totalChapters
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.chapter_plural) else b.root.context.getString(
-                            R.string.chapter_singular
-                        )
-                        b.itemTotal.text = itemTotal
-                        b.itemCompactTotal.text = "${media.manga.totalChapters ?: "??"}"
-                    }
+                    bindMediaCount(b.itemCompactTotal, b.itemTotal, media, compact = false)
                     if (position == mediaList.size - 2 && viewPager != null) viewPager.post {
                         val start = mediaList.size
                         mediaList.addAll(mediaList)
@@ -308,28 +291,15 @@ class MediaAdaptor(
                         media.status == b.root.context.getString(R.string.status_releasing)
                     b.itemCompactTitle.text = media.userPreferredName
                     bindCarouselLogo(media, b.itemCompactTitle, b.itemCompactLogo)
-                    b.itemCompactScore.text =
-                        ani.dantotsu.connections.anilist.cardScoreText(media.userScore, media.meanScore)
-                    b.itemCompactScoreBG.background = ContextCompat.getDrawable(
-                        b.root.context,
-                        (if (media.userScore != 0) R.drawable.item_user_score else R.drawable.item_score)
+                    b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
+                    ani.dantotsu.connections.anilist.bindScoreBadge(
+                        b.itemCompactScoreBG,
+                        b.itemCompactScore,
+                        b.imageView2,
+                        media.userScore,
+                        media.meanScore,
                     )
-                    if (media.anime != null) {
-                        b.itemTotal.text = " " + if ((media.anime.totalEpisodes
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.episode_plural)
-                        else b.root.context.getString(R.string.episode_singular)
-                        b.itemCompactTotal.text =
-                            if (media.anime.nextAiringEpisode != null) (media.anime.nextAiringEpisode.toString() + " / " + (media.anime.totalEpisodes
-                                ?: "??").toString()) else (media.anime.totalEpisodes
-                                ?: "??").toString()
-                    } else if (media.manga != null) {
-                        b.itemTotal.text = " " + if ((media.manga.totalChapters
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.chapter_plural)
-                        else b.root.context.getString(R.string.chapter_singular)
-                        b.itemCompactTotal.text = "${media.manga.totalChapters ?: "??"}"
-                    }
+                    bindMediaCount(b.itemCompactTotal, b.itemTotal, media, compact = false)
                     @SuppressLint("NotifyDataSetChanged")
                     if (position == mediaList.size - 2 && viewPager != null) viewPager.post {
                         val size = mediaList.size
@@ -366,11 +336,13 @@ class MediaAdaptor(
                         b.itemCompactSynopsis,
                         b.itemCompactLogoContainer
                     )
-                    b.itemCompactScore.text =
-                        ani.dantotsu.connections.anilist.cardScoreText(media.userScore, media.meanScore)
-                    b.itemCompactScoreBG.background = ContextCompat.getDrawable(
-                        b.root.context,
-                        (if (media.userScore != 0) R.drawable.item_user_score else R.drawable.item_score)
+                    b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
+                    ani.dantotsu.connections.anilist.bindScoreBadge(
+                        b.itemCompactScoreBG,
+                        b.itemCompactScore,
+                        b.imageView2,
+                        media.userScore,
+                        media.meanScore,
                     )
                     // Spoiler-safe: genres win; tag fallback excludes
                     // AniList media-spoiler tags (M1 HOLD Blocker 1).
@@ -380,22 +352,7 @@ class MediaAdaptor(
                         media.tagsIsSpoiler
                     )
                     b.itemCompactStatus.text = media.status ?: ""
-                    if (media.anime != null) {
-                        b.itemTotal.text = " " + if ((media.anime.totalEpisodes
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.episode_plural)
-                        else b.root.context.getString(R.string.episode_singular)
-                        b.itemCompactTotal.text =
-                            if (media.anime.nextAiringEpisode != null) (media.anime.nextAiringEpisode.toString() + " / " + (media.anime.totalEpisodes
-                                ?: "??").toString()) else (media.anime.totalEpisodes
-                                ?: "??").toString()
-                    } else if (media.manga != null) {
-                        b.itemTotal.text = " " + if ((media.manga.totalChapters
-                                ?: 0) != 1
-                        ) b.root.context.getString(R.string.chapter_plural)
-                        else b.root.context.getString(R.string.chapter_singular)
-                        b.itemCompactTotal.text = "${media.manga.totalChapters ?: "??"}"
-                    }
+                    bindMediaCount(b.itemCompactTotal, b.itemTotal, media, compact = true)
                     @SuppressLint("NotifyDataSetChanged")
                     if (position == mediaList.size - 2 && viewPager != null) viewPager.post {
                         val size = mediaList.size
@@ -639,8 +596,7 @@ class MediaAdaptor(
             CoverCountMode.BELOW -> pill.isVisible = false
         }
         // with the count on the cover the line under the title says when the next episode airs;
-        // finished shows leave it out and the title may take a third line. Watch next cards carry
-        // their own one-line reason under the title instead, keeping the title to two lines.
+        // finished shows leave it out. Watch next cards carry their own one-line reason instead.
         val hasReason = !media.watchNextReason.isNullOrBlank()
         val next = if (fav || hasReason || mode != CoverCountMode.COVER) null
             else nextEpisode(media.anime?.nextAiringEpisode, media.timeUntilAiring)
@@ -657,7 +613,6 @@ class MediaAdaptor(
             b.itemCompactUserProgress.text = ctx.getString(R.string.cover_next_episode, next.episode, inText)
             b.itemCompactTotal.text = ""
         }
-        b.itemCompactTitle.maxLines = if (mode == CoverCountMode.COVER && next == null && !fav && !hasReason) 3 else 2
         b.itemCompactProgressContainer.visibility = when {
             fav -> View.GONE
             // "New only" keeps the full count under the title too; the badge only adds what's unseen
@@ -707,6 +662,56 @@ class MediaAdaptor(
         )
         b.itemCompactPlayButton.contentDescription = desc
         androidx.appcompat.widget.TooltipCompat.setTooltipText(b.itemCompactPlayButton, desc)
+    }
+
+    private fun bindMediaCount(
+        totalView: android.widget.TextView,
+        unitView: android.widget.TextView,
+        media: Media,
+        compact: Boolean,
+    ) {
+        val ctx = totalView.context
+        if (media.anime != null) {
+            val next = media.anime.nextAiringEpisode
+            val total = media.anime.totalEpisodes
+            when {
+                next != null -> {
+                    totalView.isVisible = true
+                    unitView.isVisible = true
+                    totalView.text = "$next / ${total ?: "?"}"
+                    unitView.text = " ${ctx.getString(R.string.ep_short)}"
+                }
+                total != null && total > 0 -> {
+                    totalView.isVisible = true
+                    unitView.isVisible = true
+                    totalView.text = total.toString()
+                    unitView.text = " " + when {
+                        compact -> ctx.getString(R.string.ep_short)
+                        total != 1 -> ctx.getString(R.string.episode_plural)
+                        else -> ctx.getString(R.string.episode_singular)
+                    }
+                }
+                else -> {
+                    totalView.isVisible = false
+                    unitView.isVisible = false
+                }
+            }
+        } else if (media.manga != null) {
+            val total = media.manga.totalChapters
+            if (total != null && total > 0) {
+                totalView.isVisible = true
+                unitView.isVisible = true
+                totalView.text = total.toString()
+                unitView.text = " " + when {
+                    compact -> ctx.getString(R.string.ch_short)
+                    total != 1 -> ctx.getString(R.string.chapter_plural)
+                    else -> ctx.getString(R.string.chapter_singular)
+                }
+            } else {
+                totalView.isVisible = false
+                unitView.isVisible = false
+            }
+        }
     }
 
     inner class MediaViewHolder(val binding: ItemMediaCompactBinding) :

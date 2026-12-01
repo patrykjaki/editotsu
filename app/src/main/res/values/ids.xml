@@ -11,4 +11,7 @@
     <!-- ChipRowTransition: which chip a row child is, and the running spring -->
     <item name="chip_row_key" type="id" />
     <item name="chip_row_spring" type="id" />
+    <!-- ExpressiveMotion: in-flight heart pop and stepper roll/nudge animators -->
+    <item name="expressive_heart_anim" type="id" />
+    <item name="expressive_roll_anim" type="id" />
 </resources>

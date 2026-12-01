@@ -317,7 +317,10 @@ class MediaInfoFragment : Fragment() {
                     media.anime != null -> {
                         // the header above every tab already counts the episodes
                         stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_timer_24)
-                        stats.mediaStatCountLabel.setText(R.string.info_stat_runtime)
+                        stats.mediaStatCountLabel.setText(
+                            if (media.anime.totalEpisodes == 1) R.string.info_stat_runtime
+                            else R.string.info_stat_per_episode
+                        )
                         MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration)
                     }
                     media.manga != null -> {
@@ -402,6 +405,12 @@ class MediaInfoFragment : Fragment() {
                 (media.anime?.author ?: media.manga?.author)?.let { author ->
                     fact(R.string.author, author.name, if (offline) null else ({ openAuthor(author) }))
                 }
+                fact(
+                    R.string.info_total_runtime,
+                    MediaInfoFormatter.formatTotalRuntime(
+                        media.anime?.episodeDuration, media.anime?.totalEpisodes, finished = media.status == getString(R.string.status_finished),
+                    ),
+                )
                 fact(R.string.season, MediaInfoFormatter.formatSeason(media.anime?.season, media.anime?.seasonYear))
                 fact(R.string.start_date, MediaInfoFormatter.formatFuzzyDate(media.startDate))
                 fact(R.string.end_date, MediaInfoFormatter.formatFuzzyDate(media.endDate))

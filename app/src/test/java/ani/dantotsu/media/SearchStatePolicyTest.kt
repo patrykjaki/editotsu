@@ -92,11 +92,11 @@ class SearchStatePolicyTest {
         f.format = "TV"
         f.seasonYear = 2024
         f.sort = "POPULARITY_DESC"
-        // 2 genres + 1 excluded tag + format + year + sort = 6
-        assertEquals(6, SearchStatePolicy.activeFilterCount(f))
+        // 2 genres + 1 excluded tag + format + year = 5; the sort hides nothing
+        assertEquals(5, SearchStatePolicy.activeFilterCount(f))
 
         f.isAdult = true
-        assertEquals(7, SearchStatePolicy.activeFilterCount(f))
+        assertEquals(6, SearchStatePolicy.activeFilterCount(f))
 
         SearchStatePolicy.clearFilters(f)
         assertEquals(0, SearchStatePolicy.activeFilterCount(f))

@@ -33,6 +33,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -94,7 +95,6 @@
             android:id="@+id/rowTrailing"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone" />
@@ -103,7 +103,7 @@
             android:id="@+id/rowSwitch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginStart="8dp"
             android:clickable="false"
             android:focusable="false"
             android:importantForAccessibility="no"
@@ -124,14 +124,12 @@
 
     <com.google.android.material.slider.Slider
         android:id="@+id/rowSlider"
+        style="@style/Widget.Editotsu.Slider"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="28dp"
         android:visibility="gone"
-        app:labelBehavior="gone"
-        app:thumbColor="?attr/colorSecondary"
-        app:tickColorInactive="?attr/colorSecondary"
-        app:trackColorActive="?attr/colorSecondary" />
+        app:labelBehavior="gone" />
 
     <ani.dantotsu.others.ExpressiveSegmentGroup
         android:id="@+id/rowSegments"

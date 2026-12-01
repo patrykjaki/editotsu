@@ -42,13 +42,14 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         var releaseAtPeak = false
     }
 
+    /** A fixed growth instead of the 15%, for tiles too wide for it. */
+    var growDp: Float? = null
+
     private val items = HashMap<View, Item>()
     private val density = group.resources.displayMetrics.density
 
     fun onChildStateChanged(child: View) {
         if (child.parent !== group || !child.isClickable || !child.isLaidOut) return
-        // a wrapping group would push its last chip to the next line
-        if (group is ChipGroup && !group.isSingleLine) return
         if (child.isPressed) press(child) else release(child)
     }
 
@@ -105,8 +106,9 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
             val sides = listOfNotNull(previous, next).size
             if (sides == 0) return@forEachIndexed
             val wanted = p * growth(v) / sides
-            if (previous != null) { val g = wanted.coerceAtMost(room(previous)); start[i] += g; end[i - 1] -= g }
-            if (next != null) { val g = wanted.coerceAtMost(room(next)); end[i] += g; start[i + 1] -= g }
+            val spare = if (p > 0f && isFull(row.filter { line[it] == line[v] })) ROUNDING_PX else 0f
+            if (previous != null) { val g = wanted.coerceAtMost(room(previous)); start[i] += g; end[i - 1] -= g + spare }
+            if (next != null) { val g = wanted.coerceAtMost(room(next)); end[i] += g; start[i + 1] -= g + spare }
         }
         row.forEachIndexed { i, v ->
             val item = items[v] ?: return@forEachIndexed
@@ -132,9 +134,18 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         }
     }
 
-    /** M3 Expressive: a pressed button in a group takes 15% more width. */
+    private val wraps get() = group is ChipGroup && !group.isSingleLine
+
+    /** A line with no room left: a pixel of rounding would send its last chip to the next one. */
+    private fun isFull(line: List<View>): Boolean =
+        wraps && line.sumOf { items[it]?.width ?: 0 } + (line.size - 1) * (group as ChipGroup).chipSpacingHorizontal >
+            group.width - group.paddingLeft - group.paddingRight - line.size
+
+    /** M3 Expressive: a pressed button in a group takes 15% more width. In a scrolling chip row, only a hint. */
     private fun growth(v: View): Float =
-        (items[v]!!.width * GROW_RATIO).coerceIn(GROW_MIN_DP * density, GROW_MAX_DP * density)
+        if (growDp != null) growDp!! * density
+        else if (v is Chip && !wraps) CHIP_GROW_DP * density
+        else (items[v]!!.width * GROW_RATIO).coerceIn(GROW_MIN_DP * density, GROW_MAX_DP * density)
 
     /** What a neighbour can give up without squeezing its label. */
     private fun room(v: View): Float {
@@ -167,6 +178,8 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         const val GROW_RATIO = 0.15f
         const val GROW_MIN_DP = 8f
         const val GROW_MAX_DP = 20f
+        const val CHIP_GROW_DP = 4f
+        const val ROUNDING_PX = 2f
         /** A quick tap releases here, still on the way out, so the bounce never waits. */
         const val PEAK = 0.85f
     }
@@ -175,6 +188,9 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
 /** A [LinearLayout] whose children react to each other's press ([NeighbourSpring]). */
 class ExpressiveRowLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : LinearLayout(context, attrs) {
     private val neighbours by lazy(LazyThreadSafetyMode.NONE) { NeighbourSpring(this) }
+    var growDp: Float?
+        get() = neighbours.growDp
+        set(value) { neighbours.growDp = value }
     override fun childDrawableStateChanged(child: View) {
         super.childDrawableStateChanged(child)
         neighbours.onChildStateChanged(child)
@@ -209,6 +225,15 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
     private val container = context.getColorStateList(R.color.segment_container)
     private val content = context.getColorStateList(R.color.segment_content)
     private val fades = HashMap<Int, ValueAnimator>()
+    private val custom = HashMap<Int, Pair<ColorStateList, ColorStateList>>()
+
+    /** Other colours for one segment, as selectors on state_checked. */
+    fun setSegmentColors(button: MaterialButton, container: ColorStateList, content: ColorStateList) {
+        custom[button.id] = container to content
+        button.backgroundTintList = container
+        button.setTextColor(content)
+        button.iconTint = content
+    }
 
     init {
         addOnButtonCheckedListener { _, id, checked ->
@@ -219,6 +244,7 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
     private fun fade(button: MaterialButton, checked: Boolean) {
         fades.remove(button.id)?.cancel()
         if (!button.isLaidOut || !button.isShown) return
+        val (container, content) = custom[button.id] ?: (container to content)
         val from = state(!checked)
         val to = state(checked)
         val containerFrom = container.getColorForState(from, 0)

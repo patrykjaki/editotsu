@@ -27,6 +27,12 @@ internal object MediaInfoFormatter {
         }
     }
 
+    /** How long a finished show takes from start to end; null when there is nothing to add up. */
+    fun formatTotalRuntime(minutesPerEpisode: Int?, episodes: Int?, finished: Boolean): String? {
+        if (!finished || minutesPerEpisode == null || episodes == null || episodes < 2) return null
+        return formatCompactDuration(minutesPerEpisode * episodes)
+    }
+
     /**
      * MAL / Jikan stores popularity as a rank (#12); AniList stores user count (412k).
      */

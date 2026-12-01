@@ -372,6 +372,7 @@
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/mangaReaderSlider"
+                    style="@style/Widget.Editotsu.Slider"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
@@ -382,11 +383,8 @@
                     android:valueTo="100.0"
                     app:labelBehavior="floating"
                     app:labelStyle="@style/fontTooltip"
-                    app:thumbRadius="8dp"
                     app:tickColor="#0000"
-                    app:trackColorActive="?attr/colorPrimary"
-                    app:trackColorInactive="#4DFFFFFF"
-                    app:trackHeight="4dp" />
+                    app:trackColorInactive="#4DFFFFFF" />
 
             </FrameLayout>
 

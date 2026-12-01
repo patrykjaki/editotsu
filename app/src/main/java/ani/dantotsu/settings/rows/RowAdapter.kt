@@ -246,18 +246,24 @@ class RowAdapter(
                 b.rowMinus.isVisible = true
                 b.rowPlus.isVisible = true
                 b.rowValue.isVisible = true
-                fun show() {
+                fun show(rollDirection: Int = 0) {
                     val v = kind.get()
-                    b.rowValue.text = kind.format(context, v)
+                    ani.dantotsu.others.animateRollingStep(
+                        b.rowValue,
+                        kind.format(context, v),
+                        rollDirection,
+                    )
                     b.rowMinus.isEnabled = enabled && v > kind.from
                     b.rowPlus.isEnabled = enabled && v < kind.to
                     b.rowMinus.alpha = if (b.rowMinus.isEnabled) 1f else DISABLED_ALPHA
                     b.rowPlus.alpha = if (b.rowPlus.isEnabled) 1f else DISABLED_ALPHA
                 }
                 fun step(by: Float) {
-                    val next = snap(kind.get() + by, kind.from, kind.to, kind.step)
+                    val prev = kind.get()
+                    val next = snap(prev + by, kind.from, kind.to, kind.step)
                     kind.set(host, next)
-                    show()
+                    val direction = if (next != prev) (if (by > 0f) 1 else -1) else 0
+                    show(direction)
                 }
                 repeatOnHold(b.rowMinus) { step(-kind.step) }
                 repeatOnHold(b.rowPlus) { step(kind.step) }

@@ -12,7 +12,6 @@ object SearchStatePolicy {
     fun activeFilterCount(filters: AniMangaSearchResults?): Int {
         val f = filters ?: return 0
         var count = 0
-        if (f.sort != null) count++
         count += f.genres?.size ?: 0
         count += f.tags?.size ?: 0
         count += f.excludedGenres?.size ?: 0
@@ -29,7 +28,8 @@ object SearchStatePolicy {
     }
 
     /** True when any filter, sort order, or 18+ toggle is set (empty query still browses results). */
-    fun hasActiveFilters(filters: AniMangaSearchResults?): Boolean = activeFilterCount(filters) > 0
+    fun hasActiveFilters(filters: AniMangaSearchResults?): Boolean =
+        activeFilterCount(filters) > 0 || filters?.sort != null
 
     /** Clears every filter and sort on [filters] while keeping [AniMangaSearchResults.search]. */
     fun clearFilters(filters: AniMangaSearchResults) {

@@ -66,109 +66,72 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
 
         val chipRow = activity.findViewById<LinearLayout>(R.id.searchChips)
         val initialChips = chips(chipRow)
-        assertEquals("only Type + Filters when nothing is set", 2, initialChips.size)
+        assertEquals("only Type, Filters and Sort when nothing is set", 3, initialChips.size)
         assertTrue(initialChips[0].text.toString().startsWith("Anime"))
         assertEquals("Filters", initialChips[1].text.toString())
         assertFalse(initialChips[1].isChecked)
 
-        // Open Genres & tags sheet and cycle Action: blank -> INCLUDE -> EXCLUDE -> NONE
-        val dialog = GenreTagSheet.show(activity, activity.aniMangaResult) { activity.updateChips() }
-        assertNotNull(dialog)
+        val dialog = GenreTagSheet.show(activity, activity.aniMangaResult) { activity.updateChips() }!!
         idle()
-
-        val list = dialog!!.findViewById<RecyclerView>(R.id.genreTagList)!!
+        val list = dialog.findViewById<RecyclerView>(R.id.genreTagList)!!
         settle(list)
-        val pinnedScroll = dialog.findViewById<View>(R.id.genreTagSelectedScroll)!!
-        val pinnedRow = dialog.findViewById<LinearLayout>(R.id.genreTagSelectedRow)!!
-        assertEquals(View.GONE, pinnedScroll.visibility)
+        val strip = dialog.findViewById<View>(R.id.genreTagSelectedScroll)!!
+        val picked = dialog.findViewById<LinearLayout>(R.id.genreTagSelectedRow)!!
+        fun section(i: Int) = list.findViewHolderForAdapterPosition(i)!!.itemView
+        fun sectionChips(i: Int) = section(i).findViewById<ChipGroup>(R.id.genreTagChipGroup)!!
+            .let { g -> (0 until g.childCount).map { g.getChildAt(it) as Chip } }
+        assertEquals(View.GONE, strip.visibility)
 
-        // Position 0 is the open "Genres" wrapped ChipGroup; position 1+ are collapsible tag categories (closed by default).
-        val genresSection = list.findViewHolderForAdapterPosition(0)!!.itemView
-        val genresChips = genresSection.findViewById<ChipGroup>(R.id.genreTagChipGroup)!!
-        assertEquals(View.VISIBLE, genresChips.visibility)
-        val actionChip = (0 until genresChips.childCount)
-            .map { genresChips.getChildAt(it) as Chip }
-            .first { it.text.toString() == "Action" }
-
-        val firstTagSection = list.findViewHolderForAdapterPosition(1)!!.itemView
-        assertEquals(View.GONE, firstTagSection.findViewById<ChipGroup>(R.id.genreTagChipGroup)!!.visibility)
-
-        actionChip.performClick() // blank -> INCLUDE
+        // include: filled
+        val action = sectionChips(0).first { it.text.toString() == "Action" }
+        action.performClick()
         idle()
         assertEquals(listOf("Action"), activity.aniMangaResult.genres)
-        assertEquals(emptyList<String>(), activity.aniMangaResult.excludedGenres)
-        assertEquals(View.VISIBLE, pinnedScroll.visibility)
-        assertEquals(listOf("Action"), chips(pinnedRow).map { it.text.toString() })
+        assertTrue(action.isChecked)
+        assertEquals(View.VISIBLE, strip.visibility)
+        assertTrue(chips(picked).single().text.startsWith("Action"))
+        assertEquals("Filters 1", chips(chipRow)[1].text.toString())
+        assertTrue(chips(chipRow)[3].text.startsWith("Action"))
 
-        val afterInclude = chips(chipRow)
-        assertEquals(3, afterInclude.size)
-        assertEquals("Filters 1", afterInclude[1].text.toString())
-        assertTrue(afterInclude[1].isChecked)
-        assertEquals("Action", afterInclude[2].text.toString())
-        assertTrue(afterInclude[2].isCloseIconVisible)
-
-        actionChip.performClick() // INCLUDE -> EXCLUDE
+        // exclude mode: the same chip switches over, struck through, and a second tap clears it
+        dialog.findViewById<View>(R.id.genreTagExclude)!!.performClick()
+        action.performClick()
         idle()
         assertEquals(emptyList<String>(), activity.aniMangaResult.genres)
         assertEquals(listOf("Action"), activity.aniMangaResult.excludedGenres)
-        assertEquals(listOf("\u2212Action"), chips(pinnedRow).map { it.text.toString() })
-        val afterExclude = chips(chipRow)
-        assertEquals("Filters 1", afterExclude[1].text.toString())
-        assertEquals("\u2212Action", afterExclude[2].text.toString())
-
-        actionChip.performClick() // EXCLUDE -> NONE
+        assertTrue(action.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG != 0)
+        assertTrue(chips(chipRow)[3].text.startsWith("\u2212Action"))
+        action.performClick()
         idle()
-        assertEquals(emptyList<String>(), activity.aniMangaResult.genres)
         assertEquals(emptyList<String>(), activity.aniMangaResult.excludedGenres)
-        assertEquals(View.GONE, pinnedScroll.visibility)
-        val afterClear = chips(chipRow)
-        assertEquals(2, afterClear.size)
-        assertEquals("Filters", afterClear[1].text.toString())
-        assertFalse(afterClear[1].isChecked)
+        assertFalse(action.isChecked)
+        assertEquals(View.GONE, strip.visibility)
+        assertEquals(3, chips(chipRow).size)
 
-        // Pinned chip close button removes the selection and updates the category count badge
-        val fantasyIndex = (1 until list.adapter!!.itemCount).first { idx ->
-            list.findViewHolderForAdapterPosition(idx)?.itemView
-                ?.findViewById<TextView>(R.id.genreTagSectionTitle)?.text?.toString() == "Theme / Fantasy"
+        // tag categories are open; a picked tag counts on its header and leaves from the strip
+        dialog.findViewById<View>(R.id.genreTagInclude)!!.performClick()
+        val fantasy = (1 until list.adapter!!.itemCount).first {
+            section(it).findViewById<TextView>(R.id.genreTagSectionTitle)!!.text == "Theme / Fantasy"
         }
-        val fantasyHeader = list.findViewHolderForAdapterPosition(fantasyIndex)!!.itemView
-            .findViewById<View>(R.id.genreTagSectionHeader)!!
-        fantasyHeader.performClick()
+        val isekai = sectionChips(fantasy).single()
+        isekai.performClick()
         idle()
-        settle(list)
-        val fantasyChips = list.findViewHolderForAdapterPosition(fantasyIndex)!!.itemView
-            .findViewById<ChipGroup>(R.id.genreTagChipGroup)!!
-        assertEquals(View.VISIBLE, fantasyChips.visibility)
-        (fantasyChips.getChildAt(0) as Chip).performClick() // Isekai -> INCLUDE
-        idle()
-        val fantasyCount = list.findViewHolderForAdapterPosition(fantasyIndex)!!.itemView
-            .findViewById<TextView>(R.id.genreTagSectionCount)!!
-        assertEquals(View.VISIBLE, fantasyCount.visibility)
-        assertEquals("1", fantasyCount.text.toString())
-        assertEquals(listOf("Isekai"), chips(pinnedRow).map { it.text.toString() })
-
-        chips(pinnedRow).first().performCloseIconClick()
+        val count = section(fantasy).findViewById<TextView>(R.id.genreTagSectionCount)!!
+        assertEquals("1", count.text.toString())
+        chips(picked).single().performClick()
         idle()
         settle(list)
         assertEquals(emptyList<String>(), activity.aniMangaResult.tags)
-        assertEquals(View.GONE, pinnedScroll.visibility)
-        assertEquals(
-            View.GONE,
-            list.findViewHolderForAdapterPosition(fantasyIndex)!!.itemView
-                .findViewById<TextView>(R.id.genreTagSectionCount)!!.visibility,
-        )
+        assertFalse(isekai.isChecked)
+        assertEquals(View.GONE, strip.visibility)
+        assertEquals(View.GONE, count.visibility)
 
-        // Search box inside the sheet filters groups in place and auto-expands matching tag categories
-        val searchField = dialog.findViewById<EditText>(R.id.genreTagSearchText)!!
-        searchField.setText("isekai")
+        // search: one group of matches
+        dialog.findViewById<EditText>(R.id.genreTagSearchText)!!.setText("isekai")
         idle()
         settle(list)
-        assertEquals(1, list.adapter!!.itemCount) // 1 matching tag category ("Theme / Fantasy")
-        val matchChips = list.findViewHolderForAdapterPosition(0)!!.itemView
-            .findViewById<ChipGroup>(R.id.genreTagChipGroup)!!
-        assertEquals(View.VISIBLE, matchChips.visibility)
-        assertEquals(1, matchChips.childCount)
-        assertEquals("Isekai", (matchChips.getChildAt(0) as Chip).text.toString())
+        assertEquals(1, list.adapter!!.itemCount)
+        assertEquals(listOf("Isekai"), sectionChips(0).map { it.text.toString() })
         dialog.dismiss()
     }
 
@@ -183,7 +146,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
 
         val chipRow = activity.findViewById<LinearLayout>(R.id.searchChips)
         assertEquals("Filters 3", chips(chipRow)[1].text.toString())
-        assertEquals(listOf("Action", "TV", "2024"), chips(chipRow).drop(2).map { it.text.toString() })
+        assertEquals(listOf("Remove Action", "Remove TV", "Remove 2024"), chips(chipRow).drop(3).map { it.contentDescription })
 
         var commitCount = 0
         val sheet = SearchFiltersSheet.show(activity, SearchType.ANIME, activity.aniMangaResult) {
@@ -196,18 +159,13 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         assertEquals(View.VISIBLE, countBadge.visibility)
         assertEquals("3", countBadge.text.toString())
 
-        val primary = sheet.findViewById<ChipGroup>(R.id.searchFiltersPrimary)!!
         fun groupChips(group: ChipGroup) = (0 until group.childCount).map { group.getChildAt(it) as Chip }
-        assertEquals(listOf("Sort", "Genres & tags: Action"), groupChips(primary).take(2).map { it.contentDescription.toString() })
-        assertEquals(listOf(false, true), groupChips(primary).take(2).map { it.isChecked })
-        assertTrue(groupChips(primary).take(2).none { it.isCheckedIconVisible })
-
         val pickers = sheet.findViewById<ChipGroup>(R.id.searchFiltersPickers)!!
         assertEquals(
-            listOf("Format: TV", "Year: 2024", "Source"),
+            listOf("Genres & tags: Action", "Format: TV", "Year: 2024", "Source"),
             groupChips(pickers).map { it.contentDescription.toString() },
         )
-        assertEquals(listOf(true, true, false), groupChips(pickers).map { it.isChecked })
+        assertEquals(listOf(true, true, true, false), groupChips(pickers).map { it.isChecked })
         assertTrue(groupChips(pickers).none { it.isCheckedIconVisible })
 
         // Inline choice rows render directly (Status, Season, Country; no "More" fold) with no checkmarks.
@@ -238,8 +196,8 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         idle()
         assertEquals(null, activity.aniMangaResult.format)
         assertEquals("2", countBadge.text.toString())
-        assertEquals("Format", groupChips(pickers)[0].contentDescription.toString())
-        assertFalse(groupChips(pickers)[0].isChecked)
+        assertEquals("Format", groupChips(pickers)[1].contentDescription.toString())
+        assertFalse(groupChips(pickers)[1].isChecked)
 
         // Reset clears all filters inside the sheet and hides the reset icon and count pill.
         val reset = sheet.findViewById<View>(R.id.searchFiltersReset)!!
@@ -249,7 +207,6 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         assertEquals(View.GONE, reset.visibility)
         assertEquals(View.GONE, countBadge.visibility)
         assertTrue(groupChips(pickers).none { it.isChecked })
-        assertTrue(groupChips(primary).none { it.isChecked })
 
         // Primary CTA ("Show results", no check icon) commits once and dismisses.
         assertEquals(0, commitCount)
@@ -258,7 +215,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         apply.performClick()
         idle()
         assertEquals(1, commitCount)
-        assertEquals(2, chips(chipRow).size)
+        assertEquals(3, chips(chipRow).size)
         assertEquals("Filters", chips(chipRow)[1].text.toString())
     }
 
@@ -303,7 +260,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         val rescuePickerLabels = (0 until rescuePickers.childCount).map {
             (rescuePickers.getChildAt(it) as Chip).contentDescription.toString()
         }
-        assertEquals(listOf("Format", "Year"), rescuePickerLabels)
+        assertEquals(listOf("Genres", "Format", "Year"), rescuePickerLabels)
         val rescueInline = rescueSheet.findViewById<LinearLayout>(R.id.searchFiltersInlineContainer)!!
         assertEquals(1, rescueInline.childCount)
         assertEquals(
@@ -334,7 +291,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         assertTrue(chips(chipRow)[0].text.toString().startsWith("Characters"))
         activity.switchToType(AnilistSearch.SearchType.MANGA, autoSearch = false)
         idle()
-        assertEquals(2, chips(chipRow).size)
+        assertEquals(3, chips(chipRow).size)
         activity.onBackPressedDispatcher.onBackPressed()
         idle()
         assertEquals(7, chips(chipRow).size)
@@ -372,13 +329,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         if (scrollToTags) {
             val list = dialog.findViewById<RecyclerView>(R.id.genreTagList)!!
             settle(list)
-            // Expand "Theme / Fantasy" so the screenshot exercises open tag chips and an excluded chip
-            val fantasyHolder = (0 until list.adapter!!.itemCount)
-                .mapNotNull { list.findViewHolderForAdapterPosition(it) }
-                .firstOrNull {
-                    it.itemView.findViewById<TextView>(R.id.genreTagSectionTitle)?.text?.toString() == "Theme / Fantasy"
-                }
-            fantasyHolder?.itemView?.findViewById<View>(R.id.genreTagSectionHeader)?.performClick()
+            list.scrollToPosition(list.adapter!!.itemCount - 1)
             idle()
             settle(list)
         }

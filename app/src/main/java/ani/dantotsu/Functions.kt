@@ -311,9 +311,18 @@ fun Activity.setNavigationTheme() {
 fun ViewGroup.setBaseline(view: View, includeSystemNavBar: Boolean = true) {
     fun updateLayout() {
         val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        // In landscape, sidebars are vertical. We shouldn't use their height as bottom padding.
         val isVerticalSidebar = view.height > view.width && isLandscape
-        val baselineHeight = if (view.isVisible && !isVerticalSidebar) view.measuredHeight else 0
+        val barHeight = if (view.isVisible && !isVerticalSidebar) {
+            view.height.takeIf { it > 0 } ?: view.measuredHeight
+        } else 0
+        val barMargin = if (view.isVisible && !isVerticalSidebar) {
+            (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        } else 0
+        val systemNav = if (includeSystemNavBar) {
+            val inset = ViewCompat.getRootWindowInsets(this)
+                ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+            maxOf(inset, navBarHeight)
+        } else 0
 
         clipToPadding = false
 
@@ -321,7 +330,7 @@ fun ViewGroup.setBaseline(view: View, includeSystemNavBar: Boolean = true) {
             paddingLeft,
             paddingTop,
             paddingRight,
-            (if (includeSystemNavBar) navBarHeight else 0) + baselineHeight
+            maxOf(systemNav, barMargin) + barHeight
         )
         (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
             it.bottomMargin = 0
@@ -887,7 +896,70 @@ fun String.findBetween(a: String, b: String): String? {
     return string.ifEmpty { null }
 }
 
+private val ANILIST_DEFAULT_PERSON_REGEX =
+    Regex("""anilistcdn/(?:character|staff)/[^?#]*/default\.(?:jpg|jpeg|png|webp)$""", RegexOption.IGNORE_CASE)
+
+internal fun isAnilistDefaultPersonImage(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val clean = url.substringBefore('?').substringBefore('#')
+    return ANILIST_DEFAULT_PERSON_REGEX.containsMatchIn(clean)
+}
+
+private fun createPersonPlaceholderDrawable(context: Context): Drawable {
+    val bgColor = com.google.android.material.color.MaterialColors.getColor(
+        context,
+        com.google.android.material.R.attr.colorSurfaceContainerHigh,
+        Color.DKGRAY,
+    )
+    val iconColor = com.google.android.material.color.MaterialColors.getColor(
+        context,
+        com.google.android.material.R.attr.colorOnSurfaceVariant,
+        Color.LTGRAY,
+    )
+    val icon = androidx.appcompat.content.res.AppCompatResources.getDrawable(
+        context,
+        R.drawable.ic_round_person_24,
+    )?.mutate()?.apply { setTint(iconColor) }
+    val density = context.resources.displayMetrics.density
+    val minIconPx = (24f * density).toInt()
+    val maxIconPx = (56f * density).toInt()
+    val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = bgColor
+    }
+    return object : Drawable() {
+        override fun draw(canvas: android.graphics.Canvas) {
+            val b = bounds
+            canvas.drawRect(b, bgPaint)
+            icon?.let {
+                val side = (min(b.width(), b.height()) * 0.42f).toInt().coerceIn(minIconPx, maxIconPx)
+                val cx = b.centerX()
+                val cy = b.centerY()
+                it.setBounds(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
+                it.draw(canvas)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            bgPaint.alpha = alpha
+            icon?.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+            bgPaint.colorFilter = colorFilter
+            icon?.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
+    }
+}
+
 fun ImageView.loadImage(url: String?, size: Int = 0) {
+    if (isAnilistDefaultPersonImage(url)) {
+        tryWith { Glide.with(this.context).clear(this) }
+        setImageDrawable(createPersonPlaceholderDrawable(this.context))
+        return
+    }
     if (!url.isNullOrEmpty()) {
         val localFile = File(url)
         if (localFile.exists()) {
@@ -900,6 +972,11 @@ fun ImageView.loadImage(url: String?, size: Int = 0) {
 
 fun ImageView.loadImage(file: FileUrl?, size: Int = 0) {
     file?.url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { file.url }
+    if (isAnilistDefaultPersonImage(file?.url)) {
+        tryWith { Glide.with(this.context).clear(this) }
+        setImageDrawable(createPersonPlaceholderDrawable(this.context))
+        return
+    }
     if (file?.url?.isNotEmpty() == true) {
         tryWith {
             if (file.url.startsWith("content://")) {
@@ -916,6 +993,11 @@ fun ImageView.loadImage(file: FileUrl?, size: Int = 0) {
 
 fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
     file?.url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { file.url }
+    if (isAnilistDefaultPersonImage(file?.url)) {
+        tryWith { Glide.with(this.context).clear(this) }
+        setImageDrawable(createPersonPlaceholderDrawable(this.context))
+        return
+    }
     if (file?.url?.isNotEmpty() == true) {
         tryWith {
             if (file.url.startsWith("content://")) {
@@ -1646,6 +1728,11 @@ suspend fun View.pop() {
 }
 
 fun blurImage(imageView: ImageView, banner: String?) {
+    if (isAnilistDefaultPersonImage(banner)) {
+        tryWith { Glide.with(imageView.context).clear(imageView) }
+        imageView.setImageDrawable(createPersonPlaceholderDrawable(imageView.context))
+        return
+    }
     if (banner != null) {
         val radius = PrefManager.getVal<Float>(PrefName.BlurRadius).toInt()
         val sampling = PrefManager.getVal<Float>(PrefName.BlurSampling).toInt()
@@ -1753,8 +1840,24 @@ fun buildMarkwon(
     val markdownImageRequestOptions = RequestOptions()
         .downsample(DownsampleStrategy.AT_MOST)
         .override(maxImageWidth, maxImageHeight)
+    val poppinsRegular = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.poppins)
+    val poppinsBold = androidx.core.content.res.ResourcesCompat.getFont(activity, R.font.poppins_bold)
     val markwon = Markwon.builder(activity)
         .usePlugin(object : AbstractMarkwonPlugin() {
+            override fun configureTheme(builder: io.noties.markwon.core.MarkwonTheme.Builder) {
+                poppinsBold?.let { builder.headingTypeface(it) }
+            }
+
+            override fun beforeSetText(textView: TextView, markdown: Spanned) {
+                if (poppinsRegular != null &&
+                    (textView.typeface == null ||
+                        textView.typeface == Typeface.DEFAULT ||
+                        textView.typeface == Typeface.SANS_SERIF)
+                ) {
+                    textView.typeface = poppinsRegular
+                }
+            }
+
             override fun configureConfiguration(builder: MarkwonConfiguration.Builder) {
                 builder.linkResolver { _, link ->
                     openOrCopyAnilistLink(link)

@@ -23,6 +23,7 @@ import kotlin.math.ceil
  *  - "rows": avatar and two text bars per row
  *  - "circles": one row of round avatars with a name bar under each
  *  - "grid": rows of cover tiles, three across
+ *  - "titles": grouped rows with a small cover and a title (TitleSearchSheet)
  *  - "lines": label and value bars, for a details page
  *  - "tabs": a strip of tab labels
  *  - "agenda": calendar rows, a time, a cover and two text bars each
@@ -39,7 +40,7 @@ class SkeletonView @JvmOverloads constructor(
     private val ink = context.getThemeColor(com.google.android.material.R.attr.colorOnSurface)
 
     /** Blocks on a card are a tone darker than the card; blocks on the page are the card tone. */
-    private val onCard get() = tag == null || tag == PAGE || tag == ORDER || tag == MEDIA_LIST
+    private val onCard get() = tag == null || tag == PAGE || tag == ORDER || tag == MEDIA_LIST || tag == TITLES
 
     // On the bare page the tone comes from the text colour over the surface, which reads in
     // every theme; a card keeps the card colour the real rows use.
@@ -76,6 +77,7 @@ class SkeletonView @JvmOverloads constructor(
         CIRCLES -> CIRCLE_ROW_DP
         GRID -> 2 * GRID_ROW_DP
         MEDIA_LIST -> 4 * (MEDIA_LIST_CARD_DP + 8)
+        TITLES -> TITLE_COUNT * (TITLE_ROW_DP + 2)
         LINES -> LINE_COUNT * LINE_DP
         ROWS -> ROW_COUNT * ROW_DP
         TABS -> 48
@@ -120,6 +122,7 @@ class SkeletonView @JvmOverloads constructor(
             CIRCLES -> drawCircles(canvas)
             GRID -> drawGrid(canvas)
             MEDIA_LIST -> drawMediaList(canvas)
+            TITLES -> drawTitles(canvas)
             LINES -> drawLines(canvas)
             TABS -> drawTabs(canvas)
             AGENDA -> drawAgenda(canvas)
@@ -362,6 +365,30 @@ class SkeletonView @JvmOverloads constructor(
     }
 
     /** item_media_large: 16dp side gutter, 16dp card, 88x132dp cover (12dp corners) + title & metadata bars. */
+    private val rowPath = android.graphics.Path()
+
+    private fun drawTitles(canvas: Canvas) {
+        val side = 16 * dp
+        val end = width - side
+        val rowH = TITLE_ROW_DP * dp
+        for (i in 0 until TITLE_COUNT) {
+            val top = i * (rowH + 2 * dp)
+            val fade = 255 - i * (255 / (TITLE_COUNT + 1))
+            cardPaint.alpha = fade
+            blockPaint.alpha = fade
+            val t = if (i == 0) 20 * dp else 4 * dp
+            val b = if (i == TITLE_COUNT - 1) 20 * dp else 4 * dp
+            rowPath.rewind()
+            rowPath.addRoundRect(side, top, end, top + rowH, floatArrayOf(t, t, t, t, b, b, b, b), android.graphics.Path.Direction.CW)
+            canvas.drawPath(rowPath, cardPaint)
+            val left = side + 12 * dp
+            canvas.drawRoundRect(left, top + 12 * dp, left + 56 * dp, top + 92 * dp, 12 * dp, 12 * dp, blockPaint)
+            val text = left + 68 * dp
+            pill(canvas, text, top + 30 * dp, text + (end - 12 * dp - text) * 0.85f, 14 * dp)
+            pill(canvas, text, top + 56 * dp, text + (end - 12 * dp - text) * 0.4f, 12 * dp)
+        }
+    }
+
     private fun drawMediaList(canvas: Canvas) {
         val side = 16 * dp
         val end = width - side
@@ -407,6 +434,9 @@ class SkeletonView @JvmOverloads constructor(
         const val CIRCLES = "circles"
         const val GRID = "grid"
         const val MEDIA_LIST = "media_list"
+        const val TITLES = "titles"
+        const val TITLE_COUNT = 4
+        const val TITLE_ROW_DP = 104
         const val MEDIA_LIST_CARD_DP = 156
         const val LINES = "lines"
         const val TABS = "tabs"

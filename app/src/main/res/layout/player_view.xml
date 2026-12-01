@@ -257,32 +257,28 @@
         android:clipChildren="true"
         android:visibility="gone"
         app:cardBackgroundColor="#A9000000"
-        app:cardCornerRadius="24dp"
+        app:cardCornerRadius="28dp"
         app:contentPadding="4dp">
 
         <LinearLayout
-            android:layout_width="32dp"
+            android:layout_width="48dp"
             android:layout_height="236dp"
             android:orientation="vertical">
 
             <com.google.android.material.slider.Slider
                 android:id="@+id/exo_brightness"
+                style="@style/Widget.Editotsu.Slider"
                 android:layout_width="200dp"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:layout_marginTop="76dp"
                 android:layout_marginBottom="-20dp"
-                style="@style/Widget.Material3.Slider.Legacy"
                 android:rotation="270"
                 android:value="2"
                 android:valueFrom="0"
                 android:valueTo="10"
                 app:labelBehavior="gone"
-                app:thumbElevation="0dp"
-                app:thumbRadius="12dp"
-                app:trackColorActive="?attr/colorPrimary"
-                app:trackColorInactive="?attr/colorOnPrimary"
-                app:trackHeight="24dp" />
+                app:trackColorInactive="#4DFFFFFF" />
 
             <ImageView
                 android:layout_width="match_parent"
@@ -302,32 +298,28 @@
         android:clipChildren="true"
         android:visibility="gone"
         app:cardBackgroundColor="#A9000000"
-        app:cardCornerRadius="24dp"
+        app:cardCornerRadius="28dp"
         app:contentPadding="4dp">
 
         <LinearLayout
-            android:layout_width="32dp"
+            android:layout_width="48dp"
             android:layout_height="236dp"
             android:orientation="vertical">
 
             <com.google.android.material.slider.Slider
                 android:id="@+id/exo_volume"
+                style="@style/Widget.Editotsu.Slider"
                 android:layout_width="200dp"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:layout_marginTop="76dp"
                 android:layout_marginBottom="-20dp"
-                style="@style/Widget.Material3.Slider.Legacy"
                 android:rotation="270"
                 android:value="2"
                 android:valueFrom="0"
                 android:valueTo="10"
                 app:labelBehavior="gone"
-                app:thumbElevation="0dp"
-                app:thumbRadius="12dp"
-                app:trackColorActive="?attr/colorPrimary"
-                app:trackColorInactive="?attr/colorOnPrimary"
-                app:trackHeight="24dp" />
+                app:trackColorInactive="#4DFFFFFF" />
 
             <ImageView
                 android:layout_width="match_parent"

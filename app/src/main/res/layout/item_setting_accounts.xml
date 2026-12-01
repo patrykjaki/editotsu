@@ -131,102 +131,130 @@
             app:cardElevation="0dp">
 
             <LinearLayout
-                android:id="@+id/settingsMalLoginContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="8dp">
-
-                <ImageView
-                    android:id="@+id/settingsMalLogo"
-                    android:layout_width="24dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="4dp"
-                    android:layout_marginEnd="20dp"
-                    android:contentDescription="@string/myanimelist"
-                    app:srcCompat="@drawable/ic_myanimelist"
-                    app:tint="?attr/colorPrimary" />
+                android:orientation="vertical">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:id="@+id/settingsMalLoginContainer"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:gravity="center_vertical"
-                    android:minHeight="64dp"
-                    android:orientation="vertical">
+                    android:orientation="horizontal"
+                    android:padding="8dp">
 
-                    <TextView
-                        android:id="@+id/settingsMALUsername"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins_bold"
-                        android:text="@string/username"
-                        android:textColor="?attr/colorSecondary"
-                        android:textSize="16sp" />
+                    <ImageView
+                        android:id="@+id/settingsMalLogo"
+                        android:layout_width="24dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="20dp"
+                        android:contentDescription="@string/myanimelist"
+                        app:srcCompat="@drawable/ic_myanimelist"
+                        app:tint="?attr/colorPrimary" />
 
-                    <TextView
-                        android:id="@+id/settingsMALLogin"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="-16dp"
-                        android:layout_marginTop="-16dp"
-                        android:layout_marginBottom="-16dp"
-                        android:fontFamily="@font/poppins_bold"
-                        android:padding="16dp"
-                        android:text="@string/logout"
-                        android:textSize="14sp" />
+                        android:layout_weight="1"
+                        android:gravity="center_vertical"
+                        android:minHeight="64dp"
+                        android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/settingsMALLoginRequired"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:text="@string/login_to_anilist_first"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
+                        <TextView
+                            android:id="@+id/settingsMALUsername"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins_bold"
+                            android:text="@string/username"
+                            android:textColor="?attr/colorSecondary"
+                            android:textSize="16sp" />
+
+                        <TextView
+                            android:id="@+id/settingsMALLogin"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="-16dp"
+                            android:layout_marginTop="-16dp"
+                            android:layout_marginBottom="-16dp"
+                            android:fontFamily="@font/poppins_bold"
+                            android:padding="16dp"
+                            android:text="@string/logout"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/settingsMALLoginRequired"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins"
+                            android:text="@string/login_to_anilist_first"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="14sp"
+                            android:visibility="gone" />
+
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/settingsMALLogout"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/logout"
+                        android:src="@drawable/ic_round_logout_24"
+                        android:visibility="gone"
+                        app:tint="?attr/colorOnSurfaceVariant"
+                        tools:visibility="visible" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/settingsMALAvatarContainer"
+                        android:layout_width="51dp"
+                        android:layout_height="51dp"
+                        android:layout_marginStart="4dp"
+                        android:backgroundTint="@color/nav_bg_inv"
+                        app:cardCornerRadius="26dp">
+
+                        <com.google.android.material.imageview.ShapeableImageView
+                            android:id="@+id/settingsMALAvatar"
+                            android:layout_width="51dp"
+                            android:layout_height="51dp"
+                            android:scaleType="center"
+                            app:srcCompat="@drawable/ic_round_person_24"
+                            tools:ignore="ContentDescription,ImageContrastCheck" />
+
+                    </com.google.android.material.card.MaterialCardView>
 
                 </LinearLayout>
 
-                <ImageButton
+                <LinearLayout
                     android:id="@+id/settingsAccountHelp"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/account_help"
-                    android:src="@drawable/ic_round_help_24"
-                    app:tint="?attr/colorPrimary" />
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="52dp"
+                    android:paddingEnd="16dp">
 
-                <ImageButton
-                    android:id="@+id/settingsMALLogout"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center_vertical"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/logout"
-                    android:src="@drawable/ic_round_logout_24"
-                    android:visibility="gone"
-                    app:tint="?attr/colorOnSurfaceVariant"
-                    tools:visibility="visible" />
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/poppins"
+                        android:text="@string/account_help"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp" />
 
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/settingsMALAvatarContainer"
-                    android:layout_width="51dp"
-                    android:layout_height="51dp"
-                    android:layout_marginStart="4dp"
-                    android:backgroundTint="@color/nav_bg_inv"
-                    app:cardCornerRadius="26dp">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/settingsMALAvatar"
-                        android:layout_width="51dp"
-                        android:layout_height="51dp"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_round_person_24"
-                        tools:ignore="ContentDescription,ImageContrastCheck" />
-
-                </com.google.android.material.card.MaterialCardView>
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/ic_round_arrow_forward_ios_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
 
             </LinearLayout>
 

@@ -148,20 +148,12 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
 
-            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
-                super.onSelectedChanged(viewHolder, actionState)
-                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
-                    viewHolder?.itemView?.let { ExtensionCardDecoration.lift(it) }
-                }
-            }
-
             override fun clearView(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder
             ) {
                 super.clearView(recyclerView, viewHolder)
                 extensionsAdapter.updatePref()
-                ExtensionCardDecoration.drop(viewHolder.itemView)
             }
         }
         ExtensionReorder.attach(itemTouchHelperCallback, extensionsRecyclerView, binding.extensionsSwipeRefresh)

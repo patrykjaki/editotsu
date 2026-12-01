@@ -125,7 +125,7 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                         if (success) {
                             isFav = !isFav
                             favCount = (favCount + if (isFav) 1 else -1).coerceAtLeast(0)
-                            showFav(isFav, favCount)
+                            showFav(isFav, favCount, animate = true)
                         }
                     }
                 }
@@ -215,10 +215,8 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     }
 
     // Filled heart = favourite, like the character page; state by shape, not colour.
-    private fun showFav(fav: Boolean, count: Int) {
-        binding.characterFavCount.setIconResource(
-            if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24
-        )
+    private fun showFav(fav: Boolean, count: Int, animate: Boolean = false) {
+        ani.dantotsu.others.applyFavouriteHeart(binding.characterFavCount, fav, animate)
         binding.characterFavCount.text = if (count > 0) compactCount(count) else ""
         binding.characterFavCount.contentDescription =
             getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)

@@ -144,16 +144,15 @@
         android:visibility="gone"
         tools:visibility="visible">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/themesStatusProgress"
+            style="@style/Widget.Material3.LoadingIndicator"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:importantForAccessibility="no"
-            android:indeterminate="true"
             android:visibility="gone"
-            app:indicatorSize="16dp"
-            app:trackThickness="2dp"
+            app:indicatorSize="20dp"
             tools:visibility="visible" />
 
         <TextView

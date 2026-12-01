@@ -205,20 +205,17 @@ class AnimeThemesList(
     }
 
     private fun bindFavourite(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {
-        fun apply() {
+        fun apply(animate: Boolean) {
             val fav = ThemeFavourites.isFavourite(track.themeId)
-            row.themeFavourite.setImageResource(if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24)
-            row.themeFavourite.imageTintList = ColorStateList.valueOf(color(
-                if (fav) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant
-            ))
+            ani.dantotsu.others.applyFavouriteHeart(row.themeFavourite, fav, animate)
             val label = context.getString(if (fav) R.string.theme_favourite_remove else R.string.theme_favourite_add)
             row.themeFavourite.contentDescription = label
             row.themeFavourite.tooltipText = label
         }
-        apply()
+        apply(animate = false)
         row.themeFavourite.setOnClickListener {
             ThemeFavourites.toggle(track.mediaId, track.showTitle, track)
-            apply()
+            apply(animate = true)
         }
     }
 

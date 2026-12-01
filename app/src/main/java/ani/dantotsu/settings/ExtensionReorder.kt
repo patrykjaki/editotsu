@@ -10,7 +10,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 /**
  * Long-press reordering on an installed-extensions list that also has pull-to-refresh
  * and horizontal tab swiping. Disables [SwipeRefreshLayout] and pager swiping while a
- * drag is active so dragging moves the row cleanly, and re-enables both once settled.
+ * drag is active so dragging moves the row cleanly, drives [ExtensionCardDecoration]
+ * corner detach/rejoin on lift/move/drop, and never enables swipe-to-uninstall.
  */
 internal object ExtensionReorder {
     fun attach(callback: ItemTouchHelper.Callback, list: RecyclerView, swipe: SwipeRefreshLayout) {
@@ -23,13 +24,21 @@ internal object ExtensionReorder {
 
             override fun isLongPressDragEnabled(): Boolean = true
 
-            override fun isItemViewSwipeEnabled(): Boolean = callback.isItemViewSwipeEnabled
+            // No swipe-to-uninstall on installed extensions.
+            override fun isItemViewSwipeEnabled(): Boolean = false
 
             override fun onMove(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder,
-            ): Boolean = callback.onMove(recyclerView, viewHolder, target)
+            ): Boolean {
+                val moved = callback.onMove(recyclerView, viewHolder, target)
+                if (moved) {
+                    recyclerView.extensionCardDecoration()
+                        ?.onDragMove(recyclerView, target.bindingAdapterPosition)
+                }
+                return moved
+            }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 callback.onSwiped(viewHolder, direction)
@@ -41,7 +50,10 @@ internal object ExtensionReorder {
                         dragging = true
                         swipe.isEnabled = false
                         list.context.extensionsActivity()?.setReorderDragging(true)
-                        viewHolder?.itemView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        viewHolder?.let { holder ->
+                            holder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            list.extensionCardDecoration()?.onDragStart(list, holder)
+                        }
                     }
                     ItemTouchHelper.ACTION_STATE_IDLE -> {
                         swipe.isEnabled = true
@@ -60,10 +72,19 @@ internal object ExtensionReorder {
                     dragging = false
                     list.context.extensionsActivity()?.setReorderDragging(false)
                 }
+                recyclerView.extensionCardDecoration()?.onDragEnd(recyclerView, viewHolder)
                 callback.clearView(recyclerView, viewHolder)
             }
         }
         ItemTouchHelper(wrapped).attachToRecyclerView(list)
+    }
+
+    private fun RecyclerView.extensionCardDecoration(): ExtensionCardDecoration? {
+        for (i in 0 until itemDecorationCount) {
+            val d = getItemDecorationAt(i)
+            if (d is ExtensionCardDecoration) return d
+        }
+        return null
     }
 
     private fun Context.extensionsActivity(): ExtensionsActivity? {

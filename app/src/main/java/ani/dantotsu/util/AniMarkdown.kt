@@ -1,5 +1,8 @@
 package ani.dantotsu.util
 
+import android.util.Base64
+import ani.dantotsu.R
+import ani.dantotsu.currContext
 import ani.dantotsu.getYoutubeId
 import ani.dantotsu.util.ColorEditor.Companion.toCssColor
 
@@ -112,6 +115,21 @@ class AniMarkdown { //istg anilist has the worst api
                 .underlineToHtml()
         }
 
+        @Volatile
+        private var cachedPoppinsCss: String? = null
+
+        private fun poppinsFontFaceCss(): String {
+            cachedPoppinsCss?.let { return it }
+            val ctx = currContext() ?: return ""
+            val css = runCatching {
+                val bytes = ctx.resources.openRawResource(R.font.poppins).use { it.readBytes() }
+                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                "@font-face { font-family: 'Poppins'; src: url('data:font/ttf;base64,$b64') format('truetype'); }"
+            }.getOrDefault("")
+            if (css.isNotEmpty()) cachedPoppinsCss = css
+            return css
+        }
+
         fun getFullAniHTML(html: String, textColor: Int): String {
             val basicHtml = getBasicAniHTML(html)
 
@@ -121,9 +139,11 @@ class AniMarkdown { //istg anilist has the worst api
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, charset=UTF-8">
         <style>
+            ${poppinsFontFaceCss()}
             body {
                 background-color: transparent;
                 color: ${textColor.toCssColor()};
+                font-family: 'Poppins', sans-serif;
                 margin: 0;
                 padding: 0;
                 max-width: 100%;

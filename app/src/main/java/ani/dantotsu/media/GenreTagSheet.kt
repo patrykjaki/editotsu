@@ -4,22 +4,28 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.util.TypedValue
+import android.graphics.Paint
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
-import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.core.view.updatePaddingRelative
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.ChangeBounds
+import androidx.transition.TransitionManager
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
@@ -29,17 +35,22 @@ import ani.dantotsu.media.GenreTagGroups.Entry
 import ani.dantotsu.media.GenreTagGroups.Group
 import ani.dantotsu.media.GenreTagGroups.Kind
 import ani.dantotsu.media.GenreTagGroups.Mark
+import ani.dantotsu.others.ChipRowTransition
+import ani.dantotsu.others.ExpressiveChip
+import ani.dantotsu.others.setClearableText
+import ani.dantotsu.others.useChoiceChips
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.R as MR
 
 /**
- * Unified genres & tags bottom sheet: search field on top, pinned row of selected chips,
- * Genres as wrapped M3 filter chips, and Tags grouped by collapsible categories (closed by default)
- * as wrapped M3 filter chips. Each chip cycles unselected -> ✓ include -> ✕ exclude -> unselected.
+ * Genres and tags in one sheet. The mode above the list says what a tap does (include or exclude);
+ * tag categories show their first few and unfold; the strip jumps between them; what is picked sits
+ * at the bottom with the way out.
  */
 object GenreTagSheet {
 
@@ -57,23 +68,20 @@ object GenreTagSheet {
         val categories = Anilist.tagCategories.ifEmpty {
             GenreTagGroups.decodeCategories(PrefManager.getVal(PrefName.TagCategories))
         }
-        val tagsLabel = context.getString(R.string.tags)
-        val allGroups = GenreTagGroups.groups(
+        val groups = GenreTagGroups.groups(
             genres = genres,
             tags = tags,
             categories = categories,
             genresTitle = context.getString(R.string.genres),
-            otherTitle = tagsLabel,
+            otherTitle = context.getString(R.string.tags),
         )
-        if (allGroups.isEmpty()) return null
-        val fullGroupsByTitle = allGroups.associateBy { it.title }
+        if (groups.isEmpty()) return null
 
-        val incGenres = (filters.genres ?: mutableListOf()).toMutableList()
-        val excGenres = (filters.excludedGenres ?: mutableListOf()).toMutableList()
-        val incTags = (filters.tags ?: mutableListOf()).toMutableList()
-        val excTags = (filters.excludedTags ?: mutableListOf()).toMutableList()
-        val expandedCategories = HashSet<String>()
-        var currentQuery = ""
+        val incGenres = filters.genres.orEmpty().toMutableList()
+        val excGenres = filters.excludedGenres.orEmpty().toMutableList()
+        val incTags = filters.tags.orEmpty().toMutableList()
+        val excTags = filters.excludedTags.orEmpty().toMutableList()
+        var mode = Mark.INCLUDE
 
         val dialog = BottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
@@ -84,127 +92,159 @@ object GenreTagSheet {
             b.genreTagSearchText.hint = context.getString(R.string.search_hint, genresWord.lowercase())
         }
 
-        fun selectedTotal() = incGenres.size + excGenres.size + incTags.size + excTags.size
-        fun hasAny() = selectedTotal() > 0
-
         fun markOf(entry: Entry): Mark = when (entry.kind) {
             Kind.GENRE -> GenreTagGroups.markOf(entry.name, incGenres, excGenres)
             Kind.TAG -> GenreTagGroups.markOf(entry.name, incTags, excTags)
         }
 
-        fun setMark(entry: Entry, mark: Mark) {
-            when (entry.kind) {
-                Kind.GENRE -> GenreTagGroups.set(entry.name, mark, incGenres, excGenres)
-                Kind.TAG -> GenreTagGroups.set(entry.name, mark, incTags, excTags)
-            }
+        fun setMark(entry: Entry, mark: Mark) = when (entry.kind) {
+            Kind.GENRE -> GenreTagGroups.set(entry.name, mark, incGenres, excGenres)
+            Kind.TAG -> GenreTagGroups.set(entry.name, mark, incTags, excTags)
         }
 
         lateinit var adapter: SectionAdapter
-        lateinit var syncToFilters: (Boolean) -> Unit
+        lateinit var changed: () -> Unit
 
-        fun renderSelectedRow() {
+        fun renderDock() {
             val selected = GenreTagGroups.selected(incGenres, excGenres, incTags, excTags)
-            val hasSelected = selected.isNotEmpty()
-            b.genreTagSelectedScroll.isVisible = hasSelected
-            b.genreTagSelectedDivider.isVisible = hasSelected
-            b.genreTagSelectedRow.removeAllViews()
+            if (b.genreTagSelectedScroll.isVisible != selected.isNotEmpty() && b.root.isLaidOut) {
+                TransitionManager.beginDelayedTransition(
+                    b.root, ChangeBounds().setDuration(200L).addTarget(b.genreTagDock).addTarget(b.genreTagList),
+                )
+            }
+            b.genreTagSelectedScroll.isVisible = selected.isNotEmpty()
+            val row = ChipRowTransition(b.genreTagSelectedRow)
             for (item in selected) {
-                val chip = inflater.inflate(
-                    R.layout.item_search_input_chip,
-                    b.genreTagSelectedRow,
-                    false,
-                ) as Chip
-                val isExclude = item.mark == Mark.EXCLUDE
-                chip.text = if (isExclude) "\u2212${item.entry.name}" else item.entry.name
-                if (isExclude) {
-                    val bg = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorErrorContainer)
-                    val fg = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnErrorContainer)
-                    chip.chipBackgroundColor = ColorStateList.valueOf(bg)
-                    chip.setTextColor(fg)
-                    chip.closeIconTint = ColorStateList.valueOf(fg)
-                }
-                chip.contentDescription = context.getString(
-                    if (isExclude) R.string.genre_tag_excluded else R.string.genre_tag_included,
-                    item.entry.name,
-                )
-                chip.closeIconContentDescription = context.getString(R.string.remove_filter, item.entry.name)
+                val chip = row.chip("${item.entry.kind}:${item.entry.name}") {
+                    inflater.inflate(R.layout.item_genre_tag_chip, b.genreTagSelectedRow, false).also {
+                        it.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                            marginEnd = (8 * context.resources.displayMetrics.density).toInt()
+                        }
+                    }
+                } as ExpressiveChip
+                paint(chip, item.entry, item.mark)
+                chip.setClearableText(item.entry.name)
+                chip.contentDescription = context.getString(R.string.remove_filter, item.entry.name)
                 chip.setOnClickListener {
-                    setMark(item.entry, markOf(item.entry).next())
-                    syncToFilters(true)
-                }
-                chip.setOnCloseIconClickListener {
                     setMark(item.entry, Mark.NONE)
-                    syncToFilters(true)
+                    changed()
+                    adapter.refresh()
                 }
-                b.genreTagSelectedRow.addView(chip)
             }
-        }
-
-        fun renderHeaderCount() {
-            val total = selectedTotal()
-            b.genreTagReset.isVisible = total > 0
-            b.genreTagCount.isVisible = total > 0
-            if (total > 0) {
-                b.genreTagCount.text = total.toString()
+            row.commit()
+            b.genreTagCount.isVisible = selected.isNotEmpty()
+            b.genreTagReset.isEnabled = selected.isNotEmpty()
+            if (selected.isNotEmpty()) {
+                b.genreTagCount.text = selected.size.toString()
                 b.genreTagCount.contentDescription = context.resources.getQuantityString(
-                    R.plurals.search_filters_active_count_cd,
-                    total,
-                    total,
+                    R.plurals.search_filters_active_count_cd, selected.size, selected.size,
                 )
             }
         }
 
-        syncToFilters = { refreshList ->
+        changed = {
             filters.genres = incGenres.toMutableList()
             filters.excludedGenres = excGenres.toMutableList()
             filters.tags = incTags.toMutableList()
             filters.excludedTags = excTags.toMutableList()
-            renderHeaderCount()
-            renderSelectedRow()
-            if (refreshList) adapter.notifyDataSetChanged()
+            renderDock()
             onChanged()
         }
 
-        fun cycleFromGroup(entry: Entry): Mark {
-            val next = markOf(entry).next()
-            setMark(entry, next)
-            syncToFilters(false)
-            return next
-        }
-
         adapter = SectionAdapter(
-            groups = allGroups,
-            tagsLabel = tagsLabel,
-            expandedCategories = expandedCategories,
-            queryProvider = { currentQuery },
+            groups = groups,
             markOf = ::markOf,
-            selectedCountOf = { group ->
-                val fullGroup = fullGroupsByTitle[group.title] ?: group
-                GenreTagGroups.selectedCountInGroup(fullGroup, incGenres, excGenres, incTags, excTags)
+            countOf = { GenreTagGroups.selectedCountInGroup(it, incGenres, excGenres, incTags, excTags) },
+            onTap = { entry ->
+                val next = markOf(entry).tapped(mode)
+                setMark(entry, next)
+                changed()
+                next
             },
-            onCycle = ::cycleFromGroup,
         )
-        b.genreTagList.layoutManager = LinearLayoutManager(context)
+        val layoutManager = LinearLayoutManager(context)
+        b.genreTagList.layoutManager = layoutManager
         b.genreTagList.adapter = adapter
         b.genreTagList.itemAnimator = null
 
-        renderHeaderCount()
-        renderSelectedRow()
-        b.genreTagReset.setOnClickListener {
-            incGenres.clear()
-            excGenres.clear()
-            incTags.clear()
-            excTags.clear()
-            syncToFilters(true)
+        val sections = groups.map { it.section }.distinct()
+        val jumpChips = if (sections.size < 2) emptyList() else sections.map { section ->
+            (inflater.inflate(R.layout.item_picker_filter_chip, b.genreTagJump, false) as Chip).apply {
+                id = View.generateViewId()
+                text = section
+                b.genreTagJump.addView(this)
+            }
+        }
+        b.genreTagJump.useChoiceChips()
+        b.genreTagJumpScroll.isVisible = jumpChips.isNotEmpty()
+        // while a tap on the strip is still scrolling, the list doesn't move the choice
+        var jumping = false
+        var shownSection = sections.first()
+        fun follow(section: String) {
+            val chip = jumpChips.getOrNull(sections.indexOf(section)) ?: return
+            if (shownSection == section) return
+            shownSection = section
+            b.genreTagJump.check(chip.id)
+            b.genreTagJumpScroll.post {
+                b.genreTagJumpScroll.smoothScrollTo(chip.left - (b.genreTagJumpScroll.width - chip.width) / 2, 0)
+            }
+        }
+        jumpChips.forEachIndexed { i, chip ->
+            chip.setOnClickListener {
+                jumping = true
+                follow(sections[i])
+                val scroller = object : LinearSmoothScroller(context) {
+                    override fun getVerticalSnapPreference() = SNAP_TO_START
+                }
+                scroller.targetPosition = groups.indexOfFirst { it.section == sections[i] }
+                layoutManager.startSmoothScroll(scroller)
+            }
+        }
+        jumpChips.firstOrNull()?.let { b.genreTagJump.check(it.id) }
+        b.genreTagList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(list: RecyclerView, state: Int) {
+                if (state != RecyclerView.SCROLL_STATE_SETTLING) jumping = false
+            }
+
+            override fun onScrolled(list: RecyclerView, dx: Int, dy: Int) {
+                if (jumping || dy == 0) return
+                val last = !list.canScrollVertically(1)
+                val at = if (last) layoutManager.findLastVisibleItemPosition() else layoutManager.findFirstVisibleItemPosition()
+                adapter.groupAt(at)?.let { follow(it.section) }
+            }
+        })
+
+        fun color(attr: Int) = MaterialColors.getColor(b.root, attr)
+        b.genreTagMode.setSegmentColors(
+            b.genreTagExclude,
+            container = checkedColors(color(MR.attr.colorErrorContainer), color(MR.attr.colorSurfaceContainerHigh)),
+            content = checkedColors(color(MR.attr.colorOnErrorContainer), color(MR.attr.colorOnSurfaceVariant)),
+        )
+        b.genreTagMode.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) mode = if (id == R.id.genreTagExclude) Mark.EXCLUDE else Mark.INCLUDE
         }
 
+        renderDock()
+        b.genreTagReset.setOnClickListener {
+            listOf(incGenres, excGenres, incTags, excTags).forEach { it.clear() }
+            changed()
+            adapter.refresh()
+        }
+        b.genreTagDone.setOnClickListener { dialog.dismiss() }
+
+        b.genreTagEmpty.emptyIcon.setImageResource(R.drawable.ic_round_search_24)
+        b.genreTagEmpty.emptyText.setText(R.string.genre_tag_empty)
         b.genreTagSearchText.doAfterTextChanged { text ->
-            currentQuery = text?.toString().orEmpty()
-            b.genreTagSearchClear.isVisible = currentQuery.isNotEmpty()
-            val filtered = GenreTagGroups.search(allGroups, currentQuery)
-            b.genreTagEmpty.isVisible = filtered.isEmpty()
-            b.genreTagList.isVisible = filtered.isNotEmpty()
-            adapter.update(filtered)
+            val query = text?.toString().orEmpty().trim()
+            b.genreTagSearchClear.isVisible = query.isNotEmpty()
+            b.genreTagJumpScroll.isVisible = query.isEmpty() && jumpChips.isNotEmpty()
+            val found = GenreTagGroups.search(groups, query)
+            val none = query.isNotEmpty() && found.isEmpty()
+            b.genreTagEmpty.root.isVisible = none
+            b.genreTagList.isVisible = !none
+            adapter.show(query, found)
+            b.genreTagList.scrollToPosition(0)
+            follow(sections.first())
         }
         b.genreTagSearchClear.setOnClickListener {
             b.genreTagSearchText.setText("")
@@ -212,201 +252,180 @@ object GenreTagSheet {
         }
 
         dialog.setContentView(b.root)
-        val basePadding = b.root.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.updatePadding(bottom = basePadding + nav)
+        val dockPadding = b.genreTagDock.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            b.genreTagDock.updatePadding(bottom = dockPadding + insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
+            // typing: the room goes to the matches
+            b.genreTagDock.isVisible = !insets.isVisible(WindowInsetsCompat.Type.ime())
             insets
         }
         dialog.setTitle(b.genreTagTitle.text)
-
-        val metrics = context.resources.displayMetrics
-        dialog.behavior.apply {
-            peekHeight = (metrics.heightPixels * 0.7f).toInt()
-            skipCollapsed = false
-            state = BottomSheetBehavior.STATE_COLLAPSED
-        }
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
-        dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
-            ColorStateList.valueOf(MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow))
+        dialog.findViewById<View>(MR.id.design_bottom_sheet)?.let { sheet ->
+            sheet.backgroundTintList = ColorStateList.valueOf(color(MR.attr.colorSurfaceContainerLow))
+            sheet.updateLayoutParams { height = (context.resources.displayMetrics.heightPixels * 0.92f).toInt() }
+        }
         ViewCompat.requestApplyInsets(b.root)
         return dialog
     }
 
-    private fun applyFilterChip(chip: Chip, entry: Entry, mark: Mark) {
-        val ctx = chip.context
-        val strokePx = 1f * ctx.resources.displayMetrics.density
-        chip.text = entry.name
-        when (mark) {
-            Mark.NONE -> {
-                chip.chipBackgroundColor = ColorStateList.valueOf(Color.TRANSPARENT)
-                chip.chipStrokeWidth = strokePx
-                chip.chipStrokeColor = ColorStateList.valueOf(
-                    MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOutline),
-                )
-                chip.setTextColor(
-                    MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnSurfaceVariant),
-                )
-                chip.chipIcon = null
-                chip.isChipIconVisible = false
-                chip.contentDescription = entry.name
-            }
-            Mark.INCLUDE -> {
-                val fg = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnSecondaryContainer)
-                chip.chipBackgroundColor = ColorStateList.valueOf(
-                    MaterialColors.getColor(chip, com.google.android.material.R.attr.colorSecondaryContainer),
-                )
-                chip.chipStrokeWidth = 0f
-                chip.setTextColor(fg)
-                chip.chipIcon = AppCompatResources.getDrawable(ctx, R.drawable.ic_chip_check)?.mutate()
-                chip.isChipIconVisible = true
-                chip.chipIconTint = ColorStateList.valueOf(fg)
-                chip.contentDescription = ctx.getString(R.string.genre_tag_included, entry.name)
-            }
-            Mark.EXCLUDE -> {
-                val fg = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnErrorContainer)
-                chip.chipBackgroundColor = ColorStateList.valueOf(
-                    MaterialColors.getColor(chip, com.google.android.material.R.attr.colorErrorContainer),
-                )
-                chip.chipStrokeWidth = 0f
-                chip.setTextColor(fg)
-                chip.chipIcon = AppCompatResources.getDrawable(ctx, R.drawable.ic_round_close_24)?.mutate()
-                chip.isChipIconVisible = true
-                chip.chipIconTint = ColorStateList.valueOf(fg)
-                chip.contentDescription = ctx.getString(R.string.genre_tag_excluded, entry.name)
-            }
+    private fun checkedColors(on: Int, off: Int) = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(on, off),
+    )
+
+    /** Outlined, filled pill or struck-through error pill. Width never changes, so nothing reflows under the finger. */
+    private fun paint(chip: ExpressiveChip, entry: Entry, mark: Mark) {
+        fun color(attr: Int) = MaterialColors.getColor(chip, attr)
+        val excluded = mark == Mark.EXCLUDE
+        if (mark != Mark.NONE) {
+            val text = color(if (excluded) MR.attr.colorOnErrorContainer else MR.attr.colorOnSecondaryContainer)
+            val fill = color(if (excluded) MR.attr.colorErrorContainer else MR.attr.colorSecondaryContainer)
+            chip.setFill(
+                checkedColors(fill, ColorUtils.setAlphaComponent(fill, 0)),
+                checkedColors(Color.TRANSPARENT, color(MR.attr.colorOutline)),
+            )
+            chip.setTextColor(checkedColors(text, color(MR.attr.colorOnSurfaceVariant)))
         }
-        ViewCompat.setAccessibilityDelegate(chip, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.isCheckable = true
-                info.isChecked = mark != Mark.NONE
-            }
-        })
+        chip.paintFlags = if (excluded) chip.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        else chip.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+        chip.isChecked = mark != Mark.NONE
+        chip.contentDescription = when (mark) {
+            Mark.NONE -> entry.name
+            Mark.INCLUDE -> chip.context.getString(R.string.genre_tag_included, entry.name)
+            Mark.EXCLUDE -> chip.context.getString(R.string.genre_tag_excluded, entry.name)
+        }
     }
 
-    private class SectionHolder(val binding: ItemGenreTagSectionBinding) :
-        RecyclerView.ViewHolder(binding.root)
+    private class SectionHolder(val binding: ItemGenreTagSectionBinding) : RecyclerView.ViewHolder(binding.root)
 
     private class SectionAdapter(
-        private var groups: List<Group>,
-        private val tagsLabel: String,
-        private val expandedCategories: MutableSet<String>,
-        private val queryProvider: () -> String,
+        private val groups: List<Group>,
         private val markOf: (Entry) -> Mark,
-        private val selectedCountOf: (Group) -> Int,
-        private val onCycle: (Entry) -> Mark,
+        private val countOf: (Group) -> Int,
+        private val onTap: (Entry) -> Mark,
     ) : RecyclerView.Adapter<SectionHolder>() {
+        private var query = ""
+        private var matches = emptyList<Entry>()
+        private val open = HashSet<String>()
 
-        fun update(next: List<Group>) {
-            groups = next
+        fun show(query: String, matches: List<Entry>) {
+            this.query = query
+            this.matches = matches
             notifyDataSetChanged()
         }
 
-        override fun getItemCount(): Int = groups.size
+        /** Marks changed from elsewhere (the dock, reset): chips on screen animate, nothing is rebuilt. */
+        fun refresh() = notifyItemRangeChanged(0, itemCount, MARKS)
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SectionHolder =
-            SectionHolder(
-                ItemGenreTagSectionBinding.inflate(
-                    LayoutInflater.from(parent.context),
-                    parent,
-                    false,
-                ),
-            )
+        fun groupAt(position: Int) = if (query.isEmpty()) groups.getOrNull(position) else null
+
+        override fun getItemCount() = if (query.isEmpty()) groups.size else 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            SectionHolder(ItemGenreTagSectionBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+        override fun onBindViewHolder(holder: SectionHolder, position: Int, payloads: MutableList<Any>) {
+            if (payloads.isEmpty()) return super.onBindViewHolder(holder, position, payloads)
+            val b = holder.binding
+            for (i in 0 until b.genreTagChipGroup.childCount) {
+                val chip = b.genreTagChipGroup.getChildAt(i) as ExpressiveChip
+                (chip.tag as? Entry)?.let { paint(chip, it, markOf(it)) }
+            }
+            groupAt(position)?.let { count(b, it) }
+        }
 
         override fun onBindViewHolder(holder: SectionHolder, position: Int) {
-            val group = groups[position]
             val b = holder.binding
-            val ctx = b.root.context
-            val query = queryProvider()
-            val collapsible = group.isCollapsible
-            val firstTagSection = collapsible && groups.getOrNull(position - 1)?.isCollapsible != true
-            val expanded = GenreTagGroups.isGroupExpanded(group, expandedCategories, query)
-            val canToggle = collapsible && query.isBlank()
-
-            // Show a "Tags" section overline before the first categorized tag group (not when the
-            // single fallback group is already titled "Tags").
-            b.genreTagTagsSubheader.isVisible = firstTagSection && group.title != tagsLabel
-            b.genreTagSectionDivider.isVisible = collapsible && !firstTagSection
-
-            val density = ctx.resources.displayMetrics.density
-            if (canToggle) {
-                val outValue = TypedValue()
-                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
-                b.genreTagSectionHeader.setBackgroundResource(outValue.resourceId)
-                b.genreTagSectionHeader.isClickable = true
-                b.genreTagSectionHeader.isFocusable = true
-                ViewCompat.setStateDescription(
-                    b.genreTagSectionHeader,
-                    ctx.getString(if (expanded) R.string.genre_tag_expanded else R.string.genre_tag_collapsed),
-                )
-                b.genreTagSectionHeader.setOnClickListener {
-                    if (!expandedCategories.add(group.title)) expandedCategories.remove(group.title)
-                    val pos = holder.bindingAdapterPosition
-                    if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos)
-                }
-            } else {
-                b.genreTagSectionHeader.background = null
-                b.genreTagSectionHeader.isClickable = false
-                b.genreTagSectionHeader.isFocusable = false
-                b.genreTagSectionHeader.setOnClickListener(null)
-                ViewCompat.setStateDescription(b.genreTagSectionHeader, null)
-            }
-            b.genreTagSectionHeader.minimumHeight = if (collapsible) (48 * density).toInt() else 0
-            b.genreTagSectionHeader.updatePaddingRelative(
-                start = (16 * density).toInt(),
-                top = if (collapsible) 0 else (12 * density).toInt(),
-                end = (12 * density).toInt(),
-                bottom = if (collapsible) 0 else (4 * density).toInt(),
-            )
-
-            b.genreTagSectionTitle.text = group.title
-            b.genreTagSectionTitle.setTextColor(
-                MaterialColors.getColor(
-                    b.genreTagSectionTitle,
-                    if (collapsible) {
-                        com.google.android.material.R.attr.colorOnSurface
-                    } else {
-                        com.google.android.material.R.attr.colorOnSurfaceVariant
-                    },
-                ),
-            )
-
-            fun updateCount() {
-                val count = if (collapsible) selectedCountOf(group) else 0
-                b.genreTagSectionCount.isVisible = count > 0
-                if (count > 0) b.genreTagSectionCount.text = count.toString()
-                b.genreTagSectionHeader.contentDescription = if (collapsible && count > 0) {
-                    ctx.getString(R.string.genre_tag_category_selected, group.title, count)
-                } else {
-                    group.title
-                }
-            }
-            updateCount()
-
-            b.genreTagSectionChevron.isVisible = canToggle
-            b.genreTagSectionChevron.rotation = if (expanded) 180f else 0f
-
-            b.genreTagChipGroup.isVisible = expanded
+            val group = groupAt(position)
+            b.genreTagSectionHeader.isVisible = group != null
             b.genreTagChipGroup.removeAllViews()
-            if (expanded) {
-                val inflater = LayoutInflater.from(ctx)
-                for (entry in group.entries) {
-                    val chip = inflater.inflate(
-                        R.layout.item_genre_tag_chip,
-                        b.genreTagChipGroup,
-                        false,
-                    ) as Chip
-                    applyFilterChip(chip, entry, markOf(entry))
-                    chip.setOnClickListener {
-                        val next = onCycle(entry)
-                        applyFilterChip(chip, entry, next)
-                        updateCount()
-                        chip.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
+            if (group == null) {
+                matches.forEach { add(b, it, null) }
+                return
+            }
+            b.genreTagSectionTitle.text = group.title
+            count(b, group)
+            val shown = if (group.title in open) group.entries else GenreTagGroups.preview(group) { markOf(it) != Mark.NONE }
+            shown.forEach { add(b, it, group) }
+            if (shown.size < group.entries.size) addMore(b, group, group.entries - shown.toSet())
+        }
+
+        private fun count(b: ItemGenreTagSectionBinding, group: Group) {
+            val n = countOf(group)
+            b.genreTagSectionCount.isVisible = n > 0
+            b.genreTagSectionCount.text = n.toString()
+            b.genreTagSectionHeader.contentDescription =
+                if (n > 0) b.root.context.getString(R.string.genre_tag_category_selected, group.title, n) else group.title
+        }
+
+        private fun add(b: ItemGenreTagSectionBinding, entry: Entry, group: Group?): View {
+            val chip = LayoutInflater.from(b.root.context)
+                .inflate(R.layout.item_genre_tag_chip, b.genreTagChipGroup, false) as ExpressiveChip
+            chip.tag = entry
+            chip.text = label(chip, entry)
+            paint(chip, entry, markOf(entry))
+            chip.setOnClickListener {
+                paint(chip, entry, onTap(entry))
+                group?.let { count(b, it) }
+                chip.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
+            }
+            b.genreTagChipGroup.addView(chip)
+            return chip
+        }
+
+        /** The part that matches the search, in the accent colour. */
+        private fun label(chip: Chip, entry: Entry): CharSequence {
+            val at = if (query.isEmpty()) -1 else entry.name.indexOf(query, ignoreCase = true)
+            if (at < 0 || markOf(entry) != Mark.NONE) return entry.name
+            return SpannableString(entry.name).apply {
+                setSpan(
+                    ForegroundColorSpan(MaterialColors.getColor(chip, androidx.appcompat.R.attr.colorPrimary)),
+                    at, at + query.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+        }
+
+        /** "+23": the rest of the category unfolds in place. */
+        private fun addMore(b: ItemGenreTagSectionBinding, group: Group, rest: List<Entry>) {
+            val more = LayoutInflater.from(b.root.context)
+                .inflate(R.layout.item_genre_tag_chip, b.genreTagChipGroup, false) as ExpressiveChip
+            more.text = b.root.context.getString(R.string.genre_tag_more, rest.size)
+            more.contentDescription = b.root.context.getString(R.string.genre_tag_more_cd, rest.size, group.title)
+            more.isCheckable = false
+            more.chipStrokeWidth = 0f
+            more.chipBackgroundColor =
+                ColorStateList.valueOf(MaterialColors.getColor(more, MR.attr.colorSurfaceContainerHighest))
+            more.setTextColor(MaterialColors.getColor(more, androidx.appcompat.R.attr.colorPrimary))
+            ViewCompat.setAccessibilityDelegate(more, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = android.widget.Button::class.java.name
+                }
+            })
+            more.setOnClickListener {
+                open += group.title
+                (b.root.parent as? ViewGroup)?.let {
+                    TransitionManager.beginDelayedTransition(it, ChangeBounds().setDuration(220L).excludeTarget(Chip::class.java, true))
+                }
+                b.genreTagChipGroup.removeView(more)
+                rest.forEachIndexed { i, entry ->
+                    add(b, entry, group).apply {
+                        alpha = 0f
+                        scaleX = 0.8f
+                        scaleY = 0.8f
+                        animate().alpha(1f).scaleX(1f).scaleY(1f)
+                            .setStartDelay(minOf(i * 12L, 180L)).setDuration(180L).start()
                     }
-                    b.genreTagChipGroup.addView(chip)
                 }
             }
+            b.genreTagChipGroup.addView(more)
+        }
+
+        private companion object {
+            val MARKS = Any()
         }
     }
 }

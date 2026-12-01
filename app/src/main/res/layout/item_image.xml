@@ -25,9 +25,9 @@
             tools:ignore="ContentDescription,ImageContrastCheck"
             tools:src="@tools:sample/backgrounds/scenic[0]" />
 
-        <ProgressBar
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/imgProgProgress"
-            style="?android:attr/progressBarStyle"
+            style="@style/Widget.Material3.LoadingIndicator"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"

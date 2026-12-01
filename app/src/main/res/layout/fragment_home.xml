@@ -528,7 +528,7 @@
                     <LinearLayout
                         android:id="@+id/homeWatchingEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone">
@@ -622,7 +622,7 @@
                     <LinearLayout
                         android:id="@+id/homeFavAnimeEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone"
@@ -776,7 +776,7 @@
                     <LinearLayout
                         android:id="@+id/homePlannedAnimeEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone">
@@ -870,7 +870,7 @@
                     <LinearLayout
                         android:id="@+id/homeReadingEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone">
@@ -963,7 +963,7 @@
                     <LinearLayout
                         android:id="@+id/homeFavMangaEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone"
@@ -1055,7 +1055,7 @@
                     <LinearLayout
                         android:id="@+id/homePlannedMangaEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone">
@@ -1149,7 +1149,7 @@
                     <LinearLayout
                         android:id="@+id/homeRecommendedEmpty"
                         android:layout_width="match_parent"
-                        android:layout_height="250dp"
+                        android:layout_height="212dp"
                         android:gravity="center"
                         android:orientation="vertical"
                         android:visibility="gone"

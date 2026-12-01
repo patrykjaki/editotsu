@@ -6,15 +6,11 @@ package ani.dantotsu.media
  */
 object GenreTagGroups {
 
-    /** State of one genre or tag. A tap moves blank -> include -> exclude -> blank. */
+    /** State of one genre or tag. A tap sets the mode picked above the list, or clears it again. */
     enum class Mark {
         NONE, INCLUDE, EXCLUDE;
 
-        fun next(): Mark = when (this) {
-            NONE -> INCLUDE
-            INCLUDE -> EXCLUDE
-            EXCLUDE -> NONE
-        }
+        fun tapped(mode: Mark): Mark = if (this == mode) NONE else mode
     }
 
     enum class Kind { GENRE, TAG }
@@ -22,8 +18,10 @@ object GenreTagGroups {
     data class Entry(val name: String, val kind: Kind)
 
     data class Group(val title: String, val entries: List<Entry>) {
-        /** Tag category groups are collapsible (closed by default); the Genres group stays open. */
-        val isCollapsible: Boolean get() = entries.any { it.kind == Kind.TAG }
+        val isGenres: Boolean get() = entries.firstOrNull()?.kind == Kind.GENRE
+
+        /** "Theme" for "Theme / Fantasy": what the category strip jumps to. */
+        val section: String get() = title.substringBefore(" / ")
     }
 
     data class SelectedEntry(val entry: Entry, val mark: Mark)
@@ -41,9 +39,16 @@ object GenreTagGroups {
         excTags.forEach { add(SelectedEntry(Entry(it, Kind.TAG), Mark.EXCLUDE)) }
     }
 
-    /** Genres and active search matches are always expanded; tag categories start closed until tapped. */
-    fun isGroupExpanded(group: Group, expandedTitles: Set<String>, query: String): Boolean =
-        !group.isCollapsible || query.isNotBlank() || group.title in expandedTitles
+    /**
+     * The entries a closed group shows: the marked ones, then the first few. A group with barely
+     * more than that is simply open.
+     */
+    fun preview(group: Group, marked: (Entry) -> Boolean): List<Entry> {
+        if (group.isGenres || group.entries.size <= PREVIEW + 2) return group.entries
+        return group.entries.sortedByDescending(marked).take(maxOf(PREVIEW, group.entries.count(marked)))
+    }
+
+    const val PREVIEW = 8
 
     /** Number of included or excluded entries belonging to [group]. */
     fun selectedCountInGroup(
@@ -110,18 +115,16 @@ object GenreTagGroups {
         raw.split('-').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" / ")
 
     /**
-     * Groups that match [query]: a group whose title matches keeps all its entries, otherwise only
-     * the entries whose name matches. Empty groups are dropped.
+     * Everything that matches [query], names that start with it first. A matching category ("sport")
+     * brings its whole group along after the names.
      */
-    fun search(groups: List<Group>, query: String): List<Group> {
+    fun search(groups: List<Group>, query: String): List<Entry> {
         val q = query.trim()
-        if (q.isEmpty()) return groups
-        return groups.mapNotNull { group ->
-            if (group.title.contains(q, ignoreCase = true)) group
-            else group.entries.filter { it.name.contains(q, ignoreCase = true) }
-                .takeIf { it.isNotEmpty() }
-                ?.let { Group(group.title, it) }
-        }
+        if (q.isEmpty()) return emptyList()
+        val names = groups.flatMap { it.entries }.filter { it.name.contains(q, ignoreCase = true) }
+            .sortedWith(compareBy({ !it.name.startsWith(q, ignoreCase = true) }, { it.name.lowercase() }))
+        val categories = groups.filter { it.title.contains(q, ignoreCase = true) }.flatMap { it.entries }
+        return (names + categories).distinct()
     }
 
     /**

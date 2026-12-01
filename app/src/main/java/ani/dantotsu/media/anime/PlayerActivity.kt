@@ -2488,7 +2488,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         themeFavourite.setOnClickListener {
             val track = themeTracks.getOrNull(themeIndex) ?: return@setOnClickListener
             ThemeFavourites.toggle(track.mediaId, track.showTitle.ifBlank { themeAnime }, track)
-            bindThemeButtons()
+            bindThemeButtons(animate = true)
         }
 
         themeAdapter = NoPaddingArrayAdapter(this, R.layout.item_dropdown, ArrayList(themeTracks.map { ThemeQueue.label(it) }))
@@ -2545,10 +2545,15 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         ThemeRepeat.OFF -> themeIndex + 1
     }
 
-    private fun bindThemeButtons() {
+    private fun bindThemeButtons(animate: Boolean = false) {
         val track = themeTracks.getOrNull(themeIndex) ?: return
         val fav = ThemeFavourites.isFavourite(track.themeId)
-        themeFavourite.setImageResource(if (fav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24)
+        ani.dantotsu.others.applyFavouriteHeart(
+            view = themeFavourite,
+            fav = fav,
+            animate = animate,
+            inactiveColor = android.graphics.Color.WHITE,
+        )
         getString(if (fav) R.string.theme_favourite_remove else R.string.theme_favourite_add).let {
             themeFavourite.contentDescription = it
             themeFavourite.tooltipText = it

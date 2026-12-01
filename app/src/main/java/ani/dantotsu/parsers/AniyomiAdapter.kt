@@ -44,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.Headers
 import okhttp3.Request
 import org.json.JSONObject
 import uy.kohesive.injekt.Injekt
@@ -431,7 +432,7 @@ class DynamicAnimeParser(extension: AnimeExtension.Installed) : AnimeParser() {
                 source.fetchSearchAnime(1, query, source.getFilterList()).awaitSingle()
             }
             Logger.log("query: $query")
-            convertAnimesPageToShowResponse(res)
+            convertAnimesPageToShowResponse(res, (source as? AnimeHttpSource)?.headers)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             // Review correction (Blocker 2): cancellation rethrown by the
             // inner compatibility block must propagate end-to-end instead
@@ -452,15 +453,15 @@ class DynamicAnimeParser(extension: AnimeExtension.Installed) : AnimeParser() {
     }
 
 
-    private fun convertAnimesPageToShowResponse(animesPage: AnimesPage): List<ShowResponse> {
+    private fun convertAnimesPageToShowResponse(animesPage: AnimesPage, headers: Headers?): List<ShowResponse> {
         return animesPage.animes.map { sAnime ->
             // Extract required fields from sAnime
             val name = sAnime.title
             val link = sAnime.url
-            val coverUrl = sAnime.thumbnail_url ?: ""
+            val cover = FileUrl(sAnime.thumbnail_url ?: "", headers?.toMap().orEmpty())
 
             // Create a new ShowResponse
-            ShowResponse(name, link, coverUrl, sAnime)
+            ShowResponse(name, link, cover, sAnime = sAnime)
         }
     }
 
@@ -658,7 +659,7 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
                 }
             }
             Logger.log("res observable: $res")
-            convertMangasPageToShowResponse(res)
+            convertMangasPageToShowResponse(res, (source as? HttpSource)?.headers)
         } catch (e: CloudflareBypassException) {
             Logger.log("Exception in search: $e")
             withContext(Dispatchers.Main) {
@@ -672,15 +673,15 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
     }
 
 
-    private fun convertMangasPageToShowResponse(mangasPage: MangasPage): List<ShowResponse> {
+    private fun convertMangasPageToShowResponse(mangasPage: MangasPage, headers: Headers?): List<ShowResponse> {
         return mangasPage.mangas.map { sManga ->
             // Extract required fields from sManga
             val name = sManga.title
             val link = sManga.url
-            val coverUrl = sManga.thumbnail_url ?: ""
+            val cover = FileUrl(sManga.thumbnail_url ?: "", headers?.toMap().orEmpty())
 
             // Create a new ShowResponse
-            ShowResponse(name, link, coverUrl, sManga)
+            ShowResponse(name, link, cover, sManga = sManga)
         }
     }
 

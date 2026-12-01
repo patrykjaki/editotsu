@@ -444,8 +444,9 @@ class MangaReadAdapter(
                             binding.root.context.getString(
                                 R.string.continue_chapter,
                                 continueChap.number,
-                                if (!continueChap.title.isNullOrEmpty()) continueChap.title else ""
-                            )
+                                // many sources put the whole name in both
+                                continueChap.title?.takeIf { it != continueChap.number }.orEmpty()
+                            ).trim()
                         binding.sourceContinue.setOnClickListener {
                             fragment.onMangaChapterClick(continueChap)
                         }

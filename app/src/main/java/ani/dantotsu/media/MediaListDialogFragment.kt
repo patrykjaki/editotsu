@@ -113,7 +113,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                             )
                     }
                 }
-                binding.mediaListProgressTotal.text = " / ${total ?: '?'}"
+                binding.mediaListProgressTotal.text = "/ ${total ?: '?'}"
                 binding.mediaListProgressCard.setOnClickListener {
                     focusEditableField(binding.mediaListProgress)
                 }
@@ -142,7 +142,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                             LengthFilter(volumeTotal.toString().length)
                         )
                     }
-                    binding.mediaListVolumeTotal.text = " / ${volumeTotal ?: "?"}"
+                    binding.mediaListVolumeTotal.text = "/ ${volumeTotal ?: "?"}"
                     binding.mediaListVolumeCard.setOnClickListener {
                         focusEditableField(binding.mediaListVolumeProgress)
                     }
@@ -158,6 +158,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                             binding.mediaListVolumeProgress.setText(
                                 stepProgressValue(cur, -1, volumeTotal).toString()
                             )
+                            ani.dantotsu.others.animateStepperNudge(binding.mediaListVolumeProgress, -1)
                         }
                     }
                     binding.mediaListVolumeIncrement.setOnClickListener { v ->
@@ -167,6 +168,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                             binding.mediaListVolumeProgress.setText(
                                 stepProgressValue(cur, 1, volumeTotal).toString()
                             )
+                            ani.dantotsu.others.animateStepperNudge(binding.mediaListVolumeProgress, 1)
                         }
                     }
                 } else {
@@ -296,6 +298,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                     if (canDecrementProgress(cur)) {
                         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         binding.mediaListProgress.setText(stepProgressValue(cur, -1, total).toString())
+                        ani.dantotsu.others.animateStepperNudge(binding.mediaListProgress, -1)
                     }
                 }
 
@@ -306,6 +309,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                         v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         val progressText = "${init + 1}"
                         binding.mediaListProgress.setText(progressText)
+                        ani.dantotsu.others.animateStepperNudge(binding.mediaListProgress, 1)
                     }
                     if (total != null && init + 1 == total) {
                         selectStatus(2)

@@ -82,11 +82,12 @@ class CalendarDayFragment : Fragment() {
             b.calendarEntryTitle.text = media.userPreferredName
             b.calendarEntryEpisode.text = slot.episode
             b.calendarEntryCover.loadImage(media.cover)
-            // the same badge the cover grids use: the user's score when there is one, else the average
-            b.calendarEntryScore.text = ani.dantotsu.connections.anilist.cardScoreText(media.userScore, media.meanScore)
-            b.calendarEntryScoreBG.background = ContextCompat.getDrawable(
-                requireContext(),
-                if (media.userScore != 0) R.drawable.item_user_score else R.drawable.item_score,
+            ani.dantotsu.connections.anilist.bindScoreBadge(
+                b.calendarEntryScoreBG,
+                b.calendarEntryScore,
+                b.calendarEntryScoreIcon,
+                media.userScore,
+                media.meanScore,
             )
             val seen = media.userProgress
             b.calendarEntryMine.visibility = if (media.userStatus != null) View.VISIBLE else View.GONE

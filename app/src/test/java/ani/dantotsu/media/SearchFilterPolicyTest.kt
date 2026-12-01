@@ -28,11 +28,11 @@ class SearchFilterPolicyTest {
     fun `facet visibility separates pickers from inline rows and hides unsupported facets on manga and rescue`() {
         assertEquals(
             listOf(Facet.FORMAT, Facet.YEAR, Facet.SOURCE),
-            SearchFilterPolicy.visiblePickerFacets(rescue = false),
+            SearchFilterPolicy.visiblePickerFacets(hasGenreData = false, rescue = false, adultEnabled = false),
         )
         assertEquals(
             listOf(Facet.FORMAT, Facet.YEAR),
-            SearchFilterPolicy.visiblePickerFacets(rescue = true),
+            SearchFilterPolicy.visiblePickerFacets(hasGenreData = false, rescue = true, adultEnabled = false),
         )
 
         assertEquals(
@@ -53,39 +53,25 @@ class SearchFilterPolicyTest {
         )
 
         assertEquals(
-            listOf(Facet.SORT, Facet.GENRES_TAGS, Facet.ADULT),
-            SearchFilterPolicy.visiblePrimaryFacets(hasGenreData = true, adultEnabled = true),
+            listOf(Facet.GENRES_TAGS, Facet.FORMAT, Facet.YEAR, Facet.SOURCE, Facet.ADULT),
+            SearchFilterPolicy.visiblePickerFacets(hasGenreData = true, rescue = false, adultEnabled = true),
         )
         assertEquals(
-            listOf(Facet.SORT),
-            SearchFilterPolicy.visiblePrimaryFacets(hasGenreData = false, adultEnabled = false),
+            listOf(Facet.FORMAT, Facet.YEAR),
+            SearchFilterPolicy.visiblePickerFacets(hasGenreData = false, rescue = true, adultEnabled = false),
         )
     }
 
     @Test
-    fun `sourceGroups leads with common values and preserves every source without duplicates`() {
-        val animePartition = SearchFilterPolicy.sourceGroups(Anilist.source, anime = true)
-        assertEquals(
-            listOf("MANGA", "LIGHT NOVEL", "ORIGINAL", "WEB NOVEL", "VISUAL NOVEL", "VIDEO GAME"),
-            animePartition.common,
-        )
-        assertEquals("OTHER", animePartition.more.last())
-        val combinedAnime = animePartition.common + animePartition.more
-        assertEquals(Anilist.source.size, combinedAnime.size)
-        assertEquals(Anilist.source.toSet(), combinedAnime.toSet())
-
-        val mangaPartition = SearchFilterPolicy.sourceGroups(Anilist.source, anime = false)
-        assertEquals(
-            listOf("ORIGINAL", "LIGHT NOVEL", "WEB NOVEL", "NOVEL", "VISUAL NOVEL", "VIDEO GAME"),
-            mangaPartition.common,
-        )
-        assertEquals("OTHER", mangaPartition.more.last())
-        val combinedManga = mangaPartition.common + mangaPartition.more
-        assertEquals(Anilist.source.size, combinedManga.size)
-        assertEquals(Anilist.source.toSet(), combinedManga.toSet())
-
-        assertFalse(SearchFilterPolicy.isInMoreSources(Anilist.source, anime = true, stored = "LIGHT_NOVEL"))
-        assertTrue(SearchFilterPolicy.isInMoreSources(Anilist.source, anime = true, stored = "PICTURE_BOOK"))
+    fun `sources lead with the usual ones for the type, end with Other and drop nothing`() {
+        val anime = SearchFilterPolicy.sources(Anilist.source, anime = true)
+        assertEquals(listOf("MANGA", "LIGHT NOVEL", "ORIGINAL", "WEB NOVEL", "VISUAL NOVEL", "VIDEO GAME"), anime.take(6))
+        val manga = SearchFilterPolicy.sources(Anilist.source, anime = false)
+        assertEquals(listOf("ORIGINAL", "MANGA", "LIGHT NOVEL", "WEB NOVEL", "NOVEL"), manga.take(5))
+        for (list in listOf(anime, manga)) {
+            assertEquals("OTHER", list.last())
+            assertEquals(Anilist.source.sorted(), list.sorted())
+        }
     }
 
     @Test

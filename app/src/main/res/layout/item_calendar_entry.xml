@@ -57,6 +57,7 @@
                 android:textSize="12sp" />
 
             <ImageView
+                android:id="@+id/calendarEntryScoreIcon"
                 android:layout_width="12dp"
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"

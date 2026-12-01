@@ -525,12 +525,12 @@
     <string name="auto_skip_fillers_info">Skips filler episodes when going to next episode.</string>
 
     <string name="update_progress">Update progress</string>
-    <string name="ask_update_progress_anime">Ask for each anime \"individually\"</string>
-    <string name="ask_update_progress_manga">Ask for each manga \"individually\"</string>
+    <string name="ask_update_progress_anime">Ask for each anime individually</string>
+    <string name="ask_update_progress_manga">Ask for each manga individually</string>
     <string name="ask_update_progress_info_ep">Turning off will always automatically update progress when the episode is watched.</string>
     <string name="ask_update_progress_info_chap">Turning off will always automatically update progress when the chapter is read.</string>
     <string name="ask_update_progress_chapter_zero">Update progress for chapter 0</string>
-    <string name="ask_update_progress_info_zero">Turning on will add newly started items to Anilist with progress set to chapter 0.</string>
+    <string name="ask_update_progress_info_zero">Adds newly started items to AniList at chapter 0. Turn off asking individually to use this.</string>
     <string name="ask_update_progress_hentai">Update progress for hentai</string>
     <string name="ask_update_progress_doujin">Update progress for doujins</string>
     <string name="very_bold">very bold of you sar</string>
@@ -572,7 +572,7 @@
         <item>Planned anime</item>
     </string-array>
 
-    <string name="startUpTab">Default start up tab</string>
+    <string name="startUpTab">Default startup tab</string>
     <string name="small_view">Small view in trending shows</string>
     <string name="animations">Animations</string>
     <string name="banner_animations">Banner animations</string>
@@ -615,13 +615,13 @@
     <string name="general">General</string>
     <string name="show_system_bars">Show status &amp; navigation bars</string>
     <string name="auto_detect_webtoon">Auto detect webtoon</string>
-    <string name="auto_detect_webtoon_info">If the Manga is not from Japan, the reader will default to Webtoon Reader Settings</string>
+    <string name="auto_detect_webtoon_info">If the manga is not from Japan, the reader defaults to webtoon settings.</string>
     <string name="default_settings">Default settings</string>
     <string name="horizontal_scroll_bar">Horizontal scroll bar</string>
     <string name="dual_page">Dual page</string>
     <string name="dual_page_info">Shows 2 Images in 1 page, will look weird if the images aren\'t the same size</string>
     <string name="true_colors">True colors</string>
-    <string name="true_colors_info">(32-bit color Mode) Reduces Banding on the images, may affect performance.</string>
+    <string name="true_colors_info">32-bit color mode. Reduces image banding; may affect performance.</string>
     <string name="image_rotation">Image rotation</string>
     <string name="hide_page_numbers">Hide page numbers</string>
     <string name="sort_by_title">Sort by title</string>
@@ -671,7 +671,7 @@
     <string name="release_calendar">Calendar</string>
     <string name="planned_anime">Planned anime</string>
     <string name="planned_manga">Planned manga</string>
-    <string name="image_long_clicking">Open image by long clicking</string>
+    <string name="image_long_clicking">Open image by long-pressing</string>
     <string name="always_continue_content">Always continue previous items</string>
     <string name="open_animanga_directly">Open anime/manga search directly</string>
     <string name="open_animanga_directly_info">Open anime/manga search on their respective pages directly</string>
@@ -1016,8 +1016,10 @@
     <string name="login_to_anilist_first">Please login to AniList first</string>
     <string name="episode_plural">Episodes</string>
     <string name="episode_singular">Episode</string>
+    <string name="ep_short">ep</string>
     <string name="chapter_singular">Chapter</string>
     <string name="chapter_plural">Chapters</string>
+    <string name="ch_short">ch</string>
 
     <string name="filter_status">"Status: %1$s"</string>
     <string name="filter_source">"Source: %1$s"</string>
@@ -1328,7 +1330,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="about_desc">Learn more about Editotsu</string>
     <string name="workstream_build">Build</string>
     <string name="faq_desc">General questions about Editotsu</string>
-    <string name="check_app_updates_desc">Check Github for app updates</string>
+    <string name="check_app_updates_desc">Check GitHub for app updates</string>
     <string name="share_username_in_crash_reports_desc">Share username in crash reports</string>
     <string name="devs_desc">Editotsu\'s maintainer and the people who built Dantotsu</string>
     <string name="forks_desc">Forks &amp; related projects</string>
@@ -2057,9 +2059,12 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="search_genres_and_tags">Search genres and tags</string>
     <string name="genre_tag_included">%1$s, included</string>
     <string name="genre_tag_excluded">%1$s, excluded</string>
-    <string name="genre_tag_expanded">Expanded</string>
-    <string name="genre_tag_collapsed">Collapsed</string>
     <string name="genre_tag_category_selected">%1$s, %2$d selected</string>
+    <string name="genre_tag_done">Done</string>
+    <string name="genre_tag_include">Include</string>
+    <string name="genre_tag_exclude">Exclude</string>
+    <string name="genre_tag_more" translatable="false">+%1$d</string>
+    <string name="genre_tag_more_cd">%1$d more in %2$s</string>
     <string name="genre_tag_empty">No matching genres or tags</string>
     <string name="chip_country">Country</string>
     <string name="country_japan">Japan</string>
@@ -2152,10 +2157,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="downloads_storage_only">Downloads %1$s</string>
     <string name="search_hint_all">Search everything</string>
     <string name="search_filters">Filters</string>
-    <string name="search_filter_sort_chip">Sort: %1$s</string>
     <string name="search_show_results">Show results</string>
-    <string name="search_filters_more">More</string>
-    <string name="search_filters_more_sources">More sources</string>
     <string name="search_filter_selected_cd">%1$s: %2$s</string>
     <string name="search_filter_clear_cd">Clear %1$s</string>
     <string name="search_filter_decade">%1$ds</string>
@@ -2244,6 +2246,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="list_remove_title">Remove from your list?</string>
     <string name="list_remove_message">Your progress, score, dates and notes for %1$s are deleted.</string>
     <string name="info_stat_runtime">Runtime</string>
+    <string name="title_search_heading">Pick the right title</string>
+    <string name="title_search_map_heading">Map to AniList</string>
+    <string name="title_search_none">No titles found</string>
+    <string name="title_search_failed">The search didn\'t work</string>
+    <string name="title_search_other">Try another title</string>
+    <string name="info_stat_per_episode">Per episode</string>
+    <string name="info_total_runtime">Total runtime</string>
     <string name="rank">Rank</string>
     <string name="duration">Duration</string>
     <string name="info_stat_volumes">Volumes</string>

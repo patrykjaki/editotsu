@@ -173,11 +173,12 @@ class UserListFilterPolicyTest {
         assertEquals(ListSort.DEFAULT, ListSort.fromPref(""))
         assertEquals(ListSort.DEFAULT, ListSort.fromPref(null))
 
-        val filter = UserListFilter(query = "mob", format = "TV")
+        val filter = UserListFilter(query = "mob", format = "TV", sort = ListSort.SCORE)
         assertTrue(UserListFilterPolicy.hasAnyFilter(filter, rescue = false, adultEnabled = false))
         filter.clearFilters(keepQuery = true)
         assertEquals("mob", filter.query)
         assertNull(filter.format)
+        assertEquals(ListSort.SCORE, filter.sort)
         filter.clearFilters(keepQuery = false)
         assertFalse(UserListFilterPolicy.hasAnyFilter(filter, rescue = false, adultEnabled = false))
     }

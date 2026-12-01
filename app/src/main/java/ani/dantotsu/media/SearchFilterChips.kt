@@ -23,7 +23,7 @@ import com.google.android.material.color.MaterialColors
  * 1. All: every type as a chip.
  * 2. One type: the others fold away and tapping it unfolds them again. Anime and manga are followed
  *    by `Filters` (with a count when any is set, opens [SearchFiltersSheet]) and a removable chip
- *    for each filter that's set (tap opens its picker, × clears it).
+ *    for each filter that's set (tap takes it off). Sort sits between them, and only there.
  * [ChipRowTransition] moves the chips between the two.
  */
 class SearchFilterChips(
@@ -44,6 +44,7 @@ class SearchFilterChips(
             typeChip(type)
             filters?.let {
                 filtersButtonChip(it)
+                sortChip(it)
                 addActiveFilterChips(it)
             }
         } else {
@@ -110,27 +111,28 @@ class SearchFilterChips(
         }
     }
 
-    /** Emits compact removable input chips ONLY for filters currently set on [f]. */
-    private fun addActiveFilterChips(f: AniMangaSearchResults) {
-        f.sort?.let { sortKey ->
-            val label = activity.getString(
-                R.string.search_filter_sort_chip,
-                SearchFiltersSheet.sortLabel(activity, sortKey),
-            )
-            activeInputChip(
-                text = label,
-                onTap = { SearchFiltersSheet.openSort(activity, f, onChanged = onChanged) },
-                onClear = {
-                    f.sort = null
-                    onChanged()
-                },
-            )
-        }
+    /** How the results are ordered: always in the row, filled once it isn't the default. */
+    private fun sortChip(f: AniMangaSearchResults) {
+        val active = SearchFilterPolicy.normalizeSort(f.sort) != null
+        SearchFiltersSheet.bindDropdown(
+            chip = chip("sort", R.layout.item_filter_row_dropdown_chip),
+            facetName = activity.getString(R.string.chip_sort),
+            label = SearchFiltersSheet.sortLabel(activity, f.sort ?: SearchFiltersSheet.DEFAULT_SORT),
+            selected = active,
+            unselectedIcon = R.drawable.ic_round_sort_24,
+            onTap = { SearchFiltersSheet.openSort(activity, f, onChanged = onChanged) },
+            onClear = if (active) ({
+                f.sort = null
+                onChanged()
+            }) else null,
+        )
+    }
 
+    /** A pill for each filter that's set; tapping it takes the filter off. */
+    private fun addActiveFilterChips(f: AniMangaSearchResults) {
         f.genres?.toList()?.forEach { genre ->
-            activeInputChip(
+            activeChip(
                 text = genre,
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.genres?.remove(genre)
                     if (f.genres.isNullOrEmpty()) f.genres = null
@@ -140,9 +142,8 @@ class SearchFilterChips(
         }
 
         f.tags?.toList()?.forEach { tag ->
-            activeInputChip(
+            activeChip(
                 text = tag,
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.tags?.remove(tag)
                     if (f.tags.isNullOrEmpty()) f.tags = null
@@ -152,9 +153,8 @@ class SearchFilterChips(
         }
 
         f.excludedGenres?.toList()?.forEach { genre ->
-            activeInputChip(
+            activeChip(
                 text = "\u2212$genre",
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.excludedGenres?.remove(genre)
                     if (f.excludedGenres.isNullOrEmpty()) f.excludedGenres = null
@@ -164,9 +164,8 @@ class SearchFilterChips(
         }
 
         f.excludedTags?.toList()?.forEach { tag ->
-            activeInputChip(
+            activeChip(
                 text = "\u2212$tag",
-                onTap = { GenreTagSheet.show(activity, f, rescue, onChanged = onChanged) },
                 onClear = {
                     f.excludedTags?.remove(tag)
                     if (f.excludedTags.isNullOrEmpty()) f.excludedTags = null
@@ -176,9 +175,8 @@ class SearchFilterChips(
         }
 
         f.format?.let { fmt ->
-            activeInputChip(
+            activeChip(
                 text = SearchFiltersSheet.pretty(fmt),
-                onTap = { SearchFiltersSheet.openFormat(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     f.format = null
                     onChanged()
@@ -187,9 +185,8 @@ class SearchFilterChips(
         }
 
         f.status?.let { st ->
-            activeInputChip(
+            activeChip(
                 text = SearchFiltersSheet.pretty(st),
-                onTap = { SearchFiltersSheet.openStatus(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     f.status = null
                     onChanged()
@@ -199,9 +196,8 @@ class SearchFilterChips(
 
         val year = if (anime) f.seasonYear else f.startYear
         year?.let { y ->
-            activeInputChip(
+            activeChip(
                 text = y.toString(),
-                onTap = { SearchFiltersSheet.openYear(activity, anime, f, onChanged = onChanged) },
                 onClear = {
                     if (anime) f.seasonYear = null else f.startYear = null
                     onChanged()
@@ -210,9 +206,8 @@ class SearchFilterChips(
         }
 
         f.season?.let { season ->
-            activeInputChip(
+            activeChip(
                 text = SearchFiltersSheet.pretty(season),
-                onTap = { SearchFiltersSheet.openSeason(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.season = null
                     onChanged()
@@ -222,9 +217,8 @@ class SearchFilterChips(
 
         f.onList?.let { onList ->
             val label = SearchFiltersSheet.listLabel(activity, onList) ?: return@let
-            activeInputChip(
+            activeChip(
                 text = label,
-                onTap = { SearchFiltersSheet.openList(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.onList = null
                     onChanged()
@@ -233,9 +227,8 @@ class SearchFilterChips(
         }
 
         f.source?.let { src ->
-            activeInputChip(
+            activeChip(
                 text = SearchFiltersSheet.pretty(src),
-                onTap = { SearchFiltersSheet.openSource(activity, f, onChanged, anime) },
                 onClear = {
                     f.source = null
                     onChanged()
@@ -245,9 +238,8 @@ class SearchFilterChips(
 
         f.countryOfOrigin?.let { code ->
             val label = SearchFiltersSheet.countryLabel(activity, code) ?: code
-            activeInputChip(
+            activeChip(
                 text = label,
-                onTap = { SearchFiltersSheet.openCountry(activity, f, onChanged = onChanged) },
                 onClear = {
                     f.countryOfOrigin = null
                     onChanged()
@@ -256,12 +248,8 @@ class SearchFilterChips(
         }
 
         if (f.isAdult && Anilist.adult) {
-            activeInputChip(
+            activeChip(
                 text = activity.getString(R.string.adult),
-                onTap = {
-                    f.isAdult = false
-                    onChanged()
-                },
                 onClear = {
                     f.isAdult = false
                     onChanged()
@@ -270,14 +258,8 @@ class SearchFilterChips(
         }
     }
 
-    private fun activeInputChip(text: String, onTap: () -> Unit, onClear: () -> Unit) {
-        val chip = chip("set:$text", R.layout.item_search_input_chip)
-        chip.text = text
-        chip.contentDescription = text
-        chip.closeIconContentDescription = activity.getString(R.string.remove_filter, text)
-        chip.setOnClickListener { onTap() }
-        chip.setOnCloseIconClickListener { onClear() }
-    }
+    private fun activeChip(text: String, onClear: () -> Unit) =
+        SearchFiltersSheet.bindActive(chip("set:$text", R.layout.item_search_chip), text, onClear)
 
     companion object {
         private val TYPES = linkedMapOf(

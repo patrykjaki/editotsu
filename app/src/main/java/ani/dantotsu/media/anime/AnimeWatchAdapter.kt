@@ -22,7 +22,6 @@ import ani.dantotsu.currActivity
 import ani.dantotsu.currContext
 import ani.dantotsu.databinding.CustomDialogLayoutBinding
 import ani.dantotsu.databinding.DialogLayoutBinding
-import ani.dantotsu.databinding.ItemChipBinding
 import ani.dantotsu.databinding.ItemMediaSourceBinding
 import ani.dantotsu.displayTimer
 import ani.dantotsu.isOnline
@@ -46,7 +45,6 @@ import ani.dantotsu.snackString
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentWatchEntry
 import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.chip.Chip
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.notification.Notifications.CHANNEL_SUBSCRIPTION_CHECK
 import eu.kanade.tachiyomi.util.system.WebViewUtil
@@ -441,62 +439,17 @@ class AnimeWatchAdapter(
     fun updateChips(limit: Int, names: Array<String>, arr: Array<Int>, selected: Int = 0) {
         val binding = _binding
         if (binding != null) {
-            val screenWidth = fragment.screenWidth.px
-            var select: Chip? = null
-            for (position in arr.indices) {
-                val last = if (position + 1 == arr.size) names.size else (limit * (position + 1))
-                val chip =
-                    ItemChipBinding.inflate(
-                        LayoutInflater.from(fragment.context),
-                        binding.mediaSourceChipGroup,
-                        false
-                    ).root
-                chip.isCheckable = true
-                fun selected() {
-                    chip.isChecked = true
-                    binding.mediaWatchChipScroll.smoothScrollTo(
-                        (chip.left - screenWidth / 2) + (chip.width / 2),
-                        0
-                    )
-                }
-
-                val startRaw = names[limit * position]
-                val endRaw = names[last - 1]
-                val startDisplay = MediaNameAdapter.findEpisodeNumber(startRaw)?.let {
-                    if (it % 1 == 0f) it.toInt().toString() else it.toString()
-                } ?: startRaw
-                val endDisplay = MediaNameAdapter.findEpisodeNumber(endRaw)?.let {
-                    if (it % 1 == 0f) it.toInt().toString() else it.toString()
-                } ?: endRaw
-
-                val chipText = "$startDisplay - $endDisplay"
-                chip.text = chipText
-                chip.setTextColor(
-                    ContextCompat.getColorStateList(
-                        fragment.requireContext(),
-                        R.color.chip_text_color
-                    )
-                )
-
-                chip.setOnClickListener {
-                    selected()
-                    fragment.onChipClicked(position, limit * (position), last - 1)
-                }
-                binding.mediaSourceChipGroup.addView(chip)
-                if (selected == position) {
-                    selected()
-                    select = chip
-                }
-            }
-            if (select != null)
-                binding.mediaWatchChipScroll.apply {
-                    post {
-                        scrollTo(
-                            (select.left - screenWidth / 2) + (select.width / 2),
-                            0
-                        )
-                    }
-                }
+            ani.dantotsu.util.PaginationChipHelper.buildChips(
+                context = fragment.requireContext(),
+                chipGroup = binding.mediaSourceChipGroup,
+                scrollView = binding.mediaWatchChipScroll,
+                limit = limit,
+                names = names,
+                arr = arr,
+                selected = selected,
+                numberOf = MediaNameAdapter::findEpisodeNumber,
+                onChipClicked = fragment::onChipClicked,
+            )
         }
     }
 

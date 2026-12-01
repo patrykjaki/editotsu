@@ -81,33 +81,15 @@
                 tools:visibility="visible" />
         </LinearLayout>
 
-        <!-- Primary controls: Sort, Genres & tags, and (when enabled) Adult toggle -->
-        <ani.dantotsu.others.ExpressiveChipGroup
-            android:id="@+id/searchFiltersPrimary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:paddingHorizontal="16dp"
-            app:chipSpacingHorizontal="8dp"
-            app:chipSpacingVertical="0dp" />
-
-        <!-- Long-list picker facets: Format, Year, and (on AniList) Source -->
+        <!-- Genres & tags, Format, Year, Source, Adult -->
         <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/searchFiltersPickers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:paddingHorizontal="16dp"
             app:chipSpacingHorizontal="8dp"
             app:chipSpacingVertical="0dp" />
-
-        <View
-            android:id="@+id/searchFiltersDivider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="4dp"
-            android:background="?attr/colorOutlineVariant"
-            android:importantForAccessibility="no" />
 
         <!-- Short-option inline single-choice chip rows: Status, Season, Country, List -->
         <LinearLayout

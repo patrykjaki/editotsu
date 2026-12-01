@@ -31,9 +31,9 @@ data class UserListFilter(
     var year: Int? = null,
     var adultOnly: Boolean = false,
 ) {
+    /** The sort stays: it never hides anything. */
     fun clearFilters(keepQuery: Boolean = true) {
         if (!keepQuery) query = ""
-        sort = ListSort.DEFAULT
         genres.clear()
         excludedGenres.clear()
         tags.clear()

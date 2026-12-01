@@ -128,6 +128,9 @@
         <item name="checkedIcon">@drawable/ic_chip_check</item>
         <item name="checkedIconTint">?attr/colorOnSecondaryContainer</item>
         <item name="chipIconSize">18dp</item>
+        <!-- unselected is only an outline: the library's surface fill showed as a black box on sheets -->
+        <item name="chipBackgroundColor">@color/chip_container</item>
+        <item name="chipSurfaceColor">@android:color/transparent</item>
         <item name="closeIconVisible">false</item>
         <item name="chipStartPadding">8dp</item>
         <item name="iconStartPadding">0dp</item>
@@ -145,27 +148,6 @@
         <item name="checkedIconVisible">false</item>
         <item name="textEndPadding">0dp</item>
         <item name="chipEndPadding">5dp</item>
-    </style>
-
-    <!-- compact removable input chip for active search filters -->
-    <style name="Widget.Editotsu.Chip.Input" parent="Widget.Material3.Chip.Input">
-        <item name="android:textAppearance">@style/TextAppearance.Editotsu.Chip</item>
-        <item name="android:checkable">false</item>
-        <item name="chipBackgroundColor">?attr/colorSecondaryContainer</item>
-        <item name="android:textColor">?attr/colorOnSecondaryContainer</item>
-        <item name="chipStrokeWidth">0dp</item>
-        <item name="closeIcon">@drawable/ic_round_close_24</item>
-        <item name="closeIconVisible">true</item>
-        <item name="closeIconSize">18dp</item>
-        <item name="closeIconTint">?attr/colorOnSecondaryContainer</item>
-        <!-- something switched on: a full pill, like every selected chip -->
-        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
-        <item name="chipStartPadding">12dp</item>
-        <item name="textStartPadding">4dp</item>
-        <item name="textEndPadding">4dp</item>
-        <item name="closeIconStartPadding">2dp</item>
-        <item name="closeIconEndPadding">2dp</item>
-        <item name="chipEndPadding">8dp</item>
     </style>
 
     <!--
@@ -220,6 +202,15 @@
     </style>
     <style name="Widget.Editotsu.Button.Text" parent="Widget.Material3Expressive.Button.TextButton">
         <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- M3 Expressive slider (16dp track, 4x44dp handle, stop dot) shared across settings, readers and player. -->
+    <style name="Widget.Editotsu.Slider" parent="Widget.Material3.Slider">
+        <item name="trackColorActive">?attr/colorPrimary</item>
+        <item name="trackColorInactive">?attr/colorSecondaryContainer</item>
+        <item name="thumbColor">?attr/colorPrimary</item>
+        <item name="tickColorActive">?attr/colorOnPrimary</item>
+        <item name="tickColorInactive">?attr/colorOnSecondaryContainer</item>
     </style>
 
     <!-- primary tab labels: M3 Title Small (14sp) in the app's font, sentence case -->

@@ -7,6 +7,7 @@ import android.graphics.drawable.Drawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ReplacementSpan
+import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
 import ani.dantotsu.R
@@ -36,21 +37,29 @@ private fun Chip.setTextWithIcon(label: CharSequence, @DrawableRes iconRes: Int,
     contentDescription = label
 }
 
+internal fun View.trailingIcon(): TrailingIconSpan? =
+    ((this as? Chip)?.text as? Spanned)?.let { it.getSpans(0, it.length, TrailingIconSpan::class.java).firstOrNull() }
+
 /** An icon after the label, drawn in the label's current colour so it follows the selected state. */
-private class TrailingIconSpan(private val icon: Drawable, private val size: Int, private val gap: Int) : ReplacementSpan() {
+internal class TrailingIconSpan(private val icon: Drawable, val size: Int, private val gap: Int) : ReplacementSpan() {
     private val clip = Rect()
+    /** How much of the icon there is yet, while its chip grows to make room for it. */
+    var shown = 1f
 
     override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?) = gap + size
 
     override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        icon.setBounds(0, 0, size, size)
-        icon.setTint(paint.color)
-        // while the chip is still growing, the icon grows with the room there is and is never cut
+        // never cut by a chip that is still narrower than its text
         val room = if (canvas.getClipBounds(clip)) clip.right - (x + gap) else size.toFloat()
-        val scale = (room / size).coerceIn(0f, 1f)
+        drawIcon(canvas, x + gap, (top + bottom) / 2f, (room / size).coerceIn(0f, shown), paint.color)
+    }
+
+    fun drawIcon(canvas: Canvas, x: Float, centerY: Float, scale: Float, color: Int) {
         if (scale == 0f) return
+        icon.setBounds(0, 0, size, size)
+        icon.setTint(color)
         canvas.save()
-        canvas.translate(x + gap, (top + bottom - size * scale) / 2f)
+        canvas.translate(x, centerY - size * scale / 2f)
         canvas.scale(scale, scale)
         icon.draw(canvas)
         canvas.restore()

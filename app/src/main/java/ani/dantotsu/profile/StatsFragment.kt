@@ -13,6 +13,8 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.databinding.FragmentStatisticsBinding
 import ani.dantotsu.others.setDropdownText
+import ani.dantotsu.others.sharedAxisDirection
+import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.profile.ChartBuilder.MediaType
 import ani.dantotsu.profile.ChartBuilder.StatType
 import ani.dantotsu.setBaseline
@@ -97,10 +99,11 @@ class StatsFragment : Fragment() {
             if (!isChecked) return@addOnButtonCheckedListener
             val next = if (checkedId == R.id.segmentManga) MediaType.MANGA else MediaType.ANIME
             if (next != mediaType) {
+                val direction = sharedAxisDirection(mediaType.ordinal, next.ordinal)
                 mediaType = next
                 PrefManager.setVal(PrefName.StatsMediaType, mediaType.ordinal)
                 updateMetricChipLabel()
-                rebuildCharts()
+                rebuildCharts(slideDirection = direction)
             }
         }
 
@@ -223,7 +226,7 @@ class StatsFragment : Fragment() {
         }
     }
 
-    private fun rebuildCharts() {
+    private fun rebuildCharts(slideDirection: Int = 0) {
         val primary = primaryStats ?: return
         val compare = if (isComparing) compareStats else null
         val activeMedia = mediaType
@@ -245,10 +248,12 @@ class StatsFragment : Fragment() {
                 adapter.submit(null, emptyList())
                 b.statisticList.isVisible = false
                 showEmptyMediaState(payload.hasOtherMediaStats)
+                if (slideDirection != 0) b.statsEmptyContainer.sharedAxisX(slideDirection)
             } else {
                 b.statsEmptyContainer.isVisible = false
                 b.statisticList.isVisible = true
                 adapter.submit(payload.summary, payload.sections)
+                if (slideDirection != 0) b.statisticList.sharedAxisX(slideDirection)
             }
         }
     }

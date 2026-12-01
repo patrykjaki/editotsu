@@ -86,18 +86,29 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
     }
 
     private fun shareLogButton(host: SettingsHost, box: android.view.ViewGroup) {
+        if (!PrefManager.getVal<Boolean>(PrefName.LogToFile)) {
+            box.visibility = android.view.View.GONE
+            return
+        }
         val context = host.activity
         val size = (48 * context.resources.displayMetrics.density).toInt()
-        box.addView(android.widget.ImageButton(context).apply {
-            setImageResource(R.drawable.ic_round_share_24)
-            contentDescription = context.getString(R.string.share_log)
-            val attrs = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
-            background = attrs.getDrawable(0)
-            attrs.recycle()
-            imageTintList = android.content.res.ColorStateList.valueOf(
-                com.google.android.material.color.MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
-            setOnClickListener { Logger.shareLog(context) }
-        }, android.view.ViewGroup.LayoutParams(size, size))
+        val label = context.getString(R.string.share_log)
+        box.visibility = android.view.View.VISIBLE
+        box.addView(
+            com.google.android.material.button.MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialIconButtonFilledTonalStyle,
+            ).apply {
+                iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+                iconPadding = 0
+                setIconResource(R.drawable.ic_round_share_24)
+                contentDescription = label
+                androidx.appcompat.widget.TooltipCompat.setTooltipText(this, label)
+                setOnClickListener { Logger.shareLog(context) }
+            },
+            android.view.ViewGroup.LayoutParams(size, size),
+        )
     }
 
     private fun showDisclaimer(host: SettingsHost) = with(host.activity) {

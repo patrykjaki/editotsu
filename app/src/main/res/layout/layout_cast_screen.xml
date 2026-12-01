@@ -254,17 +254,14 @@
 
             <com.google.android.material.slider.Slider
                 android:id="@+id/exo_cast_seeker"
+                style="@style/Widget.Editotsu.Slider"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:value="0"
                 android:valueFrom="0"
                 android:valueTo="100"
-                app:thumbColor="?attr/colorPrimary"
-                app:thumbRadius="7dp"
-                app:trackColorActive="?attr/colorPrimary"
-                app:trackColorInactive="#40FFFFFF"
-                app:trackHeight="4dp" />
+                app:trackColorInactive="#40FFFFFF" />
 
             <TextView
                 android:id="@+id/exo_cast_time_duration"
@@ -367,6 +364,7 @@
 
             <com.google.android.material.slider.Slider
                 android:id="@+id/exo_cast_volume"
+                style="@style/Widget.Editotsu.Slider"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
@@ -374,11 +372,7 @@
                 android:value="100"
                 android:valueFrom="0"
                 android:valueTo="100"
-                app:thumbColor="?attr/colorPrimary"
-                app:thumbRadius="6dp"
-                app:trackColorActive="?attr/colorPrimary"
-                app:trackColorInactive="#30FFFFFF"
-                app:trackHeight="3dp" />
+                app:trackColorInactive="#30FFFFFF" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 

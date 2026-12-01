@@ -126,10 +126,10 @@
             android:orientation="vertical"
             tools:visibility="gone">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
+                style="@style/Widget.Material3.LoadingIndicator"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:indeterminate="true" />
+                android:layout_height="wrap_content" />
         </LinearLayout>
 
         <LinearLayout

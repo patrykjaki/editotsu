@@ -160,7 +160,8 @@
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTrendingMangaRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="wrap_content"
+            android:minHeight="212dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingStart="18dp"
@@ -218,7 +219,8 @@
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTrendingManhwaRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="wrap_content"
+            android:minHeight="212dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingStart="18dp"
@@ -276,7 +278,8 @@
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaNovelRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="wrap_content"
+            android:minHeight="212dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingStart="18dp"
@@ -334,7 +337,8 @@
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaTopRatedRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="wrap_content"
+            android:minHeight="212dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingStart="18dp"
@@ -392,7 +396,8 @@
         <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/mangaMostFavRecyclerView"
             android:layout_width="match_parent"
-            android:layout_height="250dp"
+            android:layout_height="wrap_content"
+            android:minHeight="212dp"
             android:clipToPadding="false"
             android:nestedScrollingEnabled="true"
             android:paddingStart="18dp"

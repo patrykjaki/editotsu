@@ -701,7 +701,6 @@ class MediaDetailsViewModel : ViewModel() {
         }
     }
 
-    val responses = MutableLiveData<List<ShowResponse>?>(null)
 
 
     //Anime

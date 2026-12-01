@@ -13,7 +13,6 @@ object SearchFilterPolicy {
     const val MIN_YEAR = 1970
 
     enum class Facet {
-        SORT,
         GENRES_TAGS,
         ADULT,
         FORMAT,
@@ -24,11 +23,6 @@ object SearchFilterPolicy {
         COUNTRY,
         LIST,
     }
-
-    data class SourcePartition(
-        val common: List<String>,
-        val more: List<String>,
-    )
 
     data class DecadeJump(
         val decade: Int,
@@ -88,18 +82,13 @@ object SearchFilterPolicy {
 
     fun normalizeSort(key: String?): String? = key?.takeUnless { it == DEFAULT_SORT }
 
-    /** Top-row controls: Sort, Genres & tags (when data exists), and the binary Adult toggle (when enabled). */
-    fun visiblePrimaryFacets(hasGenreData: Boolean, adultEnabled: Boolean): List<Facet> = buildList {
-        add(Facet.SORT)
+    /** Facets with a picker of their own: one wrapping group at the top of the sheet. Sort isn't a filter; it has its own chip on the page. */
+    fun visiblePickerFacets(hasGenreData: Boolean, rescue: Boolean, adultEnabled: Boolean): List<Facet> = buildList {
         if (hasGenreData) add(Facet.GENRES_TAGS)
-        if (adultEnabled) add(Facet.ADULT)
-    }
-
-    /** Long-list facets kept as dropdown pickers (Format, Year, and Source on AniList). Fits one row with no fold. */
-    fun visiblePickerFacets(rescue: Boolean): List<Facet> = buildList {
         add(Facet.FORMAT)
         add(Facet.YEAR)
         if (!rescue) add(Facet.SOURCE)
+        if (adultEnabled) add(Facet.ADULT)
     }
 
     /** Short (2–5 option) facets shown as inline single-choice chip rows inside the sheet. */
@@ -119,7 +108,6 @@ object SearchFilterPolicy {
         adultEnabled: Boolean,
     ): Int {
         var count = 0
-        if (normalizeSort(filters.sort) != null) count++
         count += filters.genres?.size ?: 0
         count += filters.excludedGenres?.size ?: 0
         if (!rescue) {
@@ -151,6 +139,7 @@ object SearchFilterPolicy {
 
     private val COMMON_MANGA_SOURCES = listOf(
         "ORIGINAL",
+        "MANGA",
         "LIGHT NOVEL",
         "WEB NOVEL",
         "NOVEL",
@@ -158,24 +147,17 @@ object SearchFilterPolicy {
         "VIDEO GAME",
     )
 
-    /**
-     * Partitions [allSources] into the 6 most common sources for the media type followed by the
-     * rarer sources (with "OTHER" always last). Every input item appears once with no drops.
-     */
-    fun sourceGroups(allSources: List<String>, anime: Boolean): SourcePartition {
-        val preferred = if (anime) COMMON_ANIME_SOURCES else COMMON_MANGA_SOURCES
-        val byNorm = allSources.associateBy(::normalizeKey)
-        val common = preferred.mapNotNull { byNorm[normalizeKey(it)] }
-        val commonKeys = common.mapTo(HashSet(), ::normalizeKey)
-        val rest = allSources.filter { normalizeKey(it) !in commonKeys }
-        val (others, nonOthers) = rest.partition { normalizeKey(it) == "OTHER" }
-        return SourcePartition(common = common, more = nonOthers + others)
-    }
-
-    fun isInMoreSources(allSources: List<String>, anime: Boolean, stored: String?): Boolean {
-        if (stored == null) return false
-        val target = normalizeKey(stored)
-        return sourceGroups(allSources, anime).more.any { normalizeKey(it) == target }
+    /** Every source in [allSources]: the usual ones for this type first, "Other" last. */
+    fun sources(allSources: List<String>, anime: Boolean): List<String> {
+        val usual = (if (anime) COMMON_ANIME_SOURCES else COMMON_MANGA_SOURCES).map(::normalizeKey)
+        return allSources.sortedBy { source ->
+            val key = normalizeKey(source)
+            when {
+                key == "OTHER" -> Int.MAX_VALUE
+                key in usual -> usual.indexOf(key)
+                else -> usual.size
+            }
+        }
     }
 
     /** Descending list of unique years from [maxYear] down to [minYear] (inclusive). */

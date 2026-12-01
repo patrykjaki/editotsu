@@ -1,5 +1,9 @@
 package ani.dantotsu.others
 
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.children
@@ -8,21 +12,25 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import ani.dantotsu.R
+import com.google.android.material.chip.Chip
 import kotlin.math.roundToInt
 
 /**
- * Updates a row of chips in place instead of rebuilding it. Chips are matched by key: the ones that
- * stay spring to their new place and width, new ones come out from the chip before them, and the
- * ones that go shrink away.
+ * Updates a row of chips in place instead of rebuilding it. Chips are matched by key. The row moves as
+ * one piece: the ones that stay spring to their new place and width, and the ones that come and go
+ * travel with the nearest of them, so the gaps hold and no chip crosses another.
  */
 class ChipRowTransition(private val row: ViewGroup) {
     private val next = ArrayList<View>()
+    private val icons = HashMap<View, TrailingIconSpan>()
 
     /** The chip already in the row under [key], or a new one. Call in the order they should appear. */
     fun chip(key: String, create: () -> View): View {
         val chip = row.children.firstOrNull { it.getTag(R.id.chip_row_key) == key }
             ?: create().also { it.setTag(R.id.chip_row_key, key) }
         next += chip
+        // as it is now, before the caller changes the text
+        chip.trailingIcon()?.let { icons[chip] = it }
         return chip
     }
 
@@ -32,7 +40,6 @@ class ChipRowTransition(private val row: ViewGroup) {
         val old = row.children.toList()
         val before = old.associateWith { Place(it.left, it.right) }
         val gone = old.filter { it !in next }
-        // where each new chip comes from: the end of the chip before it in the new order
         val entering = next.filter { it.parent == null }
 
         gone.forEach { row.removeView(it) }
@@ -45,6 +52,12 @@ class ChipRowTransition(private val row: ViewGroup) {
         if (!animate) return
 
         val host = row.parent as? ViewGroup ?: return
+        // the kept chip each gone one travels with: the last before it, or the first after
+        val ghosts = gone.map { chip ->
+            val at = old.indexOf(chip)
+            val lead = old.subList(0, at).lastOrNull { it in next }
+            Ghost(chip, lead ?: old.drop(at).firstOrNull { it in next }, followsEnd = lead != null)
+        }
         gone.forEach { chip ->
             // drawn on top until it has shrunk away: by the parent, as the row itself may get narrower
             chip.offsetLeftAndRight(row.left)
@@ -56,18 +69,12 @@ class ChipRowTransition(private val row: ViewGroup) {
                 .withEndAction { host.overlay.remove(chip) }.start()
         }
         entering.forEach { it.alpha = 0f }
-        springFrom(row, next, entering) { i, chip, rtl ->
-            before[chip] ?: run {
-                val previous = next.getOrNull(i - 1)
-                val edge = previous?.let { before[it] ?: Place(it.left, it.right) }?.let { if (rtl) it.left else it.right }
-                    ?: if (rtl) row.width else 0
-                // it starts against the end of the chip before it
-                if (rtl) Place(edge - chip.width, edge) else Place(edge, edge + chip.width)
-            }
-        }
+        springFrom(row, next, before, entering, ghosts, icons, host, host.scrollX)
     }
 
     private class Place(val left: Int, val right: Int)
+
+    private class Ghost(val chip: View, val with: View?, val followsEnd: Boolean)
 
     companion object {
         /** M3 Expressive default spatial spring, a touch looser, so the row visibly settles. */
@@ -75,24 +82,14 @@ class ChipRowTransition(private val row: ViewGroup) {
         private const val STIFFNESS = 380f
         private const val EXIT_MS = 70L
         private const val SMALL = 0.8f
-        private const val ENTER_DELAY_MS = 60L
-
-        /** For a row that rebuilds itself with the same chips: their new widths and places spring in. */
-        fun rebuild(row: ViewGroup, build: () -> Unit) {
-            val before = row.children.map { Place(it.left, it.right) }.toList()
-            val animate = row.isLaidOut && row.isShown
-            finish(row)
-            build()
-            val chips = row.children.toList()
-            if (animate && chips.size == before.size) springFrom(row, chips, emptyList()) { i, _, _ -> before[i] }
-        }
+        private const val ENTER_DELAY_MS = 70L
 
         private fun finish(row: ViewGroup) {
             val running = row.getTag(R.id.chip_row_spring) as? Running ?: return
             row.removeCallbacks(running.enter)
             running.move.cancel()
             running.grow.cancel()
-            row.children.forEach(::rest)
+            running.settle()
             row.setTag(R.id.chip_row_spring, null)
         }
 
@@ -100,40 +97,88 @@ class ChipRowTransition(private val row: ViewGroup) {
          * Chips already there move their edges; new ones arrive whole, scaled evenly. Nothing is ever
          * cut through or stretched on the way.
          */
-        private fun springFrom(row: ViewGroup, chips: List<View>, entering: List<View>, from: (Int, View, Boolean) -> Place) {
+        private fun springFrom(
+            row: ViewGroup,
+            chips: List<View>,
+            before: Map<View, Place>,
+            entering: List<View> = emptyList(),
+            ghosts: List<Ghost> = emptyList(),
+            icons: Map<View, TrailingIconSpan> = emptyMap(),
+            host: ViewGroup? = null,
+            scrolled: Int = 0,
+        ) {
             row.doOnPreDraw {
                 val rtl = row.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                val after = chips.map { Place(it.left, it.right) }
-                val start = chips.mapIndexed { i, chip -> from(i, chip, rtl) }
-                fun apply(f: Float, new: Boolean) = chips.forEachIndexed { i, chip ->
-                    if ((chip in entering) != new) return@forEachIndexed
-                    if (new) {
-                        chip.translationX = (start[i].left - after[i].left) * (1f - f)
-                        chip.pivotX = if (rtl) chip.width.toFloat() else 0f
-                        chip.pivotY = chip.height / 2f
-                        chip.scaleX = SMALL + (1f - SMALL) * f
-                        chip.scaleY = chip.scaleX
-                        chip.alpha = (f * 1.5f).coerceIn(0f, 1f)
-                        return@forEachIndexed
-                    }
-                    chip.left = (start[i].left + (after[i].left - start[i].left) * f).roundToInt()
-                    chip.right = (start[i].right + (after[i].right - start[i].right) * f).roundToInt()
+                // a shorter row may have scrolled back under the chips
+                val scroll = (host?.scrollX ?: 0) - scrolled
+                val after = chips.associateWith { Place(it.left, it.right) }
+                val start = chips.filter { it in before }
+                    .associateWith { Place(before.getValue(it).left + scroll, before.getValue(it).right + scroll) }
+                // how far from its final place a kept chip starts, at its start or its end
+                fun shift(chip: View?, end: Boolean): Float {
+                    val from = start[chip] ?: return 0f
+                    val to = after[chip] ?: return 0f
+                    return if (end != rtl) (from.right - to.right).toFloat() else (from.left - to.left).toFloat()
                 }
-                apply(0f, new = false)
-                apply(0f, new = true)
-                // the ones that stay lead; the new ones follow once the old have faded
-                val grow = spring { apply(it, new = true) }
-                val move = spring { apply(it, new = false) }
+                val travel = entering.associateWith { chip ->
+                    val at = chips.indexOf(chip)
+                    val lead = chips.subList(0, at).lastOrNull { it in start }
+                    if (lead != null) shift(lead, end = true)
+                    else shift(chips.drop(at).firstOrNull { it in start }, end = false)
+                }
+                val ghostTravel = ghosts.map { shift(it.with, it.followsEnd) }
+                val swaps = start.keys.mapNotNull { chip ->
+                    val old = icons[chip]
+                    val new = chip.trailingIcon()
+                    when {
+                        chip !is Chip || (old == null) == (new == null) -> null
+                        new != null -> IconSwap(chip, new, null)
+                        else -> IconSwap(chip, null, LeavingIcon(chip, old!!, before.getValue(chip).run { right - left }, rtl))
+                    }
+                }
+                swaps.forEach { swap -> swap.leaving?.let { swap.chip.overlay.add(it) } }
+
+                fun moveTo(f: Float) {
+                    start.forEach { (chip, from) ->
+                        val to = after.getValue(chip)
+                        chip.left = (from.left + (to.left - from.left) * f).roundToInt()
+                        chip.right = (from.right + (to.right - from.right) * f).roundToInt()
+                    }
+                    travel.forEach { (chip, by) -> chip.translationX = by * (1f - f) }
+                    ghosts.forEachIndexed { i, ghost -> ghost.chip.translationX = scroll - ghostTravel[i] * f }
+                    swaps.forEach { it.progress(f) }
+                }
+                fun growTo(f: Float) = entering.forEach { chip ->
+                    chip.pivotX = if (rtl) chip.width.toFloat() else 0f
+                    chip.pivotY = chip.height / 2f
+                    chip.scaleX = SMALL + (1f - SMALL) * f
+                    chip.scaleY = chip.scaleX
+                    chip.alpha = (f * 1.5f).coerceIn(0f, 1f)
+                }
+                val settle = {
+                    chips.forEach(::rest)
+                    swaps.forEach { it.progress(1f) }
+                    swaps.forEach { swap -> swap.leaving?.let { swap.chip.overlay.remove(it) } }
+                }
+                moveTo(0f)
+                growTo(0f)
+                // the row leads; the new ones appear in it once the old have faded
+                val grow = spring(::growTo)
+                val move = spring(::moveTo)
+                val enter = Runnable { grow.start() }
+                val running = Running(move, grow, enter, settle)
+                var moved = false
+                var grown = entering.isEmpty()
                 val done = {
-                    if (!move.isRunning && !grow.isRunning) {
-                        entering.forEach(::rest)
+                    if (moved && grown && row.getTag(R.id.chip_row_spring) === running) {
+                        settle()
+                        row.setTag(R.id.chip_row_spring, null)
                         row.requestLayout()
                     }
                 }
-                move.addEndListener { _, _, _, _ -> done() }
-                grow.addEndListener { _, _, _, _ -> done() }
-                val enter = Runnable { grow.start() }
-                row.setTag(R.id.chip_row_spring, Running(move, grow, enter))
+                move.addEndListener { _, cancelled, _, _ -> if (!cancelled) { moved = true; done() } }
+                grow.addEndListener { _, cancelled, _, _ -> if (!cancelled) { grown = true; done() } }
+                row.setTag(R.id.chip_row_spring, running)
                 move.start()
                 if (entering.isNotEmpty()) row.postDelayed(enter, ENTER_DELAY_MS)
             }
@@ -153,5 +198,30 @@ class ChipRowTransition(private val row: ViewGroup) {
         }
     }
 
-    private class Running(val move: SpringAnimation, val grow: SpringAnimation, val enter: Runnable)
+    private class Running(val move: SpringAnimation, val grow: SpringAnimation, val enter: Runnable, val settle: () -> Unit)
+
+    /** A chip that gained or lost its trailing icon: the icon grows or shrinks in step with the box. */
+    private class IconSwap(val chip: Chip, val coming: TrailingIconSpan?, val leaving: LeavingIcon?) {
+        fun progress(f: Float) {
+            coming?.shown = f.coerceIn(0f, 1f)
+            leaving?.shown = (1f - f).coerceIn(0f, 1f)
+            chip.invalidate()
+        }
+    }
+
+    /** The icon a chip has just lost, drawn where it was, over the chip's new text. */
+    private class LeavingIcon(private val chip: Chip, private val span: TrailingIconSpan, width: Int, private val rtl: Boolean) : Drawable() {
+        private val fromStart = width - chip.chipEndPadding - chip.textEndPadding - span.size
+        var shown = 1f
+
+        override fun draw(canvas: Canvas) {
+            val x = if (rtl) chip.width - fromStart - span.size * shown else fromStart
+            span.drawIcon(canvas, x, chip.height / 2f, shown, chip.currentTextColor)
+        }
+
+        override fun setAlpha(alpha: Int) = Unit
+        override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
 }

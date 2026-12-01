@@ -1,144 +1,80 @@
 package ani.dantotsu.media
 
-import android.content.Context
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import androidx.core.math.MathUtils.clamp
-import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
-import ani.dantotsu.BottomSheetDialogFragment
-import ani.dantotsu.databinding.BottomSheetSourceSearchBinding
-import ani.dantotsu.media.anime.AnimeSourceAdapter
-import ani.dantotsu.media.manga.MangaSourceAdapter
-import ani.dantotsu.navBarHeight
+import ani.dantotsu.R
 import ani.dantotsu.parsers.AnimeSources
+import ani.dantotsu.parsers.BaseParser
 import ani.dantotsu.parsers.HAnimeSources
 import ani.dantotsu.parsers.HMangaSources
 import ani.dantotsu.parsers.MangaSources
-import ani.dantotsu.px
+import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.tryWithSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-class SourceSearchDialogFragment : BottomSheetDialogFragment() {
+/** "Wrong title?": which of the source's titles this media is. */
+class SourceSearchDialogFragment : TitleSearchSheet() {
 
-    private var _binding: BottomSheetSourceSearchBinding? = null
-    private val binding get() = _binding!!
     val model: MediaDetailsViewModel by activityViewModels()
-    private var searched = false
-    var anime = true
-    var i: Int? = null
-    var id: Int? = null
     var media: Media? = null
     var isNovel = false
-    var onSourceSelected: ((ani.dantotsu.parsers.ShowResponse) -> Unit)? = null
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = BottomSheetSourceSearchBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+    var onSourceSelected: ((ShowResponse) -> Unit)? = null
+    private var source: BaseParser? = null
+    private var index = 0
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding.mediaListContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin += navBarHeight }
-
-        val scope = requireActivity().lifecycleScope
-        val imm =
-            requireActivity().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        var started = false
         model.getMedia().observe(viewLifecycleOwner) {
-            media = it
-            if (media != null) {
-                binding.mediaListProgressBar.visibility = View.GONE
-                binding.mediaListLayout.visibility = View.VISIBLE
-
-                binding.searchRecyclerView.visibility = View.GONE
-                binding.searchProgress.visibility = View.VISIBLE
-
-                val source = if (isNovel) {
-                    val novelSourceIndex = media!!.selected!!.sourceIndex.let {
-                        if (it >= model.novelSources.names.size) 0 else it
-                    }
-                    i = novelSourceIndex
-                    model.novelSources[novelSourceIndex]
-                } else if (media!!.anime != null) {
-                    if (i == null) i = media!!.selected?.sourceIndex ?: 0
-                    (if (media!!.isAdult) HAnimeSources else AnimeSources)[i!!]
-                } else {
-                    anime = false
-                    if (i == null) i = media!!.selected?.sourceIndex ?: 0
-                    (if (media!!.isAdult) HMangaSources else MangaSources)[i!!]
+            media = it ?: return@observe
+            if (started) return@observe
+            started = true
+            index = it.selected?.sourceIndex ?: 0
+            source = when {
+                isNovel -> {
+                    if (index >= model.novelSources.names.size) index = 0
+                    model.novelSources[index]
                 }
-
-                fun search() {
-                    binding.searchBarText.clearFocus()
-                    imm.hideSoftInputFromWindow(binding.searchBarText.windowToken, 0)
-                    scope.launch {
-                        model.responses.postValue(
-                            withContext(Dispatchers.IO) {
-                                tryWithSuspend {
-                                    source?.search(binding.searchBarText.text.toString())
-                                }
-                            }
-                        )
-                    }
-                }
-                binding.searchSourceTitle.text = source?.name ?: "Search"
-                binding.searchBarText.setText(media!!.mangaName())
-                binding.searchBarText.setOnEditorActionListener { _, actionId, _ ->
-                    return@setOnEditorActionListener when (actionId) {
-                        EditorInfo.IME_ACTION_SEARCH -> {
-                            search()
-                            true
-                        }
-
-                        else -> false
-                    }
-                }
-                binding.searchBar.setEndIconOnClickListener { search() }
-                if (!searched) search()
-                searched = true
-                model.responses.observe(viewLifecycleOwner) { j ->
-                    if (j != null) {
-                        binding.searchRecyclerView.visibility = View.VISIBLE
-                        binding.searchProgress.visibility = View.GONE
-                        binding.searchRecyclerView.adapter =
-                            if (isNovel) ani.dantotsu.media.novel.NovelSearchResultAdapter(j) { selected ->
-                                onSourceSelected?.invoke(selected)
-                                dismiss()
-                            }
-                            else if (anime) AnimeSourceAdapter(j, model, i!!, media!!.id, this, scope)
-                            else MangaSourceAdapter(j, model, i!!, media!!.id, this, scope)
-                        binding.searchRecyclerView.layoutManager = GridLayoutManager(
-                            requireActivity(),
-                            clamp(
-                                requireActivity().resources.displayMetrics.widthPixels / 124f.px,
-                                1,
-                                4
-                            )
-                        )
-                    }
-                }
+                it.anime != null -> (if (it.isAdult) HAnimeSources else AnimeSources)[index]
+                else -> (if (it.isAdult) HMangaSources else MangaSources)[index]
             }
+            start(R.string.title_search_heading, source?.name, it.mangaName())
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
+    override suspend fun search(query: String): List<Result>? {
+        val source = source ?: return null
+        val media = media ?: return null
+        val found = tryWithSuspend { source.search(query) } ?: return null
+        val inUse = tryWithSuspend { source.loadSavedShowResponse(media.id) }
+        return found.map { show ->
+            val count = show.total?.takeIf { it > 0 }?.let {
+                val plural = if (media.anime != null) R.plurals.downloads_episode_count else R.plurals.downloads_chapter_count
+                resources.getQuantityString(plural, it, it)
+            }
+            val other = show.otherNames.firstOrNull { it.isNotBlank() && !it.equals(show.name, ignoreCase = true) }
+            Result(
+                name = show.name,
+                cover = show.coverUrl,
+                meta = listOfNotNull(count, other).joinToString(", "),
+                current = inUse != null && inUse.link == show.link,
+                pick = { use(show, media) },
+            )
+        }
     }
 
-    override fun dismiss() {
-        model.responses.value = null
-        super.dismiss()
+    override fun otherName(query: String) = media?.let { m ->
+        listOfNotNull(m.nameRomaji, m.name, m.nameMAL)
+            .firstOrNull { it.isNotBlank() && it != "null" && !it.equals(query, ignoreCase = true) }
+    }
+
+    private fun use(show: ShowResponse, media: Media) {
+        onSourceSelected?.let { return it(show) }
+        requireActivity().lifecycleScope.launch(Dispatchers.IO) {
+            if (media.anime != null) model.overrideEpisodes(index, show, media.id)
+            else model.overrideMangaChapters(index, show, media.id)
+        }
     }
 }

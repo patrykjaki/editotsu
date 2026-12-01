@@ -9,7 +9,9 @@ import android.graphics.Color
 import android.util.AttributeSet
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.OneShotPreDrawListener
 import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
@@ -40,6 +42,9 @@ class ExpressiveChip @JvmOverloads constructor(
     /** 0 = rest shape, 1 = pill; springs past both ends a little, like Pixel quick settings tiles. */
     private var morph = 0f
     private var animator: ValueAnimator? = null
+    /** The state the shape and fill stand for, or are on their way to. */
+    private var shownChecked = false
+    private var settleChecked: OneShotPreDrawListener? = null
     /** 1 while held: the corners tighten, the shape half of the press that [NeighbourSpring] widens. */
     private var press = 0f
     private var releaseAtPeak = false
@@ -58,22 +63,38 @@ class ExpressiveChip @JvmOverloads constructor(
 
     init {
         ready = true
+        shownChecked = isChecked
         morph = if (isChecked) 1f else 0f
         applyShape()
     }
 
     override fun setChecked(checked: Boolean) {
-        val changed = checked != isChecked
         super.setChecked(checked)
         if (!ready || !isCheckable) return
-        val target = if (checked) 1f else 0f
-        animator?.cancel()
-        if (!changed || !isAttachedToWindow || !isLaidOut) {
-            morph = target
+        if (!isAttachedToWindow || !isLaidOut) {
+            animator?.cancel()
+            fade?.cancel()
+            shownChecked = isChecked
+            morph = if (isChecked) 1f else 0f
             applyShape()
             return
         }
-        animator = ValueAnimator.ofFloat(morph, target).apply {
+        // a chip that opens something checks itself on a tap and is put back by its listener:
+        // only what is left when the frame is drawn counts
+        settleChecked?.removeListener()
+        settleChecked = doOnPreDraw {
+            settleChecked = null
+            if (isChecked != shownChecked) animateChecked(isChecked)
+        }
+    }
+
+    private fun animateChecked(checked: Boolean) {
+        shownChecked = checked
+        animator?.cancel()
+        // the new shape takes over from the press
+        releaseAtPeak = false
+        if (press > 0f) pressSpring.animateToFinalPosition(0f)
+        animator = ValueAnimator.ofFloat(morph, if (checked) 1f else 0f).apply {
             duration = FAST_SPATIAL.durationMs
             interpolator = FAST_SPATIAL
             addUpdateListener {
@@ -118,6 +139,13 @@ class ExpressiveChip @JvmOverloads constructor(
 
     private var fade: ValueAnimator? = null
 
+    /** Fill and outline for both states; they crossfade when the checked state changes. */
+    fun setFill(fill: ColorStateList, stroke: ColorStateList) {
+        fade?.cancel() // or its end would put the old ones back
+        chipBackgroundColor = fill
+        chipStrokeColor = stroke
+    }
+
     override fun setPressed(pressed: Boolean) {
         val changed = pressed != isPressed
         super.setPressed(pressed)
@@ -138,6 +166,10 @@ class ExpressiveChip @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        settleChecked?.removeListener()
+        settleChecked = null
+        shownChecked = isChecked
+        morph = if (isChecked) 1f else 0f
         animator?.cancel()
         fade?.cancel()
         pressSpring.cancel()
@@ -153,7 +185,9 @@ class ExpressiveChip @JvmOverloads constructor(
         } else {
             val rest = restCorner + morph * (pill - restCorner)
             val held = restCorner * (0.5f + morph)
-            (rest + press * (held - rest)).coerceIn(0f, pill)
+            // on the way from pill to rest it must not pass through a tighter box
+            val tightest = if (!isChecked && animator?.isRunning == true) minOf(restCorner, pill) else 0f
+            (rest + press * (held - rest)).coerceIn(tightest, pill)
         }
         shapeAppearanceModel = shapeAppearanceModel.toBuilder().apply {
             when {

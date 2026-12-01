@@ -315,37 +315,39 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         binding.mediaStatus.text = media.status ?: ""
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
 
-        fun fav(media: Media):  PopImageButton? {
-            //Fav Button
-            return if (Anilist.userid != null && !rescueMode) {
-                if (media.isFav) binding.mediaFav.setImageDrawable(
-                    AppCompatResources.getDrawable(
-                        this,
-                        R.drawable.ic_round_favorite_24
-                    )
-                )
-
-                PopImageButton(
-                    scope,
-                    binding.mediaFav,
-                    R.drawable.ic_round_favorite_24,
-                    R.drawable.ic_round_favorite_border_24,
-                    R.color.bg_opp,
-                    R.color.violet_400,
-                    media.isFav
-                ) {
-                    media.isFav = it
-                    Anilist.mutation.toggleFav(media.anime != null, media.id)
-                    Refresh.all()
+        var isFavSyncRunning = false
+        var isFavToggling = false
+        fun showMediaFav(fav: Boolean, animate: Boolean) {
+            ani.dantotsu.others.applyFavouriteHeart(binding.mediaFav, fav, animate)
+            binding.mediaFav.contentDescription =
+                getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
+        }
+        fun bindMediaFav(media: Media) {
+            if (Anilist.userid != null && !rescueMode) {
+                binding.mediaFav.visibility = View.VISIBLE
+                showMediaFav(media.isFav, animate = false)
+                binding.mediaFav.setOnClickListener {
+                    if (isFavToggling) return@setOnClickListener
+                    isFavToggling = true
+                    media.isFav = !media.isFav
+                    showMediaFav(media.isFav, animate = true)
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                Anilist.mutation.toggleFav(media.anime != null, media.id)
+                                Refresh.all()
+                            }
+                        } finally {
+                            isFavToggling = false
+                        }
+                    }
                 }
             } else {
                 binding.mediaFav.visibility = View.GONE
-                null
             }
         }
-        var isFavSyncRunning = false
-        fun syncMediaFavStateIfNeeded(favButton: PopImageButton?) {
-            if (rescueMode || Anilist.userid == null || favButton == null || media.isFav || isFavSyncRunning) return
+        fun syncMediaFavStateIfNeeded() {
+            if (rescueMode || Anilist.userid == null || media.isFav || isFavSyncRunning) return
             isFavSyncRunning = true
             scope.launch {
                 try {
@@ -359,7 +361,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                     }
                     if (isUserFav) {
                         media.isFav = true
-                        if (!favButton.clicked) favButton.clicked()
+                        showMediaFav(true, animate = false)
                     }
                 } finally {
                     isFavSyncRunning = false
@@ -468,9 +470,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                 }
 
                 scope.launch {
-                    val favIcon = fav(it)
-                    syncMediaFavStateIfNeeded(favIcon)
-                    if (media.isFav != favIcon?.clicked) favIcon?.clicked()
+                    bindMediaFav(it)
+                    syncMediaFavStateIfNeeded()
                 }
 
 

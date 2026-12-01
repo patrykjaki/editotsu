@@ -21,7 +21,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
-import ani.dantotsu.databinding.ItemFilterMoreToggleBinding
 import ani.dantotsu.databinding.ItemFilterOptionBinding
 import ani.dantotsu.databinding.ItemYearCellBinding
 import ani.dantotsu.databinding.SheetFilterPickerBinding
@@ -37,7 +36,7 @@ import java.util.Calendar
 
 /**
  * Focused, content-sized Material 3 pickers for Search Filters:
- * - [showOptions]: lightweight 48dp option list (with optional collapsible "More" group for long lists like Source).
+ * - [showOptions]: 48dp option rows, or wrapping chips for a long list of short names (Source).
  * - [showYearGrid]: compact 4-column Year grid with decade quick-jump chips and zero repeated years.
  */
 object SearchFilterPickers {
@@ -58,8 +57,7 @@ object SearchFilterPickers {
         title: CharSequence,
         primaryOptions: List<Option>,
         selectedKey: String?,
-        moreOptions: List<Option> = emptyList(),
-        moreTitle: CharSequence? = null,
+        asChips: Boolean = false,
         allowClear: Boolean = true,
         host: PickerHost? = null,
         onPick: (String?) -> Unit,
@@ -79,26 +77,33 @@ object SearchFilterPickers {
             close()
         }
 
-        val initialExpanded = selectedKey != null && moreOptions.any { it.key == selectedKey }
-        val adapter = OptionAdapter(
-            primaryOptions = primaryOptions,
-            moreOptions = moreOptions,
-            moreTitle = moreTitle ?: context.getString(R.string.search_filters_more),
-            selectedKey = selectedKey,
-            initiallyExpanded = initialExpanded,
-        ) { pickedKey ->
-            val next = if (allowClear && pickedKey == selectedKey) null else pickedKey
-            onPick(next)
+        val pick: (String) -> Unit = { key ->
+            onPick(if (allowClear && key == selectedKey) null else key)
             close()
         }
+        b.filterPickerList.isVisible = !asChips
+        b.filterPickerChips.isVisible = asChips
+        if (asChips) {
+            primaryOptions.forEach { option ->
+                val chip = LayoutInflater.from(context)
+                    .inflate(R.layout.item_picker_filter_chip, b.filterPickerChips, false) as Chip
+                chip.id = View.generateViewId()
+                chip.text = option.label
+                chip.isChecked = option.key == selectedKey
+                chip.setOnClickListener { pick(option.key) }
+                b.filterPickerChips.addView(chip)
+            }
+            b.filterPickerChips.useChoiceChips()
+        }
+        val adapter = OptionAdapter(if (asChips) emptyList() else primaryOptions, selectedKey, pick)
 
         val layoutManager = LinearLayoutManager(context)
         b.filterPickerList.layoutManager = layoutManager
         b.filterPickerList.adapter = adapter
         b.filterPickerList.itemAnimator = null
 
-        val selectedPos = adapter.positionOfKey(selectedKey)
-        if (selectedPos > 5) {
+        val selectedPos = primaryOptions.indexOfFirst { it.key == selectedKey }
+        if (!asChips && selectedPos > 5) {
             layoutManager.scrollToPositionWithOffset(selectedPos, (48 * context.resources.displayMetrics.density).toInt())
         }
 
@@ -240,58 +245,20 @@ object SearchFilterPickers {
         return RippleDrawable(ColorStateList.valueOf(ripple), content, mask)
     }
 
-    private sealed interface Row {
-        class Choice(val option: Option) : Row
-        data object MoreToggle : Row
-    }
+    private class OptionHolder(val binding: ItemFilterOptionBinding) : RecyclerView.ViewHolder(binding.root)
 
     private class OptionAdapter(
-        private val primaryOptions: List<Option>,
-        private val moreOptions: List<Option>,
-        private val moreTitle: CharSequence,
+        private val options: List<Option>,
         private val selectedKey: String?,
-        initiallyExpanded: Boolean,
         private val onPick: (String) -> Unit,
-    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    ) : RecyclerView.Adapter<OptionHolder>() {
 
-        private var expanded = initiallyExpanded
-        private var rows: List<Row> = buildRows()
+        override fun getItemCount(): Int = options.size
 
-        private fun buildRows(): List<Row> = buildList(primaryOptions.size + moreOptions.size + 1) {
-            primaryOptions.forEach { add(Row.Choice(it)) }
-            if (moreOptions.isNotEmpty()) {
-                add(Row.MoreToggle)
-                if (expanded) {
-                    moreOptions.forEach { add(Row.Choice(it)) }
-                }
-            }
-        }
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+            OptionHolder(ItemFilterOptionBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
-        fun positionOfKey(key: String?): Int {
-            if (key == null) return -1
-            return rows.indexOfFirst { it is Row.Choice && it.option.key == key }
-        }
-
-        override fun getItemCount(): Int = rows.size
-
-        override fun getItemViewType(position: Int): Int =
-            if (rows[position] is Row.MoreToggle) TYPE_MORE else TYPE_OPTION
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            val inflater = LayoutInflater.from(parent.context)
-            return if (viewType == TYPE_MORE) {
-                MoreHolder(ItemFilterMoreToggleBinding.inflate(inflater, parent, false))
-            } else {
-                OptionHolder(ItemFilterOptionBinding.inflate(inflater, parent, false))
-            }
-        }
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            when (val row = rows[position]) {
-                is Row.Choice -> bindOption(holder as OptionHolder, row.option)
-                Row.MoreToggle -> bindMoreToggle(holder as MoreHolder)
-            }
-        }
+        override fun onBindViewHolder(holder: OptionHolder, position: Int) = bindOption(holder, options[position])
 
         private fun bindOption(holder: OptionHolder, option: Option) {
             val b = holder.binding
@@ -327,29 +294,6 @@ object SearchFilterPickers {
             })
         }
 
-        private fun bindMoreToggle(holder: MoreHolder) {
-            val b = holder.binding
-            val ctx = b.root.context
-            b.filterMoreTitle.text = moreTitle
-            b.filterMoreChevron.rotation = if (expanded) 180f else 0f
-            ViewCompat.setStateDescription(
-                b.filterMoreHeader,
-                ctx.getString(if (expanded) R.string.genre_tag_expanded else R.string.genre_tag_collapsed),
-            )
-            b.filterMoreHeader.setOnClickListener {
-                expanded = !expanded
-                rows = buildRows()
-                notifyDataSetChanged()
-            }
-        }
-
-        private class OptionHolder(val binding: ItemFilterOptionBinding) : RecyclerView.ViewHolder(binding.root)
-        private class MoreHolder(val binding: ItemFilterMoreToggleBinding) : RecyclerView.ViewHolder(binding.root)
-
-        companion object {
-            private const val TYPE_OPTION = 0
-            private const val TYPE_MORE = 1
-        }
     }
 
     private class YearGridAdapter(

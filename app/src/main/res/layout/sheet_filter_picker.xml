@@ -69,6 +69,17 @@
             tools:visibility="visible" />
     </LinearLayout>
 
+    <ani.dantotsu.others.ExpressiveChipGroup
+        android:id="@+id/filterPickerChips"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone"
+        app:chipSpacingHorizontal="8dp"
+        app:chipSpacingVertical="0dp" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/filterPickerList"
         android:layout_width="match_parent"
