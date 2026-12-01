@@ -315,22 +315,17 @@ class MediaInfoFragment : Fragment() {
 
                 val countText = when {
                     media.anime != null -> {
-                        // one number per cell: a single-episode title (movie, special) shows its
-                        // runtime, a series its episode count; per-episode length is in the card below
-                        val single = media.anime.totalEpisodes == 1 && media.anime.nextAiringEpisode == null &&
-                            (media.anime.episodeDuration ?: 0) > 0
-                        stats.mediaStatCountIcon.setImageResource(
-                            if (single) R.drawable.ic_round_timer_24 else R.drawable.ic_round_video_library_24
-                        )
-                        stats.mediaStatCountLabel.setText(if (single) R.string.info_stat_runtime else R.string.info_stat_episodes)
-                        if (single) MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration)
-                        else MediaInfoFormatter.formatEpisodeCount(media.anime.totalEpisodes, media.anime.nextAiringEpisode)
+                        // the header above every tab already counts the episodes
+                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_timer_24)
+                        stats.mediaStatCountLabel.setText(R.string.info_stat_runtime)
+                        MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration)
                     }
                     media.manga != null -> {
                         type = "MANGA"
-                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_menu_book_24)
-                        stats.mediaStatCountLabel.setText(R.string.info_stat_chapters)
-                        MediaInfoFormatter.formatChapterStat(media.manga.totalChapters)
+                        // same here for chapters: show the volumes, which the header has no room for
+                        stats.mediaStatCountIcon.setImageResource(R.drawable.ic_round_library_books_24)
+                        stats.mediaStatCountLabel.setText(R.string.info_stat_volumes)
+                        media.manga.totalVolumes?.takeIf { it > 0 }?.toString()
                     }
                     else -> null
                 }
@@ -377,11 +372,7 @@ class MediaInfoFragment : Fragment() {
                     Intent(requireContext(), AuthorActivity::class.java).putExtra("author", author as Serializable),
                     null,
                 )
-                fact(R.string.status_title, MediaInfoFormatter.formatMediaLabel(media.status))
                 fact(R.string.format, MediaInfoFormatter.formatMediaLabel(media.format))
-                if (media.anime != null && media.anime.totalEpisodes != 1) {
-                    fact(R.string.duration, MediaInfoFormatter.formatCompactDuration(media.anime.episodeDuration))
-                }
                 fact(R.string.source, MediaInfoFormatter.formatMediaLabel(media.source))
                 media.anime?.mainStudio?.let { studio -> fact(R.string.studio, studio.name) { openStudio(studio) } }
                 // other companies: one row, each name its own link

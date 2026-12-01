@@ -112,7 +112,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaListIncrement"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="wrap_content"
                     android:layout_height="56dp"
                     android:layout_marginStart="8dp"
@@ -125,7 +125,6 @@
                     android:singleLine="true"
                     android:text="+1"
                     android:textSize="16sp"
-                    app:cornerRadius="16dp"
                     tools:ignore="HardcodedText" />
 
             </LinearLayout>
@@ -386,23 +385,19 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaListDelete"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
+                    android:layout_width="56dp"
                     android:layout_height="52dp"
-                    android:fontFamily="@font/poppins_semi_bold"
+                    android:contentDescription="@string/list_remove"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:minWidth="96dp"
-                    android:paddingHorizontal="16dp"
-                    android:text="@string/delete"
-                    android:textAllCaps="false"
-                    android:textColor="?attr/colorError"
-                    android:textSize="15sp"
-                    app:cornerRadius="24dp" />
+                    android:tooltipText="@string/list_remove"
+                    app:icon="@drawable/ic_round_delete_24"
+                    tools:ignore="UnusedAttribute" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaListSave"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.Editotsu.Button"
                     android:layout_width="0dp"
                     android:layout_height="52dp"
                     android:layout_marginStart="12dp"
@@ -412,8 +407,7 @@
                     android:insetBottom="0dp"
                     android:text="@string/save"
                     android:textAllCaps="false"
-                    android:textSize="15sp"
-                    app:cornerRadius="24dp" />
+                    android:textSize="15sp" />
             </LinearLayout>
         </LinearLayout>
 

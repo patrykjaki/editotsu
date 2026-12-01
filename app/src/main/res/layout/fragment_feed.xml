@@ -35,7 +35,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/titleImage"
-            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+            style="@style/Widget.Editotsu.IconButton.Tonal"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/create_new_activity"
@@ -115,7 +115,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/feedRetry"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.Editotsu.Button.Tonal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"

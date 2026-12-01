@@ -20,7 +20,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/animeSourceYT"
-            style="@style/Widget.Material3.Button"
+            style="@style/Widget.Editotsu.Button"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginBottom="12dp"
@@ -527,7 +527,7 @@
         android:paddingEnd="8dp"
         android:scrollbars="none">
 
-        <com.google.android.material.chip.ChipGroup
+        <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/mediaSourceChipGroup"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -563,7 +563,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"

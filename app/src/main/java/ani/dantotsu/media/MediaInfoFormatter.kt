@@ -27,16 +27,6 @@ internal object MediaInfoFormatter {
         }
     }
 
-    /** One number for the strip: "24", or "7/12" while airing (episodes out so far / total). */
-    fun formatEpisodeCount(totalEpisodes: Int?, nextAiringEpisode: Int?): String? = when {
-        nextAiringEpisode != null -> "${(nextAiringEpisode - 1).coerceAtLeast(0)}/${totalEpisodes ?: "?"}"
-        totalEpisodes != null && totalEpisodes > 0 -> totalEpisodes.toString()
-        else -> null
-    }
-
-    fun formatChapterStat(totalChapters: Int?): String? =
-        totalChapters?.takeIf { it > 0 }?.toString()
-
     /**
      * MAL / Jikan stores popularity as a rank (#12); AniList stores user count (412k).
      */

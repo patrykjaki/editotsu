@@ -30,7 +30,7 @@
         <!-- Shown when the picker opens inside the filters sheet: back to the filters. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/yearPickerBack"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="-12dp"
@@ -57,7 +57,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/yearPickerClear"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/clear"
@@ -69,7 +69,7 @@
             tools:visibility="visible" />
     </LinearLayout>
 
-    <com.google.android.material.chip.ChipGroup
+    <ani.dantotsu.others.ExpressiveChipGroup
         android:id="@+id/yearPickerDecades"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

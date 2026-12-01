@@ -385,7 +385,11 @@
     <string name="extensions_select_source">Select a source</string>
     <string name="extension_settings_pick_source">%1$s: whose settings?</string>
     <string name="extensions_not_configurable">This source has no settings</string>
-    <string name="extensions_update_all">Update all (%1$d)</string>
+    <string name="extensions_update_all">Update all</string>
+    <plurals name="extensions_installed_count">
+        <item quantity="one">%1$d installed</item>
+        <item quantity="other">%1$d installed</item>
+    </plurals>
     <string name="extensions_refresh_none">No extension updates</string>
     <string name="extension_update_no_update">No update available</string>
     <string name="extension_update_progress_title">Updating %1$s</string>
@@ -1944,9 +1948,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="upscaler_unavailable">Upscaler files are missing or damaged</string>
     <string name="upscaler_vulkan_failed">Vulkan couldn\'t start on this device. The upscaler is off until you restart the app.</string>
     <!-- Audio night mode (feature/audio-night-mode) -->
-    <string name="audio_night_mode_on">Audio night mode: On</string>
-    <string name="audio_night_mode_off">Audio night mode: Off</string>
-    <string name="audio_night_mode_hint">Levels loudness: quieter explosions, louder dialogue</string>
+    <string name="audio_night_mode_hint">Quieter loud scenes, louder speech</string>
     <plurals name="new_episodes_found">
         <item quantity="one">%d new episode</item>
         <item quantity="other">%d new episodes</item>
@@ -2238,11 +2240,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="blood_type">Blood type</string>
     <string name="occupations">Occupations</string>
     <string name="years_active_present">%1$d–present</string>
-    <string name="info_stat_episodes">Episodes</string>
+    <string name="list_remove">Remove from list</string>
+    <string name="list_remove_title">Remove from your list?</string>
+    <string name="list_remove_message">Your progress, score, dates and notes for %1$s are deleted.</string>
     <string name="info_stat_runtime">Runtime</string>
     <string name="rank">Rank</string>
     <string name="duration">Duration</string>
-    <string name="info_stat_chapters">Chapters</string>
+    <string name="info_stat_volumes">Volumes</string>
     <string name="info_aired">Aired</string>
     <string name="info_published">Published</string>
     <string name="rankings">Rankings</string>

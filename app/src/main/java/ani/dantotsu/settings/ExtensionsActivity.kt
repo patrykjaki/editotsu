@@ -39,6 +39,8 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.tabs.TabLayout
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -111,8 +113,9 @@ class ExtensionsActivity : AppCompatActivity() {
 
         fun applyPageChrome(type: MediaType, installed: Boolean) {
             searchView.hint = getString(searchHint(type))
-            binding.extensionsLanguageBar.isVisible = !installed
+            binding.extensionsLanguageChip.isVisible = !installed
             if (!installed) updateLanguageChip()
+            updateInstalledBar(type, installed)
         }
 
         fun selectPage(smoothStatusSwitch: Boolean) {
@@ -267,6 +270,9 @@ class ExtensionsActivity : AppCompatActivity() {
                 isVisible = true
                 number = count
                 maxCharacterCount = 3
+                // an update is not an error: the accent, not the library's red
+                backgroundColor = MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
+                badgeTextColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary)
                 // Default anchoring puts the badge over the label's last letters; move it past the text.
                 horizontalOffsetWithText = -(8 * resources.displayMetrics.density).toInt()
             }
@@ -394,6 +400,37 @@ class ExtensionsActivity : AppCompatActivity() {
     private fun languageLabel(entry: LanguageMapper.Companion.Language): String =
         if (entry == LanguageMapper.Companion.Language.ALL) getString(R.string.extensions_language_all)
         else LanguageMapper.getLanguageName(entry.code)
+
+    private class InstalledState(val count: Int, val pending: Int, val bind: (MaterialButton) -> Unit)
+
+    private val installedStates = HashMap<MediaType, InstalledState>()
+
+    /** Called by the Installed pages: how many are installed and what "Update all" does. */
+    internal fun <T> showInstalled(
+        type: MediaType, count: Int, pending: List<T>,
+        refresh: (suspend () -> Unit)? = null, toItem: (T) -> ExtensionUpdateAll.Item,
+    ) {
+        installedStates[type] = InstalledState(count, pending.size) { button ->
+            ExtensionUpdateAll.bind(button, pending, refresh, toItem)
+        }
+        if (type == currentType) {
+            updateInstalledBar(type, ExtensionPages.isInstalledStatusIndex(binding.viewPager.currentItem))
+        }
+    }
+
+    /** The row under the segments: count and "Update all" on Installed, the language on Available. */
+    private fun updateInstalledBar(type: MediaType, installed: Boolean) {
+        val state = installedStates[type]
+        binding.extensionsCount.isVisible = installed && state != null && state.count > 0
+        if (installed && state != null) {
+            binding.extensionsCount.text = resources.getQuantityString(
+                R.plurals.extensions_installed_count, state.count, state.count,
+            )
+            state.bind(binding.extensionsUpdateAll)
+        } else {
+            binding.extensionsUpdateAll.isVisible = false
+        }
+    }
 
     private fun updateLanguageChip() {
         val code: String = PrefManager.getVal(PrefName.LangSort)

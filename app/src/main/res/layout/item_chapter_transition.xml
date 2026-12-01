@@ -98,7 +98,7 @@
         <!-- Action Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/transitionNextButton"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_gravity="center_horizontal"
@@ -107,7 +107,6 @@
             android:text="@string/transition_read_next"
             android:textSize="14sp"
             android:visibility="gone"
-            app:cornerRadius="24dp"
             app:icon="@drawable/ic_round_arrow_forward_ios_24"
             app:iconGravity="end" />
 

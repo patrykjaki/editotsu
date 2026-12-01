@@ -110,7 +110,7 @@
 
                         <Button
                             android:id="@+id/mediaAddToList"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            style="@style/Widget.Editotsu.Button.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:layout_gravity="bottom"

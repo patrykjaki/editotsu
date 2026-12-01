@@ -91,7 +91,7 @@
             <!-- Heart + compact count like button used by StudioActivity. -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/characterFavCount"
-                style="@style/Widget.Material3.Button.TextButton.Icon"
+                style="@style/Widget.Editotsu.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:contentDescription="@string/add_fav"
@@ -271,7 +271,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/worksShowAll"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Widget.Editotsu.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:layout_gravity="center_horizontal"

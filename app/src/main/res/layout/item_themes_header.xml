@@ -18,7 +18,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/themesBack"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/themes_back"
@@ -51,7 +51,7 @@
     </LinearLayout>
 
     <!-- Full-width 16dp-gutter All / OP / ED segmented filter -->
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
         android:id="@+id/themesKinds"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -62,7 +62,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/kindBoth"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -79,7 +79,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/kindOpenings"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -96,7 +96,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/kindEndings"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -110,12 +110,12 @@
             android:text="@string/themes_kind_endings"
             android:textAllCaps="false"
             android:textSize="14sp" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+    </ani.dantotsu.others.ExpressiveSegmentGroup>
 
     <!-- Secondary radio action: full-width tonal pill (16dp margins) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/actionShuffleCompleted"
-        style="@style/Widget.Material3.Button.TonalButton.Icon"
+        style="@style/Widget.Editotsu.Button.Tonal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
@@ -128,7 +128,6 @@
         android:text="@string/themes_shuffle_completed"
         android:textAllCaps="false"
         android:textSize="14sp"
-        app:cornerRadius="24dp"
         app:icon="@drawable/ic_shuffle_24"
         app:iconGravity="textStart"
         app:iconPadding="8dp"
@@ -216,7 +215,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/actionPlayFavourites"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/themes_play_favourites"
@@ -228,7 +227,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/actionShuffleFavourites"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/themes_shuffle_favourites"
@@ -240,7 +239,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/actionDownloadAll"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/themes_download_all"
@@ -305,7 +304,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/themesEmptyShowAll"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"

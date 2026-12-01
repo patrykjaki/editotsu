@@ -64,7 +64,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/profileCloseButton"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:layout_gravity="start|center_vertical"
@@ -75,7 +75,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/profileMenuButton"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:layout_gravity="end|center_vertical"
@@ -151,7 +151,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/followButton"
-                            style="@style/Widget.Material3.Button"
+                            style="@style/Widget.Editotsu.Button"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:fontFamily="@font/poppins_semi_bold"
@@ -162,7 +162,6 @@
                             android:text="@string/follow"
                             android:textAllCaps="false"
                             android:textSize="13sp"
-                            app:cornerRadius="20dp"
                             app:icon="@drawable/ic_add"
                             app:iconPadding="6dp"
                             app:iconSize="18dp" />

@@ -60,7 +60,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/closeNovelReaderSheet"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/close"
@@ -170,7 +170,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/decrementFontSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_decrease"
@@ -199,7 +199,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/incrementFontSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_increase"
@@ -263,7 +263,7 @@
                                 tools:text="Continuous" />
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButtonToggleGroup
+                        <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                             android:id="@+id/novelLayoutToggle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -272,8 +272,8 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/paged"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="48dp"
+                                style="@style/Widget.Editotsu.Segment"
+                                android:layout_width="52dp"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="@string/layout"
                                 android:insetTop="4dp"
@@ -290,8 +290,8 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/continuous"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="48dp"
+                                style="@style/Widget.Editotsu.Segment"
+                                android:layout_width="52dp"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="@string/layout"
                                 android:insetTop="4dp"
@@ -305,7 +305,7 @@
                                 app:iconPadding="0dp"
                                 app:iconSize="20dp"
                                 tools:ignore="UnusedAttribute" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                        </ani.dantotsu.others.ExpressiveSegmentGroup>
                     </LinearLayout>
 
                     <LinearLayout
@@ -344,7 +344,7 @@
                                 tools:text="Force" />
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButtonToggleGroup
+                        <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                             android:id="@+id/novelDualPageToggle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -353,8 +353,8 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/dualNo"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="48dp"
+                                style="@style/Widget.Editotsu.Segment"
+                                android:layout_width="52dp"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="@string/dual_page"
                                 android:insetTop="4dp"
@@ -371,8 +371,8 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/dualAuto"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="48dp"
+                                style="@style/Widget.Editotsu.Segment"
+                                android:layout_width="52dp"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="@string/dual_page"
                                 android:insetTop="4dp"
@@ -389,8 +389,8 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/dualForce"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="48dp"
+                                style="@style/Widget.Editotsu.Segment"
+                                android:layout_width="52dp"
                                 android:layout_height="wrap_content"
                                 android:contentDescription="@string/dual_page"
                                 android:insetTop="4dp"
@@ -404,7 +404,7 @@
                                 app:iconPadding="0dp"
                                 app:iconSize="20dp"
                                 tools:ignore="UnusedAttribute" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                        </ani.dantotsu.others.ExpressiveSegmentGroup>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -446,7 +446,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/decrementLineHeight"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_decrease"
@@ -475,7 +475,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/incrementLineHeight"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_increase"
@@ -504,7 +504,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/decrementMargin"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_decrease"
@@ -533,7 +533,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/incrementMargin"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_increase"
@@ -562,7 +562,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/decrementMaxInlineSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_decrease"
@@ -591,7 +591,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/incrementMaxInlineSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_increase"
@@ -630,7 +630,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/decrementMaxBlockSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_decrease"
@@ -659,7 +659,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/incrementMaxBlockSize"
-                            style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                            style="@style/Widget.Editotsu.IconButton.Tonal"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/reader_increase"

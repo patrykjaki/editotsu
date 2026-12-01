@@ -268,7 +268,9 @@ class RowAdapter(
                 b.rowSegments.isVisible = true
                 b.rowSegments.removeAllViews()
                 kind.options.forEachIndexed { i, option ->
-                    val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                    val button = LayoutInflater.from(context)
+                        .inflate(R.layout.item_segment, b.rowSegments, false) as MaterialButton
+                    button.apply {
                         id = View.generateViewId()
                         if (option.icon != null) {
                             setIconResource(option.icon)
@@ -277,18 +279,12 @@ class RowAdapter(
                             contentDescription = option.text(context)
                         } else {
                             text = option.text(context)
-                            isAllCaps = false
                         }
                         isEnabled = enabled
                         isCheckable = true
-                        minWidth = 0
-                        minimumWidth = 0
-                        val pad = (12 * context.resources.displayMetrics.density).roundToInt()
-                        setPadding(pad, paddingTop, pad, paddingBottom)
                         tag = i
                     }
-                    // Equal segments across the row, as in the Material 3 segmented button.
-                    b.rowSegments.addView(button, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    b.rowSegments.addView(button)
                     if (i == kind.get()) b.rowSegments.check(button.id)
                     markSegment(button, option.icon)
                 }

@@ -24,6 +24,7 @@ import ani.dantotsu.navBarHeight
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import ani.dantotsu.util.customAlertDialog
 import ani.dantotsu.tryWith
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
@@ -333,23 +334,31 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                 }
 
                 binding.mediaListDelete.setOnClickListener {
-                    scope.launch {
-                        media?.deleteFromList(scope, onSuccess = {
-                            Refresh.all()
-                            snackString(getString(R.string.deleted_from_list))
-                            dismissAllowingStateLoss()
-                        }, onError = { e ->
-                            withContext(Dispatchers.Main) {
-                                snackString(
-                                    getString(
-                                        R.string.delete_fail_reason, e.message
-                                    )
-                                )
+                    requireContext().customAlertDialog().apply {
+                        setTitle(R.string.list_remove_title)
+                        setMessage(getString(R.string.list_remove_message, media?.userPreferredName.orEmpty()))
+                        setPosButton(R.string.remove) {
+                            scope.launch {
+                                media?.deleteFromList(scope, onSuccess = {
+                                    Refresh.all()
+                                    snackString(getString(R.string.deleted_from_list))
+                                    dismissAllowingStateLoss()
+                                }, onError = { e ->
+                                    withContext(Dispatchers.Main) {
+                                        snackString(
+                                            getString(
+                                                R.string.delete_fail_reason, e.message
+                                            )
+                                        )
+                                    }
+                                }, onNotFound = {
+                                    snackString(getString(R.string.no_list_id))
+                                })
+        
                             }
-                        }, onNotFound = {
-                            snackString(getString(R.string.no_list_id))
-                        })
-
+                        }
+                        setNegButton(R.string.cancel)
+                        show()
                     }
                 }
             }

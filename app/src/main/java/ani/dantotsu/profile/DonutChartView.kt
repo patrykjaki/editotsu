@@ -152,8 +152,8 @@ internal class DonutChartView @JvmOverloads constructor(
     private fun ringCentreY() = paddingTop + ringSize / 2f
     private fun legendStartY() = paddingTop + figureHeight() + legendTop
     private fun barCentreY() = paddingTop + figureHeight() / 2f
-    private fun barLeft() = paddingLeft + dp(16f)
-    private fun barRight() = width - paddingRight - dp(16f)
+    private fun barLeft() = paddingLeft.toFloat()
+    private fun barRight() = (width - paddingRight).toFloat()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -263,12 +263,14 @@ internal class DonutChartView @JvmOverloads constructor(
 
     private fun drawLegend(canvas: Canvas) {
         val n = entries.size
-        val left = paddingLeft + dp(16f)
-        val right = width - paddingRight - dp(16f)
+        // flush with the bar, the title and the other charts
+        val left = barLeft()
+        val right = barRight()
         var top = legendStartY()
         for (i in 0 until n) {
             if (i == selectedIndex) {
                 rowRect.set(left - dp(8f), top + dp(2f), right + dp(8f), top + legendRow - dp(2f))
+                // the highlight may reach into the card padding; the host does not clip
                 canvas.drawRoundRect(rowRect, dp(8f), dp(8f), selectionPaint)
             }
             val mid = top + legendRow / 2f

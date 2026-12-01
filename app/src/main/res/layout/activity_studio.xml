@@ -21,7 +21,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/studioClose"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/back"
@@ -46,7 +46,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/studioFav"
-                style="@style/Widget.Material3.Button.TextButton.Icon"
+                style="@style/Widget.Editotsu.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:layout_marginEnd="4dp"

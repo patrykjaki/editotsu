@@ -175,8 +175,9 @@ class InstalledAnimeExtensionsFragment : Fragment(), SearchQueryHandler {
                 } else {
                     extensionsAdapter.updateData(sorted)
                 }
-                ExtensionUpdateAll.bind(
-                    _binding?.updateAllButton ?: return@collect,
+                (activity as? ExtensionsActivity)?.showInstalled(
+                    MediaType.ANIME,
+                    extensions.size,
                     ExtensionUpdateAll.pending(extensions) { it.hasUpdate },
                     refresh = { animeExtensionManager.findAvailableExtensions() },
                     toItem = ::updateItem,

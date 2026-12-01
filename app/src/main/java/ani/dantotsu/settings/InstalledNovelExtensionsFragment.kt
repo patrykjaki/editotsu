@@ -194,8 +194,9 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
                 } else {
                     extensionsAdapter.updateData(sorted)
                 }
-                ExtensionUpdateAll.bind(
-                    _binding?.updateAllButton ?: return@collect,
+                (activity as? ExtensionsActivity)?.showInstalled(
+                    MediaType.NOVEL,
+                    extensions.size,
                     ExtensionUpdateAll.pending(extensions, ExtensionUpdateAll::novelHasUpdate),
                     refresh = { novelExtensionManager.findAvailableExtensions() },
                     toItem = ::updateItem,

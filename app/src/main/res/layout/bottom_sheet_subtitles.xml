@@ -226,14 +226,13 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/quickSearchOnlineBtn"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Editotsu.Button.Tonal"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:fontFamily="@font/poppins_semi_bold"
                             android:text="@string/search_online_subtitles"
                             android:textSize="12sp"
-                            app:cornerRadius="12dp"
                             app:icon="@drawable/ic_round_search_24"
                             app:iconSize="16dp" />
                     </LinearLayout>
@@ -298,7 +297,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/onlineSearchActionBtn"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Editotsu.Button.Tonal"
                         android:layout_width="wrap_content"
                         android:layout_height="46dp"
                         android:layout_marginStart="8dp"
@@ -308,12 +307,11 @@
                         android:insetBottom="0dp"
                         android:fontFamily="@font/poppins_semi_bold"
                         android:text="@string/search"
-                        android:textSize="13sp"
-                        app:cornerRadius="14dp" />
+                        android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/onlineRefreshBtn"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Editotsu.Button.Tonal"
                         android:layout_width="46dp"
                         android:layout_height="46dp"
                         android:layout_marginStart="6dp"
@@ -326,8 +324,7 @@
                         app:icon="@drawable/ic_round_refresh_24"
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
-                        app:iconSize="20dp"
-                        app:cornerRadius="14dp" />
+                        app:iconSize="20dp" />
                 </LinearLayout>
 
                 <!-- Provider & Language Quick Filter Chips -->
@@ -340,7 +337,7 @@
                     android:paddingEnd="14dp"
                     android:scrollbars="none">
 
-                    <com.google.android.material.chip.ChipGroup
+                    <ani.dantotsu.others.ExpressiveChipGroup
                         android:id="@+id/onlineFilterChipGroup"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -436,7 +433,7 @@
                             android:fontFamily="@font/poppins"
                             android:text="Arabic"
                             android:textSize="12sp" />
-                    </com.google.android.material.chip.ChipGroup>
+                    </ani.dantotsu.others.ExpressiveChipGroup>
                 </HorizontalScrollView>
 
                 <!-- Loading Progress Indicator -->
@@ -730,7 +727,7 @@
                         </LinearLayout>
 
                         <!-- Sleek Action Buttons Row -->
-                        <LinearLayout
+                        <ani.dantotsu.others.ExpressiveRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
@@ -739,7 +736,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/subDelayMinus500"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -751,12 +748,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="-0.5s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/subDelayMinus100"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -768,12 +764,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="-0.1s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/subDelayReset"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/Widget.Editotsu.Button.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -785,12 +780,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="@string/sync_reset"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/subDelayPlus100"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -802,12 +796,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="+0.1s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/subDelayPlus500"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -818,9 +811,8 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="+0.5s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-                        </LinearLayout>
+                                android:textSize="11sp" />
+                        </ani.dantotsu.others.ExpressiveRowLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -896,7 +888,7 @@
                         </LinearLayout>
 
                         <!-- Sleek Action Buttons Row -->
-                        <LinearLayout
+                        <ani.dantotsu.others.ExpressiveRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
@@ -905,7 +897,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/audioDelayMinus500"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -917,12 +909,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="-0.5s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/audioDelayMinus100"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -934,12 +925,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="-0.1s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/audioDelayReset"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                style="@style/Widget.Editotsu.Button.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -951,12 +941,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="@string/sync_reset"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/audioDelayPlus100"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -968,12 +957,11 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="+0.1s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
+                                android:textSize="11sp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/audioDelayPlus500"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="32dp"
                                 android:layout_weight="1"
@@ -984,9 +972,8 @@
                                 android:insetBottom="0dp"
                                 android:padding="0dp"
                                 android:text="+0.5s"
-                                android:textSize="11sp"
-                                app:cornerRadius="8dp" />
-                        </LinearLayout>
+                                android:textSize="11sp" />
+                        </ani.dantotsu.others.ExpressiveRowLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -1051,7 +1038,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/syncHearingAudioBtn"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="34dp"
                                 android:layout_weight="1"
@@ -1064,14 +1051,13 @@
                                 android:padding="0dp"
                                 android:text="@string/sync_hearing_audio_btn"
                                 android:textSize="11sp"
-                                app:cornerRadius="8dp"
                                 app:icon="@drawable/ic_round_volume_up_24"
                                 app:iconGravity="textStart"
                                 app:iconSize="15dp" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/syncSeenSubtitleBtn"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Editotsu.Button.Tonal"
                                 android:layout_width="0dp"
                                 android:layout_height="34dp"
                                 android:layout_weight="1"
@@ -1083,7 +1069,6 @@
                                 android:padding="0dp"
                                 android:text="@string/sync_seen_subtitle_btn"
                                 android:textSize="11sp"
-                                app:cornerRadius="8dp"
                                 app:icon="@drawable/ic_round_subtitles_24"
                                 app:iconGravity="textStart"
                                 app:iconSize="15dp" />

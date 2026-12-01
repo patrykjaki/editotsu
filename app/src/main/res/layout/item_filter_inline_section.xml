@@ -21,7 +21,7 @@
         tools:ignore="UnusedAttribute"
         tools:text="Status" />
 
-    <com.google.android.material.chip.ChipGroup
+    <ani.dantotsu.others.ExpressiveChipGroup
         android:id="@+id/filterInlineChips"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

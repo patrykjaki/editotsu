@@ -168,7 +168,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/commentsEnable"
-                    style="@style/Widget.Material3.Button.TonalButton.Icon"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"

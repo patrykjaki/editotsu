@@ -217,7 +217,7 @@
 
                     </LinearLayout>
 
-                    <androidx.constraintlayout.widget.ConstraintLayout
+                    <ani.dantotsu.others.ExpressiveRowLayout
                         android:id="@+id/homeListContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -227,18 +227,12 @@
 
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/homeAnimeList"
-                            android:layout_width="match_parent"
+                            android:layout_width="0dp"
                             android:layout_height="72dp"
+            android:layout_weight="1"
                             android:layout_margin="8dp"
                             android:visibility="invisible"
-                            app:boxStrokeColor="@color/text_input_layout_stroke_color"
                             app:cardCornerRadius="16dp"
-                            app:layout_constrainedWidth="true"
-                            app:layout_constraintBottom_toBottomOf="parent"
-                            app:layout_constraintEnd_toStartOf="@+id/homeMangaList"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toTopOf="parent"
-                            app:layout_constraintWidth_max="256dp"
                             tools:visibility="visible">
 
                             <ImageView
@@ -281,19 +275,12 @@
 
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/homeMangaList"
-                            android:layout_width="match_parent"
+                            android:layout_width="0dp"
                             android:layout_height="72dp"
+            android:layout_weight="1"
                             android:layout_margin="8dp"
-                            android:layout_marginBottom="16dp"
                             android:visibility="invisible"
-                            app:boxStrokeColor="@color/text_input_layout_stroke_color"
                             app:cardCornerRadius="16dp"
-                            app:layout_constrainedWidth="true"
-                            app:layout_constraintBottom_toBottomOf="parent"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toEndOf="@+id/homeAnimeList"
-                            app:layout_constraintTop_toTopOf="parent"
-                            app:layout_constraintWidth_max="256dp"
                             tools:visibility="visible">
 
                             <ImageView
@@ -335,7 +322,7 @@
 
                         </com.google.android.material.card.MaterialCardView>
 
-                    </androidx.constraintlayout.widget.ConstraintLayout>
+                    </ani.dantotsu.others.ExpressiveRowLayout>
 
                 </LinearLayout>
 

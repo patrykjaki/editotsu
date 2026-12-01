@@ -65,7 +65,7 @@
                         tools:text="List" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButtonToggleGroup
+                <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                     android:id="@+id/mediaSourceLayoutToggle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -74,7 +74,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/mediaSourceList"
-                        style="?attr/materialButtonOutlinedStyle"
+                        style="@style/Widget.Editotsu.Segment"
                         android:layout_width="44dp"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/list"
@@ -92,7 +92,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/mediaSourceGrid"
-                        style="?attr/materialButtonOutlinedStyle"
+                        style="@style/Widget.Editotsu.Segment"
                         android:layout_width="44dp"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/grid"
@@ -110,7 +110,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/mediaSourceCompact"
-                        style="?attr/materialButtonOutlinedStyle"
+                        style="@style/Widget.Editotsu.Segment"
                         android:layout_width="44dp"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/compact"
@@ -125,7 +125,7 @@
                         app:iconPadding="0dp"
                         app:iconSize="20dp"
                         tools:ignore="UnusedAttribute" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
+                </ani.dantotsu.others.ExpressiveSegmentGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -181,7 +181,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaSourceTop"
-                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/sort"
@@ -249,7 +249,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaDownloadTop"
-                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/download"
@@ -376,7 +376,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/metadataApiTop"
-                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/metadata_source"
@@ -437,7 +437,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/resetProgress"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.Editotsu.IconButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/reset"

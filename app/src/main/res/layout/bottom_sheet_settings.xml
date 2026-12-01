@@ -200,7 +200,7 @@
         <!-- Destination shortcuts -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsActivity"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
@@ -220,7 +220,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsExtensionSettings"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
@@ -240,7 +240,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsThemes"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
@@ -260,7 +260,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsDownloadQueue"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
@@ -280,7 +280,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsSettings"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"

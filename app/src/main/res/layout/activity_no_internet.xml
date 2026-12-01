@@ -59,7 +59,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineGoOnline"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.Editotsu.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
@@ -69,8 +69,7 @@
                     android:paddingHorizontal="14dp"
                     android:text="@string/go_online"
                     android:textAllCaps="false"
-                    android:textSize="13sp"
-                    app:cornerRadius="18dp" />
+                    android:textSize="13sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

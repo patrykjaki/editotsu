@@ -126,7 +126,7 @@
             android:paddingEnd="16dp"
             android:scrollbars="none">
 
-            <com.google.android.material.chip.ChipGroup
+            <ani.dantotsu.others.ExpressiveChipGroup
                 android:id="@+id/selectorFilters"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -224,7 +224,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/selectorEmptyChangeSource"
-                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    style="@style/Widget.Editotsu.Button.Outlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -262,7 +262,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/selectorFilterBack"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/back"
@@ -288,7 +288,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/selectorSourceFiltersButton"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/picker_source_filters"
@@ -382,7 +382,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/selectorSourceFiltersBack"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/back"

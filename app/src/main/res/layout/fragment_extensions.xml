@@ -7,26 +7,6 @@
     android:paddingStart="16dp"
     android:paddingEnd="16dp">
 
-    <!-- Single high-emphasis primary action when extension updates are available -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/updateAllButton"
-        style="@style/Widget.Material3.Button"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
-        android:minHeight="48dp"
-        android:text="@string/extensions_update_all"
-        android:textAllCaps="false"
-        android:textAppearance="@style/TextAppearance.Editotsu.Chip"
-        android:visibility="gone"
-        app:cornerRadius="12dp"
-        app:icon="@drawable/ic_round_sync_24"
-        app:iconGravity="textStart"
-        app:iconPadding="8dp"
-        app:iconSize="18dp"
-        app:iconTint="?attr/colorOnPrimary" />
-
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -95,15 +75,14 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/extensionsEmptyAction"
-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+                style="@style/Widget.Editotsu.Button.Tonal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:minHeight="48dp"
                 android:textAllCaps="false"
                 android:textAppearance="@style/TextAppearance.Editotsu.Chip"
-                android:visibility="gone"
-                app:cornerRadius="12dp" />
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 

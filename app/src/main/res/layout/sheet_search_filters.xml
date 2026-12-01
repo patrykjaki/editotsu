@@ -69,7 +69,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/searchFiltersReset"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/reset_filters"
@@ -82,7 +82,7 @@
         </LinearLayout>
 
         <!-- Primary controls: Sort, Genres & tags, and (when enabled) Adult toggle -->
-        <com.google.android.material.chip.ChipGroup
+        <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/searchFiltersPrimary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -92,7 +92,7 @@
             app:chipSpacingVertical="0dp" />
 
         <!-- Long-list picker facets: Format, Year, and (on AniList) Source -->
-        <com.google.android.material.chip.ChipGroup
+        <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/searchFiltersPickers"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -118,7 +118,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/searchFiltersApply"
-            style="@style/Widget.Material3.Button"
+            style="@style/Widget.Editotsu.Button"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"

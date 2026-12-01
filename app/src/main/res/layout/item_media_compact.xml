@@ -102,7 +102,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/itemCompactPlayButton"
-                    style="@style/Widget.Material3.Button.IconButton.Filled"
+                    style="@style/Widget.Editotsu.IconButton.Filled"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/one_tap_play"

@@ -31,7 +31,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sectionPlayAll"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             app:icon="@drawable/ic_round_playlist_play_24"

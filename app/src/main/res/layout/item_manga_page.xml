@@ -11,7 +11,7 @@
 
     <include layout="@layout/layout_trending" />
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <ani.dantotsu.others.ExpressiveRowLayout
         android:id="@+id/mangaListContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -21,16 +21,11 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/mangaGenre"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="72dp"
+            android:layout_weight="1"
             android:layout_margin="8dp"
-            app:cardCornerRadius="16dp"
-            app:layout_constrainedWidth="true"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/mangaTopScore"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="256dp">
+            app:cardCornerRadius="16dp">
 
             <ImageView
                 android:id="@+id/mangaGenreImage"
@@ -72,17 +67,11 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/mangaTopScore"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="72dp"
+            android:layout_weight="1"
             android:layout_margin="8dp"
-            android:layout_marginBottom="16dp"
-            app:cardCornerRadius="16dp"
-            app:layout_constrainedWidth="true"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@+id/mangaGenre"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="256dp">
+            app:cardCornerRadius="16dp">
 
             <ImageView
                 android:id="@+id/mangaTopScoreImage"
@@ -123,7 +112,7 @@
 
         </com.google.android.material.card.MaterialCardView>
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </ani.dantotsu.others.ExpressiveRowLayout>
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

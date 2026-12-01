@@ -64,6 +64,7 @@ class SearchFilterChips(
             (20 * d).roundToInt(),
         ).apply {
             gravity = Gravity.CENTER_VERTICAL
+            marginStart = (8 * d).roundToInt()
             marginEnd = (8 * d).roundToInt()
         }
         row.addView(divider, lp)

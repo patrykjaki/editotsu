@@ -26,7 +26,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/listBack"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/back"
@@ -52,7 +52,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/mediaGrid"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/grid_view"
@@ -63,7 +63,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/mediaList"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/list_view"

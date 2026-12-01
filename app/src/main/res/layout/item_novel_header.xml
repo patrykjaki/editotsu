@@ -312,7 +312,7 @@
         android:paddingEnd="28dp"
         android:scrollbars="none">
 
-        <com.google.android.material.chip.ChipGroup
+        <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/mediaSourceChipGroup"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -64,7 +64,7 @@
     </HorizontalScrollView>
 
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <ani.dantotsu.others.ExpressiveRowLayout
         android:id="@+id/animeListContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -74,16 +74,11 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/animeGenre"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="72dp"
+            android:layout_weight="1"
             android:layout_margin="8dp"
-            app:cardCornerRadius="16dp"
-            app:layout_constrainedWidth="true"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/animeCalendar"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="256dp">
+            app:cardCornerRadius="16dp">
 
             <ImageView
                 android:id="@+id/animeGenreImage"
@@ -125,17 +120,11 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/animeCalendar"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="72dp"
+            android:layout_weight="1"
             android:layout_margin="8dp"
-            android:layout_marginBottom="16dp"
-            app:cardCornerRadius="16dp"
-            app:layout_constrainedWidth="true"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toEndOf="@+id/animeGenre"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="256dp">
+            app:cardCornerRadius="16dp">
 
             <ImageView
                 android:id="@+id/animeCalendarImage"
@@ -176,7 +165,7 @@
 
         </com.google.android.material.card.MaterialCardView>
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </ani.dantotsu.others.ExpressiveRowLayout>
 
     <LinearLayout
         android:id="@+id/animeRecentlyContainer"

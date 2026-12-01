@@ -22,7 +22,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadQueueBack"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/back"
@@ -47,7 +47,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadQueueClear"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/clear_queue"
@@ -60,7 +60,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadQueueOptions"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/downloads_options"
@@ -163,7 +163,7 @@
     </com.google.android.material.card.MaterialCardView>
 
     <!-- M3 Segmented Category Filter (Anime / Manga / Novel) -->
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
         android:id="@+id/downloadsTypeToggle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -175,7 +175,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadsTypeAnime"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -192,7 +192,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadsTypeManga"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -209,7 +209,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/downloadsTypeNovel"
-            style="?attr/materialButtonOutlinedStyle"
+            style="@style/Widget.Editotsu.Segment"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -223,7 +223,7 @@
             android:text="@string/extensions_type_novel"
             android:textAllCaps="false"
             android:textSize="14sp" />
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+    </ani.dantotsu.others.ExpressiveSegmentGroup>
 
     <!-- Content Area: Active Queue + Downloaded List, or Empty State -->
     <FrameLayout

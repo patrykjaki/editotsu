@@ -6,6 +6,7 @@ import android.widget.Button
 import androidx.core.app.NotificationCompat
 import androidx.core.view.isVisible
 import ani.dantotsu.R
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.parsers.novel.NovelExtension
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
@@ -213,7 +214,7 @@ object ExtensionUpdateAll {
      */
     fun <T> bind(button: Button, pending: List<T>, refresh: (suspend () -> Unit)? = null, toItem: (T) -> Item) {
         button.isVisible = pending.isNotEmpty()
-        button.text = button.context.getString(R.string.extensions_update_all, pending.size)
+        button.text = button.context.labelWithCount(button.context.getString(R.string.extensions_update_all), pending.size)
         button.setOnClickListener {
             button.isEnabled = false
             run(button.context, pending.map(toItem), refresh) { anyFailed ->

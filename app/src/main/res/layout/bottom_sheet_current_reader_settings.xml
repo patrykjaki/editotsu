@@ -79,7 +79,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/closeReaderSheet"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/close"
@@ -247,7 +247,7 @@
                                     tools:text="Continuous" />
                             </LinearLayout>
 
-                            <com.google.android.material.button.MaterialButtonToggleGroup
+                            <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                                 android:id="@+id/readerLayoutToggle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -256,8 +256,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerPaged"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
                                     android:insetTop="4dp"
@@ -274,8 +274,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerContinuousPaged"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
                                     android:insetTop="4dp"
@@ -292,8 +292,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerContinuous"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
                                     android:insetTop="4dp"
@@ -307,7 +307,7 @@
                                     app:iconPadding="0dp"
                                     app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
-                            </com.google.android.material.button.MaterialButtonToggleGroup>
+                            </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
 
                         <!-- Direction Row -->
@@ -349,7 +349,7 @@
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/readerDirection"
-                                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                                style="@style/Widget.Editotsu.IconButton.Tonal"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:contentDescription="@string/direction"
@@ -395,7 +395,7 @@
                                     tools:text="Automatic" />
                             </LinearLayout>
 
-                            <com.google.android.material.button.MaterialButtonToggleGroup
+                            <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                                 android:id="@+id/readerDualPageToggle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -404,8 +404,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualNo"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/disabled"
                                     android:insetTop="4dp"
@@ -422,8 +422,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualAuto"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/screen_rotation"
                                     android:insetTop="4dp"
@@ -440,8 +440,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualForce"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/dual_page"
                                     android:insetTop="4dp"
@@ -455,7 +455,7 @@
                                     app:iconPadding="0dp"
                                     app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
-                            </com.google.android.material.button.MaterialButtonToggleGroup>
+                            </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
 
                         <TextView
@@ -792,7 +792,7 @@
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="12sp" />
 
-                        <com.google.android.material.chip.ChipGroup
+                        <ani.dantotsu.others.ExpressiveChipGroup
                             android:id="@+id/readerImageQualityGroup"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -824,7 +824,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/image_quality_lanczos"
                                 app:checkedIconVisible="false" />
-                        </com.google.android.material.chip.ChipGroup>
+                        </ani.dantotsu.others.ExpressiveChipGroup>
 
                         <TextView
                             android:layout_width="match_parent"
@@ -835,7 +835,7 @@
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="14sp" />
 
-                        <com.google.android.material.chip.ChipGroup
+                        <ani.dantotsu.others.ExpressiveChipGroup
                             android:id="@+id/readerBgGroup"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -876,7 +876,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/reader_bg_white"
                                 app:checkedIconVisible="false" />
-                        </com.google.android.material.chip.ChipGroup>
+                        </ani.dantotsu.others.ExpressiveChipGroup>
 
                         <TextView
                             android:layout_width="match_parent"
@@ -887,7 +887,7 @@
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="14sp" />
 
-                        <com.google.android.material.chip.ChipGroup
+                        <ani.dantotsu.others.ExpressiveChipGroup
                             android:id="@+id/readerRotationGroup"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -919,7 +919,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="@string/rotation_landscape"
                                 app:checkedIconVisible="false" />
-                        </com.google.android.material.chip.ChipGroup>
+                        </ani.dantotsu.others.ExpressiveChipGroup>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -1204,7 +1204,7 @@
                                     android:textSize="15sp" />
                             </LinearLayout>
 
-                            <com.google.android.material.button.MaterialButtonToggleGroup
+                            <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                                 android:id="@+id/dataSaverModeToggle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -1213,8 +1213,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverNone"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/disabled"
                                     android:insetTop="4dp"
@@ -1231,8 +1231,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverBandwidthHero"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/bandwidth_hero"
                                     android:insetTop="4dp"
@@ -1249,8 +1249,8 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverWsrvNl"
-                                    style="?attr/materialButtonOutlinedStyle"
-                                    android:layout_width="48dp"
+                                    style="@style/Widget.Editotsu.Segment"
+                                    android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/wsrv_nl"
                                     android:insetTop="4dp"
@@ -1264,7 +1264,7 @@
                                     app:iconPadding="0dp"
                                     app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
-                            </com.google.android.material.button.MaterialButtonToggleGroup>
+                            </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
 
                         <TextView

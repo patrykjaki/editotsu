@@ -51,7 +51,7 @@
     <string name="deband_cpu">CPU</string>
     <string name="deband_gpu">GPU</string>
     <string name="upscaler">Upscaler</string>
-    <string name="audio_night_mode">Audio night mode</string>
+    <string name="audio_night_mode">Even out volume</string>
     <string name="color_profile">Color profile</string>
     <string name="color_profile_default">Default</string>
     <string name="color_profile_vivid">Vivid (punchy)</string>

@@ -17,17 +17,6 @@ class MediaInfoFormatterTest {
         assertEquals("1h", MediaInfoFormatter.formatCompactDuration(60))
         assertEquals("2h 5m", MediaInfoFormatter.formatCompactDuration(125))
         assertNull(MediaInfoFormatter.formatCompactDuration(null))
-
-        assertEquals("25", MediaInfoFormatter.formatEpisodeCount(25, null))
-        assertEquals("5/12", MediaInfoFormatter.formatEpisodeCount(12, 6))
-        assertEquals("5/?", MediaInfoFormatter.formatEpisodeCount(null, 6))
-        assertEquals("0/12", MediaInfoFormatter.formatEpisodeCount(12, 1))
-        assertNull(MediaInfoFormatter.formatEpisodeCount(null, null))
-        assertNull(MediaInfoFormatter.formatEpisodeCount(0, null))
-
-        assertEquals("120", MediaInfoFormatter.formatChapterStat(120))
-        assertNull(MediaInfoFormatter.formatChapterStat(0))
-        assertNull(MediaInfoFormatter.formatChapterStat(null))
     }
 
     @Test

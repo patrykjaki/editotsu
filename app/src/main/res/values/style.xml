@@ -166,6 +166,53 @@
         <item name="chipEndPadding">6dp</item>
     </style>
 
+    <!--
+      Every icon-only button. The library styles pin the icon to the start padding (iconGravity=start), which only
+      looks centred at exactly 48dp with no extra inset; textStart centres it at any size.
+    -->
+    <style name="Widget.Editotsu.IconButton" parent="Widget.Material3Expressive.Button.IconButton.Standard">
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+    </style>
+    <style name="Widget.Editotsu.IconButton.Filled" parent="Widget.Material3Expressive.Button.IconButton.Filled">
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+    </style>
+    <style name="Widget.Editotsu.IconButton.Tonal" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+    </style>
+
+    <!--
+      M3 Expressive connected button group (2-5 choices, one page): small inner corners, the pressed segment's corners
+      tighten and the chosen one springs to a full pill. The library animates it; only colours and type are ours.
+    -->
+    <style name="Widget.Editotsu.SegmentGroup" parent="Widget.Material3Expressive.MaterialButtonToggleGroup" />
+    <style name="Widget.Editotsu.Segment" parent="Widget.Material3Expressive.Button.TonalButton">
+        <!-- 40dp pill in a 48dp touch target -->
+        <item name="android:insetTop">4dp</item>
+        <item name="android:insetBottom">4dp</item>
+        <item name="android:textAppearance">@style/TextAppearance.Editotsu.Chip</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/segment_content</item>
+        <item name="iconTint">@color/segment_content</item>
+        <item name="backgroundTint">@color/segment_container</item>
+    </style>
+
+    <!-- Every text button: M3 Expressive press morph, and labels level with their icons (no font padding). -->
+    <style name="Widget.Editotsu.Button" parent="Widget.Material3Expressive.Button">
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Editotsu.Button.Tonal" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Editotsu.Button.Outlined" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Widget.Editotsu.Button.Text" parent="Widget.Material3Expressive.Button.TextButton">
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
     <!-- primary tab labels: M3 Title Small (14sp) in the app's font, sentence case -->
     <style name="TextAppearance.Editotsu.Tab" parent="TextAppearance.Material3.TitleSmall">
         <item name="android:fontFamily">@font/poppins_semi_bold</item>

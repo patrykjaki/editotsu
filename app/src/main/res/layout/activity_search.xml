@@ -30,7 +30,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/searchBack"
-                style="@style/Widget.Material3.Button.IconButton"
+                style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:contentDescription="@string/back"
@@ -87,7 +87,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/searchClear"
-                        style="@style/Widget.Material3.Button.IconButton"
+                        style="@style/Widget.Editotsu.IconButton"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:contentDescription="@string/clear"
@@ -98,7 +98,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/searchByImage"
-                        style="@style/Widget.Material3.Button.IconButton"
+                        style="@style/Widget.Editotsu.IconButton"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:contentDescription="@string/search_by_image"
@@ -121,7 +121,7 @@
             android:paddingBottom="4dp"
             android:scrollbars="none">
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:id="@+id/searchChips"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -189,7 +189,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clearHistory"
-                        style="@style/Widget.Material3.Button.IconButton"
+                        style="@style/Widget.Editotsu.IconButton"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:contentDescription="@string/clear_history"
@@ -328,7 +328,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/searchEmptyAction"
-                style="@style/Widget.Material3.Button.TonalButton.Icon"
+                style="@style/Widget.Editotsu.Button.Tonal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
@@ -337,7 +337,6 @@
                 android:textAllCaps="false"
                 android:textSize="14sp"
                 android:visibility="gone"
-                app:cornerRadius="12dp"
                 app:icon="@drawable/ic_round_refresh_24"
                 tools:text="Reset filters"
                 tools:visibility="visible" />

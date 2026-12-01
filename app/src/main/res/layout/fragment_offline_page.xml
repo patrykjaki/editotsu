@@ -79,7 +79,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/offlineSearchClear"
-                            style="@style/Widget.Material3.Button.IconButton"
+                            style="@style/Widget.Editotsu.IconButton"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/clear"
@@ -93,7 +93,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineDownloadsQueue"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.Editotsu.IconButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="4dp"
@@ -105,7 +105,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineActionButton"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.Editotsu.IconButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/settings"
@@ -116,7 +116,7 @@
             </LinearLayout>
 
             <!-- Local media type segmented toggle (shown by LocalFragment) -->
-            <com.google.android.material.button.MaterialButtonToggleGroup
+            <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                 android:id="@+id/offlineTypeToggle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -129,7 +129,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineTypeAnime"
-                    style="?attr/materialButtonOutlinedStyle"
+                    style="@style/Widget.Editotsu.Segment"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -146,7 +146,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineTypeManga"
-                    style="?attr/materialButtonOutlinedStyle"
+                    style="@style/Widget.Editotsu.Segment"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -163,7 +163,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/offlineTypeNovel"
-                    style="?attr/materialButtonOutlinedStyle"
+                    style="@style/Widget.Editotsu.Segment"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -177,7 +177,7 @@
                     android:text="@string/extensions_type_novel"
                     android:textAllCaps="false"
                     android:textSize="14sp" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
+            </ani.dantotsu.others.ExpressiveSegmentGroup>
 
             <!-- Section Heading + M3 Icon-Only List/Grid Segmented Toggle -->
             <LinearLayout
@@ -205,7 +205,7 @@
                     tools:ignore="UnusedAttribute"
                     tools:text="Anime  4" />
 
-                <com.google.android.material.button.MaterialButtonToggleGroup
+                <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
                     android:id="@+id/offlineViewToggle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -215,8 +215,8 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/downloadedList"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="48dp"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="52dp"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/list_view"
                         android:insetTop="4dp"
@@ -233,8 +233,8 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/downloadedGrid"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="48dp"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="52dp"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/grid_view"
                         android:insetTop="4dp"
@@ -248,7 +248,7 @@
                         app:iconPadding="0dp"
                         app:iconSize="20dp"
                         tools:ignore="UnusedAttribute" />
-                </com.google.android.material.button.MaterialButtonToggleGroup>
+                </ani.dantotsu.others.ExpressiveSegmentGroup>
             </LinearLayout>
 
             <!-- Content Area: Empty State or Signature Large/Compact Grids -->
@@ -308,7 +308,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/offlineEmptyAction"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Editotsu.Button.Tonal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"

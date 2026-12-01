@@ -21,8 +21,12 @@ data class ResolvedVideoPipeline(
 object VideoPipelineResolver {
     const val DEBAND_FILTER_NAME = "@editotsu_deband"
     const val NIGHT_MODE_FILTER_NAME = "@editotsu_night"
-    /** dynaudnorm via libavfilter: 250 ms frames, gaussian window 15, peak 0.9, max gain 10x. */
-    const val NIGHT_MODE_FILTER = "$NIGHT_MODE_FILTER_NAME:lavfi=[dynaudnorm=f=250:g=15:p=0.9:m=10]"
+    /**
+     * dynaudnorm via libavfilter: 250 ms frames, gaussian window 15. Peak 0.5 and compression 8 pull loud
+     * scenes down about 6 dB; gain capped at 4x lifts quiet speech about 10 dB (measured with ffmpeg).
+     * Peak 0.9 with 10x only made quiet parts as loud as the loud ones.
+     */
+    const val NIGHT_MODE_FILTER = "$NIGHT_MODE_FILTER_NAME:lavfi=[dynaudnorm=f=250:g=15:p=0.5:m=4:s=8]"
 
     /**
      * Resolve the full pipeline. Upscaler handling is fail-closed (CP2 amendment):

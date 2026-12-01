@@ -156,7 +156,7 @@
         <!-- Skip Intro Button -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/exo_cast_skip_intro"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.Editotsu.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:layout_marginTop="2dp"
@@ -165,7 +165,6 @@
             android:textColor="?attr/colorPrimary"
             android:textSize="12sp"
             android:visibility="gone"
-            app:cornerRadius="18dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/castTopBar"
             app:strokeColor="?attr/colorPrimary" />

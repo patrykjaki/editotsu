@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
@@ -34,6 +35,7 @@ class ImageViewDialog : BottomSheetDialogFragment() {
 
     private var reload = false
     private var _title: String? = null
+    private var _shownTitle: String? = null
     private var _image: FileUrl? = null
     private var _image2: FileUrl? = null
 
@@ -44,6 +46,7 @@ class ImageViewDialog : BottomSheetDialogFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let {
+            _shownTitle = it.getString("title")
             _title = it.getString("title")?.replace(Regex("[\\\\/:*?\"<>|]"), "")
             reload = it.getBoolean("reload")
             _image = it.getSerialized("image")!!
@@ -74,11 +77,12 @@ class ImageViewDialog : BottomSheetDialogFragment() {
             }
         }
 
-        binding.bottomImageTitle.text = title
-        // the image gets at most about half the screen, so save/share/reload stay visible
-        binding.bottomImageArea.updateLayoutParams {
-            height = (resources.displayMetrics.heightPixels * 0.55f).toInt()
-        }
+        // "Title [cover]" is the file name; on screen it is the title with what it is under it
+        val shown = _shownTitle ?: title
+        binding.bottomImageTitle.text = shown.replace(KIND, "").trim()
+        val kind = KIND.find(shown)?.groupValues?.get(1)
+        binding.bottomImageKind.isVisible = kind != null
+        binding.bottomImageKind.text = kind?.replaceFirstChar { it.uppercase() }
         binding.bottomImageReload.setOnLongClickListener {
             openLinkInBrowser(image.url)
             if (image2 != null) openLinkInBrowser(image2.url)
@@ -130,6 +134,7 @@ class ImageViewDialog : BottomSheetDialogFragment() {
                     shareImage(title, bitmap, requireContext())
                 }
 
+                fitArea(bitmap.width, bitmap.height)
                 binding.bottomImageView.setImage(ImageSource.cachedBitmap(bitmap))
                 ObjectAnimator.ofFloat(binding.bottomImageView, "alpha", 0f, 1f).setDuration(400L)
                     .start()
@@ -142,6 +147,17 @@ class ImageViewDialog : BottomSheetDialogFragment() {
         }
     }
 
+    /** The area takes the picture's own shape, up to about half the screen so the actions stay visible. */
+    private fun fitArea(imageWidth: Int, imageHeight: Int) {
+        val area = _binding?.bottomImageArea ?: return
+        if (imageWidth <= 0 || imageHeight <= 0) return
+        val screen = resources.displayMetrics
+        val padding = (32 * screen.density).toInt()
+        val width = (area.width.takeIf { it > 0 } ?: screen.widthPixels) - padding
+        val wanted = width * imageHeight / imageWidth + padding
+        area.updateLayoutParams { height = wanted.coerceAtMost((screen.heightPixels * 0.6f).toInt()) }
+    }
+
     override fun onDestroyView() {
         _binding?.bottomImageView?.recycle()
         _binding = null
@@ -149,6 +165,8 @@ class ImageViewDialog : BottomSheetDialogFragment() {
     }
 
     companion object {
+        private val KIND = Regex("""\s*\[([^\]]+)]\s*$""")
+
         var preloadedBitmap: android.graphics.Bitmap? = null
 
         fun newInstance(

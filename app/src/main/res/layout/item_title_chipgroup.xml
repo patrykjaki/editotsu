@@ -31,7 +31,7 @@
         <!-- Only the Tags section uses it: shows or hides all spoiler tags. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/itemTitleAction"
-            style="@style/Widget.Material3.Button.TextButton.Icon"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginEnd="4dp"
@@ -54,7 +54,7 @@
         android:paddingEnd="12dp"
         android:scrollbars="none">
 
-        <com.google.android.material.chip.ChipGroup
+        <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/itemChipGroup"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

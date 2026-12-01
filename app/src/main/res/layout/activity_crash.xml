@@ -91,7 +91,7 @@
             android:fontFamily="@font/poppins_bold"
             android:maxLines="1"
             android:text="@string/show_logcat"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.Editotsu.Button.Outlined"
             app:cornerRadius="16dp"
             tools:ignore="ButtonStyle" />
 

@@ -40,7 +40,7 @@
         android:textSize="14sp"
         android:textColor="?android:attr/textColorPrimary" />
 
-    <com.google.android.material.chip.ChipGroup
+    <ani.dantotsu.others.ExpressiveChipGroup
         android:id="@+id/filterChipGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -105,7 +105,7 @@
             android:layout_height="wrap_content"
             android:text="@string/subscribed_activities" />
 
-    </com.google.android.material.chip.ChipGroup>
+    </ani.dantotsu.others.ExpressiveChipGroup>
 
     <Button
         android:id="@+id/applyFiltersButton"
