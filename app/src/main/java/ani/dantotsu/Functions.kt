@@ -61,6 +61,7 @@ import android.view.animation.AnimationSet
 import android.view.animation.OvershootInterpolator
 import android.view.animation.ScaleAnimation
 import android.view.animation.TranslateAnimation
+import android.widget.HorizontalScrollView
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.DatePicker
@@ -827,6 +828,18 @@ class FadingEdgeRecyclerView : RecyclerView {
     override fun getBottomPaddingOffset(): Int {
         return if (clipToPadding) 0 else paddingBottom
     }
+}
+
+/** Fades at its real edges, also when the content scrolls through the padding. */
+class FadingEdgeHorizontalScrollView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : HorizontalScrollView(context, attrs) {
+    override fun isPaddingOffsetRequired(): Boolean = !clipToPadding
+    override fun getLeftPaddingOffset(): Int = if (clipToPadding) 0 else -paddingLeft
+    override fun getTopPaddingOffset(): Int = if (clipToPadding) 0 else -paddingTop
+    override fun getRightPaddingOffset(): Int = if (clipToPadding) 0 else paddingRight
+    override fun getBottomPaddingOffset(): Int = if (clipToPadding) 0 else paddingBottom
 }
 
 fun levenshtein(lhs: CharSequence, rhs: CharSequence): Int {

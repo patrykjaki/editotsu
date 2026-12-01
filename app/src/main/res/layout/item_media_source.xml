@@ -515,7 +515,7 @@
 
     </LinearLayout>
 
-    <HorizontalScrollView
+    <ani.dantotsu.FadingEdgeHorizontalScrollView
         android:id="@+id/mediaWatchChipScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -523,6 +523,8 @@
         android:clipToPadding="false"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
+        android:fadingEdgeLength="24dp"
+        android:requiresFadingEdge="horizontal"
         android:scrollbars="none">
 
         <ani.dantotsu.others.ExpressiveChipGroup
@@ -532,7 +534,7 @@
             app:chipSpacingHorizontal="8dp"
             app:singleLine="true"
             app:singleSelection="true" />
-    </HorizontalScrollView>
+    </ani.dantotsu.FadingEdgeHorizontalScrollView>
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/sourceProgressBar"

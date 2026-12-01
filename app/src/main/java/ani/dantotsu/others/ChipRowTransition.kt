@@ -4,16 +4,16 @@ import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
-import androidx.dynamicanimation.animation.FloatValueHolder
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
 import ani.dantotsu.R
 import com.google.android.material.chip.Chip
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Updates a row of chips in place instead of rebuilding it. Chips are matched by key. The row moves as
@@ -65,8 +65,6 @@ class ChipRowTransition(private val row: ViewGroup) {
             host.overlay.add(chip)
             chip.pivotX = if (row.layoutDirection == View.LAYOUT_DIRECTION_RTL) chip.width.toFloat() else 0f
             chip.pivotY = chip.height / 2f
-            chip.animate().alpha(0f).scaleX(SMALL).scaleY(SMALL).setDuration(EXIT_MS)
-                .withEndAction { host.overlay.remove(chip) }.start()
         }
         entering.forEach { it.alpha = 0f }
         springFrom(row, next, before, entering, ghosts, icons, host, host.scrollX)
@@ -80,15 +78,12 @@ class ChipRowTransition(private val row: ViewGroup) {
         /** M3 Expressive default spatial spring, a touch looser, so the row visibly settles. */
         private const val DAMPING = 0.7f
         private const val STIFFNESS = 380f
-        private const val EXIT_MS = 70L
-        private const val SMALL = 0.8f
-        private const val ENTER_DELAY_MS = 70L
+        private const val EXIT_S = 0.07f
+        private const val SMALL = 0.9f
 
         private fun finish(row: ViewGroup) {
             val running = row.getTag(R.id.chip_row_spring) as? Running ?: return
-            row.removeCallbacks(running.enter)
-            running.move.cancel()
-            running.grow.cancel()
+            running.clock.stop()
             running.settle()
             row.setTag(R.id.chip_row_spring, null)
         }
@@ -138,7 +133,9 @@ class ChipRowTransition(private val row: ViewGroup) {
                 }
                 swaps.forEach { swap -> swap.leaving?.let { swap.chip.overlay.add(it) } }
 
+                var at = 0f
                 fun moveTo(f: Float) {
+                    at = f
                     start.forEach { (chip, from) ->
                         val to = after.getValue(chip)
                         chip.left = (from.left + (to.left - from.left) * f).roundToInt()
@@ -155,32 +152,42 @@ class ChipRowTransition(private val row: ViewGroup) {
                     chip.scaleY = chip.scaleX
                     chip.alpha = (f * 1.5f).coerceIn(0f, 1f)
                 }
+                fun fadeOut(f: Float) = ghosts.map { it.chip }.forEach { chip ->
+                    chip.alpha = 1f - f
+                    chip.scaleX = 1f - (1f - SMALL) * f
+                    chip.scaleY = chip.scaleX
+                }
+                // a layout on the way puts the chips at their final place
+                val relaid = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> moveTo(at) }
+                row.addOnLayoutChangeListener(relaid)
                 val settle = {
+                    row.removeOnLayoutChangeListener(relaid)
                     chips.forEach(::rest)
+                    ghosts.forEach { host?.overlay?.remove(it.chip) }
                     swaps.forEach { it.progress(1f) }
                     swaps.forEach { swap -> swap.leaving?.let { swap.chip.overlay.remove(it) } }
                 }
                 moveTo(0f)
                 growTo(0f)
                 // the row leads; the new ones appear in it once the old have faded
-                val grow = spring(::growTo)
-                val move = spring(::moveTo)
-                val enter = Runnable { grow.start() }
-                val running = Running(move, grow, enter, settle)
-                var moved = false
-                var grown = entering.isEmpty()
-                val done = {
-                    if (moved && grown && row.getTag(R.id.chip_row_spring) === running) {
+                val move = Spring()
+                val grow = Spring()
+                var elapsed = 0f
+                val clock = SteadyClock { seconds ->
+                    elapsed += seconds
+                    fadeOut((elapsed / EXIT_S).coerceAtMost(1f))
+                    moveTo(move.step(seconds))
+                    if (elapsed > EXIT_S) growTo(grow.step(seconds))
+                    val done = move.done && elapsed > EXIT_S && (entering.isEmpty() || grow.done)
+                    if (done) {
                         settle()
                         row.setTag(R.id.chip_row_spring, null)
                         row.requestLayout()
                     }
+                    !done
                 }
-                move.addEndListener { _, cancelled, _, _ -> if (!cancelled) { moved = true; done() } }
-                grow.addEndListener { _, cancelled, _, _ -> if (!cancelled) { grown = true; done() } }
-                row.setTag(R.id.chip_row_spring, running)
-                move.start()
-                if (entering.isNotEmpty()) row.postDelayed(enter, ENTER_DELAY_MS)
+                row.setTag(R.id.chip_row_spring, Running(clock, settle))
+                if (animatorsEnabled(row.context)) clock.start() else finish(row)
             }
         }
 
@@ -190,15 +197,70 @@ class ChipRowTransition(private val row: ViewGroup) {
             chip.scaleY = 1f
             chip.translationX = 0f
         }
+    }
 
-        private fun spring(onUpdate: (Float) -> Unit) = SpringAnimation(FloatValueHolder(0f), 1f).apply {
-            spring = SpringForce(1f).setDampingRatio(DAMPING).setStiffness(STIFFNESS)
-            minimumVisibleChange = 0.002f
-            addUpdateListener { _, value, _ -> onUpdate(value) }
+    private class Running(val clock: SteadyClock, val settle: () -> Unit)
+
+    /** From 0 to 1. */
+    private class Spring {
+        private var value = 0f
+        private var velocity = 0f
+        val done get() = abs(1f - value) < 0.002f && abs(velocity) < 0.05f
+
+        fun step(seconds: Float): Float {
+            repeat(STEPS) {
+                val dt = seconds / STEPS
+                velocity += (STIFFNESS * (1f - value) - 2f * DAMPING * sqrt(STIFFNESS) * velocity) * dt
+                value += velocity * dt
+            }
+            return value
+        }
+
+        private companion object {
+            const val STEPS = 8
         }
     }
 
-    private class Running(val move: SpringAnimation, val grow: SpringAnimation, val enter: Runnable, val settle: () -> Unit)
+    /**
+     * Runs every frame of an animation that begins together with heavy work (new results under the
+     * row): it waits for that work's slow frames to pass, and a late frame later on makes it pause,
+     * never skip ahead.
+     */
+    private class SteadyClock(private val onFrame: (seconds: Float) -> Boolean) : Choreographer.FrameCallback {
+        private var last = 0L
+        private var first = 0L
+        private var onTime = 0
+        private var running = false
+
+        fun start() {
+            running = true
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        fun stop() {
+            running = false
+            Choreographer.getInstance().removeFrameCallback(this)
+        }
+
+        override fun doFrame(now: Long) {
+            if (!running) return
+            val gap = now - last
+            if (first == 0L) first = now
+            else if (onTime < SMOOTH_FRAMES) onTime = if (gap <= LATE_NS) onTime + 1 else 0
+            val begun = onTime >= SMOOTH_FRAMES || now - first > MAX_WAIT_NS
+            if (begun) onTime = SMOOTH_FRAMES
+            val more = !begun || onFrame((gap.coerceAtMost(LATE_NS)) / 1e9f)
+            last = now
+            if (more && running) Choreographer.getInstance().postFrameCallback(this) else running = false
+        }
+
+        private companion object {
+            const val SMOOTH_FRAMES = 2
+            /** Longer than one frame at 60Hz, shorter than two. */
+            const val LATE_NS = 25_000_000L
+            const val MAX_WAIT_NS = 250_000_000L
+        }
+    }
 
     /** A chip that gained or lost its trailing icon: the icon grows or shrinks in step with the box. */
     private class IconSwap(val chip: Chip, val coming: TrailingIconSpan?, val leaving: LeavingIcon?) {

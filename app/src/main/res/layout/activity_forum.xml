@@ -57,7 +57,7 @@
 
         </LinearLayout>
 
-        <HorizontalScrollView
+        <ani.dantotsu.FadingEdgeHorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipToPadding="false"
@@ -119,7 +119,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/news" />
             </ani.dantotsu.others.ExpressiveChipGroup>
-        </HorizontalScrollView>
+        </ani.dantotsu.FadingEdgeHorizontalScrollView>
 
     </com.google.android.material.appbar.AppBarLayout>
 

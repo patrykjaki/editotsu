@@ -685,7 +685,9 @@
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
                     android:tooltipText="@string/list_remove"
+                    app:backgroundTint="?attr/colorErrorContainer"
                     app:icon="@drawable/ic_round_delete_24"
+                    app:iconTint="?attr/colorOnErrorContainer"
                     tools:ignore="UnusedAttribute" />
 
                 <com.google.android.material.button.MaterialButton

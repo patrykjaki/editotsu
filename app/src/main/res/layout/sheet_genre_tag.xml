@@ -162,30 +162,32 @@
             app:iconSize="20dp" />
     </ani.dantotsu.others.ExpressiveSegmentGroup>
 
-    <HorizontalScrollView
+    <ani.dantotsu.FadingEdgeHorizontalScrollView
         android:id="@+id/genreTagJumpScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clipToPadding="false"
         android:paddingHorizontal="16dp"
+        android:fadingEdgeLength="24dp"
+        android:requiresFadingEdge="horizontal"
         android:scrollbars="none">
 
         <ani.dantotsu.others.ExpressiveChipGroup
             android:id="@+id/genreTagJump"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingHorizontal="4dp"
             app:selectionRequired="true"
             app:singleLine="true"
             app:singleSelection="true" />
-    </HorizontalScrollView>
+    </ani.dantotsu.FadingEdgeHorizontalScrollView>
 
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
+        <ani.dantotsu.FadingEdgeRecyclerView
             android:id="@+id/genreTagList"
             android:layout_width="match_parent"
             android:layout_height="match_parent"

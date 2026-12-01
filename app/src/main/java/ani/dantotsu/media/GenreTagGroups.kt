@@ -115,16 +115,17 @@ object GenreTagGroups {
         raw.split('-').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" / ")
 
     /**
-     * Everything that matches [query], names that start with it first. A matching category ("sport")
-     * brings its whole group along after the names.
+     * What matches [query]: names in an untitled group, those that start with it first, then each
+     * category whose title matches ("sport") with the rest of its entries.
      */
-    fun search(groups: List<Group>, query: String): List<Entry> {
+    fun search(groups: List<Group>, query: String): List<Group> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val names = groups.flatMap { it.entries }.filter { it.name.contains(q, ignoreCase = true) }
-            .sortedWith(compareBy({ !it.name.startsWith(q, ignoreCase = true) }, { it.name.lowercase() }))
-        val categories = groups.filter { it.title.contains(q, ignoreCase = true) }.flatMap { it.entries }
-        return (names + categories).distinct()
+            .sortedWith(compareBy({ !it.name.startsWith(q, ignoreCase = true) }, { it.name.lowercase() })).distinct()
+        val categories = groups.filter { it.title.contains(q, ignoreCase = true) }
+            .map { it.copy(entries = it.entries - names.toSet()) }
+        return (listOf(Group("", names)) + categories).filter { it.entries.isNotEmpty() }
     }
 
     /**

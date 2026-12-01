@@ -169,7 +169,7 @@ object GenreTagSheet {
 
         val sections = groups.map { it.section }.distinct()
         val jumpChips = if (sections.size < 2) emptyList() else sections.map { section ->
-            (inflater.inflate(R.layout.item_picker_filter_chip, b.genreTagJump, false) as Chip).apply {
+            (inflater.inflate(R.layout.item_jump_chip, b.genreTagJump, false) as Chip).apply {
                 id = View.generateViewId()
                 text = section
                 b.genreTagJump.addView(this)
@@ -308,10 +308,10 @@ object GenreTagSheet {
         private val onTap: (Entry) -> Mark,
     ) : RecyclerView.Adapter<SectionHolder>() {
         private var query = ""
-        private var matches = emptyList<Entry>()
+        private var matches = emptyList<Group>()
         private val open = HashSet<String>()
 
-        fun show(query: String, matches: List<Entry>) {
+        fun show(query: String, matches: List<Group>) {
             this.query = query
             this.matches = matches
             notifyDataSetChanged()
@@ -322,7 +322,9 @@ object GenreTagSheet {
 
         fun groupAt(position: Int) = if (query.isEmpty()) groups.getOrNull(position) else null
 
-        override fun getItemCount() = if (query.isEmpty()) groups.size else 1
+        private val shown get() = if (query.isEmpty()) groups else matches
+
+        override fun getItemCount() = shown.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
             SectionHolder(ItemGenreTagSectionBinding.inflate(LayoutInflater.from(parent.context), parent, false))
@@ -334,23 +336,19 @@ object GenreTagSheet {
                 val chip = b.genreTagChipGroup.getChildAt(i) as ExpressiveChip
                 (chip.tag as? Entry)?.let { paint(chip, it, markOf(it)) }
             }
-            groupAt(position)?.let { count(b, it) }
+            shown.getOrNull(position)?.let { count(b, it) }
         }
 
         override fun onBindViewHolder(holder: SectionHolder, position: Int) {
             val b = holder.binding
-            val group = groupAt(position)
-            b.genreTagSectionHeader.isVisible = group != null
+            val group = shown[position]
+            b.genreTagSectionHeader.isVisible = group.title.isNotEmpty()
             b.genreTagChipGroup.removeAllViews()
-            if (group == null) {
-                matches.forEach { add(b, it, null) }
-                return
-            }
             b.genreTagSectionTitle.text = group.title
             count(b, group)
-            val shown = if (group.title in open) group.entries else GenreTagGroups.preview(group) { markOf(it) != Mark.NONE }
-            shown.forEach { add(b, it, group) }
-            if (shown.size < group.entries.size) addMore(b, group, group.entries - shown.toSet())
+            val visible = if (query.isNotEmpty() || group.title in open) group.entries else GenreTagGroups.preview(group) { markOf(it) != Mark.NONE }
+            visible.forEach { add(b, it, group) }
+            if (visible.size < group.entries.size) addMore(b, group, group.entries - visible.toSet())
         }
 
         private fun count(b: ItemGenreTagSectionBinding, group: Group) {
@@ -361,7 +359,7 @@ object GenreTagSheet {
                 if (n > 0) b.root.context.getString(R.string.genre_tag_category_selected, group.title, n) else group.title
         }
 
-        private fun add(b: ItemGenreTagSectionBinding, entry: Entry, group: Group?): View {
+        private fun add(b: ItemGenreTagSectionBinding, entry: Entry, group: Group): View {
             val chip = LayoutInflater.from(b.root.context)
                 .inflate(R.layout.item_genre_tag_chip, b.genreTagChipGroup, false) as ExpressiveChip
             chip.tag = entry
@@ -369,7 +367,7 @@ object GenreTagSheet {
             paint(chip, entry, markOf(entry))
             chip.setOnClickListener {
                 paint(chip, entry, onTap(entry))
-                group?.let { count(b, it) }
+                count(b, group)
                 chip.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
             }
             b.genreTagChipGroup.addView(chip)

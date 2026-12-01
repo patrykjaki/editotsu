@@ -62,17 +62,20 @@ class GenreTagGroupsTest {
     }
 
     @Test
-    fun `search is one list, names that start with it first, then matching categories`() {
+    fun `search finds names, those that start with it first, then matching categories`() {
         val groups = GenreTagGroups.groups(
             listOf("Action", "Comedy"), listOf("Time Travel", "Travel", "Swordplay"),
             mapOf("Time Travel" to "Theme-Fantasy", "Travel" to "Setting-Scene", "Swordplay" to "Theme-Action"),
             "Genres", "Tags",
         )
-        assertEquals(listOf("Travel", "Time Travel"), GenreTagGroups.search(groups, " travel ").map { it.name })
+        assertEquals(listOf("Travel", "Time Travel"), GenreTagGroups.search(groups, " travel ").single().entries.map { it.name })
         // the genre matches by name, "Theme / Action" by its title
-        assertEquals(listOf("Action", "Swordplay"), GenreTagGroups.search(groups, "action").map { it.name })
-        assertEquals(emptyList<Entry>(), GenreTagGroups.search(groups, "  "))
-        assertEquals(emptyList<Entry>(), GenreTagGroups.search(groups, "zzz"))
+        assertEquals(
+            listOf("" to listOf("Action"), "Theme / Action" to listOf("Swordplay")),
+            GenreTagGroups.search(groups, "action").map { g -> g.title to g.entries.map { it.name } },
+        )
+        assertEquals(emptyList<GenreTagGroups.Group>(), GenreTagGroups.search(groups, "  "))
+        assertEquals(emptyList<GenreTagGroups.Group>(), GenreTagGroups.search(groups, "zzz"))
     }
 
     @Test

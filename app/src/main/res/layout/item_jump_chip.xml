@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scrolls to a part of the list. No outline and no accent, so it doesn't read as a filter. -->
+<ani.dantotsu.others.ExpressiveChip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Editotsu.Chip.Filter"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:textColor="@color/jump_chip_content"
+    app:checkedIconVisible="false"
+    app:chipBackgroundColor="@color/jump_chip_container"
+    app:chipEndPadding="12dp"
+    app:chipMinHeight="32dp"
+    app:chipStartPadding="12dp"
+    app:chipStrokeWidth="0dp"
+    app:ensureMinTouchTargetSize="true"
+    app:textEndPadding="0dp"
+    app:textStartPadding="0dp" />

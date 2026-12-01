@@ -302,7 +302,7 @@
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
-    <HorizontalScrollView
+    <ani.dantotsu.FadingEdgeHorizontalScrollView
         android:id="@+id/mediaWatchChipScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -310,6 +310,8 @@
         android:clipToPadding="false"
         android:paddingStart="28dp"
         android:paddingEnd="28dp"
+        android:fadingEdgeLength="24dp"
+        android:requiresFadingEdge="horizontal"
         android:scrollbars="none">
 
         <ani.dantotsu.others.ExpressiveChipGroup
@@ -319,7 +321,7 @@
             app:chipSpacingHorizontal="8dp"
             app:singleLine="true"
             app:singleSelection="true" />
-    </HorizontalScrollView>
+    </ani.dantotsu.FadingEdgeHorizontalScrollView>
 
     <LinearLayout
         android:id="@+id/novelLocalHeader"

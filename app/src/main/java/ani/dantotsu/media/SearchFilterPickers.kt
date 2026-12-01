@@ -109,7 +109,6 @@ object SearchFilterPickers {
 
         applyNavBarInset(b.root)
         if (host != null) {
-            b.filterPickerHandle.isVisible = false
             b.filterPickerBack.isVisible = true
             b.filterPickerBack.setOnClickListener { host.close() }
             host.show(b.root)
@@ -171,7 +170,7 @@ object SearchFilterPickers {
 
         val decadeChips = LinkedHashMap<Int, Chip>(decades.size)
         decades.forEach { jump ->
-            val chip = inflater.inflate(R.layout.item_picker_filter_chip, b.yearPickerDecades, false) as Chip
+            val chip = inflater.inflate(R.layout.item_jump_chip, b.yearPickerDecades, false) as Chip
             chip.id = View.generateViewId()
             chip.text = context.getString(R.string.search_filter_decade, jump.decade)
             chip.isChecked = jump.decade == activeDecade
@@ -187,7 +186,6 @@ object SearchFilterPickers {
 
         applyNavBarInset(b.root)
         if (host != null) {
-            b.yearPickerHandle.isVisible = false
             b.yearPickerBack.isVisible = true
             b.yearPickerBack.setOnClickListener { host.close() }
             host.show(b.root)

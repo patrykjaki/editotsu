@@ -69,13 +69,22 @@
             tools:visibility="visible" />
     </LinearLayout>
 
-    <ani.dantotsu.others.ExpressiveChipGroup
-        android:id="@+id/yearPickerDecades"
+    <ani.dantotsu.FadingEdgeHorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:fadingEdgeLength="24dp"
         android:paddingHorizontal="16dp"
-        app:chipSpacingHorizontal="8dp"
-        app:chipSpacingVertical="0dp" />
+        android:requiresFadingEdge="horizontal"
+        android:scrollbars="none">
+
+        <ani.dantotsu.others.ExpressiveChipGroup
+            android:id="@+id/yearPickerDecades"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="4dp"
+            app:singleLine="true" />
+    </ani.dantotsu.FadingEdgeHorizontalScrollView>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/yearPickerGrid"

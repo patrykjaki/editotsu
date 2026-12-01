@@ -274,7 +274,7 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurfaceContainer">
 
-        <HorizontalScrollView
+        <ani.dantotsu.FadingEdgeHorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipToPadding="false"
@@ -458,6 +458,6 @@
                     app:iconTint="?attr/colorOnSurfaceVariant"
                     tools:ignore="UnusedAttribute" />
             </LinearLayout>
-        </HorizontalScrollView>
+        </ani.dantotsu.FadingEdgeHorizontalScrollView>
     </FrameLayout>
 </LinearLayout>
