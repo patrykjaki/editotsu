@@ -8,7 +8,6 @@ import ani.dantotsu.buildMarkwon
 import ani.dantotsu.client
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.others.CustomBottomDialog
-import ani.dantotsu.restartApp
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.rows.SettingsScreen
@@ -59,7 +58,8 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
                 trailing = { host, box -> shareLogButton(host, box) },
                 onChange = { host, _ ->
                     Logger.clearLog()
-                    host.activity.restartApp()
+                    Logger.init(host.activity.applicationContext)
+                    host.refresh()
                 }),
         )),
         Section(R.string.settings_section_legal, listOf(

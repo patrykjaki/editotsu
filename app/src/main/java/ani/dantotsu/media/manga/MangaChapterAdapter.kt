@@ -14,7 +14,7 @@ import ani.dantotsu.databinding.ItemChapterListBinding
 import ani.dantotsu.databinding.ItemEpisodeCompactBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaNameAdapter
-import ani.dantotsu.setAnimation
+import ani.dantotsu.EnterAnimationOnce
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.delay
@@ -29,6 +29,7 @@ class MangaChapterAdapter(
     private val fragment: MangaReadFragment,
     var arr: ArrayList<MangaChapter> = arrayListOf(),
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private val enterAnim = EnterAnimationOnce()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return when (viewType) {
@@ -348,7 +349,7 @@ class MangaChapterAdapter(
         when (holder) {
             is ChapterCompactViewHolder -> {
                 val binding = holder.binding
-                setAnimation(fragment.requireContext(), holder.binding.root)
+                enterAnim.play(fragment.requireContext(), holder.binding.root, position)
                 val ep = arr[position]
                 val parsedNumber = MediaNameAdapter.findChapterNumber(ep.number)?.toInt()
                 binding.itemEpisodeNumber.text = parsedNumber?.toString() ?: ep.number
@@ -371,7 +372,7 @@ class MangaChapterAdapter(
                 val binding = holder.binding
                 val ep = arr[position]
                 holder.bind(ep.uniqueNumber(), ep.progress)
-                setAnimation(fragment.requireContext(), holder.binding.root)
+                enterAnim.play(fragment.requireContext(), holder.binding.root, position)
                 binding.itemChapterNumber.text = ep.number
 
                 if (ep.date != null) {
@@ -415,6 +416,8 @@ class MangaChapterAdapter(
             }
         }
     }
+
+    val layoutType: Int get() = type
 
     fun updateType(t: Int) {
         type = t

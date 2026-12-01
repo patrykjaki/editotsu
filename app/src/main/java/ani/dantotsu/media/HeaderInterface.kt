@@ -9,10 +9,12 @@ import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.others.NeighbourSwipe
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.AnilistSearch.SearchType
 import ani.dantotsu.databinding.ActivitySearchBinding
@@ -99,6 +101,32 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
             .also { it.attachToRecyclerView(binding.searchHistoryList) }
         binding.searchHistoryList.itemAnimator = null
         binding.clearHistory.setOnClickListener { searchHistoryAdapter.clearHistory() }
+    }
+
+    /**
+     * The idle screen's artwork tiles: one per genre, banner from a trending show in it.
+     * Switching the search type keeps them, so their pictures stay.
+     */
+    protected fun bindGenres(activity: SearchActivity, onPick: (String) -> Unit) {
+        val kept = binding.searchGenreList.adapter as? GenreAdapter
+        val adapter = kept ?: GenreAdapter("ANIME", big = true)
+        adapter.onPick = onPick
+        // the adult genre only for accounts that show adult content
+        fun shown(genre: String) = Anilist.adult || !genre.equals("hentai", true)
+        val known = activity.loadGenres { pair ->
+            if (shown(pair.first)) {
+                adapter.addGenre(pair)
+                updateIdleSections()
+            }
+        }
+        if (kept != null) return
+        known?.filterKeys(::shown)?.let {
+            adapter.genres = it.toMutableMap()
+            adapter.pos = ArrayList(it.keys)
+        }
+        val width = activity.resources.displayMetrics.run { widthPixels / density }
+        binding.searchGenreList.layoutManager = GridLayoutManager(activity, (width / 180f).toInt().coerceAtLeast(2))
+        binding.searchGenreList.adapter = adapter
     }
 
     /** The chip row: type, then (anime/manga) sort and filters. Rebuilt whenever a filter changes. */

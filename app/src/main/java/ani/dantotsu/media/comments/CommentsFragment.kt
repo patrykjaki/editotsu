@@ -11,7 +11,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.animation.doOnEnd
 import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.Fragment
@@ -34,6 +33,8 @@ import ani.dantotsu.media.anime.getEpisode
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.setBaseline
+import ani.dantotsu.settings.rows.ChoiceOption
+import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
@@ -187,7 +188,7 @@ class CommentsFragment : Fragment() {
             }
         }
 
-        binding.commentSort.setOnClickListener { sortView ->
+        binding.commentSort.setOnClickListener {
             fun sortComments(sortOrder: String) {
                 val groups = section.groups
                 when (sortOrder) {
@@ -199,15 +200,21 @@ class CommentsFragment : Fragment() {
                 section.update(groups)
             }
 
-            val popup = PopupMenu(activity, sortView)
-            popup.setOnMenuItemClickListener { item ->
-                val sortOrder = when (item.itemId) {
-                    R.id.comment_sort_newest -> "newest"
-                    R.id.comment_sort_oldest -> "oldest"
-                    R.id.comment_sort_highest_rated -> "highest_rated"
-                    R.id.comment_sort_lowest_rated -> "lowest_rated"
-                    else -> return@setOnMenuItemClickListener false
-                }
+            val sortOrders = listOf("newest", "oldest", "highest_rated", "lowest_rated")
+            ChoiceSheet.single(
+                context = activity,
+                title = getString(R.string.sort_by),
+                options = listOf(
+                    ChoiceOption(getString(R.string.newest)),
+                    ChoiceOption(getString(R.string.oldest)),
+                    ChoiceOption(getString(R.string.highest_rated)),
+                    ChoiceOption(getString(R.string.lowest_rated)),
+                ),
+                selected = sortOrders.indexOf(
+                    PrefManager.getVal(PrefName.CommentSortOrder, "newest")
+                ),
+            ) { index ->
+                val sortOrder = sortOrders[index]
                 PrefManager.setVal(PrefName.CommentSortOrder, sortOrder)
                 if (totalPages > pagesLoaded) {
                     lifecycleScope.launch {
@@ -218,10 +225,7 @@ class CommentsFragment : Fragment() {
                     sortComments(sortOrder)
                 }
                 binding.commentsList.scrollToPosition(0)
-                true
             }
-            popup.inflate(R.menu.comments_sort_menu)
-            popup.show()
         }
         binding.openRules.setOnClickListener {
             activity.customAlertDialog().apply {

@@ -6,7 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.databinding.BottomSheetProxyBinding
-import ani.dantotsu.restartApp
+import ani.dantotsu.settings.data.ProcessRestart
+import ani.dantotsu.settings.rows.SettingsScreenActivity
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 
@@ -54,8 +55,9 @@ class ProxyDialogFragment : BottomSheetDialogFragment() {
             PrefManager.setVal(PrefName.Socks5ProxyUsername, proxyUsername)
             PrefManager.setVal(PrefName.Socks5ProxyPassword, proxyPassword)
 
-            dismiss()
-            if (proxyEnabled) activity?.restartApp()
+            // read once when the HTTP client is built
+            if (proxyEnabled) ProcessRestart.restart(requireActivity(), (activity as? SettingsScreenActivity)?.reopenIntent())
+            else dismiss()
         }
 
         binding.proxyAuthentication.setOnCheckedChangeListener { _, isChecked ->

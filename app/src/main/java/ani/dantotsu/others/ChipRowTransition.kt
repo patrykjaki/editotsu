@@ -34,7 +34,8 @@ class ChipRowTransition(private val row: ViewGroup) {
         return chip
     }
 
-    fun commit() {
+    /** [toStart]: the row also goes back to its start; the chips still leave from where they are on screen. */
+    fun commit(toStart: Boolean = false) {
         val animate = row.isLaidOut && row.isShown && row.childCount > 0
         finish(row)
         val old = row.children.toList()
@@ -49,9 +50,11 @@ class ChipRowTransition(private val row: ViewGroup) {
                 row.addView(chip, i)
             }
         }
+        val host = row.parent as? ViewGroup ?: return
+        val scrolled = host.scrollX
+        if (toStart) host.scrollTo(0, 0)
         if (!animate) return
 
-        val host = row.parent as? ViewGroup ?: return
         // the kept chip each gone one travels with: the last before it, or the first after
         val ghosts = gone.map { chip ->
             val at = old.indexOf(chip)
@@ -67,7 +70,7 @@ class ChipRowTransition(private val row: ViewGroup) {
             chip.pivotY = chip.height / 2f
         }
         entering.forEach { it.alpha = 0f }
-        springFrom(row, next, before, entering, ghosts, icons, host, host.scrollX)
+        springFrom(row, next, before, entering, ghosts, icons, host, scrolled)
     }
 
     private class Place(val left: Int, val right: Int)
@@ -80,6 +83,9 @@ class ChipRowTransition(private val row: ViewGroup) {
         private const val STIFFNESS = 380f
         private const val EXIT_S = 0.07f
         private const val SMALL = 0.9f
+        /** How far past its place this spring goes, and how far the row may. */
+        private const val OVERSHOOT = 0.046f
+        private const val OVERSHOOT_DP = 4f
 
         private fun finish(row: ViewGroup) {
             val running = row.getTag(R.id.chip_row_spring) as? Running ?: return
@@ -133,9 +139,15 @@ class ChipRowTransition(private val row: ViewGroup) {
                 }
                 swaps.forEach { swap -> swap.leaving?.let { swap.chip.overlay.add(it) } }
 
+                val farthest = start.maxOfOrNull { (chip, from) ->
+                    val to = after.getValue(chip)
+                    maxOf(abs(from.left - to.left), abs(from.right - to.right))
+                } ?: 0
+                val past = (OVERSHOOT_DP * row.resources.displayMetrics.density / (OVERSHOOT * farthest.coerceAtLeast(1))).coerceAtMost(1f)
                 var at = 0f
-                fun moveTo(f: Float) {
-                    at = f
+                fun moveTo(raw: Float) {
+                    at = raw
+                    val f = if (raw > 1f) 1f + (raw - 1f) * past else raw
                     start.forEach { (chip, from) ->
                         val to = after.getValue(chip)
                         chip.left = (from.left + (to.left - from.left) * f).roundToInt()

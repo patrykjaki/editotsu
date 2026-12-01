@@ -12,7 +12,6 @@ import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -400,41 +399,6 @@ fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, overlayView: View) {
     rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
 }
 
-fun Activity.reloadActivity() {
-    Refresh.all()
-    finish()
-    startActivity(Intent(this, this::class.java))
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        overrideActivityTransition(
-            Activity.OVERRIDE_TRANSITION_OPEN,
-            android.R.anim.fade_in,
-            android.R.anim.fade_out
-        )
-    } else {
-        @Suppress("DEPRECATION")
-        overridePendingTransition(
-            android.R.anim.fade_in,
-            android.R.anim.fade_out
-        )
-    }
-    initActivity(this)
-}
-
-fun Activity.restartApp() {
-    val mainIntent = Intent.makeRestartActivityTask(
-        packageManager.getLaunchIntentForPackage(this.packageName)!!.component
-    )
-    val component =
-        ComponentName(this@restartApp.packageName, this@restartApp::class.qualifiedName!!)
-    try {
-        startActivity(Intent().setComponent(component))
-    } catch (_: Exception) {
-        startActivity(mainIntent)
-    }
-    finishAndRemoveTask()
-    PrefManager.setCustomVal("reload", true)
-}
-
 open class BottomSheetDialogFragment :
     BottomSheetDialogFragment() {
 
@@ -795,6 +759,24 @@ fun setAnimation(
         anim.duration = (duration * (PrefManager.getVal(PrefName.AnimationSpeed) as Float)).toLong()
         anim.setInterpolator(context, R.anim.over_shoot)
         viewToAnimate.startAnimation(anim)
+    }
+}
+
+
+/**
+ * Enter animation that plays only the first time a position is shown. Scrolling back,
+ * rebinding and notifyDataSetChanged leave already-shown rows alone.
+ */
+class EnterAnimationOnce {
+    private var highest = -1
+
+    fun play(context: Context, view: View, position: Int) {
+        if (position > highest) {
+            highest = position
+            setAnimation(context, view)
+        } else {
+            view.clearAnimation()
+        }
     }
 }
 

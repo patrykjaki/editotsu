@@ -50,7 +50,7 @@
                 android:paddingBottom="0dp"
                 android:singleLine="true"
                 android:text="Username"
-                android:textColor="@color/bg_opp"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="18sp"
                 tools:ignore="HardcodedText,RtlSymmetry" />
 
@@ -59,9 +59,9 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:layout_marginEnd="4dp"
-                android:alpha="0.6"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:text="•"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="18sp"
                 tools:ignore="HardcodedText,RtlSymmetry" />
 
@@ -72,35 +72,37 @@
                 android:layout_gravity="center_vertical"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:alpha="0.6"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:text="Time"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp"
                 tools:ignore="HardcodedText,RtlSymmetry" />
 
             <ImageView
                 android:id="@+id/reviewEdit"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:layout_marginEnd="6dp"
-                android:padding="6dp"
+                android:layout_marginEnd="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/edit"
+                android:padding="12dp"
                 android:src="@drawable/ic_round_edit_note_24"
                 android:visibility="gone"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                app:tint="?attr/colorOnSurfaceVariant" />
 
             <ImageView
                 android:id="@+id/reviewDelete"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:layout_marginEnd="12dp"
-                android:padding="6dp"
+                android:layout_marginEnd="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/delete"
+                android:padding="12dp"
                 android:src="@drawable/ic_round_delete_24"
                 android:visibility="gone"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
         <WebView
@@ -135,13 +137,15 @@
 
                 <ImageView
                     android:id="@+id/downvote"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/comment_downvote"
+                    android:padding="6dp"
                     android:scaleX="-1"
                     android:scaleY="-1"
-                    android:src="@drawable/ic_thumbs"
-                    tools:ignore="ContentDescription" />
+                    android:src="@drawable/ic_thumbs" />
 
                 <TextView
                     android:id="@+id/voteCount"
@@ -151,16 +155,19 @@
                     android:layout_marginEnd="4dp"
                     android:fontFamily="@font/poppins_semi_bold"
                     android:text="0"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="18sp"
                     tools:ignore="HardcodedText" />
 
                 <ImageView
                     android:id="@+id/upvote"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
-                    android:src="@drawable/ic_thumbs"
-                    tools:ignore="ContentDescription" />
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/comment_upvote"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_thumbs" />
 
             </LinearLayout>
 
@@ -172,6 +179,7 @@
                 android:layout_margin="8dp"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:text="@string/vote_out_of_total"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp"
                 tools:ignore="HardcodedText" />
 

@@ -46,6 +46,9 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
     var growDp: Float? = null
 
     private val items = HashMap<View, Item>()
+
+    /** Nothing moves and nothing is held: a held one has stopped moving too, but stays wide. */
+    private val resting get() = items.values.none { it.anim.isRunning || it.anim.spring.finalPosition != 0f }
     private val density = group.resources.displayMetrics.density
 
     fun onChildStateChanged(child: View) {
@@ -71,13 +74,13 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                 }
                 apply()
             }
-            item.anim.addEndListener { _, _, _, _ -> if (items.values.none { it.anim.isRunning }) settle() }
+            item.anim.addEndListener { _, _, _, _ -> if (resting) settle() }
         }
     }
 
     private fun press(child: View) {
         // everyone's resting size is read before anything moves
-        if (items.values.none { it.anim.isRunning }) {
+        if (resting) {
             items.clear()
             group.children.filter { it.visibility == View.VISIBLE }.forEach { item(it) }
         }
@@ -173,11 +176,11 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
 
     private companion object {
         /** Peaks 190ms after the press and overshoots by an eighth, as measured on the Pixel. */
-        const val DAMPING = 0.55f
+        const val DAMPING = 0.65f
         const val STIFFNESS = 400f
-        const val GROW_RATIO = 0.15f
-        const val GROW_MIN_DP = 8f
-        const val GROW_MAX_DP = 20f
+        const val GROW_RATIO = 0.12f
+        const val GROW_MIN_DP = 6f
+        const val GROW_MAX_DP = 14f
         const val CHIP_GROW_DP = 4f
         const val ROUNDING_PX = 2f
         /** A quick tap releases here, still on the way out, so the bounce never waits. */

@@ -1,7 +1,7 @@
 package ani.dantotsu.settings.screens
 
 import ani.dantotsu.R
-import ani.dantotsu.restartApp
+import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.ReaderSettingsActivity
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.Segment
@@ -84,7 +84,7 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
             segmentedRow(PrefName.MangaDefaultView, R.string.default_chp_view, R.drawable.view_list_24,
                 listOf(textSegment(R.string.list), textSegment(R.string.compact))),
             switchRow(PrefName.IncludeMangaList, R.string.include_list, R.string.include_list_desc, R.drawable.view_list_24,
-                onChange = { host, _ -> host.activity.restartApp() }),
+                onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
     )
 }

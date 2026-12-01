@@ -35,9 +35,14 @@ class StatsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private val selectedEntryKeys = mutableMapOf<SectionId, String>()
 
     fun submit(summary: StatsSummary?, sections: List<ChartSection>) {
+        val next = buildList {
+            if (summary != null) add(Item.Summary(summary))
+            sections.forEach { add(Item.Chart(it)) }
+        }
+        // identical data (tab switch / re-emission): keep rows, expansion and scroll as they are
+        if (next == items) return
         items.clear()
-        if (summary != null) items.add(Item.Summary(summary))
-        sections.forEach { items.add(Item.Chart(it)) }
+        items.addAll(next)
         // Drop stale selections for sections that disappeared after a filter change
         val activeIds = sections.mapTo(mutableSetOf()) { it.id }
         selectedEntryKeys.keys.retainAll(activeIds)

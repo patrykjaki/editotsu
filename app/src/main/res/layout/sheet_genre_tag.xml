@@ -211,23 +211,29 @@
         android:paddingTop="8dp"
         android:paddingBottom="4dp">
 
-        <HorizontalScrollView
-            android:id="@+id/genreTagSelectedScroll"
+        <ani.dantotsu.others.SmoothHeightLayout
+            android:id="@+id/genreTagSelectedSlot"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clipToPadding="false"
-            android:paddingHorizontal="16dp"
-            android:scrollbars="none"
-            android:visibility="gone"
-            tools:visibility="visible">
+            android:layout_height="wrap_content">
 
-            <LinearLayout
-                android:id="@+id/genreTagSelectedRow"
-                android:layout_width="wrap_content"
+            <HorizontalScrollView
+                android:id="@+id/genreTagSelectedScroll"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:clipToPadding="false"
+                android:paddingHorizontal="16dp"
+                android:scrollbars="none"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/genreTagSelectedRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+        </ani.dantotsu.others.SmoothHeightLayout>
 
         <LinearLayout
             android:layout_width="match_parent"

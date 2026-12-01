@@ -13,12 +13,14 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
-import ani.dantotsu.setAnimation
+import ani.dantotsu.EnterAnimationOnce
 import java.io.Serializable
 
 class StudioAdapter(
     private val studioList: MutableList<Studio>
 ) : RecyclerView.Adapter<StudioAdapter.StudioViewHolder>() {
+    private val enterAnim = EnterAnimationOnce()
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StudioViewHolder {
         val binding =
             ItemCharacterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -27,7 +29,7 @@ class StudioAdapter(
 
     override fun onBindViewHolder(holder: StudioViewHolder, position: Int) {
         val binding = holder.binding
-        setAnimation(binding.root.context, holder.binding.root)
+        enterAnim.play(binding.root.context, holder.binding.root, position)
         val studio = studioList.getOrNull(position) ?: return
         binding.itemCompactRelation.isVisible = false
         binding.itemCompactImage.loadImage(studio.imageUrl)

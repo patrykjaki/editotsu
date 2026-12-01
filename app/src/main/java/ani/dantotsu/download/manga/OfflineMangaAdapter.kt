@@ -86,18 +86,16 @@ class OfflineMangaAdapter(
     }
 
     fun onSearchQuery(query: String) {
-        // Implement the filtering logic here, for example:
-        items = if (query.isEmpty()) {
-            // Return the original list if the query is empty
-            originalItems
-        } else {
-            // Filter the list based on the query
-            originalItems.filter { it.title.contains(query, ignoreCase = true) }
-        }
-        notifyDataSetChanged() // Notify the adapter that the data set has changed
+        val found = if (query.isEmpty()) originalItems
+        else originalItems.filter { it.title.contains(query, ignoreCase = true) }
+        if (found == items) return
+        items = found
+        notifyDataSetChanged()
     }
 
     fun setItems(items: List<OfflineMangaModel>) {
+        // shown again with nothing changed: the covers stay as they are
+        if (items == originalItems) return
         this.items = items
         this.originalItems = items
         notifyDataSetChanged()

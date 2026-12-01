@@ -13,13 +13,15 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
-import ani.dantotsu.setAnimation
+import ani.dantotsu.EnterAnimationOnce
 import java.io.Serializable
 
 class CharacterAdapter(
     private val characterList: MutableList<Character>,
     private val clickEnabled: Boolean = true
 ) : RecyclerView.Adapter<CharacterAdapter.CharacterViewHolder>() {
+    private val enterAnim = EnterAnimationOnce()
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CharacterViewHolder {
         val binding =
             ItemCharacterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -28,7 +30,7 @@ class CharacterAdapter(
 
     override fun onBindViewHolder(holder: CharacterViewHolder, position: Int) {
         val binding = holder.binding
-        setAnimation(binding.root.context, holder.binding.root)
+        enterAnim.play(binding.root.context, holder.binding.root, position)
         val character = characterList.getOrNull(position) ?: return
         val role = AnilistBioParser.formatRoleLabel(character.role)
         binding.itemCompactRelation.isVisible = role != null

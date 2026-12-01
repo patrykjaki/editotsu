@@ -10,7 +10,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePaddingRelative
 import ani.dantotsu.px
 import ani.dantotsu.others.bindLayoutToggle
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
@@ -61,27 +60,6 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
             activity.showIdle()
         } else {
             searchTitle(debounceMs = 0L)
-        }
-    }
-
-    /** The idle screen's artwork tiles: one per genre, banner from a trending show in it. */
-    private fun bindGenres(onPick: (String) -> Unit) {
-        val adapter = GenreAdapter(activity.aniMangaResult.type, big = true, onPick = onPick)
-        val width = activity.resources.displayMetrics.run { widthPixels / density }
-        binding.searchGenreList.layoutManager =
-            GridLayoutManager(activity, (width / 180f).toInt().coerceAtLeast(2))
-        binding.searchGenreList.adapter = adapter
-        // the adult genre only for accounts that show adult content
-        fun shown(genre: String) = Anilist.adult || !genre.equals("hentai", true)
-        activity.loadGenres { pair ->
-            if (shown(pair.first)) {
-                adapter.addGenre(pair)
-                updateIdleSections()
-            }
-        }?.let { known ->
-            val keep = known.filterKeys(::shown)
-            adapter.genres = keep.toMutableMap()
-            adapter.pos = ArrayList(keep.keys)
         }
     }
 
@@ -141,7 +119,7 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
             }
         }
 
-        bindGenres { genre ->
+        bindGenres(activity) { genre ->
             activity.aniMangaResult.genres = mutableListOf(genre)
             activity.aniMangaResult.sort = Anilist.sortBy[2]
             refreshChips()
@@ -154,7 +132,7 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
         requestFocus = Runnable { binding.searchBarText.requestFocus() }
     }
 
-    /** Scrollable row above anime/manga results: heading + M3 segmented grid/list switcher. */
+    /** Scrollable row above anime/manga results: end-aligned M3 segmented grid/list switcher. */
     private class ResultsHeaderAdapter(private val activity: SearchActivity) :
         RecyclerView.Adapter<ResultsHeaderAdapter.ViewHolder>() {
 
@@ -174,8 +152,11 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val toggle = holder.binding.searchViewToggle.root
             fun keyline() {
-                val side = if (activity.style == 0) 6f.px else 0
-                holder.binding.root.updatePaddingRelative(start = side, end = side)
+                val grid = activity.style == 0
+                val side = if (grid) 6f.px else 0
+                // list cards have 4dp top margin vs 6dp cover inset on grid; pad 2dp so both sit 10dp under the toggle
+                val bottom = if (grid) 0 else 2f.px
+                holder.binding.root.updatePaddingRelative(start = side, end = side, bottom = bottom)
             }
             keyline()
             toggle.bindLayoutToggle(grid = activity.style == 0) { grid ->

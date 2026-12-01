@@ -223,7 +223,7 @@ class RowAdapter(
                 b.rowSlider.value = value
                 b.rowValue.text = kind.format(context, value)
                 b.rowSlider.contentDescription = row.titleText(context)
-                // A drag saves once, on release (some sliders restart the app); keyboard
+                // A drag saves once, on release (some sliders redraw the page); keyboard
                 // and accessibility steps save at once.
                 var dragging = false
                 b.rowSlider.clearOnSliderTouchListeners()

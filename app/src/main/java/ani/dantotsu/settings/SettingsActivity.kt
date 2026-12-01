@@ -271,7 +271,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     )
 
     override fun onResume() {
-        ThemeManager(this).applyTheme()
         super.onResume()
         updateBackCallback()
     }
@@ -279,9 +278,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private fun backFromSearch() {
         if (binding.settingsSearchBarText.text?.isNotBlank() == true) {
             binding.settingsSearchBarText.setText("")
-        } else if (PrefManager.getCustomVal("reload", false)) {
-            startMainActivity(this)
-            PrefManager.setCustomVal("reload", false)
         } else {
             finish()
         }
@@ -296,7 +292,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
     private fun updateBackCallback() {
         backCallback?.isEnabled = !keyboardUp() &&
-            (binding.settingsSearchBarText.text?.isNotBlank() == true || PrefManager.getCustomVal("reload", false))
+            binding.settingsSearchBarText.text?.isNotBlank() == true
     }
 
     /**

@@ -24,8 +24,6 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
-import androidx.transition.ChangeBounds
-import androidx.transition.TransitionManager
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
@@ -108,9 +106,7 @@ object GenreTagSheet {
         fun renderDock() {
             val selected = GenreTagGroups.selected(incGenres, excGenres, incTags, excTags)
             if (b.genreTagSelectedScroll.isVisible != selected.isNotEmpty() && b.root.isLaidOut) {
-                TransitionManager.beginDelayedTransition(
-                    b.root, ChangeBounds().setDuration(200L).addTarget(b.genreTagDock).addTarget(b.genreTagList),
-                )
+                b.genreTagSelectedSlot.smoothNext()
             }
             b.genreTagSelectedScroll.isVisible = selected.isNotEmpty()
             val row = ChipRowTransition(b.genreTagSelectedRow)
@@ -122,8 +118,8 @@ object GenreTagSheet {
                         }
                     }
                 } as ExpressiveChip
-                paint(chip, item.entry, item.mark)
-                chip.setClearableText(item.entry.name)
+                paint(chip, item.entry, item.mark, docked = true)
+                chip.setClearableText(if (item.mark == Mark.EXCLUDE) "\u2212 ${item.entry.name}" else item.entry.name)
                 chip.contentDescription = context.getString(R.string.remove_filter, item.entry.name)
                 chip.setOnClickListener {
                     setMark(item.entry, Mark.NONE)
@@ -276,8 +272,8 @@ object GenreTagSheet {
         intArrayOf(on, off),
     )
 
-    /** Outlined, filled pill or struck-through error pill. Width never changes, so nothing reflows under the finger. */
-    private fun paint(chip: ExpressiveChip, entry: Entry, mark: Mark) {
+    /** Outlined, filled pill or struck-through error pill. Width never changes, so nothing reflows under the finger; docked, a minus reads better. */
+    private fun paint(chip: ExpressiveChip, entry: Entry, mark: Mark, docked: Boolean = false) {
         fun color(attr: Int) = MaterialColors.getColor(chip, attr)
         val excluded = mark == Mark.EXCLUDE
         if (mark != Mark.NONE) {
@@ -289,7 +285,7 @@ object GenreTagSheet {
             )
             chip.setTextColor(checkedColors(text, color(MR.attr.colorOnSurfaceVariant)))
         }
-        chip.paintFlags = if (excluded) chip.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        chip.paintFlags = if (excluded && !docked) chip.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
         else chip.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
         chip.isChecked = mark != Mark.NONE
         chip.contentDescription = when (mark) {
@@ -367,6 +363,7 @@ object GenreTagSheet {
             paint(chip, entry, markOf(entry))
             chip.setOnClickListener {
                 paint(chip, entry, onTap(entry))
+                chip.text = label(chip, entry)
                 count(b, group)
                 chip.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
             }
@@ -405,9 +402,7 @@ object GenreTagSheet {
             })
             more.setOnClickListener {
                 open += group.title
-                (b.root.parent as? ViewGroup)?.let {
-                    TransitionManager.beginDelayedTransition(it, ChangeBounds().setDuration(220L).excludeTarget(Chip::class.java, true))
-                }
+                b.genreTagChipSlot.smoothNext()
                 b.genreTagChipGroup.removeView(more)
                 rest.forEachIndexed { i, entry ->
                     add(b, entry, group).apply {

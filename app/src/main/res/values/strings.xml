@@ -48,7 +48,6 @@
     <string name="refresh">Refresh</string>
 
     <string name="search">Search</string>
-    <string name="search_results">Search results</string>
     <string name="sort_by">Sort by</string>
     <string name="genre">Genre</string>
     <string name="top_score">Top score</string>
@@ -2372,4 +2371,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="list_editor_date_placeholder">Add date</string>
     <string name="list_editor_clear_start">Clear start date</string>
     <string name="list_editor_clear_finish">Clear finish date</string>
+    <string name="thread_locked">Locked</string>
+    <string name="comment_admin">Admin</string>
+    <string name="comment_moderator">Moderator</string>
 </resources>

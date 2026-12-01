@@ -721,7 +721,8 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener {
 
         model.saveSelected(media.id, selected, media)
         headerAdapter.handleChapters()
-        chapterAdapter.notifyItemRangeRemoved(0, chapterAdapter.arr.size)
+        val oldCount = chapterAdapter.arr.size
+        val oldType = chapterAdapter.layoutType
         var arr: ArrayList<MangaChapter> = arrayListOf()
         if (media.manga!!.chapters != null) {
             val end = if (end != null && end!! < media.manga!!.chapters!!.size) end else null
@@ -732,9 +733,18 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener {
             if (reverse)
                 arr = (arr.reversed() as? ArrayList<MangaChapter>) ?: arr
         }
-        chapterAdapter.arr = arr
-        chapterAdapter.updateType(style ?: PrefManager.getVal(PrefName.MangaDefaultView))
-        chapterAdapter.notifyItemRangeInserted(0, arr.size)
+        val newType: Int = style ?: PrefManager.getVal(PrefName.MangaDefaultView)
+        if (oldCount > 0 && oldCount == arr.size && oldType == newType) {
+            // same rows, same layout (late thumbnail or filler data): rebind in place, the scroll stays
+            chapterAdapter.arr = arr
+            chapterAdapter.notifyItemRangeChanged(0, arr.size, Unit) // a payload: no change crossfade
+        } else {
+            chapterAdapter.arr = arrayListOf()
+            chapterAdapter.notifyItemRangeRemoved(0, oldCount)
+            chapterAdapter.arr = arr
+            chapterAdapter.updateType(newType)
+            chapterAdapter.notifyItemRangeInserted(0, arr.size)
+        }
     }
 
     override fun onDestroy() {

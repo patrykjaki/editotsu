@@ -46,8 +46,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
-                android:alpha="0.6"
                 android:fontFamily="@font/poppins"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp"
                 tools:text="2h ago" />
 
@@ -59,7 +59,7 @@
                 android:fontFamily="@font/poppins_semi_bold"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="2dp"
-                android:textColor="?attr/colorPrimary"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="11sp"
                 tools:text="Anime" />
         </LinearLayout>
@@ -159,21 +159,20 @@
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:alpha="0.6"
+                android:contentDescription="@string/thread_locked"
                 android:src="@drawable/ic_round_lock_24"
                 android:visibility="gone"
-                app:tint="?attr/colorOnSurface"
-                tools:ignore="ContentDescription" />
+                app:tint="?attr/colorOnSurfaceVariant" />
 
             <ImageView
                 android:id="@+id/threadPinnedBadge"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:layout_marginStart="4dp"
-                android:alpha="0.6"
+                android:contentDescription="@string/pinned"
                 android:src="@drawable/ic_pin"
                 android:visibility="gone"
-                app:tint="?attr/colorPrimary"
-                tools:ignore="ContentDescription" />
+                app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

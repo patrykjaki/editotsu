@@ -232,6 +232,7 @@ class App : Application() {
 
         override fun onActivityCreated(p0: Activity, p1: Bundle?) {
             lastActivity = p0.javaClass.simpleName
+            ani.dantotsu.themes.ThemeSwitch.created(p0)
         }
 
         val inBackground: Boolean get() = startedActivityCount <= 0
@@ -241,6 +242,7 @@ class App : Application() {
             val fromBackground = startedActivityCount <= 0
             currentActivity = p0
             startedActivityCount++
+            ani.dantotsu.themes.ThemeSwitch.started(p0)
             val playerTask = PlayerActivity.hiddenPlayerTaskId ?: return
             if (p0 is PlayerActivity) {
                 if (p0.taskId == playerTask) PlayerActivity.hiddenPlayerTaskId = null

@@ -2,6 +2,7 @@ package ani.dantotsu
 
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.Animatable
@@ -50,7 +51,10 @@ import ani.dantotsu.home.AnimeFragment
 import ani.dantotsu.home.HomeFragment
 import ani.dantotsu.home.LoginFragment
 import ani.dantotsu.home.MangaFragment
+import ani.dantotsu.download.anime.OfflineAnimeFragment
+import ani.dantotsu.download.manga.OfflineMangaFragment
 import ani.dantotsu.home.NoInternet
+import ani.dantotsu.offline.LocalFragment
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.notifications.TaskScheduler
 import ani.dantotsu.others.CustomBottomDialog
@@ -61,9 +65,7 @@ import ani.dantotsu.profile.notification.NotificationActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.ExtensionsActivity
 import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefManager.asLiveBool
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.settings.saving.SharedPreferenceBooleanLiveData
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.AudioHelper
@@ -96,7 +98,6 @@ class MainActivity : AppCompatActivity() {
         if (tab == selectedOption) statusBarOverArtwork(artwork)
     }
     private lateinit var binding: ActivityMainBinding
-    private lateinit var incognitoLiveData: SharedPreferenceBooleanLiveData
     private val scope = lifecycleScope
     private var load = false
     private var seenAccountVersion = accountVersion
@@ -135,7 +136,9 @@ class MainActivity : AppCompatActivity() {
         }
         TaskScheduler.scheduleSingleWork(this)
 
-        if (Intent.ACTION_VIEW == intent.action) {
+        // made again (theme change, rotation): the intent was already followed
+        val fresh = savedInstanceState == null
+        if (fresh && Intent.ACTION_VIEW == intent.action) {
             handleViewIntent(intent)
         }
 
@@ -150,97 +153,6 @@ class MainActivity : AppCompatActivity() {
         }
         bottomNavBar.background = ContextCompat.getDrawable(this, R.drawable.bottom_nav_gray)
 
-        val offset = try {
-            val statusBarHeightId = resources.getIdentifier("status_bar_height", "dimen", "android")
-            resources.getDimensionPixelSize(statusBarHeightId)
-        } catch (e: Exception) {
-            statusBarHeight
-        }
-        val layoutParams = binding.incognito.layoutParams as ViewGroup.MarginLayoutParams
-        layoutParams.topMargin = 11 * offset / 12
-        binding.incognito.layoutParams = layoutParams
-
-        val rescueLayoutParams = binding.rescueModeIcon.layoutParams as ViewGroup.MarginLayoutParams
-        rescueLayoutParams.topMargin = 11 * offset / 12
-        binding.rescueModeIcon.layoutParams = rescueLayoutParams
-
-      
-        fun syncRescueIconMargin(incognitoOn: Boolean) {
-            val p = binding.rescueModeIcon.layoutParams as ViewGroup.MarginLayoutParams
-            p.marginStart = if (incognitoOn) {
-                (54f * resources.displayMetrics.density).toInt()
-            } else {
-                (16f * resources.displayMetrics.density).toInt()
-            }
-            binding.rescueModeIcon.layoutParams = p
-        }
-        syncRescueIconMargin(PrefManager.getVal(PrefName.Incognito))
-
-        incognitoLiveData = PrefManager.getLiveVal(
-            PrefName.Incognito,
-            false
-        ).asLiveBool()
-        incognitoLiveData.observe(this) {
-            if (it) {
-                val slideDownAnim = ObjectAnimator.ofFloat(
-                    binding.incognito,
-                    View.TRANSLATION_Y,
-                    -(200f + statusBarHeight),
-                    0f
-                )
-                slideDownAnim.duration = 200
-                slideDownAnim.start()
-                binding.incognito.visibility = View.VISIBLE
-                if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) syncRescueIconMargin(true)
-            } else {
-                val slideUpAnim = ObjectAnimator.ofFloat(
-                    binding.incognito,
-                    View.TRANSLATION_Y,
-                    0f,
-                    -(200f + statusBarHeight)
-                )
-                slideUpAnim.duration = 200
-                slideUpAnim.start()
-                Handler(Looper.getMainLooper()).postDelayed({
-                    binding.incognito.visibility = View.GONE
-                    if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) syncRescueIconMargin(false)
-                }, 200)
-            }
-        }
-
-        val rescueModeLiveData = PrefManager.getLiveVal(PrefName.RescueMode, false).asLiveBool()
-        rescueModeLiveData.observe(this) {
-            if (it) {
-                syncRescueIconMargin(PrefManager.getVal(PrefName.Incognito))
-                val slideDownAnim = ObjectAnimator.ofFloat(
-                    binding.rescueModeIcon,
-                    View.TRANSLATION_Y,
-                    -(200f + statusBarHeight),
-                    0f
-                )
-                slideDownAnim.duration = 200
-                slideDownAnim.start()
-                binding.rescueModeIcon.visibility = View.VISIBLE
-            } else {
-                val slideUpAnim = ObjectAnimator.ofFloat(
-                    binding.rescueModeIcon,
-                    View.TRANSLATION_Y,
-                    0f,
-                    -(200f + statusBarHeight)
-                )
-                slideUpAnim.duration = 200
-                slideUpAnim.start()
-                //wait for animation to finish
-                Handler(Looper.getMainLooper()).postDelayed(
-                    { binding.rescueModeIcon.visibility = View.GONE },
-                    200
-                )
-            }
-        }
-        binding.rescueModeIcon.setOnClickListener {
-            PrefManager.setVal(PrefName.RescueMode, false)
-            serviceChanged()
-        }
         incognitoNotification(this)
 
         // First back shows "back again to exit" and turns this off; the second back is
@@ -264,7 +176,7 @@ class MainActivity : AppCompatActivity() {
         binding.root.isMotionEventSplittingEnabled = false
 
         lifecycleScope.launch {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            if (fresh && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 val splash = SplashScreenBinding.inflate(layoutInflater)
                 binding.root.addView(splash.root)
                 (splash.splashImage.drawable as Animatable).start()
@@ -305,8 +217,8 @@ class MainActivity : AppCompatActivity() {
         binding.root.doOnAttach {
             initActivity(this)
             val preferences: SourcePreferences = Injekt.get()
-            if (preferences.animeExtensionUpdatesCount()
-                    .get() > 0 || preferences.mangaExtensionUpdatesCount().get() > 0
+            if (fresh && (preferences.animeExtensionUpdatesCount().get() > 0 ||
+                    preferences.mangaExtensionUpdatesCount().get() > 0)
             ) {
                 snackString(R.string.extension_updates_available)
                     ?.setDuration(Snackbar.LENGTH_SHORT)
@@ -315,7 +227,9 @@ class MainActivity : AppCompatActivity() {
                     }
             }
             window.navigationBarColor = ContextCompat.getColor(this, android.R.color.transparent)
-            selectedOption = if (intent.getBooleanExtra("goToHome", false)) {
+            selectedOption = if (savedInstanceState?.containsKey(STATE_TAB) == true) {
+                savedInstanceState.getInt(STATE_TAB)
+            } else if (intent.getBooleanExtra("goToHome", false)) {
                 1
             } else if (fragment != null) {
                 when (fragment) {
@@ -369,7 +283,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        var launched = handleIncomingExtras(intent)
+        val launched = fresh && handleIncomingExtras(intent)
         val offlineMode: Boolean = PrefManager.getVal(PrefName.OfflineMode)
         if (!isOnline(this) || offlineMode) {
             snackString(
@@ -388,6 +302,7 @@ class MainActivity : AppCompatActivity() {
             if (!load && !launched) {
                 scope.launch(Dispatchers.IO) {
                     model.loadMain(this@MainActivity)
+                    if (!fresh) return@launch
                     launchMediaFromExtras(intent)
                     val username = intent.extras?.getString("username")
                     if (username != null) {
@@ -461,16 +376,33 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         // After super: fragments can only be swapped once the activity has started again.
         super.onStart()
+        // chosen in the account menu, which was then left for another page
+        if (PrefManager.getVal(PrefName.OfflineMode) && !isFinishing && intent.action != Intent.ACTION_VIEW) {
+            NoInternet.switchTo(
+                this,
+                when (selectedOption) {
+                    0 -> OfflineAnimeFragment::class.java
+                    2 -> OfflineMangaFragment::class.java
+                    else -> LocalFragment::class.java
+                }
+            )
+            return
+        }
         if (seenAccountVersion != accountVersion) reloadTabs()
     }
 
-    /** Swaps the three tabs for fresh ones after a login or logout, without restarting the app. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, selectedOption)
+    }
+
     /** The tracking service changed (AniList / MyAnimeList): rebuild the tabs in place. */
     fun serviceChanged() {
         accountChanged()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) reloadTabs()
     }
 
+    /** Swaps the three tabs for fresh ones after a login or logout, without restarting the app. */
     private fun reloadTabs() {
         seenAccountVersion = accountVersion
         if (!::binding.isInitialized || binding.viewpager.adapter == null) return
@@ -488,10 +420,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val STATE_TAB = "tab"
+
+        /** Back to the online app; the offline task is replaced, so toggling doesn't stack pages. */
+        fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(
+            Intent(activity, MainActivity::class.java)
+                .putExtra("FRAGMENT_CLASS_NAME", page.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+
         @Volatile
         private var accountVersion = 0
 
-        /** Called after a login or logout; the main screen reloads its tabs when it is shown again. */
+        /** The account, or what its lists include, changed; the main screen reloads its tabs when it is shown again. */
         fun accountChanged() {
             accountVersion++
         }

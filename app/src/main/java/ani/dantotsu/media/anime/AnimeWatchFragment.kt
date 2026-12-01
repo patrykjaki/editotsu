@@ -891,7 +891,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         headerAdapter.handleEpisodes()
         val isDownloaded = model.watchSources!!.isDownloadedSource(media.selected!!.sourceIndex)
         episodeAdapter.offlineMode = isDownloaded
-        episodeAdapter.notifyItemRangeRemoved(0, episodeAdapter.arr.size)
+        val oldCount = episodeAdapter.arr.size
+        val oldType = episodeAdapter.layoutType
         var arr: ArrayList<Episode> = arrayListOf()
         if (!media.anime!!.episodes.isNullOrEmpty()) {
             val end = if (end != null && end!! < media.anime!!.episodes!!.size) end else null
@@ -902,9 +903,18 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
             if (reverse)
                 arr = (arr.reversed() as? ArrayList<Episode>) ?: arr
         }
-        episodeAdapter.arr = arr
-        episodeAdapter.updateType(style ?: PrefManager.getVal(PrefName.AnimeDefaultView))
-        episodeAdapter.notifyItemRangeInserted(0, arr.size)
+        val newType: Int = style ?: PrefManager.getVal(PrefName.AnimeDefaultView)
+        if (oldCount > 0 && oldCount == arr.size && oldType == newType) {
+            // same rows, same layout (late thumbnail or filler data): rebind in place, the scroll stays
+            episodeAdapter.arr = arr
+            episodeAdapter.notifyItemRangeChanged(0, arr.size, EpisodeAdapter.PAYLOAD_REBIND) // a payload: no change crossfade
+        } else {
+            episodeAdapter.arr = arrayListOf()
+            episodeAdapter.notifyItemRangeRemoved(0, oldCount)
+            episodeAdapter.arr = arr
+            episodeAdapter.updateType(newType)
+            episodeAdapter.notifyItemRangeInserted(0, arr.size)
+        }
         episodeAdapter.clearAllDownloaded()
         for (download in downloadManager.animeDownloadedTypes) {
             if (media.compareName(download.titleName)) {

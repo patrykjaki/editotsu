@@ -145,6 +145,29 @@
             </FrameLayout>
         </LinearLayout>
 
+        <!-- above the tiles: when it comes and goes the sheet grows upwards and the tiles stay under the finger -->
+        <ani.dantotsu.others.SmoothHeightLayout
+            android:id="@+id/settingsModeHintSlot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/settingsModeHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="4dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/poppins"
+                android:maxLines="2"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="@string/mode_hint_incognito"
+                tools:visibility="visible" />
+        </ani.dantotsu.others.SmoothHeightLayout>
+
         <!-- Quick mode tiles: 3-up Pixel quick-settings row with neighbour spring -->
         <ani.dantotsu.others.ExpressiveRowLayout
             android:id="@+id/settingsModeRow"
@@ -294,21 +317,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </ani.dantotsu.others.ExpressiveRowLayout>
-
-        <TextView
-            android:id="@+id/settingsModeHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginTop="8dp"
-            android:ellipsize="end"
-            android:fontFamily="@font/poppins"
-            android:maxLines="2"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="12sp"
-            android:visibility="gone"
-            tools:text="@string/mode_hint_incognito"
-            tools:visibility="visible" />
 
         <!-- Destination shortcuts: 56dp rows, 24dp icon at 16dp, Body Large (16sp), SettingsCards look -->
         <com.google.android.material.button.MaterialButton

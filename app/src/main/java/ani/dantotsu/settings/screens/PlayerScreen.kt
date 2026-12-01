@@ -16,7 +16,7 @@ import ani.dantotsu.media.anime.player.SubtitleStylingStore
 import ani.dantotsu.media.anime.player.VideoFilterTheme
 import ani.dantotsu.media.anime.player.upscaler.CunnyUpscalerProvider
 import ani.dantotsu.media.anime.player.upscaler.UpscalerBundleManager
-import ani.dantotsu.restartApp
+import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.PlayerSettingsActivity
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
@@ -379,7 +379,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 R.drawable.ic_round_audiotrack_24),
             switchRow(PrefName.ShowYtButton, R.string.show_yt, R.string.show_yt_desc, R.drawable.ic_round_play_circle_24),
             switchRow(PrefName.IncludeAnimeList, R.string.include_list, R.string.include_list_anime_desc,
-                R.drawable.view_list_24, onChange = { host, _ -> host.activity.restartApp() }),
+                R.drawable.view_list_24, onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
         Section(R.string.anime_themes_section, listOf(
             // The Themes tab on anime pages (AnimeThemes openings and endings): which video file

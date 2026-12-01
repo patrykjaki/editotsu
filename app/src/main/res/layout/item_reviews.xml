@@ -62,10 +62,9 @@
             android:paddingTop="1dp"
             android:paddingBottom="0dp"
             android:singleLine="true"
-            android:text="Username"
+            tools:text="Username"
             android:textColor="?attr/colorPrimary"
-            android:textSize="15sp"
-            tools:ignore="HardcodedText,RtlSymmetry" />
+            android:textSize="15sp" />
 
         <ImageView
             android:layout_width="12dp"
@@ -121,10 +120,11 @@
 
     <LinearLayout
         android:id="@+id/linearLayout6"
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="52dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@+id/linearLayout5"
         app:layout_constraintTop_toBottomOf="@+id/reviewText">
 
@@ -134,40 +134,37 @@
             android:layout_weight="1" />
         <ImageView
             android:id="@+id/reviewUpVote"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="12dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:alpha="0.6"
-            android:padding="2dp"
-            app:srcCompat="@drawable/ic_round_upvote_inactive_24"
-            tools:ignore="ContentDescription" />
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/comment_upvote"
+            android:padding="12dp"
+            app:srcCompat="@drawable/ic_round_upvote_inactive_24" />
 
         <TextView
             android:id="@+id/reviewTotalVotes"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
             android:alpha="0.6"
             android:fontFamily="@font/poppins_semi_bold"
             android:gravity="center"
+            android:minWidth="24dp"
             android:text="100"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
-            app:layout_constraintStart_toEndOf="@+id/commentUpVote"
-            app:layout_constraintTop_toBottomOf="@+id/reviewText"
             tools:ignore="HardcodedText" />
 
         <ImageView
             android:id="@+id/reviewDownVote"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="4dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:alpha="0.6"
-            android:padding="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/comment_downvote"
+            android:padding="12dp"
             android:rotation="180"
-            app:layout_constraintStart_toEndOf="@+id/commentTotalVotes"
-            app:layout_constraintTop_toBottomOf="@+id/reviewText"
-            app:srcCompat="@drawable/ic_round_upvote_inactive_24"
-            tools:ignore="ContentDescription" />
+            app:srcCompat="@drawable/ic_round_upvote_inactive_24" />
     </LinearLayout>
 
     <LinearLayout

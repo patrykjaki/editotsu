@@ -5,7 +5,6 @@ import ani.dantotsu.others.labelWithActiveCount
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import ani.dantotsu.others.ChipRowTransition
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import ani.dantotsu.others.setClearableText
 import androidx.appcompat.content.res.AppCompatResources
@@ -50,8 +49,7 @@ class SearchFilterChips(
         } else {
             TYPES.keys.forEach(::typeChip)
         }
-        transition.commit()
-        if (!rowBuilt) (row.parent as? HorizontalScrollView)?.smoothScrollTo(0, 0)
+        transition.commit(toStart = !rowBuilt)
         rowBuilt = true
     }
 

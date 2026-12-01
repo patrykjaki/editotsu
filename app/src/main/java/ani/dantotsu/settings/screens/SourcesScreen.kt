@@ -14,7 +14,6 @@ import ani.dantotsu.databinding.DialogUserAgentBinding
 import ani.dantotsu.databinding.ItemRepositoryBinding
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ParserTestActivity
-import ani.dantotsu.restartApp
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.ProxyDialogFragment
 import ani.dantotsu.settings.SettingsGroupActivity
@@ -175,14 +174,13 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
     private fun pickInstaller(host: SettingsHost) = with(host.activity) {
         val installer = Injekt.get<BasePreferences>().extensionInstaller()
         val entries = installer.entries
-        // Changing it restarts the app.
         ChoiceSheet.single(
             this, getString(R.string.extension_installer),
             entries.map { ChoiceOption(it.titleResId, getString(installerDetail(it))) },
             entries.indexOf(installer.get()),
         ) { which ->
             installer.set(entries[which])
-            restartApp()
+            host.refresh()
         }
     }
 

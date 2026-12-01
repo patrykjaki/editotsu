@@ -8,6 +8,7 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -23,6 +24,8 @@ import ani.dantotsu.media.SearchFilterPolicy.Facet
 import ani.dantotsu.media.user.ListSort
 import ani.dantotsu.media.user.UserListFilter
 import ani.dantotsu.media.user.UserListFilterPolicy
+import ani.dantotsu.others.SmoothHeightLayout
+import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.others.setClearableText
 import ani.dantotsu.others.setDropdownText
 import ani.dantotsu.others.useChoiceChips
@@ -87,32 +90,8 @@ object SearchFiltersSheet {
         val dialog = BottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetSearchFiltersBinding.inflate(inflater)
-        val container = android.widget.FrameLayout(context).apply { addView(b.root) }
-        var pickerView: View? = null
-        val backToFilters = object : androidx.activity.OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() { host?.close() }
-            var host: SearchFilterPickers.PickerHost? = null
-        }
-        val host = object : SearchFilterPickers.PickerHost {
-            override fun show(content: View) {
-                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
-                pickerView?.let(container::removeView)
-                pickerView = content
-                b.root.visibility = View.GONE
-                container.addView(content)
-                backToFilters.isEnabled = true
-            }
-            override fun close() {
-                val v = pickerView ?: return
-                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
-                container.removeView(v)
-                pickerView = null
-                b.root.visibility = View.VISIBLE
-                backToFilters.isEnabled = false
-            }
-        }
-        backToFilters.host = host
-        dialog.onBackPressedDispatcher.addCallback(backToFilters)
+        val container = SmoothHeightLayout(context).apply { addView(b.root) }
+        val host = pickerHost(dialog, container, b.root)
 
         fun hasGenreData(): Boolean = !Anilist.genres.isNullOrEmpty() ||
             (!rescue && !Anilist.tags?.get(filters.isAdult).isNullOrEmpty()) ||
@@ -364,32 +343,8 @@ object SearchFiltersSheet {
         val dialog = BottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetSearchFiltersBinding.inflate(inflater)
-        val container = android.widget.FrameLayout(context).apply { addView(b.root) }
-        var pickerView: View? = null
-        val backToFilters = object : androidx.activity.OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() { host?.close() }
-            var host: SearchFilterPickers.PickerHost? = null
-        }
-        val host = object : SearchFilterPickers.PickerHost {
-            override fun show(content: View) {
-                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
-                pickerView?.let(container::removeView)
-                pickerView = content
-                b.root.visibility = View.GONE
-                container.addView(content)
-                backToFilters.isEnabled = true
-            }
-            override fun close() {
-                val v = pickerView ?: return
-                android.transition.TransitionManager.beginDelayedTransition(container, android.transition.AutoTransition().setDuration(200))
-                container.removeView(v)
-                pickerView = null
-                b.root.visibility = View.VISIBLE
-                backToFilters.isEnabled = false
-            }
-        }
-        backToFilters.host = host
-        dialog.onBackPressedDispatcher.addCallback(backToFilters)
+        val container = SmoothHeightLayout(context).apply { addView(b.root) }
+        val host = pickerHost(dialog, container, b.root)
 
         val hasGenresOrTags = availableGenres.isNotEmpty() ||
             (!rescue && availableTags.isNotEmpty()) ||
@@ -837,6 +792,43 @@ object SearchFiltersSheet {
         ) { picked ->
             f.source = picked
             onChanged()
+        }
+    }
+
+    /** Pickers open in the sheet itself: their page takes the place of [filters] until Back. */
+    private fun pickerHost(
+        dialog: BottomSheetDialog,
+        container: SmoothHeightLayout,
+        filters: View,
+    ): SearchFilterPickers.PickerHost {
+        var page: View? = null
+        lateinit var close: () -> Unit
+        val back = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = close()
+        }
+        close = {
+            page?.let {
+                container.smoothNext()
+                container.removeView(it)
+                page = null
+                filters.visibility = View.VISIBLE
+                filters.fadeInContent()
+                back.isEnabled = false
+            }
+        }
+        dialog.onBackPressedDispatcher.addCallback(back)
+        return object : SearchFilterPickers.PickerHost {
+            override fun show(content: View) {
+                container.smoothNext()
+                page?.let(container::removeView)
+                page = content
+                filters.visibility = View.GONE
+                container.addView(content)
+                content.fadeInContent()
+                back.isEnabled = true
+            }
+
+            override fun close() = close()
         }
     }
 }

@@ -104,7 +104,7 @@ class CalendarActivity : AppCompatActivity() {
             show(week)
         }
 
-        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
+        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(model.getCalendar().value == null) }
         live.observe(this) {
             if (it) {
                 lifecycleScope.launch {

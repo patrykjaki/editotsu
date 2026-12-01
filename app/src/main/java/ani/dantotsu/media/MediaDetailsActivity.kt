@@ -217,7 +217,6 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         binding.mediaBannerNoKen.updateLayoutParams { height += statusBarHeight }
         binding.mediaClose.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         binding.mediaHome?.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
-        binding.incognito.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         binding.mediaCollapsing.minimumHeight = statusBarHeight
 
         binding.mediaTitle.isSelected = true
@@ -290,13 +289,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             }
         })
         banner.setOnTouchListener { _, motionEvent -> gestureDetector.onTouchEvent(motionEvent);true }
-        if (PrefManager.getVal(PrefName.Incognito)) {
-            val mediaTitle = "    ${media.userPreferredName}"
-            binding.mediaTitle.text = mediaTitle
-            binding.incognito.visibility = View.VISIBLE
-        } else {
-            binding.mediaTitle.text = media.userPreferredName
-        }
+        binding.mediaTitle.text = media.userPreferredName
         binding.mediaTitle.setOnLongClickListener {
             copyToClipboard(media.userPreferredName)
             true
@@ -579,7 +572,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             }
         })
 
-        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
+        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(model.getMedia().value == null) }
         live.observe(this) {
             if (it) {
                 scope.launch(Dispatchers.IO) {
@@ -631,9 +624,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         )
     }
 
-    /** The home and incognito badges float above everything, so they are parked while settings show. */
+    /** The home button floats above everything, so it is parked while settings show. */
     private var prefsHidHome = false
-    private var prefsHidIncognito = false
 
     /** Shows or hides the extension settings that open over the media page. */
     fun setSourcePrefsVisible(show: Boolean) {
@@ -652,13 +644,6 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                 prefsHidHome = false
                 home.isVisible = true
             }
-        }
-        if (show && binding.incognito.isVisible) {
-            prefsHidIncognito = true
-            binding.incognito.isVisible = false
-        } else if (!show && prefsHidIncognito) {
-            prefsHidIncognito = false
-            binding.incognito.isVisible = true
         }
         if (::navBar.isInitialized) {
             navBar.isVisible = !show

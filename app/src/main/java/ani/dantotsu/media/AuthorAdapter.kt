@@ -13,13 +13,15 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
-import ani.dantotsu.setAnimation
+import ani.dantotsu.EnterAnimationOnce
 import java.io.Serializable
 
 class AuthorAdapter(
     private val authorList: MutableList<Author>,
     private val clickEnabled: Boolean = true
 ) : RecyclerView.Adapter<AuthorAdapter.AuthorViewHolder>() {
+    private val enterAnim = EnterAnimationOnce()
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AuthorViewHolder {
         val binding =
             ItemCharacterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
@@ -28,7 +30,7 @@ class AuthorAdapter(
 
     override fun onBindViewHolder(holder: AuthorViewHolder, position: Int) {
         val binding = holder.binding
-        setAnimation(binding.root.context, holder.binding.root)
+        enterAnim.play(binding.root.context, holder.binding.root, position)
         val author = authorList.getOrNull(position) ?: return
         val role = AnilistBioParser.formatRoleLabel(author.role)
         binding.itemCompactRelation.isVisible = role != null

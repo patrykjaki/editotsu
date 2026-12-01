@@ -48,10 +48,16 @@
             tools:visibility="visible" />
     </LinearLayout>
 
-    <ani.dantotsu.others.ExpressiveChipGroup
-        android:id="@+id/genreTagChipGroup"
+    <ani.dantotsu.others.SmoothHeightLayout
+        android:id="@+id/genreTagChipSlot"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:chipSpacingHorizontal="8dp"
-        app:chipSpacingVertical="0dp" />
+        android:layout_height="wrap_content">
+
+        <ani.dantotsu.others.ExpressiveChipGroup
+            android:id="@+id/genreTagChipGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingVertical="0dp" />
+    </ani.dantotsu.others.SmoothHeightLayout>
 </LinearLayout>

@@ -122,10 +122,19 @@ class ThreadViewActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (thread != null) {
+        if (composing) {
+            composing = false
             loadComments(true)
         }
     }
+
+    /** Replies open the composer from here and from the comments; only coming back from it reloads them. */
+    override fun startActivity(intent: Intent, options: Bundle?) {
+        if (intent.component?.className == ActivityMarkdownCreator::class.java.name) composing = true
+        super.startActivity(intent, options)
+    }
+
+    private var composing = false
 
     private fun loadThreadDetails() {
         lifecycleScope.launch(Dispatchers.IO) {

@@ -271,6 +271,13 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
         media: MutableList<Media>
     ) {
         progress.visibility = View.GONE
+        // same list already shown: keep the adapter instead of rebinding and replaying animations
+        if ((recyclerView.adapter as? MediaAdaptor)?.mediaList === adaptor.mediaList) {
+            recyclerView.visibility = View.VISIBLE
+            title.visibility = View.VISIBLE
+            more.visibility = View.VISIBLE
+            return
+        }
         recyclerView.adapter = adaptor
         recyclerView.layoutManager =
             LinearLayoutManager(

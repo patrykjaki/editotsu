@@ -152,7 +152,7 @@ class ListActivity : AppCompatActivity() {
             renderFilterBar()
         }
 
-        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
+        val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(model.getLists().value == null) }
         live.observe(this) {
             if (it) {
                 scope.launch {

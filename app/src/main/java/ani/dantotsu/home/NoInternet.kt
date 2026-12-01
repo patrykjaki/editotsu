@@ -1,5 +1,6 @@
 package ani.dantotsu.home
 
+import android.app.Activity
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -82,7 +83,7 @@ class NoInternet : AppCompatActivity() {
                 bottomMargin = navBarHeight
             }
         }
-        selectedOption = OfflinePages.startPage(
+        selectedOption = savedInstanceState?.getInt(STATE_TAB) ?: OfflinePages.startPage(
             intent.getStringExtra("FRAGMENT_CLASS_NAME"),
             PrefManager.getVal(PrefName.DefaultStartUpTab)
         )
@@ -178,6 +179,22 @@ class NoInternet : AppCompatActivity() {
         super.onDestroy()
         binding.viewpager.adapter = null
         ani.dantotsu.clearBottomBar(binding.includedNavbar.navbar)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, selectedOption)
+    }
+
+    companion object {
+        private const val STATE_TAB = "tab"
+
+        /** To the offline pages; the online task is replaced, so toggling doesn't stack pages. */
+        fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(
+            Intent(activity, NoInternet::class.java)
+                .putExtra("FRAGMENT_CLASS_NAME", page.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
     }
 
     private class ViewPagerAdapter(fragmentManager: FragmentManager, lifecycle: Lifecycle) :

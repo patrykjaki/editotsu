@@ -6,7 +6,6 @@ import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.GridLayoutManager
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistSearch.SearchType
 import ani.dantotsu.others.imagesearch.ImageSearchActivity
@@ -44,25 +43,6 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
         activity.search(debounceMs)
     }
 
-    private fun bindGenres(onPick: (String) -> Unit) {
-        val adapter = GenreAdapter("ANIME", big = true, onPick = onPick)
-        val width = activity.resources.displayMetrics.run { widthPixels / density }
-        binding.searchGenreList.layoutManager =
-            GridLayoutManager(activity, (width / 180f).toInt().coerceAtLeast(2))
-        binding.searchGenreList.adapter = adapter
-        fun shown(genre: String) = Anilist.adult || !genre.equals("hentai", true)
-        activity.loadGenres { pair ->
-            if (shown(pair.first)) {
-                adapter.addGenre(pair)
-                updateIdleSections()
-            }
-        }?.let { known ->
-            val keep = known.filterKeys(::shown)
-            adapter.genres = keep.toMutableMap()
-            adapter.pos = ArrayList(keep.keys)
-        }
-    }
-
     override fun bind() {
         if (activity.searchType == SearchType.MANGA || activity.searchType == SearchType.ANIME) {
             throw IllegalArgumentException("Invalid search type (wrong adapter)")
@@ -84,7 +64,7 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
             }
         }
         if (isAll) {
-            bindGenres { genre ->
+            bindGenres(activity) { genre ->
                 hideKeyboard(activity)
                 activity.switchToType(
                     nextType = SearchType.ANIME,

@@ -59,6 +59,14 @@ class MediaAdaptor(
     private var showPlayButton: Boolean = showPlayButton && onPlayClick != null
     private var loadingPlayMediaId: Int? = null
 
+    // enter animation plays once per item; notifyDataSetChanged / rebinds must not replay it
+    private val animatedKeys = HashSet<Int>()
+
+    private fun animateOnce(view: View, position: Int, media: Media?) {
+        val key = if (media != null && media.id >= 0) media.id else -(position + 2)
+        if (animatedKeys.add(key)) setAnimation(activity, view)
+    }
+
     fun setShowPlayButton(enabled: Boolean) {
         val next = enabled && onPlayClick != null
         if (showPlayButton == next) return
@@ -143,8 +151,8 @@ class MediaAdaptor(
         when (type) {
             0 -> {
                 val b = (holder as MediaViewHolder).binding
-                setAnimation(activity, b.root)
                 val media = mediaList?.getOrNull(position)
+                animateOnce(b.root, position, media)
                 if (media != null) {
                     val density = activity.resources.displayMetrics.density
                     if (media.id < 0) {
@@ -243,8 +251,8 @@ class MediaAdaptor(
 
             1 -> {
                 val b = (holder as MediaLargeViewHolder).binding
-                setAnimation(activity, b.root)
                 val media = mediaList?.get(position)
+                animateOnce(b.root, position, media)
                 if (media != null) {
                     b.itemCompactImage.loadImage(media.cover)
                     blurImage(b.itemCompactBanner, media.banner ?: media.cover)

@@ -137,8 +137,8 @@
                             android:id="@+id/threadTime"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:alpha="0.6"
                             android:fontFamily="@font/poppins"
+                            android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="12sp"
                             tools:text="Posted 2 hours ago" />
                     </LinearLayout>
@@ -147,8 +147,11 @@
                         android:id="@+id/threadLikeButton"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:padding="6dp">
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:gravity="center"
+                        android:minWidth="48dp"
+                        android:minHeight="48dp"
+                        android:paddingHorizontal="12dp">
 
                         <ImageView
                             android:id="@+id/threadLikeIcon"

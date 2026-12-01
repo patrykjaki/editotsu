@@ -154,8 +154,8 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:fontFamily="@font/poppins_semi_bold"
-                android:text="No threads found"
-                android:textColor="?attr/colorOnBackground"
+                android:text="@string/nothing_here"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
         </FrameLayout>
     </ani.dantotsu.others.ThemedSwipeRefreshLayout>

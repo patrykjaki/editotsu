@@ -13,7 +13,7 @@ import ani.dantotsu.connections.anilist.AnilistMutations
 import ani.dantotsu.connections.anilist.api.ScoreFormat
 import ani.dantotsu.connections.anilist.api.UserStaffNameLanguage
 import ani.dantotsu.connections.anilist.api.UserTitleLanguage
-import ani.dantotsu.restartApp
+import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.rows.Kind
 import ani.dantotsu.settings.rows.Row
 import ani.dantotsu.settings.rows.Section
@@ -123,8 +123,8 @@ class AnilistSettingsActivity : SettingsScreenActivity() {
 }
 
 /**
- * AniList account settings. Every change is saved on AniList first; the app then restarts
- * so lists and titles load with it (as before the rows rebuild).
+ * AniList account settings. Every change is saved on AniList first; the home pages load again
+ * with it when they are next shown.
  */
 object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.drawable.ic_anilist, R.string.anilist_settings) {
 
@@ -134,12 +134,13 @@ object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.dr
     private val STAFF_KEYS = listOf("ROMAJI_WESTERN", "ROMAJI", "NATIVE")
     private val SCORE_KEYS = listOf("POINT_100", "POINT_10_DECIMAL", "POINT_10", "POINT_5", "POINT_3")
 
-    /** Runs [save] (an AniList mutation plus the local copy), then restarts the app. */
-    private fun saveAndRestart(host: SettingsHost, save: suspend (AnilistMutations) -> Unit) {
+    /** Runs [save]: an AniList mutation plus the local copy. */
+    private fun saveToAccount(host: SettingsHost, save: suspend (AnilistMutations) -> Unit) {
         val activity = host.activity
         activity.lifecycleScope.launch {
             save(AnilistMutations())
-            activity.restartApp()
+            MainActivity.accountChanged()
+            host.refresh()
         }
     }
 
@@ -153,14 +154,14 @@ object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.dr
     ) = Row(
         id = id, title = title, icon = icon,
         kind = Kind.Choice(labels = labels, get = get, set = { host, i ->
-            if (i != get()) saveAndRestart(host) { save(it, i) }
+            if (i != get()) saveToAccount(host) { save(it, i) }
         }),
     )
 
     private fun accountSwitch(id: String, title: Int, summary: Int, icon: Int, get: () -> Boolean,
                               save: suspend (AnilistMutations, Boolean) -> Unit) = Row(
         id = id, title = title, summary = summary, icon = icon,
-        kind = Kind.Switch(get = get, set = { host, checked -> saveAndRestart(host) { save(it, checked) } }),
+        kind = Kind.Switch(get = get, set = { host, checked -> saveToAccount(host) { save(it, checked) } }),
     )
 
     private fun customListsRow(id: String, title: Int, isAnime: Boolean) = actionRow(
@@ -241,7 +242,7 @@ object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.dr
                     c, c.getString(R.string.selected_time_zone), Anilist.timeZone.map { ChoiceOption(it) }, now,
                 ) { i ->
                     val tz = Anilist.getApiTimezone(Anilist.timeZone[i])
-                    if (tz != Anilist.timezone) saveAndRestart(host) {
+                    if (tz != Anilist.timezone) saveToAccount(host) {
                         it.updateSettings(timezone = tz)
                         Anilist.timezone = tz
                     }

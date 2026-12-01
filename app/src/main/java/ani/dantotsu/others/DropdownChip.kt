@@ -58,6 +58,8 @@ internal class TrailingIconSpan(private val icon: Drawable, val size: Int, priva
         if (scale == 0f) return
         icon.setBounds(0, 0, size, size)
         icon.setTint(color)
+        // small, it would be a dot: it fades as it goes
+        icon.alpha = (((scale - 0.2f) / 0.8f).coerceIn(0f, 1f) * 255).toInt()
         canvas.save()
         canvas.translate(x, centerY - size * scale / 2f)
         canvas.scale(scale, scale)

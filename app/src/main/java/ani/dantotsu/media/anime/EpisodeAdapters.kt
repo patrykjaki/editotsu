@@ -18,7 +18,7 @@ import ani.dantotsu.databinding.ItemEpisodeGridBinding
 import ani.dantotsu.databinding.ItemEpisodeListBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaNameAdapter
-import ani.dantotsu.setAnimation
+import ani.dantotsu.EnterAnimationOnce
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.util.customAlertDialog
 import ani.dantotsu.util.SizeFormatter
@@ -62,11 +62,14 @@ class EpisodeAdapter(
     var arr: List<Episode> = arrayListOf(),
     var offlineMode: Boolean
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private val enterAnim = EnterAnimationOnce()
+
     val context = fragment.requireContext()
 
     companion object {
         /** Partial bind: update download status text only (no Glide / animation). */
         private const val PAYLOAD_PROGRESS = "download_progress"
+        const val PAYLOAD_REBIND = "payload_rebind"
         /** Partial bind: update download chrome (icon/state) without full card rebind. */
         private const val PAYLOAD_DOWNLOAD_STATE = "download_state"
     }
@@ -110,7 +113,7 @@ class EpisodeAdapter(
         position: Int,
         payloads: MutableList<Any>
     ) {
-        if (payloads.isEmpty()) {
+        if (payloads.isEmpty() || PAYLOAD_REBIND in payloads) {
             super.onBindViewHolder(holder, position, payloads)
             return
         }
@@ -149,7 +152,7 @@ class EpisodeAdapter(
         when (holder) {
             is EpisodeListViewHolder -> {
                 val binding = holder.binding
-                setAnimation(fragment.requireContext(), holder.binding.root)
+                enterAnim.play(fragment.requireContext(), holder.binding.root, position)
 
                 val thumb = thumbSource?.let {
                     if (it.url.isNotEmpty()) {
@@ -223,7 +226,7 @@ class EpisodeAdapter(
 
             is EpisodeGridViewHolder -> {
                 val binding = holder.binding
-                setAnimation(fragment.requireContext(), holder.binding.root)
+                enterAnim.play(fragment.requireContext(), holder.binding.root, position)
 
                 val thumb = thumbSource?.let {
                     if (it.url.isNotEmpty()) {
@@ -291,7 +294,7 @@ class EpisodeAdapter(
 
             is EpisodeCompactViewHolder -> {
                 val binding = holder.binding
-                setAnimation(fragment.requireContext(), holder.binding.root)
+                enterAnim.play(fragment.requireContext(), holder.binding.root, position)
                 binding.itemEpisodeNumber.text = ep.number
                 binding.itemEpisodeFillerView.isVisible = ep.filler
                 val epNum = MediaNameAdapter.findEpisodeNumber(ep.number) ?: ep.number.toFloatOrNull() ?: 9999f
@@ -643,6 +646,8 @@ class EpisodeAdapter(
             return episodeNumber in activeCoroutines
         }
     }
+
+    val layoutType: Int get() = type
 
     fun updateType(t: Int) {
         type = t

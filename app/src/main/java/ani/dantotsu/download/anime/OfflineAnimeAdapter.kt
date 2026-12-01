@@ -91,18 +91,16 @@ class OfflineAnimeAdapter(
     }
 
     fun onSearchQuery(query: String) {
-       
-        items = if (query.isEmpty()) {
-            
-            originalItems
-        } else {
-           
-            originalItems.filter { it.title.contains(query, ignoreCase = true) }
-        }
-        notifyDataSetChanged() 
+        val found = if (query.isEmpty()) originalItems
+        else originalItems.filter { it.title.contains(query, ignoreCase = true) }
+        if (found == items) return
+        items = found
+        notifyDataSetChanged()
     }
 
     fun setItems(items: List<OfflineAnimeModel>) {
+        // shown again with nothing changed: the covers stay as they are
+        if (items == originalItems) return
         this.items = items
         this.originalItems = items
         notifyDataSetChanged()

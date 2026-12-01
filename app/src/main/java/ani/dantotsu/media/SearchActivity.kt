@@ -274,7 +274,9 @@ class SearchActivity : AppCompatActivity() {
             grid -> 10f.px
             else -> 16f.px
         }
-        binding.searchRecyclerView.updatePaddingRelative(start = side, end = side)
+        // user tiles carry 8dp vertical padding vs 6dp cover inset on characters/staff/studios -> 10dp top gap for all
+        val top = if (searchType == SearchType.USER) 2f.px else 4f.px
+        binding.searchRecyclerView.updatePaddingRelative(start = side, top = top, end = side)
     }
 
     private fun setUpRecycler() {

@@ -16,7 +16,7 @@ import ani.dantotsu.download.manga.MangaDownloaderService
 import ani.dantotsu.download.novel.NovelDownloaderService
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.others.calc.BiometricPromptUtils
-import ani.dantotsu.restartApp
+import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.ResolutionPriorityDialog
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
@@ -195,10 +195,10 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 keys = listOf(PrefName.AppPassword, PrefName.BiometricToken, PrefName.OverridePassword),
                 onClick = { host, _ -> showAppLockDialog(host) }),
             switchRow(PrefName.HidePrivate, R.string.hide_private, R.string.hide_private_desc,
-                R.drawable.ic_round_remove_red_eye_24, onChange = { host, _ -> host.activity.restartApp() }),
+                R.drawable.ic_round_remove_red_eye_24, onChange = { _, _ -> MainActivity.accountChanged() }),
             switchRow(PrefName.AdultOnly, R.string.adult_only_content, R.string.adult_only_content_desc,
                 R.drawable.ic_round_nsfw_24, visible = { Anilist.adult },
-                onChange = { host, _ -> host.activity.restartApp() }),
+                onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
     )
 

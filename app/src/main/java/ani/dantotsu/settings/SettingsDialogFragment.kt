@@ -2,6 +2,7 @@ package ani.dantotsu.settings
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -12,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Switch
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -69,7 +69,10 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private lateinit var pageType: PageType
-    private var switchingOffline = false
+    // what the pages below were built for; they follow when the sheet closes
+    private var shownRescue = false
+    private var shownOffline = false
+    private var leaving = false
     private val tileAnimators = HashMap<View, ValueAnimator>()
 
     private class ModeTile(
@@ -97,36 +100,22 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val isRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        if (isRescueMode) {
-            binding.settingsActivity.visibility = View.GONE
-        }
+        shownRescue = savedInstanceState?.getBoolean(STATE_RESCUE) ?: isRescueMode
+        shownOffline = savedInstanceState?.getBoolean(STATE_OFFLINE) ?: PrefManager.getVal(PrefName.OfflineMode)
 
-        // Apply grouped card look to visible destination shortcuts (handles hidden Activity in rescue mode)
         listOf(
             binding.settingsActivity,
             binding.settingsExtensionSettings,
             binding.settingsThemes,
             binding.settingsDownloadQueue,
             binding.settingsSettings,
-        ).filter { it.isVisible }.let { rows ->
+        ).let { rows ->
             rows.forEachIndexed { i, row ->
                 SettingsCards.applyToButton(row, i == 0, i == rows.lastIndex, topMarginDp = 12)
             }
         }
 
-        val notificationIcon = if (!isRescueMode && Anilist.unreadNotificationCount > 0) {
-            R.drawable.ic_round_notifications_active_24
-        } else {
-            R.drawable.ic_round_notifications_none_24
-        }
-        binding.settingsNotification.setIconResource(notificationIcon)
-        binding.settingsNotificationContainer.isVisible = !isRescueMode
-        binding.settingsNotificationCount.isVisible = !isRescueMode && Anilist.unreadNotificationCount > 0
-        binding.settingsNotificationCount.text = Anilist.unreadNotificationCount.toString()
-
         if (Anilist.token != null) {
-            binding.settingsLogin.visibility = View.GONE
-            binding.settingsLogout.visibility = View.VISIBLE
             binding.settingsLogout.setOnClickListener {
                 requireContext().customAlertDialog().apply {
                     setTitle(R.string.logout)
@@ -139,19 +128,18 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                     show()
                 }
             }
-            binding.settingsUsername.text = if (isRescueMode) MAL.username ?: "MAL User" else Anilist.username
-            binding.settingsUserAvatar.loadImage(if (isRescueMode) MAL.avatar else Anilist.avatar)
-        } else {
-            binding.settingsUsername.visibility = View.GONE
-            binding.settingsLogin.setText(R.string.account_login)
-            binding.settingsLogin.setOnClickListener {
-                dismiss()
-                Anilist.loginIntent(requireActivity())
-            }
         }
+        binding.settingsLogin.setText(R.string.account_login)
+        binding.settingsLogin.setOnClickListener {
+            leaving = true
+            dismiss()
+            if (PrefManager.getVal(PrefName.RescueMode)) MAL.loginIntent(requireActivity())
+            else Anilist.loginIntent(requireActivity())
+        }
+        bindService(isRescueMode)
 
         binding.settingsUserAvatar.setOnClickListener {
-            if (isRescueMode) {
+            if (PrefManager.getVal(PrefName.RescueMode)) {
                 val malUsername = MAL.username
                 if (!malUsername.isNullOrBlank()) {
                     openLinkInCustomTab("https://myanimelist.net/profile/$malUsername")
@@ -160,12 +148,8 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 }
                 return@setOnClickListener
             }
-            ContextCompat.startActivity(
-                requireContext(), Intent(requireContext(), ProfileActivity::class.java)
-                    .putExtra("userId", Anilist.userid), null
-            )
-            // like every other entry: the menu closes, so coming back lands on a clean page
-            dismiss()
+            if (Anilist.token == null) binding.settingsLogin.performClick()
+            else open(Intent(requireContext(), ProfileActivity::class.java).putExtra("userId", Anilist.userid))
         }
 
         val incognitoTile = ModeTile(
@@ -193,6 +177,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 rescueHint = getString(R.string.mode_hint_rescue),
                 offlineHint = getString(R.string.mode_hint_offline),
             )
+            if (binding.settingsModeHint.isVisible != (summary != null)) binding.settingsModeHintSlot.smoothNext()
             binding.settingsModeHint.isVisible = summary != null
             binding.settingsModeHint.text = summary.orEmpty()
         }
@@ -220,98 +205,31 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             applyTileState(rescueTile, next, animate = true)
             updateModeHint()
             PrefManager.setVal(PrefName.RescueMode, next)
-            val main = activity as? MainActivity
-            dismiss()
-            main?.serviceChanged() ?: MainActivity.accountChanged()
+            bindService(next)
         }
 
         binding.settingsDownloads.setOnClickListener { v ->
-            if (switchingOffline) return@setOnClickListener
-            switchingOffline = true
             val next = !offlineTile.checked
             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             applyTileState(offlineTile, next, animate = true)
             updateModeHint()
-            binding.root.postDelayed({
-                val currentActivity = activity
-                // Ensure fragment is added and activity is not null
-                if (currentActivity != null && isAdded) {
-                    // Set first: the started activity reads it in onCreate.
-                    PrefManager.setVal(PrefName.OfflineMode, next)
-                    // Replace the task so repeated toggles don't stack activities.
-                    val switchFlags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    when (pageType) {
-                        PageType.MANGA -> {
-                            val intent = Intent(currentActivity, NoInternet::class.java)
-                            intent.putExtra(
-                                "FRAGMENT_CLASS_NAME",
-                                OfflineMangaFragment::class.java.name
-                            )
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-
-                        PageType.ANIME -> {
-                            val intent = Intent(currentActivity, NoInternet::class.java)
-                            intent.putExtra(
-                                "FRAGMENT_CLASS_NAME",
-                                OfflineAnimeFragment::class.java.name
-                            )
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-
-                        PageType.HOME -> {
-                            val intent = Intent(currentActivity, NoInternet::class.java)
-                            intent.putExtra("FRAGMENT_CLASS_NAME", LocalFragment::class.java.name)
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-
-                        PageType.OfflineMANGA -> {
-                            val intent = Intent(currentActivity, MainActivity::class.java)
-                            intent.putExtra("FRAGMENT_CLASS_NAME", MangaFragment::class.java.name)
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-
-                        PageType.OfflineHOME -> {
-                            val intent = Intent(currentActivity, MainActivity::class.java)
-                            intent.putExtra(
-                                "FRAGMENT_CLASS_NAME",
-                                if (Anilist.token != null) HomeFragment::class.java.name else LoginFragment::class.java.name
-                            )
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-
-                        PageType.OfflineANIME -> {
-                            val intent = Intent(currentActivity, MainActivity::class.java)
-                            intent.putExtra("FRAGMENT_CLASS_NAME", AnimeFragment::class.java.name)
-                            startActivity(intent.addFlags(switchFlags))
-                        }
-                    }
-
-                    dismiss()
-                } else {
-                    switchingOffline = false
-                }
-            }, 300)
+            PrefManager.setVal(PrefName.OfflineMode, next)
         }
 
         binding.settingsExtensionSettings.setSafeOnClickListener {
-            startActivity(Intent(activity, ExtensionsActivity::class.java))
-            dismiss()
+            open(Intent(activity, ExtensionsActivity::class.java))
         }
 
         binding.settingsThemes.setSafeOnClickListener {
-            startActivity(Intent(activity, ani.dantotsu.animethemes.ThemesActivity::class.java))
-            dismiss()
+            open(Intent(activity, ani.dantotsu.animethemes.ThemesActivity::class.java))
         }
 
         binding.settingsDownloadQueue.setSafeOnClickListener {
-            startActivity(Intent(activity, DownloadQueueActivity::class.java))
-            dismiss()
+            open(Intent(activity, DownloadQueueActivity::class.java))
         }
 
         binding.settingsSettings.setSafeOnClickListener {
-            startActivity(Intent(activity, SettingsActivity::class.java))
-            dismiss()
+            open(Intent(activity, SettingsActivity::class.java))
         }
 
         binding.settingsActivity.setSafeOnClickListener {
@@ -319,8 +237,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 snackString(getString(R.string.rescue_mode_active))
                 return@setSafeOnClickListener
             }
-            startActivity(Intent(activity, FeedActivity::class.java))
-            dismiss()
+            open(Intent(activity, FeedActivity::class.java))
         }
 
         binding.settingsNotification.setOnClickListener {
@@ -328,9 +245,66 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 snackString(getString(R.string.rescue_mode_active))
                 return@setOnClickListener
             }
-            startActivity(Intent(activity, NotificationActivity::class.java))
-            dismiss()
+            open(Intent(activity, NotificationActivity::class.java))
         }
+    }
+
+    /** The account and the AniList-only entries, for the service in use. Those entries dim, so nothing moves. */
+    private fun bindService(rescue: Boolean) {
+        val unread = Anilist.unreadNotificationCount
+        binding.settingsNotification.setIconResource(
+            if (!rescue && unread > 0) R.drawable.ic_round_notifications_active_24
+            else R.drawable.ic_round_notifications_none_24
+        )
+        binding.settingsNotificationCount.isVisible = !rescue && unread > 0
+        binding.settingsNotificationCount.text = unread.toString()
+        binding.settingsNotification.alpha = if (rescue) DISABLED_ALPHA else 1f
+        binding.settingsActivity.alpha = if (rescue) DISABLED_ALPHA else 1f
+        val signedIn = if (rescue) MAL.token != null else Anilist.token != null
+        binding.settingsUsername.isVisible = signedIn
+        binding.settingsLogin.isVisible = !signedIn
+        // this signs out of AniList only
+        binding.settingsLogout.isVisible = signedIn && !rescue
+        binding.settingsUsername.text = if (rescue) MAL.username ?: "MAL User" else Anilist.username
+        val avatar = (if (rescue) MAL.avatar else Anilist.avatar).takeIf { signedIn }
+        if (avatar.isNullOrEmpty()) binding.settingsUserAvatar.setImageResource(R.drawable.ic_round_person_24)
+        else binding.settingsUserAvatar.loadImage(avatar)
+    }
+
+    private fun open(intent: Intent) {
+        leaving = true
+        startActivity(intent)
+        dismiss()
+    }
+
+    /** Rescue and offline rebuild the pages below, so they wait until the sheet is closed. */
+    override fun onDismiss(dialog: DialogInterface) {
+        super.onDismiss(dialog)
+        val host = activity ?: return
+        if (host.isChangingConfigurations || host.isFinishing) return
+        val offline: Boolean = PrefManager.getVal(PrefName.OfflineMode)
+        if (PrefManager.getVal<Boolean>(PrefName.RescueMode) != shownRescue) {
+            if (leaving || offline != shownOffline) MainActivity.accountChanged()
+            else (host as? MainActivity)?.serviceChanged() ?: MainActivity.accountChanged()
+        }
+        // left for another page: the main page follows when it's shown again
+        if (offline == shownOffline || leaving) return
+        when (pageType) {
+            PageType.ANIME -> NoInternet.switchTo(host, OfflineAnimeFragment::class.java)
+            PageType.MANGA -> NoInternet.switchTo(host, OfflineMangaFragment::class.java)
+            PageType.HOME -> NoInternet.switchTo(host, LocalFragment::class.java)
+            PageType.OfflineANIME -> MainActivity.switchTo(host, AnimeFragment::class.java)
+            PageType.OfflineMANGA -> MainActivity.switchTo(host, MangaFragment::class.java)
+            PageType.OfflineHOME -> MainActivity.switchTo(
+                host, if (Anilist.token != null) HomeFragment::class.java else LoginFragment::class.java
+            )
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_RESCUE, shownRescue)
+        outState.putBoolean(STATE_OFFLINE, shownOffline)
     }
 
     private fun applyTileState(tile: ModeTile, checked: Boolean, animate: Boolean) {
@@ -390,7 +364,6 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         tileAnimators.values.forEach { it.cancel() }
         tileAnimators.clear()
-        switchingOffline = false
         super.onDestroyView()
         _binding = null
     }
@@ -399,6 +372,9 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         private const val TILE_OFF_CORNER_DP = 28f
         private const val TILE_ON_CORNER_DP = 16f
         private const val TILE_ANIM_MS = 150L
+        private const val DISABLED_ALPHA = .38f
+        private const val STATE_RESCUE = "shownRescue"
+        private const val STATE_OFFLINE = "shownOffline"
 
         enum class PageType {
             MANGA, ANIME, HOME, OfflineMANGA, OfflineANIME, OfflineHOME

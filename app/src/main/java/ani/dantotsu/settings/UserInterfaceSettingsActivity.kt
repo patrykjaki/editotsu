@@ -1,24 +1,17 @@
 package ani.dantotsu.settings
 
-import android.content.ComponentName
-import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.activity.addCallback
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.initActivity
-import ani.dantotsu.reloadActivity
-import ani.dantotsu.restartApp
 import ani.dantotsu.settings.rows.Kind
 import ani.dantotsu.settings.rows.Row
 import ani.dantotsu.settings.rows.Section
@@ -36,13 +29,13 @@ import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
 import eltos.simpledialogfragment.SimpleDialog
 import eltos.simpledialogfragment.color.SimpleColorDialog
 
-/** Settings > Appearance ([AppearanceScreen]). Theme changes recreate it. */
 /** Same order as [ani.dantotsu.media.CoverCountMode]. */
 private val COVER_COUNT_LABELS = listOf(
     R.string.cover_episode_count_cover, R.string.cover_episode_count_below, R.string.cover_episode_count_new,
@@ -52,50 +45,18 @@ private val COVER_COUNT_DETAILS = listOf(
     R.string.cover_episode_count_new_detail,
 )
 
+/** Settings > Appearance ([AppearanceScreen]). Theme changes apply in place ([ThemeSwitch]). */
 class UserInterfaceSettingsActivity : SettingsScreenActivity(), SimpleDialog.OnDialogResultListener {
     override val screen get() = AppearanceScreen
-
-    // True only after a theme change recreated this screen.
-    private var reload = PrefManager.getCustomVal("reload", false)
-
-    override fun onScreenCreate(savedInstanceState: Bundle?) {
-        // Off unless the app must restart, so plain back shows the predictive preview.
-        onBackPressedDispatcher.addCallback(this, enabled = reload) {
-            if (reload) {
-                val mainIntent = Intent.makeRestartActivityTask(
-                    packageManager.getLaunchIntentForPackage(packageName)!!.component
-                )
-                val component = ComponentName(packageName, SettingsActivity::class.qualifiedName!!)
-                try {
-                    startActivity(Intent().setComponent(component))
-                } catch (e: Exception) {
-                    startActivity(mainIntent)
-                }
-                finishAndRemoveTask()
-                reload = false
-            } else {
-                finish()
-            }
-        }
-    }
 
     override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean {
         if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE && dialogTag == COLOR_PICKER) {
             val color = extras.getInt(SimpleColorDialog.COLOR)
             PrefManager.setVal(PrefName.CustomThemeInt, color)
             Logger.log("Custom Theme: $color")
-            reloadTheme()
+            ThemeSwitch.apply(this)
         }
         return true
-    }
-
-    /** Theme changes recreate the screen; back then restarts into Settings. */
-    fun reloadTheme() {
-        PrefManager.setCustomVal("reload", true)
-        Handler(Looper.getMainLooper()).postDelayed({
-            reloadActivity()
-            finishAndRemoveTask()
-        }, 100)
     }
 
     companion object {
@@ -110,9 +71,9 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
 
     private val sdkS = { Build.VERSION.SDK_INT > Build.VERSION_CODES.R }
 
-    private fun reloadTheme(host: SettingsHost) = (host.activity as? UserInterfaceSettingsActivity)?.reloadTheme()
+    private fun reloadTheme(host: SettingsHost) = ThemeSwitch.apply(host.activity)
 
-    private val restart: (SettingsHost, Any) -> Unit = { host, _ -> host.activity.restartApp() }
+    private val redraw: (SettingsHost, Any) -> Unit = { host, _ -> ThemeSwitch.applyBelow(host.activity) }
 
     private fun themeNames() = ThemeManager.Companion.Theme.entries.map {
         it.theme.substring(0, 1) + it.theme.substring(1).lowercase()
@@ -188,27 +149,27 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             switchRow(PrefName.HideSpoilerTags, R.string.hide_spoiler_tags, icon = R.drawable.format_spoiler_24),
             switchRow(PrefName.HideEpisodeSpoilers, R.string.hide_episode_spoilers, icon = R.drawable.format_spoiler_24),
             switchRow(PrefName.ImmersiveMode, R.string.immersive_mode, R.string.immersive_mode_info,
-                R.drawable.ic_round_fullscreen_24, onChange = restart),
+                R.drawable.ic_round_fullscreen_24, onChange = { host, _ -> reloadTheme(host) }),
             actionRow(PrefName.HomeLayout.name, R.string.home_layout_show, icon = R.drawable.ic_round_playlist_add_24,
                 keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder),
                 onClick = { host, _ -> editHomeLayout(host) }),
             switchRow(PrefName.ContinueWatchingPlayButton, R.string.continue_watching_play_button,
                 R.string.continue_watching_play_button_desc, R.drawable.ic_round_play_arrow_24),
-            switchRow(PrefName.SmallView, R.string.small_view, icon = R.drawable.ic_round_art_track_24, onChange = restart),
+            switchRow(PrefName.SmallView, R.string.small_view, icon = R.drawable.ic_round_art_track_24, onChange = redraw),
             // Where covers show the episode count: progress pill on the cover, the line below it,
             // or only what's out and unseen. One place at a time.
             choiceRow(PrefName.CoverEpisodeCount, R.string.cover_episode_count, R.drawable.ic_round_art_track_24,
                 labels = { c -> COVER_COUNT_LABELS.map { c.getString(it) } },
                 details = { c -> COVER_COUNT_DETAILS.map { c.getString(it) } },
-                onChange = restart),
+                onChange = redraw),
             switchRow(PrefName.CarouselClearLogo, R.string.carousel_clearlogo, icon = R.drawable.ic_round_auto_awesome_24,
-                onChange = restart),
+                onChange = redraw),
         )),
         Section(R.string.animations, listOf(
             switchRow(PrefName.BannerAnimations, R.string.banner_animations,
-                icon = R.drawable.ic_round_photo_size_select_actual_24, onChange = restart),
+                icon = R.drawable.ic_round_photo_size_select_actual_24, onChange = redraw),
             switchRow(PrefName.LayoutAnimations, R.string.layout_animations, icon = R.drawable.ic_round_animation_24,
-                onChange = restart),
+                onChange = redraw),
             switchRow(PrefName.TrendingScroller, R.string.trending_scroller, icon = R.drawable.trail_length_short,
                 advanced = true),
             Row(
@@ -219,7 +180,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                     get = { PREF_TO_SPEED[PrefManager.getVal<Float>(PrefName.AnimationSpeed)] ?: 1f },
                     set = { host, v ->
                         PrefManager.setVal(PrefName.AnimationSpeed, SPEED_TO_PREF[v] ?: 1f)
-                        host.activity.restartApp()
+                        ThemeSwitch.applyBelow(host.activity)
                     },
                     format = { c, v ->
                         if (v == 0f) c.getString(R.string.disabled)
@@ -229,13 +190,13 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             ),
         )),
         Section(R.string.blur, listOf(
-            switchRow(PrefName.BlurBanners, R.string.blur_banners, icon = R.drawable.blur_on, onChange = restart),
+            switchRow(PrefName.BlurBanners, R.string.blur_banners, icon = R.drawable.blur_on, onChange = redraw),
             sliderRow(PrefName.BlurRadius, R.string.radius, icon = R.drawable.adjust, from = 1f, to = 10f, step = 1f,
                 format = { _, v -> v.toInt().toString() }, advanced = true,
-                onChange = { host, _ -> host.activity.restartApp() }),
+                onChange = redraw),
             sliderRow(PrefName.BlurSampling, R.string.sampling, icon = R.drawable.stacks, from = 1f, to = 10f, step = 1f,
                 format = { _, v -> v.toInt().toString() }, advanced = true,
-                onChange = { host, _ -> host.activity.restartApp() }),
+                onChange = redraw),
         )),
     )
 
@@ -314,7 +275,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             setPosButton(R.string.ok) {
                 PrefManager.setVal(PrefName.HomeLayout, currentVisibility)
                 PrefManager.setVal(PrefName.HomeLayoutOrder, displayList.drop(1))
-                restartApp()
+                ThemeSwitch.applyBelow(this@with)
             }
             setNegButton(R.string.cancel, null)
             show()
