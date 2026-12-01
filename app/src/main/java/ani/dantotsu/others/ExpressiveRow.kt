@@ -27,15 +27,15 @@ import kotlin.math.roundToInt
  * Chips change through their own side padding, so the label stays centred; children sharing a
  * [LinearLayout] by weight change through the weight, and everything else through its width.
  */
-class NeighbourSpring(private val group: ViewGroup) {
-    private class Item(val child: View) {
+class NeighbourSpring(private val group: ViewGroup, private val damping: Float = DAMPING, private val stiffness: Float = STIFFNESS) {
+    private inner class Item(val child: View) {
         var startPadding = 0f
         var endPadding = 0f
         var weight = 0f
         var width = 0
         var layoutWidth = 0
         val anim = SpringAnimation(FloatValueHolder(0f)).apply {
-            spring = SpringForce(0f).setDampingRatio(DAMPING).setStiffness(STIFFNESS)
+            spring = SpringForce(0f).setDampingRatio(damping).setStiffness(stiffness)
             minimumVisibleChange = 0.002f
         }
         var press = 0f
@@ -47,6 +47,8 @@ class NeighbourSpring(private val group: ViewGroup) {
 
     fun onChildStateChanged(child: View) {
         if (child.parent !== group || !child.isClickable || !child.isLaidOut) return
+        // a wrapping group would push its last chip to the next line
+        if (group is ChipGroup && !group.isSingleLine) return
         if (child.isPressed) press(child) else release(child)
     }
 
@@ -112,8 +114,11 @@ class NeighbourSpring(private val group: ViewGroup) {
             when {
                 v is Chip -> {
                     // half on each side: the label stays in the middle of the chip
-                    v.chipStartPadding = (item.startPadding + delta / 2f).coerceAtLeast(0f)
-                    v.chipEndPadding = (item.endPadding + delta / 2f).coerceAtLeast(0f)
+                    // (giving up space, each side in proportion: a dropdown arrow has only 5dp behind it)
+                    val sum = item.startPadding + item.endPadding
+                    val startShare = if (delta < 0 && sum > 0f) item.startPadding / sum else 0.5f
+                    v.chipStartPadding = (item.startPadding + delta * startShare).coerceAtLeast(0f)
+                    v.chipEndPadding = (item.endPadding + delta * (1f - startShare)).coerceAtLeast(0f)
                 }
                 item.weight > 0f && item.width > 0 -> {
                     (v.layoutParams as LinearLayout.LayoutParams).weight = item.weight * (item.width + delta) / item.width
@@ -134,7 +139,7 @@ class NeighbourSpring(private val group: ViewGroup) {
     /** What a neighbour can give up without squeezing its label. */
     private fun room(v: View): Float {
         val item = items[v] ?: return 0f
-        return if (v is Chip) (item.startPadding + item.endPadding) * 0.45f else item.width * 0.2f
+        return if (v is Chip) (item.startPadding + item.endPadding) * 0.6f else item.width * 0.2f
     }
 
     /** Back to the exact resting values, so rounding never drifts. */
@@ -156,14 +161,14 @@ class NeighbourSpring(private val group: ViewGroup) {
     }
 
     private companion object {
-        /** M3 Expressive fast spatial spring. */
-        const val DAMPING = 0.6f
-        const val STIFFNESS = 800f
+        /** Peaks 190ms after the press and overshoots by an eighth, as measured on the Pixel. */
+        const val DAMPING = 0.55f
+        const val STIFFNESS = 400f
         const val GROW_RATIO = 0.15f
         const val GROW_MIN_DP = 8f
         const val GROW_MAX_DP = 20f
-        /** A quick tap releases here: the spring is at full size and on its way past it. */
-        const val PEAK = 0.98f
+        /** A quick tap releases here, still on the way out, so the bounce never waits. */
+        const val PEAK = 0.85f
     }
 }
 
@@ -200,7 +205,7 @@ class ExpressiveChipGroup @JvmOverloads constructor(context: Context, attrs: Att
 class ExpressiveSegmentGroup @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
 ) : MaterialButtonToggleGroup(context, attrs) {
-    private val neighbours by lazy(LazyThreadSafetyMode.NONE) { NeighbourSpring(this) }
+    private val neighbours by lazy(LazyThreadSafetyMode.NONE) { NeighbourSpring(this, damping = 0.65f, stiffness = 550f) }
     private val container = context.getColorStateList(R.color.segment_container)
     private val content = context.getColorStateList(R.color.segment_content)
     private val fades = HashMap<Int, ValueAnimator>()

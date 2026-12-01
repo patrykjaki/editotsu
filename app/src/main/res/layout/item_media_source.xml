@@ -563,7 +563,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
-            style="@style/Widget.Editotsu.Button.Tonal"
+            style="@style/Widget.Editotsu.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
@@ -573,7 +573,10 @@
             android:text="@string/faq"
             android:textAllCaps="false"
             android:visibility="gone"
-            app:icon="@drawable/ic_round_help_outline" />
+            app:icon="@drawable/ic_round_help_outline"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="20dp" />
 
     </LinearLayout>
 

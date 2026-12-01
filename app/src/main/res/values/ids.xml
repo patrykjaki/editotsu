@@ -8,4 +8,7 @@
     <item name="recommended_rail_pagination" type="id" />
     <!-- Source picker: host for an extension's settings (feature/picker-v3-fixes) -->
     <item name="source_filters_host_container" type="id" />
+    <!-- ChipRowTransition: which chip a row child is, and the running spring -->
+    <item name="chip_row_key" type="id" />
+    <item name="chip_row_spring" type="id" />
 </resources>

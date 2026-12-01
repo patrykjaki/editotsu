@@ -20,43 +20,11 @@
         android:text="@string/search_results"
         android:textColor="?attr/colorOnSurface"
         android:textSize="22sp" />
-
-    <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
+    <include
         android:id="@+id/searchViewToggle"
+        layout="@layout/view_layout_toggle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/searchResultGrid"
-            style="@style/Widget.Editotsu.Segment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/grid_view"
-            android:minWidth="56dp"
-            android:minHeight="48dp"
-            android:paddingHorizontal="16dp"
-            android:tooltipText="@string/grid_view"
-            app:icon="@drawable/ic_round_grid_view_24"
-            app:iconGravity="textStart"
-            app:iconPadding="0dp"
-            app:iconSize="20dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/searchResultList"
-            style="@style/Widget.Editotsu.Segment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/list_view"
-            android:minWidth="56dp"
-            android:minHeight="48dp"
-            android:paddingHorizontal="16dp"
-            android:tooltipText="@string/list_view"
-            app:icon="@drawable/ic_round_view_list_24"
-            app:iconGravity="textStart"
-            app:iconPadding="0dp"
-            app:iconSize="20dp" />
-    </ani.dantotsu.others.ExpressiveSegmentGroup>
+        android:layout_marginStart="12dp" />
 
 </LinearLayout>

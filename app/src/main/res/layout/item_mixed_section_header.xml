@@ -35,7 +35,6 @@
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:importantForAccessibility="no"
-        android:padding="14dp"
-        android:src="@drawable/ic_round_arrow_forward_ios_24"
-        app:tint="?attr/colorOnSurfaceVariant" />
+        android:padding="12dp"
+        android:src="@drawable/arrow_mark" />
 </LinearLayout>

@@ -33,44 +33,46 @@
                 app:icon="@drawable/ic_round_arrow_back_ios_new_24"
                 app:iconTint="?attr/colorOnSurface" />
 
-            <TextView
-                android:id="@+id/listTitle"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:accessibilityHeading="true"
-                android:ellipsize="end"
-                android:fontFamily="@font/poppins_bold"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="20sp"
-                tools:ignore="UnusedAttribute"
-                tools:text="@string/recommended" />
+                android:orientation="vertical">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/mediaGrid"
-                style="@style/Widget.Editotsu.IconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="@string/grid_view"
-                android:tooltipText="@string/grid_view"
-                app:icon="@drawable/ic_round_grid_view_24"
-                app:iconTint="?attr/colorOnSurfaceVariant"
-                tools:ignore="UnusedAttribute" />
+                <TextView
+                    android:id="@+id/listTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityHeading="true"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_bold"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="18sp"
+                    tools:ignore="UnusedAttribute"
+                    tools:text="@string/recommended" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/mediaList"
-                style="@style/Widget.Editotsu.IconButton"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="@string/list_view"
-                android:tooltipText="@string/list_view"
-                app:icon="@drawable/ic_round_view_list_24"
-                app:iconTint="?attr/colorOnSurfaceVariant"
-                tools:ignore="UnusedAttribute" />
+                <TextView
+                    android:id="@+id/listCount"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/poppins"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp"
+                    tools:text="11 titles" />
+            </LinearLayout>
+            <include
+                android:id="@+id/layoutToggle"
+                layout="@layout/view_layout_toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="12dp" />
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 

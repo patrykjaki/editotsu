@@ -54,7 +54,9 @@ class UserStatusAdapter(userList: ArrayList<User>) :
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION || pos >= user.size) return@setOnClickListener
                 if (user[pos].activity.isEmpty()) {
-                    snackString(R.string.no_activity)
+                    // nothing of mine to watch: the tap starts a new one
+                    if (user[pos].id == Anilist.userid) compose(itemView.context)
+                    else snackString(R.string.no_activity)
                     return@setOnClickListener
                 }
                 StatusActivity.user = user
@@ -71,12 +73,7 @@ class UserStatusAdapter(userList: ArrayList<User>) :
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION || pos >= user.size) return@setOnLongClickListener true
                 if (user[pos].id == Anilist.userid) {
-                    ContextCompat.startActivity(
-                        itemView.context,
-                        Intent(itemView.context, ActivityMarkdownCreator::class.java)
-                            .putExtra("type", "activity"),
-                        null
-                    )
+                    compose(itemView.context)
                 } else {
                     ContextCompat.startActivity(
                         itemView.context,
@@ -91,6 +88,12 @@ class UserStatusAdapter(userList: ArrayList<User>) :
             }
         }
     }
+
+    private fun compose(context: android.content.Context) = ContextCompat.startActivity(
+        context,
+        Intent(context, ActivityMarkdownCreator::class.java).putExtra("type", "activity"),
+        null
+    )
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): UsersViewHolder {
         return UsersViewHolder(

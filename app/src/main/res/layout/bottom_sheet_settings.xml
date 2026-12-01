@@ -26,8 +26,10 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp">
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/homeUserAvatarContainer"
@@ -75,61 +77,65 @@
                     android:layout_height="wrap_content"
                     android:background="?attr/selectableItemBackground"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:minHeight="32dp"
                     android:gravity="center_vertical"
+                    android:minHeight="36dp"
                     android:text="@string/logout"
                     android:textColor="?attr/colorPrimary"
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- logout as an icon, same as the Settings accounts row; "Login" stays a text link when signed out -->
-            <ImageButton
+            <!-- Matching 40dp tonal circles in 48dp targets; 4dp insets on each side leave an 8dp gap between circles. -->
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/settingsLogout"
+                style="@style/Widget.Editotsu.IconButton.Tonal"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:layout_marginEnd="8dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/logout"
-                android:src="@drawable/ic_round_logout_24"
+                android:insetLeft="4dp"
+                android:insetTop="4dp"
+                android:insetRight="4dp"
+                android:insetBottom="4dp"
                 android:tooltipText="@string/logout"
                 android:visibility="gone"
-                app:tint="?attr/colorOnSurfaceVariant"
+                app:icon="@drawable/ic_round_logout_24"
+                app:iconSize="24dp"
                 tools:ignore="UnusedAttribute"
                 tools:visibility="visible" />
 
             <FrameLayout
+                android:id="@+id/settingsNotificationContainer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content">
 
-                <com.google.android.material.card.MaterialCardView
-                    style="@style/Widget.Material3.CardView.Filled"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/settingsNotification"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/settingsNotification"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/notifications"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_round_notifications_active_24"
-                        app:tint="?attr/colorOnSurfaceVariant"
-                        tools:ignore="ImageContrastCheck" />
-                </com.google.android.material.card.MaterialCardView>
+                    android:contentDescription="@string/notifications"
+                    android:insetLeft="4dp"
+                    android:insetTop="4dp"
+                    android:insetRight="4dp"
+                    android:insetBottom="4dp"
+                    android:tooltipText="@string/notifications"
+                    app:icon="@drawable/ic_round_notifications_active_24"
+                    app:iconSize="24dp"
+                    tools:ignore="UnusedAttribute" />
 
                 <TextView
                     android:id="@+id/settingsNotificationCount"
-                    android:layout_width="18dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="18dp"
                     android:layout_gravity="end|bottom"
+                    android:layout_marginEnd="2dp"
+                    android:layout_marginBottom="2dp"
                     android:background="@drawable/notification_circle"
+                    android:elevation="2dp"
                     android:fontFamily="@font/poppins_semi_bold"
                     android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="18dp"
+                    android:paddingHorizontal="4dp"
                     android:textColor="@android:color/white"
                     android:textSize="11sp"
                     android:visibility="gone"
@@ -139,81 +145,191 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Quick mode switches: one card; shortcuts below: a second card (SettingsCards, same as the Settings screen) -->
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/settingsIncognito"
+        <!-- Quick mode tiles: 3-up Pixel quick-settings row with neighbour spring -->
+        <ani.dantotsu.others.ExpressiveRowLayout
+            android:id="@+id/settingsModeRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:checked="false"
-            android:drawableStart="@drawable/ic_incognito_24"
-            android:drawablePadding="16dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="56dp"
-            android:paddingHorizontal="20dp"
-            android:text="@string/incognito_mode"
-            android:textAlignment="viewStart"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
-            app:drawableTint="?attr/colorPrimary"
-            app:showText="false"
-            app:thumbTint="@color/button_switch_track" />
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/settingsRescueMode"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/settingsIncognito"
+                style="@style/Widget.Material3.CardView.Filled"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:contentDescription="@string/incognito_mode"
+                android:focusable="true"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="28dp"
+                app:cardElevation="0dp"
+                app:cardPreventCornerOverlap="false"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:id="@+id/settingsIncognitoIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/ic_incognito_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/settingsIncognitoLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/poppins_semi_bold"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/tile_incognito"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/settingsRescueMode"
+                style="@style/Widget.Material3.CardView.Filled"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:contentDescription="@string/rescue_mode"
+                android:focusable="true"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="28dp"
+                app:cardElevation="0dp"
+                app:cardPreventCornerOverlap="false"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:id="@+id/settingsRescueIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/ic_myanimelist"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/settingsRescueLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/poppins_semi_bold"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/tile_rescue"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/settingsDownloads"
+                style="@style/Widget.Material3.CardView.Filled"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:contentDescription="@string/offline_mode"
+                android:focusable="true"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:cardCornerRadius="28dp"
+                app:cardElevation="0dp"
+                app:cardPreventCornerOverlap="false"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp">
+
+                    <ImageView
+                        android:id="@+id/settingsOfflineIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        app:srcCompat="@drawable/ic_download_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <TextView
+                        android:id="@+id/settingsOfflineLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/poppins_semi_bold"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:text="@string/tile_offline"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </ani.dantotsu.others.ExpressiveRowLayout>
+
+        <TextView
+            android:id="@+id/settingsModeHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:checked="false"
-            android:drawableStart="@drawable/ic_myanimelist"
-            android:drawablePadding="16dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="56dp"
-            android:paddingHorizontal="20dp"
-            android:text="@string/rescue_mode"
-            android:textAlignment="viewStart"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
-            app:drawableTint="?attr/colorPrimary"
-            app:showText="false"
-            app:thumbTint="@color/button_switch_track" />
+            android:layout_marginHorizontal="20dp"
+            android:layout_marginTop="8dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/poppins"
+            android:maxLines="2"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="12sp"
+            android:visibility="gone"
+            tools:text="@string/mode_hint_incognito"
+            tools:visibility="visible" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/settingsDownloads"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:checked="false"
-            android:drawableStart="@drawable/ic_download_24"
-            android:drawablePadding="16dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="56dp"
-            android:paddingHorizontal="20dp"
-            android:text="@string/offline_mode"
-            android:textAlignment="viewStart"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
-            app:drawableTint="?attr/colorPrimary"
-            app:showText="false"
-            app:thumbTint="@color/button_switch_track" />
-
-        <!-- Destination shortcuts -->
+        <!-- Destination shortcuts: 56dp rows, 24dp icon at 16dp, Body Large (16sp), SettingsCards look -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/settingsActivity"
             style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
+            android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/activities"
             android:textAlignment="viewStart"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:cornerRadius="0dp"
             app:icon="@drawable/inbox_empty"
+            app:iconGravity="start"
             app:iconPadding="16dp"
             app:iconSize="24dp"
             app:iconTint="?attr/colorPrimary" />
@@ -224,16 +340,19 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
+            android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/extension_settings"
             android:textAlignment="viewStart"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:cornerRadius="0dp"
             app:icon="@drawable/ic_extension"
+            app:iconGravity="start"
             app:iconPadding="16dp"
             app:iconSize="24dp"
             app:iconTint="?attr/colorPrimary" />
@@ -244,16 +363,19 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
+            android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/anime_themes_title"
             android:textAlignment="viewStart"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:cornerRadius="0dp"
             app:icon="@drawable/ic_round_audiotrack_24"
+            app:iconGravity="start"
             app:iconPadding="16dp"
             app:iconSize="24dp"
             app:iconTint="?attr/colorPrimary" />
@@ -264,16 +386,19 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
+            android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/download_queue"
             android:textAlignment="viewStart"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:cornerRadius="0dp"
             app:icon="@drawable/ic_download_24"
+            app:iconGravity="start"
             app:iconPadding="16dp"
             app:iconSize="24dp"
             app:iconTint="?attr/colorPrimary" />
@@ -284,16 +409,19 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:fontFamily="@font/poppins_semi_bold"
+            android:gravity="start|center_vertical"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:text="@string/settings"
             android:textAlignment="viewStart"
             android:textAllCaps="false"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:cornerRadius="0dp"
             app:icon="@drawable/ic_round_settings_24"
+            app:iconGravity="start"
             app:iconPadding="16dp"
             app:iconSize="24dp"
             app:iconTint="?attr/colorPrimary" />

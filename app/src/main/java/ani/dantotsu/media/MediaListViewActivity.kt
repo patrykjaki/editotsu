@@ -15,7 +15,8 @@ import ani.dantotsu.databinding.ActivityMediaListViewBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.others.getSerialized
 import ani.dantotsu.others.hide
-import ani.dantotsu.others.setIconToggleSelected
+import ani.dantotsu.others.bindLayoutToggle
+import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.others.showEmpty
 import ani.dantotsu.others.showError
 import ani.dantotsu.px
@@ -63,13 +64,14 @@ class MediaListViewActivity : AppCompatActivity() {
         val canPaginate = isRecommended && !PrefManager.getVal<Boolean>(PrefName.RescueMode)
 
         fun updateTitle() {
-            binding.listTitle.text = if (mediaList.isEmpty()) rawTitle else "$rawTitle (${mediaList.size})"
+            binding.listTitle.text = rawTitle
+            binding.listCount.isVisible = mediaList.isNotEmpty()
+            binding.listCount.text =
+                resources.getQuantityString(R.plurals.downloads_summary_titles, mediaList.size, mediaList.size)
         }
 
         fun applyViewMode(mode: Int) {
             currentMode = if (mode == 1) 1 else 0
-            binding.mediaGrid.setIconToggleSelected(currentMode == 0)
-            binding.mediaList.setIconToggleSelected(currentMode == 1)
             binding.mediaListSkeleton.setMode(if (currentMode == 1) "media_list" else "grid")
             PrefManager.setCustomVal("mediaView", currentMode)
             applyRecyclerPadding()
@@ -146,15 +148,13 @@ class MediaListViewActivity : AppCompatActivity() {
             }
         }
 
-        binding.mediaGrid.setOnClickListener {
-            if (currentMode != 0) applyViewMode(0)
-        }
-        binding.mediaList.setOnClickListener {
-            if (currentMode != 1) applyViewMode(1)
-        }
 
         updateTitle()
         applyViewMode(PrefManager.getCustomVal("mediaView", 0))
+        binding.layoutToggle.root.bindLayoutToggle(grid = currentMode == 0) { grid ->
+            applyViewMode(if (grid) 0 else 1)
+            binding.mediaRecyclerView.fadeInContent()
+        }
 
         if (mediaList.isEmpty()) {
             binding.mediaRecyclerView.isVisible = false

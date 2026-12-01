@@ -1,6 +1,7 @@
 package ani.dantotsu.media.user
 
 import android.content.res.ColorStateList
+import ani.dantotsu.others.ChipRowTransition
 import ani.dantotsu.others.labelWithActiveCount
 import ani.dantotsu.others.labelWithCount
 import android.os.Bundle
@@ -252,7 +253,9 @@ class ListActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderFilterBar() {
+    private fun renderFilterBar() = ChipRowTransition.rebuild(binding.listFilterRow) { buildFilterBar() }
+
+    private fun buildFilterBar() {
         val row = binding.listFilterRow
         val inflater = LayoutInflater.from(this)
         val density = resources.displayMetrics.density
@@ -299,22 +302,6 @@ class ListActivity : AppCompatActivity() {
             )
         }
         row.addView(filtersChip)
-
-        // Subtle 1dp vertical rule between Filters button and quick dropdown chips
-        val divider = View(this).apply {
-            setBackgroundColor(MaterialColors.getColor(row, com.google.android.material.R.attr.colorOutlineVariant))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        row.addView(
-            divider,
-            LinearLayout.LayoutParams(
-                (1 * density).roundToInt().coerceAtLeast(1),
-                (20 * density).roundToInt(),
-            ).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                marginEnd = gapPx
-            },
-        )
 
         // 2. Sort dropdown chip
         val sortActive = filter.sort != ListSort.DEFAULT

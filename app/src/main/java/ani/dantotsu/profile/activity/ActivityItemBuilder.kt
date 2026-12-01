@@ -1,131 +1,244 @@
 package ani.dantotsu.profile.activity
 
+import android.content.Context
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.NotificationType
+import ani.dantotsu.currContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class ActivityItemBuilder {
 
+    data class NotificationContent(
+        val text: String,
+        val highlight: String? = null,
+    )
+
     companion object {
-        fun getContent(notification: Notification): String {
-            val notificationType: NotificationType =
-                NotificationType.valueOf(notification.notificationType)
+        private const val MIN_VALID_TIMESTAMP_MS = 946684800000L // January 1, 2000
+
+        fun buildContent(context: Context, notification: Notification): NotificationContent {
+            val notificationType = NotificationType.entries.find {
+                it.value == notification.notificationType
+            } ?: return NotificationContent(notification.context.orEmpty())
+
+            val userName = notification.user?.name?.takeIf { it.isNotBlank() }
+                ?: context.getString(R.string.notif_someone)
+            val userHighlight = notification.user?.name?.takeIf { it.isNotBlank() }
+            val mediaTitle = notification.media?.title?.english?.takeIf { it.isNotBlank() }
+                ?: notification.media?.title?.romaji?.takeIf { it.isNotBlank() }
+                ?: notification.media?.title?.userPreferred?.takeIf { it.isNotBlank() }
+                ?: ""
+            val mediaHighlight = mediaTitle.takeIf { it.isNotBlank() }
+
             return when (notificationType) {
-                NotificationType.ACTIVITY_MESSAGE -> {
-                    "${notification.user?.name} sent you a message"
-                }
+                NotificationType.ACTIVITY_MESSAGE -> NotificationContent(
+                    context.getString(R.string.notif_activity_message, userName),
+                    userHighlight,
+                )
 
-                NotificationType.ACTIVITY_REPLY -> {
-                    "${notification.user?.name} replied to your activity"
-                }
+                NotificationType.ACTIVITY_REPLY -> NotificationContent(
+                    context.getString(R.string.notif_activity_reply, userName),
+                    userHighlight,
+                )
 
-                NotificationType.FOLLOWING -> {
-                    "${notification.user?.name} followed you"
-                }
+                NotificationType.FOLLOWING -> NotificationContent(
+                    context.getString(R.string.notif_following, userName),
+                    userHighlight,
+                )
 
-                NotificationType.ACTIVITY_MENTION -> {
-                    "${notification.user?.name} mentioned you in their activity"
-                }
+                NotificationType.ACTIVITY_MENTION -> NotificationContent(
+                    context.getString(R.string.notif_activity_mention, userName),
+                    userHighlight,
+                )
 
-                NotificationType.THREAD_COMMENT_MENTION -> {
-                    "${notification.user?.name} mentioned you in a forum comment"
-                }
+                NotificationType.THREAD_COMMENT_MENTION -> NotificationContent(
+                    context.getString(R.string.notif_thread_comment_mention, userName),
+                    userHighlight,
+                )
 
-                NotificationType.THREAD_SUBSCRIBED -> {
-                    "${notification.user?.name} commented in one of your subscribed forum threads"
-                }
+                NotificationType.THREAD_SUBSCRIBED -> NotificationContent(
+                    context.getString(R.string.notif_thread_subscribed, userName),
+                    userHighlight,
+                )
 
-                NotificationType.THREAD_COMMENT_REPLY -> {
-                    "${notification.user?.name} replied to your forum comment"
-                }
+                NotificationType.THREAD_COMMENT_REPLY -> NotificationContent(
+                    context.getString(R.string.notif_thread_comment_reply, userName),
+                    userHighlight,
+                )
 
-                NotificationType.AIRING -> {
-                    "Episode ${notification.episode} of ${notification.media?.title?.english ?: notification.media?.title?.romaji} has aired"
-                }
+                NotificationType.AIRING -> NotificationContent(
+                    context.getString(R.string.notif_airing, notification.episode ?: 0, mediaTitle),
+                    mediaHighlight,
+                )
 
-                NotificationType.ACTIVITY_LIKE -> {
-                    "${notification.user?.name} liked your activity"
-                }
+                NotificationType.ACTIVITY_LIKE -> NotificationContent(
+                    context.getString(R.string.notif_activity_like, userName),
+                    userHighlight,
+                )
 
-                NotificationType.ACTIVITY_REPLY_LIKE -> {
-                    "${notification.user?.name} liked your reply"
-                }
+                NotificationType.ACTIVITY_REPLY_LIKE -> NotificationContent(
+                    context.getString(R.string.notif_activity_reply_like, userName),
+                    userHighlight,
+                )
 
-                NotificationType.THREAD_LIKE -> {
-                    "${notification.user?.name} liked your forum thread"
-                }
+                NotificationType.THREAD_LIKE -> NotificationContent(
+                    context.getString(R.string.notif_thread_like, userName),
+                    userHighlight,
+                )
 
-                NotificationType.THREAD_COMMENT_LIKE -> {
-                    "${notification.user?.name} liked your forum comment"
-                }
+                NotificationType.THREAD_COMMENT_LIKE -> NotificationContent(
+                    context.getString(R.string.notif_thread_comment_like, userName),
+                    userHighlight,
+                )
 
-                NotificationType.ACTIVITY_REPLY_SUBSCRIBED -> {
-                    "${notification.user?.name} replied to activity you have also replied to"
-                }
+                NotificationType.ACTIVITY_REPLY_SUBSCRIBED -> NotificationContent(
+                    context.getString(R.string.notif_activity_reply_subscribed, userName),
+                    userHighlight,
+                )
 
-                NotificationType.RELATED_MEDIA_ADDITION -> {
-                    "${notification.media?.title?.english ?: notification.media?.title?.romaji} has been added to the site"
-                }
+                NotificationType.RELATED_MEDIA_ADDITION -> NotificationContent(
+                    context.getString(R.string.notif_related_media_addition, mediaTitle),
+                    mediaHighlight,
+                )
 
                 NotificationType.MEDIA_DATA_CHANGE -> {
-                    "${notification.media?.title?.english ?: notification.media?.title?.romaji} has had a data change: ${notification.reason}"
+                    val reason = notification.reason?.trim().orEmpty()
+                    val text = if (reason.isNotEmpty()) {
+                        context.getString(R.string.notif_media_data_change, mediaTitle, reason)
+                    } else {
+                        context.getString(R.string.notif_media_data_change_no_reason, mediaTitle)
+                    }
+                    NotificationContent(text, mediaHighlight)
                 }
 
-                NotificationType.MEDIA_MERGE -> {
-                    "${notification.deletedMediaTitles?.joinToString(", ")} have been merged into ${notification.media?.title?.english ?: notification.media?.title?.romaji}"
-                }
+                NotificationType.MEDIA_MERGE -> NotificationContent(
+                    context.getString(
+                        R.string.notif_media_merge,
+                        notification.deletedMediaTitles?.joinToString(", ").orEmpty(),
+                        mediaTitle,
+                    ),
+                    mediaHighlight,
+                )
 
                 NotificationType.MEDIA_DELETION -> {
-                    "${notification.deletedMediaTitle} has been deleted from the site"
+                    val deletedTitle = notification.deletedMediaTitle.orEmpty()
+                    NotificationContent(
+                        context.getString(R.string.notif_media_deletion, deletedTitle),
+                        deletedTitle.takeIf { it.isNotBlank() },
+                    )
                 }
 
-                NotificationType.COMMENT_REPLY -> {
-                    notification.context ?: "You should not see this"
-                }
-
+                NotificationType.COMMENT_REPLY,
                 NotificationType.COMMENT_WARNING -> {
-                    notification.context ?: "You should not see this"
-                }
-
-                NotificationType.DANTOTSU_UPDATE -> {
-                    notification.context ?: "You should not see this"
+                    val raw = notification.context.orEmpty()
+                    val title = raw.substringBefore("\n").takeIf { raw.contains("\n") && it.isNotBlank() }
+                    NotificationContent(raw, title)
                 }
 
                 NotificationType.SUBSCRIPTION -> {
-                    notification.context ?: "You should not see this"
+                    val raw = notification.context.orEmpty()
+                    val title = raw.substringBefore(": ").takeIf { raw.contains(": ") && it.isNotBlank() }
+                    NotificationContent(raw, title)
                 }
+
+                NotificationType.DANTOTSU_UPDATE -> NotificationContent(notification.context.orEmpty())
             }
         }
 
+        fun getContent(context: Context, notification: Notification): String =
+            buildContent(context, notification).text
+
+        fun getStyledContent(
+            context: Context,
+            notification: Notification,
+            highlightColor: Int,
+        ): CharSequence {
+            val content = buildContent(context, notification)
+            val highlight = content.highlight ?: return content.text
+            val start = content.text.indexOf(highlight)
+            if (start < 0) return content.text
+            return SpannableString(content.text).apply {
+                setSpan(
+                    ForegroundColorSpan(highlightColor),
+                    start,
+                    start + highlight.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+        }
+
+        fun formatListActivityStatus(status: String?, progress: String?): String {
+            val statusText = status.orEmpty()
+                .trim()
+                .replaceFirstChar { it.titlecase(Locale.getDefault()) }
+            val cleanProgress = progress?.trim().orEmpty()
+            val isPlanning = statusText.startsWith("plans", ignoreCase = true)
+            val omitProgress = cleanProgress.isEmpty() || (isPlanning && cleanProgress == "0")
+            return if (omitProgress) statusText else "$statusText $cleanProgress"
+        }
+
+        fun getDateTime(context: Context, timestamp: Int): String {
+            val res = context.resources
+            return formatRelativeTime(
+                timestampSeconds = timestamp,
+                nowMillis = System.currentTimeMillis(),
+                locale = Locale.getDefault(),
+                justNow = context.getString(R.string.time_just_now),
+                minutesAgo = { res.getQuantityString(R.plurals.time_minutes_ago, it, it) },
+                hoursAgo = { res.getQuantityString(R.plurals.time_hours_ago, it, it) },
+                daysAgo = { res.getQuantityString(R.plurals.time_days_ago, it, it) },
+            )
+        }
 
         fun getDateTime(timestamp: Int): String {
+            currContext()?.let { return getDateTime(it, timestamp) }
+            return formatRelativeTime(
+                timestampSeconds = timestamp,
+                nowMillis = System.currentTimeMillis(),
+                locale = Locale.getDefault(),
+                justNow = "Just now",
+                minutesAgo = { if (it == 1) "1 minute ago" else "$it minutes ago" },
+                hoursAgo = { if (it == 1) "1 hour ago" else "$it hours ago" },
+                daysAgo = { if (it == 1) "1 day ago" else "$it days ago" },
+            )
+        }
 
-            val targetDate = Date(timestamp * 1000L)
-
-            if (targetDate < Date(946684800000L)) { // January 1, 2000 (who want dates before that?)
+        internal fun formatRelativeTime(
+            timestampSeconds: Int,
+            nowMillis: Long,
+            locale: Locale,
+            justNow: String,
+            minutesAgo: (Int) -> String,
+            hoursAgo: (Int) -> String,
+            daysAgo: (Int) -> String,
+        ): String {
+            val targetMillis = timestampSeconds * 1000L
+            if (targetMillis < MIN_VALID_TIMESTAMP_MS) {
                 return ""
             }
-
-            val currentDate = Date()
-            val difference = currentDate.time - targetDate.time
-
-            return when (val daysDifference = difference / (1000 * 60 * 60 * 24)) {
+            val difference = nowMillis - targetMillis
+            if (difference <= 0L) {
+                return justNow
+            }
+            return when (val daysDifference = difference / (1000L * 60 * 60 * 24)) {
                 0L -> {
-                    val hoursDifference = difference / (1000 * 60 * 60)
-                    val minutesDifference = (difference / (1000 * 60)) % 60
-
+                    val hoursDifference = (difference / (1000L * 60 * 60)).toInt()
+                    val minutesDifference = ((difference / (1000L * 60)) % 60).toInt()
                     when {
-                        hoursDifference > 0 -> "$hoursDifference hour${if (hoursDifference > 1) "s" else ""} ago"
-                        minutesDifference > 0 -> "$minutesDifference minute${if (minutesDifference > 1) "s" else ""} ago"
-                        else -> "Just now"
+                        hoursDifference > 0 -> hoursAgo(hoursDifference)
+                        minutesDifference > 0 -> minutesAgo(minutesDifference)
+                        else -> justNow
                     }
                 }
 
-                1L -> "1 day ago"
-                in 2..6 -> "$daysDifference days ago"
-                else -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(targetDate)
+                in 1..6 -> daysAgo(daysDifference.toInt())
+                else -> SimpleDateFormat("dd MMM yyyy", locale).format(Date(targetMillis))
             }
         }
     }

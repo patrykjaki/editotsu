@@ -66,8 +66,7 @@ class ReviewActivity : AppCompatActivity() {
             return
         }
 
-        binding.followerGrid.isVisible = false
-        binding.followerList.isVisible = false
+        binding.layoutToggle.root.isVisible = false
         binding.followFilterButton.setIconResource(R.drawable.ic_add)
         binding.followFilterButton.contentDescription = getString(R.string.create_new_review)
         binding.followFilterButton.setOnClickListener {

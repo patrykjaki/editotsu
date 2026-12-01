@@ -887,28 +887,52 @@ class AnilistSearch : ViewModel() {
     var searched = false
     var notSet = true
     lateinit var mixedSearchResults: MixedSearchResults
+
+    /** A fresh All search, or the one already held if it's for the same words. */
+    fun startMixedSearch(search: String?) {
+        val held = ::mixedSearchResults.isInitialized && !search.isNullOrBlank() &&
+            mixedSearchResults.search?.trim() == search.trim()
+        if (!held) mixedSearchResults = MixedSearchResults(search = search)
+    }
+
+    /** Starts [type] with what All already found for the same words; the search fills in the rest. */
+    fun seedFromMixed(type: SearchType, search: String?): Boolean {
+        if (!::mixedSearchResults.isInitialized || search.isNullOrBlank()) return false
+        val all = mixedSearchResults
+        if (all.search?.trim() != search.trim()) return false
+        return when (type) {
+            SearchType.ALL -> false
+            SearchType.ANIME -> aniMangaSearchResults.results.addAll(all.anime)
+            SearchType.MANGA -> aniMangaSearchResults.results.addAll(all.manga)
+            SearchType.CHARACTER -> characterSearchResults.results.addAll(all.characters)
+            SearchType.STUDIO -> studioSearchResults.results.addAll(all.studios)
+            SearchType.STAFF -> staffSearchResults.results.addAll(all.staff)
+            SearchType.USER -> userSearchResults.results.addAll(all.users)
+        }
+    }
+
     private val mixedResult: MutableLiveData<MixedSearchResults?> =
-        MutableLiveData<MixedSearchResults?>(null)
+        MutableLiveData<MixedSearchResults?>()
 
     lateinit var aniMangaSearchResults: AniMangaSearchResults
     private val aniMangaResult: MutableLiveData<AniMangaSearchResults?> =
-        MutableLiveData<AniMangaSearchResults?>(null)
+        MutableLiveData<AniMangaSearchResults?>()
 
     lateinit var characterSearchResults: CharacterSearchResults
     private val characterResult: MutableLiveData<CharacterSearchResults?> =
-        MutableLiveData<CharacterSearchResults?>(null)
+        MutableLiveData<CharacterSearchResults?>()
 
     lateinit var studioSearchResults: StudioSearchResults
     private val studioResult: MutableLiveData<StudioSearchResults?> =
-        MutableLiveData<StudioSearchResults?>(null)
+        MutableLiveData<StudioSearchResults?>()
 
     lateinit var staffSearchResults: StaffSearchResults
     private val staffResult: MutableLiveData<StaffSearchResults?> =
-        MutableLiveData<StaffSearchResults?>(null)
+        MutableLiveData<StaffSearchResults?>()
 
     lateinit var userSearchResults: UserSearchResults
     private val userResult: MutableLiveData<UserSearchResults?> =
-        MutableLiveData<UserSearchResults?>(null)
+        MutableLiveData<UserSearchResults?>()
 
     fun <T> getSearch(type: SearchType): MutableLiveData<T?> {
         return when (type) {

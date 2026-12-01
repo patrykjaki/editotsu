@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Grid or list, wherever a page of covers offers both (wire with bindLayoutToggle). -->
+<ani.dantotsu.others.ExpressiveSegmentGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/layoutToggle"
+    style="@style/Widget.Editotsu.SegmentGroup"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:selectionRequired="true"
+    app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/layoutGrid"
+        style="@style/Widget.Editotsu.Segment"
+        android:layout_width="52dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/grid_view"
+        android:minWidth="0dp"
+        android:paddingHorizontal="12dp"
+        android:tooltipText="@string/grid_view"
+        app:icon="@drawable/ic_round_grid_view_24"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconSize="20dp"
+        tools:ignore="UnusedAttribute" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/layoutList"
+        style="@style/Widget.Editotsu.Segment"
+        android:layout_width="52dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/list_view"
+        android:minWidth="0dp"
+        android:paddingHorizontal="12dp"
+        android:tooltipText="@string/list_view"
+        app:icon="@drawable/ic_round_view_list_24"
+        app:iconGravity="textStart"
+        app:iconPadding="0dp"
+        app:iconSize="20dp"
+        tools:ignore="UnusedAttribute" />
+</ani.dantotsu.others.ExpressiveSegmentGroup>

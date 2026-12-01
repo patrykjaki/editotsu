@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
@@ -14,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
@@ -28,6 +32,7 @@ import ani.dantotsu.connections.anilist.UserSearchResults
 import ani.dantotsu.databinding.ActivitySearchBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.profile.UsersAdapter
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
@@ -57,6 +62,7 @@ class SearchActivity : AppCompatActivity() {
     private lateinit var staffAdaptor: AuthorAdapter
     private lateinit var usersAdapter: UsersAdapter
 
+    private lateinit var contentAdapter: RecyclerView.Adapter<*>
     private lateinit var progressAdapter: ProgressAdapter
     private lateinit var concatAdapter: ConcatAdapter
     private lateinit var headerAdaptor: HeaderInterface
@@ -91,15 +97,36 @@ class SearchActivity : AppCompatActivity() {
         binding.searchRecyclerView.updatePaddingRelative(bottom = navBarHeight + 80f.px)
         binding.searchIdleScroll.updatePaddingRelative(bottom = navBarHeight + 32f.px)
 
+        // the type can have changed in place since this screen was opened
+        savedInstanceState?.getString(STATE_TYPE)?.let { type ->
+            if (type != intent.getStringExtra("type")) intent = Intent(intent).putExtra("type", type)
+        }
+        setUpRecycler()
+        observeResults()
+        bindType(initial = true)
+        onBackPressedDispatcher.addCallback(this, backToAll)
+    }
+
+    /** A search that started on All goes back to All first; its results are still there. */
+    private val backToAll = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = switchToType(
+            SearchType.ALL,
+            query = headerAdaptor.currentQuery(),
+            autoSearch = headerAdaptor.currentQuery().isNotBlank(),
+        )
+    }
+    private var allScroll: Parcelable? = null
+
+    /** Builds everything that depends on the search type, from the extras in [getIntent]. */
+    private fun bindType(initial: Boolean) {
         val notSet = model.notSet
         searchType = SearchType.fromString(intent.getStringExtra("type") ?: "ANIME")
+        style = 0
         when (searchType) {
             SearchType.ALL -> {
                 if (model.notSet) {
                     model.notSet = false
-                    model.mixedSearchResults = MixedSearchResults(
-                        search = intent.getStringExtra("query"),
-                    )
+                    model.startMixedSearch(intent.getStringExtra("query"))
                 }
                 mixedResult = model.mixedSearchResults
                 mixedAdaptor = MixedSearchAdapter(this) { targetType ->
@@ -111,7 +138,6 @@ class SearchActivity : AppCompatActivity() {
                     )
                 }
                 mixedAdaptor.submit(model.mixedSearchResults)
-                binding.searchRecyclerView.updatePaddingRelative(start = 0, end = 0)
             }
 
             SearchType.ANIME, SearchType.MANGA -> {
@@ -221,6 +247,37 @@ class SearchActivity : AppCompatActivity() {
         headerAdaptor.bind()
         resultsHeaderAdapter = headerAdaptor.resultsHeaderAdapter()
 
+        contentAdapter = when (searchType) {
+            SearchType.ALL -> mixedAdaptor
+            SearchType.ANIME, SearchType.MANGA -> mediaAdaptor
+            SearchType.CHARACTER -> characterAdaptor
+            SearchType.STUDIO -> studioAdaptor
+            SearchType.STAFF -> staffAdaptor
+            SearchType.USER -> usersAdapter
+        }
+        concatAdapter = resultsHeaderAdapter?.let {
+            ConcatAdapter(it, contentAdapter, progressAdapter)
+        } ?: ConcatAdapter(contentAdapter, progressAdapter)
+
+        binding.searchRecyclerView.adapter = concatAdapter
+        applyKeyline()
+        syncSkeletonMode()
+
+        runInitialSearchActions(notSet, initial)
+    }
+
+    /** Content starts at 16dp whatever the layout: grid covers carry 6dp of their own. */
+    private fun applyKeyline() {
+        val grid = style == 0 && (searchType == SearchType.ANIME || searchType == SearchType.MANGA)
+        val side = when {
+            searchType == SearchType.ALL -> 0
+            grid -> 10f.px
+            else -> 16f.px
+        }
+        binding.searchRecyclerView.updatePaddingRelative(start = side, end = side)
+    }
+
+    private fun setUpRecycler() {
         val gridSize = (screenWidth / 120f).toInt().coerceAtLeast(2)
         val gridLayoutManager = GridLayoutManager(this, gridSize)
         gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -238,21 +295,7 @@ class SearchActivity : AppCompatActivity() {
             }
         }
 
-        val contentAdapter: RecyclerView.Adapter<*> = when (searchType) {
-            SearchType.ALL -> mixedAdaptor
-            SearchType.ANIME, SearchType.MANGA -> mediaAdaptor
-            SearchType.CHARACTER -> characterAdaptor
-            SearchType.STUDIO -> studioAdaptor
-            SearchType.STAFF -> staffAdaptor
-            SearchType.USER -> usersAdapter
-        }
-        concatAdapter = resultsHeaderAdapter?.let {
-            ConcatAdapter(it, contentAdapter, progressAdapter)
-        } ?: ConcatAdapter(contentAdapter, progressAdapter)
-
         binding.searchRecyclerView.layoutManager = gridLayoutManager
-        binding.searchRecyclerView.adapter = concatAdapter
-        syncSkeletonMode()
 
         binding.searchIdleScroll.setOnScrollChangeListener(
             androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
@@ -294,174 +337,170 @@ class SearchActivity : AppCompatActivity() {
                 super.onScrolled(v, dx, dy)
             }
         })
+    }
 
-        when (searchType) {
-            SearchType.ALL -> {
-                model.getSearch<MixedSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.mixedSearchResults.apply {
-                        search = it.search
-                        clear()
-                        anime.addAll(it.anime)
-                        manga.addAll(it.manga)
-                        characters.addAll(it.characters)
-                        staff.addAll(it.staff)
-                        studios.addAll(it.studios)
-                        users.addAll(it.users)
-                    }
-                    mixedAdaptor.submit(model.mixedSearchResults)
-                    finishEmission(model.mixedSearchResults.totalCount(), hasNextPage = false)
-                }
+    /** One observer per result stream; only the current type's is acted on. */
+    private fun observeResults() {
+        model.getSearch<MixedSearchResults>(SearchType.ALL).observe(this) {
+            if (searchType != SearchType.ALL) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
             }
-
-            SearchType.ANIME, SearchType.MANGA -> {
-                model.getSearch<AniMangaSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.aniMangaSearchResults.apply {
-                        onList = it.onList
-                        isAdult = it.isAdult
-                        perPage = it.perPage
-                        search = it.search
-                        sort = it.sort
-                        genres = it.genres
-                        excludedGenres = it.excludedGenres
-                        excludedTags = it.excludedTags
-                        tags = it.tags
-                        season = it.season
-                        startYear = it.startYear
-                        seasonYear = it.seasonYear
-                        status = it.status
-                        source = it.source
-                        format = it.format
-                        countryOfOrigin = it.countryOfOrigin
-                        page = it.page
-                        hasNextPage = it.hasNextPage
-                    }
-
-                    val prev = model.aniMangaSearchResults.results.size
-                    val newResults = it.results.distinctBy { item -> item.id }
-                        .filter { newItem -> model.aniMangaSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
-                    if (newResults.isNotEmpty()) {
-                        model.aniMangaSearchResults.results.addAll(newResults)
-                        mediaAdaptor.notifyItemRangeInserted(prev, newResults.size)
-                    }
-                    finishEmission(model.aniMangaSearchResults.results.size, it.hasNextPage)
-                }
+            if (uiState == UiState.IDLE) return@observe
+            model.mixedSearchResults.apply {
+                search = it.search
+                clear()
+                anime.addAll(it.anime)
+                manga.addAll(it.manga)
+                characters.addAll(it.characters)
+                staff.addAll(it.staff)
+                studios.addAll(it.studios)
+                users.addAll(it.users)
             }
-
-            SearchType.CHARACTER -> {
-                model.getSearch<CharacterSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.characterSearchResults.apply {
-                        search = it.search
-                        page = it.page
-                        hasNextPage = it.hasNextPage
-                    }
-
-                    val prev = model.characterSearchResults.results.size
-                    val newResults = it.results.distinctBy { item -> item.id }
-                        .filter { newItem -> model.characterSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
-                    if (newResults.isNotEmpty()) {
-                        model.characterSearchResults.results.addAll(newResults)
-                        characterAdaptor.notifyItemRangeInserted(prev, newResults.size)
-                    }
-                    finishEmission(model.characterSearchResults.results.size, it.hasNextPage)
-                }
-            }
-
-            SearchType.STUDIO -> {
-                model.getSearch<StudioSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.studioSearchResults.apply {
-                        search = it.search
-                        page = it.page
-                        hasNextPage = it.hasNextPage
-                    }
-
-                    val prev = model.studioSearchResults.results.size
-                    val newResults = it.results.distinctBy { item -> item.id }
-                        .filter { newItem -> model.studioSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
-                    if (newResults.isNotEmpty()) {
-                        model.studioSearchResults.results.addAll(newResults)
-                        studioAdaptor.notifyItemRangeInserted(prev, newResults.size)
-                    }
-                    finishEmission(model.studioSearchResults.results.size, it.hasNextPage)
-                }
-            }
-
-            SearchType.STAFF -> {
-                model.getSearch<StaffSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.staffSearchResults.apply {
-                        search = it.search
-                        page = it.page
-                        hasNextPage = it.hasNextPage
-                    }
-
-                    val prev = model.staffSearchResults.results.size
-                    val newResults = it.results.distinctBy { item -> item.id }
-                        .filter { newItem -> model.staffSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
-                    if (newResults.isNotEmpty()) {
-                        model.staffSearchResults.results.addAll(newResults)
-                        staffAdaptor.notifyItemRangeInserted(prev, newResults.size)
-                    }
-                    finishEmission(model.staffSearchResults.results.size, it.hasNextPage)
-                }
-            }
-
-            SearchType.USER -> {
-                model.getSearch<UserSearchResults>(searchType).observe(this) {
-                    if (it == null) {
-                        handleNullEmission()
-                        return@observe
-                    }
-                    if (uiState == UiState.IDLE) return@observe
-                    model.userSearchResults.apply {
-                        search = it.search
-                        page = it.page
-                        hasNextPage = it.hasNextPage
-                    }
-
-                    val prev = model.userSearchResults.results.size
-                    val newResults = it.results.distinctBy { item -> item.id }
-                        .filter { newItem -> model.userSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
-                    if (newResults.isNotEmpty()) {
-                        model.userSearchResults.results.addAll(newResults)
-                        usersAdapter.notifyItemRangeInserted(prev, newResults.size)
-                    }
-                    finishEmission(model.userSearchResults.results.size, it.hasNextPage)
-                }
-            }
+            mixedAdaptor.submit(model.mixedSearchResults)
+            finishEmission(model.mixedSearchResults.totalCount(), hasNextPage = false)
         }
 
-        runInitialSearchActions(notSet)
+        model.getSearch<AniMangaSearchResults>(SearchType.ANIME).observe(this) {
+            if (searchType != SearchType.ANIME && searchType != SearchType.MANGA) return@observe
+            // anime and manga share this stream
+            if (it != null && it.type != model.aniMangaSearchResults.type) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
+            }
+            if (uiState == UiState.IDLE) return@observe
+            model.aniMangaSearchResults.apply {
+                onList = it.onList
+                isAdult = it.isAdult
+                perPage = it.perPage
+                search = it.search
+                sort = it.sort
+                genres = it.genres
+                excludedGenres = it.excludedGenres
+                excludedTags = it.excludedTags
+                tags = it.tags
+                season = it.season
+                startYear = it.startYear
+                seasonYear = it.seasonYear
+                status = it.status
+                source = it.source
+                format = it.format
+                countryOfOrigin = it.countryOfOrigin
+                page = it.page
+                hasNextPage = it.hasNextPage
+            }
+
+            val prev = model.aniMangaSearchResults.results.size
+            val newResults = it.results.distinctBy { item -> item.id }
+                .filter { newItem -> model.aniMangaSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
+            if (newResults.isNotEmpty()) {
+                model.aniMangaSearchResults.results.addAll(newResults)
+                mediaAdaptor.notifyItemRangeInserted(prev, newResults.size)
+            }
+            finishEmission(model.aniMangaSearchResults.results.size, it.hasNextPage)
+        }
+
+        model.getSearch<CharacterSearchResults>(SearchType.CHARACTER).observe(this) {
+            if (searchType != SearchType.CHARACTER) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
+            }
+            if (uiState == UiState.IDLE) return@observe
+            model.characterSearchResults.apply {
+                search = it.search
+                page = it.page
+                hasNextPage = it.hasNextPage
+            }
+
+            val prev = model.characterSearchResults.results.size
+            val newResults = it.results.distinctBy { item -> item.id }
+                .filter { newItem -> model.characterSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
+            if (newResults.isNotEmpty()) {
+                model.characterSearchResults.results.addAll(newResults)
+                characterAdaptor.notifyItemRangeInserted(prev, newResults.size)
+            }
+            finishEmission(model.characterSearchResults.results.size, it.hasNextPage)
+        }
+
+        model.getSearch<StudioSearchResults>(SearchType.STUDIO).observe(this) {
+            if (searchType != SearchType.STUDIO) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
+            }
+            if (uiState == UiState.IDLE) return@observe
+            model.studioSearchResults.apply {
+                search = it.search
+                page = it.page
+                hasNextPage = it.hasNextPage
+            }
+
+            val prev = model.studioSearchResults.results.size
+            val newResults = it.results.distinctBy { item -> item.id }
+                .filter { newItem -> model.studioSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
+            if (newResults.isNotEmpty()) {
+                model.studioSearchResults.results.addAll(newResults)
+                studioAdaptor.notifyItemRangeInserted(prev, newResults.size)
+            }
+            finishEmission(model.studioSearchResults.results.size, it.hasNextPage)
+        }
+
+        model.getSearch<StaffSearchResults>(SearchType.STAFF).observe(this) {
+            if (searchType != SearchType.STAFF) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
+            }
+            if (uiState == UiState.IDLE) return@observe
+            model.staffSearchResults.apply {
+                search = it.search
+                page = it.page
+                hasNextPage = it.hasNextPage
+            }
+
+            val prev = model.staffSearchResults.results.size
+            val newResults = it.results.distinctBy { item -> item.id }
+                .filter { newItem -> model.staffSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
+            if (newResults.isNotEmpty()) {
+                model.staffSearchResults.results.addAll(newResults)
+                staffAdaptor.notifyItemRangeInserted(prev, newResults.size)
+            }
+            finishEmission(model.staffSearchResults.results.size, it.hasNextPage)
+        }
+
+        model.getSearch<UserSearchResults>(SearchType.USER).observe(this) {
+            if (searchType != SearchType.USER) return@observe
+            if (it == null) {
+                handleNullEmission()
+                return@observe
+            }
+            if (uiState == UiState.IDLE) return@observe
+            model.userSearchResults.apply {
+                search = it.search
+                page = it.page
+                hasNextPage = it.hasNextPage
+            }
+
+            val prev = model.userSearchResults.results.size
+            val newResults = it.results.distinctBy { item -> item.id }
+                .filter { newItem -> model.userSearchResults.results.none { oldItem -> oldItem.id == newItem.id } }
+            if (newResults.isNotEmpty()) {
+                model.userSearchResults.results.addAll(newResults)
+                usersAdapter.notifyItemRangeInserted(prev, newResults.size)
+            }
+            finishEmission(model.userSearchResults.results.size, it.hasNextPage)
+        }
     }
 
     private fun handleNullEmission() {
         when {
             searchInFlight -> {
                 searchInFlight = false
-                renderState(UiState.ERROR)
+                // what All had found still stands
+                if (!model.resultsIsNotEmpty(searchType)) renderState(UiState.ERROR)
             }
 
             loadingNextPage -> {
@@ -497,11 +536,21 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun renderState(state: UiState) {
+        val changed = state != uiState
         uiState = state
         binding.searchIdleScroll.isVisible = state == UiState.IDLE
         binding.searchLoading.isVisible = state == UiState.LOADING
         binding.searchRecyclerView.isVisible = state == UiState.RESULTS
         binding.searchEmptyState.isVisible = state == UiState.EMPTY || state == UiState.ERROR
+        if (changed) {
+            val panel = when (state) {
+                UiState.IDLE -> binding.searchIdleScroll
+                UiState.LOADING -> binding.searchLoading
+                UiState.RESULTS -> binding.searchRecyclerView
+                UiState.EMPTY, UiState.ERROR -> binding.searchEmptyState
+            }
+            panel.fadeInContent()
+        }
 
         when (state) {
             UiState.IDLE -> {
@@ -548,13 +597,17 @@ class SearchActivity : AppCompatActivity() {
      * Thumbnails are cached for days, so after the first visit this is instant.
      */
     fun loadGenres(onEach: (Pair<String, String>) -> Unit): Map<String, String>? {
+        // a load in progress keeps filling whichever type is on screen
+        onGenre = onEach
         genresModel.genres?.let { return it }
         lifecycleScope.launch(Dispatchers.IO) {
             val names = Anilist.genres ?: PrefManager.getVal<Set<String>>(PrefName.GenresList).sorted().let { ArrayList(it) }
-            genresModel.loadGenres(names) { pair -> runOnUiThread { onEach(pair) } }
+            genresModel.loadGenres(names) { pair -> runOnUiThread { onGenre?.invoke(pair) } }
         }
         return null
     }
+
+    private var onGenre: ((Pair<String, String>) -> Unit)? = null
 
     fun showIdle() {
         emptyMediaAdapter()
@@ -633,6 +686,24 @@ class SearchActivity : AppCompatActivity() {
         model.searched = true
         renderState(UiState.LOADING)
 
+        load(debounceMs)
+    }
+
+    /** The results All found are on screen at once; the full search adds the rest behind them. */
+    @SuppressLint("NotifyDataSetChanged")
+    private fun searchSeeded() {
+        searchJob?.cancel()
+        contentAdapter.notifyDataSetChanged()
+        binding.searchRecyclerView.scrollToPosition(0)
+        loadingNextPage = false
+        searchInFlight = true
+        model.searched = true
+        renderState(UiState.RESULTS)
+        binding.searchRecyclerView.fadeInContent()
+        load(debounceMs = 0L)
+    }
+
+    private fun load(debounceMs: Long) {
         searchJob = scope.launch(Dispatchers.IO) {
             if (debounceMs > 0L) delay(debounceMs)
             try {
@@ -647,14 +718,16 @@ class SearchActivity : AppCompatActivity() {
     @SuppressLint("NotifyDataSetChanged")
     fun recycler() {
         if (searchType == SearchType.ANIME || searchType == SearchType.MANGA) {
+            applyKeyline()
             mediaAdaptor.type = style
             mediaAdaptor.notifyDataSetChanged()
+            binding.searchRecyclerView.fadeInContent()
             binding.searchRecyclerView.requestLayout()
             syncSkeletonMode()
         }
     }
 
-    private fun runInitialSearchActions(notSet: Boolean) {
+    private fun runInitialSearchActions(notSet: Boolean, initial: Boolean) {
         if (isFinishing || isDestroyed) return
 
         if (!notSet) {
@@ -678,12 +751,26 @@ class SearchActivity : AppCompatActivity() {
             return
         }
 
+        if (searchType == SearchType.ALL && model.resultsIsNotEmpty(SearchType.ALL)) {
+            model.searched = true
+            renderState(UiState.RESULTS)
+            binding.searchRecyclerView.fadeInContent()
+            allScroll?.let { binding.searchRecyclerView.layoutManager?.onRestoreInstanceState(it) }
+            return
+        }
+
         if (intent.getBooleanExtra("search", false)) {
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED)
-            search(debounceMs = 0L)
+            if (!initial && !headerAdaptor.hasActiveFilters() &&
+                model.seedFromMixed(searchType, headerAdaptor.currentQuery())
+            ) {
+                searchSeeded()
+            } else {
+                search(debounceMs = 0L)
+            }
         } else {
             renderState(UiState.IDLE)
-            binding.searchBarText.post { headerAdaptor.requestFocus?.run() }
+            if (initial) binding.searchBarText.post { headerAdaptor.requestFocus?.run() }
         }
     }
 
@@ -695,7 +782,22 @@ class SearchActivity : AppCompatActivity() {
         sortBy: String? = null,
         autoSearch: Boolean = true,
     ) {
-        val intent = Intent(this, SearchActivity::class.java)
+        if (nextType == searchType) return
+        headerAdaptor.addHistory()
+        if (searchType == SearchType.ALL) {
+            // what All found stays, for coming back to it
+            backToAll.isEnabled = true
+            allScroll = binding.searchRecyclerView.layoutManager?.onSaveInstanceState()
+            searchJob?.cancel()
+            loading = false
+            searchInFlight = false
+            loadingNextPage = false
+        } else {
+            emptyMediaAdapter()
+        }
+        if (nextType == SearchType.ALL) backToAll.isEnabled = false
+        headerAdaptor.unbind()
+        intent = Intent(this, SearchActivity::class.java)
             .putExtra("type", nextType.toAnilistString())
             .apply {
                 if (!query.isNullOrBlank()) putExtra("query", query)
@@ -703,10 +805,22 @@ class SearchActivity : AppCompatActivity() {
                 if (!sortBy.isNullOrBlank()) putExtra("sortBy", sortBy)
                 if (autoSearch) putExtra("search", true)
             }
-        startActivity(intent)
-        @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
-        finish()
+        model.notSet = true
+        model.searched = false
+        // the image search button comes and goes with the type
+        TransitionManager.beginDelayedTransition(
+            binding.searchBarText.parent as ViewGroup, AutoTransition().setDuration(100L),
+        )
+        bindType(initial = false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_TYPE, searchType.toAnilistString())
+    }
+
+    private companion object {
+        const val STATE_TYPE = "type"
     }
 
     var state: Parcelable? = null

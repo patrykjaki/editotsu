@@ -16,38 +16,44 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="64dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
+            android:paddingHorizontal="4dp">
 
-            <ImageView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/forumBack"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_round_arrow_back_ios_new_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/back"
+                android:tooltipText="@string/back"
+                app:icon="@drawable/ic_round_arrow_back_ios_new_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnBackground"
+                tools:ignore="UnusedAttribute" />
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="4dp"
                 android:layout_weight="1"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/forum"
                 android:textColor="?attr/colorOnBackground"
                 android:textSize="20sp" />
 
-            <ImageView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/forumSearch"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="12dp"
-                android:padding="2dp"
-                android:src="@drawable/ic_round_search_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/search"
+                android:tooltipText="@string/search"
+                app:icon="@drawable/ic_round_search_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnBackground"
+                tools:ignore="UnusedAttribute" />
 
         </LinearLayout>
 
@@ -55,8 +61,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipToPadding="false"
+            android:fadingEdgeLength="24dp"
             android:paddingHorizontal="16dp"
             android:paddingBottom="8dp"
+            android:requiresFadingEdge="horizontal"
             android:scrollbars="none">
 
             <ani.dantotsu.others.ExpressiveChipGroup

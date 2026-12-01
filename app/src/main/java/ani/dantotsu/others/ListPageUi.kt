@@ -2,12 +2,14 @@ package ani.dantotsu.others
 
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ViewEmptyStateBinding
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
 
 /**
@@ -29,6 +31,20 @@ fun MaterialButton.setIconToggleSelected(selected: Boolean) {
     backgroundTintList = ColorStateList.valueOf(bg)
     iconTint = ColorStateList.valueOf(tint)
     isSelected = selected
+}
+
+/** Wires [R.layout.view_layout_toggle]: shows [grid], then reports each change once. */
+fun MaterialButtonToggleGroup.bindLayoutToggle(grid: Boolean, onPick: (grid: Boolean) -> Unit) {
+    clearOnButtonCheckedListeners()
+    check(if (grid) R.id.layoutGrid else R.id.layoutList)
+    addOnButtonCheckedListener { _, id, checked -> if (checked) onPick(id == R.id.layoutGrid) }
+}
+
+/** New content in place of old (a layout change, a search state) fades in instead of cutting. */
+fun View.fadeInContent() {
+    animate().cancel()
+    alpha = 0.3f
+    animate().alpha(1f).setDuration(200L).start()
 }
 
 fun ViewEmptyStateBinding.showEmpty(

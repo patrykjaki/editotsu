@@ -242,11 +242,14 @@
                 android:insetBottom="4dp"
                 android:paddingHorizontal="16dp"
                 android:textAppearance="@style/TextAppearance.Editotsu.Chip"
+                android:textColor="?attr/colorOnPrimaryContainer"
                 android:visibility="gone"
+                app:backgroundTint="?attr/colorPrimaryContainer"
                 app:icon="@drawable/ic_round_sync_24"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
                 app:iconSize="18dp"
+                app:iconTint="?attr/colorOnPrimaryContainer"
                 tools:text="Update all 3" />
         </LinearLayout>
     </LinearLayout>

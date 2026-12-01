@@ -44,28 +44,13 @@
             android:textSize="20sp"
             tools:ignore="UnusedAttribute"
             tools:text="@string/followers" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/followerGrid"
-            style="@style/Widget.Editotsu.IconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:contentDescription="@string/grid_view"
-            android:tooltipText="@string/grid_view"
-            app:icon="@drawable/ic_round_grid_view_24"
-            app:iconTint="?attr/colorOnSurfaceVariant"
-            tools:ignore="UnusedAttribute" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/followerList"
-            style="@style/Widget.Editotsu.IconButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:contentDescription="@string/list_view"
-            android:tooltipText="@string/list_view"
-            app:icon="@drawable/ic_round_view_list_24"
-            app:iconTint="?attr/colorOnSurfaceVariant"
-            tools:ignore="UnusedAttribute" />
+        <include
+            android:id="@+id/layoutToggle"
+            layout="@layout/view_layout_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="12dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/followFilterButton"

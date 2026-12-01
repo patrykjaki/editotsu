@@ -2,32 +2,29 @@ package ani.dantotsu.media
 
 import android.content.res.ColorStateList
 import ani.dantotsu.others.labelWithActiveCount
-import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.View
+import android.view.ViewGroup
+import ani.dantotsu.others.ChipRowTransition
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import ani.dantotsu.others.setClearableText
 import androidx.appcompat.content.res.AppCompatResources
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistSearch.SearchType
-import ani.dantotsu.others.setDropdownText
-import ani.dantotsu.settings.rows.ChoiceOption
-import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
-import kotlin.math.roundToInt
 
 /**
- * The row under the search bar:
- * 1. Type chip (`All ▾`, `Anime ▾`, `Manga ▾`, `Characters ▾`, `Staff ▾`, `Studios ▾`, `Users ▾`).
- * 2. For anime/manga only: a subtle divider, then ONE `"Filters"` button-chip (`"Filters · N"` when N set)
- *    that opens [SearchFiltersSheet].
- * 3. After `"Filters"`: ONLY the filters that are currently SET, as compact removable input chips
- *    (`"Action"`, `"TV"`, `"2024"`, `"−Isekai"`, `"Sort: Popularity"`). Tapping opens that filter's
- *    picker; tapping × clears just that filter. Nothing set = no extra chips.
+ * The row under the search bar, one row whatever is being searched:
+ * 1. All: every type as a chip.
+ * 2. One type: the others fold away and tapping it unfolds them again. Anime and manga are followed
+ *    by `Filters` (with a count when any is set, opens [SearchFiltersSheet]) and a removable chip
+ *    for each filter that's set (tap opens its picker, × clears it).
+ * [ChipRowTransition] moves the chips between the two.
  */
 class SearchFilterChips(
     private val activity: SearchActivity,
@@ -42,77 +39,50 @@ class SearchFilterChips(
     private val rescue: Boolean = PrefManager.getVal(PrefName.RescueMode)
 
     fun build() {
-        row.removeAllViews()
-        typeChip()
-        val f = filters ?: return
-        addDivider()
-        filtersButtonChip(f)
-        addActiveFilterChips(f)
-    }
-
-    /** Subtle 1dp vertical rule between the search-type scope chip and the Filters control. */
-    private fun addDivider() {
-        val d = activity.resources.displayMetrics.density
-        val divider = View(activity).apply {
-            setBackgroundColor(
-                MaterialColors.getColor(row, com.google.android.material.R.attr.colorOutlineVariant)
-            )
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        val lp = LinearLayout.LayoutParams(
-            (1 * d).roundToInt().coerceAtLeast(1),
-            (20 * d).roundToInt(),
-        ).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            marginStart = (8 * d).roundToInt()
-            marginEnd = (8 * d).roundToInt()
-        }
-        row.addView(divider, lp)
-    }
-
-    private fun typeChip() {
-        val types = listOf(
-            SearchType.ALL,
-            SearchType.ANIME,
-            SearchType.MANGA,
-            SearchType.CHARACTER,
-            SearchType.STAFF,
-            SearchType.STUDIO,
-            SearchType.USER,
-        )
-        val names = listOf(
-            R.string.all,
-            R.string.anime,
-            R.string.manga,
-            R.string.characters,
-            R.string.staff,
-            R.string.studios,
-            R.string.users,
-        ).map(activity::getString)
-        val currentIdx = types.indexOf(type).coerceAtLeast(0)
-        // the shared dropdown chip: always holds a value, so no check; tonal only when it narrows ("All" is plain)
-        val chip = LayoutInflater.from(activity).inflate(R.layout.item_filter_dropdown_chip, row, false) as Chip
-        chip.setDropdownText(names[currentIdx])
-        chip.isChecked = type != SearchType.ALL
-        chip.contentDescription = activity.getString(R.string.search_type_of, names[currentIdx])
-        row.addView(chip)
-
-        chip.setOnClickListener {
-            chip.isChecked = type != SearchType.ALL
-            ChoiceSheet.single(
-                activity,
-                activity.getString(R.string.search_type),
-                names.map { ChoiceOption(it) },
-                currentIdx,
-            ) { picked ->
-                if (types[picked] == type) return@single
-                val query = currentQuery()
-                activity.switchToType(
-                    nextType = types[picked],
-                    query = query.takeIf { it.isNotBlank() },
-                    autoSearch = query.isNotBlank(),
-                )
+        transition = ChipRowTransition(row)
+        if (folded) {
+            typeChip(type)
+            filters?.let {
+                filtersButtonChip(it)
+                addActiveFilterChips(it)
             }
+        } else {
+            TYPES.keys.forEach(::typeChip)
+        }
+        transition.commit()
+        if (!rowBuilt) (row.parent as? HorizontalScrollView)?.smoothScrollTo(0, 0)
+        rowBuilt = true
+    }
+
+    /** The row only goes back to its start when the type changes, not whenever a filter does. */
+    private var rowBuilt = false
+
+    private val folded = type != SearchType.ALL
+
+    private lateinit var transition: ChipRowTransition
+
+    /** The chip for [key] if the row already shows it (it springs to its new place), else a new one. */
+    private fun chip(key: String, layout: Int): Chip =
+        transition.chip(key) { LayoutInflater.from(activity).inflate(layout, row, false) } as Chip
+
+    private fun typeChip(of: SearchType) {
+        val name = activity.getString(TYPES.getValue(of))
+        val selected = of == type
+        val chip = chip("type:$of", R.layout.item_search_chip)
+        if (folded) chip.setClearableText(name) else chip.text = name
+        chip.contentDescription = if (selected) activity.getString(R.string.search_type_of, name) else name
+        chip.isCheckedIconVisible = false
+        chip.isChecked = selected
+        chip.setOnClickListener {
+            chip.isChecked = selected
+            val next = if (folded) SearchType.ALL else of
+            if (next == type) return@setOnClickListener
+            val query = currentQuery()
+            activity.switchToType(
+                nextType = next,
+                query = query.takeIf { it.isNotBlank() },
+                autoSearch = query.isNotBlank(),
+            )
         }
     }
 
@@ -120,7 +90,7 @@ class SearchFilterChips(
     private fun filtersButtonChip(f: AniMangaSearchResults) {
         val count = SearchStatePolicy.activeFilterCount(f)
         val label = activity.getString(R.string.search_filters)
-        val chip = LayoutInflater.from(activity).inflate(R.layout.item_search_chip, row, false) as Chip
+        val chip = chip("filters", R.layout.item_search_chip)
         chip.text = if (count > 0) activity.labelWithActiveCount(label, count) else label
         chip.contentDescription = if (count > 0) "$label $count" else label
         chip.isCheckedIconVisible = false
@@ -133,7 +103,6 @@ class SearchFilterChips(
             com.google.android.material.R.attr.colorOnSurfaceVariant
         }
         chip.chipIconTint = ColorStateList.valueOf(MaterialColors.getColor(chip, iconAttr))
-        row.addView(chip)
 
         chip.setOnClickListener {
             chip.isChecked = SearchStatePolicy.activeFilterCount(f) > 0
@@ -302,17 +271,25 @@ class SearchFilterChips(
     }
 
     private fun activeInputChip(text: String, onTap: () -> Unit, onClear: () -> Unit) {
-        val chip = LayoutInflater.from(activity)
-            .inflate(R.layout.item_search_input_chip, row, false) as Chip
+        val chip = chip("set:$text", R.layout.item_search_input_chip)
         chip.text = text
         chip.contentDescription = text
         chip.closeIconContentDescription = activity.getString(R.string.remove_filter, text)
         chip.setOnClickListener { onTap() }
         chip.setOnCloseIconClickListener { onClear() }
-        row.addView(chip)
     }
 
     companion object {
+        private val TYPES = linkedMapOf(
+            SearchType.ALL to R.string.all,
+            SearchType.ANIME to R.string.anime,
+            SearchType.MANGA to R.string.manga,
+            SearchType.CHARACTER to R.string.characters,
+            SearchType.STAFF to R.string.staff,
+            SearchType.STUDIO to R.string.studios,
+            SearchType.USER to R.string.users,
+        )
+
         fun pretty(raw: String): String = SearchFiltersSheet.pretty(raw)
     }
 }

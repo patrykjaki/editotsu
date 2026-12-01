@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.AnilistSearch
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistSearch.SearchType
 import ani.dantotsu.media.GenreTagSheet
@@ -313,15 +314,30 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
     }
 
     @Test
-    fun `mixed All search hides Filters chip and shows All type chip`() {
+    fun `All shows every type and no Filters, one type folds the others away`() {
         val intent = Intent().putExtra("type", "ALL")
         val activity = Robolectric.buildActivity(SearchActivity::class.java, intent).setup().get()
         idle()
 
         val chipRow = activity.findViewById<LinearLayout>(R.id.searchChips)
         val rowChips = chips(chipRow)
-        assertEquals("All mode has only the type chip", 1, rowChips.size)
-        assertTrue(rowChips[0].text.toString().startsWith("All"))
+        assertEquals(
+            listOf("All", "Anime", "Manga", "Characters", "Staff", "Studios", "Users"),
+            rowChips.map { it.text.toString() },
+        )
+        assertEquals(listOf("All"), rowChips.filter { it.isChecked }.map { it.text.toString() })
+
+        // the same screen narrows to a type and comes back
+        activity.switchToType(AnilistSearch.SearchType.CHARACTER, autoSearch = false)
+        idle()
+        assertEquals(1, chips(chipRow).size)
+        assertTrue(chips(chipRow)[0].text.toString().startsWith("Characters"))
+        activity.switchToType(AnilistSearch.SearchType.MANGA, autoSearch = false)
+        idle()
+        assertEquals(2, chips(chipRow).size)
+        activity.onBackPressedDispatcher.onBackPressed()
+        idle()
+        assertEquals(7, chips(chipRow).size)
     }
 
     private fun renderSheetInTheme(

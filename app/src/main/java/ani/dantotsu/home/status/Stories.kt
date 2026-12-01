@@ -392,6 +392,10 @@ class Stories @JvmOverloads constructor(
         when (story.typename) {
             "ListActivity" -> {
                 visible(true)
+                val isPlanning = story.status?.contains("plans", ignoreCase = true) == true
+                val effectiveProgress = story.progress?.trim()?.takeUnless {
+                    it.isEmpty() || (isPlanning && it == "0")
+                }
                 val text = "${
                     story.status?.replaceFirstChar {
                         if (it.isLowerCase()) {
@@ -400,7 +404,7 @@ class Stories @JvmOverloads constructor(
                             it.toString()
                         }
                     }
-                } ${story.progress ?: story.media?.title?.userPreferred} " +
+                } ${effectiveProgress ?: story.media?.title?.userPreferred} " +
                     if (
                         story.status?.contains("completed") == false &&
                         !story.status.contains("plans") &&

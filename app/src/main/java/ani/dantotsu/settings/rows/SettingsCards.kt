@@ -35,6 +35,21 @@ internal object SettingsCards {
         margins(view, top = if (first) topMarginDp else GAP_DP)
     }
 
+    /** Rounds a card row's top or bottom corners from their place in the section ([f] 0) to a card of its own (1). */
+    fun detach(view: View, first: Boolean, last: Boolean, topF: Float, bottomF: Float) {
+        val d = view.resources.displayMetrics.density
+        fun corner(outer: Boolean, f: Float) = if (outer) OUTER_DP * d else (INNER_DP + (OUTER_DP - INNER_DP) * f).coerceAtLeast(0f) * d
+        val top = corner(first, topF)
+        val bottom = corner(last, bottomF)
+        val shape = ShapeAppearanceModel.builder()
+            .setTopLeftCornerSize(top).setTopRightCornerSize(top)
+            .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom).build()
+        val background = view.background as? RippleDrawable ?: return
+        for (i in 0 until background.numberOfLayers) {
+            (background.getDrawable(i) as? MaterialShapeDrawable)?.shapeAppearanceModel = shape
+        }
+    }
+
     /** A MaterialButton row (the avatar sheet's shortcuts): same card shape, fill and margins via the button's own shape and tint. */
     fun applyToButton(button: MaterialButton, first: Boolean, last: Boolean, topMarginDp: Int = 0) {
         button.shapeAppearanceModel = shape(button, first, last)

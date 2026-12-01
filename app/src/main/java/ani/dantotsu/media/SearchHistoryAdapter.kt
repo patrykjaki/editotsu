@@ -97,6 +97,10 @@ class SearchHistoryAdapter(
         PrefManager.setVal(historyType, searchHistory)
     }
 
+    fun removeAt(position: Int) {
+        if (position in 0 until itemCount) remove(getItem(position))
+    }
+
     fun clearHistory() {
         searchHistory?.clear()
         PrefManager.setVal(historyType, searchHistory)

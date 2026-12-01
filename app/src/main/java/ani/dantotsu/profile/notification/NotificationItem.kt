@@ -1,9 +1,14 @@
 package ani.dantotsu.profile.notification
 
-import android.view.Gravity
+import android.content.res.ColorStateList
+import android.graphics.LinearGradient
+import android.graphics.Shader
+import android.graphics.drawable.PaintDrawable
+import android.graphics.drawable.ShapeDrawable
+import android.graphics.drawable.shapes.RectShape
 import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
+import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
@@ -26,20 +31,47 @@ import ani.dantotsu.snackString
 import ani.dantotsu.toPx
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
+import com.google.android.material.color.MaterialColors
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.viewbinding.BindableItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal object NotificationScrim {
+    // Horizontal scrim stops over blurred banner art: solid enough across the text region so
+    // colorOnSurface / colorPrimary / colorOnSurfaceVariant pass 4.5:1 in light, dark and OLED,
+    // fading toward the far edge so the banner art remains visible.
+    val POSITIONS = floatArrayOf(0f, 0.55f, 1f)
+    val ALPHAS = intArrayOf(0xF5, 0xE6, 0xAD)
+
+    fun colorsFor(surfaceColor: Int): IntArray = IntArray(ALPHAS.size) { index ->
+        (surfaceColor and 0x00FFFFFF) or (ALPHAS[index] shl 24)
+    }
+
+    fun createDrawable(surfaceColor: Int, isRtl: Boolean): PaintDrawable {
+        val colors = colorsFor(surfaceColor)
+        return PaintDrawable().apply {
+            shape = RectShape()
+            shaderFactory = object : ShapeDrawable.ShaderFactory() {
+                override fun resize(width: Int, height: Int): Shader {
+                    val startX = if (isRtl) width.toFloat() else 0f
+                    val endX = if (isRtl) 0f else width.toFloat()
+                    return LinearGradient(startX, 0f, endX, 0f, colors, POSITIONS, Shader.TileMode.CLAMP)
+                }
+            }
+        }
+    }
+}
+
 class NotificationItem(
     private val notification: Notification,
     val type: NotificationFragment.Companion.NotificationType,
     val parentAdapter: GroupieAdapter,
     val clickCallback: (Int, Int?, NotificationClickType) -> Unit,
-
-    ) : BindableItem<ItemNotificationBinding>() {
+) : BindableItem<ItemNotificationBinding>() {
     private lateinit var binding: ItemNotificationBinding
+
     override fun bind(viewBinding: ItemNotificationBinding, position: Int) {
         binding = viewBinding
         setAnimation(binding.root.context, binding.root)
@@ -47,20 +79,22 @@ class NotificationItem(
     }
 
     fun dialog() {
-        val notificationType = NotificationType.entries.find { it.value == notification.notificationType } ?: return
+        val notificationType =
+            NotificationType.entries.find { it.value == notification.notificationType } ?: return
         val canDeleteLocal = type == COMMENT || type == SUBSCRIPTION
         val canUnsubscribeActivity =
             notificationType == NotificationType.ACTIVITY_REPLY_SUBSCRIBED && notification.activityId != null
 
         if (!canDeleteLocal && !canUnsubscribeActivity) return
 
-        binding.root.context.customAlertDialog().apply {
+        val context = binding.root.context
+        context.customAlertDialog().apply {
             if (canDeleteLocal) {
                 setTitle(R.string.delete)
             } else {
                 setTitle(R.string.activity_subscription)
             }
-            setMessage(ActivityItemBuilder.getContent(notification))
+            setMessage(ActivityItemBuilder.getContent(context, notification))
             if (canDeleteLocal) {
                 setPosButton(R.string.yes) {
                     if (type == COMMENT) {
@@ -87,11 +121,11 @@ class NotificationItem(
                 val unsubscribeAction = {
                     val activityId = notification.activityId
                     if (activityId == null) {
-                        snackString(binding.root.context.getString(R.string.activity_unsubscribe_failed))
+                        snackString(context.getString(R.string.activity_unsubscribe_failed))
                     } else {
                         val lifecycleOwner = binding.root.findViewTreeLifecycleOwner()
                         if (lifecycleOwner == null) {
-                            snackString(binding.root.context.getString(R.string.activity_unsubscribe_unavailable))
+                            snackString(context.getString(R.string.activity_unsubscribe_unavailable))
                         } else {
                             lifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                                 val success = runCatching {
@@ -104,9 +138,9 @@ class NotificationItem(
                                 }.getOrDefault(false)
                                 withContext(Dispatchers.Main) {
                                     if (success) {
-                                        snackString(binding.root.context.getString(R.string.activity_unsubscribed))
+                                        snackString(context.getString(R.string.activity_unsubscribed))
                                     } else {
-                                        snackString(binding.root.context.getString(R.string.activity_unsubscribe_failed))
+                                        snackString(context.getString(R.string.activity_unsubscribe_failed))
                                     }
                                 }
                             }
@@ -122,18 +156,14 @@ class NotificationItem(
             setNegButton(R.string.no)
             show()
         }
-
     }
 
-    override fun getLayout(): Int {
-        return R.layout.item_notification
-    }
+    override fun getLayout(): Int = R.layout.item_notification
 
-    override fun initializeViewBinding(view: View): ItemNotificationBinding {
-        return ItemNotificationBinding.bind(view)
-    }
+    override fun initializeViewBinding(view: View): ItemNotificationBinding =
+        ItemNotificationBinding.bind(view)
 
-    private fun getNotificationTypeIcon(notificationType: NotificationType): Int {
+    private fun getNotificationTypeIcon(notificationType: NotificationType?): Int {
         return when (notificationType) {
             NotificationType.ACTIVITY_LIKE,
             NotificationType.ACTIVITY_REPLY_LIKE,
@@ -144,10 +174,10 @@ class NotificationItem(
             NotificationType.THREAD_COMMENT_REPLY,
             NotificationType.COMMENT_REPLY -> R.drawable.ic_round_reply_24
 
-            NotificationType.ACTIVITY_MESSAGE -> R.drawable.ic_round_remove_red_eye_24
+            NotificationType.ACTIVITY_MESSAGE -> R.drawable.ic_round_mail_24
 
             NotificationType.FOLLOWING -> R.drawable.ic_round_person_24
-            
+
             NotificationType.ACTIVITY_MENTION,
             NotificationType.THREAD_COMMENT_MENTION -> R.drawable.ic_round_comment_24
 
@@ -163,355 +193,213 @@ class NotificationItem(
 
             NotificationType.MEDIA_DELETION -> R.drawable.ic_round_delete_24
 
-            NotificationType.COMMENT_WARNING -> R.drawable.ic_round_notifications_active_24
-
+            NotificationType.COMMENT_WARNING,
             NotificationType.DANTOTSU_UPDATE -> R.drawable.ic_round_notifications_active_24
+
+            null -> R.drawable.ic_round_notifications_none_24
         }
     }
 
-    private fun image(
+    private fun bindArtwork(
         user: Boolean = false,
         commentNotification: Boolean = false,
-        newRelease: Boolean = false
+        newRelease: Boolean = false,
+        deletedMedia: Boolean = false,
     ) {
+        val bannerUrl = when {
+            deletedMedia -> null
+            newRelease -> notification.banner ?: notification.image
+            user -> notification.user?.bannerImage ?: notification.user?.avatar?.medium
+            else -> notification.media?.bannerImage ?: notification.media?.coverImage?.large
+        }
 
-        val cover = if (user) notification.user?.bannerImage
-            ?: notification.user?.avatar?.medium else notification.media?.bannerImage
-            ?: notification.media?.coverImage?.large
-        blurImage(binding.notificationBannerImage, if (newRelease) notification.banner else cover)
-
-        val defaultHeight = 153.toPx
-
-        val userHeight = 90.toPx
-
-        val textMarginStart = 125.toPx
-
-        if (user) {
-            val iconParams = binding.notificationTypeIcon.layoutParams as FrameLayout.LayoutParams
-            iconParams.gravity = Gravity.TOP or Gravity.END
-            iconParams.topMargin = 8.toPx
-            iconParams.marginEnd = 12.toPx
-            binding.notificationTypeIcon.layoutParams = iconParams
-            
-            binding.notificationCover.visibility = View.GONE
-            binding.notificationCoverUser.visibility = View.VISIBLE
-            binding.notificationCoverUserContainer.visibility = View.VISIBLE
-            if (commentNotification) {
-                binding.notificationCoverUser.setImageResource(R.drawable.ic_dantotsu_round)
-                binding.notificationCoverUser.scaleX = 1.4f
-                binding.notificationCoverUser.scaleY = 1.4f
-            } else {
-                binding.notificationCoverUser.loadImage(notification.user?.avatar?.large)
-            }
-            binding.notificationBannerImage.layoutParams.height = userHeight
-            binding.notificationGradiant.layoutParams.height = userHeight
-
-            val textParams = binding.notificationTextContainer.layoutParams as ViewGroup.MarginLayoutParams
-            textParams.marginStart = userHeight
-            textParams.marginEnd = 48.toPx
-            binding.notificationTextContainer.layoutParams = textParams
+        if (!bannerUrl.isNullOrBlank()) {
+            binding.notificationBannerImage.isVisible = true
+            blurImage(binding.notificationBannerImage, bannerUrl)
         } else {
-            val iconParams = binding.notificationTypeIcon.layoutParams as FrameLayout.LayoutParams
-            iconParams.gravity = Gravity.TOP or Gravity.END
-            iconParams.topMargin = 16.toPx
-            iconParams.marginEnd = 16.toPx
-            binding.notificationTypeIcon.layoutParams = iconParams
-            
-            binding.notificationCover.visibility = View.VISIBLE
-            binding.notificationCoverUser.visibility = View.VISIBLE
-            binding.notificationCoverUserContainer.visibility = View.GONE
-            binding.notificationCover.loadImage(if (newRelease) notification.image else notification.media?.coverImage?.large)
-            binding.notificationBannerImage.layoutParams.height = defaultHeight
-            binding.notificationGradiant.layoutParams.height = defaultHeight
-            (binding.notificationTextContainer.layoutParams as ViewGroup.MarginLayoutParams).marginStart =
-                textMarginStart
+            binding.notificationBannerImage.setImageDrawable(null)
+            binding.notificationBannerImage.isVisible = false
+        }
+
+        val surfaceColor = MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorSurfaceContainer,
+        )
+        val isRtl = binding.root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        binding.notificationScrim.background = NotificationScrim.createDrawable(surfaceColor, isRtl)
+
+        // Reset recycled avatar properties cleanly before binding.
+        binding.notificationCoverUser.scaleX = 1f
+        binding.notificationCoverUser.scaleY = 1f
+        binding.notificationCoverUser.setPadding(0, 0, 0, 0)
+        ImageViewCompat.setImageTintList(binding.notificationCoverUser, null)
+
+        when {
+            deletedMedia -> {
+                binding.notificationCoverContainer.isVisible = false
+                binding.notificationCoverUserContainer.isVisible = true
+                val iconPad = 12.toPx
+                binding.notificationCoverUser.setPadding(iconPad, iconPad, iconPad, iconPad)
+                binding.notificationCoverUser.setImageResource(R.drawable.ic_round_movie_filter_24)
+                val variantColor = MaterialColors.getColor(
+                    binding.root,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant,
+                )
+                ImageViewCompat.setImageTintList(
+                    binding.notificationCoverUser,
+                    ColorStateList.valueOf(variantColor),
+                )
+            }
+
+            user -> {
+                binding.notificationCoverContainer.isVisible = false
+                binding.notificationCoverUserContainer.isVisible = true
+                if (commentNotification) {
+                    binding.notificationCoverUser.setImageResource(R.drawable.ic_dantotsu_round)
+                    binding.notificationCoverUser.scaleX = 1.4f
+                    binding.notificationCoverUser.scaleY = 1.4f
+                } else {
+                    binding.notificationCoverUser.loadImage(notification.user?.avatar?.large)
+                }
+            }
+
+            else -> {
+                binding.notificationCoverUserContainer.isVisible = false
+                binding.notificationCoverContainer.isVisible = true
+                val coverUrl = if (newRelease) notification.image else notification.media?.coverImage?.large
+                binding.notificationCover.loadImage(coverUrl)
+            }
         }
     }
 
     private fun setBinding() {
-        val notificationType: NotificationType =
-            NotificationType.valueOf(notification.notificationType)
-        binding.notificationText.text = ActivityItemBuilder.getContent(notification)
-        binding.notificationDate.text = ActivityItemBuilder.getDateTime(notification.createdAt)
+        val context = binding.root.context
+        val notificationType = NotificationType.entries.find {
+            it.value == notification.notificationType
+        }
+        val primaryColor = MaterialColors.getColor(
+            binding.root,
+            androidx.appcompat.R.attr.colorPrimary,
+        )
+        binding.notificationText.text =
+            ActivityItemBuilder.getStyledContent(context, notification, primaryColor)
+        binding.notificationDate.text =
+            ActivityItemBuilder.getDateTime(context, notification.createdAt)
         binding.notificationTypeIcon.setImageResource(getNotificationTypeIcon(notificationType))
 
-        when (notificationType) {
-            NotificationType.ACTIVITY_MESSAGE -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
-                }
-            }
+        binding.notificationCard.setOnClickListener(null)
+        binding.notificationCoverUserContainer.setOnClickListener(null)
+        binding.notificationCoverUserContainer.isClickable = false
+        binding.notificationCoverContainer.setOnClickListener(null)
+        binding.notificationCoverContainer.isClickable = false
 
-            NotificationType.ACTIVITY_REPLY -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
+        fun bindUserAvatarClick() {
+            binding.notificationCoverUserContainer.isClickable = true
+            binding.notificationCoverUserContainer.setOnClickListener {
+                clickCallback(notification.user?.id ?: 0, null, NotificationClickType.USER)
+            }
+        }
+
+        when (notificationType) {
+            NotificationType.ACTIVITY_MESSAGE,
+            NotificationType.ACTIVITY_REPLY,
+            NotificationType.ACTIVITY_MENTION,
+            NotificationType.ACTIVITY_LIKE,
+            NotificationType.ACTIVITY_REPLY_LIKE,
+            NotificationType.ACTIVITY_REPLY_SUBSCRIBED -> {
+                bindArtwork(user = true)
+                bindUserAvatarClick()
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.activityId ?: 0, null, NotificationClickType.ACTIVITY)
                 }
             }
 
             NotificationType.FOLLOWING -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.userId ?: 0, null, NotificationClickType.USER
-                    )
+                bindArtwork(user = true)
+                bindUserAvatarClick()
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.userId ?: 0, null, NotificationClickType.USER)
                 }
             }
 
-            NotificationType.ACTIVITY_MENTION -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
-                }
-            }
-
-            NotificationType.THREAD_COMMENT_MENTION -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-            }
-
-            NotificationType.THREAD_SUBSCRIBED -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-            }
-
+            NotificationType.THREAD_COMMENT_MENTION,
+            NotificationType.THREAD_SUBSCRIBED,
             NotificationType.THREAD_COMMENT_REPLY -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-            }
-
-            NotificationType.AIRING -> {
-                binding.notificationCover.loadImage(notification.media?.coverImage?.large)
-                image()
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.media?.id ?: 0, null, NotificationClickType.MEDIA
-                    )
-                }
-            }
-
-            NotificationType.ACTIVITY_LIKE -> {
-                image(true)
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
-                }
-            }
-
-            NotificationType.ACTIVITY_REPLY_LIKE -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
+                bindArtwork(user = true)
+                bindUserAvatarClick()
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.user?.id ?: 0, null, NotificationClickType.USER)
                 }
             }
 
             NotificationType.THREAD_LIKE -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.thread?.id ?: 0, null, NotificationClickType.THREAD
-                    )
+                bindArtwork(user = true)
+                bindUserAvatarClick()
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.thread?.id ?: 0, null, NotificationClickType.THREAD)
                 }
             }
 
             NotificationType.THREAD_COMMENT_LIKE -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
+                bindArtwork(user = true)
+                bindUserAvatarClick()
+                binding.notificationCard.setOnClickListener {
                     clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.thread?.id ?: 0, notification.commentId, NotificationClickType.THREAD
+                        notification.thread?.id ?: 0,
+                        notification.commentId,
+                        NotificationClickType.THREAD,
                     )
                 }
             }
 
-            NotificationType.ACTIVITY_REPLY_SUBSCRIBED -> {
-                binding.notificationCover.loadImage(notification.user?.avatar?.large)
-                image(true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.user?.id ?: 0, null, NotificationClickType.USER
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.activityId ?: 0, null, NotificationClickType.ACTIVITY
-                    )
-                }
-            }
-
-            NotificationType.RELATED_MEDIA_ADDITION -> {
-                binding.notificationCover.loadImage(notification.media?.coverImage?.large)
-                image()
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.media?.id ?: 0, null, NotificationClickType.MEDIA
-                    )
-                }
-            }
-
-            NotificationType.MEDIA_DATA_CHANGE -> {
-                binding.notificationCover.loadImage(notification.media?.coverImage?.large)
-                image()
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.media?.id ?: 0, null, NotificationClickType.MEDIA
-                    )
-                }
-            }
-
+            NotificationType.AIRING,
+            NotificationType.RELATED_MEDIA_ADDITION,
+            NotificationType.MEDIA_DATA_CHANGE,
             NotificationType.MEDIA_MERGE -> {
-                binding.notificationCover.loadImage(notification.media?.coverImage?.large)
-                image()
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.media?.id ?: 0, null, NotificationClickType.MEDIA
-                    )
+                bindArtwork()
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.media?.id ?: 0, null, NotificationClickType.MEDIA)
                 }
             }
 
             NotificationType.MEDIA_DELETION -> {
-                binding.notificationCover.visibility = View.GONE
+                bindArtwork(deletedMedia = true)
             }
 
-            NotificationType.COMMENT_REPLY -> {
-                image(user = true, commentNotification = true)
-                if (notification.commentId != null && notification.mediaId != null) {
-                    binding.notificationBannerImage.setOnClickListener {
-                        clickCallback(
-                            notification.mediaId,
-                            notification.commentId,
-                            NotificationClickType.COMMENT
-                        )
-                    }
-                }
-            }
-
+            NotificationType.COMMENT_REPLY,
             NotificationType.COMMENT_WARNING -> {
-                image(user = true, commentNotification = true)
+                bindArtwork(user = true, commentNotification = true)
                 if (notification.commentId != null && notification.mediaId != null) {
-                    binding.notificationBannerImage.setOnClickListener {
+                    binding.notificationCard.setOnClickListener {
                         clickCallback(
                             notification.mediaId,
                             notification.commentId,
-                            NotificationClickType.COMMENT
+                            NotificationClickType.COMMENT,
                         )
                     }
                 }
             }
 
-            NotificationType.DANTOTSU_UPDATE -> {
-                image(user = true)
+            NotificationType.DANTOTSU_UPDATE,
+            null -> {
+                bindArtwork(user = true)
             }
 
             NotificationType.SUBSCRIPTION -> {
-                image(newRelease = true)
-                binding.notificationCoverUser.setOnClickListener {
-                    clickCallback(
-                        notification.mediaId ?: 0, null, NotificationClickType.MEDIA
-                    )
-                }
-                binding.notificationBannerImage.setOnClickListener {
-                    clickCallback(
-                        notification.mediaId ?: 0, null, NotificationClickType.MEDIA
-                    )
+                bindArtwork(newRelease = true)
+                binding.notificationCard.setOnClickListener {
+                    clickCallback(notification.mediaId ?: 0, null, NotificationClickType.MEDIA)
                 }
             }
         }
-        binding.notificationCoverUser.setOnLongClickListener {
+
+        binding.notificationCoverUserContainer.setOnLongClickListener {
             dialog()
             true
         }
-        binding.notificationBannerImage.setOnLongClickListener {
+        binding.notificationCard.setOnLongClickListener {
             dialog()
             true
         }
     }
-
 }

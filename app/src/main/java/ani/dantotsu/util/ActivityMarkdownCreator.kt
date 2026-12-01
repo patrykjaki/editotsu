@@ -1,13 +1,17 @@
 package ani.dantotsu.util
 
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
 import ani.dantotsu.R
 import ani.dantotsu.buildMarkwon
@@ -15,10 +19,8 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistMutations
 import ani.dantotsu.databinding.ActivityMarkdownCreatorBinding
 import ani.dantotsu.initActivity
-import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
-import ani.dantotsu.others.AndroidBug5497Workaround
-import android.widget.ArrayAdapter
+import ani.dantotsu.others.setIconToggleSelected
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.toast
@@ -31,6 +33,37 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.core.util.lang.launchIO
 
+internal object MarkdownComposerCopy {
+    data class CopySpec(
+        val titleRes: Int,
+        val titleArg: String? = null,
+        val hintRes: Int,
+    )
+
+    fun resolve(type: String, isEdit: Boolean, recipientName: String?): CopySpec {
+        val hintRes = if (type == "activity") {
+            R.string.composer_hint_status
+        } else {
+            R.string.composer_hint_reply
+        }
+        val cleanRecipient = recipientName?.trim()?.takeIf { it.isNotEmpty() }
+        val (titleRes, titleArg) = when {
+            type == "bio" -> R.string.composer_title_edit_bio to null
+            isEdit -> R.string.edit to null
+            type == "activity" -> R.string.composer_title_new_status to null
+            type == "replyActivity" || type == "threadComment" -> R.string.reply to null
+            type == "message" && cleanRecipient != null ->
+                R.string.composer_title_message_to to cleanRecipient
+
+            type == "message" -> R.string.composer_title_message to null
+            type == "review" -> R.string.composer_title_new_review to null
+            type == "thread" -> R.string.composer_title_new_thread to null
+            else -> R.string.reply to null
+        }
+        return CopySpec(titleRes = titleRes, titleArg = titleArg, hintRes = hintRes)
+    }
+}
+
 class ActivityMarkdownCreator : AppCompatActivity() {
     private lateinit var binding: ActivityMarkdownCreatorBinding
     private lateinit var type: String
@@ -38,11 +71,13 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     private var ping: String? = null
     private var parentId: Int = 0
     private var isPreviewMode: Boolean = false
+    private var lastBottomInset: Int = 0
+    private val markwon by lazy { buildMarkwon(this, false, anilist = true) }
 
     enum class MarkdownFormat(
         val syntax: String,
         val selectionOffset: Int,
-        val imageViewId: Int
+        val viewId: Int,
     ) {
         BOLD("****", 2, R.id.formatBold),
         ITALIC("**", 1, R.id.formatItalic),
@@ -58,7 +93,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         CENTERED("~~~~~~", 3, R.id.formatCenter),
         QUOTE("> ", 2, R.id.formatQuote),
         CODE("``", 1, R.id.formatCode),
-        UNDERLINE("<u></u>", 4, 0)
+        UNDERLINE("<u></u>", 4, 0),
     }
 
     companion object {
@@ -73,18 +108,32 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         ThemeManager(this).applyTheme()
         initActivity(this)
         binding = ActivityMarkdownCreatorBinding.inflate(layoutInflater)
-        binding.markdownCreatorToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            topMargin = statusBarHeight
-        }
-        binding.markdownOptionsContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin += navBarHeight
-        }
         setContentView(binding.root)
-        AndroidBug5497Workaround.assistActivity(this) {}
 
-        val params = binding.createButton.layoutParams as ViewGroup.MarginLayoutParams
-        params.marginEnd = 16 * resources.displayMetrics.density.toInt()
-        binding.createButton.layoutParams = params
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val topInset = if (systemBars.top > 0) systemBars.top else statusBarHeight
+            lastBottomInset = maxOf(systemBars.bottom, ime.bottom)
+
+            binding.markdownCreatorHeader.updatePadding(
+                left = systemBars.left,
+                top = topInset,
+                right = systemBars.right,
+            )
+            binding.markdownScrollView.updatePadding(
+                left = systemBars.left,
+                right = systemBars.right,
+                bottom = if (isPreviewMode) lastBottomInset else 0,
+            )
+            binding.markdownOptionsContainer.updatePadding(
+                left = systemBars.left,
+                right = systemBars.right,
+                bottom = lastBottomInset,
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
 
         if (intent.hasExtra("type")) {
             type = intent.getStringExtra("type")!!
@@ -96,6 +145,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         val editId = intent.getIntExtra("edit", -1)
         val userId = intent.getIntExtra("userId", -1)
         val mediaId = intent.getIntExtra("mediaId", -1)
+        val recipientName = intent.getStringExtra("recipientName")
+            ?: intent.getStringExtra("username")
         val initialSummary = intent.getStringExtra("summary") ?: ""
         val initialScore = intent.getIntExtra("score", 0)
         val initialTitle = intent.getStringExtra("title") ?: ""
@@ -105,16 +156,45 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         var private = intent.getBooleanExtra("private", false)
         parentId = intent.getIntExtra("parentId", -1)
 
+        val copy = MarkdownComposerCopy.resolve(
+            type = type,
+            isEdit = editId != -1,
+            recipientName = recipientName,
+        )
+        binding.markdownCreatorTitle.text = if (copy.titleArg != null) {
+            getString(copy.titleRes, copy.titleArg)
+        } else {
+            getString(copy.titleRes)
+        }
+        val hintText = getString(copy.hintRes)
+        binding.editText.hint = hintText
+        binding.markdownPreview.hint = hintText
+
         ping = intent.getStringExtra("other")
         text = ping ?: ""
         binding.editText.setText(text)
+        updateSendEnabled()
+
+        val markwonEditor = MarkwonEditor.create(markwon)
+        binding.editText.addTextChangedListener(
+            MarkwonEditorTextWatcher.withProcess(markwonEditor)
+        )
         binding.editText.addTextChangedListener {
             if (!isPreviewMode) {
                 text = it.toString()
             }
+            updateSendEnabled()
             if (type == "review") {
-                binding.reviewBodyCountText.text = "Review body: ${it?.length ?: 0} / 2200 min characters"
+                binding.reviewBodyCountText.text =
+                    "Review body: ${it?.length ?: 0} / 2200 min characters"
             }
+        }
+
+        fun renderPrivateToggle(checked: Boolean) {
+            binding.privateButton.setIconResource(
+                if (checked) R.drawable.ic_round_lock_24 else R.drawable.ic_round_lock_open_24
+            )
+            binding.privateButton.setIconToggleSelected(checked)
         }
 
         when (type) {
@@ -125,33 +205,37 @@ class ActivityMarkdownCreator : AppCompatActivity() {
             }
 
             "activity" -> {
-                binding.privateCheckbox.visibility = ViewGroup.GONE
+                binding.privateButton.isVisible = false
             }
 
             "message" -> {
                 if (editId == -1) {
-                    binding.privateCheckbox.visibility = ViewGroup.VISIBLE
+                    binding.privateButton.isVisible = true
+                    binding.privateButton.isChecked = private
+                    renderPrivateToggle(private)
                 }
             }
 
             "review" -> {
-                binding.reviewInputsContainer.visibility = ViewGroup.VISIBLE
-                binding.privateCheckbox.visibility = ViewGroup.VISIBLE
+                binding.reviewInputsContainer.isVisible = true
+                binding.privateButton.isVisible = true
                 if (initialSummary.isNotEmpty()) binding.reviewSummaryEditText.setText(initialSummary)
                 if (initialScore > 0) binding.reviewScoreEditText.setText(initialScore.toString())
-                binding.privateCheckbox.isChecked = private
-                binding.reviewBodyCountText.text = "Review body: ${text.length} / 2200 min characters"
+                binding.privateButton.isChecked = private
+                renderPrivateToggle(private)
+                binding.reviewBodyCountText.text =
+                    "Review body: ${text.length} / 2200 min characters"
             }
 
             "thread" -> {
-                binding.threadTitleLayout.visibility = ViewGroup.VISIBLE
-                binding.threadCategoryLayout.visibility = ViewGroup.VISIBLE
+                binding.threadTitleLayout.isVisible = true
+                binding.threadCategoryLayout.isVisible = true
                 if (initialTitle.isNotEmpty()) binding.threadTitleEditText.setText(initialTitle)
                 val categoryNames = FORUM_CATEGORIES.map { it.second }
                 val categoryAdapter = ArrayAdapter(
                     this,
                     android.R.layout.simple_dropdown_item_1line,
-                    categoryNames
+                    categoryNames,
                 )
                 binding.threadCategoryAutoComplete.setAdapter(categoryAdapter)
                 val defaultCategory = FORUM_CATEGORIES.find { it.first == selectedCategoryId }
@@ -163,20 +247,31 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                 }
             }
         }
-        binding.privateCheckbox.setOnCheckedChangeListener { _, isChecked ->
+
+        binding.privateButton.addOnCheckedChangeListener { _, isChecked ->
             private = isChecked
+            renderPrivateToggle(isChecked)
         }
+
         if (type == "bio" && text.isBlank()) {
             launchIO {
                 val currentBio = Anilist.userid?.let { Anilist.query.getUserRawBio(it) } ?: ""
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                withContext(Dispatchers.Main) {
                     if (currentBio.isNotBlank() && !isFinishing) {
                         text = currentBio
                         binding.editText.setText(currentBio)
                         binding.editText.setSelection(currentBio.length)
+                        updateSendEnabled()
                     }
                 }
             }
+        }
+
+        binding.previewButton.setIconToggleSelected(false)
+        binding.previewButton.addOnCheckedChangeListener { button, isChecked ->
+            isPreviewMode = isChecked
+            button.setIconToggleSelected(isChecked)
+            previewMarkdown(isChecked)
         }
         previewMarkdown(false)
 
@@ -227,7 +322,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                             } else {
                                 Anilist.mutation.postActivity(text)
                             }
-                            //"review" -> Anilist.mutation.postReview(text)
+
                             "review" -> {
                                 val score = scoreText.toIntOrNull() ?: 0
                                 Anilist.mutation.postReview(
@@ -236,7 +331,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                                     mediaId = mediaId,
                                     score = score,
                                     edit = if (isEdit) editId else null,
-                                    isPrivate = private
+                                    isPrivate = private,
                                 )
                             }
 
@@ -244,18 +339,19 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                                 val ok = Anilist.mutation.updateUserBio(text)
                                 AnilistMutations.PostResult(
                                     ok,
-                                    if (ok) "Profile bio updated" else "Failed to update bio"
+                                    if (ok) "Profile bio updated" else "Failed to update bio",
                                 )
                             }
 
                             "thread" -> {
-                                val mediaCategories = intent.getIntegerArrayListExtra("mediaCategories")
+                                val mediaCategories =
+                                    intent.getIntegerArrayListExtra("mediaCategories")
                                 Anilist.mutation.saveThread(
                                     title = titleText,
                                     body = text,
                                     categories = arrayListOf(selectedCategoryId),
                                     mediaCategories = mediaCategories,
-                                    edit = if (isEdit) editId else null
+                                    edit = if (isEdit) editId else null,
                                 )
                             }
 
@@ -266,7 +362,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                                     threadId = threadId,
                                     comment = text,
                                     parentCommentId = parentCommentId,
-                                    edit = if (isEdit) editId else null
+                                    edit = if (isEdit) editId else null,
                                 )
                             }
 
@@ -301,23 +397,18 @@ class ActivityMarkdownCreator : AppCompatActivity() {
             }
         }
 
-        binding.previewCheckbox.setOnClickListener {
-            isPreviewMode = !isPreviewMode
-            previewMarkdown(isPreviewMode)
-            if (isPreviewMode) {
-                toast("Preview enabled")
-            } else {
-                toast("Preview disabled")
-            }
-        }
         binding.editText.requestFocus()
         setupMarkdownButtons()
     }
 
+    private fun updateSendEnabled() {
+        binding.createButton.isEnabled = text.isNotBlank()
+    }
+
     private fun setupMarkdownButtons() {
         MarkdownFormat.entries.forEach { format ->
-            if (format.imageViewId != 0) {
-                findViewById<ImageView>(format.imageViewId)?.setOnClickListener {
+            if (format.viewId != 0) {
+                findViewById<View>(format.viewId)?.setOnClickListener {
                     applyMarkdownFormat(format)
                 }
             }
@@ -325,8 +416,10 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     }
 
     private fun applyMarkdownFormat(format: MarkdownFormat) {
-        val start = binding.editText.selectionStart
-        val end = binding.editText.selectionEnd
+        val rawStart = binding.editText.selectionStart.coerceAtLeast(0)
+        val rawEnd = binding.editText.selectionEnd.coerceAtLeast(0)
+        val start = minOf(rawStart, rawEnd)
+        val end = maxOf(rawStart, rawEnd)
 
         if (start != end) {
             val selectedText = binding.editText.text?.substring(start, end) ?: ""
@@ -346,8 +439,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                         String.format(format.syntax, selectedText)
                     } else {
                         format.syntax.substring(0, format.selectionOffset) +
-                                selectedText +
-                                format.syntax.substring(format.selectionOffset)
+                            selectedText +
+                            format.syntax.substring(format.selectionOffset)
                     }
                 }
             }
@@ -365,12 +458,11 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         }
     }
 
-
     private fun showInputDialog(format: MarkdownFormat, position: Int) {
         val inputLayout = TextInputLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
             isHintEnabled = true
@@ -379,7 +471,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         val inputEditText = TextInputEditText(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                LinearLayout.LayoutParams.WRAP_CONTENT,
             )
         }
 
@@ -389,12 +481,12 @@ class ActivityMarkdownCreator : AppCompatActivity() {
             addView(inputLayout)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
             )
             setPadding(0, 0, 0, 0)
         }
         customAlertDialog().apply {
-            setTitle("Paste your link here")
+            setTitle(getString(R.string.composer_paste_link))
             setCustomView(container)
             setPosButton(getString(R.string.ok)) {
                 val input = inputEditText.text.toString()
@@ -409,8 +501,12 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     }
 
     private fun previewMarkdown(preview: Boolean) {
-        val markwon = buildMarkwon(this, false, anilist = true)
+        binding.markdownOptionsContainer.isVisible = !preview
+        binding.markdownScrollView.updatePadding(
+            bottom = if (preview) lastBottomInset else 0,
+        )
         if (preview) {
+            WindowInsetsControllerCompat(window, binding.root).hide(WindowInsetsCompat.Type.ime())
             binding.editText.isVisible = false
             binding.editText.isEnabled = false
             binding.markdownPreview.isVisible = true
@@ -418,12 +514,10 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         } else {
             binding.editText.isVisible = true
             binding.markdownPreview.isVisible = false
-            binding.editText.setText(text)
+            if (binding.editText.text.toString() != text) {
+                binding.editText.setText(text)
+            }
             binding.editText.isEnabled = true
-            val markwonEditor = MarkwonEditor.create(markwon)
-            binding.editText.addTextChangedListener(
-                MarkwonEditorTextWatcher.withProcess(markwonEditor)
-            )
         }
     }
 }

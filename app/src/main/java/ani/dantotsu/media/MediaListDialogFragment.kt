@@ -2,12 +2,17 @@ package ani.dantotsu.media
 
 import android.os.Bundle
 import android.text.InputFilter.LengthFilter
-import android.view.Gravity
+import android.text.TextWatcher
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
@@ -20,22 +25,30 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.BottomSheetMediaListBinding
+import ani.dantotsu.getThemeColor
+import ani.dantotsu.loadImage
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
-import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.toPx
 import ani.dantotsu.tryWith
+import ani.dantotsu.util.customAlertDialog
+import com.google.android.material.chip.Chip
 import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 
 class MediaListDialogFragment : BottomSheetDialogFragment() {
 
     private var _binding: BottomSheetMediaListBinding? = null
     private val binding get() = _binding!!
+
+    private var progressWatcher: TextWatcher? = null
+    private var volumeWatcher: TextWatcher? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,48 +71,66 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                 binding.mediaListProgressBar.visibility = View.GONE
                 binding.mediaListLayout.visibility = View.VISIBLE
 
+                // Header: small cover + media title
+                binding.mediaTitle.text = media!!.userPreferredName.ifBlank {
+                    getString(R.string.list_editor)
+                }
+                binding.mediaListCover.loadImage(media!!.cover)
+
+                // Hide delete when title is not on the user's list
+                val onList = isMediaOnUserList(media!!.userStatus, media!!.userListId)
+                binding.mediaListDelete.isVisible = onList
+                binding.mediaListSave.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    marginStart = if (onList) 12.toPx else 0
+                }
+
                 val statuses: Array<String> = resources.getStringArray(R.array.status)
                 val statusStrings =
                     if (media?.manga == null) resources.getStringArray(R.array.status_anime) else resources.getStringArray(
                         R.array.status_manga
                     )
-                val userStatus =
-                    if (media!!.userStatus != null) statusStrings[statuses.indexOf(media!!.userStatus).coerceAtLeast(0)] else statusStrings[0]
-
-                binding.mediaListStatus.setText(userStatus)
-                binding.mediaListStatus.setAdapter(
-                    ArrayAdapter(
-                        requireContext(),
-                        R.layout.item_dropdown,
-                        statusStrings
-                    )
-                )
-
+                var selectedStatusIndex =
+                    if (media!!.userStatus != null) statuses.indexOf(media!!.userStatus).coerceAtLeast(0) else 0
 
                 var total: Int? = null
                 binding.mediaListProgress.setText(if (media!!.userProgress != null) media!!.userProgress.toString() else "")
-                if (media!!.anime != null) { if (media!!.anime!!.totalEpisodes != null) {
-                    total = media!!.anime!!.totalEpisodes!!;
-                    binding.mediaListProgress.filters =
-                        arrayOf(
-                            InputFilterMinMax(0.0, total.toDouble(), binding.mediaListStatus),
-                            LengthFilter(total.toString().length)
-                        )
-                } } else if (media!!.manga != null) { if (media!!.manga!!.totalChapters != null) {
-                    total = media!!.manga!!.totalChapters!!;
-                    binding.mediaListProgress.filters =
-                        arrayOf(
-                            InputFilterMinMax(0.0, total.toDouble(), binding.mediaListStatus),
-                            LengthFilter(total.toString().length)
-                        )
-                } }
-                binding.mediaListProgressLayout.suffixText = " / ${total ?: '?'}"
-                binding.mediaListProgressLayout.suffixTextView.updateLayoutParams {
-                    height = ViewGroup.LayoutParams.MATCH_PARENT
+                if (media!!.anime != null) {
+                    if (media!!.anime!!.totalEpisodes != null) {
+                        total = media!!.anime!!.totalEpisodes!!
+                        binding.mediaListProgress.filters =
+                            arrayOf(
+                                InputFilterMinMax(0.0, total.toDouble()),
+                                LengthFilter(total.toString().length)
+                            )
+                    }
+                } else if (media!!.manga != null) {
+                    if (media!!.manga!!.totalChapters != null) {
+                        total = media!!.manga!!.totalChapters!!
+                        binding.mediaListProgress.filters =
+                            arrayOf(
+                                InputFilterMinMax(0.0, total.toDouble()),
+                                LengthFilter(total.toString().length)
+                            )
+                    }
                 }
-                binding.mediaListProgressLayout.suffixTextView.gravity = Gravity.CENTER
+                binding.mediaListProgressTotal.text = " / ${total ?: '?'}"
+                binding.mediaListProgressCard.setOnClickListener {
+                    focusEditableField(binding.mediaListProgress)
+                }
+
+                fun updateProgressButtons() {
+                    val cur = binding.mediaListProgress.text.toString().toIntOrNull()
+                    binding.mediaListDecrement.isEnabled = canDecrementProgress(cur)
+                    binding.mediaListIncrement.isEnabled = canIncrementProgress(cur, total)
+                }
 
                 val volumeTotal = media?.manga?.totalVolumes
+                fun updateVolumeButtons() {
+                    val cur = binding.mediaListVolumeProgress.text.toString().toIntOrNull()
+                    binding.mediaListVolumeDecrement.isEnabled = canDecrementProgress(cur)
+                    binding.mediaListVolumeIncrement.isEnabled = canIncrementProgress(cur, volumeTotal)
+                }
+
                 if (media?.manga != null) {
                     binding.mediaListVolumeProgressLayout.visibility = View.VISIBLE
                     binding.mediaListVolumeProgress.setText(
@@ -111,11 +142,33 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                             LengthFilter(volumeTotal.toString().length)
                         )
                     }
-                    binding.mediaListVolumeProgressLayout.suffixText = " / ${volumeTotal ?: "?"}"
-                    binding.mediaListVolumeProgressLayout.suffixTextView.updateLayoutParams {
-                        height = ViewGroup.LayoutParams.MATCH_PARENT
+                    binding.mediaListVolumeTotal.text = " / ${volumeTotal ?: "?"}"
+                    binding.mediaListVolumeCard.setOnClickListener {
+                        focusEditableField(binding.mediaListVolumeProgress)
                     }
-                    binding.mediaListVolumeProgressLayout.suffixTextView.gravity = Gravity.CENTER
+                    volumeWatcher?.let { binding.mediaListVolumeProgress.removeTextChangedListener(it) }
+                    volumeWatcher = binding.mediaListVolumeProgress.doAfterTextChanged {
+                        updateVolumeButtons()
+                    }
+                    updateVolumeButtons()
+                    binding.mediaListVolumeDecrement.setOnClickListener { v ->
+                        val cur = binding.mediaListVolumeProgress.text.toString().toIntOrNull()
+                        if (canDecrementProgress(cur)) {
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            binding.mediaListVolumeProgress.setText(
+                                stepProgressValue(cur, -1, volumeTotal).toString()
+                            )
+                        }
+                    }
+                    binding.mediaListVolumeIncrement.setOnClickListener { v ->
+                        val cur = binding.mediaListVolumeProgress.text.toString().toIntOrNull()
+                        if (canIncrementProgress(cur, volumeTotal)) {
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            binding.mediaListVolumeProgress.setText(
+                                stepProgressValue(cur, 1, volumeTotal).toString()
+                            )
+                        }
+                    }
                 } else {
                     binding.mediaListVolumeProgressLayout.visibility = View.GONE
                 }
@@ -125,38 +178,55 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                     binding.mediaListScoreLayout,
                     media!!.userScore
                 ).also { it.bind() }
-                binding.mediaListScoreLayout.suffixTextView.updateLayoutParams {
-                    height = ViewGroup.LayoutParams.MATCH_PARENT
-                }
-                binding.mediaListScoreLayout.suffixTextView.gravity = Gravity.CENTER
 
                 val start = DatePickerFragment(requireActivity(), media!!.userStartedAt)
                 val end = DatePickerFragment(requireActivity(), media!!.userCompletedAt)
-                binding.mediaListStart.setText(media!!.userStartedAt.toStringOrEmpty())
-                binding.mediaListStart.setOnClickListener {
-                    tryWith(false) {
-                        if (!start.dialog.isShowing) start.dialog.show()
-                    }
-                }
-                binding.mediaListStart.setOnFocusChangeListener { _, b ->
-                    tryWith(false) {
-                        if (b && !start.dialog.isShowing) start.dialog.show()
-                    }
-                }
-                binding.mediaListEnd.setText(media!!.userCompletedAt.toStringOrEmpty())
-                binding.mediaListEnd.setOnClickListener {
-                    tryWith(false) {
-                        if (!end.dialog.isShowing) end.dialog.show()
-                    }
-                }
-                binding.mediaListEnd.setOnFocusChangeListener { _, b ->
-                    tryWith(false) {
-                        if (b && !end.dialog.isShowing) end.dialog.show()
-                    }
-                }
-                start.dialog.setOnDismissListener { _binding?.mediaListStart?.setText(start.date.toStringOrEmpty()) }
-                end.dialog.setOnDismissListener { _binding?.mediaListEnd?.setText(end.date.toStringOrEmpty()) }
 
+                fun syncDatePicker(picker: DatePickerFragment) {
+                    val c = Calendar.getInstance()
+                    val y = picker.date.year ?: c.get(Calendar.YEAR)
+                    val m = picker.date.month?.let { it - 1 } ?: c.get(Calendar.MONTH)
+                    val d = picker.date.day ?: c.get(Calendar.DAY_OF_MONTH)
+                    picker.dialog.updateDate(y, m, d)
+                }
+
+                fun renderDates() {
+                    val b = _binding ?: return
+                    val startText = formatListEditorDate(start.date)
+                    b.mediaListStart.text = startText
+                    b.mediaListStartClear.isVisible = startText.isNotEmpty()
+                    val endText = formatListEditorDate(end.date)
+                    b.mediaListEnd.text = endText
+                    b.mediaListEndClear.isVisible = endText.isNotEmpty()
+                }
+
+                renderDates()
+                binding.mediaListStartLayout.setOnClickListener {
+                    tryWith(false) {
+                        if (!start.dialog.isShowing) {
+                            syncDatePicker(start)
+                            start.dialog.show()
+                        }
+                    }
+                }
+                binding.mediaListStartClear.setOnClickListener {
+                    start.date = FuzzyDate()
+                    renderDates()
+                }
+                binding.mediaListEndLayout.setOnClickListener {
+                    tryWith(false) {
+                        if (!end.dialog.isShowing) {
+                            syncDatePicker(end)
+                            end.dialog.show()
+                        }
+                    }
+                }
+                binding.mediaListEndClear.setOnClickListener {
+                    end.date = FuzzyDate()
+                    renderDates()
+                }
+                start.dialog.setOnDismissListener { renderDates() }
+                end.dialog.setOnDismissListener { renderDates() }
 
                 fun onComplete() {
                     if (total != null) binding.mediaListProgress.setText(total.toString())
@@ -165,48 +235,80 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                     }
                     if (start.date.year == null) {
                         start.date = FuzzyDate().getToday()
-                        binding.mediaListStart.setText(start.date.toString())
                     }
                     end.date = FuzzyDate().getToday()
-                    binding.mediaListEnd.setText(end.date.toString())
+                    renderDates()
                 }
 
                 var startBackupDate: FuzzyDate? = null
                 var endBackupDate: FuzzyDate? = null
                 var progressBackup: String? = null
-                binding.mediaListStatus.setOnItemClickListener { _, _, i, _ ->
+                var statusChips: List<Chip> = emptyList()
+
+                fun selectStatus(index: Int, smooth: Boolean = true) {
+                    val clamped = index.coerceIn(0, statusStrings.lastIndex)
+                    selectedStatusIndex = clamped
+                    statusChips.forEachIndexed { idx, chip ->
+                        if (chip.isChecked != (idx == clamped)) {
+                            chip.isChecked = idx == clamped
+                        }
+                    }
+                    scrollStatusChipIntoView(binding.mediaListStatusScroll, statusChips, clamped, smooth)
+                }
+
+                statusChips = populateStatusChips(
+                    group = binding.mediaListStatus,
+                    scroll = binding.mediaListStatusScroll,
+                    labels = statusStrings,
+                    selectedIndex = selectedStatusIndex,
+                ) { i ->
+                    if (i == selectedStatusIndex) return@populateStatusChips
+                    selectedStatusIndex = i
+                    scrollStatusChipIntoView(binding.mediaListStatusScroll, statusChips, i, smooth = true)
                     if (i == 2 && total != null) {
                         startBackupDate = start.date
                         endBackupDate = end.date
                         progressBackup = binding.mediaListProgress.text.toString()
                         onComplete()
                     } else {
-                        if (progressBackup != null) binding.mediaListProgress.setText(progressBackup)
-                        if (startBackupDate != null) {
-                            binding.mediaListStart.setText(startBackupDate.toStringOrEmpty())
-                            start.date = startBackupDate
-                        }
-                        if (endBackupDate != null) {
-                            binding.mediaListEnd.setText(endBackupDate.toStringOrEmpty())
-                            end.date = endBackupDate
-                        }
+                        progressBackup?.let { binding.mediaListProgress.setText(it) }
+                        startBackupDate?.let { start.date = it }
+                        endBackupDate?.let { end.date = it }
+                        progressBackup = null
+                        startBackupDate = null
+                        endBackupDate = null
+                        renderDates()
                     }
                 }
 
-                binding.mediaListIncrement.setOnClickListener {
-                    if (binding.mediaListStatus.text.toString() == statusStrings[0]) binding.mediaListStatus.setText(
-                        statusStrings[1],
-                        false
-                    )
-                    val init =
-                        if (binding.mediaListProgress.text.toString() != "") binding.mediaListProgress.text.toString()
-                            .toInt() else 0
-                    if (init < (total ?: 5000)) {
+                progressWatcher?.let { binding.mediaListProgress.removeTextChangedListener(it) }
+                progressWatcher = binding.mediaListProgress.doAfterTextChanged { editable ->
+                    updateProgressButtons()
+                    val entered = editable?.toString()?.toIntOrNull()
+                    if (total != null && entered == total && selectedStatusIndex != 2) {
+                        selectStatus(2)
+                    }
+                }
+                updateProgressButtons()
+
+                binding.mediaListDecrement.setOnClickListener { v ->
+                    val cur = binding.mediaListProgress.text.toString().toIntOrNull()
+                    if (canDecrementProgress(cur)) {
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        binding.mediaListProgress.setText(stepProgressValue(cur, -1, total).toString())
+                    }
+                }
+
+                binding.mediaListIncrement.setOnClickListener { v ->
+                    if (selectedStatusIndex == 0) selectStatus(1)
+                    val init = binding.mediaListProgress.text.toString().toIntOrNull() ?: 0
+                    if (init < (total ?: DEFAULT_PROGRESS_MAX)) {
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         val progressText = "${init + 1}"
                         binding.mediaListProgress.setText(progressText)
                     }
                     if (total != null && init + 1 == total) {
-                        binding.mediaListStatus.setText(statusStrings[2], false)
+                        selectStatus(2)
                         onComplete()
                     }
                 }
@@ -240,9 +342,22 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                         (parent as? ViewGroup)?.removeView(this)
                     }
 
+                binding.mediaListCustomListContainer.removeAllViews()
                 if (!isRescueMode) {
+                    val switchFont = ResourcesCompat.getFont(requireContext(), R.font.poppins_semi_bold)
+                    val onSurface = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+                    val thumbTint = ContextCompat.getColorStateList(requireContext(), R.color.button_switch_track)
                     media?.inCustomListsOf?.forEach {
                         MaterialSwitch(requireContext()).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            )
+                            minHeight = 56.toPx
+                            textSize = 16f
+                            typeface = switchFont
+                            setTextColor(onSurface)
+                            thumbTintList = thumbTint
                             isChecked = it.value
                             text = it.key
                             setOnCheckedChangeListener { _, isChecked ->
@@ -255,25 +370,20 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
 
 
                 binding.mediaListSave.setOnClickListener {
-                    val progressText = binding.mediaListProgress.text.toString()
+                    val progress = binding.mediaListProgress.text.toString().toIntOrNull()
+                    val progressVolumes = binding.mediaListVolumeProgress.text.toString().toIntOrNull()
                     val score = scoreField.rawToSave()
                     val malScore = scoreField.rawForMal()
-                    val statusText = binding.mediaListStatus.text.toString()
+                    val status = statuses[selectedStatusIndex.coerceIn(0, statuses.lastIndex)]
                     val rewatchText = binding.mediaListRewatch.text?.toString()
                     val notesText = binding.mediaListNotes.text?.toString()
+                    val startD = start.date
+                    val endD = end.date
                     scope.launch {
                         withContext(Dispatchers.IO) {
                             if (media != null) {
-                                val progress =
-                                    _binding?.mediaListProgress?.text.toString().toIntOrNull()
-                                val progressVolumes =
-                                    _binding?.mediaListVolumeProgress?.text.toString().toIntOrNull()
-                                val status =
-                                    statuses[statusStrings.indexOf(statusText).coerceAtLeast(0)]
                                 val rewatch = rewatchText?.toIntOrNull()
                                 val notes = notesText
-                                val startD = start.date
-                                val endD = end.date
                                 val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
                                 if (rescueMode) {
                                     val pending = PendingProgressUpdate(
@@ -354,7 +464,7 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                 }, onNotFound = {
                                     snackString(getString(R.string.no_list_id))
                                 })
-        
+
                             }
                         }
                         setNegButton(R.string.cancel)
@@ -366,6 +476,10 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        progressWatcher?.let { _binding?.mediaListProgress?.removeTextChangedListener(it) }
+        volumeWatcher?.let { _binding?.mediaListVolumeProgress?.removeTextChangedListener(it) }
+        progressWatcher = null
+        volumeWatcher = null
         super.onDestroyView()
         _binding = null
     }

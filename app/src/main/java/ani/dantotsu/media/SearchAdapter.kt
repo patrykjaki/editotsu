@@ -7,6 +7,9 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.core.view.isVisible
+import androidx.core.view.updatePaddingRelative
+import ani.dantotsu.px
+import ani.dantotsu.others.bindLayoutToggle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
@@ -169,17 +172,17 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val toggle = holder.binding.searchViewToggle
-            toggle.clearOnButtonCheckedListeners()
-            toggle.check(if (activity.style == 1) R.id.searchResultList else R.id.searchResultGrid)
-            toggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                if (!isChecked) return@addOnButtonCheckedListener
-                val next = if (checkedId == R.id.searchResultList) 1 else 0
-                if (next != activity.style) {
-                    activity.style = next
-                    PrefManager.setVal(PrefName.SearchStyle, next)
-                    activity.recycler()
-                }
+            val toggle = holder.binding.searchViewToggle.root
+            fun keyline() {
+                val side = if (activity.style == 0) 6f.px else 0
+                holder.binding.root.updatePaddingRelative(start = side, end = side)
+            }
+            keyline()
+            toggle.bindLayoutToggle(grid = activity.style == 0) { grid ->
+                activity.style = if (grid) 0 else 1
+                PrefManager.setVal(PrefName.SearchStyle, activity.style)
+                keyline()
+                activity.recycler()
             }
         }
 

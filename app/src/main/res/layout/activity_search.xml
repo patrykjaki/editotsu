@@ -113,6 +113,7 @@
         <!-- Type chip, Filters button-chip, and removable input chips for active filters (SearchFilterChips). -->
         <HorizontalScrollView
             android:id="@+id/searchChipScroll"
+            android:clipChildren="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:clipToPadding="false"
@@ -123,6 +124,7 @@
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:id="@+id/searchChips"
+                android:clipChildren="false"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"

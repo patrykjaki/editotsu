@@ -350,7 +350,11 @@
     <style name="Theme.Dantotsu.BlueOLED" parent="Theme.Dantotsu.Blue">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#212528</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0C0D0E</item>
         <item name="colorSurfaceContainer">#111415</item>
@@ -361,7 +365,11 @@
     <style name="Theme.Dantotsu.GreenOLED" parent="Theme.Dantotsu.Green">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#23261F</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0C0D0B</item>
         <item name="colorSurfaceContainer">#131410</item>
@@ -372,7 +380,11 @@
     <style name="Theme.Dantotsu.PurpleOLED" parent="Theme.Dantotsu.Purple">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#272328</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0E0C0E</item>
         <item name="colorSurfaceContainer">#151315</item>
@@ -383,7 +395,11 @@
     <style name="Theme.Dantotsu.PinkOLED" parent="Theme.Dantotsu.Pink">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#292326</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0F0C0D</item>
         <item name="colorSurfaceContainer">#161314</item>
@@ -394,7 +410,11 @@
     <style name="Theme.Dantotsu.MonochromeOLED" parent="Theme.Dantotsu.Monochrome">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#282828</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0E0E0E</item>
         <item name="colorSurfaceContainer">#151515</item>
@@ -405,7 +425,11 @@
     <style name="Theme.Dantotsu.RedOLED" parent="Theme.Dantotsu.Red">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#292423</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0F0D0C</item>
         <item name="colorSurfaceContainer">#161312</item>
@@ -416,7 +440,11 @@
     <style name="Theme.Dantotsu.OriaxOLED" parent="Theme.Dantotsu.Oriax">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#29231D</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0F0C0A</item>
         <item name="colorSurfaceContainer">#16130F</item>
@@ -427,7 +455,11 @@
     <style name="Theme.Dantotsu.LavenderOLED" parent="Theme.Dantotsu.Lavender">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#262429</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0D0D0E</item>
         <item name="colorSurfaceContainer">#141316</item>
@@ -438,7 +470,11 @@
     <style name="Theme.Dantotsu.SaikouOLED" parent="Theme.Dantotsu.Saikou">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#291E23</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0F0B0C</item>
         <item name="colorSurfaceContainer">#161013</item>
@@ -449,7 +485,11 @@
     <style name="Theme.Dantotsu.OceanOLED" parent="Theme.Dantotsu.Ocean">
         <item name="android:colorBackground">@color/darkest_Black</item>
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">#1D2625</item>
+        <item name="colorError">#FF6B6B</item>
+        <item name="colorOnError">#2B0608</item>
+        <item name="colorErrorContainer">#3B1215</item>
+        <item name="colorOnErrorContainer">#FF9A9A</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0A0D0D</item>
         <item name="colorSurfaceContainer">#101414</item>

@@ -43,6 +43,8 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.bindLayoutToggle
+import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.settings.DownloadQueueActivity
 import ani.dantotsu.settings.SettingsDialogFragment
@@ -139,20 +141,17 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
         }
 
         var style: Int = PrefManager.getVal(PrefName.OfflineView)
-        binding.offlineViewToggle.check(if (style == 1) R.id.downloadedGrid else R.id.downloadedList)
         gridView = if (style == 1) binding.gridView1 else binding.gridView
 
-        binding.offlineViewToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val nextStyle = if (checkedId == R.id.downloadedGrid) 1 else 0
-            if (nextStyle == style) return@addOnButtonCheckedListener
-            style = nextStyle
+        binding.offlineViewToggle.root.bindLayoutToggle(grid = style == 1) { picked ->
+            style = if (picked) 1 else 0
             PrefManager.setVal(PrefName.OfflineView, style)
             gridView.isVisible = false
             gridView = if (style == 1) binding.gridView1 else binding.gridView
             adapter.notifyNewGrid()
             grid()
             bindScrollListener()
+            gridView.fadeInContent()
         }
 
         binding.localRefresh.setOnChildScrollUpCallback { _, _ ->

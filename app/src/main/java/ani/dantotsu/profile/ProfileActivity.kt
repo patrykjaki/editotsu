@@ -411,7 +411,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
         override fun getItemCount(): Int = 3
         override fun createFragment(position: Int): Fragment = when (position) {
             0 -> ProfileFragment.newInstance(user)
-            1 -> ActivityFragment.newInstance(ActivityType.OTHER_USER, user.id)
+            1 -> ActivityFragment.newInstance(ActivityType.OTHER_USER, user.id, userName = user.name)
             2 -> StatsFragment.newInstance(user)
             else -> ProfileFragment.newInstance(user)
         }

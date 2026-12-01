@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 class ActivityFragment : Fragment() {
     private lateinit var type: ActivityType
     private var userId: Int? = null
+    private var userName: String? = null
     private var activityId: Int? = null
     private lateinit var binding: FragmentFeedBinding
     private var adapter: GroupieAdapter = GroupieAdapter()
@@ -56,6 +57,7 @@ class ActivityFragment : Fragment() {
         arguments?.let {
             type = it.getSerializableCompat<ActivityType>("type") as ActivityType
             userId = if (it.containsKey("userId")) it.getInt("userId").takeIf { id -> id != 0 } else null
+            userName = it.getString("userName")
             activityId = if (it.containsKey("activityId")) it.getInt("activityId").takeIf { id -> id != 0 } else null
         }
         binding.titleBar.visibility =
@@ -194,6 +196,9 @@ class ActivityFragment : Fragment() {
             if (targetUserId != null) {
                 putExtra("userId", targetUserId)
             }
+            if (!isUserActivity && !userName.isNullOrBlank()) {
+                putExtra("recipientName", userName)
+            }
         }
         ContextCompat.startActivity(requireContext(), intent, null)
     }
@@ -327,13 +332,15 @@ class ActivityFragment : Fragment() {
         fun newInstance(
             type: ActivityType,
             userId: Int? = null,
-            activityId: Int? = null
+            activityId: Int? = null,
+            userName: String? = null,
         ): ActivityFragment {
             return ActivityFragment().apply {
                 arguments = Bundle().apply {
                     putSerializable("type", type)
                     userId?.let { putInt("userId", it) }
                     activityId?.let { putInt("activityId", it) }
+                    userName?.let { putString("userName", it) }
                 }
             }
         }

@@ -369,20 +369,21 @@
             android:textSize="16sp"
             android:visibility="gone" />
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
-            android:layout_width="120dp"
-            android:layout_height="50dp"
-            android:layout_marginTop="-16dp"
+            style="@style/Widget.Editotsu.Button.Outlined"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"
-            android:backgroundTint="?attr/colorPrimaryContainer"
-            android:fontFamily="@font/poppins_bold"
+            android:fontFamily="@font/poppins_semi_bold"
+            android:minHeight="48dp"
+            android:paddingHorizontal="20dp"
             android:text="@string/faq"
-            android:textColor="?attr/colorOnPrimaryContainer"
             android:visibility="gone"
-            app:cornerRadius="12dp"
             app:icon="@drawable/ic_round_help_outline"
-            app:iconTint="?attr/colorOnPrimaryContainer" />
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="20dp" />
 
     </LinearLayout>
 

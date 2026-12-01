@@ -16,24 +16,29 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="64dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
+            android:paddingHorizontal="4dp">
 
-            <ImageView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/threadBack"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/ic_round_arrow_back_ios_new_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/back"
+                android:tooltipText="@string/back"
+                app:icon="@drawable/ic_round_arrow_back_ios_new_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnBackground"
+                tools:ignore="UnusedAttribute" />
 
             <TextView
                 android:id="@+id/threadBarTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:fontFamily="@font/poppins_bold"
@@ -42,25 +47,30 @@
                 android:textSize="18sp"
                 tools:text="Thread Title" />
 
-            <ImageView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/threadSubscribe"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:layout_marginEnd="12dp"
-                android:padding="2dp"
-                android:src="@drawable/ic_round_notifications_active_24"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/notifications"
+                android:tooltipText="@string/notifications"
+                app:icon="@drawable/ic_round_notifications_active_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnBackground"
+                tools:ignore="UnusedAttribute" />
 
-            <ImageView
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/threadDelete"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:padding="2dp"
-                android:src="@drawable/ic_round_delete_24"
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:visibility="gone"
-                app:tint="?attr/colorOnBackground"
-                tools:ignore="ContentDescription" />
+                android:contentDescription="@string/delete"
+                android:tooltipText="@string/delete"
+                app:icon="@drawable/ic_round_delete_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnBackground"
+                tools:ignore="UnusedAttribute" />
         </LinearLayout>
     </com.google.android.material.appbar.AppBarLayout>
 

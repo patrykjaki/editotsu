@@ -34,7 +34,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 class ActivityItem(
     private val activity: Activity,
@@ -226,14 +225,8 @@ class ActivityItem(
                 binding.activityBannerContainer.visibility = View.VISIBLE
                 binding.activityPrivate.visibility = View.GONE
                 binding.activityMediaName.text = activity.media?.title?.userPreferred
-                val statusText = activity.status.orEmpty()
-                    .trim()
-                    .replaceFirstChar { it.titlecase(Locale.getDefault()) }
-                binding.activityText.text = if (!activity.progress.isNullOrBlank()) {
-                    "$statusText ${activity.progress}"
-                } else {
-                    statusText
-                }
+                binding.activityText.text =
+                    ActivityItemBuilder.formatListActivityStatus(activity.status, activity.progress)
                 binding.activityCover.loadImage(cover)
                 blurImage(binding.activityBannerImage, banner ?: cover)
                 binding.activityAvatarContainer.setOnClickListener {
@@ -313,6 +306,7 @@ class ActivityItem(
                             putExtra("other", activity.message)
                             putExtra("edit", activity.id)
                             putExtra("userId", activity.recipientId)
+                            putExtra("recipientName", activity.recipient?.name)
                         }
                     )
                 }

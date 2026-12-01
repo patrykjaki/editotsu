@@ -12,7 +12,7 @@
         <item name="android:colorBackground">@color/darkest_Black</item>
         <!-- set colorSurface to black -->
         <item name="colorSurface">@color/darkest_Black</item>
-        <item name="colorSurfaceVariant">@color/nav_bg</item>
+        <item name="colorSurfaceVariant">?attr/colorSurfaceContainerHigh</item>
     </style>
 
 
@@ -35,7 +35,7 @@
     </style>
 
     <style name="ShapeAppearanceOverlay.Demo" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="cornerSize">20dp</item>
+        <item name="cornerSize">28dp</item>
         <item name="background">@id/bg</item>
         <item name="cornerFamily">rounded</item>
     </style>
@@ -158,12 +158,14 @@
         <item name="closeIconVisible">true</item>
         <item name="closeIconSize">18dp</item>
         <item name="closeIconTint">?attr/colorOnSecondaryContainer</item>
-        <item name="chipStartPadding">8dp</item>
+        <!-- something switched on: a full pill, like every selected chip -->
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
+        <item name="chipStartPadding">12dp</item>
         <item name="textStartPadding">4dp</item>
         <item name="textEndPadding">4dp</item>
         <item name="closeIconStartPadding">2dp</item>
         <item name="closeIconEndPadding">2dp</item>
-        <item name="chipEndPadding">6dp</item>
+        <item name="chipEndPadding">8dp</item>
     </style>
 
     <!--
@@ -187,11 +189,18 @@
       M3 Expressive connected button group (2-5 choices, one page): small inner corners, the pressed segment's corners
       tighten and the chosen one springs to a full pill. The library animates it; only colours and type are ours.
     -->
+    <style name="Widget.Editotsu.ScrollContainer" parent="">
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+
     <style name="Widget.Editotsu.SegmentGroup" parent="Widget.Material3Expressive.MaterialButtonToggleGroup" />
     <style name="Widget.Editotsu.Segment" parent="Widget.Material3Expressive.Button.TonalButton">
         <!-- 40dp pill in a 48dp touch target -->
         <item name="android:insetTop">4dp</item>
         <item name="android:insetBottom">4dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
         <item name="android:textAppearance">@style/TextAppearance.Editotsu.Chip</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:textColor">@color/segment_content</item>

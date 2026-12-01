@@ -20,6 +20,9 @@
         </item>
         <item name="snackbarTextViewStyle">@string/MySnackBarText</item>
         <item name="popupMenuStyle">@style/MyPopup</item>
+        <!-- a focused scroll container must not veil the whole page (keyboard, d-pad, back key) -->
+        <item name="nestedScrollViewStyle">@style/Widget.Editotsu.ScrollContainer</item>
+        <item name="recyclerViewStyle">@style/Widget.Editotsu.ScrollContainer</item>
         <item name="motionSpringFastSpatial">@style/Motion.Material3.Spring.Expressive.Fast.Spatial</item>
         <item name="motionSpringFastEffects">@style/Motion.Material3.Spring.Expressive.Fast.Effects</item>
         <item name="motionSpringDefaultSpatial">@style/Motion.Material3.Spring.Expressive.Default.Spatial</item>

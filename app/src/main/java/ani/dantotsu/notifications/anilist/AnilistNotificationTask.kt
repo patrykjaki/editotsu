@@ -55,7 +55,7 @@ class AnilistNotificationTask : Task {
                         
                         newNotifications?.forEach {
                             if (!filteredTypes.contains(it.notificationType)) {
-                                val content = ActivityItemBuilder.getContent(it)
+                                val content = ActivityItemBuilder.getContent(context, it)
                                 val notification = createNotification(context, content, it.id, it.media?.id)
                                 if (ActivityCompat.checkSelfPermission(
                                         context,

@@ -16,7 +16,8 @@ import ani.dantotsu.connections.anilist.api.User
 import ani.dantotsu.databinding.ActivityFollowBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.others.hide
-import ani.dantotsu.others.setIconToggleSelected
+import ani.dantotsu.others.bindLayoutToggle
+import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.others.showEmpty
 import ani.dantotsu.others.showError
 import ani.dantotsu.px
@@ -68,37 +69,20 @@ class FollowActivity : AppCompatActivity() {
         binding.listBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
         layoutMode = if (PrefManager.getVal<Int>(PrefName.FollowerLayout) == 1) 1 else 0
-        applyToggleState()
 
         binding.listRecyclerView.adapter = adapter
-        binding.followerList.setOnClickListener {
-            if (layoutMode != 0) {
-                layoutMode = 0
-                PrefManager.setVal(PrefName.FollowerLayout, 0)
-                applyToggleState()
-                applyRecyclerPadding()
-                fillList()
-            }
-        }
-        binding.followerGrid.setOnClickListener {
-            if (layoutMode != 1) {
-                layoutMode = 1
-                PrefManager.setVal(PrefName.FollowerLayout, 1)
-                applyToggleState()
-                applyRecyclerPadding()
-                fillList()
-            }
+        binding.layoutToggle.root.bindLayoutToggle(grid = layoutMode == 1) { grid ->
+            layoutMode = if (grid) 1 else 0
+            PrefManager.setVal(PrefName.FollowerLayout, layoutMode)
+            applyRecyclerPadding()
+            fillList()
+            binding.listRecyclerView.fadeInContent()
         }
         binding.followSwipeRefresh.setOnRefreshListener {
             loadUsers(fromSwipe = true)
         }
 
         loadUsers(fromSwipe = false)
-    }
-
-    private fun applyToggleState() {
-        binding.followerList.setIconToggleSelected(layoutMode == 0)
-        binding.followerGrid.setIconToggleSelected(layoutMode == 1)
     }
 
     private fun applyRecyclerPadding() {

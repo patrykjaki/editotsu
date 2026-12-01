@@ -1,216 +1,325 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mediaListContainer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <ani.dantotsu.others.SkeletonView
-        android:id="@+id/mediaListProgressBar"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:tag="form"
-        tools:visibility="invisible" />
+        android:layout_height="wrap_content">
 
-    <LinearLayout
-        android:id="@+id/mediaListLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="20dp"
-        android:visibility="invisible"
-        tools:visibility="visible">
-
-        <View
-            android:layout_width="32dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/shape_choice_handle"
-            android:importantForAccessibility="no" />
-
-        <TextView
-            android:id="@+id/mediaTitle"
+        <ani.dantotsu.others.SkeletonView
+            android:id="@+id/mediaListProgressBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:fontFamily="@font/poppins_bold"
-            android:text="@string/list_editor"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="20sp"
-            tools:ignore="UnusedAttribute" />
-
-        <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:hint="@string/status"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusTopStart="16dp"
-            app:hintAnimationEnabled="true"
-            app:startIconDrawable="@drawable/ic_round_playlist_play_24">
-
-            <AutoCompleteTextView
-                android:id="@+id/mediaListStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:freezesText="false"
-                android:inputType="none"
-                android:text="@string/watch"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                tools:ignore="LabelFor,TextContrastCheck,DuplicateSpeakableTextCheck" />
-        </com.google.android.material.textfield.TextInputLayout>
+            android:layout_gravity="top"
+            android:tag="form"
+            tools:visibility="invisible" />
 
         <LinearLayout
+            android:id="@+id/mediaListLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical"
+            android:paddingTop="14dp"
+            android:paddingBottom="20dp"
+            android:visibility="invisible"
+            tools:visibility="visible">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/mediaListProgressLayout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                android:layout_width="0dp"
+            <View
+                android:layout_width="32dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/shape_choice_handle"
+                android:importantForAccessibility="no" />
+
+            <!-- Header: small 40x56 cover + bold 20sp media title (up to 2 lines) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="@string/progress"
+                android:layout_marginHorizontal="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/mediaListCoverCard"
+                    style="@style/Widget.Material3.CardView.Filled"
+                    android:layout_width="40dp"
+                    android:layout_height="56dp"
+                    android:layout_marginEnd="8dp"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <ImageView
+                        android:id="@+id/mediaListCover"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="centerCrop" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView
+                    android:id="@+id/mediaTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:accessibilityHeading="true"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_bold"
+                    android:maxLines="2"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="20sp"
+                    tools:ignore="UnusedAttribute"
+                    tools:text="Frieren: Beyond Journey's End" />
+            </LinearLayout>
+
+            <!-- Status: single-line choice ExpressiveChips -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="4dp"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:text="@string/status"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="13sp" />
+
+            <HorizontalScrollView
+                android:id="@+id/mediaListStatusScroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingHorizontal="20dp"
+                android:scrollbars="none">
+
+                <ani.dantotsu.others.ExpressiveChipGroup
+                    android:id="@+id/mediaListStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="0dp"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true" />
+            </HorizontalScrollView>
+
+            <!-- Progress: label + stepper [-1] value / total [+1] -->
+            <LinearLayout
+                android:id="@+id/mediaListProgressLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:fontFamily="@font/poppins_semi_bold"
+                    android:text="@string/progress"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mediaListDecrement"
+                        style="@style/Widget.Editotsu.IconButton.Tonal"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/decrease"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:tooltipText="@string/decrease"
+                        app:icon="@drawable/ic_minus"
+                        app:iconSize="24dp"
+                        tools:ignore="UnusedAttribute" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:id="@+id/mediaListProgressCard"
+                        style="@style/Widget.Material3.CardView.Filled"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_marginHorizontal="8dp"
+                        android:layout_weight="1"
+                        android:clickable="true"
+                        android:focusable="false"
+                        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                        app:cardCornerRadius="16dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="12dp">
+
+                            <EditText
+                                android:id="@+id/mediaListProgress"
+                                android:layout_width="wrap_content"
+                                android:layout_height="match_parent"
+                                android:background="@null"
+                                android:fontFamily="@font/poppins_bold"
+                                android:gravity="center"
+                                android:hint="0"
+                                android:imeOptions="actionDone"
+                                android:importantForAutofill="no"
+                                android:inputType="number"
+                                android:maxLength="4"
+                                android:minWidth="32dp"
+                                android:paddingHorizontal="4dp"
+                                android:selectAllOnFocus="true"
+                                android:singleLine="true"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textColorHint="?attr/colorOnSurfaceVariant"
+                                android:textSize="16sp"
+                                tools:ignore="HardcodedText,LabelFor,TextContrastCheck" />
+
+                            <TextView
+                                android:id="@+id/mediaListProgressTotal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/poppins_semi_bold"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="14sp"
+                                tools:text=" / 12" />
+                        </LinearLayout>
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mediaListIncrement"
+                        style="@style/Widget.Editotsu.IconButton.Tonal"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="@string/increase"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:tooltipText="@string/increase"
+                        app:icon="@drawable/ic_add"
+                        app:iconSize="24dp"
+                        tools:ignore="UnusedAttribute" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Score: filled field, keeps user's AniList score format via ScoreFieldBinder -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/mediaListScoreLayout"
+                style="@style/Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="12dp"
+                android:hint="@string/score"
+                app:boxBackgroundColor="?attr/colorSurfaceContainerHigh"
+                app:boxBackgroundMode="filled"
                 app:boxCornerRadiusBottomEnd="16dp"
                 app:boxCornerRadiusBottomStart="16dp"
                 app:boxCornerRadiusTopEnd="16dp"
                 app:boxCornerRadiusTopStart="16dp"
+                app:boxStrokeWidth="0dp"
+                app:boxStrokeWidthFocused="0dp"
                 app:endIconMode="none"
                 app:hintAnimationEnabled="true"
-                app:startIconDrawable="@drawable/ic_round_add_circle_outline_24"
-                app:suffixTextAppearance="@style/Suffix">
+                app:startIconDrawable="@drawable/ic_round_star_24"
+                app:startIconTint="?attr/colorOnSurfaceVariant"
+                app:suffixText="@string/score_suffix"
+                app:suffixTextColor="?attr/colorOnSurfaceVariant">
 
-                <AutoCompleteTextView
-                    android:id="@+id/mediaListProgress"
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:id="@+id/mediaListScore"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:inputType="number"
-                    android:maxLength="4"
+                    android:inputType="numberDecimal"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp"
+                    android:textSize="15sp"
                     tools:ignore="LabelFor,TextContrastCheck" />
 
             </com.google.android.material.textfield.TextInputLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/mediaListIncrement"
-                style="@style/Widget.Editotsu.Button.Tonal"
-                android:layout_width="wrap_content"
-                android:layout_height="56dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="2dp"
-                android:fontFamily="@font/poppins_bold"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="56dp"
-                android:paddingHorizontal="16dp"
-                android:singleLine="true"
-                android:text="+1"
-                android:textSize="16sp"
-                tools:ignore="HardcodedText" />
-
-        </LinearLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/mediaListScoreLayout"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="@string/score"
-            app:boxCornerRadiusBottomEnd="16dp"
-            app:boxCornerRadiusBottomStart="16dp"
-            app:boxCornerRadiusTopEnd="16dp"
-            app:boxCornerRadiusTopStart="16dp"
-            app:endIconMode="none"
-            app:hintAnimationEnabled="true"
-            app:startIconDrawable="@drawable/ic_round_star_24"
-            app:suffixText="@string/score_suffix"
-            app:suffixTextAppearance="@style/Suffix">
-
-            <AutoCompleteTextView
-                android:id="@+id/mediaListScore"
+            <!-- Switches as 56dp rows -->
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/mediaListPrivate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="8dp"
+                android:background="?attr/selectableItemBackground"
                 android:fontFamily="@font/poppins_semi_bold"
-                android:inputType="numberDecimal"
+                android:minHeight="56dp"
+                android:text="@string/list_private"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="14sp"
-                tools:ignore="LabelFor,TextContrastCheck" />
+                android:textSize="16sp"
+                app:thumbTint="@color/button_switch_track" />
 
-        </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/mediaListShow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:minHeight="56dp"
+                android:text="@string/hide_in_home_screen"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="16sp"
+                app:thumbTint="@color/button_switch_track" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/mediaListPrivate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="48dp"
-            android:text="@string/list_private"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp"
-            app:thumbTint="@color/button_switch_track" />
+            <!-- Bottom actions: 56x52 tonal delete (hidden when not on list) + filled Save -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="20dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/mediaListShow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="48dp"
-            android:text="@string/hide_in_home_screen"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp"
-            app:thumbTint="@color/button_switch_track" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/mediaListDelete"
                     style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="56dp"
                     android:layout_height="52dp"
                     android:contentDescription="@string/list_remove"
+                    android:insetLeft="0dp"
                     android:insetTop="0dp"
+                    android:insetRight="0dp"
                     android:insetBottom="0dp"
                     android:tooltipText="@string/list_remove"
                     app:icon="@drawable/ic_round_delete_24"
                     tools:ignore="UnusedAttribute" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/mediaListSave"
-                style="@style/Widget.Editotsu.Button"
-                android:layout_width="0dp"
-                android:layout_height="52dp"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:fontFamily="@font/poppins_bold"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="@string/save"
-                android:textAllCaps="false"
-                android:textSize="15sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/mediaListSave"
+                    style="@style/Widget.Editotsu.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="52dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/save"
+                    android:textAllCaps="false"
+                    android:textSize="15sp" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
 
-</FrameLayout>
+</androidx.core.widget.NestedScrollView>

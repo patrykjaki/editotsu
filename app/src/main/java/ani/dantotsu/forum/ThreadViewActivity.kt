@@ -39,6 +39,11 @@ class ThreadViewActivity : AppCompatActivity() {
     private var thread: ForumThread? = null
     private var isSubscribed = false
 
+    /** Filled bell when the thread's replies notify you, outlined when they don't. */
+    private fun showSubscribed() = binding.threadSubscribe.setIconResource(
+        if (isSubscribed) R.drawable.ic_round_notifications_active_24 else R.drawable.ic_round_notifications_none_24
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
@@ -102,7 +107,7 @@ class ThreadViewActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     if (success) {
                         isSubscribed = newSub
-                        binding.threadSubscribe.alpha = if (isSubscribed) 1.0f else 0.5f
+                        showSubscribed()
                         snackString(if (isSubscribed) "Subscribed to thread" else "Unsubscribed from thread")
                     } else {
                         snackString("Failed to update thread subscription")
@@ -143,7 +148,7 @@ class ThreadViewActivity : AppCompatActivity() {
         binding.threadTime.text = t.createdAt?.let { ActivityItemBuilder.getDateTime(it) } ?: ""
 
         isSubscribed = t.isSubscribed ?: false
-        binding.threadSubscribe.alpha = if (isSubscribed) 1.0f else 0.5f
+        showSubscribed()
 
         val likeColor = ContextCompat.getColor(this, R.color.yt_red)
         val notLikeColor = ContextCompat.getColor(this, R.color.bg_opp)

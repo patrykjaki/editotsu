@@ -1,10 +1,18 @@
 package ani.dantotsu.others
 
+import android.animation.ArgbEvaluator
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.util.AttributeSet
+import androidx.core.animation.doOnEnd
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.shape.RelativeCornerSize
@@ -32,6 +40,21 @@ class ExpressiveChip @JvmOverloads constructor(
     /** 0 = rest shape, 1 = pill; springs past both ends a little, like Pixel quick settings tiles. */
     private var morph = 0f
     private var animator: ValueAnimator? = null
+    /** 1 while held: the corners tighten, the shape half of the press that [NeighbourSpring] widens. */
+    private var press = 0f
+    private var releaseAtPeak = false
+    private val pressSpring = SpringAnimation(FloatValueHolder(0f)).apply {
+        spring = SpringForce(0f).setDampingRatio(0.65f).setStiffness(800f)
+        minimumVisibleChange = 0.005f
+        addUpdateListener { _, value, _ ->
+            press = value
+            if (releaseAtPeak && value >= 0.85f) {
+                releaseAtPeak = false
+                animateToFinalPosition(0f)
+            }
+            applyShape()
+        }
+    }
 
     init {
         ready = true
@@ -59,6 +82,54 @@ class ExpressiveChip @JvmOverloads constructor(
             }
             start()
         }
+        fadeFill(checked)
+    }
+
+    /** The fill crossfades with the shape instead of snapping. */
+    private fun fadeFill(checked: Boolean) {
+        fade?.cancel() // puts the resting fill back
+        val fill = chipBackgroundColor ?: return
+        val off = intArrayOf(android.R.attr.state_enabled, android.R.attr.state_checkable)
+        val on = off + android.R.attr.state_checked
+        val from = fill.getColorForState(if (checked) off else on, 0)
+        val to = fill.getColorForState(if (checked) on else off, 0)
+        val stroke = chipStrokeColor
+        val strokeFrom = stroke?.getColorForState(if (checked) off else on, 0) ?: 0
+        val strokeTo = stroke?.getColorForState(if (checked) on else off, 0) ?: 0
+        val blend = ArgbEvaluator()
+        // a transparent end takes the other's colour, or the way there would be grey
+        fun end(c: Int, other: Int) = if (Color.alpha(c) == 0) ColorUtils.setAlphaComponent(other, 0) else c
+        fade = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 150L
+            addUpdateListener {
+                chipBackgroundColor =
+                    ColorStateList.valueOf(blend.evaluate(it.animatedFraction, end(from, to), end(to, from)) as Int)
+                if (stroke != null) chipStrokeColor = ColorStateList.valueOf(
+                    blend.evaluate(it.animatedFraction, end(strokeFrom, strokeTo), end(strokeTo, strokeFrom)) as Int,
+                )
+            }
+            doOnEnd {
+                chipBackgroundColor = fill
+                chipStrokeColor = stroke
+            }
+            start()
+        }
+    }
+
+    private var fade: ValueAnimator? = null
+
+    override fun setPressed(pressed: Boolean) {
+        val changed = pressed != isPressed
+        super.setPressed(pressed)
+        if (!ready || !changed || !isLaidOut) return
+        if (pressed) {
+            releaseAtPeak = false
+            pressSpring.animateToFinalPosition(1f)
+        } else if (press < 0.85f && pressSpring.isRunning) {
+            releaseAtPeak = true
+        } else {
+            pressSpring.animateToFinalPosition(0f)
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -68,6 +139,9 @@ class ExpressiveChip @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         animator?.cancel()
+        fade?.cancel()
+        pressSpring.cancel()
+        press = 0f
         super.onDetachedFromWindow()
     }
 
@@ -77,7 +151,9 @@ class ExpressiveChip @JvmOverloads constructor(
         val corner = if (pill <= 0f) {
             null
         } else {
-            (restCorner + morph * (pill - restCorner)).coerceIn(0f, pill)
+            val rest = restCorner + morph * (pill - restCorner)
+            val held = restCorner * (0.5f + morph)
+            (rest + press * (held - rest)).coerceIn(0f, pill)
         }
         shapeAppearanceModel = shapeAppearanceModel.toBuilder().apply {
             when {

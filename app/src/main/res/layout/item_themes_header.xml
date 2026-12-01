@@ -115,7 +115,7 @@
     <!-- Secondary radio action: full-width tonal pill (16dp margins) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/actionShuffleCompleted"
-        style="@style/Widget.Editotsu.Button.Tonal"
+        style="@style/Widget.Editotsu.Button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"

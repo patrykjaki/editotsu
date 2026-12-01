@@ -5,40 +5,15 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/notificationProgressBar"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        tools:visibility="gone">
-
-        <ProgressBar
-            style="?android:attr/progressBarStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/emptyTextView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:gravity="center"
-            android:visibility="gone" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <ani.dantotsu.others.ThemedSwipeRefreshLayout
             android:id="@+id/notificationSwipeRefresh"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:clipChildren="false"
             android:clipToPadding="false">
 
@@ -46,18 +21,34 @@
                 android:id="@+id/notificationRecyclerView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:clipToPadding="false"
                 android:nestedScrollingEnabled="true"
+                android:paddingTop="4dp"
+                android:paddingBottom="16dp"
                 android:requiresFadingEdge="vertical"
-                tools:listitem="@layout/item_follower" />
-
+                tools:listitem="@layout/item_notification" />
         </ani.dantotsu.others.ThemedSwipeRefreshLayout>
 
+        <!-- First load: rows from the top, matching follow and feed screens -->
         <ani.dantotsu.others.SkeletonView
-            android:id="@+id/notificationRefresh"
-        android:tag="rows"
+            android:id="@+id/notificationProgressBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:visibility="gone" />
-    </LinearLayout>
+            android:layout_marginTop="8dp"
+            android:tag="rows"
+            tools:visibility="gone" />
+
+        <include
+            android:id="@+id/emptyState"
+            layout="@layout/view_empty_state" />
+    </FrameLayout>
+
+    <ani.dantotsu.others.SkeletonView
+        android:id="@+id/notificationRefresh"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:tag="rows"
+        android:visibility="gone" />
 </LinearLayout>

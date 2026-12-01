@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -16,8 +17,11 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.databinding.FragmentNotificationsBinding
 import ani.dantotsu.media.MediaDetailsActivity
+import ani.dantotsu.navBarHeight
 import ani.dantotsu.notifications.comment.CommentStore
 import ani.dantotsu.notifications.subscription.SubscriptionStore
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.showEmpty
 import ani.dantotsu.profile.ProfileActivity
 import ani.dantotsu.profile.activity.FeedActivity
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.COMMENT
@@ -25,12 +29,13 @@ import ani.dantotsu.profile.notification.NotificationFragment.Companion.Notifica
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.ONE
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.SUBSCRIPTION
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.USER
+import ani.dantotsu.setBaseline
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.toPx
 import com.xwray.groupie.GroupieAdapter
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 import kotlinx.coroutines.launch
-
 
 class NotificationFragment : Fragment() {
     private lateinit var type: NotificationType
@@ -40,6 +45,12 @@ class NotificationFragment : Fragment() {
     private var currentPage = 1
     private var hasNextPage = false
     private var countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
+
+    private val emptyObserver = object : RecyclerView.AdapterDataObserver() {
+        override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
+            updateEmptyState()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,18 +69,21 @@ class NotificationFragment : Fragment() {
         }
         binding.notificationRecyclerView.adapter = adapter
         binding.notificationRecyclerView.layoutManager = LinearLayoutManager(context)
+        applyFloatingPillClearance()
+        adapter.registerAdapterDataObserver(emptyObserver)
+
+        binding.emptyState.hide()
         binding.notificationProgressBar.isVisible = true
-        binding.emptyTextView.text = getString(R.string.nothing_here)
         lifecycleScope.launch {
             getList()
             resetCountIfNeeded()
-
             binding.notificationProgressBar.isVisible = false
         }
         binding.notificationSwipeRefresh.setOnRefreshListener {
             lifecycleScope.launch {
                 adapter.clear()
                 currentPage = 1
+                binding.emptyState.hide()
                 resetCountIfNeeded()
                 getList()
                 binding.notificationSwipeRefresh.isRefreshing = false
@@ -88,43 +102,69 @@ class NotificationFragment : Fragment() {
                 }
             }
         })
-
     }
+
+    override fun onDestroyView() {
+        adapter.unregisterAdapterDataObserver(emptyObserver)
+        super.onDestroyView()
+    }
+
+    private fun applyFloatingPillClearance() {
+        (activity as? NotificationActivity)?.let { host ->
+            binding.notificationRecyclerView.setBaseline(host.binding.notificationNavBarContainer)
+            binding.notificationRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = navBarHeight + if (host.binding.notificationNavBarContainer.isVisible) 104.toPx else 16.toPx
+            }
+        }
+    }
+
+    private fun updateEmptyState() {
+        if (!this::binding.isInitialized) return
+        if (adapter.itemCount == 0) {
+            val (messageRes, iconRes) = when (type) {
+                USER -> R.string.notif_empty_user to R.drawable.ic_round_person_24
+                MEDIA -> R.string.notif_empty_media to R.drawable.ic_round_movie_filter_24
+                SUBSCRIPTION -> R.string.notif_empty_subs to R.drawable.ic_round_notifications_none_24
+                COMMENT -> R.string.notif_empty_comments to R.drawable.ic_round_comment_24
+                ONE -> R.string.nothing_here to R.drawable.ic_round_notifications_none_24
+            }
+            binding.emptyState.showEmpty(messageRes = messageRes, iconRes = iconRes)
+        } else {
+            binding.emptyState.hide()
+        }
+    }
+
     private fun resetCountIfNeeded() {
         if (type == ONE) return
 
         when (type) {
-            USER -> {
-                PrefManager.setVal(PrefName.UnreadUserNotifications, 0)
-            }
-            MEDIA -> {
-                PrefManager.setVal(PrefName.UnreadMediaNotifications, 0)
-            }
-            SUBSCRIPTION -> {
-                PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 0)
-            }
-            COMMENT -> {
-                PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
-            }
+            USER -> PrefManager.setVal(PrefName.UnreadUserNotifications, 0)
+            MEDIA -> PrefManager.setVal(PrefName.UnreadMediaNotifications, 0)
+            SUBSCRIPTION -> PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 0)
+            COMMENT -> PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
             ONE -> {}
         }
 
         countResetCallback?.invoke(type, true)
     }
+
     private suspend fun getList() {
         val list = when (type) {
             ONE -> getNotificationsFiltered(false) { it.id == getID }
-            MEDIA -> getNotificationsFiltered(type = true) { it.media != null || it.notificationType == ani.dantotsu.connections.anilist.api.NotificationType.MEDIA_DELETION.value }
-            USER -> getNotificationsFiltered { it.media == null && it.notificationType != ani.dantotsu.connections.anilist.api.NotificationType.RELATED_MEDIA_ADDITION.value }
+            MEDIA -> getNotificationsFiltered(type = true) {
+                it.media != null || it.notificationType == ani.dantotsu.connections.anilist.api.NotificationType.MEDIA_DELETION.value
+            }
+
+            USER -> getNotificationsFiltered {
+                it.media == null && it.notificationType != ani.dantotsu.connections.anilist.api.NotificationType.RELATED_MEDIA_ADDITION.value
+            }
+
             SUBSCRIPTION -> getSubscriptions()
             COMMENT -> getComments()
         }
 
-        
         adapter.addAll(list.map { NotificationItem(it, type, adapter, ::onClick) })
-        if (adapter.itemCount == 0) {
-            binding.emptyTextView.isVisible = true
-        }
+        updateEmptyState()
     }
 
     private suspend fun getNotificationsFiltered(
@@ -192,8 +232,8 @@ class NotificationFragment : Fragment() {
         val adapter = binding.notificationRecyclerView.adapter
 
         return hasNextPage && !binding.notificationRefresh.isVisible && adapter?.itemCount != 0 &&
-                layoutManager == (adapter!!.itemCount - 1) &&
-                !binding.notificationRecyclerView.canScrollVertically(1)
+            layoutManager == (adapter!!.itemCount - 1) &&
+            !binding.notificationRecyclerView.canScrollVertically(1)
     }
 
     fun onClick(id: Int, optional: Int?, type: NotificationClickType) {
@@ -242,21 +282,25 @@ class NotificationFragment : Fragment() {
             ContextCompat.startActivity(requireContext(), it, null)
         }
     }
+
     override fun onResume() {
         super.onResume()
         if (this::binding.isInitialized) {
+            applyFloatingPillClearance()
             binding.root.requestLayout()
         }
     }
+
     fun onVisible() {
         resetCountIfNeeded()
     }
+
     companion object {
         enum class NotificationClickType { USER, MEDIA, ACTIVITY, COMMENT, THREAD, UNDEFINED }
         enum class NotificationType { MEDIA, USER, SUBSCRIPTION, COMMENT, ONE }
 
         fun newInstance(
-            type: NotificationType, 
+            type: NotificationType,
             id: Int = -1,
             countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
         ): NotificationFragment {
@@ -269,5 +313,4 @@ class NotificationFragment : Fragment() {
             }
         }
     }
-
 }

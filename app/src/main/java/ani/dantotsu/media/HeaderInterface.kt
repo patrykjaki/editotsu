@@ -8,7 +8,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import ani.dantotsu.others.NeighbourSwipe
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
@@ -25,11 +27,20 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
     var search: ((Long) -> Unit)? = null
     var requestFocus: Runnable? = null
     protected var textWatcher: TextWatcher? = null
+    private var historySwipe: ItemTouchHelper? = null
+    private var clearWatcher: TextWatcher? = null
     protected var programmaticTextChange: Boolean = false
     protected lateinit var searchHistoryAdapter: SearchHistoryAdapter
     protected var showsGenres: Boolean = false
 
     abstract fun bind()
+
+    /** Lets go of the shared search field before another type's header takes it over. */
+    fun unbind() {
+        binding.searchBarText.removeTextChangedListener(textWatcher)
+        binding.searchBarText.removeTextChangedListener(clearWatcher)
+        historySwipe?.attachToRecyclerView(null)
+    }
 
     /** Optional scrollable header placed above the results grid/list (grid/list switcher for media). */
     open fun resultsHeaderAdapter(): RecyclerView.Adapter<*>? = null
@@ -74,7 +85,7 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         }
 
         binding.searchClear.isVisible = !binding.searchBarText.text.isNullOrEmpty()
-        binding.searchBarText.doAfterTextChanged { binding.searchClear.isVisible = !it.isNullOrEmpty() }
+        clearWatcher = binding.searchBarText.doAfterTextChanged { binding.searchClear.isVisible = !it.isNullOrEmpty() }
         binding.searchClear.setOnClickListener {
             binding.searchBarText.setText("")
             binding.searchBarText.requestFocus()
@@ -84,6 +95,8 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         searchHistoryAdapter.onListChanged = { updateIdleSections() }
         binding.searchHistoryList.layoutManager = LinearLayoutManager(binding.root.context)
         binding.searchHistoryList.adapter = searchHistoryAdapter
+        historySwipe = ItemTouchHelper(NeighbourSwipe(searchHistoryAdapter::removeAt))
+            .also { it.attachToRecyclerView(binding.searchHistoryList) }
         binding.searchHistoryList.itemAnimator = null
         binding.clearHistory.setOnClickListener { searchHistoryAdapter.clearHistory() }
     }
