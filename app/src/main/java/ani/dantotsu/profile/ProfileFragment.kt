@@ -42,6 +42,7 @@ class ProfileFragment : Fragment() {
     private lateinit var user: Query.UserProfile
     private val favStaff = arrayListOf<Author>()
     private val favCharacter = arrayListOf<Character>()
+    private var firstShow = true
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -72,7 +73,10 @@ class ProfileFragment : Fragment() {
         binding.root.getChildAt(0)?.addOnLayoutChangeListener(updateFits)
 
         user = arguments?.getSerializableCompat<Query.UserProfile>("user") as Query.UserProfile
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+        // favourites already in the view model (page rebuilt, activity recreated): no refetch and
+        // no entrance animation over rows that were already on screen
+        firstShow = model.getAnimeFav().value == null || model.getMangaFav().value == null
+        if (firstShow) viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             model.setData(user.id)
         }
 
@@ -168,7 +172,7 @@ class ProfileFragment : Fragment() {
             binding.profileFavStaffRecycler.layoutManager = LinearLayoutManager(
                 activity, LinearLayoutManager.HORIZONTAL, false
             )
-            binding.profileFavStaffRecycler.layoutAnimation =
+            if (firstShow) binding.profileFavStaffRecycler.layoutAnimation =
                 LayoutAnimationController(setSlideIn(), 0.25f)
         }
 
@@ -180,7 +184,7 @@ class ProfileFragment : Fragment() {
             binding.profileFavCharactersRecycler.layoutManager = LinearLayoutManager(
                 activity, LinearLayoutManager.HORIZONTAL, false
             )
-            binding.profileFavCharactersRecycler.layoutAnimation =
+            if (firstShow) binding.profileFavCharactersRecycler.layoutAnimation =
                 LayoutAnimationController(setSlideIn(), 0.25f)
         }
     }
@@ -209,13 +213,13 @@ class ProfileFragment : Fragment() {
                         false
                     )
                     recyclerView.visibility = View.VISIBLE
-                    recyclerView.layoutAnimation =
+                    if (firstShow) recyclerView.layoutAnimation =
                         LayoutAnimationController(setSlideIn(), 0.25f)
                 } else {
                     container.visibility = View.GONE
                 }
                 title.visibility = View.VISIBLE
-                title.startAnimation(setSlideUp())
+                if (firstShow) title.startAnimation(setSlideUp())
                 progress.visibility = View.GONE
             }
         }

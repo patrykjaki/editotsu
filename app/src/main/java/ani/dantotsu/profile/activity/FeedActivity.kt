@@ -17,6 +17,7 @@ import ani.dantotsu.navBarHeight
 import ani.dantotsu.profile.activity.ActivityFragment.Companion.ActivityType
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.toPx
 import nl.joery.animatedbottombar.AnimatedBottomBar
 
 class FeedActivity : AppCompatActivity() {
@@ -38,10 +39,14 @@ class FeedActivity : AppCompatActivity() {
         binding.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
         }
+        // "FOLLOWING" needs more than the pill's 80dp a tab
+        navBar.updateLayoutParams<ViewGroup.LayoutParams> {
+            width = minOf(312.toPx, resources.displayMetrics.widthPixels - 32.toPx)
+        }
         val tabs = listOf(
-            Pair(R.drawable.ic_round_person_24, "Following"),
-            Pair(R.drawable.ic_globe_24, "Global"),
-            Pair(R.drawable.ic_round_comment_24, "Forum"),
+            Pair(R.drawable.ic_round_person_24, getString(R.string.following)),
+            Pair(R.drawable.ic_globe_24, getString(R.string.global)),
+            Pair(R.drawable.ic_round_comment_24, getString(R.string.forum)),
         )
         tabs.forEach { (icon, title) -> navBar.addTab(navBar.createTab(icon, title)) }
 

@@ -127,11 +127,10 @@ class ActivityItem(
         ImageViewCompat.setImageTintList(binding.activityEdit, ColorStateList.valueOf(variantColor))
         ImageViewCompat.setImageTintList(binding.activityDelete, ColorStateList.valueOf(variantColor))
 
+        // signed out there is no id, and an activity without a messenger has none either
+        val me = Anilist.userid
         binding.activityDelete.isVisible =
-            activity.userId == Anilist.userid ||
-            activity.messenger?.id == Anilist.userid ||
-            activity.recipientId == Anilist.userid ||
-            activity.recipient?.id == Anilist.userid
+            me != null && me in listOf(activity.userId, activity.messenger?.id, activity.recipientId, activity.recipient?.id)
         binding.activityDelete.setOnClickListener {
             binding.root.context.customAlertDialog().apply {
                 setTitle(R.string.delete)
@@ -298,7 +297,7 @@ class ActivityItem(
                 binding.activityUserName.setOnClickListener {
                     clickCallback(activity.messengerId ?: -1, "USER")
                 }
-                binding.activityEdit.isVisible = activity.messenger?.id == Anilist.userid
+                binding.activityEdit.isVisible = me != null && activity.messenger?.id == me
                 binding.activityEdit.setOnClickListener {
                     context.startActivity(
                         Intent(context, ActivityMarkdownCreator::class.java).apply {

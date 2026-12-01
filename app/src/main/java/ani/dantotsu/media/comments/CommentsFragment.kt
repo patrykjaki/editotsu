@@ -144,7 +144,8 @@ class CommentsFragment : Fragment() {
 
         binding.commentsList.adapter = adapter
         binding.commentsList.layoutManager = LinearLayoutManager(activity)
-        adapter.add(section)
+        // the adapter outlives the view: adding the section again would show every comment twice
+        if (adapter.groupCount == 0) adapter.add(section)
 
         val model: MediaDetailsViewModel by activityViewModels()
         model.getMedia().observe(viewLifecycleOwner) { newMedia ->
@@ -1200,6 +1201,9 @@ class CommentsFragment : Fragment() {
         }
         markwonTextWatcher = null
         limitTextWatcher = null
+        // the next view starts from its layout defaults (skeleton showing), so the media observer
+        // has to run its setup again instead of skipping it
+        commentsLoaded = false
         super.onDestroyView()
     }
 }

@@ -111,6 +111,9 @@ class HomeFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val scope = lifecycleScope
+        // a view rebuilt over already-loaded data (tab return, rotation, recreate) must not replay
+        // the entrance animations
+        val playIntro = !model.loaded
         Logger.log("HomeFragment")
         fun load() {
             Logger.log("Loading HomeFragment")
@@ -165,14 +168,14 @@ class HomeFragment : Fragment() {
                     )
                 }
 
-                binding.homeUserAvatarContainer.startAnimation(setSlideUp())
+                if (playIntro) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
                 binding.homeUserDataContainer.visibility = View.VISIBLE
-                binding.homeUserDataContainer.layoutAnimation =
+                if (playIntro) binding.homeUserDataContainer.layoutAnimation =
                     LayoutAnimationController(setSlideUp(), 0.25f)
                 binding.homeAnimeList.visibility = View.VISIBLE
                 binding.homeMangaList.visibility = View.VISIBLE
                 binding.homeListContainer.growDp = 6f
-                binding.homeListContainer.layoutAnimation =
+                if (playIntro) binding.homeListContainer.layoutAnimation =
                     LayoutAnimationController(setSlideIn(), 0.25f)
             }
             else {
@@ -395,7 +398,7 @@ class HomeFragment : Fragment() {
                                 false
                             )
                             recyclerView.visibility = View.VISIBLE
-                            recyclerView.layoutAnimation =
+                            if (playIntro) recyclerView.layoutAnimation =
                                 LayoutAnimationController(setSlideIn(), 0.25f)
                         }
                         more.setOnClickListener { i ->
@@ -475,7 +478,7 @@ class HomeFragment : Fragment() {
                         LinearLayoutManager.HORIZONTAL,
                         false
                     )
-                    rv.layoutAnimation = LayoutAnimationController(setSlideIn(), 0.25f)
+                    if (playIntro) rv.layoutAnimation = LayoutAnimationController(setSlideIn(), 0.25f)
                 }
                 binding.homeWatchNextMore.setOnClickListener { i ->
                     MediaListViewActivity.passedMedia = items
@@ -571,13 +574,23 @@ class HomeFragment : Fragment() {
                     false
                 )
                 binding.homeUserStatusRecyclerView.adapter = UserStatusAdapter(users)
-                binding.homeUserStatusRecyclerView.layoutAnimation =
+                if (playIntro) binding.homeUserStatusRecyclerView.layoutAnimation =
                     LayoutAnimationController(setSlideIn(), 0.25f)
-                PrefManager.getLiveVal(PrefName.RefreshStatus, false).apply {
-                    asLiveBool()
-                    observe(viewLifecycleOwner) { _ ->
-                        binding.homeUserStatusRecyclerView.adapter = UserStatusAdapter(users)
-                    }
+            }
+        }
+        // one observer for the view (it used to be added on every emission); the first callback
+        // only reports the current value, the adapter is already set above
+        var refreshStatusSeen = false
+        PrefManager.getLiveVal(PrefName.RefreshStatus, false).apply {
+            asLiveBool()
+            observe(viewLifecycleOwner) { _ ->
+                if (!refreshStatusSeen) {
+                    refreshStatusSeen = true
+                    return@observe
+                }
+                val users = model.getUserStatus().value
+                if (users?.isNotEmpty() == true) {
+                    _binding?.homeUserStatusRecyclerView?.adapter = UserStatusAdapter(users)
                 }
             }
         }
@@ -625,13 +638,15 @@ class HomeFragment : Fragment() {
             }
         }
 
-        binding.homeUserAvatarContainer.startAnimation(setSlideUp())
+        if (playIntro) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
 
         model.empty.observe(viewLifecycleOwner)
         {
             binding.homeDantotsuContainer.visibility = if (it == true) View.VISIBLE else View.GONE
-            (binding.homeDantotsuIcon.drawable as Animatable).start()
-            binding.homeDantotsuContainer.startAnimation(setSlideUp())
+            if (playIntro) {
+                (binding.homeDantotsuIcon.drawable as Animatable).start()
+                binding.homeDantotsuContainer.startAnimation(setSlideUp())
+            }
             binding.homeDantotsuIcon.setSafeOnClickListener {
                 (binding.homeDantotsuIcon.drawable as Animatable).start()
             }

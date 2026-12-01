@@ -178,6 +178,7 @@
 
                 <ImageButton
                     android:id="@+id/urlSub"
+                    android:contentDescription="@string/subtitles"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:backgroundTint="#00FFFFFF"
@@ -189,6 +190,7 @@
 
                 <ImageButton
                     android:id="@+id/urlDownload"
+                    android:contentDescription="@string/download"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:backgroundTint="#00FFFFFF"

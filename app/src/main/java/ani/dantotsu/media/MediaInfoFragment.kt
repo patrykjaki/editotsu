@@ -280,8 +280,12 @@ class MediaInfoFragment : Fragment() {
         val model: MediaDetailsViewModel by activityViewModels()
         val offline: Boolean =
             PrefManager.getVal(PrefName.OfflineMode) || !isOnline(requireContext())
-        binding.mediaInfoProgressBar.isGone = loaded
-        binding.mediaInfoContainer.isVisible = loaded
+        // media already in the view model (activity recreated, page rebuilt): no skeleton frame
+        val hasMedia = loaded || model.getMedia().value != null
+        binding.mediaInfoProgressBar.isGone = hasMedia
+        binding.mediaInfoContainer.isVisible = hasMedia
+        // observers for the manga extras are added once per view, not on every media emission
+        var extrasObserved = false
         val activity = requireActivity() as MediaDetailsActivity
         val baselineAnchor = activity.binding.mediaBottomBarContainer ?: activity.binding.commentMessageContainer
         baselineAnchor.let {
@@ -443,19 +447,26 @@ class MediaInfoFragment : Fragment() {
                 val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
                 if (media.manga != null && !offline) {
-                    model.loadMangaExtras(media)
+                    // the results live in the view model: skip the fetch when both are already there
+                    if (media.format?.startsWith("LOCAL") == true ||
+                        model.adaptation.value == null || model.nextRelease.value == null
+                    ) model.loadMangaExtras(media)
 
-                    model.adaptation.observe(viewLifecycleOwner) {
-                        it?.let { displayAnimeAdaptation(it) }
-                    }
+                    if (!extrasObserved) {
+                        extrasObserved = true
+                        model.adaptation.observe(viewLifecycleOwner) {
+                            it?.let { displayAnimeAdaptation(it) }
+                        }
 
-                    model.nextRelease.observe(viewLifecycleOwner) {
-                        it?.let { displayNextChapterPrediction(it) }
+                        model.nextRelease.observe(viewLifecycleOwner) {
+                            it?.let { displayNextChapterPrediction(it) }
+                        }
                     }
                 }
                 bindOtherTitles(media)
                 if (!media.users.isNullOrEmpty() && !offline) {
-                    val users: ArrayList<User> = media.users ?: arrayListOf()
+                    // a copy: adding "you" to the media's own list stacked one more row per emission
+                    val users: ArrayList<User> = ArrayList(media.users ?: arrayListOf())
                     val currentUserId = Anilist.userid
                     if (Anilist.token != null && currentUserId != null && media.userStatus != null) {
                         users.add(

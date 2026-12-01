@@ -81,6 +81,8 @@ class ListActivity : AppCompatActivity() {
         setContentView(binding.root)
         followThemeStatusBarIcons()
 
+        // the lists come back from the view model; the tab the user was on has to as well
+        selectedTabIdx = savedInstanceState?.getInt("listTab", 0) ?: 0
         anime = intent.getBooleanExtra("anime", true)
         val userId = intent.getIntExtra("userId", 0)
         isOtherUser = userId != 0 && Anilist.userid != null && userId != Anilist.userid
@@ -334,6 +336,11 @@ class ListActivity : AppCompatActivity() {
             val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showSoftInput(binding.searchViewText, InputMethodManager.SHOW_IMPLICIT)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("listTab", selectedTabIdx)
     }
 
     override fun onDestroy() {

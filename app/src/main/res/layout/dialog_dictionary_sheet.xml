@@ -32,7 +32,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:fontFamily="@font/poppins"
-        android:textColor="@color/grey_60"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp"
         tools:text="/ˌsɛr.ənˈdɪp.ɪ.ti/" />
 
@@ -53,7 +53,7 @@
         android:layout_marginBottom="16dp"
         android:fontFamily="@font/poppins"
         android:gravity="center"
-        android:textColor="@color/grey_60"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="15sp"
         android:visibility="gone"
         tools:text="No definition found" />

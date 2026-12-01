@@ -89,16 +89,22 @@ class ActivityFragment : Fragment() {
         (activity as? ProfileActivity)?.let { profileActivity ->
             binding.listRecyclerView.setBaseline(profileActivity.binding.profileNavBarContainer)
         }
-        binding.listProgressBar.isVisible = true
-
         binding.feedRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
         }
         binding.emptyTextView.text = getString(R.string.nothing_here)
-        lifecycleScope.launch {
-            getList()
+        if (allActivities.isNotEmpty()) {
+            // view rebuilt over a feed this fragment already holds: show it, don't page in again
+            applyFilter()
             showEmptyState()
             binding.listProgressBar.isVisible = false
+        } else {
+            binding.listProgressBar.isVisible = true
+            lifecycleScope.launch {
+                getList()
+                showEmptyState()
+                binding.listProgressBar.isVisible = false
+            }
         }
         binding.feedSwipeRefresh.setOnRefreshListener {
             refreshFeed()

@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
 import android.widget.PopupMenu
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -53,6 +54,11 @@ import kotlinx.coroutines.withContext
 import nl.joery.animatedbottombar.AnimatedBottomBar
 import kotlin.math.abs
 
+/** The profile response the page was opened with, so a recreated activity does not fetch it again. */
+class ProfileLoadModel : androidx.lifecycle.ViewModel() {
+    var respond: Query.UserProfileResponse? = null
+}
+
 class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener {
     lateinit var binding: ActivityProfileBinding
     private lateinit var bindingProfileAppBar: ItemProfileAppBarBinding
@@ -83,6 +89,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
         }
         binding = ActivityProfileBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        val loadModel = viewModels<ProfileLoadModel>().value
         val context = this
         navBar = binding.profileNavBar
         val feedTab = navBar.createTab(R.drawable.ic_round_filter_24, "Feed")
@@ -108,9 +115,11 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
         lifecycleScope.launch(Dispatchers.IO) {
             val userid = intent.getIntExtra("userId", -1)
             val username = intent.getStringExtra("username") ?: ""
-            val respond =
-                if (userid != -1) Anilist.query.getUserProfile(userid) else
-                    Anilist.query.getUserProfile(username)
+            // kept across recreation (theme change, rotation): the profile is not fetched again
+            val respond = loadModel.respond
+                ?: (if (userid != -1) Anilist.query.getUserProfile(userid) else
+                    Anilist.query.getUserProfile(username))
+                    .also { loadModel.respond = it }
             val user = respond?.data?.user
             if (user == null) {
                 toast(R.string.user_not_found)

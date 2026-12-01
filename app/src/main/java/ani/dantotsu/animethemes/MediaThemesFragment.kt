@@ -182,6 +182,8 @@ class MediaThemesFragment : Fragment() {
         list = null
         downloads = null
         shownPrefs = null
+        // the next view is empty: the media observer must build it again
+        shownFor = null
         _binding = null
         super.onDestroyView()
     }

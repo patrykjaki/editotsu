@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
@@ -30,6 +31,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+class StatsRetained : androidx.lifecycle.ViewModel() {
+    var primary: Query.StatisticsUser? = null
+    var compare: Query.StatisticsUser? = null
+    var comparing = false
+    var loadedOnce = false
+}
+
 class StatsFragment : Fragment() {
     private var _binding: FragmentStatisticsBinding? = null
     private val binding get() = _binding!!
@@ -38,10 +46,21 @@ class StatsFragment : Fragment() {
     private lateinit var user: Query.UserProfile
     private lateinit var adapter: StatsAdapter
 
-    private var primaryStats: Query.StatisticsUser? = null
-    private var compareStats: Query.StatisticsUser? = null
-    private var isComparing: Boolean = false
-    private var hasLoadedOnce: Boolean = false
+    // the fetched statistics and the compare toggle live in the activity's view model, so a page
+    // rebuilt over them (recreate, rotation) shows them at once instead of fetching again
+    private val retained: StatsRetained by activityViewModels()
+    private var primaryStats: Query.StatisticsUser?
+        get() = retained.primary
+        set(value) { retained.primary = value }
+    private var compareStats: Query.StatisticsUser?
+        get() = retained.compare
+        set(value) { retained.compare = value }
+    private var isComparing: Boolean
+        get() = retained.comparing
+        set(value) { retained.comparing = value }
+    private var hasLoadedOnce: Boolean
+        get() = retained.loadedOnce
+        set(value) { retained.loadedOnce = value }
 
     private var mediaType: MediaType = MediaType.ANIME
     private var statType: StatType = StatType.COUNT

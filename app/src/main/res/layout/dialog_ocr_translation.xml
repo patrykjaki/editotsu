@@ -12,12 +12,12 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="16dp"
-        android:background="@color/grey_60" />
+        android:background="?attr/colorOutlineVariant" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Manga Translator (OCR)"
+        android:text="@string/manga_translator"
         android:fontFamily="@font/poppins_bold"
         android:textSize="18sp"
         android:textColor="?attr/colorOnSurface"
@@ -51,7 +51,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Detected Text:"
+            android:text="@string/detected_text"
             android:fontFamily="@font/poppins_bold"
             android:textSize="14sp"
             android:textColor="?attr/colorSecondary"
@@ -82,7 +82,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Translated Text:"
+            android:text="@string/translated_text"
             android:fontFamily="@font/poppins_bold"
             android:textSize="14sp"
             android:textColor="?attr/colorSecondary"
@@ -121,7 +121,7 @@
                 style="@style/Widget.Editotsu.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Copy translation"
+                android:text="@string/copy_translation"
                 android:fontFamily="@font/poppins_bold"
                 android:layout_marginEnd="8dp"/>
 
@@ -130,7 +130,7 @@
                 style="@style/Widget.Editotsu.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Close"
+                android:text="@string/close"
                 android:fontFamily="@font/poppins_bold"/>
 
         </LinearLayout>

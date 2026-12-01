@@ -39,6 +39,11 @@ class ForumActivity : AppCompatActivity() {
         binding = ActivityForumBinding.inflate(layoutInflater)
         setContentView(binding.root)
         initActivity(this)
+        // the chips restore their own checked state; the filter they stand for has to come back too
+        savedInstanceState?.let {
+            selectedCategoryId = it.getInt("forumCategory", -1).takeIf { id -> id != -1 }
+            currentSearch = it.getString("forumSearch")
+        }
 
         binding.forumAppBar.updateLayoutParams<android.view.ViewGroup.MarginLayoutParams> {
             topMargin += statusBarHeight
@@ -119,6 +124,12 @@ class ForumActivity : AppCompatActivity() {
         }
 
         loadThreads(true)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("forumCategory", selectedCategoryId ?: -1)
+        outState.putString("forumSearch", currentSearch)
     }
 
     override fun onResume() {

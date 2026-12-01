@@ -73,11 +73,16 @@ class NotificationFragment : Fragment() {
         adapter.registerAdapterDataObserver(emptyObserver)
 
         binding.emptyState.hide()
-        binding.notificationProgressBar.isVisible = true
-        lifecycleScope.launch {
-            getList()
-            resetCountIfNeeded()
+        if (adapter.itemCount > 0) {
+            // view rebuilt over a list this fragment already holds: getList() would append it again
             binding.notificationProgressBar.isVisible = false
+        } else {
+            binding.notificationProgressBar.isVisible = true
+            lifecycleScope.launch {
+                getList()
+                resetCountIfNeeded()
+                binding.notificationProgressBar.isVisible = false
+            }
         }
         binding.notificationSwipeRefresh.setOnRefreshListener {
             lifecycleScope.launch {
