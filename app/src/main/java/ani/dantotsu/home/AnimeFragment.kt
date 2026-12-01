@@ -154,7 +154,11 @@ class AnimeFragment : Fragment() {
 
         model.getPopular().observe(viewLifecycleOwner) {
             if (it != null) {
-                if (it.page <= 1 || oldIncludeList != (it.onList != false)) {
+                val shown = model.aniMangaSearchResults.results
+                // the page was made again and gets the last answer once more
+                if (shown.isNotEmpty() && shown.last() === it.results.lastOrNull()) {
+                    oldIncludeList = it.onList ?: true
+                } else if (it.page <= 1 || oldIncludeList != (it.onList != false)) {
                     model.aniMangaSearchResults.results.clear()
                     model.aniMangaSearchResults.results.addAll(it.results)
                     popularAdaptor.notifyDataSetChanged()

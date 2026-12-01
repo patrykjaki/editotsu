@@ -273,9 +273,11 @@ class RowAdapter(
             is Kind.Segmented -> {
                 b.rowSegments.isVisible = true
                 b.rowSegments.removeAllViews()
+                b.rowSegments.container = b.root.context.getColorStateList(R.color.segment_on_card)
                 kind.options.forEachIndexed { i, option ->
                     val button = LayoutInflater.from(context)
                         .inflate(R.layout.item_segment, b.rowSegments, false) as MaterialButton
+                    button.backgroundTintList = b.rowSegments.container
                     button.apply {
                         id = View.generateViewId()
                         if (option.icon != null) {

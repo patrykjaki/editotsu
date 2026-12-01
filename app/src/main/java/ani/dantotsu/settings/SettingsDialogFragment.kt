@@ -143,6 +143,8 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 val malUsername = MAL.username
                 if (!malUsername.isNullOrBlank()) {
                     openLinkInCustomTab("https://myanimelist.net/profile/$malUsername")
+                } else if (MAL.token == null) {
+                    binding.settingsLogin.performClick()
                 } else {
                     snackString(getString(R.string.rescue_mode_active))
                 }
@@ -177,7 +179,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
                 rescueHint = getString(R.string.mode_hint_rescue),
                 offlineHint = getString(R.string.mode_hint_offline),
             )
-            if (binding.settingsModeHint.isVisible != (summary != null)) binding.settingsModeHintSlot.smoothNext()
+            if (binding.settingsModeHint.text.toString() != summary.orEmpty()) binding.settingsModeHintSlot.smoothNext()
             binding.settingsModeHint.isVisible = summary != null
             binding.settingsModeHint.text = summary.orEmpty()
         }
@@ -326,7 +328,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         val targetBg = MaterialColors.getColor(
             tile.card,
             if (checked) com.google.android.material.R.attr.colorSecondaryContainer
-            else com.google.android.material.R.attr.colorSurfaceContainerHigh
+            else com.google.android.material.R.attr.colorSurfaceContainerHighest
         )
         val targetFg = MaterialColors.getColor(
             tile.card,

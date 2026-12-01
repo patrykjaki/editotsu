@@ -22,12 +22,17 @@ internal object SettingsCards {
     private const val SIDE_DP = 16
     private const val GAP_DP = 2
 
-    fun fill(view: View) = MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceVariant)
+    /** Cards on a sheet are a step lighter, the sheet itself is already lifted off the page. */
+    fun fill(view: View, onSheet: Boolean = false) = MaterialColors.getColor(
+        view,
+        if (onSheet) com.google.android.material.R.attr.colorSurfaceContainerHighest
+        else com.google.android.material.R.attr.colorSurfaceContainerHigh,
+    )
 
     /** Card background and ripple for one row at its place in the section; [fillColor] replaces the card fill (selected option). */
-    fun apply(view: View, first: Boolean, last: Boolean, topMarginDp: Int = 0, fillColor: Int? = null) {
+    fun apply(view: View, first: Boolean, last: Boolean, topMarginDp: Int = 0, fillColor: Int? = null, onSheet: Boolean = false) {
         val shape = shape(view, first, last)
-        val color = fillColor ?: fill(view)
+        val color = fillColor ?: fill(view, onSheet)
         val content = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(color)) }
         val mask = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(0xFFFFFFFF.toInt())) }
         val ripple = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlHighlight)
@@ -60,7 +65,7 @@ internal object SettingsCards {
     /** A MaterialButton row (the avatar sheet's shortcuts): same card shape, fill and margins via the button's own shape and tint. */
     fun applyToButton(button: MaterialButton, first: Boolean, last: Boolean, topMarginDp: Int = 0) {
         button.shapeAppearanceModel = shape(button, first, last)
-        button.backgroundTintList = ColorStateList.valueOf(fill(button))
+        button.backgroundTintList = ColorStateList.valueOf(fill(button, onSheet = true))
         margins(button, top = if (first) topMarginDp else GAP_DP)
     }
 

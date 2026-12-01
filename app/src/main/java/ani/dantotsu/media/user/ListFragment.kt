@@ -66,6 +66,11 @@ class ListFragment : Fragment() {
             }
             binding.listEmptyState.isVisible = false
             binding.listRecyclerView.isVisible = true
+            val shown = binding.listRecyclerView.adapter as? MediaAdaptor
+            if (shown != null && shown.mediaList === items && shown.type == (if (g) 0 else 1)) {
+                shown.notifyDataSetChanged()
+                return
+            }
             val adapter = MediaAdaptor(
                 type = if (g) 0 else 1,
                 mediaList = items,

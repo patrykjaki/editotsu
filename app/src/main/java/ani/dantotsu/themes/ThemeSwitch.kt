@@ -73,6 +73,7 @@ object ThemeSwitch {
     }
 
     private fun switch(activity: Activity) {
+        pending = null
         theme++
         initActivity(activity) // a night mode change makes every page again by itself
         activity.recreate()
@@ -83,6 +84,7 @@ object ThemeSwitch {
 
     private fun finish() {
         handler.removeCallbacks(fallback)
+        pending = null
         picture = null
         pages { true }.forEach { it.recreate() }
     }
@@ -111,7 +113,8 @@ object ThemeSwitch {
                     addUpdateListener { a -> cover.alpha = a.animatedValue as Int }
                     doOnEnd {
                         decor.overlay.remove(cover)
-                        finish()
+                        // a second switch that started meanwhile finishes by itself
+                        if (pending == null && picture == null) finish()
                     }
                     start()
                 }

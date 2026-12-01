@@ -662,10 +662,10 @@ class DownloadQueueActivity : AppCompatActivity() {
             }
         }
 
-        SettingsCards.apply(b.optionAutoDeleteRow, first = true, last = false)
-        SettingsCards.apply(b.optionStorageSettingsRow, first = false, last = !hasQueue)
+        SettingsCards.apply(b.optionAutoDeleteRow, first = true, last = false, onSheet = true)
+        SettingsCards.apply(b.optionStorageSettingsRow, first = false, last = !hasQueue, onSheet = true)
         if (hasQueue) {
-            SettingsCards.apply(b.optionClearQueueRow, first = false, last = true)
+            SettingsCards.apply(b.optionClearQueueRow, first = false, last = true, onSheet = true)
         }
 
         dialog.setContentView(b.root)

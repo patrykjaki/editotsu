@@ -225,7 +225,8 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null,
 ) : MaterialButtonToggleGroup(context, attrs) {
     private val neighbours by lazy(LazyThreadSafetyMode.NONE) { NeighbourSpring(this, damping = 0.65f, stiffness = 550f) }
-    private val container = context.getColorStateList(R.color.segment_container)
+    /** The segments' fill; a group on a filled card takes [R.color.segment_on_card]. */
+    var container: ColorStateList = context.getColorStateList(R.color.segment_container)
     private val content = context.getColorStateList(R.color.segment_content)
     private val fades = HashMap<Int, ValueAnimator>()
     private val custom = HashMap<Int, Pair<ColorStateList, ColorStateList>>()

@@ -422,7 +422,7 @@
                 <ImageButton
                     android:id="@+id/exo_back"
             android:contentDescription="@string/player_cd_back"
-                    android:layout_width="43dp"
+                    android:layout_width="48dp"
                     android:layout_height="match_parent"
                     android:backgroundTint="#00FFFFFF"
                     android:src="@drawable/ic_round_arrow_back_ios_new_24"
@@ -517,6 +517,7 @@
 
                         <ImageButton
                             android:id="@id/exo_playback_speed"
+                            android:contentDescription="@string/speed"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:backgroundTint="#00FFFFFF"

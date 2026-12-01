@@ -188,6 +188,7 @@ abstract class TitleSearchSheet : BottomSheetDialogFragment() {
             SettingsCards.apply(
                 b.root, position == 0, position == results.lastIndex,
                 fillColor = if (chosen) color(com.google.android.material.R.attr.colorSecondaryContainer) else null,
+                onSheet = true,
             )
             b.titleResultCover.loadImage(result.cover, 200)
             b.titleResultName.text = result.name

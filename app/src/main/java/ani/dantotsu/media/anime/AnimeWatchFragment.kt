@@ -904,7 +904,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 arr = (arr.reversed() as? ArrayList<Episode>) ?: arr
         }
         val newType: Int = style ?: PrefManager.getVal(PrefName.AnimeDefaultView)
-        if (oldCount > 0 && oldCount == arr.size && oldType == newType) {
+        if (oldCount > 0 && oldCount == arr.size && oldType == newType && episodeAdapter.arr.first().number == arr.first().number) {
             // same rows, same layout (late thumbnail or filler data): rebind in place, the scroll stays
             episodeAdapter.arr = arr
             episodeAdapter.notifyItemRangeChanged(0, arr.size, EpisodeAdapter.PAYLOAD_REBIND) // a payload: no change crossfade

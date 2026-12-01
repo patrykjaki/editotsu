@@ -284,6 +284,7 @@ object ChoiceSheet {
                 first = items.getOrNull(position - 1) !is Item.Option,
                 last = items.getOrNull(position + 1) !is Item.Option,
                 fillColor = selectedFill,
+                onSheet = true,
             )
 
             view.isEnabled = option.enabled

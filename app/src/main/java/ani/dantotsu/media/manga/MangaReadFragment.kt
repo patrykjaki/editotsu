@@ -734,7 +734,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener {
                 arr = (arr.reversed() as? ArrayList<MangaChapter>) ?: arr
         }
         val newType: Int = style ?: PrefManager.getVal(PrefName.MangaDefaultView)
-        if (oldCount > 0 && oldCount == arr.size && oldType == newType) {
+        if (oldCount > 0 && oldCount == arr.size && oldType == newType && chapterAdapter.arr.first().uniqueNumber() == arr.first().uniqueNumber()) {
             // same rows, same layout (late thumbnail or filler data): rebind in place, the scroll stays
             chapterAdapter.arr = arr
             chapterAdapter.notifyItemRangeChanged(0, arr.size, Unit) // a payload: no change crossfade

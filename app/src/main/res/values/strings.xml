@@ -2374,4 +2374,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="thread_locked">Locked</string>
     <string name="comment_admin">Admin</string>
     <string name="comment_moderator">Moderator</string>
+    <string name="translate_sheet_title">Translate</string>
+    <string name="translate_original_text">Original text</string>
+    <string name="translate_translation">Translation</string>
 </resources>

@@ -184,13 +184,14 @@ class ChipRowTransition(private val row: ViewGroup) {
                 // the row leads; the new ones appear in it once the old have faded
                 val move = Spring()
                 val grow = Spring()
+                val delay = if (ghosts.isEmpty()) 0f else EXIT_S
                 var elapsed = 0f
                 val clock = SteadyClock { seconds ->
                     elapsed += seconds
                     fadeOut((elapsed / EXIT_S).coerceAtMost(1f))
                     moveTo(move.step(seconds))
-                    if (elapsed > EXIT_S) growTo(grow.step(seconds))
-                    val done = move.done && elapsed > EXIT_S && (entering.isEmpty() || grow.done)
+                    if (elapsed > delay) growTo(grow.step(seconds))
+                    val done = move.done && elapsed > delay && (entering.isEmpty() || grow.done)
                     if (done) {
                         settle()
                         row.setTag(R.id.chip_row_spring, null)
