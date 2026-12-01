@@ -73,7 +73,7 @@ class ChipRowTransition(private val row: ViewGroup) {
         /** M3 Expressive default spatial spring, a touch looser, so the row visibly settles. */
         private const val DAMPING = 0.7f
         private const val STIFFNESS = 380f
-        private const val EXIT_MS = 120L
+        private const val EXIT_MS = 70L
         private const val SMALL = 0.8f
         private const val ENTER_DELAY_MS = 60L
 
