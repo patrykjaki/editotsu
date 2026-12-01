@@ -40,7 +40,7 @@ object ThemeSwitch {
     /** The control that was tapped finishes its own motion first. */
     fun apply(activity: Activity) {
         pending?.let(handler::removeCallbacks)
-        val run = Runnable { if (!activity.isFinishing && !activity.isDestroyed) capture(activity) }
+        val run = Runnable { if (gone(activity)) left() else capture(activity) }
         pending = run
         handler.postDelayed(run, SETTLE_MS)
     }
@@ -65,11 +65,19 @@ object ThemeSwitch {
                     picture = bitmap
                     pictured = activity.javaClass
                 }
-                if (!activity.isFinishing && !activity.isDestroyed) switch(activity)
+                if (gone(activity)) left() else switch(activity)
             }, handler)
         } catch (_: IllegalArgumentException) { // the window has no surface (screen off, in the background)
             switch(activity)
         }
+    }
+
+    private fun gone(activity: Activity) = activity.isFinishing || activity.isDestroyed
+
+    /** The page was closed before the switch: the ones below still need the new look. */
+    private fun left() {
+        theme++
+        finish()
     }
 
     private fun switch(activity: Activity) {

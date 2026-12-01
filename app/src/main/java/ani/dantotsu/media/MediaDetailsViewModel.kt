@@ -1289,7 +1289,11 @@ class MediaDetailsViewModel : ViewModel() {
 
     val adaptation = MutableLiveData<MangaAnimeUtil.AnimeAdaptation?>()
     val nextRelease = MutableLiveData<MangaAnimeUtil.NextRelease?>()
+    private var extrasFor: Int? = null
+
     fun loadMangaExtras(media: Media) {
+        if (media.id != 0 && extrasFor == media.id) return
+        extrasFor = media.id
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val seriesDeferred = async {
@@ -1311,6 +1315,7 @@ class MediaDetailsViewModel : ViewModel() {
                 nextRelease.postValue(nextReleaseDeferred.await())
 
             } catch (e: Exception) {
+                extrasFor = null
                 Logger.log("MangaExtras error: $e")
             }
         }

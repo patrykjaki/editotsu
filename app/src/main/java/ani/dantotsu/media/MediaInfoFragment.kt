@@ -447,10 +447,7 @@ class MediaInfoFragment : Fragment() {
                 val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
                 if (media.manga != null && !offline) {
-                    // the results live in the view model: skip the fetch when both are already there
-                    if (media.format?.startsWith("LOCAL") == true ||
-                        model.adaptation.value == null || model.nextRelease.value == null
-                    ) model.loadMangaExtras(media)
+                    model.loadMangaExtras(media)
 
                     if (!extrasObserved) {
                         extrasObserved = true
