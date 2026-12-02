@@ -124,11 +124,13 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             Logger.log("Loading HomeFragment")
             if (activity != null && _binding != null) lifecycleScope.launch(Dispatchers.Main) {
                 val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                if (rescueMode && MAL.token != null) {
-                    binding.homeUserName.text = MAL.username ?: Anilist.username
+                val displayName = if (rescueMode && MAL.token != null) {
+                    MAL.username ?: Anilist.username
                 } else {
-                    binding.homeUserName.text = Anilist.username
+                    Anilist.username
                 }
+                binding.homeUserName.text = displayName
+                binding.homeUserProfileArrow.isVisible = !displayName.isNullOrBlank() && !rescueMode && Anilist.userid != null
                 val canOpenNotifications = !rescueMode && Anilist.token != null
                 binding.homeUserAvatar.setImageResource(
                     when {
@@ -155,7 +157,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
 
                 val bannerAnimations: Boolean = PrefManager.getVal(PrefName.BannerAnimations)
-                val bannerUrl = if (rescueMode) (Anilist.bg ?: MAL.avatar) else Anilist.bg
+                val bannerUrl = if (rescueMode) null else Anilist.bg
                 blurImage(
                     if (bannerAnimations) binding.homeUserBg else binding.homeUserBgNoKen,
                     bannerUrl
@@ -249,6 +251,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             }
         }
         binding.homeIncognito.setSafeOnClickListener(onSafeClick = openAccount)
+        binding.homeRescueBadge.setSafeOnClickListener(onSafeClick = openAccount)
         PrefManager.getLiveVal(PrefName.Incognito, false).asLiveBool()
             .observe(viewLifecycleOwner) { binding.homeIncognito.isVisible = it }
         // home opens straight to mixed "All" search (anime, manga, characters, staff, studios, users)
@@ -734,8 +737,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     binding.homeUserStatusContainer,
                     binding.homeWatchNextContainer,
                 )
-                binding.homeRescueModeBanner.visibility =
-                    if (inRescueMode) View.VISIBLE else View.GONE
+                binding.homeRescueModeBanner.visibility = View.GONE
+                binding.homeRescueBadge.isVisible = inRescueMode
                 if (inRescueMode) {
                     binding.homeRateLimitBanner.visibility = View.GONE
                     alOnlySections.forEach { it.visibility = View.GONE }
@@ -763,30 +766,6 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     updateWatchNextVisibility(model.getWatchNext().value)
                 }
             }
-
-        // Quiet inline status while AniList rate-limits or retries in the background.
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                Anilist.rateLimitState.collect { state ->
-                    val b = _binding ?: return@collect
-                    val inRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                    val showBanner = !inRescueMode && (state.waiting || state.exhausted)
-                    b.homeRateLimitBanner.isVisible = showBanner
-                    if (showBanner) {
-                        val remainingSec = ((state.retryAtEpochMs - System.currentTimeMillis() + 999L) / 1000L).coerceAtLeast(0L)
-                        b.homeRateLimitProgress.isVisible = state.waiting
-                        b.homeRateLimitText.text = when {
-                            state.waiting && remainingSec > 0L ->
-                                getString(R.string.anilist_rate_limit_waiting, remainingSec)
-                            state.waiting ->
-                                getString(R.string.anilist_rate_limit_waiting_short)
-                            else ->
-                                getString(R.string.anilist_rate_limit_exhausted)
-                        }
-                    }
-                }
-            }
-        }
 
         // Quiet inline status while AniList rate-limits or retries in the background.
         viewLifecycleOwner.lifecycleScope.launch {

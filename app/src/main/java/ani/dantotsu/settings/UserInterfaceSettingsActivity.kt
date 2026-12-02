@@ -72,6 +72,15 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
 
     private val sdkS = { Build.VERSION.SDK_INT > Build.VERSION_CODES.R }
 
+    private fun isDarkModeActive(): Boolean {
+        val mode: Int = PrefManager.getVal(PrefName.DarkMode)
+        if (mode == 2) return true
+        if (mode == 1) return false
+        val uiMode = ani.dantotsu.currContext()?.resources?.configuration?.uiMode ?: return false
+        return (uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
     private fun reloadTheme(host: SettingsHost) = ThemeSwitch.apply(host.activity)
 
     private val redraw: (SettingsHost, Any) -> Unit = { host, _ -> ThemeSwitch.applyBelow(host.activity) }
@@ -114,7 +123,9 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 kind = Kind.Action(onClick = { host, _ -> pickColor(host) }),
             ),
             switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
-                R.drawable.ic_round_brightness_4_24, onChange = { host, _ -> reloadTheme(host) }),
+                R.drawable.ic_round_brightness_4_24,
+                enabled = ::isDarkModeActive,
+                onChange = { host, _ -> reloadTheme(host) }),
             switchRow(PrefName.UseSystemFont, R.string.use_system_font, icon = R.drawable.ic_round_font_size_24,
                 onChange = { host, _ -> reloadTheme(host) }),
             switchRow(PrefName.UseSourceTheme, R.string.use_unique_theme_for_each_item,

@@ -70,8 +70,13 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
         trendingBinding.userAvatarContainer.setCardBackgroundColor(pillBg)
         trendingBinding.titleContainer.updatePadding(top = statusBarHeight)
 
-        if (PrefManager.getVal(PrefName.SmallView)) trendingBinding.trendingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+        val smallView: Boolean = PrefManager.getVal(PrefName.SmallView)
+        if (smallView) trendingBinding.trendingContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = (-108f).px
+        }
+        trendingBinding.trendingProgressBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = statusBarHeight / 2
+            bottomMargin = if (smallView) (108f).px / 2 else 0
         }
 
         updateAvatar()
