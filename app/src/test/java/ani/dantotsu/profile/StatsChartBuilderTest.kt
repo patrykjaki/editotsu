@@ -73,6 +73,8 @@ class StatsChartBuilderTest {
         assertEquals("1,240h", ChartBuilder.formatHours(1240.0))
         assertEquals("1.2k", ChartBuilder.formatCompactNumber(1200.0))
         assertEquals("12k", ChartBuilder.formatCompactNumber(12400.0))
+        assertEquals("1240h", ChartBuilder.formatCompactValue(1240.0, ChartBuilder.StatType.TIME, ChartBuilder.MediaType.ANIME))
+        assertEquals("12k h", ChartBuilder.formatCompactValue(12400.0, ChartBuilder.StatType.TIME, ChartBuilder.MediaType.ANIME))
         assertEquals("<1%", ChartBuilder.formatSharePercent(0.4))
         assertEquals("48%", ChartBuilder.formatSharePercent(48.2))
     }

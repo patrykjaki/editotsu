@@ -283,7 +283,11 @@ object ChartBuilder {
         StatType.AVG_SCORE -> if (value <= 0.0) "0" else String.format(Locale.US, "%.0f", value)
         StatType.COUNT -> formatCompactNumber(value)
         StatType.TIME -> if (mediaType == MediaType.ANIME) {
-            if (value > 0.0 && value < 1.0) "<1h" else "${formatCompactNumber(value)}h"
+            when {
+                value > 0.0 && value < 1.0 -> "<1h"
+                value < 10_000.0 -> "${value.roundToInt()}h"
+                else -> "${formatCompactNumber(value)} h"
+            }
         } else {
             formatCompactNumber(value)
         }

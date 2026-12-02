@@ -126,7 +126,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         }
         bindService(isRescueMode, isOfflineMode)
 
-        binding.settingsUserAvatar.setOnClickListener {
+        binding.settingsProfileArea.setOnClickListener {
             if (PrefManager.getVal(PrefName.RescueMode)) {
                 val malUsername = MAL.username
                 if (!malUsername.isNullOrBlank()) {
@@ -233,34 +233,15 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             }
             open(Intent(activity, FeedActivity::class.java))
         }
-
-        binding.settingsNotification.setOnClickListener {
-            if (PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
-                snackString(getString(R.string.offline_mode))
-                return@setOnClickListener
-            }
-            if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
-                snackString(getString(R.string.rescue_mode_active))
-                return@setOnClickListener
-            }
-            open(Intent(activity, NotificationActivity::class.java))
-        }
     }
 
     /** The account and the AniList-only entries, for the service in use. Those entries dim, so nothing moves. */
     private fun bindService(rescue: Boolean, offline: Boolean) {
         val onlineAniList = !rescue && !offline
-        val unread = Anilist.unreadNotificationCount
-        binding.settingsNotification.setIconResource(
-            if (onlineAniList && unread > 0) R.drawable.ic_round_notifications_active_24
-            else R.drawable.ic_round_notifications_none_24
-        )
-        binding.settingsNotificationCount.isVisible = onlineAniList && unread > 0
-        binding.settingsNotificationCount.text = unread.toString()
-        binding.settingsNotification.alpha = if (onlineAniList) 1f else DISABLED_ALPHA
         binding.settingsActivity.alpha = if (onlineAniList) 1f else DISABLED_ALPHA
         val signedIn = if (rescue) MAL.token != null else Anilist.token != null
         binding.settingsUsername.isVisible = signedIn
+        binding.settingsProfileArrow.isVisible = signedIn
         binding.settingsLogin.isVisible = !signedIn
         // this signs out of AniList only
         binding.settingsLogout.isVisible = signedIn && !rescue
