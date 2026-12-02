@@ -24,7 +24,7 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="4dp"
-                android:paddingEnd="16dp">
+                android:paddingEnd="12dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/notificationBack"
@@ -50,6 +50,35 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     tools:ignore="UnusedAttribute" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/notificationActionSecondary"
+                    style="@style/Widget.Editotsu.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/search"
+                    android:tooltipText="@string/search"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_round_search_24"
+                    app:iconSize="22dp"
+                    app:iconTint="?attr/colorOnSurface"
+                    tools:ignore="UnusedAttribute" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/notificationActionPrimary"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:contentDescription="@string/create_new_activity"
+                    android:insetLeft="4dp"
+                    android:insetTop="4dp"
+                    android:insetRight="4dp"
+                    android:insetBottom="4dp"
+                    android:tooltipText="@string/create_new_activity"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_add"
+                    app:iconSize="24dp"
+                    tools:ignore="UnusedAttribute" />
             </LinearLayout>
         </FrameLayout>
 
@@ -62,15 +91,20 @@
             tools:ignore="SpeakableTextPresentCheck" />
     </LinearLayout>
 
-    <!-- same floating pill as home (item_navbar.xml) and profile (activity_profile.xml) -->
+    <!-- same M3 Expressive floating pill as home (item_navbar.xml) and profile (activity_profile.xml) -->
     <FrameLayout
         android:id="@+id/notificationNavBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom">
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-        <nl.joery.animatedbottombar.AnimatedBottomBar
+        <ani.dantotsu.others.ExpressiveTabPill
             android:id="@+id/notificationNavBar"
-            style="@style/Widget.Editotsu.FloatingNavPill" />
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="16dp" />
     </FrameLayout>
 </FrameLayout>

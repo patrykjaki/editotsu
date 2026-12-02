@@ -35,7 +35,10 @@ import java.net.URLEncoder
  * While AnimeThemes answers (it can take 20-40 s) a spinner shows; when it does not
  * answer, a retry button; when it has nothing, AniList's opening/ending text.
  */
-class MediaThemesFragment : Fragment() {
+class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        _binding?.themesScroll?.let { if (it.scrollY > 0) it.smoothScrollTo(0, 0) }
+    }
     private var _binding: FragmentMediaThemesBinding? = null
     private val binding get() = _binding!!
     private val model: MediaDetailsViewModel by activityViewModels()

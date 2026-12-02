@@ -19,6 +19,8 @@ import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.databinding.ActivityNotificationBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.COMMENT
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.MEDIA
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType.ONE
@@ -29,22 +31,16 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.toPx
-import nl.joery.animatedbottombar.AnimatedBottomBar
 
 class NotificationActivity : AppCompatActivity() {
     lateinit var binding: ActivityNotificationBinding
     private var selected: Int = 0
-    lateinit var navBar: AnimatedBottomBar
+    lateinit var navBar: ExpressiveTabPill
     private val commentsEnabled = CommentsOptIn.isEnabled()
     private var userCount: Int = 0
     private var mediaCount: Int = 0
     private var subsCount: Int = 0
     private var commentCount: Int = 0
-    private var userTab: AnimatedBottomBar.Tab? = null
-    private var mediaTab: AnimatedBottomBar.Tab? = null
-    private var subsTab: AnimatedBottomBar.Tab? = null
-    private var commentTab: AnimatedBottomBar.Tab? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,43 +74,16 @@ class NotificationActivity : AppCompatActivity() {
         updateCounts()
 
         val tabs = mutableListOf(
-            Pair(R.drawable.ic_round_person_24, getString(R.string.notif_tab_user)),
-            Pair(R.drawable.ic_round_movie_filter_24, getString(R.string.media)),
-            Pair(R.drawable.ic_round_notifications_active_24, getString(R.string.notif_tab_subs)),
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_person_24, getString(R.string.notif_tab_user)),
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_movie_filter_24, getString(R.string.media)),
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_notifications_active_24, getString(R.string.notif_tab_subs)),
         )
         if (commentsEnabled) {
-            tabs.add(Pair(R.drawable.ic_round_comment_24, getString(R.string.comments)))
-            // FloatingNavPill defaults to 240dp (80dp/tab for 3 tabs); widen proportionally for 4.
-            val fourTabWidth = minOf(312.toPx, resources.displayMetrics.widthPixels - 32.toPx)
-            navBar.updateLayoutParams<ViewGroup.LayoutParams> { width = fourTabWidth }
+            tabs.add(ExpressiveTabPill.TabSpec(R.drawable.ic_round_comment_24, getString(R.string.comments)))
         }
         selected = selected.coerceIn(0, tabs.lastIndex)
-
-        tabs.forEachIndexed { index, (icon, title) ->
-            val tab = navBar.createTab(icon, title)
-            when (index) {
-                0 -> {
-                    userTab = tab
-                    if (userCount > 0) tab.badge = AnimatedBottomBar.Badge("$userCount")
-                }
-
-                1 -> {
-                    mediaTab = tab
-                    if (mediaCount > 0) tab.badge = AnimatedBottomBar.Badge("$mediaCount")
-                }
-
-                2 -> {
-                    subsTab = tab
-                    if (subsCount > 0) tab.badge = AnimatedBottomBar.Badge("$subsCount")
-                }
-
-                3 -> {
-                    commentTab = tab
-                    if (commentCount > 0) tab.badge = AnimatedBottomBar.Badge("$commentCount")
-                }
-            }
-            navBar.addTab(tab)
-        }
+        navBar.setTabs(tabs, initialIndex = selected)
+        applyBadges()
 
         binding.notificationBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         val getOne = intent.getIntExtra("activityId", -1)
@@ -128,22 +97,22 @@ class NotificationActivity : AppCompatActivity() {
                     when (type) {
                         USER -> {
                             userCount = 0
-                            userTab?.badge = null
+                            navBar.setBadge(0, 0)
                         }
 
                         MEDIA -> {
                             mediaCount = 0
-                            mediaTab?.badge = null
+                            navBar.setBadge(1, 0)
                         }
 
                         SUBSCRIPTION -> {
                             subsCount = 0
-                            subsTab?.badge = null
+                            navBar.setBadge(2, 0)
                         }
 
                         COMMENT -> {
                             commentCount = 0
-                            if (commentsEnabled) commentTab?.badge = null
+                            if (commentsEnabled) navBar.setBadge(3, 0)
                         }
 
                         ONE -> {}
@@ -156,27 +125,28 @@ class NotificationActivity : AppCompatActivity() {
                 override fun onPageSelected(position: Int) {
                     super.onPageSelected(position)
                     fragments[position]?.onVisible()
-                    // swiping between pages moves the floating pill with it
                     if (position != selected) {
                         selected = position
-                        navBar.selectTabAt(position)
+                        navBar.setSelectedIndex(position, animate = true)
                     }
                 }
             }
         )
         binding.notificationViewPager.setCurrentItem(selected, false)
-        navBar.selectTabAt(selected)
-        navBar.setOnTabSelectListener(object : AnimatedBottomBar.OnTabSelectListener {
-            override fun onTabSelected(
-                lastIndex: Int,
-                lastTab: AnimatedBottomBar.Tab?,
-                newIndex: Int,
-                newTab: AnimatedBottomBar.Tab
-            ) {
-                selected = newIndex
-                binding.notificationViewPager.setCurrentItem(selected, true)
-            }
-        })
+        navBar.onTabSelected = { newIndex ->
+            selected = newIndex
+            binding.notificationViewPager.setCurrentItem(selected, true)
+        }
+        navBar.onTabReselected = { index ->
+            (fragments[index] as? TabScrollable)?.scrollToTop()
+        }
+    }
+
+    private fun applyBadges() {
+        navBar.setBadge(0, userCount)
+        navBar.setBadge(1, mediaCount)
+        navBar.setBadge(2, subsCount)
+        if (commentsEnabled) navBar.setBadge(3, commentCount)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -203,13 +173,8 @@ class NotificationActivity : AppCompatActivity() {
         super.onResume()
         if (this::navBar.isInitialized) {
             updateCounts()
-            userTab?.badge = if (userCount > 0) AnimatedBottomBar.Badge("$userCount") else null
-            mediaTab?.badge = if (mediaCount > 0) AnimatedBottomBar.Badge("$mediaCount") else null
-            subsTab?.badge = if (subsCount > 0) AnimatedBottomBar.Badge("$subsCount") else null
-            if (commentsEnabled) {
-                commentTab?.badge = if (commentCount > 0) AnimatedBottomBar.Badge("$commentCount") else null
-            }
-            navBar.selectTabAt(selected)
+            applyBadges()
+            navBar.setSelectedIndex(selected, animate = false)
         }
     }
 

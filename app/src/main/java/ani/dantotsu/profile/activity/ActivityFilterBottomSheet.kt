@@ -15,7 +15,7 @@ class ActivityFilterBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private var currentFilter: ActivityFilterType = ActivityFilterType.ALL
-    private var onFilterApplied: ((ActivityFilterType) -> Unit)? = null
+    var onFilterApplied: ((ActivityFilterType) -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,

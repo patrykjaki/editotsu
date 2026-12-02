@@ -72,6 +72,9 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     private var parentId: Int = 0
     private var isPreviewMode: Boolean = false
     private var lastBottomInset: Int = 0
+    private var selectedCategoryId: Int = ani.dantotsu.forum.ForumCategories.DEFAULT_CREATE_ID
+    private var isPrivate: Boolean = false
+    private var bioLoaded: Boolean = false
     private val markwon by lazy { buildMarkwon(this, false, anilist = true) }
 
     enum class MarkdownFormat(
@@ -97,6 +100,11 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     }
 
     companion object {
+        private const val STATE_TEXT = "composerText"
+        private const val STATE_CATEGORY = "composerCategory"
+        private const val STATE_PRIVATE = "composerPrivate"
+        private const val STATE_BIO_LOADED = "composerBioLoaded"
+
         /** Single source: shared verified catalog (labels drive the dropdown). */
         val FORUM_CATEGORIES: List<Pair<Int, String>> =
             ani.dantotsu.forum.ForumCategories.ENTRIES.map { it.id to it.label }
@@ -151,9 +159,14 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         val initialScore = intent.getIntExtra("score", 0)
         val initialTitle = intent.getStringExtra("title") ?: ""
         val initialCategories = intent.getIntegerArrayListExtra("categories")
-        var selectedCategoryId = initialCategories?.firstOrNull()
+        selectedCategoryId = initialCategories?.firstOrNull()
             ?: ani.dantotsu.forum.ForumCategories.DEFAULT_CREATE_ID
-        var private = intent.getBooleanExtra("private", false)
+        isPrivate = intent.getBooleanExtra("private", false)
+        savedInstanceState?.let {
+            selectedCategoryId = it.getInt(STATE_CATEGORY, selectedCategoryId)
+            isPrivate = it.getBoolean(STATE_PRIVATE, isPrivate)
+            bioLoaded = it.getBoolean(STATE_BIO_LOADED, false)
+        }
         parentId = intent.getIntExtra("parentId", -1)
 
         val copy = MarkdownComposerCopy.resolve(
@@ -171,7 +184,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         binding.markdownPreview.hint = hintText
 
         ping = intent.getStringExtra("other")
-        text = ping ?: ""
+        // the views restore themselves after onCreate, but Preview may do so before the editor
+        text = savedInstanceState?.getString(STATE_TEXT) ?: ping ?: ""
         binding.editText.setText(text)
         updateSendEnabled()
 
@@ -211,8 +225,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
             "message" -> {
                 if (editId == -1) {
                     binding.privateButton.isVisible = true
-                    binding.privateButton.isChecked = private
-                    renderPrivateToggle(private)
+                    binding.privateButton.isChecked = isPrivate
+                    renderPrivateToggle(isPrivate)
                 }
             }
 
@@ -221,8 +235,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                 binding.privateButton.isVisible = true
                 if (initialSummary.isNotEmpty()) binding.reviewSummaryEditText.setText(initialSummary)
                 if (initialScore > 0) binding.reviewScoreEditText.setText(initialScore.toString())
-                binding.privateButton.isChecked = private
-                renderPrivateToggle(private)
+                binding.privateButton.isChecked = isPrivate
+                renderPrivateToggle(isPrivate)
                 binding.reviewBodyCountText.text =
                     "Review body: ${text.length} / 2200 min characters"
             }
@@ -231,6 +245,8 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                 binding.threadTitleLayout.isVisible = true
                 binding.threadCategoryLayout.isVisible = true
                 if (initialTitle.isNotEmpty()) binding.threadTitleEditText.setText(initialTitle)
+                // set below from the saved id; a restored text would filter the dropdown to one row
+                binding.threadCategoryAutoComplete.isSaveEnabled = false
                 val categoryNames = FORUM_CATEGORIES.map { it.second }
                 val categoryAdapter = ArrayAdapter(
                     this,
@@ -249,14 +265,16 @@ class ActivityMarkdownCreator : AppCompatActivity() {
         }
 
         binding.privateButton.addOnCheckedChangeListener { _, isChecked ->
-            private = isChecked
+            isPrivate = isChecked
             renderPrivateToggle(isChecked)
         }
 
-        if (type == "bio" && text.isBlank()) {
+        val fetchBio = if (savedInstanceState != null) !bioLoaded && ping.isNullOrBlank() else text.isBlank()
+        if (type == "bio" && fetchBio) {
             launchIO {
                 val currentBio = Anilist.userid?.let { Anilist.query.getUserRawBio(it) } ?: ""
                 withContext(Dispatchers.Main) {
+                    bioLoaded = true
                     if (currentBio.isNotBlank() && !isFinishing) {
                         text = currentBio
                         binding.editText.setText(currentBio)
@@ -331,7 +349,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                                     mediaId = mediaId,
                                     score = score,
                                     edit = if (isEdit) editId else null,
-                                    isPrivate = private,
+                                    isPrivate = isPrivate,
                                 )
                             }
 
@@ -375,7 +393,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                             "message" -> if (isEdit) {
                                 Anilist.mutation.postMessage(userId, text, editId)
                             } else {
-                                Anilist.mutation.postMessage(userId, text, isPrivate = private)
+                                Anilist.mutation.postMessage(userId, text, isPrivate = isPrivate)
                             }
 
                             else -> AnilistMutations.PostResult(false, "Error: Unknown type")
@@ -399,6 +417,14 @@ class ActivityMarkdownCreator : AppCompatActivity() {
 
         binding.editText.requestFocus()
         setupMarkdownButtons()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_TEXT, text)
+        outState.putInt(STATE_CATEGORY, selectedCategoryId)
+        outState.putBoolean(STATE_PRIVATE, isPrivate)
+        outState.putBoolean(STATE_BIO_LOADED, bioLoaded)
     }
 
     private fun updateSendEnabled() {

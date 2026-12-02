@@ -89,7 +89,8 @@ class ActivityReplyItem(
                 null
             )
         }
-        binding.activityEdit.isVisible = reply.userId == Anilist.userid
+        val me = Anilist.userid
+        binding.activityEdit.isVisible = me != null && reply.userId == me
         binding.activityEdit.setOnClickListener {
             ContextCompat.startActivity(
                 context,
@@ -101,7 +102,7 @@ class ActivityReplyItem(
                 null
             )
         }
-        binding.activityDelete.isVisible = reply.userId == Anilist.userid
+        binding.activityDelete.isVisible = me != null && reply.userId == me
         binding.activityDelete.setOnClickListener {
             binding.root.context.customAlertDialog().apply {
                 setTitle(R.string.delete)

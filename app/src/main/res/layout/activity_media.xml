@@ -260,7 +260,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center|bottom"
-        android:background="?attr/colorSurfaceContainer"
+        android:background="@android:color/transparent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical">
 
         <LinearLayout
@@ -300,11 +302,13 @@
 
                 <ImageView
                     android:id="@+id/commentReplyToCancel"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_gravity="center_vertical"
-                    android:layout_marginEnd="16dp"
+                    android:layout_marginEnd="4dp"
                     android:background="?android:attr/selectableItemBackground"
+                    android:contentDescription="@string/cancel"
+                    android:padding="12dp"
                     app:srcCompat="@drawable/ic_round_close_24"
                     app:tint="?attr/colorOnBackground"
                     tools:ignore="ContentDescription" />
@@ -314,7 +318,8 @@
                 android:id="@+id/commentInputLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?android:colorBackground"
+                android:background="?attr/colorSurfaceContainerHigh"
+                android:elevation="4dp"
                 android:orientation="horizontal"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp">
@@ -406,24 +411,13 @@
             </LinearLayout>
         </LinearLayout>
 
-        <nl.joery.animatedbottombar.AnimatedBottomBar
+        <ani.dantotsu.others.ExpressiveTabPill
             android:id="@+id/mediaBottomBar"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_gravity="center_horizontal|top"
-            android:background="@android:color/transparent"
-            android:padding="0dp"
-            app:abb_animationInterpolator="@anim/over_shoot"
-            app:abb_indicatorAppearance="round"
-            app:abb_indicatorLocation="top"
-            app:abb_selectedTabType="text"
-            app:abb_textAppearance="@style/NavBarText"
-            app:itemActiveIndicatorStyle="@style/BottomNavBar"
-            app:itemIconTint="@color/tab_layout_icon"
-            app:itemRippleColor="#00000000"
-            app:itemTextAppearanceActive="@style/NavBarText"
-            app:itemTextAppearanceInactive="@style/NavBarText"
-            app:itemTextColor="@color/tab_layout_icon" />
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="16dp" />
 
 
     </LinearLayout>

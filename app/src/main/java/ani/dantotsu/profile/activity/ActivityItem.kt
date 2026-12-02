@@ -39,6 +39,7 @@ class ActivityItem(
     private val activity: Activity,
     private val parentAdapter: GroupieAdapter,
     val clickCallback: (Int, type: String) -> Unit,
+    private val onDeleted: (Int) -> Unit = {},
 ) : BindableItem<ItemActivityBinding>() {
     private lateinit var binding: ItemActivityBinding
     private var previewJob: Job? = null
@@ -142,6 +143,7 @@ class ActivityItem(
                             if (res) {
                                 snackString(R.string.activity_deleted)
                                 parentAdapter.remove(this@ActivityItem)
+                                onDeleted(activity.id)
                             } else {
                                 snackString(R.string.activity_delete_failed)
                             }
@@ -165,7 +167,7 @@ class ActivityItem(
             )
         }
 
-        binding.activityPin.isVisible = activity.userId == Anilist.userid
+        binding.activityPin.isVisible = me != null && activity.userId == me
         renderPinState()
         binding.activityPin.setOnClickListener {
             scope.launch {
@@ -265,7 +267,7 @@ class ActivityItem(
                 binding.activityUserName.setOnClickListener {
                     clickCallback(activity.userId ?: -1, "USER")
                 }
-                binding.activityEdit.isVisible = activity.userId == Anilist.userid
+                binding.activityEdit.isVisible = me != null && activity.userId == me
                 binding.activityEdit.setOnClickListener {
                     context.startActivity(
                         Intent(context, ActivityMarkdownCreator::class.java).apply {

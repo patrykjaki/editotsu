@@ -73,16 +73,35 @@
                             app:icon="@drawable/ic_round_arrow_back_ios_new_24"
                             app:iconTint="?attr/colorOnSurface" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/profileMenuButton"
-                            style="@style/Widget.Editotsu.IconButton.Tonal"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
                             android:layout_gravity="end|center_vertical"
-                            android:contentDescription="@string/menu"
-                            app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                            app:icon="@drawable/ic_round_dots_vertical_24"
-                            app:iconTint="?attr/colorOnSurface" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/profileComposeButton"
+                                style="@style/Widget.Editotsu.IconButton.Tonal"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="@string/create_new_activity"
+                                android:tooltipText="@string/create_new_activity"
+                                android:visibility="gone"
+                                app:icon="@drawable/ic_add"
+                                app:iconSize="24dp"
+                                tools:ignore="UnusedAttribute" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/profileMenuButton"
+                                style="@style/Widget.Editotsu.IconButton.Tonal"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:contentDescription="@string/menu"
+                                app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                                app:icon="@drawable/ic_round_dots_vertical_24"
+                                app:iconTint="?attr/colorOnSurface" />
+                        </LinearLayout>
                     </FrameLayout>
 
                     <!-- Compact horizontal identity row anchored at the bottom of the banner -->

@@ -15,6 +15,7 @@
         app:liftOnScroll="false">
 
         <LinearLayout
+            android:id="@+id/forumTopBar"
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:gravity="center_vertical"
@@ -57,69 +58,116 @@
 
         </LinearLayout>
 
-        <ani.dantotsu.FadingEdgeHorizontalScrollView
+        <LinearLayout
+            android:id="@+id/forumChipBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:clipToPadding="false"
-            android:fadingEdgeLength="24dp"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="8dp"
-            android:requiresFadingEdge="horizontal"
-            android:scrollbars="none">
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:paddingBottom="4dp">
 
-            <ani.dantotsu.others.ExpressiveChipGroup
-                android:id="@+id/forumCategoryChips"
-                android:layout_width="wrap_content"
+            <HorizontalScrollView
+                android:id="@+id/forumChipScroll"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true">
+                android:layout_weight="1"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingStart="16dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp"
+                android:scrollbars="none">
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipAll"
-                    style="@style/Widget.Editotsu.Chip.Filter"
+                <ani.dantotsu.others.ExpressiveChipGroup
+                    android:id="@+id/forumCategoryChips"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="@string/all" />
+                    android:clipChildren="false"
+                    app:chipSpacingHorizontal="8dp"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true">
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipGeneral"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/general" />
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipAll"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/all" />
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipAnime"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/anime" />
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipGeneral"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/general" />
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipManga"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/manga" />
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipAnime"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/anime" />
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipRelease"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/release_discussions" />
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipManga"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/manga" />
 
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/chipNews"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/news" />
-            </ani.dantotsu.others.ExpressiveChipGroup>
-        </ani.dantotsu.FadingEdgeHorizontalScrollView>
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipRelease"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/release_discussions" />
+
+                    <ani.dantotsu.others.ExpressiveChip
+                        android:id="@+id/chipNews"
+                        style="@style/Widget.Editotsu.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/news" />
+                </ani.dantotsu.others.ExpressiveChipGroup>
+            </HorizontalScrollView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/forumEmbeddedSearch"
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:contentDescription="@string/search"
+                android:tooltipText="@string/search"
+                android:visibility="gone"
+                app:icon="@drawable/ic_round_search_24"
+                app:iconSize="22dp"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/forumEmbeddedCreate"
+                style="@style/Widget.Editotsu.IconButton.Tonal"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="@string/create_thread"
+                android:insetLeft="4dp"
+                android:insetTop="4dp"
+                android:insetRight="4dp"
+                android:insetBottom="4dp"
+                android:tooltipText="@string/create_thread"
+                android:visibility="gone"
+                app:icon="@drawable/ic_add"
+                app:iconSize="24dp"
+                tools:ignore="UnusedAttribute" />
+        </LinearLayout>
 
     </com.google.android.material.appbar.AppBarLayout>
 

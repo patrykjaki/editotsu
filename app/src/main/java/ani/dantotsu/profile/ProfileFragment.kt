@@ -36,7 +36,12 @@ import eu.kanade.tachiyomi.util.system.getSerializableCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class ProfileFragment : Fragment() {
+class ProfileFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        if (this::binding.isInitialized && binding.root.scrollY > 0) {
+            binding.root.smoothScrollTo(0, 0)
+        }
+    }
     lateinit var binding: FragmentProfileBinding
     private lateinit var activity: ProfileActivity
     private lateinit var user: Query.UserProfile

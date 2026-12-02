@@ -81,7 +81,10 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListener {
+class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListener, ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        _binding?.mediaSourceRecycler?.let { ani.dantotsu.others.scrollToTop(it) }
+    }
     private var _binding: FragmentMediaSourceBinding? = null
     private val binding get() = _binding!!
     private val model: MediaDetailsViewModel by activityViewModels()

@@ -52,7 +52,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 @SuppressLint("ClickableViewAccessibility")
-class CommentsFragment : Fragment() {
+class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        if (this::binding.isInitialized && binding.commentsLayout.scrollY > 0) {
+            binding.commentsLayout.smoothScrollTo(0, 0)
+        }
+    }
     lateinit var binding: FragmentCommentsBinding
     lateinit var activity: MediaDetailsActivity
     private var interactionState = InteractionState.NONE

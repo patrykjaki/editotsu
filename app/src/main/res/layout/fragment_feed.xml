@@ -6,38 +6,51 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Filter as a dropdown chip (opens the filter sheet), post as a tonal icon button. -->
+    <!-- Unclipped folding filter chip strip matching Search and Calendar. -->
     <LinearLayout
         android:id="@+id/titleBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_vertical"
         android:minHeight="48dp"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
         android:paddingEnd="12dp"
         android:visibility="gone"
         tools:visibility="visible">
 
-        <ani.dantotsu.others.ExpressiveChip
-            android:id="@+id/filterButton"
-            style="@style/Widget.Editotsu.Chip.Dropdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checkable="false"
-            tools:text="All" />
-
-        <Space
+        <HorizontalScrollView
+            android:id="@+id/filterScroll"
+            style="@style/Widget.Editotsu.ScrollContainer"
             android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="4dp"
+            android:scrollbars="none">
+
+            <ani.dantotsu.others.ExpressiveRowLayout
+                android:id="@+id/filterChipRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/titleImage"
             style="@style/Widget.Editotsu.IconButton.Tonal"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:layout_marginStart="4dp"
             android:contentDescription="@string/create_new_activity"
             android:insetLeft="4dp"
             android:insetTop="4dp"

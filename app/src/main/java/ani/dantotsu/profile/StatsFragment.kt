@@ -38,7 +38,10 @@ class StatsRetained : androidx.lifecycle.ViewModel() {
     var loadedOnce = false
 }
 
-class StatsFragment : Fragment() {
+class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        _binding?.statisticList?.let { ani.dantotsu.others.scrollToTop(it) }
+    }
     private var _binding: FragmentStatisticsBinding? = null
     private val binding get() = _binding!!
 

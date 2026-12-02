@@ -9,6 +9,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -37,13 +39,29 @@ import com.xwray.groupie.GroupieAdapter
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 import kotlinx.coroutines.launch
 
-class NotificationFragment : Fragment() {
+/** The loaded AniList pages, kept while the fragment is recreated. Scroll is restored by the list itself. */
+class NotificationListViewModel : ViewModel() {
+    val items: MutableList<Notification> = mutableListOf()
+    var currentPage = 1
+    var hasNextPage = false
+    var loaded = false
+}
+
+class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        if (this::binding.isInitialized) ani.dantotsu.others.scrollToTop(binding.notificationRecyclerView)
+    }
     private lateinit var type: NotificationType
     private var getID: Int = -1
     private lateinit var binding: FragmentNotificationsBinding
     private var adapter: GroupieAdapter = GroupieAdapter()
-    private var currentPage = 1
-    private var hasNextPage = false
+    private val pages: NotificationListViewModel by viewModels()
+    private var currentPage: Int
+        get() = pages.currentPage
+        set(value) { pages.currentPage = value }
+    private var hasNextPage: Boolean
+        get() = pages.hasNextPage
+        set(value) { pages.hasNextPage = value }
     private var countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
 
     private val emptyObserver = object : RecyclerView.AdapterDataObserver() {
@@ -76,7 +94,12 @@ class NotificationFragment : Fragment() {
         if (adapter.itemCount > 0) {
             // view rebuilt over a list this fragment already holds: getList() would append it again
             binding.notificationProgressBar.isVisible = false
+        } else if (pages.loaded) {
+            adapter.addAll(pages.items.map { NotificationItem(it, type, adapter, ::onClick) })
+            updateEmptyState()
+            binding.notificationProgressBar.isVisible = false
         } else {
+            currentPage = 1
             binding.notificationProgressBar.isVisible = true
             lifecycleScope.launch {
                 getList()
@@ -87,6 +110,8 @@ class NotificationFragment : Fragment() {
         binding.notificationSwipeRefresh.setOnRefreshListener {
             lifecycleScope.launch {
                 adapter.clear()
+                pages.items.clear()
+                pages.loaded = false
                 currentPage = 1
                 binding.emptyState.hide()
                 resetCountIfNeeded()
@@ -168,6 +193,11 @@ class NotificationFragment : Fragment() {
             COMMENT -> getComments()
         }
 
+        // subscriptions and comments are read from prefs and can be deleted there: never cached
+        if (list.isNotEmpty() && type != SUBSCRIPTION && type != COMMENT) {
+            pages.items.addAll(list)
+            pages.loaded = true
+        }
         adapter.addAll(list.map { NotificationItem(it, type, adapter, ::onClick) })
         updateEmptyState()
     }

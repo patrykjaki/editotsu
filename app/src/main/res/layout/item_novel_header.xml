@@ -374,7 +374,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/faqbutton"
-            style="@style/Widget.Editotsu.Button.Outlined"
+            style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="16dp"

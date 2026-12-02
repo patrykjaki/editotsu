@@ -343,11 +343,13 @@
 
                 <ImageView
                     android:id="@+id/commentReplyToCancel"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_gravity="center_vertical"
-                    android:layout_marginEnd="16dp"
+                    android:layout_marginEnd="4dp"
                     android:background="?android:attr/selectableItemBackground"
+                    android:contentDescription="@string/cancel"
+                    android:padding="12dp"
                     app:srcCompat="@drawable/ic_round_close_24"
                     app:tint="?attr/colorOnBackground"
                     tools:ignore="ContentDescription" />
@@ -456,23 +458,13 @@
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
 
-    <nl.joery.animatedbottombar.AnimatedBottomBar
+    <ani.dantotsu.others.ExpressiveTabPill
         android:id="@+id/mediaBottomBar"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_gravity="center_horizontal|bottom"
-        android:background="?attr/colorSurface"
-        android:padding="0dp"
-        app:abb_animationInterpolator="@anim/over_shoot"
-        app:abb_isVerticalBar="true"
-        app:abb_selectedTabType="text"
-        app:abb_textAppearance="@style/NavBarText"
-        app:itemActiveIndicatorStyle="@style/BottomNavBar"
-        app:itemIconTint="@color/tab_layout_icon"
-        app:itemRippleColor="#00000000"
-        app:itemTextAppearanceActive="@style/NavBarText"
-        app:itemTextAppearanceInactive="@style/NavBarText"
-        app:itemTextColor="@color/tab_layout_icon" />
+        android:layout_gravity="center_vertical"
+        android:background="?attr/colorSurfaceContainer"
+        android:tag="vertical" />
 
 
 </LinearLayout>

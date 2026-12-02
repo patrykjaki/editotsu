@@ -62,6 +62,10 @@ import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.LauncherWrapper
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.animatorsEnabled
 import com.flaviofaria.kenburnsview.RandomTransitionGenerator
 import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.CoroutineScope
@@ -69,7 +73,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.joery.animatedbottombar.AnimatedBottomBar
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -85,7 +88,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
     /** Saved tab value ([MediaTabs]); [tabWindows] maps it to a page. */
     var selected = 0
     private var tabWindows: List<Int> = MediaTabs.windows(anime = true, comments = false)
-    lateinit var navBar: AnimatedBottomBar
+    lateinit var navBar: ExpressiveTabPill
     var anime = true
     private var adult = false
     lateinit var media: Media
@@ -251,7 +254,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         val viewPager = binding.mediaViewPager
         viewPager.offscreenPageLimit = 2
         viewPager.isUserInputEnabled = false
-        viewPager.setPageTransformer(ZoomOutPageTransformer())
+        viewPager.setPageTransformer(null)
 
 
         val isDownload = intent.getBooleanExtra("download", false)
@@ -517,24 +520,23 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         selected = media.selected!!.window.takeIf { it in tabWindows } ?: MediaTabs.MAIN
         binding.mediaTitle.translationX = -screenWidth
 
-        val infoTab = navBar.createTab(R.drawable.ic_round_info_24, R.string.info, R.id.info)
+        val infoTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_info_24, getString(R.string.info))
         val watchTab = if (anime) {
-            navBar.createTab(R.drawable.ic_round_movie_filter_24, R.string.watch, R.id.watch)
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_movie_filter_24, getString(R.string.watch))
         } else if (media.format == "NOVEL" || media.format == "LOCAL_NOVEL" || media.format == "LIGHT_NOVEL") {
-            navBar.createTab(R.drawable.ic_round_book_24, R.string.read, R.id.read)
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_book_24, getString(R.string.read))
         } else {
-            navBar.createTab(R.drawable.ic_round_import_contacts_24, R.string.read, R.id.read)
+            ExpressiveTabPill.TabSpec(R.drawable.ic_round_import_contacts_24, getString(R.string.read))
         }
-        val themesTab = navBar.createTab(R.drawable.ic_round_audiotrack_24, R.string.theme_tab, R.id.themes)
-        val commentTab =
-            navBar.createTab(R.drawable.ic_round_comment_24, R.string.comments, R.id.comment)
-        tabWindows.forEach {
-            navBar.addTab(when (it) {
+        val themesTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_audiotrack_24, getString(R.string.theme_tab))
+        val commentTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_comment_24, getString(R.string.comments))
+        val tabSpecs = tabWindows.map {
+            when (it) {
                 MediaTabs.INFO -> infoTab
                 MediaTabs.THEMES -> themesTab
                 MediaTabs.COMMENTS -> commentTab
                 else -> watchTab
-            })
+            }
         }
         if (intent.getBooleanExtra(EXTRA_OPEN_PICKER, false)) {
             model.pendingPickerOpen = true
@@ -555,22 +557,30 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             viewPager.setCurrentItem(page, false)
         }
         binding.commentInputLayout.isVisible = selected == MediaTabs.COMMENTS
-        navBar.selectTabAt(page)
-        navBar.setOnTabSelectListener(object : AnimatedBottomBar.OnTabSelectListener {
-            override fun onTabSelected(
-                lastIndex: Int,
-                lastTab: AnimatedBottomBar.Tab?,
-                newIndex: Int,
-                newTab: AnimatedBottomBar.Tab
-            ) {
-                selected = MediaTabs.windowAt(newIndex, tabWindows)
-                binding.commentInputLayout.isVisible = selected == MediaTabs.COMMENTS
-                viewPager.setCurrentItem(newIndex, false)
-                val sel = model.loadSelected(media, isDownload)
-                sel.window = selected
-                model.saveSelected(media.id, sel)
+        navBar.setTabs(tabSpecs, initialIndex = page)
+        navBar.onTabSelected = { newIndex ->
+            selected = MediaTabs.windowAt(newIndex, tabWindows)
+            binding.commentInputLayout.isVisible = selected == MediaTabs.COMMENTS
+            viewPager.setCurrentItem(newIndex, false)
+            if (animatorsEnabled(this)) {
+                viewPager.animate().cancel()
+                viewPager.alpha = 0.86f
+                viewPager.translationY = 6f * resources.displayMetrics.density
+                viewPager.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(160L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
             }
-        })
+            val sel = model.loadSelected(media, isDownload)
+            sel.window = selected
+            model.saveSelected(media.id, sel)
+        }
+        navBar.onTabReselected = { index ->
+            binding.mediaAppBar.setExpanded(true, true)
+            (supportFragmentManager.findFragmentByTag("f$index") as? TabScrollable)?.scrollToTop()
+        }
 
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(model.getMedia().value == null) }
         live.observe(this) {
@@ -586,15 +596,14 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (!::navBar.isInitialized) return
-        val rightMargin = if (resources.configuration.orientation ==
-            Configuration.ORIENTATION_LANDSCAPE
-        ) navBarHeight else 0
-        val bottomMargin = if (resources.configuration.orientation ==
-            Configuration.ORIENTATION_LANDSCAPE
-        ) 0 else navBarHeight
-        val params: ViewGroup.MarginLayoutParams =
-            navBar.layoutParams as ViewGroup.MarginLayoutParams
-        params.updateMargins(right = rightMargin, bottom = bottomMargin)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val params = navBar.layoutParams as ViewGroup.MarginLayoutParams
+        if (landscape) {
+            params.updateMargins(right = navBarHeight, bottom = 0)
+        } else {
+            params.updateMargins(right = 0, bottom = (16f * resources.displayMetrics.density).toInt())
+            binding.mediaBottomBarContainer?.setPadding(0, 0, 0, navBarHeight)
+        }
     }
 
     // Upstream 3f366f69: keep Assist / Circle to Search from serializing activity extras.
@@ -647,7 +656,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         }
         if (::navBar.isInitialized) {
             navBar.isVisible = !show
-            if (!show) navBar.selectTabAt(MediaTabs.pageOf(selected, tabWindows))
+            if (!show) navBar.setSelectedIndex(MediaTabs.pageOf(selected, tabWindows), animate = false)
         }
     }
 

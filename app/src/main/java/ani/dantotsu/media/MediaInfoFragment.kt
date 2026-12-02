@@ -63,7 +63,10 @@ import kotlinx.coroutines.withContext
 import java.io.Serializable
 
 
-class MediaInfoFragment : Fragment() {
+class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        _binding?.mediaInfoScroll?.let { if (it.scrollY > 0) it.smoothScrollTo(0, 0) }
+    }
     private var _binding: FragmentMediaInfoBinding? = null
     private val binding get() = _binding!!
     private var timer: CountDownTimer? = null
@@ -348,7 +351,7 @@ class MediaInfoFragment : Fragment() {
                 if (popText != null) {
                     stats.mediaStatPopLabel.setText(if (media.popularityIsRank) R.string.rank else R.string.popularity)
                     stats.mediaStatPopValue.text = popText
-                    stats.mediaStatPopCell.contentDescription = "${getString(R.string.popularity)}: $popText"
+                    stats.mediaStatPopCell.contentDescription = "${stats.mediaStatPopLabel.text}: $popText"
                 }
 
                 val favText = MediaInfoFormatter.formatFavourites(media.favourites)
@@ -910,7 +913,7 @@ class MediaInfoFragment : Fragment() {
                     parent.addView(bind.root)
                 }
 
-                if (!media.externalLinks.isNullOrEmpty() && !offline) {
+                if (media.externalLinks?.any { it.url != null } == true && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
@@ -926,7 +929,7 @@ class MediaInfoFragment : Fragment() {
                         ).root
                         chip.text = link.site
                         chip.setSafeOnClickListener {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            ani.dantotsu.tryWith(true) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         }
                         chip.setOnLongClickListener { copyToClipboard(url); true }
                         bind.itemChipGroup.addView(chip)
@@ -1054,6 +1057,7 @@ class MediaInfoFragment : Fragment() {
                             itemRecycler.adapter = adapter
                             itemRecycler.layoutManager = LinearLayoutManager(requireContext())
                             itemMore.visibility = View.VISIBLE
+                            itemMore.contentDescription = getString(R.string.reviews)
                             itemMore.setSafeOnClickListener {
                                 startActivity(
                                     Intent(requireContext(), ReviewActivity::class.java)

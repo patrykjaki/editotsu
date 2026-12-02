@@ -9,19 +9,23 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePaddingRelative
 import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
-import ani.dantotsu.others.setDropdownText
+import ani.dantotsu.others.bindFoldingChoices
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.databinding.FragmentFeedBinding
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.profile.ProfileActivity
+import ani.dantotsu.px
 import ani.dantotsu.setBaseline
 import ani.dantotsu.util.ActivityMarkdownCreator
 import com.google.android.material.color.MaterialColors
@@ -29,19 +33,48 @@ import com.xwray.groupie.GroupieAdapter
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 import kotlinx.coroutines.launch
 
-class ActivityFragment : Fragment() {
+/** The loaded feed, kept while the fragment is recreated. Scroll is restored by the list itself. */
+class ActivityFeedViewModel : ViewModel() {
+    val activities: MutableList<Activity> = mutableListOf()
+    var page = 1
+    var filter = ActivityFilterType.ALL
+    var hasMore = true
+    var refreshOnResume = false
+    var lastLoadFailed = false
+    var loaded = false
+}
+
+class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    override fun scrollToTop() {
+        if (this::binding.isInitialized) ani.dantotsu.others.scrollToTop(binding.listRecyclerView)
+    }
+
+    fun openCreateActivity() {
+        if (isAdded) handleTitleImageClick()
+    }
     private lateinit var type: ActivityType
     private var userId: Int? = null
     private var userName: String? = null
     private var activityId: Int? = null
     private lateinit var binding: FragmentFeedBinding
     private var adapter: GroupieAdapter = GroupieAdapter()
-    private var page: Int = 1
-    private var allActivities: MutableList<Activity> = mutableListOf()
-    private var currentFilter: ActivityFilterType = ActivityFilterType.ALL
-    private var hasMoreActivities: Boolean = true
-    private var shouldRefreshOnResume: Boolean = false
-    private var lastLoadFailed: Boolean = false
+    private val feed: ActivityFeedViewModel by viewModels()
+    private val allActivities: MutableList<Activity> get() = feed.activities
+    private var page: Int
+        get() = feed.page
+        set(value) { feed.page = value }
+    private var currentFilter: ActivityFilterType
+        get() = feed.filter
+        set(value) { feed.filter = value }
+    private var hasMoreActivities: Boolean
+        get() = feed.hasMore
+        set(value) { feed.hasMore = value }
+    private var shouldRefreshOnResume: Boolean
+        get() = feed.refreshOnResume
+        set(value) { feed.refreshOnResume = value }
+    private var lastLoadFailed: Boolean
+        get() = feed.lastLoadFailed
+        set(value) { feed.lastLoadFailed = value }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -68,19 +101,22 @@ class ActivityFragment : Fragment() {
         binding.titleImage.setIconResource(if (writesMessage) R.drawable.ic_round_mail_24 else R.drawable.ic_add)
         binding.titleImage.contentDescription = postLabel
         binding.titleImage.tooltipText = postLabel
-        binding.titleImage.visibility = when (type) {
-            ActivityType.OTHER_USER -> View.VISIBLE
-            ActivityType.USER, ActivityType.GLOBAL -> if (Anilist.token != null) View.VISIBLE else View.GONE
+        val topBarHostsCompose = activity is FeedActivity || activity is ProfileActivity
+        binding.titleImage.visibility = when {
+            topBarHostsCompose -> View.GONE
+            type == ActivityType.OTHER_USER -> View.VISIBLE
+            type == ActivityType.USER || type == ActivityType.GLOBAL -> if (Anilist.token != null) View.VISIBLE else View.GONE
             else -> View.GONE
         }
-
-        // Set up filter icon visibility & active tint
-        binding.filterButton.visibility = if (type != ActivityType.ONE) View.VISIBLE else View.GONE
-        updateFilterButtonTint()
-        binding.filterButton.setOnClickListener {
-            updateFilterButtonTint()
-            showFilterBottomSheet()
+        if (topBarHostsCompose) {
+            binding.titleBar.updatePaddingRelative(end = 0)
+            binding.filterScroll.updatePaddingRelative(end = 16f.px)
+            binding.filterScroll.isHorizontalFadingEdgeEnabled = false
         }
+
+        // Folding filter chips; hidden on single-activity view and signed-out Following empty state
+        binding.filterScroll.isVisible = type != ActivityType.ONE && !needsLogin()
+        updateFilterChips()
         binding.feedRetry.setOnClickListener { refreshFeed() }
 
         binding.titleImage.setOnClickListener { handleTitleImageClick() }
@@ -89,11 +125,14 @@ class ActivityFragment : Fragment() {
         (activity as? ProfileActivity)?.let { profileActivity ->
             binding.listRecyclerView.setBaseline(profileActivity.binding.profileNavBarContainer)
         }
+        (activity as? FeedActivity)?.let { feedActivity ->
+            binding.listRecyclerView.setBaseline(feedActivity.binding.notificationNavBarContainer)
+        }
         binding.feedRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
         }
         binding.emptyTextView.text = getString(R.string.nothing_here)
-        if (allActivities.isNotEmpty()) {
+        if (feed.loaded) {
             // view rebuilt over a feed this fragment already holds: show it, don't page in again
             applyFilter()
             showEmptyState()
@@ -124,14 +163,16 @@ class ActivityFragment : Fragment() {
         })
     }
 
-    /** Dropdown chip: current filter + arrow; selected look (check, container fill) when not "All". */
-    private fun updateFilterButtonTint() {
-        val chip = binding.filterButton
-        val active = currentFilter != ActivityFilterType.ALL
-        chip.isCheckable = true
-        chip.isChecked = active
-        chip.isCheckedIconVisible = active
-        chip.setDropdownText(getString(filterLabel(currentFilter)))
+    /** Folding choice strip: all filter types at rest, folds to `<filter> ×` when active. */
+    private fun updateFilterChips() {
+        if (!binding.filterScroll.isVisible) return
+        bindFoldingChoices(
+            row = binding.filterChipRow,
+            options = ActivityFilterType.entries.map { it to getString(filterLabel(it)) },
+            selected = currentFilter,
+            defaultValue = ActivityFilterType.ALL,
+            onSelect = ::onFilterPicked,
+        )
     }
 
     private fun filterLabel(filter: ActivityFilterType): Int = when (filter) {
@@ -152,31 +193,38 @@ class ActivityFragment : Fragment() {
         if (!empty) return
         binding.feedRetry.isVisible = lastLoadFailed
         binding.feedEmptyIcon.setImageResource(if (lastLoadFailed) R.drawable.ic_round_refresh_24 else R.drawable.inbox_empty)
+        if (needsLogin()) binding.emptyTextView.setText(R.string.login_to_anilist_first)
         if (lastLoadFailed) binding.emptyTextView.setText(R.string.feed_load_failed)
     }
 
-    private fun showFilterBottomSheet() {
-        ActivityFilterBottomSheet.newInstance(currentFilter) { filterType ->
-            currentFilter = filterType
-            updateFilterButtonTint()
-            lifecycleScope.launch {
-                binding.listProgressBar.isVisible = true
-                adapter.clear()
-                allActivities.clear()
-                page = 1
-                hasMoreActivities = true
-                getList()
-                showEmptyState()
-                binding.listProgressBar.isVisible = false
-            }
-        }.show(childFragmentManager, "ActivityFilterBottomSheet")
+    private fun onFilterPicked(filterType: ActivityFilterType) {
+        currentFilter = filterType
+        updateFilterChips()
+        lifecycleScope.launch {
+            binding.listProgressBar.isVisible = true
+            clearFeed()
+            getList()
+            showEmptyState()
+            binding.listProgressBar.isVisible = false
+        }
     }
+
+    private fun clearFeed() {
+        adapter.clear()
+        allActivities.clear()
+        page = 1
+        hasMoreActivities = true
+        feed.loaded = false
+    }
+
+    /** Signed out, AniList ignores isFollowing and answers with everyone's activity. */
+    private fun needsLogin(): Boolean = type == ActivityType.USER && Anilist.token.isNullOrEmpty()
 
     private fun applyFilter() {
         val filteredActivities = getFilteredActivities()
 
         adapter.clear()
-        adapter.addAll(filteredActivities.map { ActivityItem(it, adapter, ::onActivityClick) })
+        adapter.addAll(filteredActivities.map { ActivityItem(it, adapter, ::onActivityClick) { id -> allActivities.removeAll { a -> a.id == id } } })
 
         binding.feedEmptyState.isVisible = filteredActivities.isEmpty()
         binding.feedRetry.isVisible = false
@@ -212,10 +260,7 @@ class ActivityFragment : Fragment() {
     private fun refreshFeed() {
         if (!isAdded || !this::binding.isInitialized) return
         lifecycleScope.launch {
-            adapter.clear()
-            allActivities.clear()
-            page = 1
-            hasMoreActivities = true
+            clearFeed()
             binding.feedEmptyState.isVisible = false
             binding.listProgressBar.isVisible = true
             getList()
@@ -226,6 +271,14 @@ class ActivityFragment : Fragment() {
     }
 
     private suspend fun getList() {
+        // opened cold: the saved sign-in may not be loaded yet
+        if (needsLogin()) Anilist.getSavedToken()
+        if (needsLogin()) {
+            hasMoreActivities = false
+            lastLoadFailed = false
+            applyFilter()
+            return
+        }
         val maxPagesPerRequest = 10
         var pagesFetched = 0
         val initialFilteredCount = getFilteredActivities().size
@@ -246,6 +299,7 @@ class ActivityFragment : Fragment() {
             pagesFetched < maxPagesPerRequest &&
             currentFilteredCount == initialFilteredCount
         )
+        feed.loaded = !lastLoadFailed || allActivities.isNotEmpty()
         applyFilter()
     }
 

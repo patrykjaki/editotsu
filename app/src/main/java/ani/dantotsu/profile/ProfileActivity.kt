@@ -51,7 +51,8 @@ import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.joery.animatedbottombar.AnimatedBottomBar
+import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.others.TabScrollable
 import kotlin.math.abs
 
 /** The profile response the page was opened with, so a recreated activity does not fetch it again. */
@@ -77,7 +78,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
     fun bannerScrollRange(): Int =
         if (this::bindingProfileAppBar.isInitialized) bindingProfileAppBar.profileAppBar.totalScrollRange else 0
     private var selected: Int = 0
-    lateinit var navBar: AnimatedBottomBar
+    lateinit var navBar: ExpressiveTabPill
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -92,12 +93,14 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
         val loadModel = viewModels<ProfileLoadModel>().value
         val context = this
         navBar = binding.profileNavBar
-        val feedTab = navBar.createTab(R.drawable.ic_round_filter_24, "Feed")
-        val profileTab = navBar.createTab(R.drawable.ic_round_person_24, "Profile")
-        val statsTab = navBar.createTab(R.drawable.ic_stats_24, "Stats")
-        navBar.addTab(profileTab)
-        navBar.addTab(feedTab)
-        navBar.addTab(statsTab)
+        navBar.setTabs(
+            listOf(
+                ExpressiveTabPill.TabSpec(R.drawable.ic_round_person_24, getString(R.string.profile)),
+                ExpressiveTabPill.TabSpec(R.drawable.ic_round_filter_24, getString(R.string.feed)),
+                ExpressiveTabPill.TabSpec(R.drawable.ic_stats_24, getString(R.string.stats)),
+            ),
+            initialIndex = selected,
+        )
         navBar.visibility = View.GONE
         binding.profileNavBarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
@@ -133,7 +136,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                 binding.profileViewPager.setOffscreenPageLimit(2)
                 binding.profileViewPager.setCurrentItem(selected, false)
                 navBar.visibility = View.VISIBLE
-                navBar.selectTabAt(selected)
+                navBar.setSelectedIndex(selected, animate = false)
                 // swiping between pages moves the tab bar with it
                 binding.profileViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
                     override fun onPageSelected(position: Int) {
@@ -143,20 +146,23 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                         }
                         if (position == selected) return
                         selected = position
-                        navBar.selectTabAt(position)
+                        navBar.setSelectedIndex(position, animate = true)
                     }
                 })
-                navBar.setOnTabSelectListener(object : AnimatedBottomBar.OnTabSelectListener {
-                    override fun onTabSelected(
-                        lastIndex: Int,
-                        lastTab: AnimatedBottomBar.Tab?,
-                        newIndex: Int,
-                        newTab: AnimatedBottomBar.Tab
-                    ) {
-                        selected = newIndex
-                        binding.profileViewPager.setCurrentItem(selected, true)
+                navBar.onTabSelected = { newIndex ->
+                    selected = newIndex
+                    binding.profileViewPager.setCurrentItem(selected, true)
+                    if (this@ProfileActivity::bindingProfileAppBar.isInitialized) {
+                        bindingProfileAppBar.profileComposeButton.isVisible =
+                            selected == 1 && Anilist.token != null
                     }
-                })
+                }
+                navBar.onTabReselected = { index ->
+                    (supportFragmentManager.findFragmentByTag("f$index") as? TabScrollable)?.scrollToTop()
+                    if (index == 0 && this@ProfileActivity::bindingProfileAppBar.isInitialized) {
+                        bindingProfileAppBar.profileAppBar.setExpanded(true, true)
+                    }
+                }
 
                 bindingProfileAppBar = ItemProfileAppBarBinding.bind(binding.root).apply {
                     binding.profileProgressBar.visibility = View.GONE
@@ -213,6 +219,20 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                     }
 
                     profileAppBar.visibility = View.VISIBLE
+                    val writesWallMessage = user.id != Anilist.userid
+                    val composeLabel = getString(
+                        if (writesWallMessage) R.string.write_a_message else R.string.create_new_activity
+                    )
+                    profileComposeButton.setIconResource(
+                        if (writesWallMessage) R.drawable.ic_round_mail_24 else R.drawable.ic_add
+                    )
+                    profileComposeButton.contentDescription = composeLabel
+                    profileComposeButton.tooltipText = composeLabel
+                    profileComposeButton.isVisible = selected == 1 && Anilist.token != null
+                    profileComposeButton.setOnClickListener {
+                        (supportFragmentManager.findFragmentByTag("f1") as? ActivityFragment)
+                            ?.openCreateActivity()
+                    }
                     profileMenuButton.setOnClickListener {
                         val popup = PopupMenu(context, profileMenuButton)
                         popup.menuInflater.inflate(R.menu.menu_profile, popup.menu)

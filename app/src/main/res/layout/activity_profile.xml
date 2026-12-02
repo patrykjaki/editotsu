@@ -36,15 +36,20 @@
             tools:ignore="SpeakableTextPresentCheck" />
     </LinearLayout>
 
-    <!-- same floating pill as the home screen (item_navbar.xml) -->
+    <!-- same M3 Expressive floating pill as home (item_navbar.xml) -->
     <FrameLayout
         android:id="@+id/profileNavBarContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom">
+        android:layout_gravity="bottom"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-        <nl.joery.animatedbottombar.AnimatedBottomBar
+        <ani.dantotsu.others.ExpressiveTabPill
             android:id="@+id/profileNavBar"
-            style="@style/Widget.Editotsu.FloatingNavPill" />
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginBottom="16dp" />
     </FrameLayout>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
