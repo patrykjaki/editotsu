@@ -148,6 +148,7 @@
                 android:id="@+id/listFilterScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
                 android:clipToPadding="false"
                 android:paddingHorizontal="16dp"
                 android:scrollbars="none"
@@ -158,6 +159,7 @@
                     android:id="@+id/listFilterRow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
                     android:gravity="center_vertical"
                     android:minHeight="48dp"
                     android:orientation="horizontal" />
@@ -167,12 +169,14 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
                 android:minHeight="48dp">
 
                 <HorizontalScrollView
                     android:id="@+id/listStatusScroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
                     android:clipToPadding="false"
                     android:paddingHorizontal="16dp"
                     android:scrollbars="none">
@@ -181,6 +185,7 @@
                         android:id="@+id/listStatusChips"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:clipChildren="false"
                         app:chipSpacingHorizontal="8dp"
                         app:chipSpacingVertical="0dp"
                         app:singleLine="true" />

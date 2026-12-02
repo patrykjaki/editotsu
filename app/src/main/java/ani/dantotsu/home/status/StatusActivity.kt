@@ -46,7 +46,7 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
         binding.stories.onCloseRequested = { finish() }
 
         activity = user
-        position = intent.getIntExtra("position", -1)
+        position = savedInstanceState?.getInt(STATE_POSITION) ?: intent.getIntExtra("position", -1)
         slideInLeft = AnimationUtils.loadAnimation(this, R.anim.slide_in_left)
         slideOutRight = AnimationUtils.loadAnimation(this, R.anim.slide_out_right)
         slideOutLeft = AnimationUtils.loadAnimation(this, R.anim.slide_out_left)
@@ -56,7 +56,14 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
         // Upstream 5ffa682b: harmonized string set (see PrefManager sanitize).
         val watchedActivity = PrefManager.getCustomVal<Set<String>>(key, emptySet())
             .mapNotNull { it.toIntOrNull() }.toSet()
-        if (activity.getOrNull(position) != null) {
+        val restored = activity.getOrNull(position)?.activity?.takeIf { it.isNotEmpty() }
+        if (savedInstanceState != null && restored != null) {
+            binding.stories.setStoriesList(
+                activityList = restored,
+                startIndex = savedInstanceState.getInt(STATE_STORY, 1).coerceIn(1, restored.size),
+                timeLeft = savedInstanceState.getLong(STATE_TIME_LEFT).coerceAtLeast(1)
+            )
+        } else if (activity.getOrNull(position) != null) {
             val startFrom = findFirstNonMatch(watchedActivity, activity[position].activity)
             val startIndex = if (startFrom > 0) startFrom else 0
             binding.stories.setStoriesList(
@@ -76,6 +83,13 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
             }
         }
         return -1
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_POSITION, position)
+        outState.putInt(STATE_STORY, binding.stories.currentIndex)
+        outState.putLong(STATE_TIME_LEFT, binding.stories.timeLeft)
     }
 
     override fun onPause() {
@@ -133,11 +147,15 @@ class StatusActivity : AppCompatActivity(), StoriesCallback {
 
     override fun onDestroy() {
         super.onDestroy()
+        binding.stories.pause()
         val current = PrefManager.getVal<Boolean>(PrefName.RefreshStatus)
         PrefManager.setVal(PrefName.RefreshStatus, !current)
     }
 
     companion object {
+        private const val STATE_POSITION = "storyPosition"
+        private const val STATE_STORY = "storyIndex"
+        private const val STATE_TIME_LEFT = "storyTimeLeft"
         var user: ArrayList<User> = arrayListOf()
     }
 }

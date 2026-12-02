@@ -3,7 +3,7 @@
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:layout_weight="1"
-    android:background="?attr/selectableItemBackgroundBorderless"
+    android:background="@drawable/bg_calendar_day_ripple"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_horizontal"

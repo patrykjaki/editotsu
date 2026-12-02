@@ -54,10 +54,13 @@ class MediaSocialAdapter(
                 profileUserAvatar.setImageResource(R.drawable.ic_round_person_24)
             }
 
-            val scoreDrawable = if (score == 0.0) R.drawable.score else R.drawable.user_score
             profileCompactScoreBG.apply {
-                visibility = View.VISIBLE
-                background = ContextCompat.getDrawable(root.context, scoreDrawable)
+                if (score > 0.0) {
+                    visibility = View.VISIBLE
+                    background = ContextCompat.getDrawable(root.context, R.drawable.user_score)
+                } else {
+                    visibility = View.GONE
+                }
             }
 
             profileCompactProgressContainer.visibility = View.VISIBLE

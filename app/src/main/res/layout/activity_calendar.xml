@@ -11,6 +11,7 @@
         android:id="@+id/calendarHeader"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
         android:orientation="vertical">
 
         <LinearLayout
@@ -43,19 +44,28 @@
                 android:textSize="20sp" />
         </LinearLayout>
 
-        <LinearLayout
+        <!-- Same unclipped HorizontalScrollView + ExpressiveRowLayout setup as activity_search.xml -->
+        <HorizontalScrollView
+            android:id="@+id/calendarFilterScroll"
+            style="@style/Widget.Editotsu.ScrollContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp">
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="4dp"
+            android:scrollbars="none">
 
-            <ani.dantotsu.others.ExpressiveChip
-                android:id="@+id/calendarFilter"
-                style="@style/Widget.Editotsu.Chip.Dropdown"
+            <ani.dantotsu.others.ExpressiveRowLayout
+                android:id="@+id/calendarFilterRow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/calendar_everything" />
-        </LinearLayout>
+                android:clipChildren="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
 
         <LinearLayout
             android:id="@+id/calendarWeek"

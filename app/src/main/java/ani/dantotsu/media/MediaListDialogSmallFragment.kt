@@ -40,6 +40,8 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
     private var progressWatcher: TextWatcher? = null
 
     companion object {
+        private const val STATE_STATUS = "list_status"
+
         fun newInstance(m: Media): MediaListDialogSmallFragment =
             MediaListDialogSmallFragment().apply {
                 arguments = Bundle().apply {
@@ -56,6 +58,7 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
     }
 
     private var _binding: BottomSheetMediaListSmallBinding? = null
+    private var currentStatus: (() -> Int)? = null
     private val binding get() = _binding!!
 
     override fun onCreateView(
@@ -121,7 +124,9 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
                 R.array.status_manga
             )
         var selectedStatusIndex =
-            if (media.userStatus != null) statuses.indexOf(media.userStatus).coerceAtLeast(0) else 0
+            savedInstanceState?.takeIf { it.containsKey(STATE_STATUS) }?.getInt(STATE_STATUS)
+                ?: if (media.userStatus != null) statuses.indexOf(media.userStatus).coerceAtLeast(0) else 0
+        currentStatus = { selectedStatusIndex }
 
         var statusChips: List<Chip> = emptyList()
         fun selectStatus(index: Int, smooth: Boolean = true) {
@@ -289,7 +294,13 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        currentStatus?.let { outState.putInt(STATE_STATUS, it()) }
+    }
+
     override fun onDestroyView() {
+        currentStatus = null
         progressWatcher?.let { _binding?.mediaListProgress?.removeTextChangedListener(it) }
         progressWatcher = null
         super.onDestroyView()

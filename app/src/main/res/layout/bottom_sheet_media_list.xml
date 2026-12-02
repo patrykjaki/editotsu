@@ -440,7 +440,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/mediaListStartClear"
                             style="@style/Widget.Editotsu.IconButton"
-                            android:layout_width="40dp"
+                            android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/list_editor_clear_start"
                             android:insetLeft="0dp"
@@ -514,7 +514,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/mediaListEndClear"
                             style="@style/Widget.Editotsu.IconButton"
-                            android:layout_width="40dp"
+                            android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:contentDescription="@string/list_editor_clear_finish"
                             android:insetLeft="0dp"

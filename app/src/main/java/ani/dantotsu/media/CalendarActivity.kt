@@ -1,6 +1,6 @@
 package ani.dantotsu.media
 
-import ani.dantotsu.others.setDropdownText
+import ani.dantotsu.others.bindFoldingChoices
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -23,8 +23,6 @@ import ani.dantotsu.getThemeColor
 import ani.dantotsu.hideSystemBarsExtendView
 import ani.dantotsu.media.calendar.CalendarDayFragment
 import ani.dantotsu.media.calendar.CalendarWeek
-import ani.dantotsu.settings.rows.ChoiceOption
-import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
@@ -84,17 +82,6 @@ class CalendarActivity : AppCompatActivity() {
         filter = (savedInstanceState?.getInt(STATE_FILTER) ?: 0).coerceIn(0, 2)
         selectedKey = savedInstanceState?.getString(STATE_DAY)
         showFilter()
-        binding.calendarFilter.setOnClickListener {
-            showFilter() // the chip toggles itself on a tap; it shows the choice, not the tap
-            ChoiceSheet.single(
-                this, getString(R.string.calendar_filter_title), filterLabels.map { ChoiceOption(it) }, filter,
-            ) { picked ->
-                if (picked == filter) return@single
-                filter = picked
-                showFilter()
-                reload()
-            }
-        }
         binding.calendarPager.registerOnPageChangeCallback(pageListener)
 
         model.getCalendar().observe(this) { week ->
@@ -127,10 +114,18 @@ class CalendarActivity : AppCompatActivity() {
         }
     }
 
-    /** the chip names the current choice and is filled while something is filtered out */
+    /** folding choice strip: All / My list / Dubbed at rest, folds to `<choice> ×` when active */
     private fun showFilter() {
-        binding.calendarFilter.setDropdownText(filterLabels[filter])
-        binding.calendarFilter.isChecked = filter != 0
+        bindFoldingChoices(
+            row = binding.calendarFilterRow,
+            options = filterLabels.mapIndexed { index, label -> index to label },
+            selected = filter,
+            defaultValue = 0,
+        ) { picked ->
+            filter = picked
+            showFilter()
+            reload()
+        }
     }
 
     private fun reload() {

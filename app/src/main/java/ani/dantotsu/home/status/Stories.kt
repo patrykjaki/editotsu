@@ -62,6 +62,10 @@ class Stories @JvmOverloads constructor(
     private var storyDuration: Int = 6
     private val timer: StoryTimer = StoryTimer(secondsToMillis(storyDuration))
 
+    /** 1-based story on screen and the time left of it, to restore after a recreate. */
+    val currentIndex: Int get() = storyIndex
+    val timeLeft: Long get() = timer.timeLeft
+
     var onCloseRequested: (() -> Unit)? = null
 
     init {
@@ -93,11 +97,16 @@ class Stories @JvmOverloads constructor(
     }
 
     fun setStoriesList(
-        activityList: List<Activity>, startIndex: Int = 1
+        activityList: List<Activity>, startIndex: Int = 1, timeLeft: Long = 0
     ) {
         this.activityList = activityList
         this.storyIndex = startIndex
         addLoadingViews(activityList)
+        if (timeLeft > 0) {
+            // restored: wait for the host to resume it
+            timer.start(timeLeft)
+            timer.pause()
+        }
     }
 
     private fun addLoadingViews(storiesList: List<Activity>) {

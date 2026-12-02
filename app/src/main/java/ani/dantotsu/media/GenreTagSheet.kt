@@ -151,6 +151,7 @@ object GenreTagSheet {
             groups = groups,
             markOf = ::markOf,
             countOf = { GenreTagGroups.selectedCountInGroup(it, incGenres, excGenres, incTags, excTags) },
+            totalSelected = { incGenres.size + excGenres.size + incTags.size + excTags.size },
             onTap = { entry ->
                 val next = markOf(entry).tapped(mode)
                 setMark(entry, next)
@@ -301,6 +302,7 @@ object GenreTagSheet {
         private val groups: List<Group>,
         private val markOf: (Entry) -> Mark,
         private val countOf: (Group) -> Int,
+        private val totalSelected: () -> Int,
         private val onTap: (Entry) -> Mark,
     ) : RecyclerView.Adapter<SectionHolder>() {
         private var query = ""
@@ -349,7 +351,9 @@ object GenreTagSheet {
 
         private fun count(b: ItemGenreTagSectionBinding, group: Group) {
             val n = countOf(group)
-            b.genreTagSectionCount.isVisible = n > 0
+            // Avoid duplicating the sheet header's total count directly below it on the top Genres section.
+            val redundant = groups.size == 1 || (group === groups.firstOrNull() && n == totalSelected())
+            b.genreTagSectionCount.isVisible = n > 0 && !redundant
             b.genreTagSectionCount.text = n.toString()
             b.genreTagSectionHeader.contentDescription =
                 if (n > 0) b.root.context.getString(R.string.genre_tag_category_selected, group.title, n) else group.title
@@ -365,6 +369,7 @@ object GenreTagSheet {
                 paint(chip, entry, onTap(entry))
                 chip.text = label(chip, entry)
                 count(b, group)
+                if (group !== groups.firstOrNull()) notifyItemChanged(0, MARKS)
                 chip.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
             }
             b.genreTagChipGroup.addView(chip)

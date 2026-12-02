@@ -41,7 +41,7 @@ class StudioAdapter(
         RecyclerView.ViewHolder(binding.root) {
         init {
             itemView.setOnClickListener {
-                val studio = studioList[bindingAdapterPosition]
+                val studio = studioList.getOrNull(bindingAdapterPosition) ?: return@setOnClickListener
                 ContextCompat.startActivity(
                     itemView.context,
                     Intent(
@@ -58,9 +58,9 @@ class StudioAdapter(
                 )
             }
             itemView.setOnLongClickListener {
-                copyToClipboard(
-                    studioList[bindingAdapterPosition].name
-                ); true
+                val name = studioList.getOrNull(bindingAdapterPosition)?.name ?: return@setOnLongClickListener false
+                copyToClipboard(name)
+                true
             }
         }
     }

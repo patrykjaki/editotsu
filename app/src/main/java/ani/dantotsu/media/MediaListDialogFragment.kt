@@ -50,6 +50,20 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
     private var progressWatcher: TextWatcher? = null
     private var volumeWatcher: TextWatcher? = null
 
+    // unsaved edits: the media observer refills every field after the views' own state restore
+    private var restoredEdits: Bundle? = null
+    private var captureEdits: (() -> Bundle)? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        restoredEdits = savedInstanceState?.getBundle(STATE_EDITS)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        (captureEdits?.invoke() ?: restoredEdits)?.let { outState.putBundle(STATE_EDITS, it) }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -372,6 +386,38 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                     }
                 }
 
+                restoredEdits?.let { edits ->
+                    restoredEdits = null
+                    binding.mediaListProgress.setText(edits.getString("progress"))
+                    binding.mediaListVolumeProgress.setText(edits.getString("volumes"))
+                    binding.mediaListScore.setText(edits.getString("score"), false)
+                    binding.mediaListRewatch.setText(edits.getString("rewatch"))
+                    binding.mediaListNotes.setText(edits.getString("notes"))
+                    binding.mediaListShow.isChecked = edits.getBoolean("hide")
+                    selectStatus(edits.getInt("status"), smooth = false)
+                    start.date = edits.getSerializable("start") as? FuzzyDate ?: FuzzyDate()
+                    end.date = edits.getSerializable("end") as? FuzzyDate ?: FuzzyDate()
+                    progressBackup = edits.getString("progressBackup")
+                    startBackupDate = edits.getSerializable("startBackup") as? FuzzyDate
+                    endBackupDate = edits.getSerializable("endBackup") as? FuzzyDate
+                    renderDates()
+                }
+                captureEdits = {
+                    Bundle().also { edits ->
+                        edits.putString("progress", binding.mediaListProgress.text.toString())
+                        edits.putString("volumes", binding.mediaListVolumeProgress.text.toString())
+                        edits.putString("score", binding.mediaListScore.text.toString())
+                        edits.putString("rewatch", binding.mediaListRewatch.text?.toString())
+                        edits.putString("notes", binding.mediaListNotes.text?.toString())
+                        edits.putBoolean("hide", binding.mediaListShow.isChecked)
+                        edits.putInt("status", selectedStatusIndex)
+                        edits.putSerializable("start", start.date)
+                        edits.putSerializable("end", end.date)
+                        edits.putString("progressBackup", progressBackup)
+                        edits.putSerializable("startBackup", startBackupDate)
+                        edits.putSerializable("endBackup", endBackupDate)
+                    }
+                }
 
                 binding.mediaListSave.setOnClickListener {
                     val progress = binding.mediaListProgress.text.toString().toIntOrNull()
@@ -480,11 +526,16 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
     }
 
     override fun onDestroyView() {
+        captureEdits = null
         progressWatcher?.let { _binding?.mediaListProgress?.removeTextChangedListener(it) }
         volumeWatcher?.let { _binding?.mediaListVolumeProgress?.removeTextChangedListener(it) }
         progressWatcher = null
         volumeWatcher = null
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        const val STATE_EDITS = "list_edits"
     }
 }

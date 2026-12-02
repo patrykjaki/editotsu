@@ -36,6 +36,8 @@ class ChipRowTransition(private val row: ViewGroup) {
 
     /** [toStart]: the row also goes back to its start; the chips still leave from where they are on screen. */
     fun commit(toStart: Boolean = false) {
+        row.clipChildren = false
+        (row.parent as? ViewGroup)?.clipChildren = false
         val animate = row.isLaidOut && row.isShown && row.childCount > 0
         finish(row)
         val old = row.children.toList()
@@ -299,4 +301,48 @@ class ChipRowTransition(private val row: ViewGroup) {
         @Deprecated("Deprecated in Java")
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
+}
+
+internal fun <T> foldingVisibleOptions(
+    options: List<Pair<T, String>>,
+    selected: T,
+    defaultValue: T,
+): List<Pair<T, String>> =
+    if (selected != defaultValue) options.filter { it.first == selected } else options
+
+internal fun <T> foldingNextValue(tapped: T, selected: T, defaultValue: T): T =
+    if (selected != defaultValue) defaultValue else tapped
+
+/**
+ * Single-choice chip row with the same spring-fold and clearable `×` as Search:
+ * at [defaultValue] every option is shown; picking another folds the rest away into `<label> ×`,
+ * and tapping it unfolds them back to [defaultValue].
+ */
+fun <T> bindFoldingChoices(
+    row: ViewGroup,
+    options: List<Pair<T, String>>,
+    selected: T,
+    defaultValue: T,
+    onSelect: (T) -> Unit,
+) {
+    val folded = selected != defaultValue
+    val visible = foldingVisibleOptions(options, selected, defaultValue)
+    val transition = ChipRowTransition(row)
+    val inflater = android.view.LayoutInflater.from(row.context)
+    visible.forEach { (value, label) ->
+        val isSelected = value == selected
+        val chip = transition.chip("choice:$value") {
+            inflater.inflate(R.layout.item_search_chip, row, false)
+        } as Chip
+        if (folded) chip.setClearableText(label) else chip.text = label
+        chip.contentDescription = label
+        chip.isCheckedIconVisible = false
+        chip.isChecked = isSelected
+        chip.setOnClickListener {
+            chip.isChecked = isSelected
+            val next = foldingNextValue(value, selected, defaultValue)
+            if (next != selected) onSelect(next)
+        }
+    }
+    transition.commit(toStart = true)
 }
