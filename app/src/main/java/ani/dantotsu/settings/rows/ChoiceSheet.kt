@@ -3,6 +3,9 @@ package ani.dantotsu.settings.rows
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -37,6 +40,8 @@ class ChoiceOption(
     val enabled: Boolean = true,
     val group: CharSequence? = null,
     val groupDetail: CharSequence? = null,
+    val icon: Drawable? = null,
+    val tintIcon: Boolean = false,
 )
 
 /**
@@ -172,9 +177,15 @@ object ChoiceSheet {
 
         dialog.setContentView(b.root)
         // Keep the last option and the buttons above the gesture bar.
+        val landscape = context.resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val basePadding = b.root.paddingBottom
+        if (!landscape) {
+            b.root.updatePadding(bottom = basePadding + ani.dantotsu.navBarHeight)
+        }
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val sysBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val nav = if (landscape) sysBottom else maxOf(sysBottom, ani.dantotsu.navBarHeight)
             v.updatePadding(bottom = basePadding + nav)
             insets
         }
@@ -184,10 +195,15 @@ object ChoiceSheet {
 
         val metrics = context.resources.displayMetrics
         dialog.behavior.apply {
-            // Short lists open whole; long ones open at 60% and drag up to full height.
-            peekHeight = (metrics.heightPixels * 0.6f).toInt()
-            skipCollapsed = false
-            this.state = BottomSheetBehavior.STATE_COLLAPSED
+            if (landscape) {
+                skipCollapsed = true
+                this.state = BottomSheetBehavior.STATE_EXPANDED
+            } else {
+                // Short/medium lists open whole with bottom padding visible; long ones drag up to full height.
+                peekHeight = (metrics.heightPixels * 0.72f).toInt()
+                skipCollapsed = false
+                this.state = BottomSheetBehavior.STATE_COLLAPSED
+            }
         }
         // Put the current choice in view (long lists: languages, time zones).
         val first = state.indexOfFirst { it }
@@ -234,6 +250,8 @@ object ChoiceSheet {
         val onToggle: (Int) -> Unit,
     ) : RecyclerView.Adapter<Holder>() {
 
+        private val useIcons = !multi && items.any { it is Item.Option && it.option.icon != null }
+
         override fun getItemCount() = items.size
 
         override fun getItemViewType(position: Int) = if (items[position] is Item.Group) 0 else 1
@@ -265,8 +283,10 @@ object ChoiceSheet {
             o.optionLabel.text = option.label
             o.optionDetail.text = option.detail
             o.optionDetail.isVisible = !option.detail.isNullOrBlank()
-            o.optionRadio.isVisible = !multi
+            o.optionRadio.isVisible = !multi && !useIcons
             o.optionCheck.isVisible = multi
+            o.optionIconCard.isVisible = useIcons
+            o.optionSelectedMark.isVisible = useIcons && on
             o.optionRadio.isChecked = on
             o.optionCheck.isChecked = on
 
@@ -279,6 +299,40 @@ object ChoiceSheet {
                 MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSecondaryContainer)
             } else MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface)
             o.optionLabel.setTextColor(onFill)
+            if (useIcons) {
+                val d = view.resources.displayMetrics.density
+                val tileBg = if (option.icon != null && !option.tintIcon) {
+                    Color.TRANSPARENT
+                } else {
+                    MaterialColors.getColor(
+                        view,
+                        if (on) com.google.android.material.R.attr.colorSurfaceContainerLowest
+                        else com.google.android.material.R.attr.colorSurface,
+                    )
+                }
+                o.optionIconCard.setCardBackgroundColor(tileBg)
+                if (option.icon != null && !option.tintIcon) {
+                    o.optionIcon.setPadding(0, 0, 0, 0)
+                    o.optionIcon.scaleX = 1.12f
+                    o.optionIcon.scaleY = 1.12f
+                    o.optionIcon.imageTintList = null
+                    o.optionIcon.setImageDrawable(option.icon)
+                } else {
+                    val pad = (7f * d).toInt()
+                    o.optionIcon.setPadding(pad, pad, pad, pad)
+                    o.optionIcon.scaleX = 1f
+                    o.optionIcon.scaleY = 1f
+                    val iconTint = if (on) {
+                        MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSecondaryContainer)
+                    } else {
+                        MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant)
+                    }
+                    o.optionIcon.imageTintList = ColorStateList.valueOf(iconTint)
+                    if (option.icon != null) o.optionIcon.setImageDrawable(option.icon)
+                    else o.optionIcon.setImageResource(R.drawable.ic_round_source_24)
+                }
+                o.optionSelectedMark.imageTintList = ColorStateList.valueOf(onFill)
+            }
             SettingsCards.apply(
                 view,
                 first = items.getOrNull(position - 1) !is Item.Option,
@@ -293,6 +347,7 @@ object ChoiceSheet {
             o.optionDetail.alpha = alpha
             o.optionRadio.alpha = alpha
             o.optionCheck.alpha = alpha
+            o.optionIconCard.alpha = alpha
             view.setOnClickListener {
                 if (!option.enabled) return@setOnClickListener
                 if (multi) {

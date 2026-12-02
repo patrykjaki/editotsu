@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One option in ChoiceSheet. The row is the click target; the radio / checkbox only shows
-     the state (TalkBack reads the row as a radio button or checkbox). -->
+<!-- One option in ChoiceSheet. The row is the click target; the radio / checkbox / trailing check
+     only shows the state (TalkBack reads the row as a radio button or checkbox). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/optionRoot"
     android:layout_width="match_parent"
@@ -36,6 +37,28 @@
         android:minHeight="40dp"
         android:visibility="gone" />
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/optionIconCard"
+        style="@style/Widget.Material3.CardView.Filled"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="4dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="10dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
+
+        <ImageView
+            android:id="@+id/optionIcon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+    </com.google.android.material.card.MaterialCardView>
+
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
@@ -63,4 +86,14 @@
             android:visibility="gone"
             tools:text="Light. Runs on most phones." />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/optionSelectedMark"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="12dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:srcCompat="@drawable/ic_check"
+        app:tint="?attr/colorOnSecondaryContainer" />
 </LinearLayout>

@@ -7,9 +7,11 @@
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/bottomDialogCustomRoot"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingBottom="12dp">
 
         <View
             android:layout_width="32dp"
@@ -25,31 +27,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             android:accessibilityHeading="true"
             android:fontFamily="@font/poppins_bold"
-            android:paddingHorizontal="20dp"
+            android:paddingHorizontal="24dp"
             android:text="@string/reader_settings"
             android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             tools:ignore="UnusedAttribute" />
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?attr/colorOutlineVariant" />
-
         <LinearLayout
             android:id="@+id/bottomDialogCustomContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="20dp"
-            android:orientation="vertical" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?attr/colorOutlineVariant" />
+            android:layout_marginHorizontal="24dp"
+            android:orientation="vertical"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp" />
 
         <CheckBox
             android:id="@+id/bottomDialogCustomCheckBox"

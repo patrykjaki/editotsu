@@ -171,16 +171,16 @@ private const val MARKDOWN_IMAGE_MAX_SCREEN_SCALE_FACTOR = 2L
 val Int.dp: Float get() = (this / getSystem().displayMetrics.density)
 val Float.px: Int get() = (this * getSystem().displayMetrics.density).toInt()
 
-private var _bottomBarRef: java.lang.ref.WeakReference<AnimatedBottomBar>? = null
-val bottomBarOrNull: AnimatedBottomBar?
+private var _bottomBarRef: java.lang.ref.WeakReference<ani.dantotsu.others.ExpressiveNavPill>? = null
+val bottomBarOrNull: ani.dantotsu.others.ExpressiveNavPill?
     get() = _bottomBarRef?.get()
-var bottomBar: AnimatedBottomBar
+var bottomBar: ani.dantotsu.others.ExpressiveNavPill
     get() = _bottomBarRef?.get() ?: throw IllegalStateException("bottomBar is not attached or has been destroyed")
     set(value) {
         _bottomBarRef = java.lang.ref.WeakReference(value)
     }
 
-fun clearBottomBar(expected: AnimatedBottomBar) {
+fun clearBottomBar(expected: ani.dantotsu.others.ExpressiveNavPill) {
     // Identity-scoped: only the owning activity may release the slot.
     // An earlier activity destroyed after a later one assigned its own
     // navbar must not erase the live owner's reference.
@@ -1489,20 +1489,76 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
     try { //I have no idea why this sometimes crashes for some people...
         if (s != null) {
             (activity ?: currActivity())?.apply {
+                val contentView = window.decorView.findViewById<View>(android.R.id.content)
                 val snackBar = Snackbar.make(
-                    window.decorView.findViewById(android.R.id.content),
+                    contentView,
                     s,
                     Snackbar.LENGTH_SHORT
                 )
                 runOnUiThread {
+                    val inverseSurface = com.google.android.material.color.MaterialColors.getColor(
+                        this,
+                        com.google.android.material.R.attr.colorSurfaceInverse,
+                        0,
+                    )
+                    val inverseOnSurface = com.google.android.material.color.MaterialColors.getColor(
+                        this,
+                        com.google.android.material.R.attr.colorOnSurfaceInverse,
+                        0,
+                    )
+                    val inversePrimary = com.google.android.material.color.MaterialColors.getColor(
+                        this,
+                        com.google.android.material.R.attr.colorPrimaryInverse,
+                        0,
+                    )
+                    val pill = listOf(
+                        R.id.extensionUpdateBanner,
+                        R.id.navbar,
+                        R.id.notificationNavBar,
+                        R.id.profileNavBar,
+                        R.id.mediaBottomBar,
+                    ).firstNotNullOfOrNull { id ->
+                        findViewById<View>(id)?.takeIf { it.isShown && it.height > 0 }
+                    }
+                    if (pill != null) {
+                        snackBar.setAnchorView(pill)
+                    }
                     snackBar.view.apply {
                         updateLayoutParams<FrameLayout.LayoutParams> {
                             gravity = (Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
                             width = WRAP_CONTENT
                         }
-                        translationY = -(navBarHeight.dp + 32f)
+                        if (inverseSurface != 0) {
+                            background = android.graphics.drawable.GradientDrawable().apply {
+                                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                                cornerRadius = 20f.px.toFloat()
+                                setColor(inverseSurface)
+                            }
+                        }
+                        elevation = 6f.px.toFloat()
                         translationZ = 32f
-                        updatePadding(16f.px, right = 16f.px)
+                        minimumHeight = 40f.px
+                        setPadding(16f.px, 0, 16f.px, 0)
+
+                        findViewById<TextView>(com.google.android.material.R.id.snackbar_text)?.apply {
+                            typeface = androidx.core.content.res.ResourcesCompat.getFont(
+                                context, R.font.poppins_semi_bold
+                            )
+                            textSize = 13f
+                            minHeight = 40f.px
+                            minimumHeight = 40f.px
+                            setPadding(0, 8f.px, 0, 8f.px)
+                            if (inverseOnSurface != 0) setTextColor(inverseOnSurface)
+                        }
+                        findViewById<TextView>(com.google.android.material.R.id.snackbar_action)?.apply {
+                            isAllCaps = false
+                            typeface = androidx.core.content.res.ResourcesCompat.getFont(
+                                context, R.font.poppins_bold
+                            )
+                            textSize = 13f
+                            if (inversePrimary != 0) setTextColor(inversePrimary)
+                        }
+
                         setOnClickListener {
                             snackBar.dismiss()
                         }

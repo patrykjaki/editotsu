@@ -8,6 +8,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.AutoCompleteTextView
 import android.widget.ImageView
+import androidx.appcompat.content.res.AppCompatResources
 import ani.dantotsu.R
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.settings.rows.ChoiceOption
@@ -66,12 +67,18 @@ internal object SourcePicker {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: android.text.Editable?) = showIcon()
         })
-        attachSheet(row, field, { title }, onOpen)
+        attachSheet(row, field, { title }, icon = icon, onOpen = onOpen)
     }
 
-    /** The sheet half of [attach], for a field with no icon of its own (language). */
+    /** The sheet half of [attach], for a field with no icon of its own (language) or with per-source icons. */
     @SuppressLint("ClickableViewAccessibility")
-    fun attachSheet(row: View, field: AutoCompleteTextView, title: () -> CharSequence, onOpen: () -> Unit = {}) {
+    fun attachSheet(
+        row: View,
+        field: AutoCompleteTextView,
+        title: () -> CharSequence,
+        icon: ((Int) -> Drawable?)? = null,
+        onOpen: () -> Unit = {},
+    ) {
         row.setOnClickListener {
             val names = field.adapter?.let { a -> (0 until a.count).map { a.getItem(it).toString() } }.orEmpty()
             if (names.isEmpty()) return@setOnClickListener
@@ -81,10 +88,32 @@ internal object SourcePicker {
             if (now < ((row.getTag(R.id.mediaSourceNameContainer) as? Long) ?: 0L)) return@setOnClickListener
             row.setTag(R.id.mediaSourceNameContainer, now + TAP_GUARD_MS)
             onOpen()
+            val ctx = field.context
+            val downloadedLabel = ctx.getString(R.string.downloads_section_downloaded)
+            val options = names.mapIndexed { idx, name ->
+                val own = icon?.invoke(idx)
+                when {
+                    own != null -> ChoiceOption(name, icon = own, tintIcon = false)
+                    icon != null -> {
+                        val fallbackRes = when {
+                            name.equals(downloadedLabel, ignoreCase = true) ||
+                                name.equals("Downloaded", ignoreCase = true) -> R.drawable.ic_download_24
+                            name.equals("Local", ignoreCase = true) -> R.drawable.ic_round_folder_24
+                            else -> R.drawable.ic_round_source_24
+                        }
+                        ChoiceOption(
+                            name,
+                            icon = AppCompatResources.getDrawable(ctx, fallbackRes),
+                            tintIcon = true,
+                        )
+                    }
+                    else -> ChoiceOption(name)
+                }
+            }
             ChoiceSheet.single(
-                field.context,
+                ctx,
                 title(),
-                names.map { ChoiceOption(it) },
+                options,
                 // the owner may keep the position in the tag: names can repeat
                 (field.tag as? Int)?.takeIf { it in names.indices } ?: names.indexOf(field.text.toString()),
             ) { picked ->

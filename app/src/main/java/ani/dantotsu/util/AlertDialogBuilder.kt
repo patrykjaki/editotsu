@@ -3,10 +3,19 @@ package ani.dantotsu.util
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.DialogInterface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Build
-import android.view.WindowManager
+import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 import ani.dantotsu.R
+import ani.dantotsu.px
+import com.google.android.material.color.MaterialColors
 
 class AlertDialogBuilder(private val context: Context) {
     private var title: String? = null
@@ -210,9 +219,29 @@ class AlertDialogBuilder(private val context: Context) {
             onDismiss?.invoke()
         }
         dialog.setOnShowListener {
+            styleExpressiveDialog(dialog)
             onShow?.invoke()
         }
         dialog.window?.apply {
+            val surfaceHigh = MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh,
+                0,
+            )
+            val outline = MaterialColors.getColor(
+                context,
+                com.google.android.material.R.attr.colorOutlineVariant,
+                0,
+            )
+            if (surfaceHigh != 0) {
+                val bg = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 28f.px.toFloat()
+                    setColor(surfaceHigh)
+                    if (outline != 0) setStroke(1f.px.coerceAtLeast(1), outline)
+                }
+                setBackgroundDrawable(InsetDrawable(bg, 20f.px))
+            }
             setDimAmount(0.5f)
             attributes.windowAnimations = android.R.style.Animation_Dialog
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -223,6 +252,72 @@ class AlertDialogBuilder(private val context: Context) {
             }
         }
         dialog.show()
+    }
+
+    private fun styleExpressiveDialog(dialog: AlertDialog) {
+        val poppinsBold = ResourcesCompat.getFont(context, R.font.poppins_bold)
+        val poppinsSemi = ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
+        val poppinsReg = ResourcesCompat.getFont(context, R.font.poppins_family)
+
+        val onSurface = MaterialColors.getColor(
+            context, com.google.android.material.R.attr.colorOnSurface, 0
+        )
+        val onSurfaceVar = MaterialColors.getColor(
+            context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0
+        )
+        val primary = MaterialColors.getColor(
+            context, androidx.appcompat.R.attr.colorPrimary, 0
+        )
+        val onPrimary = MaterialColors.getColor(
+            context, com.google.android.material.R.attr.colorOnPrimary, 0
+        )
+
+        val titleId = context.resources.getIdentifier("alertTitle", "id", "android")
+        if (titleId != 0) {
+            dialog.findViewById<TextView>(titleId)?.apply {
+                typeface = poppinsBold
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                if (onSurface != 0) setTextColor(onSurface)
+            }
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.apply {
+            typeface = poppinsReg
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setLineSpacing(0f, 1.25f)
+            if (onSurfaceVar != 0) setTextColor(onSurfaceVar)
+        }
+
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.apply {
+            isAllCaps = false
+            typeface = poppinsBold
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            if (primary != 0 && onPrimary != 0) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 20f.px.toFloat()
+                    setColor(primary)
+                }
+                setTextColor(onPrimary)
+                minHeight = 40f.px
+                minimumHeight = 40f.px
+                setPadding(20f.px, 8f.px, 20f.px, 8f.px)
+            }
+        }
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE)?.apply {
+            isAllCaps = false
+            typeface = poppinsSemi
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            if (primary != 0) setTextColor(primary)
+            setPadding(14f.px, 8f.px, 14f.px, 8f.px)
+            (layoutParams as? ViewGroup.MarginLayoutParams)?.marginEnd = 8f.px
+        }
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.apply {
+            isAllCaps = false
+            typeface = poppinsSemi
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            if (onSurfaceVar != 0) setTextColor(onSurfaceVar)
+            setPadding(12f.px, 8f.px, 12f.px, 8f.px)
+        }
     }
 }
 

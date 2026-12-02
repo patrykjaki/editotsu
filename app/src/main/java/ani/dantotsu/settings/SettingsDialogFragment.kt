@@ -48,22 +48,6 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 
-internal fun formatActiveModeSummary(
-    incognito: Boolean,
-    rescue: Boolean,
-    offline: Boolean,
-    incognitoHint: String,
-    rescueHint: String,
-    offlineHint: String,
-): String? {
-    val active = buildList {
-        if (incognito) add(incognitoHint)
-        if (rescue) add(rescueHint)
-        if (offline) add(offlineHint)
-    }
-    return active.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
-
 class SettingsDialogFragment : BottomSheetDialogFragment() {
     private var _binding: BottomSheetSettingsBinding? = null
     private val binding get() = _binding!!
@@ -100,8 +84,9 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         val isRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+        val isOfflineMode: Boolean = PrefManager.getVal(PrefName.OfflineMode)
         shownRescue = savedInstanceState?.getBoolean(STATE_RESCUE) ?: isRescueMode
-        shownOffline = savedInstanceState?.getBoolean(STATE_OFFLINE) ?: PrefManager.getVal(PrefName.OfflineMode)
+        shownOffline = savedInstanceState?.getBoolean(STATE_OFFLINE) ?: isOfflineMode
 
         listOf(
             binding.settingsActivity,
@@ -117,15 +102,18 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
 
         if (Anilist.token != null) {
             binding.settingsLogout.setOnClickListener {
-                requireContext().customAlertDialog().apply {
-                    setTitle(R.string.logout)
-                    setMessage(R.string.logout_confirm)
-                    setPosButton(R.string.yes) {
+                val hostActivity = requireActivity()
+                val fm = parentFragmentManager
+                ani.dantotsu.others.CustomBottomDialog.newInstance().apply {
+                    setTitleText(hostActivity.getString(R.string.logout))
+                    setMessage(hostActivity.getString(R.string.logout_confirm))
+                    setNegativeButton(hostActivity.getString(R.string.cancel)) { dismiss() }
+                    setPositiveButton(hostActivity.getString(R.string.logout)) {
+                        dismiss()
                         Anilist.removeSavedToken()
-                        startMainActivity(requireActivity())
+                        startMainActivity(hostActivity)
                     }
-                    setNegButton(R.string.no)
-                    show()
+                    show(fm, "logout_confirm")
                 }
             }
         }
@@ -136,7 +124,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             if (PrefManager.getVal(PrefName.RescueMode)) MAL.loginIntent(requireActivity())
             else Anilist.loginIntent(requireActivity())
         }
-        bindService(isRescueMode)
+        bindService(isRescueMode, isOfflineMode)
 
         binding.settingsUserAvatar.setOnClickListener {
             if (PrefManager.getVal(PrefName.RescueMode)) {
@@ -170,52 +158,52 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             binding.settingsOfflineLabel,
         )
 
-        fun updateModeHint() {
-            val summary = formatActiveModeSummary(
+        applyTileState(incognitoTile, PrefManager.getVal(PrefName.Incognito), animate = false)
+        applyTileState(rescueTile, isRescueMode, animate = false)
+        applyTileState(offlineTile, isOfflineMode, animate = false)
+
+        fun applyModeToggle(toggled: Mode, clickedView: View) {
+            clickedView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            val prev = ModeState(
                 incognito = incognitoTile.checked,
                 rescue = rescueTile.checked,
                 offline = offlineTile.checked,
-                incognitoHint = getString(R.string.mode_hint_incognito),
-                rescueHint = getString(R.string.mode_hint_rescue),
-                offlineHint = getString(R.string.mode_hint_offline),
             )
-            if (binding.settingsModeHint.text.toString() != summary.orEmpty()) binding.settingsModeHintSlot.smoothNext()
-            binding.settingsModeHint.isVisible = summary != null
-            binding.settingsModeHint.text = summary.orEmpty()
+            val next = nextModeState(prev, toggled)
+            if (next.incognito != prev.incognito) {
+                applyTileState(incognitoTile, next.incognito, animate = true)
+                PrefManager.setVal(PrefName.Incognito, next.incognito)
+                if (isAdded) incognitoNotification(requireContext())
+            }
+            if (next.rescue != prev.rescue) {
+                applyTileState(rescueTile, next.rescue, animate = true)
+                PrefManager.setVal(PrefName.RescueMode, next.rescue)
+            }
+            if (next.offline != prev.offline) {
+                applyTileState(offlineTile, next.offline, animate = true)
+                PrefManager.setVal(PrefName.OfflineMode, next.offline)
+            }
+            bindService(next.rescue, next.offline)
+            // Switch tabs live in the background behind the open sheet when hosted in MainActivity.
+            val main = activity as? MainActivity
+            if (main != null && (next.rescue != shownRescue || next.offline != shownOffline)) {
+                shownRescue = next.rescue
+                shownOffline = next.offline
+                main.serviceChanged()
+            }
         }
 
-        applyTileState(incognitoTile, PrefManager.getVal(PrefName.Incognito), animate = false)
-        applyTileState(rescueTile, isRescueMode, animate = false)
-        applyTileState(offlineTile, PrefManager.getVal(PrefName.OfflineMode), animate = false)
-        updateModeHint()
-
         binding.settingsIncognito.setOnClickListener { v ->
-            val next = !incognitoTile.checked
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            applyTileState(incognitoTile, next, animate = true)
-            updateModeHint()
-            if (isAdded) {
-                PrefManager.setVal(PrefName.Incognito, next)
-                incognitoNotification(requireContext())
-            }
+            applyModeToggle(Mode.INCOGNITO, v)
         }
 
         // Works signed out: browsing uses public MAL data, a MAL account only adds lists and tracking.
         binding.settingsRescueMode.setOnClickListener { v ->
-            val next = !rescueTile.checked
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            applyTileState(rescueTile, next, animate = true)
-            updateModeHint()
-            PrefManager.setVal(PrefName.RescueMode, next)
-            bindService(next)
+            applyModeToggle(Mode.RESCUE, v)
         }
 
         binding.settingsDownloads.setOnClickListener { v ->
-            val next = !offlineTile.checked
-            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            applyTileState(offlineTile, next, animate = true)
-            updateModeHint()
-            PrefManager.setVal(PrefName.OfflineMode, next)
+            applyModeToggle(Mode.OFFLINE, v)
         }
 
         binding.settingsExtensionSettings.setSafeOnClickListener {
@@ -235,6 +223,10 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.settingsActivity.setSafeOnClickListener {
+            if (PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
+                snackString(getString(R.string.offline_mode))
+                return@setSafeOnClickListener
+            }
             if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
                 snackString(getString(R.string.rescue_mode_active))
                 return@setSafeOnClickListener
@@ -243,6 +235,10 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.settingsNotification.setOnClickListener {
+            if (PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
+                snackString(getString(R.string.offline_mode))
+                return@setOnClickListener
+            }
             if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
                 snackString(getString(R.string.rescue_mode_active))
                 return@setOnClickListener
@@ -252,16 +248,17 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
     }
 
     /** The account and the AniList-only entries, for the service in use. Those entries dim, so nothing moves. */
-    private fun bindService(rescue: Boolean) {
+    private fun bindService(rescue: Boolean, offline: Boolean) {
+        val onlineAniList = !rescue && !offline
         val unread = Anilist.unreadNotificationCount
         binding.settingsNotification.setIconResource(
-            if (!rescue && unread > 0) R.drawable.ic_round_notifications_active_24
+            if (onlineAniList && unread > 0) R.drawable.ic_round_notifications_active_24
             else R.drawable.ic_round_notifications_none_24
         )
-        binding.settingsNotificationCount.isVisible = !rescue && unread > 0
+        binding.settingsNotificationCount.isVisible = onlineAniList && unread > 0
         binding.settingsNotificationCount.text = unread.toString()
-        binding.settingsNotification.alpha = if (rescue) DISABLED_ALPHA else 1f
-        binding.settingsActivity.alpha = if (rescue) DISABLED_ALPHA else 1f
+        binding.settingsNotification.alpha = if (onlineAniList) 1f else DISABLED_ALPHA
+        binding.settingsActivity.alpha = if (onlineAniList) 1f else DISABLED_ALPHA
         val signedIn = if (rescue) MAL.token != null else Anilist.token != null
         binding.settingsUsername.isVisible = signedIn
         binding.settingsLogin.isVisible = !signedIn
@@ -283,7 +280,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
         val host = activity ?: return
-        if (host.isChangingConfigurations || host.isFinishing) return
+        if (host.isChangingConfigurations || host.isFinishing || parentFragmentManager.isStateSaved) return
         val offline: Boolean = PrefManager.getVal(PrefName.OfflineMode)
         if (PrefManager.getVal<Boolean>(PrefName.RescueMode) != shownRescue) {
             if (leaving || offline != shownOffline) MainActivity.accountChanged()
@@ -377,6 +374,36 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         private const val DISABLED_ALPHA = .38f
         private const val STATE_RESCUE = "shownRescue"
         private const val STATE_OFFLINE = "shownOffline"
+
+        enum class Mode { INCOGNITO, RESCUE, OFFLINE }
+
+        data class ModeState(
+            val incognito: Boolean,
+            val rescue: Boolean,
+            val offline: Boolean,
+        )
+
+        /**
+         * Offline mode is mutually exclusive with Rescue and Incognito (no network or tracking).
+         * Rescue and Incognito can coexist (browse MAL without syncing progress).
+         */
+        internal fun nextModeState(current: ModeState, toggled: Mode): ModeState = when (toggled) {
+            Mode.OFFLINE -> if (!current.offline) {
+                ModeState(incognito = false, rescue = false, offline = true)
+            } else {
+                current.copy(offline = false)
+            }
+            Mode.RESCUE -> if (!current.rescue) {
+                current.copy(rescue = true, offline = false)
+            } else {
+                current.copy(rescue = false)
+            }
+            Mode.INCOGNITO -> if (!current.incognito) {
+                current.copy(incognito = true, offline = false)
+            } else {
+                current.copy(incognito = false)
+            }
+        }
 
         enum class PageType {
             MANGA, ANIME, HOME, OfflineMANGA, OfflineANIME, OfflineHOME
