@@ -134,12 +134,28 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
         return binding.root
     }
 
+    override fun onStart() {
+        super.onStart()
+        val sheet = (dialog as? BottomSheetDialog) ?: return
+        val landscape = resources.configuration.orientation !=
+            android.content.res.Configuration.ORIENTATION_PORTRAIT
+        if (landscape) {
+            val metrics = resources.displayMetrics
+            sheet.behavior.apply {
+                maxWidth = (420 * metrics.density).toInt()
+                maxHeight = (metrics.heightPixels * 0.88f).toInt()
+                skipCollapsed = true
+                state = BottomSheetBehavior.STATE_EXPANDED
+            }
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val targetEp = episode
         binding.manualTorrentTitle.text =
             if (targetEp != null) {
-                getString(R.string.manual_torrent_title) + " • Ep. ${targetEp.number}"
+                getString(R.string.manual_torrent_title) + " · Ep ${targetEp.number}"
             } else {
                 getString(R.string.manual_torrent_title)
             }

@@ -1,129 +1,198 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- MAX MERGE M7A: manual torrent/magnet entry sheet. -->
+<!-- Manual torrent/magnet entry sheet (M3 Expressive). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/manualTorrentContainer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bottom_sheet_background"
     android:backgroundTintMode="src_atop"
     android:orientation="vertical"
-    android:padding="20dp">
+    android:paddingStart="20dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="20dp">
+
+    <View
+        android:layout_width="32dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/shape_choice_handle"
+        android:importantForAccessibility="no" />
 
     <TextView
         android:id="@+id/manualTorrentTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
         android:fontFamily="@font/poppins_bold"
         android:text="@string/manual_torrent_title"
-        android:textAlignment="center"
-        android:textAllCaps="true"
-        android:textSize="18sp" />
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="20sp"
+        tools:ignore="UnusedAttribute" />
 
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/manualTorrentPendingRow"
+        style="@style/Widget.Material3.CardView.Filled"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
+        android:layout_marginTop="12dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSecondaryContainer"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="0dp">
 
-        <TextView
-            android:id="@+id/manualTorrentPendingText"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/manual_torrent_received" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="8dp">
 
-        <Button
-            android:id="@+id/manualTorrentUsePending"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:text="@string/manual_torrent_use" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/manualTorrentPendingText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:text="@string/manual_torrent_received"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                android:textSize="13sp" />
 
-    <!-- M7A G2 sheet r2 (upstream DirectTorrentBottomSheet style): one input
-         row, so the file list keeps most of the sheet in landscape. -->
-    <LinearLayout
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/manualTorrentUsePending"
+                style="@style/Widget.Editotsu.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/manual_torrent_use"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginTop="14dp"
+        android:hint="@string/manual_torrent_magnet_hint"
+        app:boxCornerRadiusBottomEnd="16dp"
+        app:boxCornerRadiusBottomStart="16dp"
+        app:boxCornerRadiusTopEnd="16dp"
+        app:boxCornerRadiusTopStart="16dp"
+        app:boxStrokeColor="?attr/colorOutlineVariant"
+        app:endIconMode="clear_text">
 
-        <EditText
+        <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/manualTorrentMagnetInput"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/manual_torrent_magnet_hint"
+            android:fontFamily="@font/poppins"
             android:importantForAutofill="no"
             android:inputType="textUri"
             android:maxLines="1"
-            android:singleLine="true" />
+            android:singleLine="true"
+            android:textSize="14sp" />
+    </com.google.android.material.textfield.TextInputLayout>
 
-        <ImageButton
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/manualTorrentPaste"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/manual_torrent_paste"
-            android:src="@drawable/ic_round_content_paste_24"
-            app:tint="?attr/colorPrimary" />
-
-        <ImageButton
-            android:id="@+id/manualTorrentPickFile"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/manual_torrent_pick_file"
-            android:src="@drawable/ic_round_folder_24"
-            app:tint="?attr/colorPrimary" />
-
-        <Button
-            android:id="@+id/manualTorrentAdd"
+            style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
+            android:contentDescription="@string/manual_torrent_paste"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:text="@string/manual_torrent_add" />
+            android:paddingHorizontal="14dp"
+            android:text="@string/manual_torrent_paste"
+            android:textSize="13sp"
+            app:icon="@drawable/ic_round_content_paste_24"
+            app:iconPadding="6dp"
+            app:iconSize="18dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/manualTorrentPickFile"
+            style="@style/Widget.Editotsu.Button.Tonal"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/manual_torrent_pick_file"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="@string/manual_torrent_pick_file"
+            android:textSize="13sp"
+            app:icon="@drawable/ic_round_folder_24"
+            app:iconPadding="6dp"
+            app:iconSize="18dp" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/manualTorrentAdd"
+            style="@style/Widget.Editotsu.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="20dp"
+            android:text="@string/manual_torrent_add"
+            android:textSize="14sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/manualTorrentStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
+        android:fontFamily="@font/poppins"
         android:textAlignment="center"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="13sp"
         android:visibility="gone" />
 
-    <ProgressBar
+    <com.google.android.material.loadingindicator.LoadingIndicator
         android:id="@+id/manualTorrentProgress"
-        style="?android:attr/progressBarStyle"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_gravity="center"
+        style="@style/Widget.Material3.LoadingIndicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="6dp"
         android:visibility="gone" />
 
-    <!-- M7A G2 runtime P0: MaxHeightRecyclerView, because
-         android:maxHeight is silently ignored by RecyclerView and the
-         unbounded list pushed the action row off-screen. Same 320dp cap
-         the layout always intended.
-         0dp + weight: when the sheet is shorter than its content
-         (landscape, large font) the list shrinks and scrolls instead of
-         overflowing the screen; when it fits, the list keeps its natural
-         (capped) height. -->
     <TextView
         android:id="@+id/manualTorrentFilesHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:alpha="0.7"
+        android:layout_marginTop="14dp"
+        android:fontFamily="@font/poppins_semi_bold"
         android:text="@string/manual_torrent_tap_to_play"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -131,11 +200,8 @@
         android:id="@+id/manualTorrentFileList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
         android:layout_marginTop="8dp"
+        android:layout_weight="1"
         android:visibility="gone" />
-
-    <!-- No action row (r2): tap a file to play it, the row's download icon
-         downloads it; back / swipe-down cancels. -->
 
 </LinearLayout>

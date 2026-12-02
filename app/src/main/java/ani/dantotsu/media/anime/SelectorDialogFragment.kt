@@ -1328,17 +1328,17 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             notifyDataSetChanged()
         }
 
-        private fun setFilterState(state: FilterState) {
+        private fun setFilterState(state: FilterState, rebuildFilterPage: Boolean = true) {
             filterState = state
             media?.id?.let { PickerFilterStore.save(it, state) }
             recompute()
-            onListChanged(AudioKindFilter.shouldShow(list.entries))
+            onListChanged(AudioKindFilter.shouldShow(list.entries), rebuildFilterPage)
         }
 
         private fun sourceName(): String? =
             model.watchSources?.get(media?.selected?.sourceIndex ?: 0)?.name
 
-        private fun onListChanged(showFilter: Boolean) {
+        private fun onListChanged(showFilter: Boolean, rebuildFilterPage: Boolean = true) {
             if (_binding == null) return
             val releases = list.entries.count { it is PickerEntry.Release }
             val source = sourceName().orEmpty()
@@ -1364,7 +1364,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 binding.selectorNotice.isClickable = false
             }
             bindFilters(showFilter)
-            if (currentPage == SheetPage.FILTER) renderFilterPage()
+            if (currentPage == SheetPage.FILTER) {
+                if (rebuildFilterPage) renderFilterPage() else updateFilterPageHeader()
+            }
         }
 
         fun onSourcePrefsClosed() {
@@ -1372,7 +1374,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             onListChanged(AudioKindFilter.shouldShow(list.entries))
         }
 
-        /** What the chip row showed last; the chips are only re-created when it changes. */
+        /** What the chip row showed last; the chips are only re-created when structure changes. */
         private var boundFilters: List<Any?>? = null
 
         @SuppressLint("NotifyDataSetChanged")
@@ -1384,8 +1386,20 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             val audioCounts = if (show) (listOf<AudioKind?>(null) + AudioKindFilter.kinds(list.entries))
                 .map { it to AudioKindFilter.count(list.entries, it) } else emptyList()
             val activeFilters = effectiveFilter().let { f -> FilterDimension.values().sumOf { f.values(it).size } }
-            val state = listOf(show, audioCounts, filter, showFilterChip, activeFilters, filterState.sort, sourcePrefsOpened)
-            if (state == boundFilters && group.childCount > 0) return
+            val hasReleases = list.entries.any { it is PickerEntry.Release }
+            val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
+            // Exclude `filter` selection so tapping an audio chip springs in place instead of rebuilding.
+            val state = listOf(show, audioCounts, showFilterChip, activeFilters, activeSort, sourcePrefsOpened)
+            if (state == boundFilters && group.childCount > 0) {
+                for (i in 0 until group.childCount) {
+                    val chip = group.getChildAt(i) as? com.google.android.material.chip.Chip ?: continue
+                    if (chip.isCheckable) {
+                        val want = chip.tag == filter
+                        if (chip.isChecked != want) chip.isChecked = want
+                    }
+                }
+                return
+            }
             boundFilters = state
             group.setOnCheckedStateChangeListener(null)
             group.removeAllViews()
@@ -1406,7 +1420,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
          */
         private fun filterChip(group: ViewGroup): com.google.android.material.chip.Chip {
             val n = effectiveFilter().let { f -> FilterDimension.values().sumOf { f.values(it).size } }
-            val active = n > 0 || filterState.sort != PickerSort.DEFAULT
+            val hasReleases = list.entries.any { it is PickerEntry.Release }
+            val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
+            val active = n > 0 || activeSort != PickerSort.DEFAULT
             return actionChip(group, if (n > 0) n.toString() else "") { openFilterPanel() }.apply {
                 chipIcon = ContextCompat.getDrawable(context, R.drawable.ic_round_filter_list_24)
                 isChipIconVisible = true
@@ -1439,17 +1455,17 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             group: ViewGroup,
             label: String,
             onTap: () -> Unit,
-        ) = com.google.android.material.chip.Chip(group.context).apply {
+        ) = (LayoutInflater.from(group.context).inflate(R.layout.item_picker_filter_chip, group, false) as com.google.android.material.chip.Chip).apply {
             id = View.generateViewId()
-            // a chip built in code gets the library's Roboto label unless the app's appearance is set
-            setTextAppearance(R.style.TextAppearance_Editotsu_Chip)
             text = label
             isCheckable = false
+            isCheckedIconVisible = false
             setOnClickListener { onTap() }
         }
 
         @SuppressLint("NotifyDataSetChanged")
         private fun bindAudioChips(group: com.google.android.material.chip.ChipGroup) {
+            val inflater = LayoutInflater.from(group.context)
             val options = listOf<AudioKind?>(null) + AudioKindFilter.kinds(list.entries)
             options.forEach { kind ->
                 val count = AudioKindFilter.count(list.entries, kind)
@@ -1459,9 +1475,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     AudioKind.DUB -> getString(R.string.picker_filter_dub, count)
                     AudioKind.DUAL -> getString(R.string.picker_filter_dual, count)
                 }
-                val chip = com.google.android.material.chip.Chip(group.context).apply {
+                val chip = (inflater.inflate(R.layout.item_picker_filter_chip, group, false) as com.google.android.material.chip.Chip).apply {
                     id = View.generateViewId()
-                    setTextAppearance(R.style.TextAppearance_Editotsu_Chip)
                     text = label
                     tag = kind
                     isCheckable = true
@@ -1497,12 +1512,25 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             showPage(SheetPage.FILTER, forward = true)
         }
 
+        private fun updateFilterPageHeader() {
+            if (_binding == null || !isAdded) return
+            val state = effectiveFilter()
+            val hasReleases = list.entries.any { it is PickerEntry.Release }
+            binding.selectorFilterResults.text = getString(
+                if (hasReleases) R.string.picker_filter_results else R.string.picker_filter_results_servers,
+                filtered.entries.size,
+                filtered.total,
+            )
+            binding.selectorFilterClear.isVisible = state.hasFilters
+        }
+
         private fun renderFilterPage() {
             if (_binding == null || !isAdded) return
             val ctx = context ?: return
             val d = ctx.resources.displayMetrics.density
             fun px(dp: Int) = (dp * d).toInt()
             val inflater = LayoutInflater.from(ctx)
+            val hasReleases = list.entries.any { it is PickerEntry.Release }
 
             val sourceId = configurableSource()
             binding.selectorSourceFiltersButton.isVisible = sourceId != null
@@ -1510,10 +1538,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 sourceId?.let { id -> View.OnClickListener { openSourceFilters(id) } }
             )
 
+            updateFilterPageHeader()
             val state = effectiveFilter()
-            binding.selectorFilterResults.text =
-                getString(R.string.picker_filter_results, filtered.entries.size, filtered.total)
-            binding.selectorFilterClear.isVisible = state.hasFilters
             binding.selectorFilterClear.setOnClickListener {
                 setFilterState(filterState.cleared())
             }
@@ -1546,24 +1572,34 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 PickerSort.SIZE to R.string.picker_sort_size,
                 PickerSort.QUALITY to R.string.picker_sort_quality,
             )
+            val availableSorts = if (hasReleases) {
+                PickerSort.values().toList()
+            } else {
+                listOf(PickerSort.DEFAULT, PickerSort.QUALITY)
+            }
+            val activeSort = if (filterState.sort in availableSorts) filterState.sort else PickerSort.DEFAULT
 
             val column = binding.selectorFilterContent
             column.removeAllViews()
 
             column.addView(sectionTitle(getString(R.string.picker_sort), first = true))
-            val sorts = com.google.android.material.chip.ChipGroup(ctx).apply {
+            val sorts = ani.dantotsu.others.ExpressiveChipGroup(ctx).apply {
                 isSingleSelection = true
                 isSelectionRequired = true
+                clipChildren = false
+                clipToPadding = false
                 chipSpacingHorizontal = px(8)
                 chipSpacingVertical = px(4)
             }
-            PickerSort.values().forEach { sort ->
+            availableSorts.forEach { sort ->
                 sorts.addView(filterOptionChip(sorts).apply {
                     text = getString(sortLabels.getValue(sort))
                     isCheckable = true
-                    isChecked = filterState.sort == sort
+                    isChecked = activeSort == sort
                     setOnCheckedChangeListener { _, checked ->
-                        if (checked && filterState.sort != sort) setFilterState(filterState.copy(sort = sort))
+                        if (checked && filterState.sort != sort) {
+                            setFilterState(filterState.copy(sort = sort), rebuildFilterPage = false)
+                        }
                     }
                 })
             }
@@ -1582,7 +1618,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         if (groupsOpen) it.shown + it.hidden to emptyList() else it.shown to it.hidden
                     }
                 } else values to emptyList()
-                val chips = com.google.android.material.chip.ChipGroup(ctx).apply {
+                val chips = ani.dantotsu.others.ExpressiveChipGroup(ctx).apply {
+                    clipChildren = false
+                    clipToPadding = false
                     chipSpacingHorizontal = px(8)
                     chipSpacingVertical = px(4)
                 }
@@ -1593,7 +1631,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         isCheckable = true
                         isChecked = value in selected
                         setOnCheckedChangeListener { _, _ ->
-                            setFilterState(filterState.toggled(dim, value))
+                            setFilterState(filterState.toggled(dim, value), rebuildFilterPage = false)
                         }
                     })
                 }
@@ -1774,12 +1812,12 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 gravity = android.view.Gravity.CENTER
                 minHeight = ((if (compact) 36 else 44) * d).toInt()
                 minWidth = ((if (compact) 52 else 64) * d).toInt()
-                val padH = ((if (compact) 10 else 14) * d).toInt()
+                val padH = ((if (compact) 12 else 16) * d).toInt()
                 setPadding(padH, 0, padH, 0)
                 setBackgroundResource(if (filled) R.drawable.quality_button_filled else R.drawable.quality_button_outlined)
                 setTextColor(
                     context.getThemeColor(
-                        if (filled) com.google.android.material.R.attr.colorOnPrimaryContainer
+                        if (filled) com.google.android.material.R.attr.colorOnSecondaryContainer
                         else com.google.android.material.R.attr.colorOnSurface,
                     ),
                 )
@@ -1847,9 +1885,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             b.sourceTags.overflowView = android.widget.TextView(b.root.context).apply {
                 setBackgroundResource(R.drawable.pill_more)
                 textSize = 11f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                val padH = (5 * resources.displayMetrics.density).toInt()
-                val padV = (2 * resources.displayMetrics.density).toInt()
+                typeface = androidx.core.content.res.ResourcesCompat.getFont(b.root.context, R.font.poppins_semi_bold)
+                val padH = (8 * resources.displayMetrics.density).toInt()
+                val padV = (3 * resources.displayMetrics.density).toInt()
                 setPadding(padH, padV, padH, padV)
                 setSingleLine(true)
                 alpha = 0.8f
@@ -1934,8 +1972,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             tv.text = pill.text
             tv.setTextColor(pillTextColor(pill.kind))
             tv.setBackgroundResource(pillBackground(pill.kind))
-            val padH = (4 * context.resources.displayMetrics.density).toInt()
-            val padV = (2 * context.resources.displayMetrics.density).toInt()
+            val padH = (9 * context.resources.displayMetrics.density).toInt()
+            val padV = (3 * context.resources.displayMetrics.density).toInt()
             tv.setPadding(padH, padV, padH, padV)
             tv.textSize = 11f
             tv.typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
@@ -1964,20 +2002,20 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         private fun pillTextColor(kind: SourcePillKind): Int {
             val context = ani.dantotsu.currContext() ?: return 0
             val attr = when (kind) {
-                SourcePillKind.QUALITY -> com.google.android.material.R.attr.colorOnPrimaryContainer
-                SourcePillKind.CODEC -> com.google.android.material.R.attr.colorOnTertiaryContainer
-                SourcePillKind.BIT_DEPTH -> com.google.android.material.R.attr.colorOnSecondaryContainer
-                SourcePillKind.AUDIO_FMT -> com.google.android.material.R.attr.colorOnSecondaryContainer
+                SourcePillKind.QUALITY -> com.google.android.material.R.attr.colorOnPrimary
+                SourcePillKind.CODEC -> com.google.android.material.R.attr.colorOnSurfaceVariant
+                SourcePillKind.BIT_DEPTH -> com.google.android.material.R.attr.colorOnSurfaceVariant
+                SourcePillKind.AUDIO_FMT -> com.google.android.material.R.attr.colorOnSurfaceVariant
                 SourcePillKind.SUB_LANG -> com.google.android.material.R.attr.colorOnTertiaryContainer
-                SourcePillKind.AUDIO_MODE -> com.google.android.material.R.attr.colorOnPrimaryContainer
+                SourcePillKind.AUDIO_MODE -> com.google.android.material.R.attr.colorOnSecondaryContainer
                 SourcePillKind.HDR -> com.google.android.material.R.attr.colorOnTertiaryContainer
                 SourcePillKind.HDR10 -> com.google.android.material.R.attr.colorOnTertiaryContainer
                 SourcePillKind.HDR10_PLUS -> com.google.android.material.R.attr.colorOnTertiaryContainer
                 SourcePillKind.DOLBY_VISION -> com.google.android.material.R.attr.colorOnTertiaryContainer
                 SourcePillKind.BATCH -> com.google.android.material.R.attr.colorOnSecondaryContainer
-                SourcePillKind.CENSOR -> com.google.android.material.R.attr.colorOnPrimaryContainer
+                SourcePillKind.CENSOR -> com.google.android.material.R.attr.colorOnSecondaryContainer
                 SourcePillKind.REVISION -> com.google.android.material.R.attr.colorOnSecondaryContainer
-                SourcePillKind.SERVICE -> com.google.android.material.R.attr.colorOnSecondaryContainer
+                SourcePillKind.SERVICE -> com.google.android.material.R.attr.colorOnSurfaceVariant
             }
             val typedValue = android.util.TypedValue()
             val resolved = context.theme.resolveAttribute(attr, typedValue, true)

@@ -13,22 +13,24 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
 
         <ImageButton
             android:id="@+id/sourcePrefsBack"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="6dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/back"
             app:srcCompat="@drawable/ic_round_arrow_back_ios_new_24"
-            app:tint="?attr/colorOnBackground" />
+            app:tint="?attr/colorOnSurface" />
 
         <TextView
             android:id="@+id/sourcePrefsTitle"
             android:layout_width="0dp"
-            android:layout_height="64dp"
+            android:layout_height="56dp"
             android:layout_marginStart="4dp"
             android:layout_marginEnd="16dp"
             android:layout_weight="1"
@@ -37,7 +39,7 @@
             android:fontFamily="@font/poppins_bold"
             android:gravity="center_vertical"
             android:maxLines="1"
-            android:textColor="?attr/colorOnBackground"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="22sp" />
     </LinearLayout>
 
