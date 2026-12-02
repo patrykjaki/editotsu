@@ -322,9 +322,16 @@ class CommentItem(
     }
 
     fun replying(isReplying: Boolean) {
-        binding.commentReply.setImageResource(
-            if (isReplying) R.drawable.ic_round_close_24 else R.drawable.ic_round_reply_24
-        )
+        binding.commentReply.setImageResource(R.drawable.ic_round_reply_24)
+        val tintAttr = if (isReplying) {
+            androidx.appcompat.R.attr.colorPrimary
+        } else {
+            com.google.android.material.R.attr.colorOnSurfaceVariant
+        }
+        val tv = android.util.TypedValue()
+        if (binding.root.context.theme.resolveAttribute(tintAttr, tv, true)) {
+            binding.commentReply.imageTintList = android.content.res.ColorStateList.valueOf(tv.data)
+        }
         binding.commentReply.contentDescription =
             binding.root.context.getString(if (isReplying) R.string.cancel else R.string.reply)
         this.isReplying = isReplying

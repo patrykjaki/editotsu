@@ -115,7 +115,9 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
         val markwon = buildMarkwon(activity, fragment = this@CommentsFragment)
 
-        activity.binding.commentUserAvatar.loadImage(Anilist.avatar)
+        (Anilist.avatar ?: ani.dantotsu.connections.mal.MAL.avatar)?.takeIf { it.isNotBlank() }?.let {
+            activity.binding.commentUserAvatar.loadImage(it)
+        }
         val markwonEditor = MarkwonEditor.create(markwon)
         markwonTextWatcher?.let { activity.binding.commentInput.removeTextChangedListener(it) }
         val watcher = MarkwonEditorTextWatcher.withProcess(markwonEditor)
@@ -407,28 +409,10 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
         activity.binding.commentInput.setOnFocusChangeListener { _, hasFocus ->
             if (hasFocus) {
-                val targetWidth = activity.binding.commentInputLayout.width -
-                        activity.binding.commentLabel.width -
-                        activity.binding.commentSend.width -
-                        activity.binding.commentUserAvatar.width - 12 + 16
-                val anim = ValueAnimator.ofInt(activity.binding.commentInput.width, targetWidth)
-                anim.addUpdateListener { valueAnimator ->
-                    val layoutParams = activity.binding.commentInput.layoutParams
-                    layoutParams.width = valueAnimator.animatedValue as Int
-                    activity.binding.commentInput.layoutParams = layoutParams
-                }
-                anim.duration = 300
-
-                anim.start()
-                anim.doOnEnd {
-                    activity.binding.commentLabel.visibility = View.VISIBLE
-                    activity.binding.commentSend.visibility = View.VISIBLE
-                    activity.binding.commentSpoiler.visibility = View.VISIBLE
-                    activity.binding.commentGif.visibility = View.VISIBLE
-                    activity.binding.commentLabel.animate().translationX(0f).setDuration(300)
-                        .start()
-                    activity.binding.commentSend.animate().translationX(0f).setDuration(300).start()
-                }
+                activity.binding.commentLabel.visibility = View.VISIBLE
+                activity.binding.commentSend.visibility = View.VISIBLE
+                activity.binding.commentSpoiler.visibility = View.VISIBLE
+                activity.binding.commentGif.visibility = View.VISIBLE
             }
 
             activity.binding.commentLabel.setOnClickListener {
@@ -440,19 +424,9 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     setPosButton("OK") {
                         val text = customView.dialogEditText.text.toString()
                         tag = text.toIntOrNull()
-                        if (tag == null) {
-                            activity.binding.commentLabel.background = ResourcesCompat.getDrawable(
-                                resources,
-                                R.drawable.ic_label_off_24,
-                                null
-                            )
-                        } else {
-                            activity.binding.commentLabel.background = ResourcesCompat.getDrawable(
-                                resources,
-                                R.drawable.ic_label_24,
-                                null
-                            )
-                        }
+                        activity.binding.commentLabel.setImageResource(
+                            if (tag == null) R.drawable.ic_label_off_24 else R.drawable.ic_label_24
+                        )
                     }
                     setNeutralButton("Clear") {
                         tag = null
@@ -516,6 +490,9 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     override fun onResume() {
         super.onResume()
         tag = null
+        (Anilist.avatar ?: ani.dantotsu.connections.mal.MAL.avatar)?.takeIf { it.isNotBlank() }?.let {
+            (activity as? MediaDetailsActivity)?.binding?.commentUserAvatar?.loadImage(it)
+        }
         section.groups.forEach {
             if (it is CommentItem && it.containsGif()) {
                 it.notifyChanged()
