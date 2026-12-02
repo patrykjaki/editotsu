@@ -5,6 +5,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.BottomSheetDialogFragment
@@ -13,6 +17,10 @@ import ani.dantotsu.databinding.BottomSheetTrackGroupsBinding
 import ani.dantotsu.databinding.ItemSubtitleTextBinding
 import ani.dantotsu.media.anime.player.PlayerTrack
 import ani.dantotsu.media.anime.player.TrackType
+import ani.dantotsu.px
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.CornerFamily
+import com.google.android.material.shape.ShapeAppearanceModel
 import java.util.Locale
 
 /**
@@ -69,6 +77,13 @@ class TrackGroupDialogFragment : BottomSheetDialogFragment() {
 
         binding.subtitlesRecycler.layoutManager = LinearLayoutManager(requireContext())
         binding.subtitlesRecycler.adapter = TrackGroupAdapter()
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            v.updatePadding(bottom = nav + 12f.px)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     inner class TrackGroupAdapter : RecyclerView.Adapter<TrackGroupAdapter.StreamViewHolder>() {
@@ -87,14 +102,48 @@ class TrackGroupDialogFragment : BottomSheetDialogFragment() {
         // Item 0 is "Off / Disabled", subsequent items are tracks
         override fun getItemCount(): Int = tracks.size + 1
 
+        private fun bindStyle(
+            itemBinding: ItemSubtitleTextBinding,
+            position: Int,
+            selected: Boolean,
+        ) {
+            val outer = 20f.px.toFloat()
+            val inner = 6f.px.toFloat()
+            val isFirst = position == 0
+            val isLast = position == itemCount - 1
+            itemBinding.trackOptionCard.shapeAppearanceModel = ShapeAppearanceModel.builder()
+                .setTopLeftCorner(CornerFamily.ROUNDED, if (isFirst) outer else inner)
+                .setTopRightCorner(CornerFamily.ROUNDED, if (isFirst) outer else inner)
+                .setBottomLeftCorner(CornerFamily.ROUNDED, if (isLast) outer else inner)
+                .setBottomRightCorner(CornerFamily.ROUNDED, if (isLast) outer else inner)
+                .build()
+            val bgAttr = if (selected) {
+                com.google.android.material.R.attr.colorSecondaryContainer
+            } else {
+                com.google.android.material.R.attr.colorSurfaceContainerHigh
+            }
+            val fgAttr = if (selected) {
+                com.google.android.material.R.attr.colorOnSecondaryContainer
+            } else {
+                com.google.android.material.R.attr.colorOnSurface
+            }
+            itemBinding.trackOptionCard.setCardBackgroundColor(
+                MaterialColors.getColor(itemBinding.trackOptionCard, bgAttr)
+            )
+            itemBinding.subtitleTitle.setTextColor(
+                MaterialColors.getColor(itemBinding.subtitleTitle, fgAttr)
+            )
+            itemBinding.trackSelectedCheck.isVisible = selected
+        }
+
         @SuppressLint("SetTextI18n")
         override fun onBindViewHolder(holder: StreamViewHolder, position: Int) {
             val itemBinding = holder.binding
 
             if (position == 0) {
-                val isAnySelected = tracks.any { it.selected }
-                val title = getString(R.string.disabled_track)
-                itemBinding.subtitleTitle.text = if (!isAnySelected) "✔ $title" else title
+                val isSelected = tracks.none { it.selected }
+                itemBinding.subtitleTitle.text = getString(R.string.disabled_track)
+                bindStyle(itemBinding, position, isSelected)
                 itemBinding.root.setOnClickListener {
                     dismiss()
                     instance?.onSelectTrack(null, type)
@@ -118,7 +167,8 @@ class TrackGroupDialogFragment : BottomSheetDialogFragment() {
             val displayLabel = track.name ?: locale?.displayName ?: getString(R.string.unknown_track, "Track #${track.id}")
             val formattedTitle = if (locale != null) "[${locale.language}] $displayLabel" else displayLabel
 
-            itemBinding.subtitleTitle.text = if (track.selected) "✔ $formattedTitle" else formattedTitle
+            itemBinding.subtitleTitle.text = formattedTitle
+            bindStyle(itemBinding, position, track.selected)
             itemBinding.root.setOnClickListener {
                 dismiss()
                 instance?.onSelectTrack(track, type)

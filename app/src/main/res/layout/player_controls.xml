@@ -10,12 +10,12 @@
         android:id="@+id/exo_black_screen"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#A8000000" />
+        android:background="#85000000" />
 
     <View
         android:id="@+id/exo_timeline_gradient"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="96dp"
         android:layout_gravity="bottom"
         android:background="@drawable/linear_gradient_black" />
 
@@ -46,52 +46,53 @@
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/exo_skip"
                         android:layout_width="wrap_content"
-                        android:layout_height="48dp"
+                        android:layout_height="44dp"
                         android:layout_gravity="bottom|end"
                         android:clickable="true"
                         android:focusable="true"
-                        app:cardBackgroundColor="@color/nav_bg_inv"
-                        app:cardCornerRadius="16dp"
-                        app:rippleColor="#54FFFFFF">
+                        app:cardBackgroundColor="#CC141414"
+                        app:cardCornerRadius="22dp"
+                        app:cardElevation="0dp"
+                        app:rippleColor="#40FFFFFF"
+                        app:strokeColor="#38FFFFFF"
+                        app:strokeWidth="1dp">
 
                         <LinearLayout
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:gravity="center"
+                            android:layout_height="match_parent"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:padding="8dp"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="12dp"
                             tools:ignore="UseCompoundDrawables">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="1dp"
-                                android:layout_marginEnd="-2dp"
                                 android:fontFamily="@font/poppins_bold"
+                                android:includeFontPadding="false"
                                 android:text="+"
-                                android:textColor="?attr/colorSecondary"
-                                android:textSize="14sp"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
                                 tools:ignore="HardcodedText" />
 
                             <TextView
                                 android:id="@+id/exo_skip_time"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="1dp"
-                                android:layout_marginEnd="-6dp"
                                 android:fontFamily="@font/poppins_bold"
-                                android:padding="4dp"
+                                android:includeFontPadding="false"
                                 android:text="85"
-                                android:textColor="?attr/colorSecondary"
-                                android:textSize="14sp"
+                                android:textColor="#FFFFFF"
+                                android:textSize="13sp"
                                 tools:ignore="HardcodedText" />
 
                             <ImageView
-                                android:layout_width="24dp"
-                                android:layout_height="24dp"
-                                android:layout_margin="4dp"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_marginStart="6dp"
                                 app:srcCompat="@drawable/ic_round_fast_forward_24"
-                                app:tint="?attr/colorSecondary"
+                                app:tint="#FFFFFF"
                                 tools:ignore="ContentDescription" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
@@ -249,112 +250,127 @@
                 android:gravity="center"
                 android:orientation="horizontal">
 
-                <androidx.cardview.widget.CardView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="28dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
                     <ImageButton
                         android:id="@+id/exo_prev_ep"
-            android:contentDescription="@string/player_cd_prev"
                         style="@style/ExoMediaButton.Pause"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/player_cd_prev"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/ic_round_skip_previous_24"
+                        app:tint="#FFFFFF"
                         tools:ignore="ContentDescription,DuplicateSpeakableTextCheck" />
 
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/exo_fast_rewind_button_cont"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="-32dp"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginStart="16dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="28dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
                     <ImageButton
                         android:id="@+id/exo_fast_rewind_button"
-            android:contentDescription="@string/player_cd_rewind"
                         style="@style/ExoMediaButton.Pause"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/player_cd_rewind"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/ic_round_fast_rewind_24"
+                        app:tint="#FFFFFF"
                         tools:ignore="ContentDescription,DuplicateSpeakableTextCheck" />
 
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
-                <androidx.cardview.widget.CardView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_margin="32dp"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_marginHorizontal="36dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="34dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
                     <ImageButton
                         android:id="@id/exo_play"
                         style="@style/ExoMediaButton.Play"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/anim_play_to_pause"
+                        app:tint="#FFFFFF"
                         tools:ignore="ContentDescription" />
 
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
-                <androidx.cardview.widget.CardView
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/exo_fast_forward_button_cont"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-32dp"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginEnd="16dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="28dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
                     <ImageButton
                         android:id="@+id/exo_fast_forward_button"
-            android:contentDescription="@string/player_cd_forward"
                         style="@style/ExoMediaButton.Pause"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
                         android:layout_gravity="center"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/player_cd_forward"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/ic_round_fast_forward_24"
+                        app:tint="#FFFFFF"
                         tools:ignore="ContentDescription,DuplicateSpeakableTextCheck" />
 
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
 
 
-                <androidx.cardview.widget.CardView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    app:cardBackgroundColor="#00FFFFFF"
-                    app:cardCornerRadius="16dp"
-                    app:cardElevation="0dp">
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="28dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
                     <ImageButton
                         android:id="@+id/exo_next_ep"
-            android:contentDescription="@string/player_cd_next"
-                        android:layout_width="72dp"
-                        android:layout_height="72dp"
-                        android:layout_weight="1"
-                        android:background="?android:attr/selectableItemBackground"
-                        android:scaleX="1.5"
-                        android:scaleY="1.5"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/player_cd_next"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/ic_round_skip_next_24"
+                        app:tint="#FFFFFF"
                         tools:ignore="ContentDescription,SpeakableTextPresentCheck" />
-                </androidx.cardview.widget.CardView>
+                </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
 
             <!-- Theme mode: shown instead of the centre controls when every attempt failed. -->
@@ -635,37 +651,43 @@
                 android:id="@id/exo_progress"
                 class="ani.dantotsu.media.anime.PlayerActivity$ExtendedTimeBar"
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="32dp"
                 app:ad_marker_color="#A9FFFFFF"
-                app:bar_height="2dp"
-                app:buffered_color="#CCFFFFFF"
-                app:unplayed_color="#33FFFFFF"
+                app:bar_height="4dp"
+                app:buffered_color="#A6FFFFFF"
                 app:played_color="?attr/colorPrimary"
                 app:scrubber_color="?attr/colorPrimary"
+                app:scrubber_dragged_size="20dp"
+                app:scrubber_enabled_size="14dp"
+                app:touch_target_height="32dp"
+                app:unplayed_color="#40FFFFFF"
                 tools:ignore="SpeakableTextPresentCheck" />
 
         </LinearLayout>
 
-        <androidx.cardview.widget.CardView
+        <com.google.android.material.card.MaterialCardView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="end"
-            android:layout_marginTop="8dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="12dp"
             app:cardBackgroundColor="#A8000000"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
+            app:cardCornerRadius="24dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#33FFFFFF"
+            app:strokeWidth="1dp">
 
             <ImageButton
                 android:id="@+id/exo_unlock"
-            android:contentDescription="@string/player_cd_unlock"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:backgroundTint="#00FFFFFF"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/player_cd_unlock"
                 android:visibility="gone"
                 app:srcCompat="@drawable/ic_round_lock_24"
+                app:tint="#FFFFFF"
                 tools:ignore="ContentDescription,SpeakableTextPresentCheck" />
-        </androidx.cardview.widget.CardView>
+        </com.google.android.material.card.MaterialCardView>
 
     </FrameLayout>
 

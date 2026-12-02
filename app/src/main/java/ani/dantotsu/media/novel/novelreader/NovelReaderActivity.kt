@@ -207,7 +207,9 @@ class NovelReaderActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Readium's navigator fragment can't be re-instantiated from saved state; the
+        // book reopens at its saved locator instead.
+        super.onCreate(null)
         ThemeManager(this).applyTheme()
         statusBarOverArtwork(true)
         binding = ActivityNovelReaderBinding.inflate(layoutInflater)

@@ -119,10 +119,14 @@ class PlayerAniSkipManager(
         isUpdating = false
         handler.removeCallbacks(updateRunnable)
         cancelTimer()
+        // The countdown is gone; without this the skip button never auto-hid after a resume.
+        functionStarted = false
     }
 
     fun hideSkipButtons() {
         cancelTimer()
+        // The skip button stood in for +time; put that back with it (theme mode has neither).
+        if (skipTimeButton.isVisible) exoSkip.isVisible = PrefManager.getVal<Int>(PrefName.SkipTime) > 0
         skipTimeButton.visibility = View.GONE
         timeStampText.text = ""
         disappeared = true

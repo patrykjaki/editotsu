@@ -20,9 +20,9 @@ class DualPageAdapter(
             items.add(ReaderItem.Transition(chap, prevChap, isLoading = false, isPrevious = true))
         }
         val dualPages = chap.dualPages()
-        val totalPages = dualPages.size
+        val totalPages = chap.images().size
         dualPages.forEachIndexed { index, pair ->
-            items.add(ReaderItem.DualPage(pair.first, pair.second, chap, index + 1, totalPages))
+            items.add(ReaderItem.DualPage(pair.first, pair.second, chap, index * 2 + 1, totalPages))
         }
 
         if (hasTransition()) {
@@ -31,7 +31,7 @@ class DualPageAdapter(
             if (nextChap != null && nextChap.images().isNotEmpty()) {
                 val nextDual = nextChap.dualPages()
                 nextDual.forEachIndexed { index, pair ->
-                    items.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index + 1, nextDual.size))
+                    items.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index * 2 + 1, nextChap.images().size))
                 }
             }
         }
@@ -56,7 +56,7 @@ class DualPageAdapter(
             val insertPos = transitionIndex + 1
             val newItems = mutableListOf<ReaderItem>()
             newDual.forEachIndexed { index, pair ->
-                newItems.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index + 1, newDual.size))
+                newItems.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index * 2 + 1, nextChap.images().size))
             }
             if (hasTransition()) {
                 val nextLoading = afterNextChap != null && afterNextChap.images().isEmpty()
@@ -72,7 +72,7 @@ class DualPageAdapter(
                 newItems.add(ReaderItem.Transition(prevChap, nextChap, isLoading = false))
             }
             newDual.forEachIndexed { index, pair ->
-                newItems.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index + 1, newDual.size))
+                newItems.add(ReaderItem.DualPage(pair.first, pair.second, nextChap, index * 2 + 1, nextChap.images().size))
             }
             if (hasTransition()) {
                 val nextLoading = afterNextChap != null && afterNextChap.images().isEmpty()
@@ -95,9 +95,9 @@ class DualPageAdapter(
             val prevLoading = beforePrevChap != null && beforePrevChap.images().isEmpty()
             newItems.add(ReaderItem.Transition(prevChap, beforePrevChap, isLoading = prevLoading, isPrevious = true))
         }
-        val totalPages = newDual.size
+        val totalPages = prevChap.images().size
         newDual.forEachIndexed { index, pair ->
-            newItems.add(ReaderItem.DualPage(pair.first, pair.second, prevChap, index + 1, totalPages))
+            newItems.add(ReaderItem.DualPage(pair.first, pair.second, prevChap, index * 2 + 1, totalPages))
         }
 
         val transitionIndex = items.indexOfFirst {

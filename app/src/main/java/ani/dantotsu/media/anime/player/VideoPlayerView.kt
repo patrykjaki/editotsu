@@ -30,8 +30,21 @@ class VideoPlayerView @JvmOverloads constructor(
     /** Animated hide used by the timer; falls back to an instant hide. */
     var autoHide: (() -> Unit)? = null
     private val hideRunnable = Runnable {
-        if (!isControllerFullyVisible) return@Runnable
+        if (!isControllerFullyVisible || isControllerHiding) return@Runnable
         autoHide?.invoke() ?: hideController()
+    }
+
+    /** True while the controls fade out, before [hideController] runs. */
+    var isControllerHiding = false
+        private set
+    private val finishHideRunnable = Runnable { hideController() }
+
+    /** Hides the controls once the fade-out is over; [showController] in between cancels it. */
+    fun hideControllerAfter(fadeMs: Long) {
+        isControllerHiding = true
+        removeCallbacks(hideRunnable)
+        removeCallbacks(finishHideRunnable)
+        postDelayed(finishHideRunnable, fadeMs)
     }
 
     // The controls auto-hide only while playing (Media3 PlayerView parity):
@@ -179,6 +192,8 @@ class VideoPlayerView @JvmOverloads constructor(
 
     fun showController() {
         isControllerFullyVisible = true
+        isControllerHiding = false
+        removeCallbacks(finishHideRunnable)
         val controllerCont = findViewById<View>(R.id.exo_controller_cont)
         val controller = findViewById<View>(R.id.exo_controller)
         val topCont = findViewById<View>(R.id.exo_top_cont)
@@ -212,6 +227,8 @@ class VideoPlayerView @JvmOverloads constructor(
 
     fun hideController() {
         isControllerFullyVisible = false
+        isControllerHiding = false
+        removeCallbacks(finishHideRunnable)
         val controllerCont = findViewById<View>(R.id.exo_controller_cont)
         val controller = findViewById<View>(R.id.exo_controller)
         controllerCont?.visibility = View.GONE

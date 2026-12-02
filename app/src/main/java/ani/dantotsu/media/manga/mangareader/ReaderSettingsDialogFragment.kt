@@ -20,6 +20,12 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
     private var _binding: BottomSheetCurrentReaderSettingsBinding? = null
     private val binding get() = _binding!!
+    private var selectedTab = 0
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", selectedTab)
+    }
 
     override fun onStart() {
         super.onStart()
@@ -97,9 +103,10 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
                 layout.visibility = if (idx == selectedIdx) View.VISIBLE else View.GONE
             }
             binding.readerSettingsScrollView.scrollTo(0, 0)
+            selectedTab = selectedIdx
         }
 
-        selectTab(0)
+        selectTab(savedInstanceState?.getInt("tab", 0) ?: 0)
         tabButtons.forEachIndexed { idx, btn ->
             btn.setOnClickListener { selectTab(idx) }
         }
@@ -235,13 +242,13 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         binding.readerVolumeButton.isChecked = settings.volumeButtons
         binding.readerVolumeButton.setOnCheckedChangeListener { _, isChecked ->
             settings.volumeButtons = isChecked
-            activity.applySettings()
+            activity.saveCurrentSettings()
         }
 
         binding.readerLongClickImage.isChecked = settings.longClickImage
         binding.readerLongClickImage.setOnCheckedChangeListener { _, isChecked ->
             settings.longClickImage = isChecked
-            activity.applySettings()
+            activity.saveCurrentSettings()
         }
 
         // ================= TAB 3: DISPLAY =================
@@ -339,25 +346,25 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         binding.readerKeepScreenOn.isChecked = settings.keepScreenOn
         binding.readerKeepScreenOn.setOnCheckedChangeListener { _, isChecked ->
             settings.keepScreenOn = isChecked
-            activity.applySettings()
+            activity.applyKeepScreenOn()
         }
 
         binding.readerHideScrollBar.isChecked = settings.hideScrollBar
         binding.readerHideScrollBar.setOnCheckedChangeListener { _, isChecked ->
             settings.hideScrollBar = isChecked
-            activity.applySettings()
+            activity.applySliderPlacement()
         }
 
         binding.readerHidePageNumbers.isChecked = settings.hidePageNumbers
         binding.readerHidePageNumbers.setOnCheckedChangeListener { _, isChecked ->
             settings.hidePageNumbers = isChecked
-            activity.applySettings()
+            activity.applyPageNumberText()
         }
 
         binding.readerHorizontalScrollBar.isChecked = settings.horizontalScrollBar
         binding.readerHorizontalScrollBar.setOnCheckedChangeListener { _, isChecked ->
             settings.horizontalScrollBar = isChecked
-            activity.applySettings()
+            activity.applySliderPlacement()
         }
 
         // ================= TAB 4: DATA & PRELOAD =================

@@ -888,18 +888,19 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         var curSpeed = savedIndex.coerceIn(0, speeds.size - 1)
 
         exoSpeed.setOnClickListener {
-            customAlertDialog().apply {
-                setTitle(R.string.speed)
-                singleChoiceItems(speedsName, curSpeed) { i ->
-                    PrefManager.setCustomVal("${media.id}_speed", i)
-                    val speed = speeds.getOrNull(i) ?: 1f
-                    curSpeed = i
-                    playerManager.playbackEngine?.setPlaybackSpeed(speed)
-                    discordThrottle.onPlaybackSpeedChanged()
-                    hideSystemBars()
-                }
-                setOnCancelListener { hideSystemBars() }
-                show()
+            ani.dantotsu.settings.rows.ChoiceSheet.single(
+                context = this,
+                title = getString(R.string.speed),
+                options = speedsName.map { ani.dantotsu.settings.rows.ChoiceOption(it) },
+                selected = curSpeed,
+                onCancel = { hideSystemBars() },
+            ) { i ->
+                PrefManager.setCustomVal("${media.id}_speed", i)
+                val speed = speeds.getOrNull(i) ?: 1f
+                curSpeed = i
+                playerManager.playbackEngine?.setPlaybackSpeed(speed)
+                discordThrottle.onPlaybackSpeedChanged()
+                hideSystemBars()
             }
         }
 
@@ -1671,6 +1672,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun setPlayIcon(playing: Boolean) {
         if (isDestroyed || !this::exoPlay.isInitialized || playIconPlaying == playing) return
         playIconPlaying = playing
+        exoPlay.contentDescription = getString(
+            if (playing) androidx.media3.ui.R.string.exo_controls_pause_description
+            else androidx.media3.ui.R.string.exo_controls_play_description
+        )
         val icon = AppCompatResources.getDrawable(
             this,
             if (playing) R.drawable.anim_play_to_pause else R.drawable.anim_pause_to_play
@@ -2256,6 +2261,12 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (this::playerManager.isInitialized && playerManager.isInitialized) {
             playerManager.playbackCoordinator?.setLifecycleSuppressed(false)
         }
+        // onPause stopped these, and a pause without a stop (split screen, a dialog activity
+        // on top) never reaches onStart.
+        if (!themeMode) {
+            if (this::aniSkipManager.isInitialized) aniSkipManager.startTracking()
+            if (this::progressManager.isInitialized) progressManager.startTracking()
+        }
         updatePipParams()
         if (showControlsOnResume) {
             showControlsOnResume = false
@@ -2339,29 +2350,32 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             SleepTimer.Mode.EndOfEpisode -> getString(R.string.sleep_timer_title_episode)
             is SleepTimer.Mode.At -> getString(R.string.sleep_timer_title_remaining, sleepTimer.remainingMinutes(now) ?: 0)
         }
-        customAlertDialog().apply {
-            setTitle(title)
-            singleChoiceItems(labels, current) { i ->
-                val minutes = choices[i]
-                sleepTimerHandler.removeCallbacks(sleepTimerFire)
-                when {
-                    minutes == 0 -> {
-                        sleepTimer.cancel()
-                        toast(getString(R.string.sleep_timer_cancelled))
-                    }
-                    minutes < 0 -> {
-                        sleepTimer.setEndOfEpisode()
-                        toast(getString(R.string.sleep_timer_set_episode))
-                    }
-                    else -> {
-                        sleepTimer.setMinutes(minutes, java.lang.System.currentTimeMillis())
-                        sleepTimerHandler.postDelayed(sleepTimerFire, minutes * 60_000L)
-                        toast(getString(R.string.sleep_timer_set_minutes, minutes))
-                    }
+        ani.dantotsu.settings.rows.ChoiceSheet.single(
+            context = this,
+            title = title,
+            options = labels.map { ani.dantotsu.settings.rows.ChoiceOption(it) },
+            selected = current,
+            onCancel = { hideSystemBars() },
+        ) { i ->
+            val minutes = choices[i]
+            sleepTimerHandler.removeCallbacks(sleepTimerFire)
+            when {
+                minutes == 0 -> {
+                    sleepTimer.cancel()
+                    toast(getString(R.string.sleep_timer_cancelled))
                 }
-                exoSleepTimer.alpha = if (sleepTimer.mode == SleepTimer.Mode.Off) 1f else 0.6f
+                minutes < 0 -> {
+                    sleepTimer.setEndOfEpisode()
+                    toast(getString(R.string.sleep_timer_set_episode))
+                }
+                else -> {
+                    sleepTimer.setMinutes(minutes, java.lang.System.currentTimeMillis())
+                    sleepTimerHandler.postDelayed(sleepTimerFire, minutes * 60_000L)
+                    toast(getString(R.string.sleep_timer_set_minutes, minutes))
+                }
             }
-            show()
+            exoSleepTimer.alpha = if (sleepTimer.mode == SleepTimer.Mode.Off) 1f else 0.6f
+            hideSystemBars()
         }
     }
 
@@ -2466,15 +2480,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         var themeSpeed = speeds.indexOf(1f).coerceAtLeast(0)
         exoSpeed.visibility = View.VISIBLE
         exoSpeed.setOnClickListener {
-            customAlertDialog().apply {
-                setTitle(R.string.speed)
-                singleChoiceItems(speeds.map { PlayerDisplayFormat.speed(it) }.toTypedArray(), themeSpeed) { i ->
-                    themeSpeed = i
-                    playerManager.playbackEngine?.setPlaybackSpeed(speeds.getOrNull(i) ?: 1f)
-                    hideSystemBars()
-                }
-                setOnCancelListener { hideSystemBars() }
-                show()
+            ani.dantotsu.settings.rows.ChoiceSheet.single(
+                context = this,
+                title = getString(R.string.speed),
+                options = speeds.map { ani.dantotsu.settings.rows.ChoiceOption(PlayerDisplayFormat.speed(it)) },
+                selected = themeSpeed,
+                onCancel = { hideSystemBars() },
+            ) { i ->
+                themeSpeed = i
+                playerManager.playbackEngine?.setPlaybackSpeed(speeds.getOrNull(i) ?: 1f)
+                hideSystemBars()
             }
         }
 

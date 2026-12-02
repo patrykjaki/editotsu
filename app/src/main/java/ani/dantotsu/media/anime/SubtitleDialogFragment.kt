@@ -69,6 +69,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
     // Tab state: 0 = Subtitles, 1 = Online, 2 = Local, 3 = Sync
     private var currentTab = 0
+    private var restoredTab: Int? = null
 
     // Filter states for online tab
     private var selectedProviderFilter = "All"
@@ -173,6 +174,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         setupLocalControls()
         setupSyncControls()
 
+        restoredTab = savedInstanceState?.getInt(STATE_TAB)
+
         binding.closeSubtitlesSheet.setOnClickListener {
             dismiss()
         }
@@ -210,6 +213,9 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                 currentOnlineResults = cachedOnline
                 filterAndDisplayOnlineResults()
             }
+            // After the episode and cached results, so the online tab does not search blind.
+            restoredTab?.let { switchTab(it) }
+            restoredTab = null
 
             // Background metadata & IMDB mapping
             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
@@ -261,57 +267,34 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
     }
 
     private fun updateTabStyles() {
-        val primaryColor = PrefManager.getVal<Int>(PrefName.PrimaryColor)
-        val selectedBgColor = ColorUtils.setAlphaComponent(primaryColor, 40)
-        val unselectedTextColor = try {
-            val themeColor = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
-            if (themeColor != 0) themeColor else ContextCompat.getColor(requireContext(), R.color.grey_60)
-        } catch (_: Exception) {
-            ContextCompat.getColor(requireContext(), R.color.grey_60)
-        }
+        val selectedBgColor = com.google.android.material.color.MaterialColors.getColor(
+            binding.tabContainer,
+            com.google.android.material.R.attr.colorSecondaryContainer
+        )
+        val selectedTextColor = com.google.android.material.color.MaterialColors.getColor(
+            binding.tabContainer,
+            com.google.android.material.R.attr.colorOnSecondaryContainer
+        )
+        val unselectedTextColor = com.google.android.material.color.MaterialColors.getColor(
+            binding.tabContainer,
+            com.google.android.material.R.attr.colorOnSurfaceVariant
+        )
 
-        // Subtitles Tab
-        if (currentTab == 0) {
-            binding.tabSubtitlesBtn.setBackgroundResource(R.drawable.badge_bg_rounded)
-            binding.tabSubtitlesBtn.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
-            binding.tabSubtitlesBtn.setTextColor(primaryColor)
-        } else {
-            binding.tabSubtitlesBtn.setBackgroundResource(android.R.color.transparent)
-            binding.tabSubtitlesBtn.backgroundTintList = null
-            binding.tabSubtitlesBtn.setTextColor(unselectedTextColor)
-        }
-
-        // Online Tab
-        if (currentTab == 1) {
-            binding.tabOnlineBtn.setBackgroundResource(R.drawable.badge_bg_rounded)
-            binding.tabOnlineBtn.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
-            binding.tabOnlineBtn.setTextColor(primaryColor)
-        } else {
-            binding.tabOnlineBtn.setBackgroundResource(android.R.color.transparent)
-            binding.tabOnlineBtn.backgroundTintList = null
-            binding.tabOnlineBtn.setTextColor(unselectedTextColor)
-        }
-
-        // Local Tab
-        if (currentTab == 2) {
-            binding.tabLocalBtn.setBackgroundResource(R.drawable.badge_bg_rounded)
-            binding.tabLocalBtn.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
-            binding.tabLocalBtn.setTextColor(primaryColor)
-        } else {
-            binding.tabLocalBtn.setBackgroundResource(android.R.color.transparent)
-            binding.tabLocalBtn.backgroundTintList = null
-            binding.tabLocalBtn.setTextColor(unselectedTextColor)
-        }
-
-        // Sync Tab
-        if (currentTab == 3) {
-            binding.tabSyncBtn.setBackgroundResource(R.drawable.badge_bg_rounded)
-            binding.tabSyncBtn.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
-            binding.tabSyncBtn.setTextColor(primaryColor)
-        } else {
-            binding.tabSyncBtn.setBackgroundResource(android.R.color.transparent)
-            binding.tabSyncBtn.backgroundTintList = null
-            binding.tabSyncBtn.setTextColor(unselectedTextColor)
+        listOf(
+            binding.tabSubtitlesBtn,
+            binding.tabOnlineBtn,
+            binding.tabLocalBtn,
+            binding.tabSyncBtn,
+        ).forEachIndexed { index, button ->
+            if (currentTab == index) {
+                button.setBackgroundResource(R.drawable.badge_bg_rounded)
+                button.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
+                button.setTextColor(selectedTextColor)
+            } else {
+                button.setBackgroundResource(android.R.color.transparent)
+                button.backgroundTintList = null
+                button.setTextColor(unselectedTextColor)
+            }
         }
     }
 
@@ -1190,6 +1173,15 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         }
 
         override fun getItemCount(): Int = items.size
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, restoredTab ?: currentTab)
+    }
+
+    private companion object {
+        const val STATE_TAB = "tab"
     }
 
     override fun onDestroyView() {

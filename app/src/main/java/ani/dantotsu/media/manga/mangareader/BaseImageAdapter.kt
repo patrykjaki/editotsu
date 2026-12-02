@@ -92,7 +92,8 @@ abstract class BaseImageAdapter(
         return items.indexOfFirst {
             when (it) {
                 is ReaderItem.Page -> it.chapter.uniqueNumber() == targetChapter.uniqueNumber() && it.pageNumber == pageNum
-                is ReaderItem.DualPage -> it.chapter.uniqueNumber() == targetChapter.uniqueNumber() && it.pageNumber == pageNum
+                is ReaderItem.DualPage -> it.chapter.uniqueNumber() == targetChapter.uniqueNumber() &&
+                        (it.pageNumber == pageNum || (it.second != null && it.pageNumber + 1 == pageNum))
                 else -> false
             }
         }

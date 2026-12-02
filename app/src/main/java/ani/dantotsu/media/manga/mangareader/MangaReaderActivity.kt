@@ -240,7 +240,29 @@ class MangaReaderActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (!::chapter.isInitialized) return
+        firstVisiblePage()?.let {
+            outState.putString("anchorChapter", chapter.uniqueNumber())
+            outState.putInt("anchorPage", it)
+        }
     }
+
+    // Saved progress is the last visible page; a rebuild has to start from the
+    // first visible one or the reader moves forward by a screen.
+    private fun firstVisiblePage(): Int? {
+        if (!binding.mangaReaderRecyclerContainer.isVisible) return null
+        val manager = binding.mangaReaderRecycler.layoutManager as? LinearLayoutManager ?: return null
+        val (itemChapter, page) = when (
+            val item = imageAdapter?.getItem(manager.findFirstVisibleItemPosition())
+        ) {
+            is ReaderItem.Page -> item.chapter to item.pageNumber
+            is ReaderItem.DualPage -> item.chapter to item.pageNumber
+            else -> return null
+        }
+        return page.takeIf { itemChapter.uniqueNumber() == chapter.uniqueNumber() }
+    }
+
+    private var restoredAnchor: Pair<String, Int>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -282,6 +304,9 @@ class MangaReaderActivity : AppCompatActivity() {
         }
 
         controllerDuration = (PrefManager.getVal<Float>(PrefName.AnimationSpeed) * 200).toLong()
+
+        restoredAnchor = savedInstanceState?.getString("anchorChapter")
+            ?.let { it to savedInstanceState.getInt("anchorPage", 1) }
 
         hideSystemBars()
 
@@ -673,6 +698,14 @@ class MangaReaderActivity : AppCompatActivity() {
         saveReaderSettings("${media.id}_current_settings", defaultSettings)
         hideSystemBars()
 
+        // Only non-default values: the theme and the system own the defaults.
+        if (defaultSettings.backgroundColor != 0) applyBackgroundColor(defaultSettings.backgroundColor)
+        if (defaultSettings.defaultRotation != 0) applyOrientationLock(defaultSettings.defaultRotation)
+
+        val anchorPage = restoredAnchor?.takeIf { it.first == chapter.uniqueNumber() }?.second
+            ?: firstVisiblePage()
+        restoredAnchor = null
+
         //true colors
         SubsamplingScaleImageView.setPreferredBitmapConfig(
             if (defaultSettings.trueColors) Bitmap.Config.ARGB_8888
@@ -868,19 +901,19 @@ class MangaReaderActivity : AppCompatActivity() {
                                 dialog.dismiss()
                             }
                             dualPage {
-                                val page =
-                                    chapter.dualPages().getOrNull(pos) ?: return@dualPage false
+                                val page = imageAdapter?.getItem(pos) as? ReaderItem.DualPage
+                                    ?: return@dualPage false
                                 val nextPage = page.second
                                 if (defaultSettings.direction != LEFT_TO_RIGHT && nextPage != null)
-                                    onImageLongClicked(pos * 2, nextPage, page.first, callback)
+                                    onImageLongClicked(page.pageNumber - 1, nextPage, page.first, callback)
                                 else
-                                    onImageLongClicked(pos * 2, page.first, nextPage, callback)
-                            } ?: onImageLongClicked(
-                                pos,
-                                chapImages.getOrNull(pos) ?: return@let false,
-                                null,
-                                callback
-                            )
+                                    onImageLongClicked(page.pageNumber - 1, page.first, nextPage, callback)
+                            } ?: run {
+                                // list positions include transitions and neighbour chapters
+                                val page = imageAdapter?.getItem(pos) as? ReaderItem.Page
+                                    ?: return@let false
+                                onImageLongClicked(page.pageNumber - 1, page.image, null, callback)
+                            }
                         }
                     ) binding.mangaReaderRecycler.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     super.onLongPress(e)
@@ -899,7 +932,7 @@ class MangaReaderActivity : AppCompatActivity() {
                     RecyclerView.HORIZONTAL,
                 directionRLBT
             )
-            manager.preloadItemCount = 2
+            manager.preloadItemCount = defaultSettings.preloadAmount.takeIf { it > 0 } ?: 2
 
             binding.mangaReaderPager.visibility = View.GONE
 
@@ -952,10 +985,10 @@ class MangaReaderActivity : AppCompatActivity() {
                                 }
                                 is ReaderItem.DualPage -> {
                                     onChapterScrolledTo(item.chapter, item.pageNumber, item.totalPages)
-                                    if (item.totalPages - item.pageNumber <= 3) {
+                                    if (item.totalPages - item.pageNumber <= 5) {
                                         nextChapterOf(currentChapterIndex)?.let { preloadChapterAndAppend(it) }
                                     }
-                                    if (item.pageNumber <= 3) {
+                                    if (item.pageNumber <= 5) {
                                         previousChapterOf(currentChapterIndex)?.let { preloadChapterAndPrepend(it) }
                                     }
                                 }
@@ -980,6 +1013,8 @@ class MangaReaderActivity : AppCompatActivity() {
                     updatePadding(0, 128f.px, 0, 128f.px)
                 else
                     updatePadding(128f.px, 0, 128f.px, 0)
+                if (defaultSettings.continuousSidePadding > 0)
+                    applySidePadding(defaultSettings.continuousSidePadding)
 
                 snapHelper.attachToRecyclerView(
                     if (defaultSettings.layout == CONTINUOUS_PAGED) this
@@ -1028,8 +1063,8 @@ class MangaReaderActivity : AppCompatActivity() {
                     }
                 }
 
-                val initialPos = imageAdapter?.findPositionForPage(chapter, currentPage)?.takeIf { it >= 0 }
-                    ?: ((currentPage / (dualPage { 2 } ?: 1)) - 1).coerceAtLeast(0)
+                val initialPos = imageAdapter?.findPositionForPage(chapter, anchorPage ?: currentPage)?.takeIf { it >= 0 }
+                    ?: ((currentPage - 1) / (dualPage { 2 } ?: 1)).coerceAtLeast(0)
                 scrollToPosition(initialPos)
             }
         } else {
@@ -1047,7 +1082,7 @@ class MangaReaderActivity : AppCompatActivity() {
                 registerOnPageChangeCallback(pageChangeCallback)
                 offscreenPageLimit = 2
 
-                setCurrentItem(currentPage / (dualPage { 2 } ?: 1) - 1, false)
+                setCurrentItem((currentPage - 1) / (dualPage { 2 } ?: 1), false)
             }
             onVolumeUp = {
                 binding.mangaReaderPager.currentItem -= 1
@@ -1071,7 +1106,7 @@ class MangaReaderActivity : AppCompatActivity() {
                 binding.mangaReaderPager.currentItem += 1
             }
             onVolumeDownLong = {
-                val lastPage = (maxChapterPage / (dualPage { 2 } ?: 1)).toInt() - 1
+                val lastPage = ((maxChapterPage.toInt() - 1) / (dualPage { 2 } ?: 1))
                 if (binding.mangaReaderPager.currentItem >= lastPage) {
                     if (defaultSettings.direction == LEFT_TO_RIGHT || defaultSettings.direction == RIGHT_TO_LEFT) {
                         if (binding.mangaReaderPager.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
@@ -1147,7 +1182,7 @@ class MangaReaderActivity : AppCompatActivity() {
     private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) {
             updatePageNumber(position.toLong() * (dualPage { 2 } ?: 1) + 1)
-            handleController(position == 0 || position + 1 >= maxChapterPage)
+            handleController(position == 0 || (position + 1) * (dualPage { 2 } ?: 1) >= maxChapterPage)
             super.onPageSelected(position)
         }
     }
@@ -1168,6 +1203,71 @@ class MangaReaderActivity : AppCompatActivity() {
 
     enum class PressPos {
         LEFT, RIGHT, CENTER
+    }
+
+    private fun placeSlider() {
+        // Hide or orient the page slider pill
+        if (defaultSettings.hideScrollBar) {
+            binding.mangaReaderSliderContainer.visibility = View.GONE
+        } else {
+            if (defaultSettings.horizontalScrollBar) {
+                binding.mangaReaderSliderContainer.updateLayoutParams {
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    width = ViewGroup.LayoutParams.MATCH_PARENT
+                }
+
+                binding.mangaReaderSlider.apply {
+                    updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                        width = ViewGroup.LayoutParams.MATCH_PARENT
+                    }
+                    rotation = 0f
+                }
+            } else {
+                binding.mangaReaderSliderContainer.updateLayoutParams {
+                    height = ViewGroup.LayoutParams.MATCH_PARENT
+                    width = 48f.px
+                }
+
+                val applyVerticalSliderWidth = {
+                    val targetWidth =
+                        (binding.mangaReaderSliderContainer.height - 24f.px).coerceAtLeast(1)
+                    if (binding.mangaReaderSlider.layoutParams.width != targetWidth) {
+                        binding.mangaReaderSlider.updateLayoutParams {
+                            width = targetWidth
+                        }
+                    }
+                }
+                binding.mangaReaderSlider.rotation = 90f
+                if (binding.mangaReaderSliderContainer.height > 24f.px) {
+                    applyVerticalSliderWidth()
+                } else {
+                    binding.mangaReaderSliderContainer.post { applyVerticalSliderWidth() }
+                }
+            }
+            binding.mangaReaderSliderContainer.visibility = View.VISIBLE
+        }
+        binding.mangaReaderSlider.layoutDirection =
+            if (directionRLBT)
+                View.LAYOUT_DIRECTION_RTL
+            else
+                View.LAYOUT_DIRECTION_LTR
+    }
+
+    fun applySliderPlacement() {
+        saveCurrentSettings()
+        placeSlider()
+    }
+
+    fun applyKeepScreenOn() {
+        saveCurrentSettings()
+        if (defaultSettings.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    fun applyPageNumberText() {
+        saveCurrentSettings()
+        binding.mangaReaderPageNumber.text =
+            if (defaultSettings.hidePageNumbers) "" else "${currentChapterPage}/$maxChapterPage"
     }
 
     fun handleController(shouldShow: Boolean? = null, event: MotionEvent? = null) {
@@ -1224,51 +1324,9 @@ class MangaReaderActivity : AppCompatActivity() {
                 hideSystemBars()
                 checkNotch()
             }
-            // Hide or orient the page slider pill
-            if (defaultSettings.hideScrollBar) {
-                binding.mangaReaderSliderContainer.visibility = View.GONE
-            } else {
-                if (defaultSettings.horizontalScrollBar) {
-                    binding.mangaReaderSliderContainer.updateLayoutParams {
-                        height = ViewGroup.LayoutParams.WRAP_CONTENT
-                        width = ViewGroup.LayoutParams.MATCH_PARENT
-                    }
-
-                    binding.mangaReaderSlider.apply {
-                        updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                            width = ViewGroup.LayoutParams.MATCH_PARENT
-                        }
-                        rotation = 0f
-                    }
-                } else {
-                    binding.mangaReaderSliderContainer.updateLayoutParams {
-                        height = ViewGroup.LayoutParams.MATCH_PARENT
-                        width = 48f.px
-                    }
-
-                    val applyVerticalSliderWidth = {
-                        val targetWidth =
-                            (binding.mangaReaderSliderContainer.height - 24f.px).coerceAtLeast(1)
-                        if (binding.mangaReaderSlider.layoutParams.width != targetWidth) {
-                            binding.mangaReaderSlider.updateLayoutParams {
-                                width = targetWidth
-                            }
-                        }
-                    }
-                    binding.mangaReaderSlider.rotation = 90f
-                    if (binding.mangaReaderSliderContainer.height > 24f.px) {
-                        applyVerticalSliderWidth()
-                    } else {
-                        binding.mangaReaderSliderContainer.post { applyVerticalSliderWidth() }
-                    }
-                }
-                binding.mangaReaderSliderContainer.visibility = View.VISIBLE
-            }
-            binding.mangaReaderSlider.layoutDirection =
-                if (directionRLBT)
-                    View.LAYOUT_DIRECTION_RTL
-                else
-                    View.LAYOUT_DIRECTION_LTR
+            placeSlider()
+            // already shown: replaying the fade on every scroll event makes it flicker
+            if (shouldShow == true && isContVisible) return
             shouldShow?.apply { isContVisible = !this }
             if (isContVisible) {
                 isContVisible = false
@@ -1604,7 +1662,7 @@ class MangaReaderActivity : AppCompatActivity() {
         defaultSettings.preloadAmount = amount
         saveCurrentSettings()
         val layoutManager = binding.mangaReaderRecycler.layoutManager as? PreloadLinearLayoutManager
-        layoutManager?.preloadItemCount = amount
+        layoutManager?.preloadItemCount = amount.coerceAtLeast(1)
     }
 
     fun updateAutoScrollState(enabled: Boolean) {

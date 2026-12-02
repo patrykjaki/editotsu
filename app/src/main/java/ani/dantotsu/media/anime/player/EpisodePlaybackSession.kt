@@ -16,7 +16,8 @@ class EpisodePlaybackSession {
         binding === candidate && candidate.episodeKey == selectedKey
 
     fun resumePosition(episodeKey: String, savedPositionMs: Long): Long =
-        binding?.takeIf { it.episodeKey == episodeKey }?.engine?.positionMs ?: savedPositionMs
+        // 0 while still loading (a server that never started): keep the saved resume point
+        binding?.takeIf { it.episodeKey == episodeKey }?.engine?.positionMs?.takeIf { it > 0L } ?: savedPositionMs
 
     fun acceptsEngine(engine: PlaybackEngine?, selectedKey: String?): Boolean {
         val active = binding ?: return false

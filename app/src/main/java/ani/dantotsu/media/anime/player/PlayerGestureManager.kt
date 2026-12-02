@@ -123,41 +123,48 @@ class PlayerGestureManager(
         val overshoot = AnimationUtils.loadInterpolator(activity, R.anim.over_shoot)
         val controllerDuration = (300 * PrefManager.getVal<Float>(PrefName.AnimationSpeed)).toLong()
 
-        if (playerView.isControllerFullyVisible) {
+        // A tap during the fade-out brings the controls back instead of fading them out again.
+        if (playerView.isControllerFullyVisible && !playerView.isControllerHiding) {
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_controller), "alpha", 1f, 0f)
-                .setDuration(controllerDuration).start()
+                .setDuration(controllerDuration).apply { setAutoCancel(true) }.start()
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_bottom_cont), "translationY", 0f, 128f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
             }
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_timeline_cont), "translationY", 0f, 128f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
             }
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_top_cont), "translationY", 0f, -128f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
             }
-            playerView.postDelayed({ playerView.hideController() }, controllerDuration)
+            playerView.hideControllerAfter(controllerDuration)
         } else {
             checkNotch()
             playerView.showController()
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_controller), "alpha", 0f, 1f)
-                .setDuration(controllerDuration).start()
+                .setDuration(controllerDuration).apply { setAutoCancel(true) }.start()
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_bottom_cont), "translationY", 128f, 0f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
             }
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_timeline_cont), "translationY", 128f, 0f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
             }
             ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_top_cont), "translationY", -128f, 0f).apply {
+                setAutoCancel(true)
                 interpolator = overshoot
                 duration = controllerDuration
                 start()
