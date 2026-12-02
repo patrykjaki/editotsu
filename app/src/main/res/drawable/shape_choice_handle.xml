@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drag handle of ChoiceSheet: the same accent bar the app's other bottom sheets use. -->
+<!-- Neutral M3 drag handle shared across bottom sheets. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="2dp" />
-    <solid android:color="?attr/colorPrimary" />
+    <solid android:color="?attr/colorOutlineVariant" />
 </shape>

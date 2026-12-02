@@ -416,6 +416,10 @@ open class BottomSheetDialogFragment :
 
             if (resources.configuration.orientation != Configuration.ORIENTATION_PORTRAIT) {
                 val behavior = BottomSheetBehavior.from(requireView().parent as View)
+                val metrics = resources.displayMetrics
+                behavior.maxWidth = (420 * metrics.density).toInt()
+                behavior.maxHeight = (metrics.heightPixels * 0.88f).toInt()
+                behavior.skipCollapsed = true
                 behavior.state = BottomSheetBehavior.STATE_EXPANDED
             }
 

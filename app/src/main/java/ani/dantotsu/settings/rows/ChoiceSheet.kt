@@ -196,6 +196,8 @@ object ChoiceSheet {
         val metrics = context.resources.displayMetrics
         dialog.behavior.apply {
             if (landscape) {
+                maxWidth = (420 * metrics.density).toInt()
+                maxHeight = (metrics.heightPixels * 0.88f).toInt()
                 skipCollapsed = true
                 this.state = BottomSheetBehavior.STATE_EXPANDED
             } else {

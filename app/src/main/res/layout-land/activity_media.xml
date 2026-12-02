@@ -82,8 +82,6 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:ellipsize="end"
-                            android:focusable="true"
-                            android:focusableInTouchMode="true"
                             android:fontFamily="@font/poppins_bold"
                             android:maxLines="4"
                             android:scrollHorizontally="false"
@@ -307,13 +305,28 @@
             android:visibility="gone" />
 
         <LinearLayout
-            android:id="@+id/commentMessageContainer"
+            android:id="@+id/mediaBottomBarContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:background="@color/nav_bg"
+            android:layout_gravity="bottom"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:orientation="vertical"
-            android:windowSoftInputMode="adjustResize">
+            android:translationZ="8dp">
+
+            <LinearLayout
+                android:id="@+id/commentMessageContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:visibility="gone"
+                android:windowSoftInputMode="adjustResize"
+                tools:visibility="visible">
 
             <LinearLayout
                 android:id="@+id/commentReplyToContainer"
@@ -359,112 +372,117 @@
                 android:id="@+id/commentInputLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?android:colorBackground"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_comment_composer_pill"
+                android:elevation="4dp"
+                android:gravity="center_vertical"
+                android:minHeight="52dp"
                 android:orientation="horizontal"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
+                android:paddingStart="8dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="6dp">
 
                 <com.google.android.material.imageview.ShapeableImageView
                     android:id="@+id/commentUserAvatar"
                     style="@style/CircularImageView"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:layout_marginStart="12dp"
-                    android:scaleType="center"
-                    app:srcCompat="@drawable/ic_round_add_circle_24"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="2dp"
+                    android:scaleType="centerCrop"
+                    app:srcCompat="@drawable/ic_round_person_24"
                     tools:ignore="ContentDescription,ImageContrastCheck" />
 
-                <FrameLayout
+                <EditText
+                    android:id="@+id/commentInput"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:autofillHints="The One Piece is real"
+                    android:background="@null"
+                    android:fontFamily="@font/poppins"
+                    android:hint="Add a comment..."
+                    android:inputType="textMultiLine"
+                    android:maxLength="300"
+                    android:maxLines="6"
+                    android:paddingVertical="8dp"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textColorHint="?attr/colorOnSurfaceVariant"
+                    android:textSize="14sp"
+                    tools:ignore="HardcodedText" />
+
+                <ImageButton
+                    android:id="@+id/commentGif"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center_vertical"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_weight="1">
-
-                    <EditText
-                        android:id="@+id/commentInput"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="start|center_vertical"
-                        android:autofillHints="The One Piece is real"
-                        android:background="@drawable/card_outline"
-                        android:fontFamily="@font/poppins_semi_bold"
-                        android:hint="Add a comment..."
-                        android:inputType="textMultiLine"
-                        android:maxLength="300"
-                        android:maxLines="8"
-                        android:paddingStart="8dp"
-                        android:paddingTop="8dp"
-                        android:paddingEnd="36dp"
-                        android:paddingBottom="8dp"
-                        android:textSize="12sp"
-                        tools:ignore="HardcodedText" />
-
-                    <ImageButton
-                        android:id="@+id/commentGif"
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:layout_gravity="end|center_vertical"
-                        android:layout_marginEnd="4dp"
-                        android:alpha="0.5"
-                        android:background="?android:attr/selectableItemBackgroundBorderless"
-                        android:padding="2dp"
-                        android:src="@drawable/ic_round_gif_24"
-                        android:visibility="gone"
-                        app:tint="?attr/colorOnBackground"
-                        tools:ignore="ContentDescription"
-                        tools:visibility="visible" />
-                </FrameLayout>
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_round_gif_24"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    tools:ignore="ContentDescription"
+                    tools:visibility="visible" />
 
                 <ImageButton
                     android:id="@+id/commentSpoiler"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center"
-                    android:layout_marginEnd="8dp"
-                    android:alpha="0.5"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="center_vertical"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
                     android:src="@drawable/ic_round_remove_red_eye_24"
                     android:visibility="gone"
-                    app:tint="?attr/colorOnBackground"
+                    app:tint="?attr/colorOnSurfaceVariant"
                     tools:ignore="ContentDescription"
                     tools:visibility="visible" />
 
                 <ImageButton
                     android:id="@+id/commentLabel"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_gravity="center"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/ic_label_off_24"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="7dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_label_off_24"
                     android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
                     tools:ignore="ContentDescription"
                     tools:visibility="visible" />
 
                 <ImageButton
                     android:id="@+id/commentSend"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_gravity="center"
-                    android:layout_marginEnd="12dp"
-                    android:background="@drawable/ic_round_send_24"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_gravity="center_vertical"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_round_send_24"
                     android:visibility="gone"
+                    app:tint="?attr/colorPrimary"
                     tools:ignore="ContentDescription"
                     tools:visibility="visible" />
             </LinearLayout>
         </LinearLayout>
 
+        <ani.dantotsu.others.ExpressiveTabPill
+            android:id="@+id/mediaBottomBar"
+            android:layout_width="wrap_content"
+            android:layout_height="60dp"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginTop="6dp"
+            android:layout_marginBottom="12dp" />
+    </LinearLayout>
+
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
-
-
-    <ani.dantotsu.others.ExpressiveTabPill
-        android:id="@+id/mediaBottomBar"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_gravity="center_vertical"
-        android:background="?attr/colorSurfaceContainer"
-        android:tag="vertical" />
-
 
 </LinearLayout>
