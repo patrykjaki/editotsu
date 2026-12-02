@@ -410,6 +410,12 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             test.maxHeapSize = "3g"
+            // Google's Maven Central mirror avoids HTTP 429 rate-limits on CI runners.
+            test.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2",
+            )
+            test.systemProperty("robolectric.dependency.repo.id", "mavenCentralMirror")
             // ScreenshotTest skips image comparisons when this folder is missing.
             screenshotDir?.let { test.systemProperty("editotsu.screenshotDir", it.absolutePath) }
             // Robolectric on API 36 under JDK 21 reaches into these JDK internals.
