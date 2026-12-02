@@ -57,10 +57,12 @@ Pre-releases install as `ani.editotsu.beta` (Editotsu β / α), next to the stab
 
 ## What Editotsu adds
 
-- **mpv player** with Vulkan rendering, hardware decoding and GPU upscaling (CuNNy shaders)
-- **AnimeThemes**: openings and endings on every anime page, with favourites, a spoiler shield and offline audio
-- **AniList and MyAnimeList** at the same time
-- **Full backup and restore** of settings and app data in one file
+- **Material 3 Expressive UI**: floating navigation pills, spring-animated filter chips, theme swatch picker (light, dark, OLED, Material You), grouped settings, and redesigned info, character, staff, studio, profile, stats, feed/forum, notifications, calendar, stories, comments, and reader screens
+- **Unified search & smarter home**: search anime, manga, characters, staff, studios, and users from one tab with in-place filter pickers and grouped genres/tags; Watch Next recommendations, next-episode airing countdowns on covers, and one-tap continue watching
+- **mpv player**: Vulkan rendering, hardware decoding, GPU upscaling (CuNNy shaders), picture-in-picture seek controls, and cleaner source, track, speed, and sleep timer sheets
+- **AnimeThemes**: openings and endings on every anime page and in a dedicated screen, with favourites, completed-list radio, a spoiler shield, and offline downloads
+- **AniList and MyAnimeList together**: dual progress tracking, Rescue mode when AniList is down, and Discord Rich Presence
+- **Full backup and restore**: settings and app data in one file
 
 > [!TIP]
 > ⭐ **Star this repository** if you like the app. It helps more people find it.
