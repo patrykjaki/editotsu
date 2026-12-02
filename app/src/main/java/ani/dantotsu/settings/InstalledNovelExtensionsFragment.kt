@@ -198,6 +198,11 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             novelExtensionManager.findAvailableExtensions()
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            ExtensionUpdateAll.activePackages.collect { active ->
+                extensionsAdapter.setUpdatingPackages(active)
+            }
+        }
         ExtensionRefresh.bind(binding.extensionsSwipeRefresh, viewLifecycleOwner, MediaType.NOVEL)
         extensionsAdapter.onListChanged = { count ->
             _binding?.let {
@@ -269,6 +274,18 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
     ) {
 
         var onListChanged: ((Int) -> Unit)? = null
+        private var updatingPackages: Set<String> = ExtensionUpdateAll.activePackages.value
+
+        fun setUpdatingPackages(active: Set<String>) {
+            val changed = ExtensionUpdateAll.changedPackages(updatingPackages, active)
+            if (changed.isEmpty()) return
+            updatingPackages = active
+            currentList.forEachIndexed { index, ext ->
+                if (ext.pkgName in changed) {
+                    notifyItemChanged(index, PAYLOAD_UPDATING)
+                }
+            }
+        }
 
         override fun onCurrentListChanged(
             previousList: MutableList<NovelExtension>,
@@ -295,6 +312,14 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
             return ViewHolder(view)
         }
 
+        override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (PAYLOAD_UPDATING in payloads) {
+                bindUpdating(holder, getItem(position))
+                return
+            }
+            super.onBindViewHolder(holder, position, payloads)
+        }
+
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val extension = getItem(position)
             holder.extensionNameTextView.text = extension.name
@@ -309,7 +334,6 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
                     if (!skipIcons) {
                         holder.extensionIconImageView.setImageDrawable(extension.icon)
                     }
-                    holder.updateView.isVisible = extension.hasUpdate
                 }
                 is NovelExtension.JsPlugin -> {
                     val lang = LanguageMapper.getLanguageName(extension.plugin.lang)
@@ -321,18 +345,16 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
                             .load(extension.iconUrl)
                             .into(holder.extensionIconImageView)
                     }
-                    holder.updateView.isVisible = extension.hasUpdate
                 }
                 else -> {}
             }
 
             // Redesign: uninstall lives in the row's ⋮ menu with settings.
             holder.deleteView.isVisible = false
-            holder.updateView.contentDescription =
-                holder.itemView.context.getString(R.string.extensions_row_update)
             holder.updateView.setOnClickListener {
                 onUpdateClicked(extension)
             }
+            bindUpdating(holder, extension)
             holder.settingsImageView.contentDescription =
                 holder.itemView.context.getString(R.string.extensions_more_options)
             holder.settingsImageView.setOnClickListener {
@@ -342,6 +364,34 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
                     onUninstall = { onUninstallClicked(extension) }
                 )
             }
+        }
+
+        private fun bindUpdating(holder: ViewHolder, extension: NovelExtension) {
+            val updating = extension.pkgName in updatingPackages
+            holder.updateView.isVisible = ExtensionUpdateAll.novelHasUpdate(extension) || updating
+            holder.updateView.isClickable = !updating
+            holder.updateView.contentDescription = holder.itemView.context.getString(
+                if (updating) R.string.extension_update_step_installing else R.string.extensions_row_update
+            )
+            ExtensionUpdateAll.setSpinning(holder.updateView, updating)
+        }
+
+        override fun onViewAttachedToWindow(holder: ViewHolder) {
+            super.onViewAttachedToWindow(holder)
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION && pos < itemCount) {
+                bindUpdating(holder, getItem(pos))
+            }
+        }
+
+        override fun onViewDetachedFromWindow(holder: ViewHolder) {
+            super.onViewDetachedFromWindow(holder)
+            ExtensionUpdateAll.stopSpinning(holder.updateView)
+        }
+
+        override fun onViewRecycled(holder: ViewHolder) {
+            super.onViewRecycled(holder)
+            ExtensionUpdateAll.stopSpinning(holder.updateView)
         }
 
         fun filter(query: String, currentList: List<NovelExtension>) {
@@ -365,6 +415,7 @@ class InstalledNovelExtensionsFragment : Fragment(), SearchQueryHandler {
         }
 
         companion object {
+            private const val PAYLOAD_UPDATING = "updating"
             val DIFF_CALLBACK_INSTALLED =
                 object : DiffUtil.ItemCallback<NovelExtension>() {
                     override fun areItemsTheSame(

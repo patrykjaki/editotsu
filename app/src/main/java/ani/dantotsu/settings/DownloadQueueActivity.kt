@@ -185,8 +185,7 @@ class DownloadQueueActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        folderSizeCache.clear()
-        coverPathCache.clear()
+        // Last known sizes and covers stay on screen until the new measurement replaces them.
         updateDeviceStorage()
         measureAllDownloadedMedia()
         startUpdating()
@@ -523,6 +522,7 @@ class DownloadQueueActivity : AppCompatActivity() {
 
                 val titles = downloadedTypes.map { it.titleName }.distinct()
                 for (title in titles) {
+                    if (!isActive) return@launch
                     val key = DownloadsSummary.mediaCacheKey(type, title)
                     val folder = DownloadsManager.findSubDirectory(this@DownloadQueueActivity, type, title, null)
                     batchSizes[key] = getFolderSize(folder)
@@ -862,6 +862,22 @@ class DownloadsDiffCallback : DiffUtil.ItemCallback<DownloadsListItem>() {
     override fun areContentsTheSame(oldItem: DownloadsListItem, newItem: DownloadsListItem): Boolean {
         return oldItem == newItem
     }
+
+    // A progress or size change leaves the cover alone instead of loading it again every second.
+    override fun getChangePayload(oldItem: DownloadsListItem, newItem: DownloadsListItem): Any? {
+        val sameCover = when {
+            oldItem is DownloadsListItem.QueueItemWrapper && newItem is DownloadsListItem.QueueItemWrapper ->
+                oldItem.coverPath == newItem.coverPath
+            oldItem is DownloadsListItem.DownloadedMediaItem && newItem is DownloadsListItem.DownloadedMediaItem ->
+                oldItem.coverPath == newItem.coverPath
+            else -> false
+        }
+        return if (sameCover) SAME_COVER else null
+    }
+
+    companion object {
+        val SAME_COVER = Any()
+    }
 }
 
 class DownloadsAdapter(
@@ -893,7 +909,13 @@ class DownloadsAdapter(
         }
     }
 
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) =
+        bind(holder, position, withCover = true)
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) =
+        bind(holder, position, withCover = DownloadsDiffCallback.SAME_COVER !in payloads)
+
+    private fun bind(holder: RecyclerView.ViewHolder, position: Int, withCover: Boolean) {
         val item = getItem(position)
         when (holder) {
             is HeaderViewHolder -> {
@@ -911,7 +933,7 @@ class DownloadsAdapter(
                 holder.binding.itemDownloadTitle.text = queueItem.title
                 holder.binding.itemDownloadSubtitle.text = queueItem.subTitle
 
-                bindCover(holder.binding, queueItem.mediaType, wrapper.coverPath)
+                if (withCover) bindCover(holder.binding, queueItem.mediaType, wrapper.coverPath)
 
                 holder.binding.itemDownloadCancel.setIconResource(R.drawable.ic_round_close_24)
                 holder.binding.itemDownloadCancel.contentDescription =
@@ -972,7 +994,7 @@ class DownloadsAdapter(
                     countText
                 }
 
-                bindCover(holder.binding, media.type, media.coverPath)
+                if (withCover) bindCover(holder.binding, media.type, media.coverPath)
 
                 holder.binding.itemDownloadCancel.setIconResource(R.drawable.ic_round_delete_24)
                 holder.binding.itemDownloadCancel.contentDescription =

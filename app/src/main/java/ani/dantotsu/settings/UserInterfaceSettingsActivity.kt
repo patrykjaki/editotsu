@@ -28,7 +28,6 @@ import ani.dantotsu.settings.rows.switchRow
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
@@ -53,6 +52,8 @@ class UserInterfaceSettingsActivity : SettingsScreenActivity(), SimpleDialog.OnD
         if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE && dialogTag == COLOR_PICKER) {
             val color = extras.getInt(SimpleColorDialog.COLOR)
             PrefManager.setVal(PrefName.CustomThemeInt, color)
+            PrefManager.setVal(PrefName.UseCustomTheme, true)
+            PrefManager.setVal(PrefName.UseMaterialYou, false)
             Logger.log("Custom Theme: $color")
             ThemeSwitch.apply(this)
         }
@@ -75,10 +76,6 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
 
     private val redraw: (SettingsHost, Any) -> Unit = { host, _ -> ThemeSwitch.applyBelow(host.activity) }
 
-    private fun themeNames() = ThemeManager.Companion.Theme.entries.map {
-        it.theme.substring(0, 1) + it.theme.substring(1).lowercase()
-    }
-
     /** Animation speed: slider position (multiplier) to stored duration scale. */
     private val SPEED_TO_PREF = mapOf(
         2f to 0.5f, 1.75f to 0.625f, 1.5f to 0.75f, 1.25f to 0.875f, 1f to 1f,
@@ -100,41 +97,28 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 }),
             Row(
                 id = PrefName.Theme.name, title = R.string.theme, icon = R.drawable.ic_palette,
-                keys = listOf(PrefName.Theme),
-                kind = Kind.Choice(
-                    labels = { themeNames() },
-                    get = {
-                        val current = PrefManager.getVal<String>(PrefName.Theme)
-                        ThemeManager.Companion.Theme.entries.indexOfFirst { it.theme == current }
-                    },
-                    set = { host, i ->
-                        PrefManager.setVal(PrefName.Theme, ThemeManager.Companion.Theme.entries[i].theme)
-                        reloadTheme(host)
-                    },
+                keys = listOf(PrefName.Theme, PrefName.UseMaterialYou, PrefName.UseCustomTheme),
+                keywords = listOf(R.string.use_material_you, R.string.use_custom_theme, R.string.color_picker),
+                kind = Kind.Custom(
+                    layout = R.layout.item_setting_theme_picker,
+                    inSection = true,
+                    bind = { host, view -> ThemeSwatchPicker.bind(host, view, ::pickColor) },
                 ),
+            ),
+            Row(
+                id = PrefName.CustomThemeInt.name, title = R.string.color_picker,
+                summary = R.string.color_picker_desc, icon = R.drawable.ic_palette,
+                visible = { sdkS() && PrefManager.getVal<Boolean>(PrefName.UseCustomTheme) },
+                keys = listOf(PrefName.CustomThemeInt),
+                trailing = { _, slot -> ThemeSwatchPicker.bindColorDot(slot, PrefManager.getVal(PrefName.CustomThemeInt)) },
+                kind = Kind.Action(onClick = { host, _ -> pickColor(host) }),
             ),
             switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
                 R.drawable.ic_round_brightness_4_24, onChange = { host, _ -> reloadTheme(host) }),
             switchRow(PrefName.UseSystemFont, R.string.use_system_font, icon = R.drawable.ic_round_font_size_24,
                 onChange = { host, _ -> reloadTheme(host) }),
-        )),
-        Section(R.string.settings_section_dynamic_colors, listOf(
-            switchRow(PrefName.UseMaterialYou, R.string.use_material_you, R.string.use_material_you_desc,
-                R.drawable.ic_round_new_releases_24, visible = sdkS,
-                onChange = { host, on ->
-                    if (on) PrefManager.setVal(PrefName.UseCustomTheme, false)
-                    reloadTheme(host)
-                }),
             switchRow(PrefName.UseSourceTheme, R.string.use_unique_theme_for_each_item,
                 R.string.use_unique_theme_for_each_item_desc, R.drawable.ic_palette, visible = sdkS),
-            switchRow(PrefName.UseCustomTheme, R.string.use_custom_theme, icon = R.drawable.ic_palette, visible = sdkS,
-                onChange = { host, on ->
-                    if (on) PrefManager.setVal(PrefName.UseMaterialYou, false)
-                    reloadTheme(host)
-                }),
-            actionRow(PrefName.CustomThemeInt.name, R.string.color_picker, icon = R.drawable.ic_palette,
-                visible = sdkS, keys = listOf(PrefName.CustomThemeInt),
-                onClick = { host, _ -> pickColor(host) }),
         )),
         Section(R.string.general, listOf(
             segmentedRow(PrefName.DefaultStartUpTab, R.string.startUpTab, R.drawable.ic_round_home_24,
@@ -273,6 +257,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             setTitle(getString(R.string.home_layout_show))
             setCustomView(recyclerView)
             setPosButton(R.string.ok) {
+                // a row turned on has not been loaded yet
+                if (currentVisibility != PrefManager.getVal<List<Boolean>>(PrefName.HomeLayout)) {
+                    ani.dantotsu.Refresh.activity[1]?.value = true
+                }
                 PrefManager.setVal(PrefName.HomeLayout, currentVisibility)
                 PrefManager.setVal(PrefName.HomeLayoutOrder, displayList.drop(1))
                 ThemeSwitch.applyBelow(this@with)

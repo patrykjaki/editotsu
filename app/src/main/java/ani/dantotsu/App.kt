@@ -229,6 +229,7 @@ class App : Application() {
         var currentActivity: Activity? = null
         var lastActivity: String? = null
         private var startedActivityCount = 0
+        private val resumed = mutableListOf<Activity>()
 
         override fun onActivityCreated(p0: Activity, p1: Bundle?) {
             lastActivity = p0.javaClass.simpleName
@@ -282,12 +283,17 @@ class App : Application() {
 
         override fun onActivityResumed(p0: Activity) {
             currentActivity = p0
+            resumed.add(p0)
             // MAX MERGE M3: device-font walk for already-inflated trees
             // (tag-guarded; cannot accumulate listeners).
             ani.dantotsu.applySystemFont(p0)
         }
 
-        override fun onActivityPaused(p0: Activity) {}
+        override fun onActivityPaused(p0: Activity) {
+            resumed.remove(p0)
+            // a hidden page made again (theme change) resumes and stops over the one on screen
+            if (currentActivity === p0) resumed.lastOrNull()?.let { currentActivity = it }
+        }
 
         override fun onActivityStopped(p0: Activity) {
             startedActivityCount--

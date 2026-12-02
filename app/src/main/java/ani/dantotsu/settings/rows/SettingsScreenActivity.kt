@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -46,6 +48,17 @@ abstract class SettingsScreenActivity : AppCompatActivity(), SettingsHost {
 
         val list = binding.settingScreenList
         list.setPadding(0, statusBarHeight, 0, navBarHeight)
+        ViewCompat.setOnApplyWindowInsetsListener(list) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(
+                bars.left,
+                if (bars.top > 0) bars.top else statusBarHeight,
+                bars.right,
+                if (bars.bottom > 0) bars.bottom else navBarHeight,
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(list)
         list.layoutManager = LinearLayoutManager(this)
         (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 

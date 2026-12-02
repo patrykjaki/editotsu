@@ -174,12 +174,6 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             current = { String.format(Locale.US, "#%08X", PrefManager.getVal<Int>(key)) },
         ) { host, _ -> (host.activity as? PlayerSettingsActivity)?.pickColor(key, title) }
 
-    private fun themeRow(@StringRes title: Int, @DrawableRes icon: Int, key: PrefName, labels: (Context) -> List<String>) =
-        pickRow(
-            key.name, title, icon, listOf(key), labels,
-            current = { PrefManager.getVal<Int>(key).coerceIn(0, labels(it).lastIndex) },
-        ) { _, i -> PrefManager.setVal(key, i) }
-
     private val subtitlePreview = customRow(
         "sub_preview", R.string.sub_preview, R.layout.item_setting_sub_preview, inSection = true,
     ) { _, view ->
@@ -382,26 +376,28 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 R.drawable.view_list_24, onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
         Section(R.string.anime_themes_section, listOf(
-            // The Themes tab on anime pages (AnimeThemes openings and endings): which video file
-            // plays when there are several. Its own section, not part of the anime rows above.
-            themeRow(R.string.theme_pref_resolution, R.drawable.ic_round_high_quality_24,
-                PrefName.AnimeThemesPreferredResolution) { c ->
-                listOf(c.getString(R.string.theme_opt_auto), "1080p", "720p", c.getString(R.string.theme_opt_480p_or_lower))
-            },
-            themeRow(R.string.theme_pref_source, R.drawable.ic_round_movie_filter_24,
-                PrefName.AnimeThemesPreferredSource) { c ->
-                listOf(c.getString(R.string.theme_opt_auto), c.getString(R.string.theme_opt_bd), c.getString(R.string.theme_opt_web))
-            },
-            themeRow(R.string.theme_pref_credits, R.drawable.ic_round_video_settings_24,
-                PrefName.AnimeThemesPreferredCredits) { c ->
-                listOf(c.getString(R.string.theme_opt_auto), c.getString(R.string.theme_opt_creditless),
-                    c.getString(R.string.theme_opt_with_credits))
-            },
-            themeRow(R.string.theme_pref_subtitles, R.drawable.ic_round_subtitles_24,
-                PrefName.AnimeThemesPreferredSubtitles) { c ->
-                listOf(c.getString(R.string.theme_opt_auto), c.getString(R.string.theme_opt_no_subtitles),
-                    c.getString(R.string.theme_opt_subtitled))
-            },
+            // The Themes tab on anime pages (AnimeThemes openings and endings): inline M3E button
+            // groups so 3–4 short options switch in one tap without a popup sheet.
+            segmentedRow(PrefName.AnimeThemesPreferredResolution, R.string.theme_pref_resolution,
+                R.drawable.ic_round_high_quality_24, listOf(
+                    textSegment(R.string.theme_opt_auto), textSegment(R.string.theme_opt_1080p),
+                    textSegment(R.string.theme_opt_720p), textSegment(R.string.theme_opt_480p_short),
+                )),
+            segmentedRow(PrefName.AnimeThemesPreferredSource, R.string.theme_pref_source,
+                R.drawable.ic_round_movie_filter_24, listOf(
+                    textSegment(R.string.theme_opt_auto), textSegment(R.string.theme_opt_bd),
+                    textSegment(R.string.theme_opt_web),
+                )),
+            segmentedRow(PrefName.AnimeThemesPreferredCredits, R.string.theme_pref_credits,
+                R.drawable.ic_round_video_settings_24, listOf(
+                    textSegment(R.string.theme_opt_auto), textSegment(R.string.theme_opt_creditless),
+                    textSegment(R.string.theme_opt_credits_short),
+                )),
+            segmentedRow(PrefName.AnimeThemesPreferredSubtitles, R.string.theme_pref_subtitles,
+                R.drawable.ic_round_subtitles_24, listOf(
+                    textSegment(R.string.theme_opt_auto), textSegment(R.string.theme_opt_none_short),
+                    textSegment(R.string.theme_opt_subtitled),
+                )),
         )),
     )
 

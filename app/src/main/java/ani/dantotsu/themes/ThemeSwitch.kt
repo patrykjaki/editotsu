@@ -2,6 +2,7 @@ package ani.dantotsu.themes
 
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.os.Handler
@@ -9,13 +10,19 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.createBitmap
 import androidx.core.view.doOnPreDraw
 import ani.dantotsu.initActivity
+import ani.dantotsu.media.anime.PlayerActivity
+import ani.dantotsu.media.manga.mangareader.MangaReaderActivity
 import ani.dantotsu.others.animatorsEnabled
 import ani.dantotsu.settings.SettingsActivity
 import ani.dantotsu.settings.rows.SettingsScreenActivity
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import java.util.WeakHashMap
 
 /**
@@ -25,12 +32,18 @@ import java.util.WeakHashMap
  * preview) already shows the new theme.
  */
 object ThemeSwitch {
-    private const val SETTLE_MS = 200L
+    const val SETTLE_MS = 200L
+    /** Wait for a bottom sheet (150ms radio settle + ~230ms slide-out) to clear before capturing. */
+    const val SHEET_SETTLE_MS = 400L
     private const val FADE_MS = 300L
+    private const val NIGHT_RECREATE_GUARD_MS = 120L
 
     private val handler = Handler(Looper.getMainLooper())
     private var theme = 0
+    private var createdCount = 0
     private var pending: Runnable? = null
+    private var nightRecreateGuard: Runnable? = null
+    private var activeFade: ValueAnimator? = null
     private val fallback = Runnable { finish() }
     private val madeWith = WeakHashMap<Activity, Int>()
 
@@ -38,11 +51,11 @@ object ThemeSwitch {
     private var pictured: Class<*>? = null
 
     /** The control that was tapped finishes its own motion first. */
-    fun apply(activity: Activity) {
+    fun apply(activity: Activity, settleMs: Long = SETTLE_MS) {
         pending?.let(handler::removeCallbacks)
         val run = Runnable { if (gone(activity)) left() else capture(activity) }
         pending = run
-        handler.postDelayed(run, SETTLE_MS)
+        handler.postDelayed(run, settleMs)
     }
 
     /** A change none of the settings pages shows themselves: only the pages below are made again. */
@@ -80,11 +93,65 @@ object ThemeSwitch {
         finish()
     }
 
+    internal fun nightModeForPref(darkMode: Int): Int = when (darkMode) {
+        2 -> AppCompatDelegate.MODE_NIGHT_YES
+        1 -> AppCompatDelegate.MODE_NIGHT_NO
+        else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+    }
+
+    /**
+     * True when [AppCompatDelegate.setDefaultNightMode] will itself call [Activity.recreate] on
+     * this activity, so calling `activity.recreate()` again would queue a second relaunch and
+     * destroy the crossfade cover before it draws.
+     */
+    internal fun appCompatWillRecreate(
+        isAppCompat: Boolean,
+        oldDefaultNightMode: Int,
+        newDefaultNightMode: Int,
+        currentIsNight: Boolean,
+        systemIsNight: Boolean,
+    ): Boolean {
+        if (!isAppCompat || oldDefaultNightMode == newDefaultNightMode) return false
+        val targetIsNight = when (newDefaultNightMode) {
+            AppCompatDelegate.MODE_NIGHT_YES -> true
+            AppCompatDelegate.MODE_NIGHT_NO -> false
+            else -> systemIsNight
+        }
+        return targetIsNight != currentIsNight
+    }
+
+    private fun isNight(config: Configuration): Boolean =
+        (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
     private fun switch(activity: Activity) {
         pending = null
+        nightRecreateGuard?.let(handler::removeCallbacks)
+        nightRecreateGuard = null
+        activeFade?.cancel()
+        activeFade = null
         theme++
-        initActivity(activity) // a night mode change makes every page again by itself
-        activity.recreate()
+        val oldDefault = AppCompatDelegate.getDefaultNightMode()
+        val newDefault = nightModeForPref(PrefManager.getVal(PrefName.DarkMode))
+        val willAppCompatRecreate = appCompatWillRecreate(
+            isAppCompat = activity is AppCompatActivity,
+            oldDefaultNightMode = oldDefault,
+            newDefaultNightMode = newDefault,
+            currentIsNight = isNight(activity.resources.configuration),
+            systemIsNight = isNight(activity.applicationContext.resources.configuration),
+        )
+        val genBefore = createdCount
+        initActivity(activity) // applies night mode (and recreates when uiMode flips)
+        if (willAppCompatRecreate) {
+            // AppCompat already queued recreate(); keep a short guard in case a ROM skipped it.
+            val guard = Runnable {
+                nightRecreateGuard = null
+                if (createdCount == genBefore && !gone(activity)) activity.recreate()
+            }
+            nightRecreateGuard = guard
+            handler.postDelayed(guard, NIGHT_RECREATE_GUARD_MS)
+        } else {
+            activity.recreate()
+        }
         // no picture to fade, or a page that didn't come back
         handler.removeCallbacks(fallback)
         handler.postDelayed(fallback, 2000L)
@@ -92,16 +159,22 @@ object ThemeSwitch {
 
     private fun finish() {
         handler.removeCallbacks(fallback)
+        nightRecreateGuard?.let(handler::removeCallbacks)
+        nightRecreateGuard = null
         pending = null
         picture = null
         pages { true }.forEach { it.recreate() }
     }
 
     private fun pages(which: (Activity) -> Boolean) = madeWith.entries
-        .filter { (page, made) -> made != theme && !page.isFinishing && !page.isDestroyed && which(page) }
+        .filter { (page, made) -> made != theme && !page.isFinishing && !page.isDestroyed && which(page) &&
+                // playing (picture-in-picture) or being read: those keep their look until they are opened anew
+                page !is PlayerActivity && page !is MangaReaderActivity
+        }
         .map { it.key }
 
     fun created(activity: Activity) {
+        createdCount++
         madeWith[activity] = theme
     }
 
@@ -109,23 +182,34 @@ object ThemeSwitch {
         val old = picture ?: return
         if (activity.javaClass != pictured) return
         picture = null
+        nightRecreateGuard?.let(handler::removeCallbacks)
+        nightRecreateGuard = null
         val decor = activity.window.decorView as ViewGroup
         val cover = BitmapDrawable(activity.resources, old)
         cover.setBounds(0, 0, old.width, old.height)
         decor.overlay.add(cover)
         decor.doOnPreDraw {
             it.post {
-                ValueAnimator.ofInt(255, 0).apply {
+                activeFade?.cancel()
+                var cancelled = false
+                val fade = ValueAnimator.ofInt(255, 0).apply {
                     duration = FADE_MS
                     interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
                     addUpdateListener { a -> cover.alpha = a.animatedValue as Int }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            cancelled = true
+                        }
+                    })
                     doOnEnd {
                         decor.overlay.remove(cover)
+                        if (activeFade === this) activeFade = null
                         // a second switch that started meanwhile finishes by itself
-                        if (pending == null && picture == null) finish()
+                        if (!cancelled && pending == null && picture == null) finish()
                     }
                     start()
                 }
+                activeFade = fade
             }
         }
     }

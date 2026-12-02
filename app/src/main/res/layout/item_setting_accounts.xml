@@ -195,6 +195,16 @@
                     </LinearLayout>
 
                     <ImageButton
+                        android:id="@+id/settingsAccountHelp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center_vertical"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/account_help"
+                        android:src="@drawable/ic_round_info_24"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                    <ImageButton
                         android:id="@+id/settingsMALLogout"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
@@ -224,36 +234,6 @@
 
                     </com.google.android.material.card.MaterialCardView>
 
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/settingsAccountHelp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:minHeight="48dp"
-                    android:orientation="horizontal"
-                    android:paddingStart="52dp"
-                    android:paddingEnd="16dp">
-
-                    <TextView
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="@font/poppins"
-                        android:text="@string/account_help"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp" />
-
-                    <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_round_arrow_forward_ios_24"
-                        app:tint="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
 
             </LinearLayout>

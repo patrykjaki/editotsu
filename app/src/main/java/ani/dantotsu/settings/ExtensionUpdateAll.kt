@@ -1,20 +1,31 @@
 package ani.dantotsu.settings
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.NotificationManager
 import android.content.Context
-import android.widget.Button
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.view.View
+import android.view.animation.LinearInterpolator
+import androidx.appcompat.graphics.drawable.DrawableWrapperCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.view.isVisible
 import ani.dantotsu.R
+import ani.dantotsu.others.animatorsEnabled
 import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.parsers.novel.NovelExtension
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
+import com.google.android.material.button.MaterialButton
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.InstallStep
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import rx.Observable
 import rx.Subscription
@@ -89,8 +100,28 @@ object ExtensionUpdateAll {
 
     fun notificationId(pkg: String): Int = "extension-update:$pkg".hashCode()
 
+    // ic_round_sync_24 arrowheads point counter-clockwise.
+    internal const val SYNC_SPIN_DEGREES = -360f
+    private const val SYNC_SPIN_DURATION_MS = 900L
+
     private val running = ConcurrentHashMap<String, Subscription>()
+    private val refreshing = ConcurrentHashMap.newKeySet<String>()
+    private val _activePackages = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Packages currently refreshing repo metadata or downloading/installing an update. */
+    val activePackages: StateFlow<Set<String>> = _activePackages.asStateFlow()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private fun publishActive() {
+        _activePackages.value = running.keys.toSet() + refreshing.toSet()
+    }
+
+    internal fun isBatchActive(pendingPkgs: Collection<String>, active: Set<String>): Boolean =
+        pendingPkgs.isNotEmpty() && pendingPkgs.all { it in active }
+
+    internal fun changedPackages(previous: Set<String>, current: Set<String>): Set<String> =
+        (previous - current) + (current - previous)
 
     /**
      * Starts every update not already running. [onFinished] runs on the main thread
@@ -102,13 +133,51 @@ object ExtensionUpdateAll {
         refresh: (suspend () -> Unit)? = null,
         onFinished: (anyFailed: Boolean) -> Unit = {},
     ) {
-        if (refresh == null) return start(context, items, onFinished)
+        val toQueue = items.filter { !running.containsKey(it.pkg) && !refreshing.contains(it.pkg) }
+        if (toQueue.isEmpty()) {
+            onFinished(false)
+            return
+        }
+        if (refresh == null) return start(context, toQueue, onFinished)
         // The repository list in memory can be hours old, and a repository replaces its apk
         // files on every release: an update started from it downloads a file that is gone.
         // So the list is fetched again first, as opening the Available tab does.
+        toQueue.forEach { refreshing.add(it.pkg) }
+        publishActive()
         scope.launch {
             runCatching { refresh() }.onFailure { Logger.log(it) }
-            start(context, items, onFinished)
+            start(context, toQueue, onFinished)
+        }
+    }
+
+    /**
+     * Refreshes the repository index before starting a single-row update so the row's
+     * icon spins immediately on tap and stays in [activePackages] across the refresh.
+     */
+    fun runOne(
+        context: Context,
+        pkg: String,
+        refresh: suspend () -> Unit,
+        resolve: () -> Item?,
+        onNoUpdate: () -> Unit,
+    ) {
+        if (running.containsKey(pkg) || !refreshing.add(pkg)) return
+        publishActive()
+        val app = context.applicationContext
+        scope.launch {
+            runCatching { refresh() }.onFailure { Logger.log(it) }
+            val item = runCatching { resolve() }.onFailure { Logger.log(it) }.getOrNull()
+            if (item != null) {
+                start(app, listOf(item)) {}
+                if (item.pkg != pkg) {
+                    refreshing.remove(pkg)
+                    publishActive()
+                }
+            } else {
+                refreshing.remove(pkg)
+                publishActive()
+                onNoUpdate()
+            }
         }
     }
 
@@ -116,14 +185,20 @@ object ExtensionUpdateAll {
         val app = context.applicationContext
         val toStart = items.filter { !running.containsKey(it.pkg) }
         if (toStart.isEmpty()) {
+            items.forEach { refreshing.remove(it.pkg) }
+            publishActive()
             onFinished(false)
             return
         }
+        toStart.forEach { refreshing.add(it.pkg) }
+        publishActive()
         val outcomes = ArrayList<Outcome>()
         val endedPkgs = HashSet<String>()
         fun ended(item: Item, reason: String?) {
-            endedPkgs += item.pkg
+            if (!endedPkgs.add(item.pkg)) return
             running.remove(item.pkg)
+            refreshing.remove(item.pkg)
+            publishActive()
             outcomes += Outcome(item.name, reason)
             if (reason == null) notifyDone(app, item) else notifyFailed(app, item, reason)
             if (outcomes.size == toStart.size) {
@@ -133,24 +208,32 @@ object ExtensionUpdateAll {
         }
         for (item in toStart) {
             var last: InstallStep? = null
-            val subscription = item.update()
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(
-                    { step ->
-                        last = step
-                        notifyProgress(app, item, step)
-                    },
-                    { error ->
-                        Logger.log(error)
-                        ended(item, error.message ?: app.getString(R.string.extension_update_unknown_error))
-                    },
-                    { ended(item, failureOf(last)?.let { failureText(app, it) }) },
-                )
-            // a stream that ended synchronously already called ended()
-            if (item.pkg !in endedPkgs) {
-                running[item.pkg] = subscription
+            try {
+                val subscription = item.update()
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(
+                        { step ->
+                            last = step
+                            notifyProgress(app, item, step)
+                        },
+                        { error ->
+                            Logger.log(error)
+                            ended(item, error.message ?: app.getString(R.string.extension_update_unknown_error))
+                        },
+                        { ended(item, failureOf(last)?.let { failureText(app, it) }) },
+                    )
+                // a stream that ended synchronously already called ended()
+                if (item.pkg !in endedPkgs) {
+                    running[item.pkg] = subscription
+                }
+            } catch (error: Throwable) {
+                Logger.log(error)
+                ended(item, error.message ?: app.getString(R.string.extension_update_unknown_error))
+            } finally {
+                refreshing.remove(item.pkg)
             }
         }
+        publishActive()
     }
 
     fun text(context: Context, summary: Summary): String = when (summary) {
@@ -208,19 +291,97 @@ object ExtensionUpdateAll {
         manager(context).notify(notificationId(item.pkg), n)
     }
 
+    private class SpinningDrawable(wrapped: Drawable) : DrawableWrapperCompat(wrapped) {
+        var degrees: Float = 0f
+            set(value) {
+                field = value
+                invalidateSelf()
+            }
+
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val save = canvas.save()
+            canvas.rotate(degrees, b.exactCenterX(), b.exactCenterY())
+            super.draw(canvas)
+            canvas.restoreToCount(save)
+        }
+    }
+
+    /** Spins an update/install sync icon continuously while active without resetting mid-spin. */
+    fun setSpinning(view: View, spinning: Boolean) {
+        if (!spinning) {
+            stopSpinning(view)
+            return
+        }
+        val existing = view.getTag(R.id.extension_update_spin_anim) as? ObjectAnimator
+        if (existing != null && existing.isRunning) return
+        existing?.cancel()
+        if (!animatorsEnabled(view.context)) {
+            view.setTag(R.id.extension_update_spin_anim, null)
+            view.rotation = 0f
+            return
+        }
+        val anim = ObjectAnimator.ofFloat(view, View.ROTATION, 0f, SYNC_SPIN_DEGREES).apply {
+            duration = SYNC_SPIN_DURATION_MS
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            start()
+        }
+        view.setTag(R.id.extension_update_spin_anim, anim)
+    }
+
+    fun stopSpinning(view: View) {
+        (view.getTag(R.id.extension_update_spin_anim) as? ObjectAnimator)?.cancel()
+        view.setTag(R.id.extension_update_spin_anim, null)
+        view.rotation = 0f
+    }
+
+    /** Spins a MaterialButton's leading sync icon while a batch update is active. */
+    fun setButtonIconSpinning(button: MaterialButton, spinning: Boolean) {
+        if (!spinning) {
+            (button.getTag(R.id.extension_update_spin_anim) as? ValueAnimator)?.cancel()
+            button.setTag(R.id.extension_update_spin_anim, null)
+            (button.icon as? SpinningDrawable)?.degrees = 0f
+            return
+        }
+        val existing = button.getTag(R.id.extension_update_spin_anim) as? ValueAnimator
+        if (existing != null && existing.isRunning) return
+        existing?.cancel()
+        if (!animatorsEnabled(button.context)) {
+            button.setTag(R.id.extension_update_spin_anim, null)
+            (button.icon as? SpinningDrawable)?.degrees = 0f
+            return
+        }
+        val icon = button.icon ?: return
+        val wrapper = icon as? SpinningDrawable ?: SpinningDrawable(icon.mutate()).also { button.icon = it }
+        val anim = ValueAnimator.ofFloat(0f, SYNC_SPIN_DEGREES).apply {
+            duration = SYNC_SPIN_DURATION_MS
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { wrapper.degrees = it.animatedValue as Float }
+            start()
+        }
+        button.setTag(R.id.extension_update_spin_anim, anim)
+    }
+
     /**
      * Shows the button with the count when [pending] is non-empty; a tap updates each
-     * one. The button turns back on when an update fails (the list does not change then).
+     * one. Enabled and spinning states track [activePackages] so they survive rebinds.
      */
-    fun <T> bind(button: Button, pending: List<T>, refresh: (suspend () -> Unit)? = null, toItem: (T) -> Item) {
-        button.isVisible = pending.isNotEmpty()
-        button.text = button.context.labelWithCount(button.context.getString(R.string.extensions_update_all), pending.size)
-        button.setOnClickListener {
-            button.isEnabled = false
-            run(button.context, pending.map(toItem), refresh) { anyFailed ->
-                if (anyFailed) button.isEnabled = true
-            }
+    fun <T> bind(button: MaterialButton, pending: List<T>, refresh: (suspend () -> Unit)? = null, toItem: (T) -> Item) {
+        val visible = pending.isNotEmpty()
+        button.isVisible = visible
+        if (!visible) {
+            setButtonIconSpinning(button, false)
+            return
         }
-        button.isEnabled = true
+        val items = pending.map(toItem)
+        val batchActive = isBatchActive(items.map { it.pkg }, activePackages.value)
+        button.text = button.context.labelWithCount(button.context.getString(R.string.extensions_update_all), pending.size)
+        button.isEnabled = !batchActive
+        setButtonIconSpinning(button, batchActive)
+        button.setOnClickListener {
+            run(button.context, items, refresh)
+        }
     }
 }

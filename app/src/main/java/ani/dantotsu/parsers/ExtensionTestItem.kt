@@ -72,7 +72,7 @@ class ExtensionTestItem(
     fun cancelJob() {
         job?.cancel()
         job = null
-        binding.extensionLoading.isVisible = false
+        if (::binding.isInitialized) binding.extensionLoading.isVisible = false
     }
 
     fun startTest() {

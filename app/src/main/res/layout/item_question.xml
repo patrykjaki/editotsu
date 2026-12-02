@@ -1,20 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Button xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="64dp"
-    android:background="@drawable/ui_bg"
-    android:backgroundTint="?attr/colorSecondary"
-    android:backgroundTintMode="src_atop"
-    android:fontFamily="@font/poppins_bold"
-    android:insetTop="0dp"
-    android:insetBottom="0dp"
-    android:paddingStart="32dp"
-    android:paddingEnd="64dp"
-    android:textAlignment="viewStart"
-    android:textAllCaps="false"
-    android:textColor="?attr/colorOnBackground"
-    app:cornerRadius="0dp"
-    app:iconPadding="16dp"
-    app:iconSize="24dp"
-    app:iconTint="?attr/colorPrimary" />
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="12dp">
+
+    <ImageView
+        android:id="@+id/faqIcon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:importantForAccessibility="no"
+        app:tint="?attr/colorPrimary"
+        tools:srcCompat="@drawable/ic_round_help_24" />
+
+    <TextView
+        android:id="@+id/faqQuestion"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:fontFamily="@font/poppins_semi_bold"
+        android:includeFontPadding="false"
+        android:lineHeight="20sp"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="15sp"
+        tools:text="What is Editotsu?" />
+
+    <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        app:srcCompat="@drawable/ic_round_arrow_forward_ios_24"
+        app:tint="?attr/colorOnSurfaceVariant" />
+</LinearLayout>

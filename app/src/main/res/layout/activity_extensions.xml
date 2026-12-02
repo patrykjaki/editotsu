@@ -235,21 +235,18 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/extensionsUpdateAll"
-                style="@style/Widget.Editotsu.Button.Tonal"
+                style="@style/Widget.Editotsu.Button"
                 android:layout_width="wrap_content"
                 android:layout_height="48dp"
                 android:insetTop="4dp"
                 android:insetBottom="4dp"
                 android:paddingHorizontal="16dp"
                 android:textAppearance="@style/TextAppearance.Editotsu.Chip"
-                android:textColor="?attr/colorOnPrimaryContainer"
                 android:visibility="gone"
-                app:backgroundTint="?attr/colorPrimaryContainer"
                 app:icon="@drawable/ic_round_sync_24"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
                 app:iconSize="18dp"
-                app:iconTint="?attr/colorOnPrimaryContainer"
                 tools:text="Update all 3" />
         </LinearLayout>
     </LinearLayout>

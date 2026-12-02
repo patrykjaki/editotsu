@@ -273,12 +273,20 @@
     <string name="theme_pref_desc">Openings and endings: %1$s</string>
     <string name="theme_opt_auto">Auto</string>
     <string name="theme_opt_480p_or_lower">480p or lower</string>
+    <string name="theme_opt_480p_short">≤480p</string>
+    <string name="theme_opt_1080p">1080p</string>
+    <string name="theme_opt_720p">720p</string>
     <string name="theme_opt_bd">Blu-ray</string>
     <string name="theme_opt_web">WEB</string>
     <string name="theme_opt_creditless">Creditless</string>
     <string name="theme_opt_with_credits">With credits</string>
+    <string name="theme_opt_credits_short">Credits</string>
     <string name="theme_opt_no_subtitles">No subtitles</string>
+    <string name="theme_opt_none_short">None</string>
     <string name="theme_opt_subtitled">Subtitled</string>
+    <string name="dm_default">Default</string>
+    <string name="dm_1dm">1DM</string>
+    <string name="dm_adm">ADM</string>
     <string name="theme_version_selected">Selected</string>
     <string name="theme_versions_action">%1$s, %2$s, versions</string>
     <string name="theme_versions_open">Open</string>
@@ -944,7 +952,7 @@
     <string name="question_2">What are some features of Editotsu?</string>
     <string name="answer_2">Some mentionable features of Editotsu are\n\n- High performance native libmpv player with anime skip and advanced subtitle/audio rendering.\n- Easy and functional way to both, watch anime and read manga and light novels, Ad Free.\n- A completely open source app with a nice UI &amp; Animations\n- 3rd party plugin support \n- Synchronize anime and manga real-time with AniList. Easily categorize anime and manga based on your current status. (Powered by AniList)\n- Find all shows using thoroughly and frequently updated list of all trending, popular and ongoing anime based on scores.\n- View extensive details about anime shows, movies and manga titles. It also features ability to countdown to the next episode of airing anime. (Powered by AniList &amp; MyAnimeList)</string>
 
-    <string name="question_3">Whats the difference between Stable, Beta &amp; Alpha versions?</string>
+    <string name="question_3">What\'s the difference between Stable, Beta &amp; Alpha versions?</string>
     <string name="answer_3">A Stable release is a version that has been tested as thoroughly as possible and is as reliable as we can make it.\n\nA Beta release is a version which is meant for testing new features or providing hot fixes.\n\nAn Alpha release is like a beta version but has many bugs. It gets frequent updates and has a high chance to break.\n\nIf you want a reliable app then go for the Stable. If you want the latest and greatest features and bugs then go for Alpha.</string>
 
     <string name="question_4">Is Editotsu available for PC?</string>
@@ -962,10 +970,10 @@
     <string name="question_9">How to enable NSFW content?</string>
     <string name="answer_9">You can enable NSFW content by enabling 18+ contents from this [link](https://anilist.co/settings/media). You also have to enable NSFW extensions in \`Settings > Extensions > NSFW extensions\` </string>
 
-    <string name="question_10">How to import my MAL/Kitsu lists to Anilist?</string>
+    <string name="question_10">How to import my MAL/Kitsu lists to AniList?</string>
     <string name="answer_10">Here is how you do it,\n\nExport:\n\n1. Go to this [link](https://malscraper.azurewebsites.net).\n2. Give your Kitsu/MAL username and download both anime and manga list. (They will be in XML format)\nNote: You have to write the username of the tracker you selected\n\nImport:\n\n1. After exporting your anime and manga list from Kitsu/MAL, now go [here](https://anilist.co/settings/import) \n2. Select/drop the anime XML file on the box above.\n|→Select/drop the manga XML file on the box below.</string>
 
-    <string name="question_11">How to import my Anilist/Kitsu lists to MAL?</string>
+    <string name="question_11">How to import my AniList/Kitsu lists to MAL?</string>
     <string name="answer_11">Here is how you do it,\n\nExport:\n\n1. Go to this [link](https://malscraper.azurewebsites.net/). \n2. Give your Anilist username/Kitsu ID in the \'Username/Kitsu User ID\' box. \n3. Select list type and enable \'update_on_import\'. \n4. Download the file; it will be in .xml format. Be sure to download both Anime and Manga lists.\n\nImport:\n1. To import it in your MAL account, go to this [link](https://myanimelist.net/import.php) and choose \'MyAnimeList Import\' as import type. \n2. Press on \'Choose File\'and select the downloaded anime/manga list XML file. \n3. Press on \'Import Data\'. \nCongratulations, you just imported the selected list to your MAL account.</string>
 
     <string name="question_12">Why can\'t I find a specific anime/manga title?</string>
@@ -986,7 +994,7 @@
     <string name="question_17">Some useful tips and tricks</string>
     <string name="answer_17">The following presents some tips and tricks you may or may not know about - \n \n \n - By hold pressing the Editotsu logo in settings, you can check if there are any new updates manually. \n \n - Hold pressing an error message/tag/synonym or title will copy it. \n \n - You can open an episode with other apps by hold pressing any server for that episode. This helps in streaming the episode using other video players or download the episode using download managers. \n \n - You can set up custom lists using this [link](https://anilist.co/settings/lists). (you need to be signed in) \n \n - If your episode/chapter is not being progressed automatically after you finish watching/reading it, then hold press the status bar(planning/repeating/watching button) of that anime/manga. The next time you start a chapter/finish an episode, you will stumble upon a popup. Press yes there. </string>
 
-    <string name="question_18">I can\'t login to Anilist.</string>
+    <string name="question_18">I can\'t log in to AniList</string>
     <string name="answer_18">The reason this happens is probably because you\'re not using the default browser.\n\n>You have to set Chrome as your default browser to login to Anilist.\n\n>It takes a few seconds for the login button to display changes.\n\nIf it doesn\'t work then you could possibly be IP banned from Anilist or your ISP banned Anilist themselves. We believe that this is highly unlikely so open [Anilist](https://anilist.co) in your browser to see if that\`s the case.</string>
 
     <string name="question_19">What is torrent? How do I use it?</string>
@@ -1012,7 +1020,7 @@
     <string name="import_action">Import</string>
     <string name="imported_subscriptions_count">Imported %1$d subscriptions</string>
     <string name="no_lists_available_to_import">No AniList lists available to import</string>
-    <string name="login_to_anilist_first">Please login to AniList first</string>
+    <string name="login_to_anilist_first">Log in to AniList first</string>
     <string name="episode_plural">Episodes</string>
     <string name="episode_singular">Episode</string>
     <string name="ep_short">ep</string>
@@ -1063,6 +1071,7 @@
     <string name="user_agent">User agent</string>
     <string name="custom_theme">Custom theme:</string>
     <string name="use_custom_theme">Custom theme</string>
+    <string name="theme_custom_short">Custom</string>
     <string name="use_unique_theme_for_each_item">Theme as anime/manga </string>
     <string name="oled_theme_variant">OLED theme variant</string>
     <string name="installed_anime">Installed anime</string>
@@ -2181,6 +2190,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
 
     <!-- Profile & Stats redesign -->
     <string name="profile_about">About</string>
+    <string name="profile">Profile</string>
+    <string name="feed">Feed</string>
     <string name="profile_overview">Overview</string>
     <string name="profile_view_all_stats">View full stats</string>
     <string name="profile_follow_back">Follow back</string>
@@ -2361,9 +2372,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="tile_incognito">Incognito</string>
     <string name="tile_rescue">Rescue</string>
     <string name="tile_offline">Offline</string>
-    <string name="mode_hint_incognito">Incognito: progress isn\'t saved</string>
-    <string name="mode_hint_rescue">Rescue: using MAL until AniList is back</string>
-    <string name="mode_hint_offline">Offline: only downloads and local files</string>
 
     <!-- List editor -->
     <string name="list_editor_more">More</string>

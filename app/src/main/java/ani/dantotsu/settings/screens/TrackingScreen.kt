@@ -44,7 +44,7 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
     override fun sections() = listOf(
         Section(R.string.settings_section_accounts, listOf(
             customRow("accounts", R.string.accounts_cards, R.layout.item_setting_accounts,
-                keywords = listOf(R.string.accounts_keywords)) { host, view ->
+                keywords = listOf(R.string.accounts_keywords, R.string.account_help)) { host, view ->
                 bindAccounts(host, ItemSettingAccountsBinding.bind(view))
             },
             switchRow(PrefName.MalFollowsAniList, R.string.mal_follows_anilist, R.string.mal_follows_anilist_desc,
@@ -230,12 +230,26 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
     }
 
     private fun confirmLogout(activity: android.app.Activity, logout: () -> Unit) {
-        activity.customAlertDialog().apply {
-            setTitle(R.string.logout)
-            setMessage(R.string.logout_confirm)
-            setPosButton(R.string.logout) { logout() }
-            setNegButton(R.string.cancel)
-            show()
+        val fm = (activity as? androidx.fragment.app.FragmentActivity)?.supportFragmentManager
+        if (fm != null) {
+            CustomBottomDialog.newInstance().apply {
+                setTitleText(activity.getString(R.string.logout))
+                setMessage(activity.getString(R.string.logout_confirm))
+                setNegativeButton(activity.getString(R.string.cancel)) { dismiss() }
+                setPositiveButton(activity.getString(R.string.logout)) {
+                    dismiss()
+                    logout()
+                }
+                show(fm, "logout_confirm")
+            }
+        } else {
+            activity.customAlertDialog().apply {
+                setTitle(R.string.logout)
+                setMessage(R.string.logout_confirm)
+                setPosButton(R.string.logout) { logout() }
+                setNegButton(R.string.cancel)
+                show()
+            }
         }
     }
 }

@@ -64,12 +64,17 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
             // the row's update flag comes from the repository list in memory, which can be stale:
             // fetch it again before deciding there is nothing to update
             val app = requireContext().applicationContext
-            lifecycleScope.launch {
-                runCatching { mangaExtensionManager.findAvailableExtensions() }
-                val fresh = mangaExtensionManager.installedExtensionsFlow.value.firstOrNull { it.pkgName == pkg.pkgName } ?: pkg
-                if (fresh.hasUpdate) ExtensionUpdateAll.run(app, listOf(updateItem(fresh)))
-                else snackString(app.getString(R.string.extension_update_no_update))
-            }
+            ExtensionUpdateAll.runOne(
+                context = app,
+                pkg = pkg.pkgName,
+                refresh = { mangaExtensionManager.findAvailableExtensions() },
+                resolve = {
+                    val fresh = mangaExtensionManager.installedExtensionsFlow.value
+                        .firstOrNull { it.pkgName == pkg.pkgName } ?: pkg
+                    if (fresh.hasUpdate) updateItem(fresh) else null
+                },
+                onNoUpdate = { snackString(app.getString(R.string.extension_update_no_update)) },
+            )
         }
     }
 
@@ -176,6 +181,11 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
                 )
             }
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            ExtensionUpdateAll.activePackages.collect { active ->
+                extensionsAdapter.setUpdatingPackages(active)
+            }
+        }
         ExtensionRefresh.bind(binding.extensionsSwipeRefresh, viewLifecycleOwner, MediaType.MANGA)
         extensionsAdapter.onListChanged = { count ->
             _binding?.let {
@@ -226,6 +236,18 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
     ) {
 
         var onListChanged: ((Int) -> Unit)? = null
+        private var updatingPackages: Set<String> = ExtensionUpdateAll.activePackages.value
+
+        fun setUpdatingPackages(active: Set<String>) {
+            val changed = ExtensionUpdateAll.changedPackages(updatingPackages, active)
+            if (changed.isEmpty()) return
+            updatingPackages = active
+            currentList.forEachIndexed { index, ext ->
+                if (ext.pkgName in changed) {
+                    notifyItemChanged(index, PAYLOAD_UPDATING)
+                }
+            }
+        }
 
         override fun onCurrentListChanged(
             previousList: MutableList<MangaExtension.Installed>,
@@ -251,6 +273,14 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
             return ViewHolder(view)
         }
 
+        override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
+            if (PAYLOAD_UPDATING in payloads) {
+                bindUpdating(holder, getItem(position))
+                return
+            }
+            super.onBindViewHolder(holder, position, payloads)
+        }
+
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val extension = getItem(position)
             val lang = getLanguageName(extension.lang)
@@ -269,18 +299,12 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
             if (!skipIcons) {
                 holder.extensionIconImageView.setImageDrawable(extension.icon)
             }
-            if (extension.hasUpdate) {
-                holder.updateView.isVisible = true
-            } else {
-                holder.updateView.isVisible = false
-            }
             // Redesign: uninstall lives in the row's ⋮ menu with settings.
             holder.deleteView.isVisible = false
-            holder.updateView.contentDescription =
-                holder.itemView.context.getString(R.string.extensions_row_update)
             holder.updateView.setOnClickListener {
                 onUpdateClicked(extension)
             }
+            bindUpdating(holder, extension)
             holder.settingsImageView.contentDescription =
                 holder.itemView.context.getString(R.string.extensions_more_options)
             holder.settingsImageView.setOnClickListener {
@@ -290,6 +314,34 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
                     onUninstall = { onUninstallClicked(extension) }
                 )
             }
+        }
+
+        private fun bindUpdating(holder: ViewHolder, extension: MangaExtension.Installed) {
+            val updating = extension.pkgName in updatingPackages
+            holder.updateView.isVisible = extension.hasUpdate || updating
+            holder.updateView.isClickable = !updating
+            holder.updateView.contentDescription = holder.itemView.context.getString(
+                if (updating) R.string.extension_update_step_installing else R.string.extensions_row_update
+            )
+            ExtensionUpdateAll.setSpinning(holder.updateView, updating)
+        }
+
+        override fun onViewAttachedToWindow(holder: ViewHolder) {
+            super.onViewAttachedToWindow(holder)
+            val pos = holder.bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION && pos < itemCount) {
+                bindUpdating(holder, getItem(pos))
+            }
+        }
+
+        override fun onViewDetachedFromWindow(holder: ViewHolder) {
+            super.onViewDetachedFromWindow(holder)
+            ExtensionUpdateAll.stopSpinning(holder.updateView)
+        }
+
+        override fun onViewRecycled(holder: ViewHolder) {
+            super.onViewRecycled(holder)
+            ExtensionUpdateAll.stopSpinning(holder.updateView)
         }
 
         fun filter(query: String, currentList: List<MangaExtension.Installed>) {
@@ -313,6 +365,7 @@ class InstalledMangaExtensionsFragment : Fragment(), SearchQueryHandler {
         }
 
         companion object {
+            private const val PAYLOAD_UPDATING = "updating"
             val DIFF_CALLBACK_INSTALLED =
                 object : DiffUtil.ItemCallback<MangaExtension.Installed>() {
                     override fun areItemsTheSame(

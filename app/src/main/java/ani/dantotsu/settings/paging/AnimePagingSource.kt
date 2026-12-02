@@ -1,13 +1,10 @@
 package ani.dantotsu.settings.paging
 
 import ani.dantotsu.settings.ExtensionRowText
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
+import ani.dantotsu.settings.ExtensionUpdateAll
 import android.content.res.ColorStateList
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import androidx.core.view.isGone
 import androidx.core.widget.ImageViewCompat
@@ -183,8 +180,6 @@ class AnimeExtensionAdapter(private val clickListener: OnAnimeInstallClickListen
     inner class AnimeExtensionViewHolder(private val binding: ItemExtensionAllBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        private var spinAnimator: ObjectAnimator? = null
-
         init {
             binding.closeTextView.setOnClickListener {
                 if (bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
@@ -215,34 +210,38 @@ class AnimeExtensionAdapter(private val clickListener: OnAnimeInstallClickListen
             setInstalling(installingKeys.contains("${extension.pkgName}|${extension.repository}"))
         }
 
-        private fun setInstalling(installing: Boolean) {
-            spinAnimator?.cancel()
-            spinAnimator = null
-            binding.closeTextView.rotation = 0f
+        fun setInstalling(installing: Boolean) {
             val tintAttr = if (installing) androidx.appcompat.R.attr.colorPrimary
             else com.google.android.material.R.attr.colorOnSurfaceVariant
             ImageViewCompat.setImageTintList(
                 binding.closeTextView,
                 ColorStateList.valueOf(MaterialColors.getColor(binding.closeTextView, tintAttr))
             )
-            if (installing) {
-                binding.closeTextView.setImageResource(R.drawable.ic_round_sync_24)
-                spinAnimator = ObjectAnimator.ofFloat(binding.closeTextView, View.ROTATION, 0f, 360f).apply {
-                    duration = 1000L
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = LinearInterpolator()
-                    start()
-                }
-            } else {
-                binding.closeTextView.setImageResource(R.drawable.ic_download_24)
-            }
+            binding.closeTextView.setImageResource(
+                if (installing) R.drawable.ic_round_sync_24 else R.drawable.ic_download_24
+            )
+            ExtensionUpdateAll.setSpinning(binding.closeTextView, installing)
         }
 
         fun clear() {
-            spinAnimator?.cancel()
-            spinAnimator = null
-            binding.closeTextView.rotation = 0f
+            ExtensionUpdateAll.stopSpinning(binding.closeTextView)
         }
+    }
+
+    override fun onViewAttachedToWindow(holder: AnimeExtensionViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        val pos = holder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION && pos < itemCount) {
+            val ext = getItem(pos)
+            if (ext != null && installingKeys.contains("${ext.pkgName}|${ext.repository}")) {
+                holder.setInstalling(true)
+            }
+        }
+    }
+
+    override fun onViewDetachedFromWindow(holder: AnimeExtensionViewHolder) {
+        super.onViewDetachedFromWindow(holder)
+        holder.clear()
     }
 
     override fun onViewRecycled(holder: AnimeExtensionViewHolder) {

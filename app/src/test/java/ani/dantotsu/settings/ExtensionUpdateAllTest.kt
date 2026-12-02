@@ -2,8 +2,10 @@ package ani.dantotsu.settings
 
 import eu.kanade.tachiyomi.extension.InstallStep
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtensionUpdateAllTest {
@@ -65,5 +67,23 @@ class ExtensionUpdateAllTest {
         // a download that never got past Downloading before the stream ended
         assertEquals(ExtensionUpdateAll.Failure.FAILED, ExtensionUpdateAll.failureOf(InstallStep.Downloading))
         assertEquals(ExtensionUpdateAll.Failure.NOT_LISTED, ExtensionUpdateAll.failureOf(null))
+    }
+
+    @Test
+    fun `batch is active only when every pending package is active`() {
+        assertFalse(ExtensionUpdateAll.isBatchActive(emptyList(), setOf("a")))
+        assertFalse(ExtensionUpdateAll.isBatchActive(listOf("a", "b"), setOf("a")))
+        assertTrue(ExtensionUpdateAll.isBatchActive(listOf("a", "b"), setOf("a", "b", "c")))
+    }
+
+    @Test
+    fun `changed packages reports only added or removed entries`() {
+        assertEquals(emptySet<String>(), ExtensionUpdateAll.changedPackages(setOf("a"), setOf("a")))
+        assertEquals(setOf("b", "c"), ExtensionUpdateAll.changedPackages(setOf("a", "b"), setOf("a", "c")))
+    }
+
+    @Test
+    fun `sync icon spins counter-clockwise to match arrowheads`() {
+        assertTrue(ExtensionUpdateAll.SYNC_SPIN_DEGREES < 0f)
     }
 }

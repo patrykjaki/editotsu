@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="10dp"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/swatchCard"
+        android:layout_width="84dp"
+        android:layout_height="104dp"
+        android:clickable="true"
+        android:focusable="true"
+        app:cardCornerRadius="18dp"
+        app:cardElevation="0dp"
+        app:strokeWidth="1dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:padding="8dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/swatchTopTitle"
+                        android:layout_width="28dp"
+                        android:layout_height="5dp" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <View
+                        android:id="@+id/swatchTopDot"
+                        android:layout_width="10dp"
+                        android:layout_height="10dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/swatchMiniCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="34dp"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="5dp">
+
+                    <View
+                        android:id="@+id/swatchPrimaryBar"
+                        android:layout_width="36dp"
+                        android:layout_height="5dp" />
+
+                    <View
+                        android:id="@+id/swatchSubBar"
+                        android:layout_width="24dp"
+                        android:layout_height="4dp"
+                        android:layout_marginTop="5dp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/swatchChipActive"
+                        android:layout_width="28dp"
+                        android:layout_height="10dp" />
+
+                    <View
+                        android:id="@+id/swatchChipIdle"
+                        android:layout_width="20dp"
+                        android:layout_height="10dp"
+                        android:layout_marginStart="4dp" />
+                </LinearLayout>
+
+                <Space
+                    android:layout_width="1dp"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <FrameLayout
+                    android:id="@+id/swatchNavPill"
+                    android:layout_width="44dp"
+                    android:layout_height="10dp"
+                    android:layout_gravity="center_horizontal">
+
+                    <View
+                        android:id="@+id/swatchNavActive"
+                        android:layout_width="14dp"
+                        android:layout_height="4dp"
+                        android:layout_gravity="center" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/swatchBadge"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="6dp"
+                android:padding="4dp"
+                android:visibility="gone"
+                tools:ignore="ContentDescription"
+                tools:srcCompat="@drawable/ic_chip_check"
+                tools:visibility="visible" />
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:id="@+id/swatchLabel"
+        android:layout_width="84dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/poppins"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textSize="12sp"
+        tools:text="Ocean" />
+</LinearLayout>

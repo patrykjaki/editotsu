@@ -235,6 +235,11 @@ class ExtensionsActivity : AppCompatActivity() {
         binding.extensionsBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
         observeUpdateBadges()
+
+        // A source's settings open before a recreate are restored by the fragment manager; show them.
+        if (supportFragmentManager.findFragmentById(R.id.fragmentExtensionsContainer) != null) {
+            showSourcePreferences(true, savedInstanceState?.getString(KEY_TITLE))
+        }
     }
 
     private fun observeUpdateBadges() {
@@ -259,7 +264,19 @@ class ExtensionsActivity : AppCompatActivity() {
                         updateTabBadge(MediaType.NOVEL, list.count(ExtensionUpdateAll::novelHasUpdate))
                     }
                 }
+                launch {
+                    ExtensionUpdateAll.activePackages.collect {
+                        updateInstalledBar(currentType, ExtensionPages.isInstalledStatusIndex(binding.viewPager.currentItem))
+                    }
+                }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::binding.isInitialized) {
+            ExtensionUpdateAll.setButtonIconSpinning(binding.extensionsUpdateAll, false)
         }
     }
 
@@ -289,6 +306,7 @@ class ExtensionsActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_PAGE, currentPage())
+        outState.putString(KEY_TITLE, binding.extensions.text.toString())
     }
 
     private fun currentPage(): Int =
@@ -429,6 +447,7 @@ class ExtensionsActivity : AppCompatActivity() {
             state.bind(binding.extensionsUpdateAll)
         } else {
             binding.extensionsUpdateAll.isVisible = false
+            ExtensionUpdateAll.setButtonIconSpinning(binding.extensionsUpdateAll, false)
         }
     }
 
@@ -538,6 +557,7 @@ class ExtensionsActivity : AppCompatActivity() {
 
     private companion object {
         const val KEY_PAGE = "extensions_page"
+        const val KEY_TITLE = "extensions_title"
         const val MENU_REFRESH = 1
         const val MENU_LANGUAGE = 2
         const val MENU_TEST = 3

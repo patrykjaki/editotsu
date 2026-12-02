@@ -55,30 +55,26 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <ImageView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/repoMoreImageView"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/icon_button_ripple"
             android:contentDescription="@string/repo_links"
-            android:padding="12dp"
-            android:scaleType="fitCenter"
             android:tooltipText="@string/repo_links"
-            app:srcCompat="@drawable/ic_round_dots_vertical_24"
-            app:tint="?attr/colorOnSurfaceVariant"
+            app:icon="@drawable/ic_round_dots_vertical_24"
+            app:iconTint="?attr/colorOnSurfaceVariant"
             tools:ignore="UnusedAttribute" />
 
-        <ImageView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/repoDeleteImageView"
+            style="@style/Widget.Editotsu.IconButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@drawable/icon_button_ripple"
             android:contentDescription="@string/remove"
-            android:padding="12dp"
-            android:scaleType="fitCenter"
             android:tooltipText="@string/remove"
-            app:srcCompat="@drawable/ic_round_delete_24"
-            app:tint="?attr/colorOnSurfaceVariant"
+            app:icon="@drawable/ic_round_delete_24"
+            app:iconTint="?attr/colorOnSurfaceVariant"
             tools:ignore="UnusedAttribute" />
 
     </LinearLayout>

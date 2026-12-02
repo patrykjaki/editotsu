@@ -2,11 +2,15 @@ package ani.dantotsu.settings
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
 import ani.dantotsu.currContext
 import ani.dantotsu.databinding.ActivityFaqBinding
 import ani.dantotsu.initActivity
+import ani.dantotsu.px
 import ani.dantotsu.themes.ThemeManager
 
 class FAQActivity : AppCompatActivity() {
@@ -117,7 +121,16 @@ class FAQActivity : AppCompatActivity() {
 
         initActivity(this)
 
-        binding.devsTitle2.setOnClickListener {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val bottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.faqToolbar.updatePadding(top = topInset)
+            binding.devsRecyclerView.updatePadding(bottom = bottomInset + 16f.px)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
+        binding.faqBack.setOnClickListener {
             onBackPressedDispatcher.onBackPressed()
         }
 

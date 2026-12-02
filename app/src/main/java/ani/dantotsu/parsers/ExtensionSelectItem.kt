@@ -36,6 +36,8 @@ class ExtensionSelectItem(
             isSelected = isChecked
             selectCallback(name, isChecked)
         }
+        val checkBox = viewBinding.extensionCheckBox
+        viewBinding.root.setOnClickListener { checkBox.toggle() }
     }
 
     override fun getLayout(): Int {

@@ -24,9 +24,11 @@ import ani.dantotsu.settings.rows.SettingsScreen
 import ani.dantotsu.settings.rows.actionRow
 import ani.dantotsu.settings.rows.choiceRow
 import ani.dantotsu.settings.rows.customRow
+import ani.dantotsu.settings.rows.segmentedRow
 import ani.dantotsu.settings.rows.stepperRow
 import ani.dantotsu.settings.rows.stepsRow
 import ani.dantotsu.settings.rows.switchRow
+import ani.dantotsu.settings.rows.textSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
@@ -117,10 +119,9 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 keys = listOf(PrefName.DownloadsDir),
                 current = { (it as SettingsDataActivity).downloadsPath() },
                 onClick = { host, _ -> changeDownloadDir(host) }),
-            choiceRow(PrefName.DownloadManager, R.string.download_manager_select, R.drawable.ic_download_24,
-                labels = { listOf("Default", "1DM", "ADM") },
-                details = { c -> listOf(null, c.getString(R.string.download_manager_external_desc, "1DM"),
-                    c.getString(R.string.download_manager_external_desc, "ADM")) }),
+            segmentedRow(PrefName.DownloadManager, R.string.download_manager_select, R.drawable.ic_download_24, listOf(
+                textSegment(R.string.dm_default), textSegment(R.string.dm_1dm), textSegment(R.string.dm_adm),
+            )),
             switchRow(PrefName.DownloadWifiOnly, R.string.download_wifi_only, icon = R.drawable.lan_24),
             // A stored 0 (the old "off") downloads one at a time, the same as 1.
             stepperRow(PrefName.MaxParallelDownloads, R.string.max_parallel_downloads, R.string.max_parallel_downloads_desc,

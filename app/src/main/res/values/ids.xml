@@ -14,4 +14,10 @@
     <!-- ExpressiveMotion: in-flight heart pop and stepper roll/nudge animators -->
     <item name="expressive_heart_anim" type="id" />
     <item name="expressive_roll_anim" type="id" />
+    <!-- ExtensionUpdateAll: active sync-icon rotation animator -->
+    <item name="extension_update_spin_anim" type="id" />
+    <!-- SearchActivity: fragment host container -->
+    <item name="searchFragmentContainer" type="id" />
+    <!-- ForumActivity: fragment host container -->
+    <item name="forumFragmentContainer" type="id" />
 </resources>

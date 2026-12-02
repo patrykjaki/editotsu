@@ -22,9 +22,9 @@
         android:id="@+id/addRepositoryText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="4dp"
         android:accessibilityHeading="true"
         android:fontFamily="@font/poppins_bold"
+        android:includeFontPadding="false"
         android:text="@string/add_repository"
         android:textColor="?attr/colorOnSurface"
         android:textSize="20sp"
@@ -34,8 +34,7 @@
         android:id="@+id/addRepositoryDescription"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="4dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:layout_marginBottom="16dp"
         android:fontFamily="@font/poppins"
         android:text="@string/add_repository_desc"
@@ -45,6 +44,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="top"
         android:orientation="horizontal">
 
         <com.google.android.material.textfield.TextInputLayout
@@ -64,26 +64,32 @@
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/repositoryInput"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="56dp"
                 android:fontFamily="@font/poppins"
+                android:gravity="center_vertical"
                 android:imeOptions="actionDone"
+                android:includeFontPadding="false"
                 android:inputType="textUri"
-                android:minHeight="56dp"
+                android:paddingVertical="0dp"
                 android:singleLine="true"
                 android:textColor="?attr/colorOnSurface"
                 android:textColorHint="?attr/colorOnSurfaceVariant"
                 android:textSize="16sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- True 56x56dp M3 Expressive Medium Filled Icon Button, flush top/bottom/right with the 56dp field. -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/addButton"
             style="@style/Widget.Editotsu.IconButton.Filled"
+            app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Medium"
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:layout_gravity="top"
             android:layout_marginStart="8dp"
             android:contentDescription="@string/extensions_empty_add_repository"
+            android:insetLeft="0dp"
             android:insetTop="0dp"
+            android:insetRight="0dp"
             android:insetBottom="0dp"
             android:padding="0dp"
             android:tooltipText="@string/extensions_empty_add_repository"
@@ -98,10 +104,10 @@
         android:id="@+id/currentRepositoriesText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="4dp"
         android:layout_marginTop="20dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginBottom="6dp"
         android:fontFamily="@font/poppins_semi_bold"
+        android:includeFontPadding="false"
         android:text="@string/current_repositories"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp" />
@@ -110,7 +116,6 @@
         android:id="@+id/repositoriesEmptyText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="4dp"
         android:layout_marginTop="16dp"
         android:fontFamily="@font/poppins"
         android:gravity="center"
