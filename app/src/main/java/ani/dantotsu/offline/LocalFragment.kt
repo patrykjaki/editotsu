@@ -62,7 +62,13 @@ import tachiyomi.source.local.entries.manga.LocalMangaSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class LocalFragment : Fragment(), OfflineAnimeSearchListener {
+class LocalFragment : Fragment(), OfflineAnimeSearchListener, ani.dantotsu.others.TabScrollable {
+
+    override fun scrollToTop() {
+        if (::gridView.isInitialized && gridView.canScrollVertically(-1)) {
+            gridView.smoothScrollToPositionFromTop(0, 0)
+        }
+    }
 
     private val localAnimeSource by lazy { LocalAnimeSource(Injekt.get<Application>()) }
     private val localMangaSource by lazy { LocalMangaSource(Injekt.get<Application>()) }
@@ -115,11 +121,14 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
     ): View {
         _binding = FragmentOfflinePageBinding.inflate(inflater, container, false)
 
+        val baseRootTop = binding.offlineRoot.paddingTop
         val baseGridBottom = binding.gridView.paddingBottom
+        binding.offlineRoot.updatePadding(top = baseRootTop + ani.dantotsu.statusBarHeight)
         binding.gridView.updatePadding(bottom = baseGridBottom + navBarHeight)
         binding.gridView1.updatePadding(bottom = baseGridBottom + navBarHeight)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(top = baseRootTop + if (bars.top > 0) bars.top else ani.dantotsu.statusBarHeight)
             val bottomPad = baseGridBottom + bars.bottom
             if (binding.gridView.paddingBottom < bottomPad) {
                 binding.gridView.updatePadding(bottom = bottomPad)
@@ -127,6 +136,7 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
             }
             insets
         }
+        ViewCompat.requestApplyInsets(binding.offlineRoot)
 
         updateSearchHint()
         binding.offlineSearchClear.setOnClickListener {
@@ -344,7 +354,8 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
         if (scanning) {
             b.total.text = formatHeading(heading, getString(R.string.offline_scanning))
             b.offlineEmptyState.isVisible = false
-            gridView.isVisible = true
+            // An empty grid that gets laid out drops its restored scroll position.
+            gridView.isVisible = ::adapter.isInitialized && adapter.count > 0
             return
         }
 
@@ -386,6 +397,8 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
     }
 
     private fun scanLocal() {
+        // Also when the new type is cached: a scan of the previous type must not fill this one.
+        scanJob.cancel()
         when (currentMode) {
             LocalMediaType.ANIME -> scanLocalAnime()
             LocalMediaType.MANGA -> scanLocalManga()
@@ -488,10 +501,10 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
                     }
 
                 val merged = (appDownloadedAnime + localItems).distinctBy { it.title.trim().lowercase() }
-                downloads = merged
-                animeDownloadsCache = merged
                 withContext(Dispatchers.Main) {
                     if (!isAdded || _binding == null) return@withContext
+                    downloads = merged
+                    animeDownloadsCache = merged
                     scanning = false
                     adapter.setItems(downloads)
                     if (currentQuery.isNotEmpty()) adapter.onSearchQuery(currentQuery)
@@ -603,10 +616,10 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
                     }
 
                 val merged = (appDownloadedManga + localItems).distinctBy { it.title.trim().lowercase() }
-                downloads = merged
-                mangaDownloadsCache = merged
                 withContext(Dispatchers.Main) {
                     if (!isAdded || _binding == null) return@withContext
+                    downloads = merged
+                    mangaDownloadsCache = merged
                     scanning = false
                     adapter.setItems(downloads)
                     if (currentQuery.isNotEmpty()) adapter.onSearchQuery(currentQuery)
@@ -749,10 +762,10 @@ class LocalFragment : Fragment(), OfflineAnimeSearchListener {
                         author = details.author ?: details.artist
                     )
                 }
-                downloads = newDownloads
-                novelDownloadsCache = newDownloads
                 withContext(Dispatchers.Main) {
                     if (!isAdded || _binding == null) return@withContext
+                    downloads = newDownloads
+                    novelDownloadsCache = newDownloads
                     scanning = false
                     adapter.setItems(downloads)
                     if (currentQuery.isNotEmpty()) adapter.onSearchQuery(currentQuery)

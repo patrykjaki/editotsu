@@ -34,12 +34,12 @@ import ani.dantotsu.isOnline
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.offline.LocalFragment
 import ani.dantotsu.selectedOption
+import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import nl.joery.animatedbottombar.AnimatedBottomBar
 
 class NoInternet : AppCompatActivity() {
     private lateinit var binding: ActivityNoInternetBinding
@@ -57,8 +57,8 @@ class NoInternet : AppCompatActivity() {
             goOnline()
         }
 
-        binding.offlineContent.updatePadding(top = statusBarHeight)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineContent) { v, insets ->
+        binding.offlineBanner.updatePadding(top = statusBarHeight)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineBanner) { v, insets ->
             val topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
             if (v.paddingTop < topInset) v.updatePadding(top = topInset)
             insets
@@ -76,8 +76,8 @@ class NoInternet : AppCompatActivity() {
 
         binding.root.doOnAttach {
             initActivity(this)
-            if (binding.offlineContent.paddingTop < statusBarHeight) {
-                binding.offlineContent.updatePadding(top = statusBarHeight)
+            if (binding.offlineBanner.paddingTop < statusBarHeight) {
+                binding.offlineBanner.updatePadding(top = statusBarHeight)
             }
             binding.includedNavbar.navbarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = navBarHeight
@@ -90,24 +90,40 @@ class NoInternet : AppCompatActivity() {
         val navbar = binding.includedNavbar.navbar
         ani.dantotsu.bottomBar = navbar
         navbar.visibility = View.VISIBLE
+        navbar.setOffline(true)
+        navbar.setIncognito(PrefManager.getVal(PrefName.Incognito))
         val mainViewPager = binding.viewpager
         mainViewPager.isUserInputEnabled = false
         mainViewPager.adapter = ViewPagerAdapter(supportFragmentManager, lifecycle)
-        mainViewPager.setPageTransformer(ZoomOutPageTransformer())
-        navbar.setOnTabSelectListener(object :
-            AnimatedBottomBar.OnTabSelectListener {
-            override fun onTabSelected(
-                lastIndex: Int,
-                lastTab: AnimatedBottomBar.Tab?,
-                newIndex: Int,
-                newTab: AnimatedBottomBar.Tab
-            ) {
-                navbar.animate().translationZ(12f).setDuration(200).start()
-                selectedOption = newIndex
-                mainViewPager.setCurrentItem(newIndex, false)
+        mainViewPager.setPageTransformer(null)
+        navbar.onTabSelected = { newIndex ->
+            navbar.animate().translationZ(12f).setDuration(200).start()
+            selectedOption = newIndex
+            mainViewPager.setCurrentItem(newIndex, false)
+            if (ani.dantotsu.others.animatorsEnabled(this)) {
+                mainViewPager.animate().cancel()
+                mainViewPager.alpha = 0.86f
+                mainViewPager.translationY = 6f * resources.displayMetrics.density
+                mainViewPager.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(160L)
+                    .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator())
+                    .start()
             }
-        })
-        navbar.selectTabAt(selectedOption)
+        }
+        navbar.onTabReselected = { pagerIndex ->
+            (supportFragmentManager.findFragmentByTag("f$pagerIndex") as? ani.dantotsu.others.TabScrollable)?.scrollToTop()
+        }
+        navbar.onProfileClicked = {
+            val pageType = when (selectedOption) {
+                0 -> SettingsDialogFragment.Companion.PageType.OfflineANIME
+                2 -> SettingsDialogFragment.Companion.PageType.OfflineMANGA
+                else -> SettingsDialogFragment.Companion.PageType.OfflineHOME
+            }
+            SettingsDialogFragment.newInstance(pageType).show(supportFragmentManager, "dialog")
+        }
+        navbar.setSelectedPagerIndex(selectedOption, animate = false)
         mainViewPager.setCurrentItem(selectedOption, false)
     }
 
@@ -161,6 +177,8 @@ class NoInternet : AppCompatActivity() {
             return
         }
         if (!PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
+            // turned off in the account menu, still open: closing it switches
+            if (supportFragmentManager.findFragmentByTag("dialog") is SettingsDialogFragment) return
             goOnline()
             return
         }

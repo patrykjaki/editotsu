@@ -1,17 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/navbar_container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_gravity="bottom">
+    android:layout_gravity="bottom"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
-    <nl.joery.animatedbottombar.AnimatedBottomBar
+    <ani.dantotsu.others.ExpressiveNavPill
         android:id="@+id/navbar"
-        style="@style/Widget.Editotsu.FloatingNavPill"
+        android:layout_width="310dp"
+        android:layout_height="60dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="24dp"
         android:visibility="gone"
-        app:abb_badgeBackgroundColor="#F44336"
-        app:abb_tabs="@menu/bottom_navbar_menu"
         tools:visibility="visible" />
 </FrameLayout>

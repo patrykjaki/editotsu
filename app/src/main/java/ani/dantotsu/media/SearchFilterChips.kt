@@ -26,7 +26,7 @@ import com.google.android.material.color.MaterialColors
  * [ChipRowTransition] moves the chips between the two.
  */
 class SearchFilterChips(
-    private val activity: SearchActivity,
+    private val host: SearchHost,
     private val row: LinearLayout,
     private val type: SearchType,
     private val currentQuery: () -> String,
@@ -34,6 +34,7 @@ class SearchFilterChips(
     private val filters: AniMangaSearchResults?,
     private val onChanged: () -> Unit,
 ) {
+    private val activity get() = host.hostActivity
     private val anime = type == SearchType.ANIME
     private val rescue: Boolean = PrefManager.getVal(PrefName.RescueMode)
 
@@ -77,7 +78,7 @@ class SearchFilterChips(
             val next = if (folded) SearchType.ALL else of
             if (next == type) return@setOnClickListener
             val query = currentQuery()
-            activity.switchToType(
+            host.switchToType(
                 nextType = next,
                 query = query.takeIf { it.isNotBlank() },
                 autoSearch = query.isNotBlank(),

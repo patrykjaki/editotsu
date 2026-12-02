@@ -14,25 +14,25 @@ import ani.dantotsu.others.imagesearch.ImageSearchActivity
  * Controller for mixed "All" search (Home) as well as character, staff, studio and user search:
  * pinned search bar, type chip (no Filters button), recents, plus image search & browse-by-genre in All.
  */
-class SupportingSearchAdapter(private val activity: SearchActivity, private val type: SearchType) :
-    HeaderInterface(activity.binding) {
+class SupportingSearchAdapter(private val host: SearchHost, private val type: SearchType) :
+    HeaderInterface(host.binding) {
 
     private var currentSearchText: String?
         get() = when (type) {
-            SearchType.ALL -> activity.mixedResult.search
-            SearchType.CHARACTER -> activity.characterResult.search
-            SearchType.STUDIO -> activity.studioResult.search
-            SearchType.STAFF -> activity.staffResult.search
-            SearchType.USER -> activity.userResult.search
+            SearchType.ALL -> host.mixedResult.search
+            SearchType.CHARACTER -> host.characterResult.search
+            SearchType.STUDIO -> host.studioResult.search
+            SearchType.STAFF -> host.staffResult.search
+            SearchType.USER -> host.userResult.search
             else -> throw IllegalArgumentException("Invalid search type")
         }
         set(value) {
             when (type) {
-                SearchType.ALL -> activity.mixedResult.search = value
-                SearchType.CHARACTER -> activity.characterResult.search = value
-                SearchType.STUDIO -> activity.studioResult.search = value
-                SearchType.STAFF -> activity.staffResult.search = value
-                SearchType.USER -> activity.userResult.search = value
+                SearchType.ALL -> host.mixedResult.search = value
+                SearchType.CHARACTER -> host.characterResult.search = value
+                SearchType.STUDIO -> host.studioResult.search = value
+                SearchType.STAFF -> host.staffResult.search = value
+                SearchType.USER -> host.userResult.search = value
                 else -> throw IllegalArgumentException("Invalid search type")
             }
         }
@@ -40,19 +40,19 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
     private fun searchTitle(debounceMs: Long) {
         val searchText = binding.searchBarText.text?.toString()?.takeIf { it.isNotEmpty() }
         currentSearchText = searchText
-        activity.search(debounceMs)
+        host.search(debounceMs)
     }
 
     override fun bind() {
-        if (activity.searchType == SearchType.MANGA || activity.searchType == SearchType.ANIME) {
+        if (host.searchType == SearchType.MANGA || host.searchType == SearchType.ANIME) {
             throw IllegalArgumentException("Invalid search type (wrong adapter)")
         }
         val isAll = type == SearchType.ALL
         showsGenres = isAll
 
-        bindChrome(activity, type) { picked ->
+        bindChrome(host, type) { picked ->
             setQueryText(picked)
-            hideKeyboard(activity)
+            hideKeyboard(host)
             addHistory()
             searchTitle(debounceMs = 0L)
         }
@@ -60,13 +60,14 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
         binding.searchByImage.isVisible = isAll
         if (isAll) {
             binding.searchByImage.setOnClickListener {
+                val activity = host.hostActivity
                 activity.startActivity(Intent(activity, ImageSearchActivity::class.java))
             }
         }
         if (isAll) {
-            bindGenres(activity) { genre ->
-                hideKeyboard(activity)
-                activity.switchToType(
+            bindGenres(host) { genre ->
+                hideKeyboard(host)
+                host.switchToType(
                     nextType = SearchType.ANIME,
                     genre = genre,
                     sortBy = Anilist.sortBy[2],
@@ -78,7 +79,7 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
             binding.searchGenreList.visibility = View.GONE
         }
 
-        bindChips(activity, type, null) {}
+        bindChips(host, type, null) {}
 
         binding.searchBarText.removeTextChangedListener(textWatcher)
         setQueryText(currentSearchText)
@@ -93,7 +94,7 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
                 if (programmaticTextChange) return
                 if (s.toString().isBlank()) {
                     currentSearchText = null
-                    activity.showIdle()
+                    host.showIdle()
                 } else {
                     searchTitle(debounceMs = 400L)
                 }
@@ -108,7 +109,7 @@ class SupportingSearchAdapter(private val activity: SearchActivity, private val 
                     if (binding.searchBarText.text.toString().isNotBlank()) {
                         searchTitle(debounceMs = 0L)
                     }
-                    hideKeyboard(activity)
+                    hideKeyboard(host)
                     true
                 }
 

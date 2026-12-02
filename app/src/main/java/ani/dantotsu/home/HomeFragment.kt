@@ -68,9 +68,14 @@ import kotlin.math.max
 import kotlin.math.min
 
 
-class HomeFragment : Fragment() {
+class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
+
+    override fun scrollToTop() {
+        val scroll = _binding?.homeScroll ?: return
+        if (scroll.scrollY > 0) scroll.smoothScrollTo(0, 0)
+    }
     private val oneTapPlay = OneTapPlayCoordinator { loadingId ->
         (_binding?.homeWatchingRecyclerView?.adapter as? MediaAdaptor)?.setLoadingPlayMediaId(loadingId)
     }
@@ -121,11 +126,21 @@ class HomeFragment : Fragment() {
                 val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
                 if (rescueMode && MAL.token != null) {
                     binding.homeUserName.text = MAL.username ?: Anilist.username
-                    binding.homeUserAvatar.loadImage(MAL.avatar ?: Anilist.avatar)
                 } else {
                     binding.homeUserName.text = Anilist.username
-                    binding.homeUserAvatar.loadImage(Anilist.avatar)
                 }
+                val canOpenNotifications = !rescueMode && Anilist.token != null
+                binding.homeUserAvatar.setImageResource(
+                    when {
+                        !canOpenNotifications -> R.drawable.ic_round_settings_24
+                        Anilist.unreadNotificationCount > 0 -> R.drawable.ic_round_notifications_active_24
+                        else -> R.drawable.ic_round_notifications_none_24
+                    }
+                )
+                binding.homeUserAvatarContainer.contentDescription = getString(
+                    if (canOpenNotifications) R.string.notifications else R.string.settings
+                )
+                bottomBarOrNull?.refreshAccount()
 
                 if (!rescueMode) {
                     binding.homeUserEpisodesWatched.text = Anilist.episodesWatched?.toString() ?: "—"
@@ -182,7 +197,7 @@ class HomeFragment : Fragment() {
                 snackString(currContext()?.getString(R.string.please_reload))
             }
         }
-        binding.homeUserAvatarContainer.setSafeOnClickListener {
+        val openAccount: (View) -> Unit = {
             val dialogFragment =
                 SettingsDialogFragment.newInstance(SettingsDialogFragment.Companion.PageType.HOME)
             dialogFragment.show(
@@ -190,22 +205,16 @@ class HomeFragment : Fragment() {
                 "dialog"
             )
         }
-        // home opens straight to mixed "All" search (anime, manga, characters, staff, studios, users)
-        binding.searchImageContainer.setSafeOnClickListener { view ->
-            val ctx = view.context
-            ContextCompat.startActivity(
-                ctx,
-                Intent(ctx, ani.dantotsu.media.SearchActivity::class.java).putExtra("type", "ALL"),
-                null,
-            )
-        }
-        binding.homeUserAvatarContainer.setOnLongClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val openProfile: (View) -> Unit = {
             if (!PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
-                ContextCompat.startActivity(
-                    requireContext(), Intent(requireContext(), ProfileActivity::class.java)
-                        .putExtra("userId", Anilist.userid), null
-                )
+                if (Anilist.token != null && Anilist.userid != null) {
+                    ContextCompat.startActivity(
+                        requireContext(), Intent(requireContext(), ProfileActivity::class.java)
+                            .putExtra("userId", Anilist.userid), null
+                    )
+                } else {
+                    openAccount(it)
+                }
             } else {
                 val malUsername = MAL.username
                 if (!malUsername.isNullOrBlank()) {
@@ -221,7 +230,44 @@ class HomeFragment : Fragment() {
                     snackString(getString(R.string.rescue_mode_active))
                 }
             }
-            false
+        }
+        binding.homeUserDataContainer.setSafeOnClickListener(onSafeClick = openProfile)
+        binding.homeUserAvatarContainer.setSafeOnClickListener {
+            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+            if (!rescueMode && Anilist.token != null) {
+                ContextCompat.startActivity(
+                    requireContext(),
+                    Intent(requireContext(), ani.dantotsu.profile.notification.NotificationActivity::class.java),
+                    null,
+                )
+            } else {
+                ContextCompat.startActivity(
+                    requireContext(),
+                    Intent(requireContext(), ani.dantotsu.settings.SettingsActivity::class.java),
+                    null,
+                )
+            }
+        }
+        binding.homeIncognito.setSafeOnClickListener(onSafeClick = openAccount)
+        PrefManager.getLiveVal(PrefName.Incognito, false).asLiveBool()
+            .observe(viewLifecycleOwner) { binding.homeIncognito.isVisible = it }
+        // home opens straight to mixed "All" search (anime, manga, characters, staff, studios, users)
+        binding.searchImageContainer.setSafeOnClickListener { view ->
+            val ctx = view.context
+            ContextCompat.startActivity(
+                ctx,
+                Intent(ctx, ani.dantotsu.media.SearchActivity::class.java).putExtra("type", "ALL"),
+                null,
+            )
+        }
+        binding.homeUserAvatarContainer.setOnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            ContextCompat.startActivity(
+                requireContext(),
+                Intent(requireContext(), ani.dantotsu.settings.SettingsActivity::class.java),
+                null,
+            )
+            true
         }
 
         binding.homeContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
@@ -665,6 +711,17 @@ class HomeFragment : Fragment() {
             binding.homePlannedAnimeContainer,
         )
 
+        // Also when the page is made again over lists it already holds, and nothing is refreshed.
+        fun applyOrder() {
+            var insertIndex = binding.homeContainer.indexOfChild(binding.homeHiddenItemsContainer) + 1
+            HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder)).forEach { i ->
+                val container = containers.getOrNull(i) ?: return@forEach
+                binding.homeContainer.removeView(container)
+                binding.homeContainer.addView(container, insertIndex++)
+            }
+        }
+        applyOrder()
+
         var running = false
         val live = Refresh.activity.getOrPut(1) { MutableLiveData(true) }
 
@@ -803,9 +860,6 @@ class HomeFragment : Fragment() {
                     val homeLayoutShow = HomeLayoutDefaults.normalizeVisibility(
                         PrefManager.getVal(PrefName.HomeLayout)
                     )
-                    val homeLayoutOrder = HomeLayoutDefaults.normalizeOrder(
-                        PrefManager.getVal(PrefName.HomeLayoutOrder)
-                    )
 
                     withContext(Dispatchers.Main) {
                         containers.indices.forEach { i ->
@@ -817,16 +871,7 @@ class HomeFragment : Fragment() {
                         }
                         updateWatchNextVisibility(model.getWatchNext().value)
 
-                        var insertIndex = binding.homeContainer.indexOfChild(binding.homeHiddenItemsContainer) + 1
-
-                        homeLayoutOrder.forEach { i ->
-                            val container = containers.getOrNull(i)
-                            if (container != null) {
-                                binding.homeContainer.removeView(container)
-                                binding.homeContainer.addView(container, insertIndex)
-                                insertIndex++
-                            }
-                        }
+                        applyOrder()
                     }
 
                     val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
@@ -861,7 +906,15 @@ class HomeFragment : Fragment() {
         if (!model.loaded) Refresh.activity[1]!!.postValue(true)
         if (_binding != null) {
             val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-            binding.homeNotificationCount.isVisible = !rescueMode
+            val canOpenNotifications = !rescueMode && Anilist.token != null
+            binding.homeUserAvatar.setImageResource(
+                when {
+                    !canOpenNotifications -> R.drawable.ic_round_settings_24
+                    Anilist.unreadNotificationCount > 0 -> R.drawable.ic_round_notifications_active_24
+                    else -> R.drawable.ic_round_notifications_none_24
+                }
+            )
+            binding.homeNotificationCount.isVisible = canOpenNotifications
                     && Anilist.unreadNotificationCount > 0
                     && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
             binding.homeNotificationCount.text = Anilist.unreadNotificationCount.toString()

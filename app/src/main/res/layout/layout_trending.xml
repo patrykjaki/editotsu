@@ -11,7 +11,7 @@
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/trendingViewPager"
             android:layout_width="match_parent"
-            android:layout_height="464dp" />
+            android:layout_height="396dp" />
 
         <LinearLayout
             android:id="@+id/titleContainer"
@@ -21,7 +21,8 @@
             android:layout_marginTop="12dp"
             android:baselineAligned="false"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/searchBar"

@@ -28,6 +28,7 @@ import ani.dantotsu.databinding.FragmentMangaBinding
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.ProgressAdapter
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -42,9 +43,13 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
-class MangaFragment : Fragment() {
+class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private var _binding: FragmentMangaBinding? = null
     private val binding get() = _binding!!
+
+    override fun scrollToTop() {
+        _binding?.mangaPageRecyclerView?.smoothScrollToTop()
+    }
     private lateinit var mangaPageAdapter: MangaPageAdapter
 
     val model: AnilistMangaViewModel by activityViewModels()
@@ -129,8 +134,7 @@ class MangaFragment : Fragment() {
         }
 
         binding.mangaPageScrollTop.setOnClickListener {
-            binding.mangaPageRecyclerView.scrollToPosition(4)
-            binding.mangaPageRecyclerView.smoothScrollToPosition(0)
+            scrollToTop()
         }
 
         binding.mangaPageRecyclerView.addOnScrollListener(object :

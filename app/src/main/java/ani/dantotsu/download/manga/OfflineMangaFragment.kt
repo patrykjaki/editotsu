@@ -67,7 +67,13 @@ import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
+class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener, ani.dantotsu.others.TabScrollable {
+
+    override fun scrollToTop() {
+        if (::gridView.isInitialized && gridView.canScrollVertically(-1)) {
+            gridView.smoothScrollToPositionFromTop(0, 0)
+        }
+    }
 
     private val downloadManager = Injekt.get<DownloadsManager>()
     private var _binding: FragmentOfflinePageBinding? = null
@@ -77,6 +83,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
     private lateinit var adapter: OfflineMangaAdapter
     private var downloadsJob: Job = Job()
     private var currentQuery: String = ""
+    private var loaded = false
 
     /**
      * Ordered scope-delete completion (whole-title / purge-all). Refreshes the grid
@@ -103,11 +110,14 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
     ): View {
         _binding = FragmentOfflinePageBinding.inflate(inflater, container, false)
 
+        val baseRootTop = binding.offlineRoot.paddingTop
         val baseGridBottom = binding.gridView.paddingBottom
+        binding.offlineRoot.updatePadding(top = baseRootTop + ani.dantotsu.statusBarHeight)
         binding.gridView.updatePadding(bottom = baseGridBottom + navBarHeight)
         binding.gridView1.updatePadding(bottom = baseGridBottom + navBarHeight)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { _, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.offlineRoot) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(top = baseRootTop + if (bars.top > 0) bars.top else ani.dantotsu.statusBarHeight)
             val bottomPad = baseGridBottom + bars.bottom
             if (binding.gridView.paddingBottom < bottomPad) {
                 binding.gridView.updatePadding(bottom = bottomPad)
@@ -115,6 +125,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
             }
             insets
         }
+        ViewCompat.requestApplyInsets(binding.offlineRoot)
 
         binding.animeSearchBarText.hint = getString(R.string.offline_search_manga)
         binding.offlineSearchClear.setOnClickListener {
@@ -306,7 +317,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
         }
 
         val isEmpty = count == 0
-        b.offlineEmptyState.isVisible = isEmpty
+        b.offlineEmptyState.isVisible = isEmpty && loaded
         gridView.isVisible = !isEmpty
         if (isEmpty) {
             b.offlineEmptyIcon.setImageResource(
@@ -335,6 +346,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        loaded = false
         downloadsJob.cancel()
         runCatching { requireContext().unregisterReceiver(scopeDeleteReceiver) }
         _binding = null
@@ -351,7 +363,6 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
     }
 
     private fun getDownloads() {
-        downloads = listOf()
         if (downloadsJob.isActive) {
             downloadsJob.cancel()
         }
@@ -383,6 +394,7 @@ class OfflineMangaFragment : Fragment(), OfflineMangaSearchListener {
             downloads += newNovelDownloads
             withContext(Dispatchers.Main) {
                 if (!isAdded || _binding == null) return@withContext
+                loaded = true
                 adapter.setItems(downloads)
                 if (currentQuery.isNotEmpty()) adapter.onSearchQuery(currentQuery)
                 updateHeaderAndEmptyState()

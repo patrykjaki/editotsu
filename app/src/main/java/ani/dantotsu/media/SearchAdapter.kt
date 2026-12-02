@@ -21,19 +21,19 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 
 /** Controller for anime and manga search: pinned bar, filter chips, reset button, recents + genre tiles, and results header. */
-class SearchAdapter(private val activity: SearchActivity, private val type: SearchType) :
-    HeaderInterface(activity.binding) {
+class SearchAdapter(private val host: SearchHost, private val type: SearchType) :
+    HeaderInterface(host.binding) {
 
     private var chips: SearchFilterChips? = null
-    private val resultsHeader = ResultsHeaderAdapter(activity)
+    private val resultsHeader = ResultsHeaderAdapter(host)
 
     override fun resultsHeaderAdapter(): RecyclerView.Adapter<*> = resultsHeader
 
     override fun hasActiveFilters(): Boolean =
-        SearchStatePolicy.hasActiveFilters(activity.aniMangaResult)
+        SearchStatePolicy.hasActiveFilters(host.aniMangaResult)
 
     override fun resetFilters() {
-        SearchStatePolicy.clearFilters(activity.aniMangaResult)
+        SearchStatePolicy.clearFilters(host.aniMangaResult)
         applyFiltersChanged()
     }
 
@@ -43,47 +43,48 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
 
     private fun searchTitle(debounceMs: Long) {
         val raw = binding.searchBarText.text?.toString().orEmpty()
-        activity.aniMangaResult.search = raw.takeIf { it.isNotEmpty() }
+        host.aniMangaResult.search = raw.takeIf { it.isNotEmpty() }
         if (raw.equals("hentai", true)) {
             openLinkInBrowser("https://www.youtube.com/watch?v=GgJrEOo0QoA")
         }
         if (raw.equals("ciapciap", true)) {
             openLinkInBrowser("https://www.tiktok.com/@hejsiematuedi")
         }
-        activity.search(debounceMs)
+        host.search(debounceMs)
     }
 
     private fun applyFiltersChanged() {
         refreshChips()
         if (binding.searchBarText.text.toString().isBlank() && !hasActiveFilters()) {
-            activity.aniMangaResult.search = null
-            activity.showIdle()
+            host.aniMangaResult.search = null
+            host.showIdle()
         } else {
             searchTitle(debounceMs = 0L)
         }
     }
 
     override fun bind() {
-        if (activity.searchType != SearchType.MANGA && activity.searchType != SearchType.ANIME) {
+        if (host.searchType != SearchType.MANGA && host.searchType != SearchType.ANIME) {
             throw IllegalArgumentException("Invalid search type (wrong adapter)")
         }
         showsGenres = true
 
-        bindChrome(activity, type) { picked ->
+        bindChrome(host, type) { picked ->
             setQueryText(picked)
-            hideKeyboard(activity)
+            hideKeyboard(host)
             addHistory()
             searchTitle(debounceMs = 0L)
         }
 
         binding.searchBarText.removeTextChangedListener(textWatcher)
-        setQueryText(activity.aniMangaResult.search)
+        setQueryText(host.aniMangaResult.search)
 
-        chips = bindChips(activity, type, activity.aniMangaResult) { applyFiltersChanged() }
-        activity.updateChips = { refreshChips() }
+        chips = bindChips(host, type, host.aniMangaResult) { applyFiltersChanged() }
+        host.updateChips = { refreshChips() }
 
-        binding.searchByImage.isVisible = activity.aniMangaResult.type == "ANIME"
+        binding.searchByImage.isVisible = host.aniMangaResult.type == "ANIME"
         binding.searchByImage.setOnClickListener {
+            val activity = host.hostActivity
             activity.startActivity(Intent(activity, ImageSearchActivity::class.java))
         }
 
@@ -95,8 +96,8 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
                 if (programmaticTextChange) return
                 if (s.toString().isBlank() && !hasActiveFilters()) {
-                    activity.aniMangaResult.search = null
-                    activity.showIdle()
+                    host.aniMangaResult.search = null
+                    host.showIdle()
                 } else {
                     searchTitle(debounceMs = 400L)
                 }
@@ -111,7 +112,7 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
                     if (binding.searchBarText.text.toString().isNotBlank() || hasActiveFilters()) {
                         searchTitle(debounceMs = 0L)
                     }
-                    hideKeyboard(activity)
+                    hideKeyboard(host)
                     true
                 }
 
@@ -119,11 +120,11 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
             }
         }
 
-        bindGenres(activity) { genre ->
-            activity.aniMangaResult.genres = mutableListOf(genre)
-            activity.aniMangaResult.sort = Anilist.sortBy[2]
+        bindGenres(host) { genre ->
+            host.aniMangaResult.genres = mutableListOf(genre)
+            host.aniMangaResult.sort = Anilist.sortBy[2]
             refreshChips()
-            hideKeyboard(activity)
+            hideKeyboard(host)
             searchTitle(debounceMs = 0L)
         }
         updateIdleSections()
@@ -133,7 +134,7 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
     }
 
     /** Scrollable row above anime/manga results: end-aligned M3 segmented grid/list switcher. */
-    private class ResultsHeaderAdapter(private val activity: SearchActivity) :
+    private class ResultsHeaderAdapter(private val host: SearchHost) :
         RecyclerView.Adapter<ResultsHeaderAdapter.ViewHolder>() {
 
         override fun getItemCount(): Int = 1
@@ -152,18 +153,18 @@ class SearchAdapter(private val activity: SearchActivity, private val type: Sear
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val toggle = holder.binding.searchViewToggle.root
             fun keyline() {
-                val grid = activity.style == 0
+                val grid = host.style == 0
                 val side = if (grid) 6f.px else 0
                 // list cards have 4dp top margin vs 6dp cover inset on grid; pad 2dp so both sit 10dp under the toggle
                 val bottom = if (grid) 0 else 2f.px
                 holder.binding.root.updatePaddingRelative(start = side, end = side, bottom = bottom)
             }
             keyline()
-            toggle.bindLayoutToggle(grid = activity.style == 0) { grid ->
-                activity.style = if (grid) 0 else 1
-                PrefManager.setVal(PrefName.SearchStyle, activity.style)
+            toggle.bindLayoutToggle(grid = host.style == 0) { grid ->
+                host.style = if (grid) 0 else 1
+                PrefManager.setVal(PrefName.SearchStyle, host.style)
                 keyline()
-                activity.recycler()
+                host.recycler()
             }
         }
 

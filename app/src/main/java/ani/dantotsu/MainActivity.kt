@@ -23,9 +23,13 @@ import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.animation.doOnEnd
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updateMargins
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -56,14 +60,18 @@ import ani.dantotsu.download.manga.OfflineMangaFragment
 import ani.dantotsu.home.NoInternet
 import ani.dantotsu.offline.LocalFragment
 import ani.dantotsu.media.MediaDetailsActivity
+import ani.dantotsu.media.SearchFragment
 import ani.dantotsu.notifications.TaskScheduler
 import ani.dantotsu.others.CustomBottomDialog
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.animatorsEnabled
 import ani.dantotsu.others.calc.CalcActivity
 import ani.dantotsu.profile.ProfileActivity
 import ani.dantotsu.profile.activity.FeedActivity
 import ani.dantotsu.profile.notification.NotificationActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.ExtensionsActivity
+import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
@@ -81,7 +89,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.joery.animatedbottombar.AnimatedBottomBar
 import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -89,11 +96,11 @@ import java.io.Serializable
 
 
 class MainActivity : AppCompatActivity() {
-    // what each tab (anime, home, manga) has under the status bar right now: artwork or plain background
-    private val artworkUnderStatusBar = booleanArrayOf(true, false, true)
+    // what each tab (anime, home, manga, search) has under the status bar right now: artwork or plain background
+    private val artworkUnderStatusBar = booleanArrayOf(true, false, true, false)
 
     fun setArtworkUnderStatusBar(tab: Int, artwork: Boolean) {
-        if (artworkUnderStatusBar[tab] == artwork) return
+        if (tab !in artworkUnderStatusBar.indices || artworkUnderStatusBar[tab] == artwork) return
         artworkUnderStatusBar[tab] = artwork
         if (tab == selectedOption) statusBarOverArtwork(artwork)
     }
@@ -101,6 +108,7 @@ class MainActivity : AppCompatActivity() {
     private val scope = lifecycleScope
     private var load = false
     private var seenAccountVersion = accountVersion
+    private var navbarHiddenForIme = false
 
 
     @kotlin.OptIn(DelicateCoroutinesApi::class)
@@ -108,6 +116,10 @@ class MainActivity : AppCompatActivity() {
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // a change not applied yet when this page was made again is still to be applied
+        savedInstanceState?.let {
+            seenAccountVersion = it.getInt(STATE_ACCOUNT, accountVersion).coerceAtMost(accountVersion)
+        }
         if (!isTaskRoot && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && intent.action == Intent.ACTION_MAIN) {
             finish()
             return
@@ -142,22 +154,18 @@ class MainActivity : AppCompatActivity() {
             handleViewIntent(intent)
         }
 
-        val bottomNavBar = findViewById<AnimatedBottomBar>(R.id.navbar)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-
-            val backgroundDrawable = bottomNavBar.background as GradientDrawable
-            val currentColor = backgroundDrawable.color?.defaultColor ?: 0
-            val semiTransparentColor = (currentColor and 0x00FFFFFF) or 0xF9000000.toInt()
-            backgroundDrawable.setColor(semiTransparentColor)
-            bottomNavBar.background = backgroundDrawable
-        }
-        bottomNavBar.background = ContextCompat.getDrawable(this, R.drawable.bottom_nav_gray)
-
         incognitoNotification(this)
 
-        // First back shows "back again to exit" and turns this off; the second back is
-        // the system's, so it gets the predictive back-to-home preview.
+        // Back on the Search tab unwinds Search first, then returns to Home.
+        // Otherwise first back shows "back again to exit" and turns this off so the second back
+        // gets the system's predictive back-to-home preview.
         onBackPressedDispatcher.addCallback(this) {
+            if (selectedOption == 3) {
+                val searchFrag = supportFragmentManager.findFragmentByTag("f3") as? SearchFragment
+                if (searchFrag?.handleTabBack() == true) return@addCallback
+                if (::binding.isInitialized) binding.includedNavbar.navbar.selectTabAt(1)
+                return@addCallback
+            }
             isEnabled = false
             val callback = this
             val snack = snackString(this@MainActivity.getString(R.string.back_to_exit))
@@ -217,14 +225,11 @@ class MainActivity : AppCompatActivity() {
         binding.root.doOnAttach {
             initActivity(this)
             val preferences: SourcePreferences = Injekt.get()
-            if (fresh && (preferences.animeExtensionUpdatesCount().get() > 0 ||
-                    preferences.mangaExtensionUpdatesCount().get() > 0)
-            ) {
-                snackString(R.string.extension_updates_available)
-                    ?.setDuration(Snackbar.LENGTH_SHORT)
-                    ?.setAction(R.string.review) {
-                        startActivity(Intent(this, ExtensionsActivity::class.java))
-                    }
+            val pendingExtUpdates =
+                preferences.animeExtensionUpdatesCount().get() +
+                    preferences.mangaExtensionUpdatesCount().get()
+            if (fresh && pendingExtUpdates > 0) {
+                showExtensionUpdateBanner(pendingExtUpdates)
             }
             window.navigationBarColor = ContextCompat.getColor(this, android.R.color.transparent)
             selectedOption = if (savedInstanceState?.containsKey(STATE_TAB) == true) {
@@ -249,27 +254,40 @@ class MainActivity : AppCompatActivity() {
             mainViewPager.isUserInputEnabled = false
             mainViewPager.adapter =
                 ViewPagerAdapter(supportFragmentManager, lifecycle)
-            mainViewPager.setPageTransformer(ZoomOutPageTransformer())
-            // Build the other two tabs after the first has had time to load, and keep all three,
-            // so switching tabs shows a ready page instead of an empty one while it is created.
-            // Not at once: the first tab's start-up loading goes first.
-            mainViewPager.postDelayed({ mainViewPager.offscreenPageLimit = 2 }, 1500)
-            navbar.selectTabAt(selectedOption)
-            statusBarOverArtwork(artworkUnderStatusBar[selectedOption])
-            navbar.setOnTabSelectListener(object :
-                AnimatedBottomBar.OnTabSelectListener {
-                override fun onTabSelected(
-                    lastIndex: Int,
-                    lastTab: AnimatedBottomBar.Tab?,
-                    newIndex: Int,
-                    newTab: AnimatedBottomBar.Tab
-                ) {
-                    navbar.animate().translationZ(12f).setDuration(200).start()
-                    selectedOption = newIndex
-                    mainViewPager.setCurrentItem(newIndex, false)
-                    statusBarOverArtwork(artworkUnderStatusBar[newIndex])
+            mainViewPager.setPageTransformer(null)
+            if (seenAccountVersion != accountVersion) whenShown(::reloadTabs)
+            val offlineNow: Boolean = PrefManager.getVal(PrefName.OfflineMode)
+            if (offlineNow && selectedOption == 3) selectedOption = 1
+            // Warm up sibling tabs after startup so switching tabs is instant.
+            mainViewPager.postDelayed({
+                mainViewPager.offscreenPageLimit = if (PrefManager.getVal(PrefName.OfflineMode)) 2 else 3
+            }, 1500)
+            navbar.setOffline(offlineNow)
+            navbar.setIncognito(PrefManager.getVal(PrefName.Incognito))
+            navbar.setSelectedPagerIndex(selectedOption, animate = false)
+            statusBarOverArtwork(if (offlineNow) false else artworkUnderStatusBar.getOrElse(selectedOption) { false })
+            navbar.onTabSelected = { newIndex ->
+                switchToTab(newIndex)
+            }
+            navbar.onTabReselected = { pagerIndex ->
+                if (pagerIndex == 3) {
+                    val frag = supportFragmentManager.findFragmentByTag("f3") as? SearchFragment
+                    if (frag != null) frag.focusSearchInput()
+                    else mainViewPager.post {
+                        (supportFragmentManager.findFragmentByTag("f3") as? SearchFragment)?.focusSearchInput()
+                    }
+                } else {
+                    (supportFragmentManager.findFragmentByTag("f$pagerIndex") as? TabScrollable)?.scrollToTop()
                 }
-            })
+            }
+            navbar.onProfileClicked = { openAccountSheet() }
+            navbar.onProfileLongClicked = {
+                startActivity(Intent(this, ani.dantotsu.settings.SettingsActivity::class.java))
+                true
+            }
+            PrefManager.getLiveVal(PrefName.Incognito, false).observe(this) {
+                navbar.setIncognito(it == true)
+            }
             if (mainViewPager.currentItem != selectedOption) {
                 mainViewPager.post {
                     mainViewPager.setCurrentItem(
@@ -281,27 +299,46 @@ class MainActivity : AppCompatActivity() {
             binding.includedNavbar.navbarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = navBarHeight
             }
+            binding.extensionUpdateBanner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = navBarHeight + 96f.px
+            }
+            ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+                val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
+                val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+                val effectiveBottom = if (navBottom > 0) navBottom else navBarHeight
+                binding.includedNavbar.navbarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    bottomMargin = effectiveBottom
+                }
+                binding.extensionUpdateBanner.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    bottomMargin = effectiveBottom + 96f.px
+                }
+                updateNavbarForIme(imeVisible)
+                insets
+            }
+            ViewCompat.requestApplyInsets(binding.root)
         }
 
         val launched = fresh && handleIncomingExtras(intent)
         val offlineMode: Boolean = PrefManager.getVal(PrefName.OfflineMode)
-        if (!isOnline(this) || offlineMode) {
-            snackString(
-                this@MainActivity.getString(
-                    if (offlineMode) R.string.offline_mode else R.string.no_internet_connection
-                )
-            )
-            startActivity(Intent(this, NoInternet::class.java))
-            // The online shell has loaded nothing; don't leave it under the offline one.
-            // A VIEW intent (file restore, repo link) keeps its dialog here, so that case stays.
-            if (Intent.ACTION_VIEW != intent.action) finish()
-        } else {
+        if (!isOnline(this)) {
+            val goOffline = {
+                snackString(this@MainActivity.getString(R.string.no_internet_connection))
+                startActivity(Intent(this, NoInternet::class.java))
+                // The online shell has loaded nothing; don't leave it under the offline one.
+                // A VIEW intent (file restore, repo link) keeps its dialog here, so that case stays.
+                if (Intent.ACTION_VIEW != intent.action) finish()
+            }
+            if (fresh) goOffline() else whenShown(goOffline)
+        } else if (!offlineMode) {
             val model: AnilistHomeViewModel by viewModels()
 
             //Load Data
             if (!load && !launched) {
                 scope.launch(Dispatchers.IO) {
                     model.loadMain(this@MainActivity)
+                    withContext(Dispatchers.Main) {
+                        if (::binding.isInitialized) binding.includedNavbar.navbar.refreshAccount()
+                    }
                     if (!fresh) return@launch
                     launchMediaFromExtras(intent)
                     val username = intent.extras?.getString("username")
@@ -376,24 +413,150 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         // After super: fragments can only be swapped once the activity has started again.
         super.onStart()
-        // chosen in the account menu, which was then left for another page
-        if (PrefManager.getVal(PrefName.OfflineMode) && !isFinishing && intent.action != Intent.ACTION_VIEW) {
-            NoInternet.switchTo(
-                this,
-                when (selectedOption) {
-                    0 -> OfflineAnimeFragment::class.java
-                    2 -> OfflineMangaFragment::class.java
-                    else -> LocalFragment::class.java
-                }
-            )
-            return
+        if (::binding.isInitialized) {
+            binding.includedNavbar.navbar.setOffline(PrefManager.getVal(PrefName.OfflineMode))
+            binding.includedNavbar.navbar.setIncognito(PrefManager.getVal(PrefName.Incognito))
+            binding.includedNavbar.navbar.refreshAccount()
         }
         if (seenAccountVersion != accountVersion) reloadTabs()
+    }
+
+    private fun switchToTab(newIndex: Int) {
+        val navbar = binding.includedNavbar.navbar
+        val mainViewPager = binding.viewpager
+        navbar.animate().translationZ(12f).setDuration(200).start()
+        selectedOption = newIndex
+        mainViewPager.setCurrentItem(newIndex, false)
+        if (animatorsEnabled(this)) {
+            mainViewPager.animate().cancel()
+            mainViewPager.alpha = 0.86f
+            mainViewPager.translationY = 6f * resources.displayMetrics.density
+            mainViewPager.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(160L)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .start()
+        }
+        val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+        statusBarOverArtwork(if (offline) false else artworkUnderStatusBar.getOrElse(newIndex) { false })
+    }
+
+    private var extensionUpdateDismissRunnable: Runnable? = null
+
+    private fun showExtensionUpdateBanner(count: Int) {
+        if (!::binding.isInitialized) return
+        val banner = binding.extensionUpdateBanner
+        binding.extensionUpdateText.text = resources.getQuantityString(
+            R.plurals.extensions_refresh_updates, count, count
+        )
+        val openExtensions = {
+            dismissExtensionUpdateBanner(immediate = true)
+            startActivity(Intent(this, ExtensionsActivity::class.java))
+        }
+        banner.setOnClickListener { openExtensions() }
+        binding.extensionUpdateReview.setOnClickListener { openExtensions() }
+        binding.extensionUpdateDismiss.setOnClickListener { dismissExtensionUpdateBanner() }
+
+        extensionUpdateDismissRunnable?.let { banner.removeCallbacks(it) }
+        banner.animate().cancel()
+        banner.isVisible = true
+        if (animatorsEnabled(this)) {
+            banner.alpha = 0f
+            banner.translationY = 16f * resources.displayMetrics.density
+            banner.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(FastOutSlowInInterpolator())
+                .start()
+        } else {
+            banner.alpha = 1f
+            banner.translationY = 0f
+        }
+        val autoDismiss = Runnable { dismissExtensionUpdateBanner() }
+        extensionUpdateDismissRunnable = autoDismiss
+        banner.postDelayed(autoDismiss, 8_000L)
+    }
+
+    private fun dismissExtensionUpdateBanner(immediate: Boolean = false) {
+        if (!::binding.isInitialized) return
+        val banner = binding.extensionUpdateBanner
+        extensionUpdateDismissRunnable?.let { banner.removeCallbacks(it) }
+        extensionUpdateDismissRunnable = null
+        if (!banner.isVisible) return
+        banner.animate().cancel()
+        if (immediate || !animatorsEnabled(this)) {
+            banner.isVisible = false
+            return
+        }
+        banner.animate()
+            .alpha(0f)
+            .translationY(12f * resources.displayMetrics.density)
+            .setDuration(150L)
+            .setInterpolator(FastOutSlowInInterpolator())
+            .withEndAction { banner.isVisible = false }
+            .start()
+    }
+
+    private fun updateNavbarForIme(imeVisible: Boolean) {
+        if (!::binding.isInitialized || navbarHiddenForIme == imeVisible) return
+        navbarHiddenForIme = imeVisible
+        if (imeVisible) dismissExtensionUpdateBanner(immediate = true)
+        val container = binding.includedNavbar.navbarContainer
+        container.animate().cancel()
+        if (imeVisible) {
+            if (animatorsEnabled(this)) {
+                container.animate()
+                    .alpha(0f)
+                    .translationY(24f * resources.displayMetrics.density)
+                    .setDuration(120L)
+                    .withEndAction { container.isVisible = false }
+                    .start()
+            } else {
+                container.alpha = 0f
+                container.isVisible = false
+            }
+        } else {
+            container.isVisible = true
+            if (animatorsEnabled(this)) {
+                container.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setDuration(160L)
+                    .setInterpolator(FastOutSlowInInterpolator())
+                    .start()
+            } else {
+                container.alpha = 1f
+                container.translationY = 0f
+            }
+        }
+    }
+
+    private fun openAccountSheet() {
+        val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+        val pageType = when (selectedOption) {
+            0 -> if (offline) SettingsDialogFragment.Companion.PageType.OfflineANIME
+            else SettingsDialogFragment.Companion.PageType.ANIME
+            2 -> if (offline) SettingsDialogFragment.Companion.PageType.OfflineMANGA
+            else SettingsDialogFragment.Companion.PageType.MANGA
+            else -> if (offline) SettingsDialogFragment.Companion.PageType.OfflineHOME
+            else SettingsDialogFragment.Companion.PageType.HOME
+        }
+        SettingsDialogFragment.newInstance(pageType).show(supportFragmentManager, "dialog")
+    }
+
+    /** Not for a page made again under another one (a theme change): it starts and stops at once. */
+    private fun whenShown(run: () -> Unit) {
+        window.decorView.post {
+            if (!isFinishing && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) run()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_TAB, selectedOption)
+        outState.putInt(STATE_ACCOUNT, seenAccountVersion)
     }
 
     /** The tracking service changed (AniList / MyAnimeList): rebuild the tabs in place. */
@@ -404,8 +567,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Swaps the three tabs for fresh ones after a login or logout, without restarting the app. */
     private fun reloadTabs() {
-        seenAccountVersion = accountVersion
         if (!::binding.isInitialized || binding.viewpager.adapter == null) return
+        seenAccountVersion = accountVersion
         val pager = binding.viewpager
         val current = pager.currentItem
         pager.adapter = null
@@ -415,12 +578,29 @@ class MainActivity : AppCompatActivity() {
         }
         // The tabs keep their lists in activity-scoped models; drop them so the new tabs load again.
         viewModelStore.clear()
+        val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+        val target = if (offline && current == 3) 1 else current
+        selectedOption = target
+        binding.includedNavbar.navbar.setOffline(offline)
+        binding.includedNavbar.navbar.setSelectedPagerIndex(target, animate = false)
+        binding.includedNavbar.navbar.refreshAccount()
+        statusBarOverArtwork(if (offline) false else artworkUnderStatusBar.getOrElse(target) { false })
         pager.adapter = ViewPagerAdapter(supportFragmentManager, lifecycle)
-        pager.setCurrentItem(current, false)
+        pager.setCurrentItem(target, false)
+        if (!offline && !load && isOnline(this)) {
+            val model: AnilistHomeViewModel by viewModels()
+            lifecycleScope.launch(Dispatchers.IO) {
+                model.loadMain(this@MainActivity)
+                withContext(Dispatchers.Main) {
+                    if (::binding.isInitialized) binding.includedNavbar.navbar.refreshAccount()
+                }
+            }
+        }
     }
 
     companion object {
         private const val STATE_TAB = "tab"
+        private const val STATE_ACCOUNT = "account"
 
         /** Back to the online app; the offline task is replaced, so toggling doesn't stack pages. */
         fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(
@@ -692,21 +872,31 @@ class MainActivity : AppCompatActivity() {
     private class ViewPagerAdapter(fragmentManager: FragmentManager, lifecycle: Lifecycle) :
         FragmentStateAdapter(fragmentManager, lifecycle) {
 
-        override fun getItemCount(): Int = 3
+        private val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+
+        override fun getItemCount(): Int = if (offline) 3 else 4
 
         override fun createFragment(position: Int): Fragment {
+            if (offline) {
+                return when (position) {
+                    0 -> OfflineAnimeFragment()
+                    1 -> LocalFragment()
+                    else -> OfflineMangaFragment()
+                }
+            }
             val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
-            when (position) {
-                0 -> return AnimeFragment()
-                1 -> return if (rescueMode) {
+            return when (position) {
+                0 -> AnimeFragment()
+                1 -> if (rescueMode) {
                     val hasMalLogin = PrefManager.getVal(PrefName.MALUserName, null as String?).let { !it.isNullOrBlank() }
                     if (hasMalLogin) HomeFragment() else LoginFragment()
                 } else {
                     if (Anilist.token != null) HomeFragment() else LoginFragment()
                 }
-                2 -> return MangaFragment()
+                2 -> MangaFragment()
+                3 -> SearchFragment.newInstance(embedded = true)
+                else -> LoginFragment()
             }
-            return LoginFragment()
         }
     }
 
@@ -751,6 +941,8 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (::binding.isInitialized) {
+            extensionUpdateDismissRunnable?.let { binding.extensionUpdateBanner.removeCallbacks(it) }
+            extensionUpdateDismissRunnable = null
             binding.viewpager.adapter = null
             clearBottomBar(binding.includedNavbar.navbar)
         }

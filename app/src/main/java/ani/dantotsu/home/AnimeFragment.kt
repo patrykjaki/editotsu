@@ -32,6 +32,7 @@ import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.ProgressAdapter
 import ani.dantotsu.media.SearchActivity
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -47,9 +48,13 @@ import kotlin.math.max
 import kotlin.math.min
 
 
-class AnimeFragment : Fragment() {
+class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private var _binding: FragmentAnimeBinding? = null
     private val binding get() = _binding!!
+
+    override fun scrollToTop() {
+        _binding?.animePageRecyclerView?.smoothScrollToTop()
+    }
     private lateinit var animePageAdapter: AnimePageAdapter
 
     val model: AnilistAnimeViewModel by activityViewModels()
@@ -136,8 +141,7 @@ class AnimeFragment : Fragment() {
         }
 
         binding.animePageScrollTop.setOnClickListener {
-            binding.animePageRecyclerView.scrollToPosition(4)
-            binding.animePageRecyclerView.smoothScrollToPosition(0)
+            scrollToTop()
         }
 
         var oldIncludeList = true

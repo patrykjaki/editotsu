@@ -138,58 +138,51 @@
                 android:paddingTop="8dp"
                 android:paddingBottom="0dp">
 
-                <FrameLayout
+                <LinearLayout
+                    android:id="@+id/itemCompactLogoContainer"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
-                    android:minHeight="28dp">
+                    android:minHeight="28dp"
+                    android:orientation="vertical">
 
                     <TextView
                         android:id="@+id/itemCompactTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="bottom|start"
                         android:ellipsize="end"
                         android:fontFamily="@font/poppins_bold"
-                        android:maxLines="3"
-                        android:textSize="16dp"
+                        android:maxLines="2"
+                        android:textSize="17sp"
                         android:transitionName="mediaTitle"
-                        tools:ignore="SpUsage"
                         tools:text="@string/slogan" />
 
-                    <LinearLayout
-                        android:id="@+id/itemCompactLogoContainer"
+                    <ImageView
+                        android:id="@+id/itemCompactLogo"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical"
-                        android:visibility="gone">
+                        android:layout_height="wrap_content"
+                        android:adjustViewBounds="true"
+                        android:maxHeight="105dp"
+                        android:scaleType="fitStart"
+                        android:visibility="gone"
+                        tools:ignore="ContentDescription" />
 
-                        <ImageView
-                            android:id="@+id/itemCompactLogo"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:adjustViewBounds="true"
-                            android:maxHeight="105dp"
-                            android:scaleType="fitStart"
-                            tools:ignore="ContentDescription" />
-
-                        <TextView
-                            android:id="@+id/itemCompactSynopsis"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
-                            android:layout_marginTop="2dp"
-                            android:alpha="0.72"
-                            android:ellipsize="end"
-                            android:fontFamily="@font/poppins_family"
-                            android:maxLines="3"
-                            android:textColor="?attr/colorOnBackground"
-                            android:textSize="10.5dp"
-                            android:visibility="gone"
-                            tools:ignore="SmallSp,SpUsage"
-                            tools:text="Anime synopsis text here..." />
-                    </LinearLayout>
-                </FrameLayout>
+                    <TextView
+                        android:id="@+id/itemCompactSynopsis"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_marginTop="4dp"
+                        android:layout_weight="1"
+                        android:alpha="0.72"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/poppins_family"
+                        android:maxLines="3"
+                        android:textColor="?attr/colorOnBackground"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        tools:ignore="SmallSp"
+                        tools:text="Anime synopsis text here..." />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/itemCompactStatus"

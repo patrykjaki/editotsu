@@ -8,6 +8,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -31,6 +33,8 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
     protected var textWatcher: TextWatcher? = null
     private var historySwipe: ItemTouchHelper? = null
     private var clearWatcher: TextWatcher? = null
+    private var incognitoLiveData: LiveData<Boolean>? = null
+    private var incognitoObserver: Observer<Boolean>? = null
     protected var programmaticTextChange: Boolean = false
     protected lateinit var searchHistoryAdapter: SearchHistoryAdapter
     protected var showsGenres: Boolean = false
@@ -41,6 +45,9 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
     fun unbind() {
         binding.searchBarText.removeTextChangedListener(textWatcher)
         binding.searchBarText.removeTextChangedListener(clearWatcher)
+        incognitoObserver?.let { observer -> incognitoLiveData?.removeObserver(observer) }
+        incognitoObserver = null
+        incognitoLiveData = null
         historySwipe?.attachToRecyclerView(null)
     }
 
@@ -52,7 +59,8 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
     open fun resetFilters() {}
 
     /** What every search type shares: back, the pill's hint and clear button, incognito state, and recents. */
-    protected fun bindChrome(activity: SearchActivity, type: SearchType, onPick: (String) -> Unit) {
+    protected fun bindChrome(host: SearchHost, type: SearchType, onPick: (String) -> Unit) {
+        val activity = host.hostActivity
         binding.searchBack.setOnClickListener { activity.onBackPressedDispatcher.onBackPressed() }
 
         val hintText = if (type == SearchType.ALL) {
@@ -74,17 +82,36 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         binding.searchBarText.hint = hintText
         binding.searchIdlePromptTitle.text = hintText
 
-        if (PrefManager.getVal(PrefName.Incognito)) {
-            binding.searchLeadIcon.setImageResource(R.drawable.ic_incognito_24)
-            ImageViewCompat.setImageTintList(
-                binding.searchLeadIcon,
-                ColorStateList.valueOf(
-                    MaterialColors.getColor(binding.searchLeadIcon, androidx.appcompat.R.attr.colorPrimary)
+        incognitoObserver?.let { observer -> incognitoLiveData?.removeObserver(observer) }
+        val updateLeadIcon: (Boolean) -> Unit = { isIncognito ->
+            if (isIncognito) {
+                binding.searchLeadIcon.setImageResource(R.drawable.ic_incognito_24)
+                ImageViewCompat.setImageTintList(
+                    binding.searchLeadIcon,
+                    ColorStateList.valueOf(
+                        MaterialColors.getColor(binding.searchLeadIcon, androidx.appcompat.R.attr.colorPrimary)
+                    )
                 )
-            )
-            binding.searchLeadIcon.contentDescription = activity.getString(R.string.incognito_mode)
-            binding.searchLeadIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                binding.searchLeadIcon.contentDescription = activity.getString(R.string.incognito_mode)
+                binding.searchLeadIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            } else {
+                binding.searchLeadIcon.setImageResource(R.drawable.ic_round_search_24)
+                ImageViewCompat.setImageTintList(
+                    binding.searchLeadIcon,
+                    ColorStateList.valueOf(
+                        MaterialColors.getColor(binding.searchLeadIcon, com.google.android.material.R.attr.colorOnSurface)
+                    )
+                )
+                binding.searchLeadIcon.contentDescription = null
+                binding.searchLeadIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
         }
+        updateLeadIcon(PrefManager.getVal(PrefName.Incognito))
+        val live = PrefManager.getLiveVal(PrefName.Incognito, false)
+        val observer = Observer<Boolean> { updateLeadIcon(it == true) }
+        live.observe(host.hostLifecycleOwner, observer)
+        incognitoLiveData = live
+        incognitoObserver = observer
 
         binding.searchClear.isVisible = !binding.searchBarText.text.isNullOrEmpty()
         clearWatcher = binding.searchBarText.doAfterTextChanged { binding.searchClear.isVisible = !it.isNullOrEmpty() }
@@ -93,7 +120,7 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
             binding.searchBarText.requestFocus()
         }
 
-        searchHistoryAdapter = SearchHistoryAdapter(type, activity, onPick)
+        searchHistoryAdapter = SearchHistoryAdapter(type, host.hostLifecycleOwner, onPick)
         searchHistoryAdapter.onListChanged = { updateIdleSections() }
         binding.searchHistoryList.layoutManager = LinearLayoutManager(binding.root.context)
         binding.searchHistoryList.adapter = searchHistoryAdapter
@@ -107,13 +134,14 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
      * The idle screen's artwork tiles: one per genre, banner from a trending show in it.
      * Switching the search type keeps them, so their pictures stay.
      */
-    protected fun bindGenres(activity: SearchActivity, onPick: (String) -> Unit) {
+    protected fun bindGenres(host: SearchHost, onPick: (String) -> Unit) {
+        val activity = host.hostActivity
         val kept = binding.searchGenreList.adapter as? GenreAdapter
         val adapter = kept ?: GenreAdapter("ANIME", big = true)
         adapter.onPick = onPick
         // the adult genre only for accounts that show adult content
         fun shown(genre: String) = Anilist.adult || !genre.equals("hentai", true)
-        val known = activity.loadGenres { pair ->
+        val known = host.loadGenres { pair ->
             if (shown(pair.first)) {
                 adapter.addGenre(pair)
                 updateIdleSections()
@@ -131,13 +159,13 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
 
     /** The chip row: type, then (anime/manga) sort and filters. Rebuilt whenever a filter changes. */
     protected fun bindChips(
-        activity: SearchActivity,
+        host: SearchHost,
         type: SearchType,
         filters: AniMangaSearchResults?,
         onChanged: () -> Unit,
     ): SearchFilterChips =
         SearchFilterChips(
-            activity,
+            host,
             binding.searchChips,
             type,
             { binding.searchBarText.text?.toString().orEmpty() },
@@ -174,9 +202,9 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         }
     }
 
-    fun hideKeyboard(activity: SearchActivity) {
+    fun hideKeyboard(host: SearchHost) {
         binding.searchBarText.clearFocus()
-        val imm = activity.getSystemService(AppCompatActivity.INPUT_METHOD_SERVICE) as InputMethodManager
+        val imm = host.hostActivity.getSystemService(AppCompatActivity.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(binding.searchBarText.windowToken, 0)
     }
 }

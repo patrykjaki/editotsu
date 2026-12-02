@@ -75,15 +75,47 @@
                                 android:visibility="gone"
                                 tools:visibility="visible">
 
-                                <TextView
-                                    android:id="@+id/homeUserName"
+                                <LinearLayout
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginBottom="-4dp"
-                                    android:fontFamily="@font/poppins_bold"
-                                    android:gravity="center"
-                                    android:text="@string/username"
-                                    android:textSize="16sp" />
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:id="@+id/homeUserName"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="@font/poppins_bold"
+                                        android:gravity="center"
+                                        android:text="@string/username"
+                                        android:textSize="16sp" />
+
+                                    <ImageView
+                                        android:id="@+id/homeUserProfileArrow"
+                                        android:layout_width="14dp"
+                                        android:layout_height="14dp"
+                                        android:layout_marginStart="4dp"
+                                        android:alpha="0.65"
+                                        android:importantForAccessibility="no"
+                                        app:srcCompat="@drawable/ic_round_arrow_forward_ios_24"
+                                        app:tint="?attr/colorOnSurfaceVariant" />
+                                </LinearLayout>
+
+                                <!-- 14dp sign, the same words as the account sheet's tile -->
+                                <TextView
+                                    android:id="@+id/homeIncognito"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:drawablePadding="4dp"
+                                    android:fontFamily="@font/poppins_semi_bold"
+                                    android:gravity="center_vertical"
+                                    android:text="@string/tile_incognito"
+                                    android:textColor="?attr/colorTertiary"
+                                    android:textSize="12sp"
+                                    android:visibility="gone"
+                                    app:drawableStartCompat="@drawable/ic_incognito_14"
+                                    app:drawableTint="?attr/colorTertiary" />
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -150,7 +182,8 @@
                         <FrameLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="10dp">
+                            android:layout_marginEnd="10dp"
+                            android:visibility="gone">
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/searchImageContainer"
@@ -184,18 +217,26 @@
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/homeUserAvatarContainer"
-                                android:layout_width="52dp"
-                                android:layout_height="52dp"
+                                style="@style/Widget.Material3.CardView.Filled"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
                                 android:layout_marginTop="4dp"
-                                android:backgroundTint="@color/nav_bg_inv"
-                                app:cardCornerRadius="26dp">
+                                android:clickable="true"
+                                android:contentDescription="@string/notifications"
+                                android:focusable="true"
+                                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                                app:cardCornerRadius="24dp"
+                                app:cardElevation="0dp"
+                                app:strokeWidth="0dp">
 
                                 <com.google.android.material.imageview.ShapeableImageView
                                     android:id="@+id/homeUserAvatar"
-                                    android:layout_width="52dp"
-                                    android:layout_height="52dp"
-                                    android:scaleType="center"
-                                    app:srcCompat="@drawable/ic_round_settings_24"
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:layout_gravity="center"
+                                    android:scaleType="fitCenter"
+                                    app:srcCompat="@drawable/ic_round_notifications_none_24"
+                                    app:tint="?attr/colorOnSurface"
                                     tools:ignore="ContentDescription,ImageContrastCheck" />
 
                             </com.google.android.material.card.MaterialCardView>
@@ -204,12 +245,13 @@
                                 android:id="@+id/homeNotificationCount"
                                 android:layout_width="18dp"
                                 android:layout_height="18dp"
-                                android:layout_gravity="end|bottom"
+                                android:layout_gravity="end|top"
+                                android:layout_marginTop="2dp"
                                 android:background="@drawable/notification_circle"
                                 android:fontFamily="@font/poppins_semi_bold"
                                 android:gravity="center"
                                 android:textColor="#F3F3F3"
-                                android:textSize="12sp"
+                                android:textSize="11sp"
                                 android:visibility="gone"
                                 tools:ignore="SmallSp"
                                 tools:text="1"
