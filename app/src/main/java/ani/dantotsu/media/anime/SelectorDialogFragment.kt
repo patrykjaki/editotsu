@@ -1540,8 +1540,13 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
 
             updateFilterPageHeader()
             val state = effectiveFilter()
+            val filterChips = mutableListOf<com.google.android.material.chip.Chip>()
+            var clearingFilters = false
             binding.selectorFilterClear.setOnClickListener {
-                setFilterState(filterState.cleared())
+                clearingFilters = true
+                filterChips.forEach { chip -> if (chip.isChecked) chip.isChecked = false }
+                clearingFilters = false
+                setFilterState(filterState.cleared(), rebuildFilterPage = false)
             }
 
             fun sectionTitle(text: String, first: Boolean = false) = android.widget.TextView(ctx).apply {
@@ -1595,6 +1600,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 sorts.addView(filterOptionChip(sorts).apply {
                     text = getString(sortLabels.getValue(sort))
                     isCheckable = true
+                    isCheckedIconVisible = false
                     isChecked = activeSort == sort
                     setOnCheckedChangeListener { _, checked ->
                         if (checked && filterState.sort != sort) {
@@ -1626,14 +1632,18 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 }
                 shownValues.forEach { value ->
                     val label = if (dim == FilterDimension.CODEC) CodecLabel.of(value) else value
-                    chips.addView(filterOptionChip(chips).apply {
+                    val chip = filterOptionChip(chips).apply {
                         text = dimCounts[value]?.let { getString(R.string.picker_filter_value_count, label, it) } ?: label
                         isCheckable = true
                         isChecked = value in selected
                         setOnCheckedChangeListener { _, _ ->
-                            setFilterState(filterState.toggled(dim, value), rebuildFilterPage = false)
+                            if (!clearingFilters) {
+                                setFilterState(filterState.toggled(dim, value), rebuildFilterPage = false)
+                            }
                         }
-                    })
+                    }
+                    filterChips.add(chip)
+                    chips.addView(chip)
                 }
                 if (hiddenValues.isNotEmpty()) {
                     chips.addView(filterOptionChip(chips).apply {

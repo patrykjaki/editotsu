@@ -165,6 +165,15 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun resetCountIfNeeded() {
+        if (!::type.isInitialized) {
+            val argType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                arguments?.getSerializable("type", NotificationType::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                arguments?.getSerializable("type") as? NotificationType
+            } ?: return
+            type = argType
+        }
         if (type == ONE) return
 
         when (type) {

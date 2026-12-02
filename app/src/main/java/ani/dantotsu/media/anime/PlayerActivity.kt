@@ -659,11 +659,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val container = playerView.findViewById<View>(R.id.exo_controller_cont)
         val screen = playerView.findViewById<View>(R.id.exo_black_screen)
         val lockButton = playerView.findViewById<ImageButton>(R.id.exo_unlock)
+        val lockCard = playerView.findViewById<View>(R.id.exo_unlock_card)
         playerView.findViewById<ImageButton>(R.id.exo_lock).setOnClickListener {
             gestureManager.isLocked = true
             playerView.controlsLocked = true
             screen.visibility = View.GONE
             container.visibility = View.GONE
+            lockCard?.visibility = View.VISIBLE
             lockButton.visibility = View.VISIBLE
             timeline.setForceDisabled(true)
         }
@@ -673,6 +675,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             screen.visibility = View.VISIBLE
             container.visibility = View.VISIBLE
             it.visibility = View.GONE
+            lockCard?.visibility = View.GONE
             timeline.setForceDisabled(false)
         }
 

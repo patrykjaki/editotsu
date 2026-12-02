@@ -430,19 +430,11 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                     setNeutralButton("Clear") {
                         tag = null
-                        activity.binding.commentLabel.background = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_label_off_24,
-                            null
-                        )
+                        activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                     }
                     setNegButton("Cancel") {
                         tag = null
-                        activity.binding.commentLabel.background = ResourcesCompat.getDrawable(
-                            resources,
-                            R.drawable.ic_label_off_24,
-                            null
-                        )
+                        activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                     }
                     show()
                 }
@@ -769,16 +761,14 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 } else {
                     tag = entered
                 }
-                activity.binding.commentLabel.background = if (tag != null)
-                    ResourcesCompat.getDrawable(resources, R.drawable.ic_label_24, null)
-                else
-                    ResourcesCompat.getDrawable(resources, R.drawable.ic_label_off_24, null)
+                activity.binding.commentLabel.setImageResource(
+                    if (tag != null) R.drawable.ic_label_24 else R.drawable.ic_label_off_24
+                )
                 processComment()
             }
             setNeutralButton("No tag") {
                 tag = null
-                activity.binding.commentLabel.background =
-                    ResourcesCompat.getDrawable(resources, R.drawable.ic_label_off_24, null)
+                activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                 processComment()
             }
             setNegButton(R.string.cancel) {}
@@ -1084,11 +1074,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             } else {
                 handleNewComment(finalText)
                 tag = null
-                activity.binding.commentLabel.background = ResourcesCompat.getDrawable(
-                    resources,
-                    R.drawable.ic_label_off_24,
-                    null
-                )
+                activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
             }
             resetOldState()
         }
