@@ -267,7 +267,13 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             if (holdWhileRefreshing) {
                 animateToHold()
             } else {
-                animateToRest()
+                // Screens with holdWhileRefreshing = false immediately hand off to their own
+                // SkeletonView / loading state; hide the pull badge at once so it never lingers
+                // behind a sibling skeleton.
+                settleAnimator?.cancel()
+                popAnimator?.cancel()
+                popBonus = 0f
+                applyBadgeState(0f, 0f)
             }
             onRefreshListener?.invoke()
         } else if (currentDropPx > 0f || badge.visibility == VISIBLE) {

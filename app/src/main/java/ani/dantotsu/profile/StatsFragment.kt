@@ -13,7 +13,10 @@ import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.databinding.FragmentStatisticsBinding
-import ani.dantotsu.others.bindFoldingChoices
+import ani.dantotsu.others.ChipRowTransition
+import ani.dantotsu.others.foldingNextValue
+import ani.dantotsu.others.foldingVisibleOptions
+import ani.dantotsu.others.setClearableText
 import ani.dantotsu.others.sharedAxisDirection
 import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.profile.ChartBuilder.MediaType
@@ -23,6 +26,7 @@ import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import com.google.android.material.chip.Chip
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,20 +132,6 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
 
         updateMetricChipLabel()
-
-        val canCompare = Anilist.userid != null && user.id != Anilist.userid
-        b.compareChip.isVisible = canCompare
-        b.compareChip.isChecked = isComparing
-        b.compareChip.setOnCheckedChangeListener { _, checked ->
-            if (checked == isComparing) return@setOnCheckedChangeListener
-            if (checked) {
-                enableCompare()
-            } else {
-                compareJob?.cancel()
-                isComparing = false
-                rebuildCharts()
-            }
-        }
     }
 
     private fun metricLabel(metric: StatType): String = when (metric) {
@@ -154,20 +144,58 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun updateMetricChipLabel() {
-        bindFoldingChoices(
-            row = binding.metricChipRow,
-            options = StatType.entries.map { it to metricLabel(it) },
-            selected = statType,
-            defaultValue = StatType.COUNT,
-            onSelect = { next ->
+        val row = binding.metricChipRow
+        val options = StatType.entries.map { it to metricLabel(it) }
+        val folded = statType != StatType.COUNT
+        val visible = foldingVisibleOptions(options, statType, StatType.COUNT)
+        val transition = ChipRowTransition(row)
+        val inflater = LayoutInflater.from(row.context)
+
+        visible.forEach { (value, label) ->
+            val isSelected = value == statType
+            val chip = transition.chip("choice:$value") {
+                inflater.inflate(R.layout.item_search_chip, row, false)
+            } as Chip
+            if (folded) chip.setClearableText(label) else chip.text = label
+            chip.contentDescription = label
+            chip.isCheckedIconVisible = false
+            chip.isChecked = isSelected
+            chip.setOnClickListener {
+                chip.isChecked = isSelected
+                val next = foldingNextValue(value, statType, StatType.COUNT)
                 if (next != statType) {
                     statType = next
                     PrefManager.setVal(PrefName.StatsMetric, statType.ordinal)
                     updateMetricChipLabel()
                     rebuildCharts()
                 }
-            },
-        )
+            }
+        }
+
+        val canCompare = Anilist.userid != null && user.id != Anilist.userid
+        if (canCompare) {
+            val label = getString(R.string.stats_compare_chip)
+            val compareChip = transition.chip("compare") {
+                inflater.inflate(R.layout.item_search_chip, row, false)
+            } as Chip
+            if (isComparing) compareChip.setClearableText(label) else compareChip.text = label
+            compareChip.contentDescription = label
+            compareChip.isCheckedIconVisible = false
+            compareChip.isChecked = isComparing
+            compareChip.setOnClickListener {
+                compareChip.isChecked = isComparing
+                if (!isComparing) {
+                    enableCompare()
+                } else {
+                    compareJob?.cancel()
+                    isComparing = false
+                    updateMetricChipLabel()
+                    rebuildCharts()
+                }
+            }
+        }
+
+        transition.commit(toStart = true)
     }
 
     private fun fetchStatistics(forceRefresh: Boolean) {
@@ -216,6 +244,7 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val selfId = Anilist.userid ?: return
         if (compareStats != null) {
             isComparing = true
+            updateMetricChipLabel()
             rebuildCharts()
             return
         }
@@ -230,10 +259,11 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (selfStats != null) {
                 compareStats = selfStats
                 isComparing = true
+                updateMetricChipLabel()
                 rebuildCharts()
             } else {
                 isComparing = false
-                b.compareChip.isChecked = false
+                updateMetricChipLabel()
                 snackString(R.string.stats_compare_failed)
             }
         }

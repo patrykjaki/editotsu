@@ -419,28 +419,17 @@ class NovelReadFragment : Fragment(),
     private fun updateChaptersTabs() {
         val chapterResponses = currentChapterResponses ?: return
         val total = chapterResponses.size
-        val divisions = total.toDouble() / 10
         start = 0
         end = null
-        val limit = when {
-            (divisions < 25) -> 25
-            (divisions < 50) -> 50
-            else -> 100
-        }
+        val buckets = ani.dantotsu.util.PaginationChipHelper.computeBuckets(total)
         headerAdapter.clearChips()
-        if (total > limit) {
+        if (buckets.isNotEmpty()) {
             val arr = chapterResponses.map { it.name }.toTypedArray()
-            val stored = kotlin.math.ceil((total).toDouble() / limit).toInt()
-            val position = (media.selected?.chip ?: 0).coerceIn(0, stored - 1)
-            val last = if (position + 1 == stored) total else (limit * (position + 1))
-            start = limit * position
-            end = last - 1
-            headerAdapter.updateChips(
-                limit,
-                arr,
-                (1..stored).toList().toTypedArray(),
-                position
-            )
+            val position = (media.selected?.chip ?: 0).coerceIn(0, buckets.lastIndex)
+            val range = buckets[position]
+            start = range.first
+            end = range.last
+            headerAdapter.updateChips(buckets, arr, position)
         }
     }
 

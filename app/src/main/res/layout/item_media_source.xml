@@ -472,9 +472,8 @@
 
             <View
                 android:id="@+id/itemEpisodeFillerView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@color/filler"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
                 android:visibility="gone" />
 
             <TextView
@@ -487,11 +486,11 @@
                 android:fontFamily="@font/poppins_semi_bold"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="3dp"
                 android:text="@string/filler"
-                android:textColor="@color/filler_on_container"
-                android:textSize="10sp"
+                android:textColor="?attr/colorOnTertiaryContainer"
+                android:textSize="11sp"
                 android:visibility="gone"
                 tools:visibility="visible" />
 

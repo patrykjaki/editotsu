@@ -6,13 +6,14 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- Compact M3 controls: Anime/Manga segmented toggle + metric dropdown chip + binary compare filter chip -->
+    <!-- Compact M3 controls: Anime/Manga segmented toggle + unclipped folding metric strip -->
     <LinearLayout
         android:id="@+id/filterContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
         android:paddingBottom="8dp"
         android:visibility="gone"
@@ -22,6 +23,7 @@
             android:id="@+id/mediaTypeGroup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
             app:selectionRequired="true"
             app:singleSelection="true">
 
@@ -68,35 +70,19 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingVertical="2dp"
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="4dp"
             android:scrollbars="none">
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
+                android:id="@+id/metricChipRow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:clipChildren="false"
                 android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ani.dantotsu.others.ExpressiveRowLayout
-                    android:id="@+id/metricChipRow"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:clipChildren="false"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal" />
-
-                <ani.dantotsu.others.ExpressiveChip
-                    android:id="@+id/compareChip"
-                    style="@style/Widget.Editotsu.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:checkable="true"
-                    android:text="@string/stats_compare_chip"
-                    android:visibility="gone"
-                    tools:visibility="visible" />
-            </LinearLayout>
+                android:orientation="horizontal" />
         </HorizontalScrollView>
     </LinearLayout>
 
@@ -127,8 +113,9 @@
             android:id="@+id/statisticProgressBar"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
+            android:gravity="top|center_horizontal"
             android:orientation="vertical"
+            android:paddingTop="120dp"
             tools:visibility="gone">
 
             <com.google.android.material.loadingindicator.LoadingIndicator
@@ -141,9 +128,10 @@
             android:id="@+id/statsEmptyContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
+            android:gravity="top|center_horizontal"
             android:orientation="vertical"
             android:paddingHorizontal="32dp"
+            android:paddingTop="96dp"
             android:visibility="gone"
             tools:visibility="gone">
 

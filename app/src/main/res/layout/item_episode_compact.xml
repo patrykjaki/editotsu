@@ -39,13 +39,14 @@
         android:id="@+id/itemEpisodeFillerView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/filler"
+        android:alpha="0.35"
+        android:background="?attr/colorTertiaryContainer"
         android:visibility="gone" />
 
     <View
         android:id="@+id/itemEpisodeFillerDot"
-        android:layout_width="7dp"
-        android:layout_height="7dp"
+        android:layout_width="6dp"
+        android:layout_height="6dp"
         android:layout_gravity="top|end"
         android:layout_margin="8dp"
         android:background="@drawable/bg_filler_dot"

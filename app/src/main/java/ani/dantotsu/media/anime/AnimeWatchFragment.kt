@@ -268,17 +268,49 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 }
             }
         }
+        model.getKitsuEpisodes().observe(viewLifecycleOwner) { i ->
+            if (i != null) {
+                if (this::media.isInitialized) {
+                    media.anime?.kitsuEpisodes = i
+                    media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
+                }
+            }
+        }
+
+        model.getFillerEpisodes().observe(viewLifecycleOwner) { i ->
+            if (i != null) {
+                if (this::media.isInitialized) {
+                    media.anime?.fillerEpisodes = i
+                    media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
+                }
+            }
+        }
+        model.getAnifyEpisodes().observe(viewLifecycleOwner) { i ->
+            if (i != null) {
+                if (this::media.isInitialized) {
+                    media.anime?.anifyEpisodes = i
+                    media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
+                }
+            }
+        }
+
         model.getEpisodes().observe(viewLifecycleOwner) { loadedEpisodes ->
             if (loadedEpisodes != null) {
                 val episodes = loadedEpisodes[media.selected!!.sourceIndex]
                 if (episodes != null) {
+                    val fillerMap = media.anime?.fillerEpisodes
+                        ?: model.getFillerEpisodes().value?.also { media.anime?.fillerEpisodes = it }
+                    val kitsuMap = media.anime?.kitsuEpisodes
+                        ?: model.getKitsuEpisodes().value?.also { media.anime?.kitsuEpisodes = it }
+                    val anifyMap = media.anime?.anifyEpisodes
+                        ?: model.getAnifyEpisodes().value?.also { media.anime?.anifyEpisodes = it }
                     val metadataPriority = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource)
                     episodes.forEach { (i, episode) ->
                         val epNum = episode.number
                         // 1. Jikan (Lowest for metadata, primary source for filler flag)
-                        if (media.anime?.fillerEpisodes != null) {
-                            val fillerEp = media.anime!!.fillerEpisodes!![epNum]
-                                ?: media.anime!!.fillerEpisodes!!.getEpisode(epNum)
+                        if (fillerMap != null) {
+                            val fillerEp = fillerMap[epNum]
+                                ?: fillerMap.getEpisode(epNum)
                             if (fillerEp != null) {
                                 episode.filler = episode.filler || fillerEp.filler
                                 episode.date = fillerEp.date ?: episode.date
@@ -286,9 +318,9 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         }
 
                         val applyKitsu = {
-                            if (media.anime?.kitsuEpisodes != null) {
-                                val kitsuEp = media.anime!!.kitsuEpisodes!![epNum]
-                                    ?: media.anime!!.kitsuEpisodes!!.getEpisode(epNum)
+                            if (kitsuMap != null) {
+                                val kitsuEp = kitsuMap[epNum]
+                                    ?: kitsuMap.getEpisode(epNum)
                                 if (kitsuEp != null) {
                                     episode.desc = kitsuEp.desc ?: episode.desc
                                     episode.thumb = kitsuEp.thumb ?: episode.thumb
@@ -297,9 +329,9 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         }
 
                         val applyAniZip = {
-                            if (media.anime?.anifyEpisodes != null) {
-                                val anifyEp = media.anime!!.anifyEpisodes!![epNum]
-                                    ?: media.anime!!.anifyEpisodes!!.getEpisode(epNum)
+                            if (anifyMap != null) {
+                                val anifyEp = anifyMap[epNum]
+                                    ?: anifyMap.getEpisode(epNum)
                                 if (anifyEp != null) {
                                     episode.desc = anifyEp.desc ?: episode.desc
                                     episode.thumb = anifyEp.thumb ?: episode.thumb
@@ -337,26 +369,6 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                     }
                     updateEpisodes()
                 }
-            }
-        }
-
-        model.getKitsuEpisodes().observe(viewLifecycleOwner) { i ->
-            if (i != null) {
-                media.anime?.kitsuEpisodes = i
-                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
-            }
-        }
-
-        model.getFillerEpisodes().observe(viewLifecycleOwner) { i ->
-            if (i != null) {
-                media.anime?.fillerEpisodes = i
-                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
-            }
-        }
-        model.getAnifyEpisodes().observe(viewLifecycleOwner) { i ->
-            if (i != null) {
-                media.anime?.anifyEpisodes = i
-                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
             }
         }
     }
@@ -400,28 +412,17 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 media.anime?.episodes = filteredEpisodes.toMutableMap()
 
                 val total = filteredEpisodes.size
-                val divisions = total.toDouble() / 10
                 start = 0
                 end = null
-                val limit = when {
-                    (divisions < 25) -> 25
-                    (divisions < 50) -> 50
-                    else -> 100
-                }
+                val buckets = ani.dantotsu.util.PaginationChipHelper.computeBuckets(total)
                 headerAdapter.clearChips()
-                if (total > limit) {
+                if (buckets.isNotEmpty()) {
                     val arr = filteredEpisodes.keys.toTypedArray()
-                    val stored = ceil((total).toDouble() / limit).toInt()
-                    val position = MathUtils.clamp(media.selected!!.chip, 0, stored - 1)
-                    val last = if (position + 1 == stored) total else (limit * (position + 1))
-                    start = limit * (position)
-                    end = last - 1
-                    headerAdapter.updateChips(
-                        limit,
-                        arr,
-                        (1..stored).toList().toTypedArray(),
-                        position
-                    )
+                    val position = MathUtils.clamp(media.selected!!.chip, 0, buckets.lastIndex)
+                    val range = buckets[position]
+                    start = range.first
+                    end = range.last
+                    headerAdapter.updateChips(buckets, arr, position)
                 }
                 headerAdapter.subscribeButton(true)
                 reload()

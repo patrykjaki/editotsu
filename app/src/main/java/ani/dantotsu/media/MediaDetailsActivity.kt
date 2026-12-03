@@ -193,6 +193,15 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         }
         model.shownMedia = media
 
+        // Warm Jikan filler metadata immediately when opening a media page so clicking Watch shows badges on frame 0.
+        if (media.anime != null && media.idMAL != null &&
+            !PrefManager.getVal<Boolean>(PrefName.OfflineMode) && ani.dantotsu.isOnline(this)
+        ) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                model.loadFillerEpisodes(media)
+            }
+        }
+
         mediaSingleton = null
         initActivity(this)
         MediaSingleton.bitmap = null

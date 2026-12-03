@@ -341,16 +341,15 @@ class NovelReadAdapter(
         }
     }
 
-    fun updateChips(limit: Int, names: Array<String>, arr: Array<Int>, selected: Int = 0) {
+    fun updateChips(buckets: List<IntRange>, names: Array<String>, selected: Int = 0) {
         val binding = _binding
         if (binding != null) {
             ani.dantotsu.util.PaginationChipHelper.buildChips(
                 context = fragment.requireContext(),
                 chipGroup = binding.mediaSourceChipGroup,
                 scrollView = binding.mediaWatchChipScroll,
-                limit = limit,
+                buckets = buckets,
                 names = names,
-                arr = arr,
                 selected = selected,
                 onChipClicked = { position, start, end ->
                     fragment.onChipClicked(position, start, end)
