@@ -151,9 +151,11 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             markwon.setMarkdown(text, lines.joinToString("\n") { makeLink(it) })
             binding.themesContent.addView(bind.root)
         }
-        add(R.string.opening, anime.op)
-        add(R.string.ending, anime.ed)
-        if (anime.op.isEmpty() && anime.ed.isEmpty() && !binding.themesFailed.isVisible) {
+        val cleanedOp = cleanAniListThemeLines(anime.op)
+        val cleanedEd = cleanAniListThemeLines(anime.ed)
+        add(R.string.opening, cleanedOp)
+        add(R.string.ending, cleanedEd)
+        if (cleanedOp.isEmpty() && cleanedEd.isEmpty() && !binding.themesFailed.isVisible) {
             binding.themesFailed.isVisible = true
             binding.themesFailedText.setText(R.string.anime_themes_none)
             binding.themesRetry.isVisible = false
@@ -192,6 +194,17 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     companion object {
+        private val STREAMING_JUNK = Regex(
+            """^(?:spotify|apple music|amazon music|youtube music|deezer|tidal|soundcloud|none|n/a|no (?:opening|ending) themes.*)(?:[\s,|/·•-]*(?:spotify|apple music|amazon music|youtube music|deezer|tidal|soundcloud))*$""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** Drops empty entries and scraped MAL streaming-service link noise ("Spotify Apple Music"). */
+        internal fun cleanAniListThemeLines(lines: List<String>): List<String> =
+            lines.map { it.trim() }.filter { line ->
+                line.isNotEmpty() && !STREAMING_JUNK.matches(line)
+            }
+
         fun themePrefs() = ThemePlaybackPreferences(
             resolution = ResolutionPref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredResolution)),
             source = SourcePref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredSource)),

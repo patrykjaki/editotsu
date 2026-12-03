@@ -93,23 +93,26 @@ class UserListFilterPolicyTest {
         assertEquals(5, UserListFilterPolicy.activeCount(filter, rescue = false, adultEnabled = true))
         assertEquals("a sort is not a filter", 0, UserListFilterPolicy.activeCount(UserListFilter(sort = ListSort.SCORE), rescue = false, adultEnabled = true))
 
-        // Rescue mode ignores tags in both count and filtering
+        // Rescue mode ignores tags in both count and filtering; adultEnabled=false hides 18+ entries
         val rescueResult = UserListFilterPolicy.apply(
             lists,
             UserListFilter(tags = mutableListOf("NonExistentTag")),
             rescue = true,
             adultEnabled = false,
         )
-        assertEquals(1, rescueResult["Watching"]!!.size)
+        assertEquals(0, rescueResult["Watching"]!!.size)
         assertEquals(2, rescueResult["Completed"]!!.size)
         assertEquals(0, UserListFilterPolicy.activeCount(UserListFilter(tags = mutableListOf("Isekai")), rescue = true, adultEnabled = false))
 
-        // Adult filter gates on adultEnabled
+        // Adult filter gates on adultEnabled; 18+ entries are always hidden when adultEnabled=false
         val adultOnly = UserListFilter(adultOnly = true)
         assertEquals(
             listOf(3),
             UserListFilterPolicy.apply(lists, adultOnly, rescue = false, adultEnabled = true)["Watching"]!!.map { it.id },
         )
+        val nonAdultDefault = UserListFilterPolicy.apply(lists, UserListFilter(), rescue = false, adultEnabled = false)
+        assertTrue("adult entries hidden when 18+ disabled", nonAdultDefault["Watching"]!!.isEmpty())
+        assertEquals(2, nonAdultDefault["Completed"]!!.size)
         assertEquals(
             2,
             UserListFilterPolicy.apply(lists, adultOnly, rescue = false, adultEnabled = false)["Completed"]!!.size,

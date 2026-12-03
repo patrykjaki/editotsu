@@ -64,6 +64,8 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         set(value) { pages.hasNextPage = value }
     private var countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
 
+    private var isLoadingMore = false
+
     private val emptyObserver = object : RecyclerView.AdapterDataObserver() {
         override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
             updateEmptyState()
@@ -124,10 +126,17 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 if (shouldLoadMore()) {
+                    isLoadingMore = true
+                    binding.notificationRefresh.isVisible = true
                     lifecycleScope.launch {
-                        binding.notificationRefresh.isVisible = true
-                        getList()
-                        binding.notificationRefresh.isVisible = false
+                        try {
+                            getList()
+                        } finally {
+                            isLoadingMore = false
+                            if (this@NotificationFragment::binding.isInitialized) {
+                                binding.notificationRefresh.isVisible = false
+                            }
+                        }
                     }
                 }
             }
@@ -275,8 +284,9 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             (binding.notificationRecyclerView.layoutManager as LinearLayoutManager).findLastVisibleItemPosition()
         val adapter = binding.notificationRecyclerView.adapter
 
-        return hasNextPage && !binding.notificationRefresh.isVisible && adapter?.itemCount != 0 &&
-            layoutManager == (adapter!!.itemCount - 1) &&
+        return hasNextPage && !isLoadingMore && !binding.notificationRefresh.isVisible &&
+            !binding.notificationProgressBar.isVisible && adapter?.itemCount != 0 &&
+            layoutManager >= (adapter!!.itemCount - 2) &&
             !binding.notificationRecyclerView.canScrollVertically(1)
     }
 

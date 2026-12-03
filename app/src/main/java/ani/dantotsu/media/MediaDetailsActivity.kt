@@ -516,7 +516,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         }
         // The Comments tab is shown while comments are off too: it explains what turning them on sends.
         val commentsOn = !rescueMode
-        tabWindows = MediaTabs.windows(anime, commentsOn)
+        val themesOn = anime && !media.isAdult
+        tabWindows = MediaTabs.windows(anime, commentsOn, themes = themesOn)
         selected = media.selected!!.window.takeIf { it in tabWindows } ?: MediaTabs.MAIN
         binding.mediaTitle.translationX = -screenWidth
 
@@ -677,6 +678,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         private val windows = MediaTabs.windows(
             anime = mediaType == SupportedMedia.ANIME,
             comments = !PrefManager.getVal<Boolean>(PrefName.RescueMode),
+            themes = mediaType == SupportedMedia.ANIME && !media.isAdult,
         )
 
         override fun getItemCount(): Int = windows.size

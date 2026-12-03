@@ -145,6 +145,9 @@ object UserListFilterPolicy {
         if (filter.year != null && media.startDate?.year != filter.year) {
             return false
         }
+        if (!adultEnabled && media.isAdult) {
+            return false
+        }
         if (adultEnabled && filter.adultOnly && !media.isAdult) {
             return false
         }

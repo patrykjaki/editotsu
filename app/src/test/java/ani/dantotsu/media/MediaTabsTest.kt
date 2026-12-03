@@ -9,6 +9,20 @@ class MediaTabsTest {
         assertEquals(listOf(0, 1, 3, 2), MediaTabs.windows(anime = true, comments = true))
         assertEquals(listOf(0, 1, 3), MediaTabs.windows(anime = true, comments = false))
         assertEquals(listOf(0, 1, 2), MediaTabs.windows(anime = false, comments = true))
+        assertEquals(listOf(0, 1, 2), MediaTabs.windows(anime = true, comments = true, themes = false))
+    }
+
+    @Test
+    fun cleansMalStreamingJunkFromFallbackThemeLines() {
+        val cleaned = ani.dantotsu.animethemes.MediaThemesFragment.cleanAniListThemeLines(
+            listOf(
+                "Spotify Apple Music",
+                "Amazon Music Youtube Music",
+                "  ",
+                "\"Connect\" by ClariS",
+            )
+        )
+        assertEquals(listOf("\"Connect\" by ClariS"), cleaned)
     }
 
     @Test

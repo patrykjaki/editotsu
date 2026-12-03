@@ -186,7 +186,12 @@ class NotificationItem(
             NotificationType.THREAD_SUBSCRIBED,
             NotificationType.ACTIVITY_REPLY_SUBSCRIBED -> R.drawable.ic_round_notifications_active_24
 
-            NotificationType.RELATED_MEDIA_ADDITION -> R.drawable.ic_round_play_arrow_24
+            NotificationType.RELATED_MEDIA_ADDITION ->
+                if (notification.media?.type?.name == "MANGA") {
+                    R.drawable.ic_round_book_24
+                } else {
+                    R.drawable.ic_round_play_arrow_24
+                }
 
             NotificationType.MEDIA_DATA_CHANGE,
             NotificationType.MEDIA_MERGE -> R.drawable.ic_round_notifications_none_24
