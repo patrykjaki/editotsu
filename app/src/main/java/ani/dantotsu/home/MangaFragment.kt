@@ -91,6 +91,7 @@ class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         binding.mangaRefresh.topInsetPx = height
         binding.mangaRefresh.setOnRefreshListener {
+            if (this::mangaPageAdapter.isInitialized) mangaPageAdapter.showSkeletons()
             Refresh.activity[this.hashCode()]!!.postValue(true)
         }
 

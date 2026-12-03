@@ -444,6 +444,15 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                 media = it
                 model.shownMedia = it
 
+                // Warm Jikan filler metadata while the user is still on Info so Watch renders badges immediately.
+                if (media.anime != null && media.idMAL != null &&
+                    !PrefManager.getVal<Boolean>(PrefName.OfflineMode) && ani.dantotsu.isOnline(this)
+                ) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        model.loadFillerEpisodes(media)
+                    }
+                }
+
                 // mapping button for LOCAL media
                 if (media.format?.startsWith("LOCAL") == true) {
                     binding.mediaMapping?.visibility = View.VISIBLE

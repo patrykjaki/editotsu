@@ -317,8 +317,38 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
             }
         }
+        fun showRowSkeletons() {
+            val b = _binding ?: return
+            listOf(
+                Triple(b.homeContinueWatchingContainer, b.homeWatchingRecyclerView, b.homeWatchingProgressBar),
+                Triple(b.homeFavAnimeContainer, b.homeFavAnimeRecyclerView, b.homeFavAnimeProgressBar),
+                Triple(b.homeWatchNextContainer, b.homeWatchNextRecyclerView, b.homeWatchNextProgressBar),
+                Triple(b.homePlannedAnimeContainer, b.homePlannedAnimeRecyclerView, b.homePlannedAnimeProgressBar),
+                Triple(b.homeContinueReadingContainer, b.homeReadingRecyclerView, b.homeReadingProgressBar),
+                Triple(b.homeFavMangaContainer, b.homeFavMangaRecyclerView, b.homeFavMangaProgressBar),
+                Triple(b.homePlannedMangaContainer, b.homePlannedMangaRecyclerView, b.homePlannedMangaProgressBar),
+                Triple(b.homeRecommendedContainer, b.homeRecommendedRecyclerView, b.homeRecommendedProgressBar),
+                Triple(b.homeUserStatusContainer, b.homeUserStatusRecyclerView, b.homeUserStatusProgressBar),
+            ).forEach { (container, rv, progress) ->
+                if (container.visibility == View.VISIBLE) {
+                    rv.visibility = View.GONE
+                    progress.visibility = View.VISIBLE
+                }
+            }
+            listOf(
+                b.homeWatchingEmpty,
+                b.homeFavAnimeEmpty,
+                b.homePlannedAnimeEmpty,
+                b.homeReadingEmpty,
+                b.homeFavMangaEmpty,
+                b.homePlannedMangaEmpty,
+                b.homeRecommendedEmpty,
+            ).forEach { it.visibility = View.GONE }
+        }
+
         binding.homeRefresh.topInsetPx = height
         binding.homeRefresh.setOnRefreshListener {
+            showRowSkeletons()
             Refresh.activity[1]!!.postValue(true)
         }
 

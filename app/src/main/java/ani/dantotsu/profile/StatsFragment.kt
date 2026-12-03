@@ -13,14 +13,12 @@ import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.databinding.FragmentStatisticsBinding
-import ani.dantotsu.others.setDropdownText
+import ani.dantotsu.others.bindFoldingChoices
 import ani.dantotsu.others.sharedAxisDirection
 import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.profile.ChartBuilder.MediaType
 import ani.dantotsu.profile.ChartBuilder.StatType
 import ani.dantotsu.setBaseline
-import ani.dantotsu.settings.rows.ChoiceOption
-import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -130,24 +128,6 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
 
         updateMetricChipLabel()
-        b.metricChip.setOnClickListener {
-            b.metricChip.isChecked = true
-            val options = StatType.entries.map { ChoiceOption(metricLabel(it)) }
-            ChoiceSheet.single(
-                requireContext(),
-                getString(R.string.stats_view_by),
-                options,
-                statType.ordinal,
-            ) { picked ->
-                val next = StatType.fromOrdinal(picked)
-                if (next != statType) {
-                    statType = next
-                    PrefManager.setVal(PrefName.StatsMetric, statType.ordinal)
-                    updateMetricChipLabel()
-                    rebuildCharts()
-                }
-            }
-        }
 
         val canCompare = Anilist.userid != null && user.id != Anilist.userid
         b.compareChip.isVisible = canCompare
@@ -174,9 +154,20 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun updateMetricChipLabel() {
-        val label = metricLabel(statType)
-        binding.metricChip.setDropdownText(label)
-        binding.metricChip.isChecked = true
+        bindFoldingChoices(
+            row = binding.metricChipRow,
+            options = StatType.entries.map { it to metricLabel(it) },
+            selected = statType,
+            defaultValue = StatType.COUNT,
+            onSelect = { next ->
+                if (next != statType) {
+                    statType = next
+                    PrefManager.setVal(PrefName.StatsMetric, statType.ordinal)
+                    updateMetricChipLabel()
+                    rebuildCharts()
+                }
+            },
+        )
     }
 
     private fun fetchStatistics(forceRefresh: Boolean) {

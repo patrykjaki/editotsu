@@ -5,8 +5,18 @@ import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.tryWithSuspend
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.concurrent.ConcurrentHashMap
 
 object Jikan {
+
+    private data class CachedEpisodes(
+        val episodes: Map<String, Episode>,
+        val fetchedAtMs: Long,
+    )
+
+    private const val CACHE_TTL_MS = 6L * 60 * 60 * 1000 // 6 hours
+    private const val PAGE_DELAY_MS = 380L
+    private val episodeCache = ConcurrentHashMap<Int, CachedEpisodes>()
 
     // Upstream 5ffa682b: fallback mirrors against rate-limit/outage.
     val apiUrls = listOf(
@@ -33,11 +43,18 @@ object Jikan {
         malId: Int,
         onPage: ((Map<String, Episode>) -> Unit)? = null,
     ): Map<String, Episode> {
+        val now = System.currentTimeMillis()
+        episodeCache[malId]?.let { cached ->
+            if (now - cached.fetchedAtMs < CACHE_TTL_MS && cached.episodes.isNotEmpty()) {
+                onPage?.invoke(cached.episodes)
+                return cached.episodes
+            }
+        }
         var hasNextPage = true
         var page = 0
         val eps = mutableMapOf<String, Episode>()
         while (hasNextPage) {
-            if (page > 0) kotlinx.coroutines.delay(1000)
+            if (page > 0) kotlinx.coroutines.delay(PAGE_DELAY_MS)
             page++
             val res = query<EpisodeResponse>("anime/$malId/episodes?page=$page")
             val pageData = res?.data
@@ -53,6 +70,11 @@ object Jikan {
                 onPage?.invoke(eps.toMap())
             }
             hasNextPage = res?.pagination?.hasNextPage == true
+        }
+        if (eps.isNotEmpty()) {
+            val snapshot = eps.toMap()
+            episodeCache[malId] = CachedEpisodes(snapshot, System.currentTimeMillis())
+            return snapshot
         }
         return eps
     }

@@ -114,6 +114,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     private var currentDropPx = 0f
     private var armed = false
     private var nestedScrollActive = false
+    private var startedAtTop = true
     private var popBonus = 0f
 
     private var settleAnimator: ValueAnimator? = null
@@ -285,6 +286,9 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            startedAtTop = !canChildScrollUp()
+        }
         val handled = super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_UP -> {
@@ -511,7 +515,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         consumed[1] += parentConsumed[1]
 
         val remainingUnconsumedY = dyUnconsumed - parentConsumed[1]
-        if (type == ViewCompat.TYPE_TOUCH && isEnabled && !isRefreshing && remainingUnconsumedY < 0) {
+        if (type == ViewCompat.TYPE_TOUCH && startedAtTop && isEnabled && !isRefreshing && remainingUnconsumedY < 0) {
             consumed[1] += remainingUnconsumedY
             settleAnimator?.cancel()
             updateFromRawPull(rawPullPx + (-remainingUnconsumedY))
@@ -616,9 +620,9 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     companion object {
         private const val BADGE_SIZE_DP = 44f
         private const val INDICATOR_SIZE_DP = 28f
-        private const val TRIGGER_RAW_DP = 104f
-        private const val MAX_DROP_DP = 80f
-        private const val HOLD_DROP_DP = 48f
+        private const val TRIGGER_RAW_DP = 148f
+        private const val MAX_DROP_DP = 92f
+        private const val HOLD_DROP_DP = 52f
         private const val MIN_SCALE = 0.25f
         private const val CANCEL_RATIO = 0.7f
         private const val POP_MS = 200L

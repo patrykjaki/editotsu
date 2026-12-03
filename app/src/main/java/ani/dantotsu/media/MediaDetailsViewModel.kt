@@ -782,11 +782,14 @@ class MediaDetailsViewModel : ViewModel() {
 
     private val fillerEpisodes: MutableLiveData<Map<String, Episode>> =
         MutableLiveData<Map<String, Episode>>(null)
+    private val fillerLoading = java.util.concurrent.atomic.AtomicBoolean(false)
 
     fun getFillerEpisodes(): LiveData<Map<String, Episode>> = fillerEpisodes
     suspend fun loadFillerEpisodes(s: Media) {
-        tryWithSuspend {
-            if (fillerEpisodes.value.isNullOrEmpty()) {
+        if (!fillerEpisodes.value.isNullOrEmpty()) return
+        if (!fillerLoading.compareAndSet(false, true)) return
+        try {
+            tryWithSuspend {
                 val malId = s.idMAL ?: return@tryWithSuspend
                 val result = Jikan.getEpisodes(malId) { partial ->
                     if (partial.isNotEmpty()) fillerEpisodes.postValue(partial)
@@ -795,6 +798,8 @@ class MediaDetailsViewModel : ViewModel() {
                     fillerEpisodes.postValue(result)
                 }
             }
+        } finally {
+            fillerLoading.set(false)
         }
     }
 

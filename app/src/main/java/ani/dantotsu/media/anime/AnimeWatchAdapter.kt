@@ -60,6 +60,7 @@ class AnimeWatchAdapter(
     private var autoSelect = true
     var subscribe: MediaDetailsActivity.PopImageButton? = null
     private var _binding: ItemMediaSourceBinding? = null
+    private var lastContinueImageUrl: String? = null
 
     var options: List<String> = listOf()
         set(value) {
@@ -82,6 +83,7 @@ class AnimeWatchAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val binding = holder.binding
         _binding = binding
+        lastContinueImageUrl = null
 
         binding.faqbutton.setOnClickListener {
             startActivity(
@@ -545,9 +547,11 @@ class AnimeWatchAdapter(
 
                         val cleanedTitle = ep.title?.let { MediaNameAdapter.removeEpisodeNumber(it) }
 
-                        binding.itemMediaImage.loadImage(
-                            ep.thumb ?: FileUrl[media.banner ?: media.cover], 0
-                        )
+                        val continueThumb = ep.thumb ?: FileUrl[media.banner ?: media.cover]
+                        if (continueThumb?.url != lastContinueImageUrl) {
+                            lastContinueImageUrl = continueThumb?.url
+                            binding.itemMediaImage.loadImage(continueThumb, 0)
+                        }
                         binding.itemEpisodeFillerView.isVisible = ep.filler
                         binding.itemContinueFiller.isVisible = ep.filler
 
