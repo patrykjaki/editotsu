@@ -472,10 +472,27 @@
 
             <View
                 android:id="@+id/itemEpisodeFillerView"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@color/filler"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/itemContinueFiller"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_margin="8dp"
+                android:background="@drawable/bg_filler_pill"
+                android:fontFamily="@font/poppins_semi_bold"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:text="@string/filler"
+                android:textColor="@color/filler_on_container"
+                android:textSize="10sp"
+                android:visibility="gone"
+                tools:visibility="visible" />
 
             <TextView
                 android:id="@+id/mediaSourceContinueText"

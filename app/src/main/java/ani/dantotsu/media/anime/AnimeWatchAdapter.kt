@@ -548,14 +548,12 @@ class AnimeWatchAdapter(
                         binding.itemMediaImage.loadImage(
                             ep.thumb ?: FileUrl[media.banner ?: media.cover], 0
                         )
-                        if (ep.filler) binding.itemEpisodeFillerView.visibility = View.VISIBLE
+                        binding.itemEpisodeFillerView.isVisible = ep.filler
+                        binding.itemContinueFiller.isVisible = ep.filler
 
                         binding.mediaSourceContinueText.text =
                             binding.root.context.getString(
-                                R.string.continue_episode, ep.number, if (ep.filler)
-                                    binding.root.context.getString(R.string.filler_tag)
-                                else
-                                    "", cleanedTitle
+                                R.string.continue_episode, ep.number, "", cleanedTitle
                             )
                         binding.sourceContinue.setOnClickListener {
                             fragment.onEpisodeClick(continueEp)

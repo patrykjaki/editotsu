@@ -297,6 +297,7 @@ class EpisodeAdapter(
                 enterAnim.play(fragment.requireContext(), holder.binding.root, position)
                 binding.itemEpisodeNumber.text = ep.number
                 binding.itemEpisodeFillerView.isVisible = ep.filler
+                binding.itemEpisodeFillerDot.isVisible = ep.filler
                 val epNum = MediaNameAdapter.findEpisodeNumber(ep.number) ?: ep.number.toFloatOrNull() ?: 9999f
                 // a recycled row keeps the previous episode's long-press (and its number): clear it
                 binding.itemEpisodeCont.setOnLongClickListener(null)

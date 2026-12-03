@@ -786,11 +786,15 @@ class MediaDetailsViewModel : ViewModel() {
     fun getFillerEpisodes(): LiveData<Map<String, Episode>> = fillerEpisodes
     suspend fun loadFillerEpisodes(s: Media) {
         tryWithSuspend {
-            if (fillerEpisodes.value == null) fillerEpisodes.postValue(
-                Jikan.getEpisodes(
-                    s.idMAL ?: return@tryWithSuspend
-                )
-            )
+            if (fillerEpisodes.value.isNullOrEmpty()) {
+                val malId = s.idMAL ?: return@tryWithSuspend
+                val result = Jikan.getEpisodes(malId) { partial ->
+                    if (partial.isNotEmpty()) fillerEpisodes.postValue(partial)
+                }
+                if (result.isNotEmpty()) {
+                    fillerEpisodes.postValue(result)
+                }
+            }
         }
     }
 

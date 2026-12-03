@@ -29,7 +29,10 @@ object Jikan {
         return null
     }
 
-    suspend fun getEpisodes(malId: Int): Map<String, Episode> {
+    suspend fun getEpisodes(
+        malId: Int,
+        onPage: ((Map<String, Episode>) -> Unit)? = null,
+    ): Map<String, Episode> {
         var hasNextPage = true
         var page = 0
         val eps = mutableMapOf<String, Episode>()
@@ -37,14 +40,17 @@ object Jikan {
             if (page > 0) kotlinx.coroutines.delay(1000)
             page++
             val res = query<EpisodeResponse>("anime/$malId/episodes?page=$page")
-            res?.data?.forEach {
-                val ep = it.malID.toString()
-                eps[ep] = Episode(
-                    ep, title = it.title,
-                    //Personal revenge with 34566 :prayge:
-                    filler = if (malId != 34566) it.filler else true,
-                    date = it.aired?.substringBefore("T")
-                )
+            val pageData = res?.data
+            if (!pageData.isNullOrEmpty()) {
+                pageData.forEach {
+                    val ep = it.malID.toString()
+                    eps[ep] = Episode(
+                        ep, title = it.title,
+                        filler = it.filler,
+                        date = it.aired?.substringBefore("T")
+                    )
+                }
+                onPage?.invoke(eps.toMap())
             }
             hasNextPage = res?.pagination?.hasNextPage == true
         }

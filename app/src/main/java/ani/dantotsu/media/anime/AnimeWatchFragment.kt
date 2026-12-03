@@ -275,12 +275,12 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                     val metadataPriority = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource)
                     episodes.forEach { (i, episode) ->
                         val epNum = episode.number
-                        // 1. Jikan (Lowest for metadata, only source for filler flag)
+                        // 1. Jikan (Lowest for metadata, primary source for filler flag)
                         if (media.anime?.fillerEpisodes != null) {
                             val fillerEp = media.anime!!.fillerEpisodes!![epNum]
                                 ?: media.anime!!.fillerEpisodes!!.getEpisode(epNum)
                             if (fillerEp != null) {
-                                episode.filler = fillerEp.filler
+                                episode.filler = episode.filler || fillerEp.filler
                                 episode.date = fillerEp.date ?: episode.date
                             }
                         }
@@ -343,20 +343,20 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         model.getKitsuEpisodes().observe(viewLifecycleOwner) { i ->
             if (i != null) {
                 media.anime?.kitsuEpisodes = i
-                if (loaded) model.remergeEpisodeMetadata(media.selected!!.sourceIndex)
+                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
             }
         }
 
         model.getFillerEpisodes().observe(viewLifecycleOwner) { i ->
             if (i != null) {
                 media.anime?.fillerEpisodes = i
-                if (loaded) model.remergeEpisodeMetadata(media.selected!!.sourceIndex)
+                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
             }
         }
         model.getAnifyEpisodes().observe(viewLifecycleOwner) { i ->
             if (i != null) {
                 media.anime?.anifyEpisodes = i
-                if (loaded) model.remergeEpisodeMetadata(media.selected!!.sourceIndex)
+                media.selected?.sourceIndex?.let { model.remergeEpisodeMetadata(it) }
             }
         }
     }
