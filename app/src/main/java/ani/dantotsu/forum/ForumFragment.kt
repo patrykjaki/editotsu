@@ -220,6 +220,7 @@ class ForumFragment : Fragment(), TabScrollable {
             list.loaded = false
             page = 1
             binding.forumProgressBar.isVisible = true
+            binding.forumRecyclerView.visibility = View.INVISIBLE
             binding.forumEmptyText.isVisible = false
         } else {
             val next = gate.requestNext() ?: return
@@ -237,7 +238,14 @@ class ForumFragment : Fragment(), TabScrollable {
                     page = page
                 )
             } catch (_: Exception) {
-                withContext(Dispatchers.Main) { gate.fail(generation) }
+                withContext(Dispatchers.Main) {
+                    gate.fail(generation)
+                    _binding?.let { b ->
+                        b.forumProgressBar.isVisible = false
+                        b.forumRecyclerView.isVisible = true
+                        b.forumSwipeRefresh.isRefreshing = false
+                    }
+                }
                 return@launch
             }
 
@@ -245,6 +253,7 @@ class ForumFragment : Fragment(), TabScrollable {
                 val b = _binding ?: return@withContext
                 val act = activity ?: return@withContext
                 b.forumProgressBar.isVisible = false
+                b.forumRecyclerView.isVisible = true
                 b.forumSwipeRefresh.isRefreshing = false
 
                 val threads = res?.data?.page?.threads ?: emptyList()

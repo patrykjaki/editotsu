@@ -143,8 +143,14 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 if (CommentsAPI.authToken != null) View.VISIBLE else View.GONE
 
             lifecycleScope.launch {
-                loadAndDisplayComments()
-                binding.commentsRefresh.isRefreshing = false
+                binding.commentsList.visibility = View.GONE
+                try {
+                    loadAndDisplayComments()
+                } finally {
+                    if (this@CommentsFragment::binding.isInitialized) {
+                        binding.commentsRefresh.isRefreshing = false
+                    }
+                }
             }
             activity.binding.commentReplyToContainer.visibility = View.GONE
         }

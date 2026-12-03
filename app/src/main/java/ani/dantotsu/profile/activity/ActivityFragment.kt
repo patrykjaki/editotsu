@@ -263,10 +263,15 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             clearFeed()
             binding.feedEmptyState.isVisible = false
             binding.listProgressBar.isVisible = true
-            getList()
-            showEmptyState()
-            binding.listProgressBar.isVisible = false
-            binding.feedSwipeRefresh.isRefreshing = false
+            try {
+                getList()
+                showEmptyState()
+            } finally {
+                if (this@ActivityFragment::binding.isInitialized) {
+                    binding.listProgressBar.isVisible = false
+                    binding.feedSwipeRefresh.isRefreshing = false
+                }
+            }
         }
     }
 

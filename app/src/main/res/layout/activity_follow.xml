@@ -82,7 +82,7 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <ani.dantotsu.others.ThemedSwipeRefreshLayout
+            <ani.dantotsu.others.OverscrollRefreshLayout
                 android:id="@+id/followSwipeRefresh"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
@@ -95,12 +95,13 @@
                     android:layout_height="match_parent"
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="true"
+                    android:overScrollMode="always"
                     android:paddingHorizontal="16dp"
                     android:paddingTop="4dp"
                     android:paddingBottom="16dp"
                     android:requiresFadingEdge="vertical"
                     tools:listitem="@layout/item_follower" />
-            </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+            </ani.dantotsu.others.OverscrollRefreshLayout>
 
             <!-- Initial load: skeleton starts at the top -->
             <ani.dantotsu.others.SkeletonView
@@ -118,12 +119,14 @@
                 layout="@layout/view_empty_state" />
         </FrameLayout>
 
-        <ani.dantotsu.others.SkeletonView
+        <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/followRefresh"
-            android:layout_width="match_parent"
+            style="@style/Widget.Material3.LoadingIndicator"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="8dp"
             android:layout_marginBottom="16dp"
-            android:tag="rows"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

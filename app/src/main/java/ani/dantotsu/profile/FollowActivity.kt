@@ -2,6 +2,7 @@ package ani.dantotsu.profile
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -96,10 +97,9 @@ class FollowActivity : AppCompatActivity() {
 
     private fun loadUsers(fromSwipe: Boolean) {
         loadJob?.cancel()
-        if (!fromSwipe) {
-            binding.emptyState.hide()
-            binding.listProgressBar.isVisible = true
-        }
+        binding.emptyState.hide()
+        binding.listProgressBar.isVisible = true
+        if (fromSwipe) binding.listRecyclerView.visibility = View.INVISIBLE
         loadJob = lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
                 try {
@@ -116,6 +116,7 @@ class FollowActivity : AppCompatActivity() {
                 }
             }
             binding.listProgressBar.isVisible = false
+            binding.listRecyclerView.isVisible = true
             binding.followSwipeRefresh.isRefreshing = false
             result.fold(
                 onSuccess = { fetched ->

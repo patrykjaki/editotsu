@@ -116,9 +116,16 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 pages.loaded = false
                 currentPage = 1
                 binding.emptyState.hide()
-                resetCountIfNeeded()
-                getList()
-                binding.notificationSwipeRefresh.isRefreshing = false
+                binding.notificationProgressBar.isVisible = true
+                try {
+                    resetCountIfNeeded()
+                    getList()
+                } finally {
+                    if (this@NotificationFragment::binding.isInitialized) {
+                        binding.notificationProgressBar.isVisible = false
+                        binding.notificationSwipeRefresh.isRefreshing = false
+                    }
+                }
             }
         }
         binding.notificationRecyclerView.addOnScrollListener(object :

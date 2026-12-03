@@ -187,10 +187,9 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             return
         }
         fetchJob?.cancel()
-        if (!forceRefresh) {
-            binding.statisticProgressBar.isVisible = true
-            binding.statsEmptyContainer.isVisible = false
-        }
+        binding.statisticProgressBar.isVisible = true
+        binding.statsEmptyContainer.isVisible = false
+        if (forceRefresh) binding.statisticList.visibility = View.INVISIBLE
         fetchJob = viewLifecycleOwner.lifecycleScope.launch {
             val fetchedPrimary = withContext(Dispatchers.IO) {
                 runCatching { Anilist.query.getUserStatistics(user.id)?.data?.user }.getOrNull()
@@ -205,6 +204,7 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             val b = _binding ?: return@launch
             b.statsSwipeRefresh.isRefreshing = false
             b.statisticProgressBar.isVisible = false
+            b.statisticList.isVisible = true
             hasLoadedOnce = true
 
             if (fetchedPrimary != null) {

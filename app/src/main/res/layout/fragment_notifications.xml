@@ -10,7 +10,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <ani.dantotsu.others.ThemedSwipeRefreshLayout
+        <ani.dantotsu.others.OverscrollRefreshLayout
             android:id="@+id/notificationSwipeRefresh"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -23,11 +23,12 @@
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="true"
+                android:overScrollMode="always"
                 android:paddingTop="4dp"
                 android:paddingBottom="16dp"
                 android:requiresFadingEdge="vertical"
                 tools:listitem="@layout/item_notification" />
-        </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+        </ani.dantotsu.others.OverscrollRefreshLayout>
 
         <!-- First load: rows from the top, matching follow and feed screens -->
         <ani.dantotsu.others.SkeletonView

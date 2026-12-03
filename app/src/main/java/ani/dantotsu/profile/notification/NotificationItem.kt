@@ -188,7 +188,7 @@ class NotificationItem(
 
             NotificationType.RELATED_MEDIA_ADDITION ->
                 if (notification.media?.type?.name == "MANGA") {
-                    R.drawable.ic_round_book_24
+                    R.drawable.ic_round_import_contacts_24
                 } else {
                     R.drawable.ic_round_play_arrow_24
                 }

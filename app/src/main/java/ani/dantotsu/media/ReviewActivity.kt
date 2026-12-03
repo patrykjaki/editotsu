@@ -2,6 +2,7 @@ package ani.dantotsu.media
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -107,10 +108,9 @@ class ReviewActivity : AppCompatActivity() {
     private fun loadInitial(fromSwipe: Boolean) {
         loadJob?.cancel()
         loadingPage = true
-        if (!fromSwipe) {
-            binding.emptyState.hide()
-            binding.listProgressBar.isVisible = true
-        }
+        binding.emptyState.hide()
+        binding.listProgressBar.isVisible = true
+        if (fromSwipe) binding.listRecyclerView.visibility = View.INVISIBLE
         loadJob = lifecycleScope.launch {
             val response = withContext(Dispatchers.IO) {
                 try {
@@ -123,6 +123,7 @@ class ReviewActivity : AppCompatActivity() {
             }
             loadingPage = false
             binding.listProgressBar.isVisible = false
+            binding.listRecyclerView.isVisible = true
             binding.followSwipeRefresh.isRefreshing = false
             val page = response?.data?.page
             if (page == null) {

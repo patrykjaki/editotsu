@@ -100,21 +100,21 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        if (Anilist.token != null) {
-            binding.settingsLogout.setOnClickListener {
-                val hostActivity = requireActivity()
-                val fm = parentFragmentManager
-                ani.dantotsu.others.CustomBottomDialog.newInstance().apply {
-                    setTitleText(hostActivity.getString(R.string.logout))
-                    setMessage(hostActivity.getString(R.string.logout_confirm))
-                    setNegativeButton(hostActivity.getString(R.string.cancel)) { dismiss() }
-                    setPositiveButton(hostActivity.getString(R.string.logout)) {
-                        dismiss()
-                        Anilist.removeSavedToken()
-                        startMainActivity(hostActivity)
-                    }
-                    show(fm, "logout_confirm")
+        binding.settingsLogout.setOnClickListener {
+            val hostActivity = requireActivity()
+            val fm = parentFragmentManager
+            val inRescue: Boolean = PrefManager.getVal(PrefName.RescueMode)
+            ani.dantotsu.others.CustomBottomDialog.newInstance().apply {
+                setTitleText(hostActivity.getString(R.string.logout))
+                setMessage(hostActivity.getString(R.string.logout_confirm))
+                setNegativeButton(hostActivity.getString(R.string.cancel)) { dismiss() }
+                setPositiveButton(hostActivity.getString(R.string.logout)) {
+                    dismiss()
+                    leaving = true
+                    if (inRescue) MAL.removeSavedToken() else Anilist.removeSavedToken()
+                    startMainActivity(hostActivity)
                 }
+                show(fm, "logout_confirm")
             }
         }
         binding.settingsLogin.setText(R.string.account_login)
@@ -243,8 +243,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         binding.settingsUsername.isVisible = signedIn
         binding.settingsProfileArrow.isVisible = signedIn
         binding.settingsLogin.isVisible = !signedIn
-        // this signs out of AniList only
-        binding.settingsLogout.isVisible = signedIn && !rescue
+        binding.settingsLogout.isVisible = signedIn
         binding.settingsUsername.text = if (rescue) MAL.username ?: "MAL User" else Anilist.username
         val avatar = (if (rescue) MAL.avatar else Anilist.avatar).takeIf { signedIn }
         if (avatar.isNullOrEmpty()) binding.settingsUserAvatar.setImageResource(R.drawable.ic_round_person_24)

@@ -171,7 +171,7 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <ani.dantotsu.others.ThemedSwipeRefreshLayout
+    <ani.dantotsu.others.OverscrollRefreshLayout
         android:id="@+id/forumSwipeRefresh"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -183,7 +183,7 @@
 
             <ani.dantotsu.others.SkeletonView
                 android:id="@+id/forumProgressBar"
-        android:tag="rows"
+                android:tag="rows"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top"
@@ -194,6 +194,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
+                android:overScrollMode="always"
                 android:paddingBottom="80dp" />
 
             <TextView
@@ -206,7 +207,7 @@
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
         </FrameLayout>
-    </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+    </ani.dantotsu.others.OverscrollRefreshLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/forumCreateThreadFab"
