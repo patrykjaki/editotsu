@@ -1,18 +1,18 @@
 package ani.dantotsu.others
 
-import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
+import androidx.core.view.NestedScrollingChild
 import androidx.core.view.NestedScrollingChild3
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.NestedScrollingParent3
@@ -20,17 +20,18 @@ import androidx.core.view.NestedScrollingParentHelper
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import ani.dantotsu.getThemeColor
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.loadingindicator.LoadingIndicator
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Pull-to-refresh container with Android-style elastic vertical stretch and a Material 3
- * extending pill bar at the top (no circular SwipeRefreshLayout spinner wheel). Pulling past
- * the threshold gives a haptic tick and either sweeps cleanly into the screen's SkeletonView on
- * release (default) or sweeps indeterminately while an in-place refresh runs
- * ([holdWhileRefreshing] = true).
+ * Material 3 Expressive pull-to-refresh container. Pulling past the top smoothly drops and scales
+ * a contained morphing [LoadingIndicator] out from the top edge, gives a haptic tick and spring
+ * pop at the threshold, and then either tucks cleanly away into the screen's SkeletonView on
+ * release (default) or stays morphing until [isRefreshing] clears ([holdWhileRefreshing] = true).
  */
 class OverscrollRefreshLayout @JvmOverloads constructor(
     context: Context,
@@ -41,26 +42,47 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     private val parentHelper = NestedScrollingParentHelper(this)
     private val childHelper = NestedScrollingChildHelper(this)
     private val parentConsumed = IntArray(2)
-    private val argbEvaluator = ArgbEvaluator()
     private val decelerate = DecelerateInterpolator()
+    private val overshoot = OvershootInterpolator(2.2f)
 
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val badgeSizePx = (BADGE_SIZE_DP * density).roundToInt()
+    private val indicatorSizePx = (INDICATOR_SIZE_DP * density).roundToInt()
     private val triggerRawPx = TRIGGER_RAW_DP * density
-    private val maxStretchOffsetPx = MAX_OFFSET_DP * density
-    private val holdHeightPx = HOLD_HEIGHT_DP * density
-    private val pillHeightPx = PILL_HEIGHT_DP * density
-    private val minPillWidthPx = MIN_PILL_WIDTH_DP * density
-    private val armedPillWidthPx = ARMED_PILL_WIDTH_DP * density
+    private val maxDropPx = MAX_DROP_DP * density
+    private val holdDropPx = HOLD_DROP_DP * density
 
-    private val mutedTint =
-        context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
-    private val accentTint =
-        context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+    private val badgeBgColor =
+        context.getThemeColor(com.google.android.material.R.attr.colorPrimaryContainer)
+    private val shapeColor =
+        context.getThemeColor(com.google.android.material.R.attr.colorOnPrimaryContainer)
 
-    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = mutedTint
+    private val indicator = LoadingIndicator(context).apply {
+        setIndicatorSize(indicatorSizePx)
+        setContainerWidth(badgeSizePx)
+        setContainerHeight(badgeSizePx)
+        setIndicatorColor(shapeColor)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    private val badge = MaterialCardView(context).apply {
+        radius = badgeSizePx * 0.5f
+        cardElevation = 4f * density
+        strokeWidth = 0
+        setCardBackgroundColor(badgeBgColor)
+        setContentPadding(0, 0, 0, 0)
+        useCompatPadding = false
+        preventCornerOverlap = false
+        alpha = 0f
+        scaleX = MIN_SCALE
+        scaleY = MIN_SCALE
+        visibility = INVISIBLE
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        addView(
+            indicator,
+            LayoutParams(badgeSizePx, badgeSizePx, Gravity.CENTER),
+        )
     }
 
     private var onRefreshListener: (() -> Unit)? = null
@@ -70,8 +92,8 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     var topInsetPx: Int = 0
 
     /**
-     * When true, keeps a subtle indeterminate extending bar at the top until [isRefreshing]
-     * becomes false (for screens that refresh in-place without switching to a SkeletonView).
+     * When true, keeps the morphing indicator floating at the top until [isRefreshing] becomes
+     * false (for screens that refresh in-place without switching to a SkeletonView).
      */
     var holdWhileRefreshing: Boolean = false
 
@@ -80,30 +102,24 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             if (field == value) return
             field = value
             if (!value) {
-                stopSweep()
-                if (currentOffsetPx > 0f || pillAlpha > 0f) {
-                    animateToRest(sweepOut = false)
+                if (currentDropPx > 0f || badge.visibility == VISIBLE) {
+                    animateToRest()
                 }
-            } else if (holdWhileRefreshing && currentOffsetPx <= 0f) {
+            } else if (holdWhileRefreshing && currentDropPx <= 0f) {
                 animateToHold()
             }
         }
 
     private var rawPullPx = 0f
-    private var currentOffsetPx = 0f
-    private var currentProgress = 0f
-    private var pillAlpha = 0f
-    private var pillWidthFactor = 0f
-    private var pillHeightBonusPx = 0f
-    private var sweepPhase = -1f
+    private var currentDropPx = 0f
     private var armed = false
     private var nestedScrollActive = false
+    private var popBonus = 0f
 
     private var settleAnimator: ValueAnimator? = null
     private var popAnimator: ValueAnimator? = null
-    private var sweepAnimator: ValueAnimator? = null
 
-    // Fallback direct-touch tracking when a drag starts on non-nested-scrolling space.
+    // Fallback direct-touch tracking only for non-NestedScrollingChild views (e.g. GridView).
     private var directPointerId = MotionEvent.INVALID_POINTER_ID
     private var directDownX = 0f
     private var directDownY = 0f
@@ -112,7 +128,18 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
 
     init {
         isNestedScrollingEnabled = true
-        setWillNotDraw(false)
+        clipChildren = false
+        addView(
+            badge,
+            LayoutParams(badgeSizePx, badgeSizePx, Gravity.TOP or Gravity.CENTER_HORIZONTAL),
+        )
+    }
+
+    override fun onViewAdded(child: View) {
+        super.onViewAdded(child)
+        if (child !== badge && indexOfChild(badge) in 0 until childCount - 1) {
+            bringChildToFront(badge)
+        }
     }
 
     fun setOnRefreshListener(listener: (() -> Unit)?) {
@@ -123,43 +150,31 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         onChildScrollUpCallback = callback
     }
 
-    private val effectiveMaxOffsetPx: Float
-        get() = maxStretchOffsetPx + if (topInsetPx > 0) 12f * density else 0f
-
-    private fun applyStretch(offsetPx: Float, progress: Float) {
-        currentOffsetPx = offsetPx.coerceAtLeast(0f)
-        currentProgress = progress.coerceAtLeast(0f)
-
-        val stretchFraction = (currentOffsetPx / effectiveMaxOffsetPx).coerceIn(0f, 1f)
-        val scaleY = stretchScaleY(stretchFraction)
-
-        for (i in 0 until childCount) {
-            val child = getChildAt(i)
-            child.pivotX = child.width * 0.5f
-            child.pivotY = 0f
-            child.translationY = currentOffsetPx
-            child.scaleY = scaleY
+    private fun applyBadgeState(dropPx: Float, progress: Float) {
+        currentDropPx = dropPx.coerceAtLeast(0f)
+        if (currentDropPx <= 0.5f && progress <= 0f) {
+            badge.visibility = INVISIBLE
+            badge.alpha = 0f
+            badge.scaleX = MIN_SCALE
+            badge.scaleY = MIN_SCALE
+            badge.translationY = topInsetPx - badgeSizePx.toFloat()
+            indicator.rotation = 0f
+            return
         }
+        badge.visibility = VISIBLE
+        badge.translationY = topInsetPx + currentDropPx - badgeSizePx * 0.5f
 
-        if (currentOffsetPx <= 0.5f && currentProgress <= 0f && sweepPhase < 0f) {
-            pillAlpha = 0f
-            pillWidthFactor = 0f
-        } else if (sweepPhase < 0f) {
-            pillAlpha = (currentProgress * 1.4f).coerceIn(0f, 1f)
-            pillWidthFactor = currentProgress.coerceIn(0f, 1.35f)
-            val tint = argbEvaluator.evaluate(
-                currentProgress.coerceIn(0f, 1f),
-                mutedTint,
-                accentTint,
-            ) as Int
-            pillPaint.color = tint
-        }
-        invalidate()
+        val clamped = progress.coerceAtLeast(0f)
+        val scale = badgeScale(clamped) + popBonus
+        badge.scaleX = scale
+        badge.scaleY = scale
+        badge.alpha = (clamped * 1.6f).coerceIn(0f, 1f)
+        indicator.rotation = clamped.coerceAtMost(1.3f) * 90f
     }
 
     private fun updateFromRawPull(newRawPullPx: Float) {
         rawPullPx = newRawPullPx.coerceAtLeast(0f)
-        val offset = dampedOffset(rawPullPx, effectiveMaxOffsetPx)
+        val drop = dampedDrop(rawPullPx, maxDropPx)
         val progress = pullProgress(rawPullPx, triggerRawPx)
 
         val nextArmed = nextArmedState(armed, rawPullPx, triggerRawPx)
@@ -168,133 +183,77 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             playArmPop()
         }
         armed = nextArmed
-        applyStretch(offset, progress)
+        applyBadgeState(drop, progress)
     }
 
     private fun playArmPop() {
         popAnimator?.cancel()
-        popAnimator = ValueAnimator.ofFloat(0f, 2.5f * density, 0f).apply {
+        popAnimator = ValueAnimator.ofFloat(0f, 0.16f, 0f).apply {
             duration = POP_MS
-            interpolator = decelerate
+            interpolator = overshoot
             addUpdateListener { anim ->
-                pillHeightBonusPx = anim.animatedValue as Float
-                invalidate()
+                popBonus = anim.animatedValue as Float
+                if (rawPullPx > 0f && badge.visibility == VISIBLE) {
+                    val s = badgeScale(pullProgress(rawPullPx, triggerRawPx)) + popBonus
+                    badge.scaleX = s
+                    badge.scaleY = s
+                }
             }
             start()
         }
-    }
-
-    private fun startSweep() {
-        stopSweep()
-        pillPaint.color = accentTint
-        pillAlpha = 1f
-        sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = SWEEP_MS
-            repeatCount = ValueAnimator.INFINITE
-            addUpdateListener { anim ->
-                sweepPhase = anim.animatedValue as Float
-                invalidate()
-            }
-            start()
-        }
-    }
-
-    private fun stopSweep() {
-        sweepAnimator?.cancel()
-        sweepAnimator = null
-        sweepPhase = -1f
     }
 
     private fun animateToHold() {
         settleAnimator?.cancel()
         popAnimator?.cancel()
-        pillHeightBonusPx = 0f
-        val startOffset = currentOffsetPx
-        val targetOffset = holdHeightPx
-        settleAnimator = ValueAnimator.ofFloat(startOffset, targetOffset).apply {
+        popBonus = 0f
+        val startDrop = currentDropPx
+        val startScale = if (badge.visibility == VISIBLE) badge.scaleX else MIN_SCALE
+        val startAlpha = badge.alpha
+        badge.visibility = VISIBLE
+        settleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = SETTLE_MS
             interpolator = decelerate
             addUpdateListener { anim ->
-                applyStretch(anim.animatedValue as Float, 1f)
+                val f = anim.animatedFraction
+                currentDropPx = startDrop + (holdDropPx - startDrop) * f
+                badge.translationY = topInsetPx + currentDropPx - badgeSizePx * 0.5f
+                val s = startScale + (1f - startScale) * f
+                badge.scaleX = s
+                badge.scaleY = s
+                badge.alpha = startAlpha + (1f - startAlpha) * f
             }
             start()
         }
-        startSweep()
     }
 
-    private fun animateToRest(sweepOut: Boolean) {
+    private fun animateToRest() {
         settleAnimator?.cancel()
         popAnimator?.cancel()
-        stopSweep()
-        pillHeightBonusPx = 0f
-        val startOffset = currentOffsetPx
-        val startAlpha = pillAlpha
-        val startWidthFactor = pillWidthFactor
-        if (startOffset <= 0.5f && startAlpha <= 0.01f && !sweepOut) {
-            applyStretch(0f, 0f)
+        popBonus = 0f
+        val startDrop = currentDropPx
+        val startScale = badge.scaleX
+        val startAlpha = badge.alpha
+        if (startDrop <= 0.5f && startAlpha <= 0.01f) {
+            applyBadgeState(0f, 0f)
             return
         }
         settleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = if (sweepOut) SWEEP_OUT_MS else SETTLE_MS
+            duration = SETTLE_MS
             interpolator = decelerate
             addUpdateListener { anim ->
                 val f = anim.animatedFraction
-                val off = startOffset * (1f - f)
-                val stretchFraction = (off / effectiveMaxOffsetPx).coerceIn(0f, 1f)
-                val scaleY = stretchScaleY(stretchFraction)
-                currentOffsetPx = off
-                for (i in 0 until childCount) {
-                    val child = getChildAt(i)
-                    child.pivotX = child.width * 0.5f
-                    child.pivotY = 0f
-                    child.translationY = off
-                    child.scaleY = scaleY
-                }
-                if (sweepOut) {
-                    pillPaint.color = accentTint
-                    pillWidthFactor = startWidthFactor + (3.2f - startWidthFactor) * f
-                    pillAlpha = startAlpha * (1f - f)
-                } else {
-                    pillWidthFactor = startWidthFactor * (1f - f)
-                    pillAlpha = startAlpha * (1f - f)
-                }
-                invalidate()
+                currentDropPx = startDrop * (1f - f)
+                badge.translationY = topInsetPx + currentDropPx - badgeSizePx * 0.5f
+                val s = startScale + (MIN_SCALE - startScale) * f
+                badge.scaleX = s
+                badge.scaleY = s
+                badge.alpha = startAlpha * (1f - f)
                 if (f >= 1f) {
-                    applyStretch(0f, 0f)
+                    applyBadgeState(0f, 0f)
                 }
             }
             start()
-        }
-    }
-
-    override fun dispatchDraw(canvas: Canvas) {
-        super.dispatchDraw(canvas)
-        if (pillAlpha <= 0.01f || width <= 0) return
-
-        val h = pillHeightPx + pillHeightBonusPx
-        val radius = h * 0.5f
-        val cy = if (topInsetPx > 0) {
-            topInsetPx + 10f * density + currentOffsetPx * 0.25f
-        } else {
-            (currentOffsetPx * 0.5f).coerceAtLeast(h + 6f * density)
-        }
-        pillPaint.alpha = (pillAlpha * 255f).roundToInt().coerceIn(0, 255)
-
-        if (sweepPhase >= 0f) {
-            val barW = width * 0.34f
-            val travel = width + barW
-            val left = -barW + travel * sweepPhase
-            canvas.drawRoundRect(left, cy - radius, left + barW, cy + radius, radius, radius, pillPaint)
-        } else {
-            val pillW = pillWidthPx(
-                progress = pillWidthFactor,
-                minWidthPx = minPillWidthPx,
-                armedWidthPx = armedPillWidthPx,
-                maxWidthPx = width - 48f * density,
-            )
-            val halfW = pillW * 0.5f
-            val cx = width * 0.5f
-            canvas.drawRoundRect(cx - halfW, cy - radius, cx + halfW, cy + radius, radius, radius, pillPaint)
         }
     }
 
@@ -307,33 +266,52 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             if (holdWhileRefreshing) {
                 animateToHold()
             } else {
-                animateToRest(sweepOut = true)
+                animateToRest()
             }
             onRefreshListener?.invoke()
-        } else if (currentOffsetPx > 0f || pillAlpha > 0f) {
-            animateToRest(sweepOut = false)
+        } else if (currentDropPx > 0f || badge.visibility == VISIBLE) {
+            if (!(isRefreshing && holdWhileRefreshing)) {
+                animateToRest()
+            }
         }
     }
 
     private fun cancelPull() {
         rawPullPx = 0f
         armed = false
-        if ((currentOffsetPx > 0f || pillAlpha > 0f) && !(isRefreshing && holdWhileRefreshing)) {
-            animateToRest(sweepOut = false)
+        if ((currentDropPx > 0f || badge.visibility == VISIBLE) && !(isRefreshing && holdWhileRefreshing)) {
+            animateToRest()
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                if (rawPullPx > 0f || (currentDropPx > 0f && !(isRefreshing && holdWhileRefreshing))) {
+                    finishPull()
+                }
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                if (rawPullPx > 0f || (currentDropPx > 0f && !(isRefreshing && holdWhileRefreshing))) {
+                    cancelPull()
+                }
+            }
+        }
+        return handled
     }
 
     override fun onDetachedFromWindow() {
         settleAnimator?.cancel()
         popAnimator?.cancel()
-        stopSweep()
         super.onDetachedFromWindow()
     }
 
-    // Fallback direct touch handling when dragging on an empty/non-nested-scrolling area.
+    // Fallback direct touch handling ONLY when no NestedScrollingChild exists (e.g. Offline GridView).
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-        if (!isEnabled || isRefreshing || nestedScrollActive || canChildScrollUp()) {
+        if (!isEnabled || isRefreshing || nestedScrollActive || hasNestedScrollChild() || canChildScrollUp()) {
             return false
         }
         when (ev.actionMasked) {
@@ -406,14 +384,42 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         return super.onTouchEvent(ev)
     }
 
-    private fun canChildScrollUp(): Boolean {
-        onChildScrollUpCallback?.let { cb ->
-            return cb(this, getChildAt(0))
-        }
+    private fun hasNestedScrollChild(): Boolean {
         for (i in 0 until childCount) {
-            if (canViewScrollUp(getChildAt(i))) return true
+            val child = getChildAt(i)
+            if (child !== badge && containsNestedScrollChild(child)) return true
         }
         return false
+    }
+
+    private fun containsNestedScrollChild(view: View): Boolean {
+        if (!view.isVisible) return false
+        if (view is NestedScrollingChild && view.isNestedScrollingEnabled) return true
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                if (containsNestedScrollChild(view.getChildAt(i))) return true
+            }
+        }
+        return false
+    }
+
+    private fun canChildScrollUp(): Boolean {
+        onChildScrollUpCallback?.let { cb ->
+            return cb(this, firstContentChild())
+        }
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child !== badge && canViewScrollUp(child)) return true
+        }
+        return false
+    }
+
+    private fun firstContentChild(): View? {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child !== badge) return child
+        }
+        return null
     }
 
     private fun canViewScrollUp(view: View): Boolean {
@@ -427,8 +433,8 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         return false
     }
 
-    // NestedScrollingParent3 — consumes top touch overscroll to drive the elastic stretch and
-    // extending M3 pill, forwarding all other scroll cleanly to outer CoordinatorLayout/AppBarLayout.
+    // NestedScrollingParent3 — consumes top touch overscroll to drive the M3E LoadingIndicator,
+    // forwarding all other scroll cleanly to outer CoordinatorLayout/AppBarLayout.
 
     override fun onStartNestedScroll(child: View, target: View, axes: Int, type: Int): Boolean {
         val vertical = (axes and ViewCompat.SCROLL_AXIS_VERTICAL) != 0
@@ -446,6 +452,9 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             if (!isRefreshing) {
                 rawPullPx = 0f
                 armed = false
+                if (currentDropPx > 0f || badge.visibility == VISIBLE) {
+                    applyBadgeState(0f, 0f)
+                }
             }
         }
     }
@@ -455,7 +464,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         stopNestedScroll(type)
         if (type == ViewCompat.TYPE_TOUCH) {
             nestedScrollActive = false
-            if (rawPullPx > 0f) {
+            if (rawPullPx > 0f || (currentDropPx > 0f && !(isRefreshing && holdWhileRefreshing))) {
                 finishPull()
             }
         }
@@ -605,46 +614,29 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     ): Boolean = childHelper.dispatchNestedFling(velocityX, velocityY, consumed)
 
     companion object {
+        private const val BADGE_SIZE_DP = 44f
+        private const val INDICATOR_SIZE_DP = 28f
         private const val TRIGGER_RAW_DP = 104f
-        private const val MAX_OFFSET_DP = 72f
-        private const val HOLD_HEIGHT_DP = 28f
-        private const val PILL_HEIGHT_DP = 5f
-        private const val MIN_PILL_WIDTH_DP = 28f
-        private const val ARMED_PILL_WIDTH_DP = 144f
-        private const val MAX_SCALE_Y_DELTA = 0.055f
+        private const val MAX_DROP_DP = 80f
+        private const val HOLD_DROP_DP = 48f
+        private const val MIN_SCALE = 0.25f
         private const val CANCEL_RATIO = 0.7f
-        private const val POP_MS = 220L
-        private const val SETTLE_MS = 220L
-        private const val SWEEP_OUT_MS = 220L
-        private const val SWEEP_MS = 950L
+        private const val POP_MS = 200L
+        private const val SETTLE_MS = 180L
 
-        internal fun dampedOffset(rawPullPx: Float, maxOffsetPx: Float): Float {
-            if (rawPullPx <= 0f || maxOffsetPx <= 0f) return 0f
-            return maxOffsetPx * (1f - exp(-rawPullPx / (maxOffsetPx * 1.9f)))
+        internal fun dampedDrop(rawPullPx: Float, maxDropPx: Float): Float {
+            if (rawPullPx <= 0f || maxDropPx <= 0f) return 0f
+            return maxDropPx * (1f - exp(-rawPullPx / (maxDropPx * 1.6f)))
         }
 
         internal fun pullProgress(rawPullPx: Float, triggerRawPx: Float): Float {
             if (rawPullPx <= 0f || triggerRawPx <= 0f) return 0f
-            return (rawPullPx / triggerRawPx).coerceIn(0f, 1.4f)
+            return (rawPullPx / triggerRawPx).coerceIn(0f, 1.35f)
         }
 
-        internal fun stretchScaleY(fraction: Float): Float {
-            return 1f + MAX_SCALE_Y_DELTA * fraction.coerceIn(0f, 1f)
-        }
-
-        internal fun pillWidthPx(
-            progress: Float,
-            minWidthPx: Float,
-            armedWidthPx: Float,
-            maxWidthPx: Float,
-        ): Float {
+        internal fun badgeScale(progress: Float): Float {
             val p = progress.coerceAtLeast(0f)
-            val width = if (p <= 1f) {
-                minWidthPx + (armedWidthPx - minWidthPx) * p
-            } else {
-                armedWidthPx + (maxWidthPx - armedWidthPx) * ((p - 1f) / 2.2f).coerceIn(0f, 1f)
-            }
-            return width.coerceIn(minWidthPx, maxWidthPx.coerceAtLeast(minWidthPx))
+            return MIN_SCALE + (1f - MIN_SCALE) * p.coerceAtMost(1f)
         }
 
         internal fun nextArmedState(

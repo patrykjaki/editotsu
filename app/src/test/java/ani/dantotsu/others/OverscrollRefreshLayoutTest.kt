@@ -26,24 +26,20 @@ class OverscrollRefreshLayoutTest {
     }
 
     @Test
-    fun dampedOffsetIsMonotonicAndBounded() {
-        val max = 132f
-        assertEquals(0f, OverscrollRefreshLayout.dampedOffset(0f, max), 0.001f)
-        val a = OverscrollRefreshLayout.dampedOffset(100f, max)
-        val b = OverscrollRefreshLayout.dampedOffset(300f, max)
-        val c = OverscrollRefreshLayout.dampedOffset(2000f, max)
+    fun dampedDropIsMonotonicAndBounded() {
+        val max = 240f
+        assertEquals(0f, OverscrollRefreshLayout.dampedDrop(0f, max), 0.001f)
+        val a = OverscrollRefreshLayout.dampedDrop(100f, max)
+        val b = OverscrollRefreshLayout.dampedDrop(300f, max)
+        val c = OverscrollRefreshLayout.dampedDrop(2000f, max)
         assertTrue(a > 0f && a < b && b < c && c <= max)
     }
 
     @Test
-    fun pillExtendsAndStretchScaleStaysSubtle() {
-        val minW = 72f
-        val armedW = 384f
-        val maxW = 900f
-        assertEquals(minW, OverscrollRefreshLayout.pillWidthPx(0f, minW, armedW, maxW), 0.001f)
-        assertEquals(armedW, OverscrollRefreshLayout.pillWidthPx(1f, minW, armedW, maxW), 0.001f)
-        assertTrue(OverscrollRefreshLayout.pillWidthPx(2f, minW, armedW, maxW) > armedW)
-        assertEquals(1f, OverscrollRefreshLayout.stretchScaleY(0f), 0.0001f)
-        assertEquals(1.055f, OverscrollRefreshLayout.stretchScaleY(1f), 0.0001f)
+    fun badgeScaleExpandsFromMinToFullAtThreshold() {
+        assertEquals(0.25f, OverscrollRefreshLayout.badgeScale(0f), 0.001f)
+        assertEquals(0.625f, OverscrollRefreshLayout.badgeScale(0.5f), 0.001f)
+        assertEquals(1.0f, OverscrollRefreshLayout.badgeScale(1.0f), 0.001f)
+        assertEquals(1.0f, OverscrollRefreshLayout.badgeScale(1.3f), 0.001f)
     }
 }
