@@ -163,6 +163,40 @@ class MangaPageAdapter : RecyclerView.Adapter<MangaPageAdapter.MangaPageViewHold
         trendingViewPager!!.updateLayoutParams { height += statusBarHeight }
     }
 
+    fun showSkeletons() {
+        if (!this::binding.isInitialized) return
+        binding.apply {
+            listOf(
+                mangaTrendingMangaRecyclerView to mangaTrendingMangaProgressBar,
+                mangaTrendingManhwaRecyclerView to mangaTrendingManhwaProgressBar,
+                mangaNovelRecyclerView to mangaNovelProgressBar,
+                mangaTopRatedRecyclerView to mangaTopRatedProgressBar,
+                mangaMostFavRecyclerView to mangaMostFavProgressBar,
+            ).forEach { (rv, progress) ->
+                rv.visibility = View.GONE
+                progress.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    fun restoreLoadedSkeletons() {
+        if (!this::binding.isInitialized) return
+        binding.apply {
+            listOf(
+                mangaTrendingMangaRecyclerView to mangaTrendingMangaProgressBar,
+                mangaTrendingManhwaRecyclerView to mangaTrendingManhwaProgressBar,
+                mangaNovelRecyclerView to mangaNovelProgressBar,
+                mangaTopRatedRecyclerView to mangaTopRatedProgressBar,
+                mangaMostFavRecyclerView to mangaMostFavProgressBar,
+            ).forEach { (rv, progress) ->
+                if (progress.visibility == View.VISIBLE && rv.adapter != null) {
+                    progress.visibility = View.GONE
+                    rv.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
     fun updateTrending(adaptor: MediaAdaptor) {
         trendingBinding.trendingProgressBar.visibility = View.GONE
         val shown = trendingBinding.trendingViewPager.adapter as? MediaAdaptor

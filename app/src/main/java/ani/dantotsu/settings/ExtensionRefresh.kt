@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.res.Resources
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import ani.dantotsu.R
 import ani.dantotsu.media.MediaType
+import ani.dantotsu.others.OverscrollRefreshLayout
 import ani.dantotsu.parsers.novel.NovelExtensionManager
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -45,7 +45,8 @@ object ExtensionRefresh {
     private val refreshes =
         SharedRefresh<MediaType, Int?>(CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
-    fun bind(swipe: SwipeRefreshLayout, owner: LifecycleOwner, type: MediaType) {
+    fun bind(swipe: OverscrollRefreshLayout, owner: LifecycleOwner, type: MediaType) {
+        swipe.holdWhileRefreshing = true
         swipe.setOnRefreshListener {
             val job = refreshes.start(type) { checkRepos(type) }
             owner.lifecycleScope.launch {

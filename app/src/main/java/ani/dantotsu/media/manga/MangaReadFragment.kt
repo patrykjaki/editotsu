@@ -167,6 +167,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
         binding.mediaSourceRecycler.layoutManager = gridLayoutManager
 
         binding.mediaSourceSwipeRefresh.apply {
+            holdWhileRefreshing = true
             setOnRefreshListener {
                 if (!this@MangaReadFragment::media.isInitialized) {
                     isRefreshing = false

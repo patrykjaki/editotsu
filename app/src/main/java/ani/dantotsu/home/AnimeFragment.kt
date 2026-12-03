@@ -95,8 +95,7 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
             }
         }
-        binding.animeRefresh.setSlingshotDistance(height + 128)
-        binding.animeRefresh.setProgressViewEndTarget(false, height + 128)
+        binding.animeRefresh.topInsetPx = height
         binding.animeRefresh.setOnRefreshListener {
             Refresh.activity[this.hashCode()]!!.postValue(true)
         }
@@ -323,11 +322,17 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         }
                     }
                     val isPullToRefresh = _binding?.animeRefresh?.isRefreshing == true
+                    if (isPullToRefresh) {
+                        animePageAdapter.showSkeletons()
+                    }
                     val loadedOk = withContext(Dispatchers.IO) {
                         model.loadAll(
                             onList = PrefManager.getVal(PrefName.PopularAnimeList),
                             forceRefresh = isPullToRefresh,
                         )
+                    }
+                    if (isPullToRefresh) {
+                        animePageAdapter.restoreLoadedSkeletons()
                     }
                     model.loaded = loadedOk
                     live.postValue(false)

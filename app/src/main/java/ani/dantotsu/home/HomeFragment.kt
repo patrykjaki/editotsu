@@ -317,8 +317,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
             }
         }
-        binding.homeRefresh.setSlingshotDistance(height + 128)
-        binding.homeRefresh.setProgressViewEndTarget(false, height + 128)
+        binding.homeRefresh.topInsetPx = height
         binding.homeRefresh.setOnRefreshListener {
             Refresh.activity[1]!!.postValue(true)
         }
@@ -855,6 +854,37 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
                     val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
                     val isPullToRefresh = _binding?.homeRefresh?.isRefreshing == true
+                    if (isPullToRefresh) {
+                        withContext(Dispatchers.Main) {
+                            _binding?.let { b ->
+                                listOf(
+                                    Triple(b.homeContinueWatchingContainer, b.homeWatchingRecyclerView, b.homeWatchingProgressBar),
+                                    Triple(b.homeFavAnimeContainer, b.homeFavAnimeRecyclerView, b.homeFavAnimeProgressBar),
+                                    Triple(b.homeWatchNextContainer, b.homeWatchNextRecyclerView, b.homeWatchNextProgressBar),
+                                    Triple(b.homePlannedAnimeContainer, b.homePlannedAnimeRecyclerView, b.homePlannedAnimeProgressBar),
+                                    Triple(b.homeContinueReadingContainer, b.homeReadingRecyclerView, b.homeReadingProgressBar),
+                                    Triple(b.homeFavMangaContainer, b.homeFavMangaRecyclerView, b.homeFavMangaProgressBar),
+                                    Triple(b.homePlannedMangaContainer, b.homePlannedMangaRecyclerView, b.homePlannedMangaProgressBar),
+                                    Triple(b.homeRecommendedContainer, b.homeRecommendedRecyclerView, b.homeRecommendedProgressBar),
+                                    Triple(b.homeUserStatusContainer, b.homeUserStatusRecyclerView, b.homeUserStatusProgressBar),
+                                ).forEach { (container, rv, progress) ->
+                                    if (container.visibility == View.VISIBLE) {
+                                        rv.visibility = View.GONE
+                                        progress.visibility = View.VISIBLE
+                                    }
+                                }
+                                listOf(
+                                    b.homeWatchingEmpty,
+                                    b.homeFavAnimeEmpty,
+                                    b.homePlannedAnimeEmpty,
+                                    b.homeReadingEmpty,
+                                    b.homeFavMangaEmpty,
+                                    b.homePlannedMangaEmpty,
+                                    b.homeRecommendedEmpty,
+                                ).forEach { it.visibility = View.GONE }
+                            }
+                        }
+                    }
                     val homeLoaded = withContext(Dispatchers.IO) {
                         model.initHomePage(forceRefresh = isPullToRefresh)
                     }
@@ -871,6 +901,36 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     withContext(Dispatchers.Main) {
                         model.empty.postValue(empty)
                         binding.homeHiddenItemsContainer.visibility = View.GONE
+                        if (isPullToRefresh) {
+                            // Restore any row whose LiveData kept its previous value (e.g. network failure).
+                            listOf(
+                                Triple(model.getAnimeContinue().value, binding.homeWatchingRecyclerView, binding.homeWatchingProgressBar to binding.homeWatchingEmpty),
+                                Triple(model.getAnimeFav().value, binding.homeFavAnimeRecyclerView, binding.homeFavAnimeProgressBar to binding.homeFavAnimeEmpty),
+                                Triple(model.getAnimePlanned().value, binding.homePlannedAnimeRecyclerView, binding.homePlannedAnimeProgressBar to binding.homePlannedAnimeEmpty),
+                                Triple(model.getMangaContinue().value, binding.homeReadingRecyclerView, binding.homeReadingProgressBar to binding.homeReadingEmpty),
+                                Triple(model.getMangaFav().value, binding.homeFavMangaRecyclerView, binding.homeFavMangaProgressBar to binding.homeFavMangaEmpty),
+                                Triple(model.getMangaPlanned().value, binding.homePlannedMangaRecyclerView, binding.homePlannedMangaProgressBar to binding.homePlannedMangaEmpty),
+                                Triple(model.getRecommendation().value, binding.homeRecommendedRecyclerView, binding.homeRecommendedProgressBar to binding.homeRecommendedEmpty),
+                            ).forEach { (items, rv, pair) ->
+                                val (progress, emptyView) = pair
+                                if (progress.visibility == View.VISIBLE && items != null) {
+                                    progress.visibility = View.GONE
+                                    if (items.isNotEmpty()) rv.visibility = View.VISIBLE
+                                    else emptyView.visibility = View.VISIBLE
+                                }
+                            }
+                            updateWatchNextVisibility(model.getWatchNext().value)
+                            if (binding.homeUserStatusProgressBar.visibility == View.VISIBLE) {
+                                val users = model.getUserStatus().value
+                                val storiesEnabled = HomeLayoutDefaults.normalizeVisibility(
+                                    PrefManager.getVal(PrefName.HomeLayout)
+                                ).getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !rescueMode
+                                val vis = storiesVisibility(users, storiesEnabled)
+                                binding.homeUserStatusContainer.visibility = if (vis.containerVisible) View.VISIBLE else View.GONE
+                                binding.homeUserStatusProgressBar.visibility = if (vis.progressVisible) View.VISIBLE else View.GONE
+                                binding.homeUserStatusRecyclerView.visibility = if (vis.recyclerVisible) View.VISIBLE else View.GONE
+                            }
+                        }
                     }
 
                     live.postValue(false)

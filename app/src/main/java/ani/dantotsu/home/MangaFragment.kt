@@ -89,8 +89,7 @@ class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
             }
         }
-        binding.mangaRefresh.setSlingshotDistance(height + 128)
-        binding.mangaRefresh.setProgressViewEndTarget(false, height + 128)
+        binding.mangaRefresh.topInsetPx = height
         binding.mangaRefresh.setOnRefreshListener {
             Refresh.activity[this.hashCode()]!!.postValue(true)
         }
@@ -302,11 +301,17 @@ class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         }
                     }
                     val isPullToRefresh = _binding?.mangaRefresh?.isRefreshing == true
+                    if (isPullToRefresh) {
+                        mangaPageAdapter.showSkeletons()
+                    }
                     val loadedOk = withContext(Dispatchers.IO) {
                         model.loadAll(
                             onList = PrefManager.getVal(PrefName.PopularMangaList),
                             forceRefresh = isPullToRefresh,
                         )
+                    }
+                    if (isPullToRefresh) {
+                        mangaPageAdapter.restoreLoadedSkeletons()
                     }
                     model.loaded = loadedOk
 

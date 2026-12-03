@@ -9,7 +9,7 @@
     android:layout_height="match_parent"
     android:background="?attr/colorSurface">
 
-    <ani.dantotsu.others.ThemedSwipeRefreshLayout
+    <ani.dantotsu.others.OverscrollRefreshLayout
         android:id="@+id/localRefresh"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -316,7 +316,7 @@
                     android:visibility="gone" />
             </FrameLayout>
         </LinearLayout>
-    </ani.dantotsu.others.ThemedSwipeRefreshLayout>
+    </ani.dantotsu.others.OverscrollRefreshLayout>
 
     <!-- Scroll-to-top tonal pill button (visible in dark, light and OLED) -->
     <com.google.android.material.card.MaterialCardView

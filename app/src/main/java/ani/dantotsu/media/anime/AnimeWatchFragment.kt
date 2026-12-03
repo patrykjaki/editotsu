@@ -160,6 +160,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         binding.mediaSourceRecycler.layoutManager = gridLayoutManager
 
         binding.mediaSourceSwipeRefresh.apply {
+            holdWhileRefreshing = true
             setOnRefreshListener {
                 if (!this@AnimeWatchFragment::media.isInitialized) {
                     isRefreshing = false

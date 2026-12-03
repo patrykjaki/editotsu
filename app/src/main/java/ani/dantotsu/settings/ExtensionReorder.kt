@@ -5,16 +5,16 @@ import android.content.ContextWrapper
 import android.view.HapticFeedbackConstants
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import ani.dantotsu.others.OverscrollRefreshLayout
 
 /**
  * Long-press reordering on an installed-extensions list that also has pull-to-refresh
- * and horizontal tab swiping. Disables [SwipeRefreshLayout] and pager swiping while a
+ * and horizontal tab swiping. Disables [OverscrollRefreshLayout] and pager swiping while a
  * drag is active so dragging moves the row cleanly, drives [ExtensionCardDecoration]
  * corner detach/rejoin on lift/move/drop, and never enables swipe-to-uninstall.
  */
 internal object ExtensionReorder {
-    fun attach(callback: ItemTouchHelper.Callback, list: RecyclerView, swipe: SwipeRefreshLayout) {
+    fun attach(callback: ItemTouchHelper.Callback, list: RecyclerView, swipe: OverscrollRefreshLayout) {
         var dragging = false
         val wrapped = object : ItemTouchHelper.Callback() {
             override fun getMovementFlags(

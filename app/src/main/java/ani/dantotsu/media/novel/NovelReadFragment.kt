@@ -491,6 +491,7 @@ class NovelReadFragment : Fragment(),
         binding.mediaSourceRecycler.layoutManager = gridLayoutManager
 
         binding.mediaSourceSwipeRefresh.apply {
+            holdWhileRefreshing = true
             setOnRefreshListener {
                 if (!this@NovelReadFragment::media.isInitialized) {
                     isRefreshing = false

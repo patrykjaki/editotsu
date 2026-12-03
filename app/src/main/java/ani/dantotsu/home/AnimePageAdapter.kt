@@ -173,6 +173,38 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
         trendingViewPager!!.updateLayoutParams { height += statusBarHeight }
     }
 
+    fun showSkeletons() {
+        if (!this::binding.isInitialized) return
+        binding.apply {
+            listOf(
+                animeUpdatedRecyclerView to animeUpdatedProgressBar,
+                animeMoviesRecyclerView to animeMoviesProgressBar,
+                animeTopRatedRecyclerView to animeTopRatedProgressBar,
+                animeMostFavRecyclerView to animeMostFavProgressBar,
+            ).forEach { (rv, progress) ->
+                rv.visibility = View.GONE
+                progress.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    fun restoreLoadedSkeletons() {
+        if (!this::binding.isInitialized) return
+        binding.apply {
+            listOf(
+                animeUpdatedRecyclerView to animeUpdatedProgressBar,
+                animeMoviesRecyclerView to animeMoviesProgressBar,
+                animeTopRatedRecyclerView to animeTopRatedProgressBar,
+                animeMostFavRecyclerView to animeMostFavProgressBar,
+            ).forEach { (rv, progress) ->
+                if (progress.visibility == View.VISIBLE && rv.adapter != null) {
+                    progress.visibility = View.GONE
+                    rv.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
     fun updateTrending(adaptor: MediaAdaptor) {
         trendingBinding.trendingProgressBar.visibility = View.GONE
         val shown = trendingBinding.trendingViewPager.adapter as? MediaAdaptor
