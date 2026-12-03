@@ -450,6 +450,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
+        exoPlay.visibility = if (exoBufferingIndicator.isVisible) View.INVISIBLE else View.VISIBLE
 
         exoSource.setOnClickListener { sourceClick() }
 
@@ -1566,11 +1567,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         checkAndLoadTimestamps()
     }
 
+    private fun setBufferingState(buffering: Boolean) {
+        isBuffering = buffering
+        exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
+        exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
+    }
+
     override fun onPlaybackStateChanged(state: PlaybackState) {
         when (state) {
             is PlaybackState.Ready -> {
-                exoBufferingIndicator.visibility = View.GONE
-                isBuffering = false
+                setBufferingState(false)
                 val engine = playerManager.playbackEngine
                 if (engine != null && progressManager.episodeLength <= 0f && engine.durationMs > 0L) {
                     progressManager.episodeLength = engine.durationMs.toFloat()
@@ -1580,13 +1586,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 autoplayEndGate.rearm()
             }
             is PlaybackState.Buffering -> {
-                exoBufferingIndicator.visibility = View.VISIBLE
-                isBuffering = true
+                setBufferingState(true)
                 autoplayEndGate.rearm()
             }
             is PlaybackState.Ended -> {
-                exoBufferingIndicator.visibility = View.GONE
-                isBuffering = false
+                setBufferingState(false)
                 val engine = playerManager.playbackEngine
                 val dur = state.durationMs.takeIf { it > 0L }
                     ?: engine?.durationMs?.takeIf { it > 0L } ?: lastDurationMs
@@ -1625,15 +1629,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 }
             }
             is PlaybackState.Error -> {
-                exoBufferingIndicator.visibility = View.GONE
-                isBuffering = false
+                setBufferingState(false)
                 lastPositionMs = 0L
                 lastDurationMs = 0L
                 onPlayerError(state.error)
             }
             is PlaybackState.Idle -> {
-                exoBufferingIndicator.visibility = View.GONE
-                isBuffering = false
+                setBufferingState(false)
             }
         }
     }
@@ -2745,8 +2747,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         override fun onVideoSizeChanged(width: Int, height: Int) = this@PlayerActivity.onVideoSizeChanged(width, height)
 
         override fun onPlaybackStateChanged(state: PlaybackState) {
-            exoBufferingIndicator.visibility = if (state is PlaybackState.Buffering) View.VISIBLE else View.GONE
-            isBuffering = state is PlaybackState.Buffering
+            setBufferingState(state is PlaybackState.Buffering)
             when (state) {
                 is PlaybackState.Ended -> {
                     val dur = state.durationMs.takeIf { it > 0L } ?: (playerManager.playbackEngine?.durationMs ?: 0L)

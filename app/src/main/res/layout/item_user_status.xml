@@ -19,7 +19,7 @@
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:layout_gravity="center"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardBackgroundColor="@android:color/transparent"
             app:cardCornerRadius="32dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
@@ -28,7 +28,7 @@
                 android:id="@+id/profileUserAvatar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
+                android:scaleType="fitCenter"
                 app:srcCompat="@drawable/ic_round_person_24"
                 tools:ignore="ContentDescription,ImageContrastCheck" />
         </com.google.android.material.card.MaterialCardView>

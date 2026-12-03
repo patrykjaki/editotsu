@@ -651,16 +651,13 @@
                 android:id="@id/exo_progress"
                 class="ani.dantotsu.media.anime.PlayerActivity$ExtendedTimeBar"
                 android:layout_width="match_parent"
-                android:layout_height="32dp"
+                android:layout_height="24dp"
                 app:ad_marker_color="#A9FFFFFF"
-                app:bar_height="4dp"
-                app:buffered_color="#A6FFFFFF"
+                app:bar_height="2dp"
+                app:buffered_color="#CCFFFFFF"
                 app:played_color="?attr/colorPrimary"
                 app:scrubber_color="?attr/colorPrimary"
-                app:scrubber_dragged_size="20dp"
-                app:scrubber_enabled_size="14dp"
-                app:touch_target_height="32dp"
-                app:unplayed_color="#40FFFFFF"
+                app:unplayed_color="#33FFFFFF"
                 tools:ignore="SpeakableTextPresentCheck" />
 
         </LinearLayout>

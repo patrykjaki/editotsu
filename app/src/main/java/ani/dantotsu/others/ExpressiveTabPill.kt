@@ -170,16 +170,12 @@ class ExpressiveTabPill @JvmOverloads constructor(
         val badgeFgColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnError)
         val font = ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
 
-        val selectableAttr = TypedValue()
-        context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, selectableAttr, true)
-
         specs.forEachIndexed { idx, spec ->
             val slot = FrameLayout(context).apply {
                 clipChildren = false
                 isClickable = true
                 isFocusable = true
                 contentDescription = spec.label
-                setBackgroundResource(selectableAttr.resourceId)
             }
             val icon = ImageView(context).apply {
                 setImageResource(spec.iconRes)
