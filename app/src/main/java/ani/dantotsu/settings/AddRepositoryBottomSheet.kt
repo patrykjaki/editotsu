@@ -219,14 +219,29 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     }
 
     /**
-     * The anime install-mode switch, drawn with the same row as the "NSFW extensions" setting:
-     * same Material switch, type, spacing and animation, on a card like the repository rows.
+     * The install-mode switch for anime and manga extensions, drawn with the same row as the
+     * "NSFW extensions" setting: same Material switch, type, spacing and animation, on a card
+     * like the repository rows. Hidden for novels.
      */
     private fun setupPrivateInstallToggle() {
         val row = binding.privateInstallRow
-        val isAnime = mediaType == MediaType.ANIME
-        row.root.isVisible = isAnime
-        if (!isAnime) return
+        val titleRes = when (mediaType) {
+            MediaType.ANIME -> R.string.install_anime_extensions_privately
+            MediaType.MANGA -> R.string.install_manga_extensions_privately
+            MediaType.NOVEL -> null
+        }
+        val summaryRes = when (mediaType) {
+            MediaType.ANIME -> R.string.install_anime_extensions_privately_desc
+            MediaType.MANGA -> R.string.install_manga_extensions_privately_desc
+            MediaType.NOVEL -> null
+        }
+        val pref = when (mediaType) {
+            MediaType.ANIME -> PrefName.InstallAnimeExtensionsPrivately
+            MediaType.MANGA -> PrefName.InstallMangaExtensionsPrivately
+            MediaType.NOVEL -> null
+        }
+        row.root.isVisible = titleRes != null && summaryRes != null && pref != null
+        if (titleRes == null || summaryRes == null || pref == null) return
 
         // Same card and ripple as the settings screens; the sheet already has the side inset.
         SettingsCards.apply(row.root, first = true, last = true, topMarginDp = PRIVATE_TOGGLE_TOP_DP)
@@ -237,14 +252,14 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         }
 
         row.rowIcon.isVisible = false
-        row.rowTitle.setText(R.string.install_anime_extensions_privately)
-        row.rowSummary.text = getString(R.string.install_anime_extensions_privately_desc)
+        row.rowTitle.setText(titleRes)
+        row.rowSummary.text = getString(summaryRes)
         row.rowSwitch.isVisible = true
-        row.rowSwitch.isChecked = PrefManager.getVal(PrefName.InstallAnimeExtensionsPrivately)
+        row.rowSwitch.isChecked = PrefManager.getVal(pref)
         row.root.setOnClickListener {
             val checked = !row.rowSwitch.isChecked
             row.rowSwitch.isChecked = checked
-            PrefManager.setVal(PrefName.InstallAnimeExtensionsPrivately, checked)
+            PrefManager.setVal(pref, checked)
             row.root.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
         }
         ViewCompat.setAccessibilityDelegate(row.root, object : AccessibilityDelegateCompat() {

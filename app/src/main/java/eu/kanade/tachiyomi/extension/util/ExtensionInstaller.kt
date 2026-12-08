@@ -171,7 +171,7 @@ class ExtensionInstaller(private val context: Context) {
      */
     fun installApk(type: Type, downloadId: Long, uri: Uri) {
         var installer = extensionInstaller.get()
-        if (installer == BasePreferences.ExtensionInstaller.PRIVATE || installPrivateAnimeExtension(type)) {
+        if (installer == BasePreferences.ExtensionInstaller.PRIVATE || installPrivateExtension(type)) {
             if (type is MediaType) {
                 try {
                     val file = getDownloadFile(downloadId)
@@ -233,25 +233,36 @@ class ExtensionInstaller(private val context: Context) {
     }
 
     /**
-     * True when anime extensions are installed into the app's private extension storage
-     * instead of going through the configured installer and the Android package installer.
+     * True when the given extension type is installed into the app's private extension
+     * storage instead of going through the configured installer and the Android package
+     * installer.
      */
-    private fun installPrivateAnimeExtension(type: Type) =
-        type == MediaType.ANIME &&
-            PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately)
+    private fun installPrivateExtension(type: Type) = when (type) {
+        MediaType.ANIME -> PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately)
+        MediaType.MANGA -> PrefManager.getVal<Boolean>(PrefName.InstallMangaExtensionsPrivately)
+        else -> false
+    }
+
+    /**
+     * True when the given extension type is installed privately.
+     */
+    private fun isPrivateInstallEnabled(type: MediaType?) = when (type) {
+        MediaType.ANIME -> PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately)
+        MediaType.MANGA -> PrefManager.getVal<Boolean>(PrefName.InstallMangaExtensionsPrivately)
+        else -> false
+    }
 
     /**
      * Starts an intent to uninstall the extension by the given package name.
      *
      * @param pkgName The package name of the extension to uninstall
-     * @param type The type of the extension; anime extensions in private mode are removed
-     * from the private extension storage instead of an installed application.
+     * @param type The type of the extension; anime and manga extensions in private mode are
+     * removed from the private extension storage instead of an installed application.
      */
     fun uninstallApk(pkgName: String, type: MediaType? = null) {
-        val removePrivateAnimeExtension = type == MediaType.ANIME &&
-            PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately) &&
+        val removePrivateExtension = isPrivateInstallEnabled(type) &&
             ExtensionLoader.isPrivateExtensionInstalled(context, pkgName)
-        if (removePrivateAnimeExtension) {
+        if (removePrivateExtension) {
             ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             if (!context.isPackageInstalled(pkgName)) {
                 ExtensionInstallReceiver.notifyRemoved(context, pkgName)
