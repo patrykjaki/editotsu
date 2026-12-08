@@ -1,0 +1,64 @@
+# Editotsu build artifacts.
+#
+# Builds the debug APKs of both flavors for every push to main and on demand, then
+# uploads them as workflow artifacts. This is a plain build check: editotsu.version
+# in gradle.properties is used as-is (nothing is bumped) and no GitHub release is
+# created. Signed, tagged releases stay in release.yml.
+name: Editotsu build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [google, fdroid]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2
+          key: v2-${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            v2-${{ runner.os }}-gradle-
+            v1-${{ runner.os }}-gradle-
+      - name: Build debug flavor
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          chmod +x ./gradlew
+          TASK="assemble${FLAVOR^}Debug"
+          echo "gradle task: $TASK"
+          ./gradlew "$TASK"
+      - name: Upload flavor APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apks-${{ matrix.flavor }}
+          retention-days: 14
+          path: app/build/outputs/apk/${{ matrix.flavor }}/debug/*.apk

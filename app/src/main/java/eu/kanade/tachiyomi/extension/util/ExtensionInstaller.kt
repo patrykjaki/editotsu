@@ -16,6 +16,8 @@ import ani.dantotsu.R
 import ani.dantotsu.media.AddonType
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.media.Type
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
 import com.jakewharton.rxrelay.PublishRelay
@@ -169,7 +171,7 @@ class ExtensionInstaller(private val context: Context) {
      */
     fun installApk(type: Type, downloadId: Long, uri: Uri) {
         var installer = extensionInstaller.get()
-        if (installer == BasePreferences.ExtensionInstaller.PRIVATE) {
+        if (installer == BasePreferences.ExtensionInstaller.PRIVATE || installPrivateAnimeExtension(type)) {
             if (type is MediaType) {
                 try {
                     val file = getDownloadFile(downloadId)
@@ -231,11 +233,31 @@ class ExtensionInstaller(private val context: Context) {
     }
 
     /**
+     * True when anime extensions are installed into the app's private extension storage
+     * instead of going through the configured installer and the Android package installer.
+     */
+    private fun installPrivateAnimeExtension(type: Type) =
+        type == MediaType.ANIME &&
+            PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately)
+
+    /**
      * Starts an intent to uninstall the extension by the given package name.
      *
      * @param pkgName The package name of the extension to uninstall
+     * @param type The type of the extension; anime extensions in private mode are removed
+     * from the private extension storage instead of an installed application.
      */
-    fun uninstallApk(pkgName: String) {
+    fun uninstallApk(pkgName: String, type: MediaType? = null) {
+        val removePrivateAnimeExtension = type == MediaType.ANIME &&
+            PrefManager.getVal<Boolean>(PrefName.InstallAnimeExtensionsPrivately) &&
+            ExtensionLoader.isPrivateExtensionInstalled(context, pkgName)
+        if (removePrivateAnimeExtension) {
+            ExtensionLoader.uninstallPrivateExtension(context, pkgName)
+            if (!context.isPackageInstalled(pkgName)) {
+                ExtensionInstallReceiver.notifyRemoved(context, pkgName)
+                return
+            }
+        }
         if (context.isPackageInstalled(pkgName)) {
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
                 Intent(Intent.ACTION_DELETE).setData("package:$pkgName".toUri())

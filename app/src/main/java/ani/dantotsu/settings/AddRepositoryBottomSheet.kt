@@ -9,8 +9,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,6 +25,7 @@ import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ExtensionRepoMeta
 import ani.dantotsu.parsers.ExtensionRepoMetaHelper
 import ani.dantotsu.parsers.novel.NovelExtensionManager
+import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.customAlertDialog
@@ -170,6 +173,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         adapter.addAll(repositories.map { RepoItem(it, mediaType, ::onRepositoryRemoved) })
         binding.repositoriesRecyclerView.addItemDecoration(ExtensionCardDecoration())
         updateRepoSectionVisibility()
+        setupPrivateInstallToggle()
 
         binding.repositoryInput.hint = getString(R.string.add_repository_hint)
         binding.repositoryInput.addTextChangedListener(object : TextWatcher {
@@ -212,6 +216,45 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             }
             false
         }
+    }
+
+    /**
+     * The anime install-mode switch, drawn with the same row as the "NSFW extensions" setting:
+     * same Material switch, type, spacing and animation, on a card like the repository rows.
+     */
+    private fun setupPrivateInstallToggle() {
+        val row = binding.privateInstallRow
+        val isAnime = mediaType == MediaType.ANIME
+        row.root.isVisible = isAnime
+        if (!isAnime) return
+
+        // Same card and ripple as the settings screens; the sheet already has the side inset.
+        SettingsCards.apply(row.root, first = true, last = true, topMarginDp = PRIVATE_TOGGLE_TOP_DP)
+        (row.root.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            params.marginStart = 0
+            params.marginEnd = 0
+            row.root.layoutParams = params
+        }
+
+        row.rowIcon.isVisible = false
+        row.rowTitle.setText(R.string.install_anime_extensions_privately)
+        row.rowSummary.text = getString(R.string.install_anime_extensions_privately_desc)
+        row.rowSwitch.isVisible = true
+        row.rowSwitch.isChecked = PrefManager.getVal(PrefName.InstallAnimeExtensionsPrivately)
+        row.root.setOnClickListener {
+            val checked = !row.rowSwitch.isChecked
+            row.rowSwitch.isChecked = checked
+            PrefManager.setVal(PrefName.InstallAnimeExtensionsPrivately, checked)
+            row.root.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
+        }
+        ViewCompat.setAccessibilityDelegate(row.root, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = android.widget.Switch::class.java.name
+                info.isCheckable = true
+                info.isChecked = row.rowSwitch.isChecked
+            }
+        })
     }
 
     private fun updateRepoSectionVisibility() {
@@ -290,6 +333,8 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     }
 
     companion object {
+        private const val PRIVATE_TOGGLE_TOP_DP = 16
+
         fun addRepoWarning(context: Context, onRepositoryAdded: () -> Unit) {
             context.customAlertDialog()
                 .setTitle(R.string.warning)

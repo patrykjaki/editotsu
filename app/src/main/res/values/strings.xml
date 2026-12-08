@@ -1613,6 +1613,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="add_repository_desc">Paste a link that ends in index.min.json, index.pb or repo.json, or type username/repo/branch.</string>
     <string name="current_repositories">Added</string>
     <string name="add_repository_hint">Repository link</string>
+    <string name="install_anime_extensions_privately">Install anime extensions only to Editotsu</string>
+    <string name="install_anime_extensions_privately_desc">Install anime extensions privately without Android Package Manager.</string>
     <string name="add_repository_warning">Warning: Extensions from the store can run arbitrary code on your device. Only use stores you trust. \n\nBy adding a store, you agree to: \n\n1. Not use the app for viewing or distributing copyrighted content. \n2. Not use the app for any illegal activities. \n3. Not use the app for any activities that violate the terms of service of the content providers. \n\nThe app or it\'s maintainer are not affiliated in any way with extension providers. The developers are not responsible for any damages caused by the app. \n\nBy adding a store, you agree to these terms.</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_desc">Read our privacy policy</string>
