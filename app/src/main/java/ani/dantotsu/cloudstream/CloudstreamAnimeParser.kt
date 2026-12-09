@@ -94,18 +94,32 @@ class CloudstreamAnimeParser(
                 Logger.log("Cloudstream: ${api.name} has no playable link for $animeLink")
                 return emptyList()
             }
-            return listOf(Episode(number = "1", link = url, title = response.name))
+            val sEpisode = SEpisode.create().apply {
+                this.url = url
+                name = response.name.orEmpty().ifBlank { "1" }
+                episode_number = 1f
+            }
+            return listOf(Episode(number = "1", link = url, title = response.name, sEpisode = sEpisode))
         }
         Logger.log("Cloudstream: ${api.name} returned ${episodes.size} episodes for $animeLink")
         return episodes.mapIndexed { index, episode ->
+            val number = episode.episode?.toString()
+                ?: episode.name?.takeIf { it.isNotBlank() }
+                ?: (index + 1).toString()
+            val sEpisode = SEpisode.create().apply {
+                url = episode.data
+                name = episode.name.orEmpty().ifBlank { number }
+                episode_number = episode.episode?.toFloat() ?: (index + 1).toFloat()
+                summary = episode.description
+                preview_url = episode.posterUrl
+            }
             Episode(
-                number = episode.episode?.toString()
-                    ?: episode.name?.takeIf { it.isNotBlank() }
-                    ?: (index + 1).toString(),
+                number = number,
                 link = episode.data,
                 title = episode.name,
                 thumbnail = episode.posterUrl ?: "",
                 description = episode.description,
+                sEpisode = sEpisode,
             )
         }
     }
@@ -117,14 +131,19 @@ class CloudstreamAnimeParser(
     ): List<VideoServer> {
         val links = mutableListOf<ExtractorLink>()
         val subtitles = mutableListOf<SubtitleFile>()
-        val started = api.loadLinks(
-            data = episodeLink,
-            isCasting = false,
-            subtitleCallback = { subtitles += it },
-            callback = { links += it },
-        )
-        if (!started && links.isEmpty()) {
-            Logger.log("Cloudstream: ${api.name} returned no video servers for $episodeLink")
+        val started = try {
+            api.loadLinks(
+                data = episodeLink,
+                isCasting = false,
+                subtitleCallback = { subtitles += it },
+                callback = { links += it },
+            )
+        } catch (t: Throwable) {
+            Logger.log("Cloudstream: ${api.name} loadLinks threw for $episodeLink: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+        if (links.isEmpty()) {
+            Logger.log("Cloudstream: ${api.name} returned no video servers for $episodeLink (started=$started)")
             return emptyList()
         }
         lastSubtitles = subtitles
@@ -133,7 +152,7 @@ class CloudstreamAnimeParser(
             linksByUrl[url] = link
             VideoServer(
                 name = link.name.ifBlank { link.source.ifBlank { name } },
-                embed = FileUrl(url, link.headers),
+                embed = FileUrl(url, link.getAllHeaders()),
             )
         }.distinctBy { it.embed.url }
     }
@@ -166,6 +185,6 @@ private fun ExtractorLink.toVideo(): Video = Video(
         ExtractorLinkType.DASH -> VideoType.DASH
         else -> VideoType.CONTAINER
     },
-    file = FileUrl(url, headers),
+    file = FileUrl(url, getAllHeaders()),
     size = null,
 )

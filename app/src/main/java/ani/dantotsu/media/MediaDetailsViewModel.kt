@@ -55,6 +55,7 @@ import ani.dantotsu.tryWithSuspend
 import ani.dantotsu.util.Logger
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -877,8 +878,12 @@ class MediaDetailsViewModel : ViewModel() {
             ep.extractors = list.toMutableList()
             watchSources?.get(i)?.apply {
                 if (!post && !allowsPreloading) return@apply
-                ep.sEpisode?.let {
-                    loadByVideoServers(link, ep.extra, it) { extractor ->
+                val sEpisode = ep.sEpisode ?: SEpisode.create().apply {
+                    url = link
+                    name = ep.title.orEmpty().ifBlank { ep.number }
+                    episode_number = ep.number.toFloatOrNull() ?: 0f
+                }
+                loadByVideoServers(link, ep.extra, sEpisode) { extractor ->
                         if (extractor.videos.isNotEmpty()) {
                             // releases arrive from parallel loads; unguarded adds dropped some
                             synchronized(list) {
@@ -887,7 +892,6 @@ class MediaDetailsViewModel : ViewModel() {
                             }
                             ep.extractorCallback?.invoke(extractor)
                         }
-                    }
                 }
                 ep.extractorCallback = null
                 if (list.isNotEmpty())
@@ -1032,14 +1036,17 @@ class MediaDetailsViewModel : ViewModel() {
         // must not skip the named load below.
         if (!hasExplicitServer(ep.extractors, server)) {
             Log.d("AnimeDownloader", "Loading Video Server for episode: ${ep.number}, selected server: $server")
+            val sEpisode = ep.sEpisode ?: SEpisode.create().apply {
+                url = link
+                name = ep.title.orEmpty().ifBlank { ep.number }
+                episode_number = ep.number.toFloatOrNull() ?: 0f
+            }
             val loaded = watchSources?.get(selected.sourceIndex)?.let {
                 if (!post && !it.allowsPreloading) null
-                else ep.sEpisode?.let { it1 ->
-                    it.loadSingleVideoServer(
-                        server, link, ep.extra,
-                        it1, post
-                    )
-                }
+                else it.loadSingleVideoServer(
+                    server, link, ep.extra,
+                    sEpisode, post
+                )
             } ?: return false
             // copy-on-write, see loadEpisodeVideos: never add to a list readers may be iterating
             ep.extractors = (ep.extractors.orEmpty() + loaded).toMutableList()
