@@ -12,6 +12,8 @@ import ani.dantotsu.parsers.VideoContainer
 import ani.dantotsu.parsers.VideoExtractor
 import ani.dantotsu.parsers.VideoServer
 import ani.dantotsu.parsers.VideoType
+import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
@@ -67,29 +69,45 @@ class CloudstreamAnimeParser(
         sAnime: SAnime,
     ): List<Episode> {
         val response = api.load(animeLink) ?: return emptyList()
-        if (response is TvSeriesLoadResponse) {
-            val episodes = response.episodes
-            if (episodes.isEmpty()) {
-                // A series without released episodes has nothing to play. Never invent one:
-                // its link would be the series page and no server would come from it.
+        val episodes: List<com.lagradost.cloudstream3.Episode> = when (response) {
+            // Most anime providers use this type. Its episodes are grouped by sub/dub, so the
+            // map must be flattened; reading only TvSeriesLoadResponse gave one false episode.
+            is AnimeLoadResponse -> {
+                val byStatus = response.episodes
+                byStatus[DubStatus.Subbed].orEmpty()
+                    .ifEmpty { byStatus[DubStatus.Dubbed].orEmpty() }
+                    .ifEmpty { byStatus.values.flatten() }
+            }
+            is TvSeriesLoadResponse -> response.episodes
+            else -> emptyList()
+        }
+        if (episodes.isEmpty()) {
+            // A series without released episodes has nothing to play. Never invent one:
+            // its link would be the series page and no server would come from it.
+            if (response is AnimeLoadResponse || response is TvSeriesLoadResponse) {
                 Logger.log("Cloudstream: ${api.name} has no episodes for $animeLink")
                 return emptyList()
             }
-            return episodes.mapIndexed { index, episode ->
-                Episode(
-                    number = episode.episode?.toString()
-                        ?: episode.name?.takeIf { it.isNotBlank() }
-                        ?: (index + 1).toString(),
-                    link = episode.data,
-                    title = episode.name,
-                    thumbnail = episode.posterUrl ?: "",
-                    description = episode.description,
-                )
+            // A movie has no episode list: the title itself is the playable entry.
+            val url = response.url
+            if (url.isNullOrBlank()) {
+                Logger.log("Cloudstream: ${api.name} has no playable link for $animeLink")
+                return emptyList()
             }
+            return listOf(Episode(number = "1", link = url, title = response.name))
         }
-        // A movie has no episode list: the title itself is the playable entry.
-        val url = response.url ?: animeLink
-        return listOf(Episode(number = "1", link = url, title = response.name))
+        Logger.log("Cloudstream: ${api.name} returned ${episodes.size} episodes for $animeLink")
+        return episodes.mapIndexed { index, episode ->
+            Episode(
+                number = episode.episode?.toString()
+                    ?: episode.name?.takeIf { it.isNotBlank() }
+                    ?: (index + 1).toString(),
+                link = episode.data,
+                title = episode.name,
+                thumbnail = episode.posterUrl ?: "",
+                description = episode.description,
+            )
+        }
     }
 
     override suspend fun loadVideoServers(
