@@ -2,6 +2,7 @@ package ani.dantotsu.cloudstream
 
 import ani.dantotsu.FileUrl
 import ani.dantotsu.others.LanguageMapper
+import ani.dantotsu.util.Logger
 import ani.dantotsu.parsers.AnimeParser
 import ani.dantotsu.parsers.Episode
 import ani.dantotsu.parsers.ShowResponse
@@ -68,18 +69,22 @@ class CloudstreamAnimeParser(
         val response = api.load(animeLink) ?: return emptyList()
         if (response is TvSeriesLoadResponse) {
             val episodes = response.episodes
-            if (episodes.isNotEmpty()) {
-                return episodes.mapIndexed { index, episode ->
-                    Episode(
-                        number = episode.episode?.toString()
-                            ?: episode.name?.takeIf { it.isNotBlank() }
-                            ?: (index + 1).toString(),
-                        link = episode.data,
-                        title = episode.name,
-                        thumbnail = episode.posterUrl ?: "",
-                        description = episode.description,
-                    )
-                }
+            if (episodes.isEmpty()) {
+                // A series without released episodes has nothing to play. Never invent one:
+                // its link would be the series page and no server would come from it.
+                Logger.log("Cloudstream: ${api.name} has no episodes for $animeLink")
+                return emptyList()
+            }
+            return episodes.mapIndexed { index, episode ->
+                Episode(
+                    number = episode.episode?.toString()
+                        ?: episode.name?.takeIf { it.isNotBlank() }
+                        ?: (index + 1).toString(),
+                    link = episode.data,
+                    title = episode.name,
+                    thumbnail = episode.posterUrl ?: "",
+                    description = episode.description,
+                )
             }
         }
         // A movie has no episode list: the title itself is the playable entry.
@@ -100,7 +105,10 @@ class CloudstreamAnimeParser(
             subtitleCallback = { subtitles += it },
             callback = { links += it },
         )
-        if (!started && links.isEmpty()) return emptyList()
+        if (!started && links.isEmpty()) {
+            Logger.log("Cloudstream: ${api.name} returned no video servers for $episodeLink")
+            return emptyList()
+        }
         lastSubtitles = subtitles
         return links.mapNotNull { link ->
             val url = link.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null

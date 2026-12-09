@@ -56,7 +56,8 @@
             app:icon="@drawable/ic_platform_aniyomi"
             app:iconGravity="textStart"
             app:iconPadding="0dp"
-            app:iconSize="24dp"
+            app:iconSize="28dp"
+            app:iconTint="@null"
             tools:ignore="UnusedAttribute" />
 
         <com.google.android.material.button.MaterialButton

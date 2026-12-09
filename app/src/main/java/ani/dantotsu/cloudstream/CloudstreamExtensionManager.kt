@@ -65,7 +65,7 @@ object CloudstreamExtensionManager {
             if (initialized) return
             appContext = context.applicationContext
             CloudstreamNetwork.prepare()
-            CloudstreamRepositoryManager.seedDefaults()
+            CloudstreamRepositoryManager.removeSeededDefaults()
             _installed.value = readInstalled()
             initialized = true
         }

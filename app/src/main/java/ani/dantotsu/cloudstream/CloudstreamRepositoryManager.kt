@@ -18,8 +18,8 @@ import java.net.URI
  * Cloudstream repository handling, independent of the Aniyomi repositories.
  *
  * A repository is a repo.json file that points at one or more plugins.json lists (the official
- * Cloudstream format). Only the URLs the user adds are stored; the manifests are fetched again
- * when the extension lists are refreshed.
+ * Cloudstream format). Only the URLs the user adds are stored; nothing is added by default.
+ * The manifests are fetched again when the extension lists are refreshed.
  */
 object CloudstreamRepositoryManager {
 
@@ -42,10 +42,16 @@ object CloudstreamRepositoryManager {
         return stored.toList()
     }
 
-    /** Adds the Mega and the official repository once, so the list is usable on first open. */
-    fun seedDefaults() {
+    /**
+     * Older builds added the Mega and the official repository on first start. Users must add
+     * their own repositories, so remove those two once when the user did not change the list.
+     */
+    fun removeSeededDefaults() {
         if (PrefManager.getVal<Boolean>(PrefName.CloudstreamReposSeeded)) return
-        PrefManager.setVal(PrefName.CloudstreamExtensionRepos, setOf(MEGA_REPO, OFFICIAL_REPO))
+        val current: Set<String> = PrefManager.getVal(PrefName.CloudstreamExtensionRepos)
+        if (current == setOf(MEGA_REPO, OFFICIAL_REPO)) {
+            PrefManager.setVal(PrefName.CloudstreamExtensionRepos, emptySet<String>())
+        }
         PrefManager.setVal(PrefName.CloudstreamReposSeeded, true)
     }
 
