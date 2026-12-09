@@ -60,6 +60,11 @@ enum class PrefName(val data: Pref) {
     // Anime and manga extensions go into filesDir/exts instead of the Android package installer.
     InstallAnimeExtensionsPrivately(Pref(Location.General, Boolean::class, false)),
     InstallMangaExtensionsPrivately(Pref(Location.General, Boolean::class, false)),
+    // Which extension ecosystem the Extensions screen shows: "aniyomi" or "cloudstream".
+    ExtensionPlatform(Pref(Location.General, String::class, "aniyomi")),
+    CloudstreamExtensionRepos(Pref(Location.General, Set::class, setOf<String>())),
+    CloudstreamReposSeeded(Pref(Location.General, Boolean::class, false)),
+    CloudstreamInstalledPlugins(Pref(Location.General, String::class, "[]")),
     AnimeSourcesOrder(Pref(Location.General, List::class, listOf<String>())),
     MangaSourcesOrder(Pref(Location.General, List::class, listOf<String>())),
     SortedAllSH(Pref(Location.General, List::class, listOf<SearchHistory>())),

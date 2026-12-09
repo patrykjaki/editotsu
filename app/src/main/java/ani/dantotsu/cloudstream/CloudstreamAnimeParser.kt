@@ -1,0 +1,145 @@
+package ani.dantotsu.cloudstream
+
+import ani.dantotsu.FileUrl
+import ani.dantotsu.others.LanguageMapper
+import ani.dantotsu.parsers.AnimeParser
+import ani.dantotsu.parsers.Episode
+import ani.dantotsu.parsers.ShowResponse
+import ani.dantotsu.parsers.Subtitle
+import ani.dantotsu.parsers.Video
+import ani.dantotsu.parsers.VideoContainer
+import ani.dantotsu.parsers.VideoExtractor
+import ani.dantotsu.parsers.VideoServer
+import ani.dantotsu.parsers.VideoType
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
+
+/**
+ * Adapts one Cloudstream provider (a MainAPI instance of a loaded plugin) to the app's parser
+ * interface, so its sources show up next to the Aniyomi sources and use the same player.
+ *
+ * Nothing of the Aniyomi extension system is touched: this class only calls the Cloudstream
+ * provider and converts its data.
+ */
+class CloudstreamAnimeParser(
+    private val api: MainAPI,
+    private val pluginName: String? = null,
+) : AnimeParser() {
+
+    override val name: String = api.name
+
+    /** Keys the saved match; kept apart from the Aniyomi sources. */
+    override val saveName: String = "cloudstream:${api.name}"
+
+    override val hostUrl: String = api.mainUrl
+
+    override val language: String =
+        runCatching { LanguageMapper.getLanguageName(api.lang) }.getOrDefault(api.lang)
+
+    override val iconUrl: String? = null
+
+    /** Links of the last loadLinks call, kept so the extractor can return them. */
+    private val linksByUrl = HashMap<String, ExtractorLink>()
+    private var lastSubtitles: List<SubtitleFile> = emptyList()
+
+    override suspend fun search(query: String): List<ShowResponse> {
+        val results = api.search(query) ?: return emptyList()
+        return results.mapNotNull { result ->
+            val link = result.url ?: return@mapNotNull null
+            ShowResponse(
+                name = result.name,
+                link = link,
+                coverUrl = result.posterUrl ?: defaultImage,
+                extra = mutableMapOf("cloudstream" to (pluginName ?: api.name)),
+            )
+        }
+    }
+
+    override suspend fun loadEpisodes(
+        animeLink: String,
+        extra: Map<String, String>?,
+        sAnime: SAnime,
+    ): List<Episode> {
+        val response = api.load(animeLink) ?: return emptyList()
+        if (response is TvSeriesLoadResponse) {
+            val episodes = response.episodes
+            if (episodes.isNotEmpty()) {
+                return episodes.mapIndexed { index, episode ->
+                    Episode(
+                        number = episode.episode?.toString()
+                            ?: episode.name?.takeIf { it.isNotBlank() }
+                            ?: (index + 1).toString(),
+                        link = episode.data,
+                        title = episode.name,
+                        thumbnail = episode.posterUrl ?: "",
+                        description = episode.description,
+                    )
+                }
+            }
+        }
+        // A movie has no episode list: the title itself is the playable entry.
+        val url = response.url ?: animeLink
+        return listOf(Episode(number = "1", link = url, title = response.name))
+    }
+
+    override suspend fun loadVideoServers(
+        episodeLink: String,
+        extra: Map<String, String>?,
+        sEpisode: SEpisode,
+    ): List<VideoServer> {
+        val links = mutableListOf<ExtractorLink>()
+        val subtitles = mutableListOf<SubtitleFile>()
+        val started = api.loadLinks(
+            data = episodeLink,
+            isCasting = false,
+            subtitleCallback = { subtitles += it },
+            callback = { links += it },
+        )
+        if (!started && links.isEmpty()) return emptyList()
+        lastSubtitles = subtitles
+        return links.mapNotNull { link ->
+            val url = link.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            linksByUrl[url] = link
+            VideoServer(
+                name = link.name.ifBlank { link.source.ifBlank { name } },
+                embed = FileUrl(url, link.headers),
+            )
+        }.distinctBy { it.embed.url }
+    }
+
+    override suspend fun getVideoExtractor(server: VideoServer): VideoExtractor? {
+        val link = linksByUrl[server.embed.url] ?: return null
+        return CloudstreamVideoExtractor(server, listOf(link), lastSubtitles)
+    }
+
+    private class CloudstreamVideoExtractor(
+        override val server: VideoServer,
+        private val links: List<ExtractorLink>,
+        private val subtitleFiles: List<SubtitleFile>,
+    ) : VideoExtractor() {
+        override suspend fun extract(): VideoContainer = VideoContainer(
+            videos = links.map { it.toVideo() },
+            subtitles = subtitleFiles.mapNotNull { subtitle ->
+                subtitle.url?.takeIf { it.isNotBlank() }?.let {
+                    Subtitle(language = subtitle.lang.ifBlank { "Unknown" }, url = it)
+                }
+            },
+        )
+    }
+}
+
+private fun ExtractorLink.toVideo(): Video = Video(
+    quality = quality.takeIf { it > 0 },
+    format = when (type) {
+        ExtractorLinkType.M3U8 -> VideoType.M3U8
+        ExtractorLinkType.DASH -> VideoType.DASH
+        else -> VideoType.CONTAINER
+    },
+    file = FileUrl(url, headers),
+    size = null,
+)
