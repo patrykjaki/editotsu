@@ -93,7 +93,13 @@ object CloudstreamExtensionManager {
                     directory,
                     CloudstreamRepositoryManager.sanitize(entry.plugin.internalName) + ".cs3",
                 )
+                // Android 14+ refuses to load a writable dex file, so the plugin is stored
+                // read-only. Make a previous copy writable again before it is overwritten.
+                if (file.exists()) file.setWritable(true)
                 download(entry.plugin, file)
+                if (!file.setReadOnly()) {
+                    throw IOException("Cannot make ${file.name} read-only")
+                }
 
                 val record = CloudstreamInstalledPlugin(
                     internalName = entry.plugin.internalName,
@@ -198,6 +204,12 @@ object CloudstreamExtensionManager {
         val context = appContext ?: return false
         val file = File(record.filePath)
         if (!file.exists()) return false
+        // Plugins installed by older builds are still writable on disk; Android then refuses
+        // to load their dex. Fix the permission before loading.
+        if (file.canWrite() && !file.setReadOnly()) {
+            Logger.log("Cloudstream: cannot make ${file.name} read-only")
+            return false
+        }
         return try {
             CloudstreamNetwork.prepare()
             val loader = PathClassLoader(file.absolutePath, context.classLoader)
