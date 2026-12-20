@@ -292,52 +292,9 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun isValidUrl(input: String): String? {
-        if (input.startsWith("http://") || input.startsWith("https://")) {
-            if (mediaType == MediaType.NOVEL) {
-                if (!input.removeSuffix("/").endsWith(".json")) {
-                    return "URL must end with a .json file"
-                }
-            } else {
-                val clean = input.removeSuffix("/")
-                if (!clean.endsWith("index.min.json") && !clean.endsWith("repo.json") && !clean.endsWith("index.json") && !clean.endsWith("index.pb")) {
-                    return "URL must end with repo.json or index.json or index.min.json or index.pb"
-                }
-            }
-            return null
-        }
+    private fun isValidUrl(input: String): String? = Companion.isValidUrl(input, mediaType)
 
-        val parts = input.split("/")
-        if (parts.size !in 2..3) {
-            return "Must be a full URL or in format: username/repo[/branch]"
-        }
-
-        val username = parts[0]
-        val repo = parts[1]
-        val branch = if (parts.size == 3) parts[2] else "repo"
-
-        if (username.isBlank() || repo.isBlank()) {
-            return "Username and repository name cannot be empty"
-        }
-        if (parts.size == 3 && branch.isBlank()) {
-            return "Branch name cannot be empty"
-        }
-
-        return null
-    }
-
-    private fun getRepoUrl(input: String): String {
-        if (input.startsWith("http://") || input.startsWith("https://")) {
-            return input
-        }
-
-        val parts = input.split("/")
-        val username = parts[0]
-        val repo = parts[1]
-        val branch = if (parts.size == 3) parts[2] else "repo"
-
-        return "https://raw.githubusercontent.com/$username/$repo/$branch/repo.json"
-    }
+    private fun getRepoUrl(input: String): String = Companion.getRepoUrl(input)
 
     private fun onRepositoryRemoved(url: String, mediaType: MediaType) {
         onRepositoryRemoved?.invoke(url, mediaType)
@@ -353,6 +310,53 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
     companion object {
         private const val PRIVATE_TOGGLE_TOP_DP = 16
+
+        fun isValidUrl(input: String, mediaType: MediaType): String? {
+            if (input.startsWith("http://") || input.startsWith("https://")) {
+                if (mediaType == MediaType.NOVEL) {
+                    if (!input.removeSuffix("/").endsWith(".json")) {
+                        return "URL must end with a .json file"
+                    }
+                } else {
+                    val clean = input.removeSuffix("/")
+                    if (!clean.endsWith("index.min.json") && !clean.endsWith("repo.json") && !clean.endsWith("index.json") && !clean.endsWith("index.pb")) {
+                        return "URL must end with repo.json or index.json or index.min.json or index.pb"
+                    }
+                }
+                return null
+            }
+
+            val parts = input.split("/")
+            if (parts.size !in 2..3) {
+                return "Must be a full URL or in format: username/repo[/branch]"
+            }
+
+            val username = parts[0]
+            val repo = parts[1]
+            val branch = if (parts.size == 3) parts[2] else "repo"
+
+            if (username.isBlank() || repo.isBlank()) {
+                return "Username and repository name cannot be empty"
+            }
+            if (parts.size == 3 && branch.isBlank()) {
+                return "Branch name cannot be empty"
+            }
+
+            return null
+        }
+
+        fun getRepoUrl(input: String): String {
+            if (input.startsWith("http://") || input.startsWith("https://")) {
+                return input
+            }
+
+            val parts = input.split("/")
+            val username = parts[0]
+            val repo = parts[1]
+            val branch = if (parts.size == 3) parts[2] else "repo"
+
+            return "https://raw.githubusercontent.com/$username/$repo/$branch/repo.json"
+        }
 
         fun addRepoWarning(context: Context, onRepositoryAdded: () -> Unit) {
             context.customAlertDialog()

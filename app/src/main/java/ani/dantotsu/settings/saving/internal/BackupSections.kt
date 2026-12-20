@@ -86,6 +86,8 @@ object BackupSections {
         "NovelLastExtCheck",
         "ImageUrl",
         "HasUpdatedPrefs",
+        "OnboardingDone",
+        "BetaMigrationPostStepsPending",
         "GenresList",
         "TagsListIsAdult",
         "TagsListNonAdult",

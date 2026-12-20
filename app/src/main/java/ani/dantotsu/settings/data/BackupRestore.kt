@@ -82,9 +82,16 @@ object BackupRestore {
      * With [confirm] (files opened from other apps) nothing is written until the user
      * accepts a dialog listing what the backup replaces.
      */
-    fun restore(activity: Activity, bytes: ByteArray, name: String, confirm: Boolean = false) {
+    fun restore(
+        activity: Activity,
+        bytes: ByteArray,
+        name: String,
+        confirm: Boolean = false,
+        onBeforeRestart: (() -> Unit)? = null,
+    ) {
         val applyOrConfirm: (String) -> Unit = { json ->
-            if (confirm) confirmThenApply(activity, json, name) else apply(activity, json)
+            if (confirm) confirmThenApply(activity, json, name, onBeforeRestart)
+            else apply(activity, json, onBeforeRestart)
         }
         when {
             name.endsWith(".sani") -> passwordDialog(activity, exporting = false) { password ->
@@ -111,7 +118,12 @@ object BackupRestore {
         }
     }
 
-    private fun confirmThenApply(activity: Activity, json: String, name: String) {
+    private fun confirmThenApply(
+        activity: Activity,
+        json: String,
+        name: String,
+        onBeforeRestart: (() -> Unit)? = null,
+    ) {
         val replaced = PreferencePackager.preview(json)?.let { BackupSections.replacedBy(it) }
         if (replaced.isNullOrEmpty()) {
             toast(activity.getString(R.string.backup_invalid_file))
@@ -132,13 +144,13 @@ object BackupRestore {
         activity.customAlertDialog().apply {
             setTitle(activity.getString(R.string.restore_confirm_title, name))
             setMessage(activity.getString(R.string.restore_confirm_message) + "\n\n" + lines)
-            setPosButton(R.string.restore) { this@BackupRestore.apply(activity, json) }
+            setPosButton(R.string.restore) { this@BackupRestore.apply(activity, json, onBeforeRestart) }
             setNegButton(R.string.cancel)
             show()
         }
     }
 
-    private fun apply(activity: Activity, json: String) {
+    private fun apply(activity: Activity, json: String, onBeforeRestart: (() -> Unit)? = null) {
         val ok = try {
             PreferencePackager.unpack(json)
         } catch (e: Exception) {
@@ -152,6 +164,7 @@ object BackupRestore {
         ThemeFavourites.reload()
         val missing = PreferencePackager.lastMissingExtensions
         if (missing.isEmpty()) {
+            onBeforeRestart?.invoke()
             ProcessRestart.restart(activity)
             return
         }
@@ -161,7 +174,10 @@ object BackupRestore {
                 activity.getString(R.string.backup_missing_extensions_message) +
                     "\n\n" + missing.joinToString("\n") { "• $it" }
             )
-            setPosButton(R.string.ok) { ProcessRestart.restart(activity) }
+            setPosButton(R.string.ok) {
+                onBeforeRestart?.invoke()
+                ProcessRestart.restart(activity)
+            }
             setCancelable(false)
             show()
         }

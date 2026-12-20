@@ -1,0 +1,55 @@
+package ani.dantotsu.home
+
+import ani.dantotsu.media.MediaType
+import ani.dantotsu.settings.AddRepositoryBottomSheet
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnboardingGateTest {
+
+    @Test
+    fun showsOnlyOnFreshInstallWithoutViewIntent() {
+        assertTrue(
+            OnboardingGate.shouldShow(
+                onboardingDone = false,
+                anilistToken = "",
+                malUserName = "",
+                animeRepos = emptySet(),
+                mangaRepos = emptySet(),
+                isViewIntent = false,
+            )
+        )
+    }
+
+    @Test
+    fun skipsWhenAlreadyCompletedOrHasExistingData() {
+        assertFalse(OnboardingGate.shouldShow(true, "", "", emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "tok", "", emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "user", emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", setOf("https://example.com/repo.json"), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), setOf("https://example.com/index.min.json"), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), true))
+    }
+
+    @Test
+    fun validatesAndNormalizesRepoUrls() {
+        assertNull(AddRepositoryBottomSheet.isValidUrl("https://example.com/repo.json", MediaType.ANIME))
+        assertNull(AddRepositoryBottomSheet.isValidUrl("owner/repo", MediaType.ANIME))
+        assertNull(AddRepositoryBottomSheet.isValidUrl("owner/repo/main", MediaType.MANGA))
+        assertNotNull(AddRepositoryBottomSheet.isValidUrl("https://example.com/not-a-repo.html", MediaType.ANIME))
+        assertNotNull(AddRepositoryBottomSheet.isValidUrl("justonepart", MediaType.MANGA))
+
+        assertEquals(
+            "https://raw.githubusercontent.com/owner/repo/repo/repo.json",
+            AddRepositoryBottomSheet.getRepoUrl("owner/repo"),
+        )
+        assertEquals(
+            "https://example.com/index.min.json",
+            AddRepositoryBottomSheet.getRepoUrl("https://example.com/index.min.json"),
+        )
+    }
+}

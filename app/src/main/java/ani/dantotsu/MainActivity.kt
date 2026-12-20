@@ -54,6 +54,10 @@ import ani.dantotsu.databinding.SplashScreenBinding
 import ani.dantotsu.home.AnimeFragment
 import ani.dantotsu.home.HomeFragment
 import ani.dantotsu.home.LoginFragment
+import ani.dantotsu.home.OnboardingActivity
+import ani.dantotsu.home.OnboardingGate
+import ani.dantotsu.settings.data.BetaMigrationClient
+import ani.dantotsu.settings.data.BetaMigrationFinishSheet
 import ani.dantotsu.home.MangaFragment
 import ani.dantotsu.download.anime.OfflineAnimeFragment
 import ani.dantotsu.download.manga.OfflineMangaFragment
@@ -146,6 +150,13 @@ class MainActivity : AppCompatActivity() {
                 return
             }
         }
+        if (savedInstanceState == null &&
+            OnboardingGate.shouldShowFromPrefs(isViewIntent = Intent.ACTION_VIEW == intent.action)
+        ) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+            finish()
+            return
+        }
         TaskScheduler.scheduleSingleWork(this)
 
         // made again (theme change, rotation): the intent was already followed
@@ -230,6 +241,18 @@ class MainActivity : AppCompatActivity() {
                     preferences.mangaExtensionUpdatesCount().get()
             if (fresh && pendingExtUpdates > 0) {
                 showExtensionUpdateBanner(pendingExtUpdates)
+            }
+            if (fresh && PrefManager.getVal<Boolean>(PrefName.BetaMigrationPostStepsPending)) {
+                val needsFolder =
+                    PrefManager.getVal<String>(PrefName.DownloadsKeys).isNotBlank() &&
+                        PrefManager.getVal<String>(PrefName.DownloadsDir).isBlank()
+                if (needsFolder || BetaMigrationClient.isBetaInstalled(this)) {
+                    if (supportFragmentManager.findFragmentByTag(BetaMigrationFinishSheet.TAG) == null) {
+                        BetaMigrationFinishSheet().show(supportFragmentManager, BetaMigrationFinishSheet.TAG)
+                    }
+                } else {
+                    PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
+                }
             }
             window.navigationBarColor = ContextCompat.getColor(this, android.R.color.transparent)
             selectedOption = if (savedInstanceState?.containsKey(STATE_TAB) == true) {

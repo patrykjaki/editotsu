@@ -1,0 +1,90 @@
+package ani.dantotsu.settings.data
+
+import android.content.DialogInterface
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.isVisible
+import ani.dantotsu.BottomSheetDialogFragment
+import ani.dantotsu.R
+import ani.dantotsu.databinding.SheetBetaMigrationFinishBinding
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
+
+class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
+
+    private var _binding: SheetBetaMigrationFinishBinding? = null
+    private val binding get() = _binding!!
+
+    private val folderPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val ctx = context ?: return@registerForActivityResult
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, flags) }
+            PrefManager.setVal(PrefName.DownloadsDir, uri.toString())
+            _binding?.migrationChooseFolderButton?.apply {
+                isEnabled = false
+                setText(R.string.beta_migration_folder_connected)
+                setIconResource(R.drawable.ic_round_check_circle_24)
+            }
+        }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
+        _binding = SheetBetaMigrationFinishBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val ctx = requireContext()
+        val needsFolder =
+            PrefManager.getVal<String>(PrefName.DownloadsKeys).isNotBlank() &&
+                PrefManager.getVal<String>(PrefName.DownloadsDir).isBlank()
+        val betaInstalled = BetaMigrationClient.isBetaInstalled(ctx)
+
+        if (!needsFolder && !betaInstalled) {
+            PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
+            dismissAllowingStateLoss()
+            return
+        }
+
+        binding.migrationFolderCard.isVisible = needsFolder
+        binding.migrationUninstallCard.isVisible = betaInstalled
+
+        binding.migrationChooseFolderButton.setOnClickListener {
+            folderPicker.launch(null)
+        }
+        binding.migrationUninstallButton.setOnClickListener {
+            startActivity(
+                Intent(Intent.ACTION_DELETE, Uri.parse("package:${BetaMigrationProvider.BETA_PACKAGE}"))
+            )
+        }
+        binding.migrationDoneButton.setOnClickListener {
+            PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
+            dismiss()
+        }
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
+        super.onDismiss(dialog)
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+
+    companion object {
+        const val TAG = "beta_migration_finish"
+    }
+}
