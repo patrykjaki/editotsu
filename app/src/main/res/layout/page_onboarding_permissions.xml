@@ -192,7 +192,7 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_round_auto_awesome_24"
+                    android:src="@drawable/ic_round_sync_24"
                     app:tint="?attr/colorPrimary" />
 
                 <LinearLayout

@@ -14,11 +14,16 @@
         android:paddingHorizontal="24dp"
         android:paddingVertical="16dp">
 
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
         <ImageView
             android:id="@+id/onboardingLogo"
             android:layout_width="144dp"
             android:layout_height="144dp"
-            android:layout_marginTop="48dp"
+            android:layout_marginTop="0dp"
             android:contentDescription="@string/app_name"
             app:srcCompat="@drawable/anim_splash" />
 
@@ -105,25 +110,7 @@
         <Space
             android:layout_width="1dp"
             android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/onboardingRestoreBackupBtn"
-            style="@style/Widget.Editotsu.Button.Tonal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="8dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minHeight="52dp"
-            android:text="@string/onboarding_restore_backup"
-            android:textAllCaps="false"
-            android:textSize="15sp"
-            app:icon="@drawable/backup_restore"
-            app:iconGravity="textStart"
-            app:iconPadding="8dp" />
+            android:layout_weight="1.2" />
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

@@ -40,6 +40,7 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.ActivityOnboardingBinding
 import ani.dantotsu.databinding.PageOnboardingAccountBinding
+import ani.dantotsu.databinding.PageOnboardingDoneBinding
 import ani.dantotsu.databinding.PageOnboardingPermissionsBinding
 import ani.dantotsu.databinding.PageOnboardingReposBinding
 import ani.dantotsu.databinding.PageOnboardingStorageBinding
@@ -188,10 +189,12 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         when {
             pending == AUTH_ANILIST && anilistSignedIn -> {
                 PrefManager.setVal(PrefName.RescueMode, false)
-                binding.onboardingPager.setCurrentItem(PAGE_REPOS, true)
+                binding.onboardingPager.adapter?.notifyItemChanged(PAGE_ACCOUNT)
+                if (binding.onboardingPager.currentItem != PAGE_ACCOUNT) {
+                    binding.onboardingPager.setCurrentItem(PAGE_ACCOUNT, false)
+                }
             }
             pending == AUTH_MAL && malSignedIn -> {
-                PrefManager.setVal(PrefName.RescueMode, true)
                 binding.onboardingPager.setCurrentItem(PAGE_REPOS, true)
             }
             else -> {
@@ -237,10 +240,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun setupNavigation() {
-        binding.onboardingSkipButton.setOnClickListener { finishOnboarding() }
         binding.onboardingBackButton.setOnClickListener {
             val item = binding.onboardingPager.currentItem
-            if (item > 0) binding.onboardingPager.setCurrentItem(item - 1, true)
+            if (item == PAGE_WELCOME) {
+                openBackupLauncher.launch(arrayOf("*/*"))
+            } else {
+                binding.onboardingPager.setCurrentItem(item - 1, true)
+            }
         }
         binding.onboardingNextButton.setOnClickListener {
             val item = binding.onboardingPager.currentItem
@@ -262,16 +268,29 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             binding.storyBar3,
             binding.storyBar4,
             binding.storyBar5,
+            binding.storyBar6,
         )
         bars.forEachIndexed { index, view ->
             view.backgroundTintList = if (index <= position) activeColor else inactiveColor
         }
         binding.onboardingStoryBars.contentDescription = "${position + 1} / $PAGE_COUNT"
-        binding.onboardingSkipButton.visibility = if (position == PAGE_COUNT - 1) View.INVISIBLE else View.VISIBLE
-        binding.onboardingBackButton.visibility = if (position == 0) View.INVISIBLE else View.VISIBLE
-        binding.onboardingNextButton.setText(
-            if (position == PAGE_COUNT - 1) R.string.onboarding_get_started else R.string.onboarding_next
-        )
+        when (position) {
+            PAGE_WELCOME -> {
+                binding.onboardingBackButton.setText(R.string.onboarding_restore_backup_short)
+                binding.onboardingBackButton.setIconResource(R.drawable.backup_restore)
+                binding.onboardingNextButton.setText(R.string.onboarding_get_started)
+            }
+            PAGE_DONE -> {
+                binding.onboardingBackButton.setText(R.string.onboarding_back)
+                binding.onboardingBackButton.icon = null
+                binding.onboardingNextButton.setText(R.string.onboarding_open_app)
+            }
+            else -> {
+                binding.onboardingBackButton.setText(R.string.onboarding_back)
+                binding.onboardingBackButton.icon = null
+                binding.onboardingNextButton.setText(R.string.onboarding_next)
+            }
+        }
     }
 
     private fun finishOnboarding() {
@@ -298,7 +317,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 PAGE_PERMISSIONS -> PermissionsHolder(PageOnboardingPermissionsBinding.inflate(inflater, parent, false))
                 PAGE_STORAGE -> StorageHolder(PageOnboardingStorageBinding.inflate(inflater, parent, false))
                 PAGE_ACCOUNT -> AccountHolder(PageOnboardingAccountBinding.inflate(inflater, parent, false))
-                else -> RepoHolder(PageOnboardingReposBinding.inflate(inflater, parent, false))
+                PAGE_REPOS -> RepoHolder(PageOnboardingReposBinding.inflate(inflater, parent, false))
+                else -> DoneHolder(PageOnboardingDoneBinding.inflate(inflater, parent, false))
             }
         }
 
@@ -310,6 +330,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 is StorageHolder -> bindStorage(holder.binding)
                 is AccountHolder -> bindAccount(holder.binding)
                 is RepoHolder -> bindRepos(holder.binding)
+                is DoneHolder -> bindDone(holder.binding)
             }
         }
     }
@@ -328,9 +349,6 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingBetaImportButton.isEnabled = true
                 b.onboardingBetaProgress.isVisible = false
             }
-        }
-        b.onboardingRestoreBackupBtn.setOnClickListener {
-            openBackupLauncher.launch(arrayOf("*/*"))
         }
     }
 
@@ -407,7 +425,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         val malConnected = !MAL.token.isNullOrBlank()
 
         b.onboardingAnilistButton.setText(
-            if (anilistConnected) R.string.onboarding_perm_granted else R.string.onboarding_sign_in_anilist
+            if (anilistConnected) R.string.onboarding_account_connected else R.string.onboarding_sign_in_anilist
         )
         if (anilistConnected) {
             b.onboardingAnilistButton.setIconResource(R.drawable.ic_round_check_circle_24)
@@ -419,22 +437,47 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             Anilist.loginIntent(this)
         }
 
-        if (MAL.isLoginAvailable()) {
-            b.onboardingMalButton.isEnabled = true
-            b.onboardingMalButton.setText(
-                if (malConnected) R.string.onboarding_perm_granted else R.string.onboarding_sign_in_mal
-            )
-            b.onboardingMalButton.setIconResource(
-                if (malConnected) R.drawable.ic_round_check_circle_24 else R.drawable.ic_myanimelist
-            )
-            b.onboardingMalButton.setOnClickListener {
-                pendingAuthProvider = AUTH_MAL
-                MAL.loginIntent(this)
+        when {
+            !MAL.isLoginAvailable() -> {
+                b.onboardingMalButton.isEnabled = false
+                b.onboardingMalButton.alpha = 0.5f
+                b.onboardingMalButton.setText(R.string.mal_login_unavailable)
+                b.onboardingMalButton.setIconResource(R.drawable.ic_myanimelist)
+                b.onboardingMalButton.setOnClickListener(null)
             }
-        } else {
-            b.onboardingMalButton.isEnabled = false
-            b.onboardingMalButton.setText(R.string.mal_login_unavailable)
-            b.onboardingMalButton.setOnClickListener(null)
+            !anilistConnected -> {
+                b.onboardingMalButton.isEnabled = false
+                b.onboardingMalButton.alpha = 0.5f
+                b.onboardingMalButton.setText(R.string.onboarding_sign_in_mal)
+                b.onboardingMalButton.setIconResource(R.drawable.ic_myanimelist)
+                b.onboardingMalButton.setOnClickListener(null)
+            }
+            else -> {
+                b.onboardingMalButton.isEnabled = true
+                b.onboardingMalButton.alpha = 1f
+                b.onboardingMalButton.setText(
+                    if (malConnected) R.string.onboarding_account_connected else R.string.onboarding_sign_in_mal
+                )
+                b.onboardingMalButton.setIconResource(
+                    if (malConnected) R.drawable.ic_round_check_circle_24 else R.drawable.ic_myanimelist
+                )
+                b.onboardingMalButton.setOnClickListener {
+                    pendingAuthProvider = AUTH_MAL
+                    MAL.loginIntent(this)
+                }
+            }
+        }
+    }
+
+    private fun bindDone(b: PageOnboardingDoneBinding) {
+        val rows = listOf(
+            b.onboardingTipGesturesRow,
+            b.onboardingTipThemesRow,
+            b.onboardingTipPlayerRow,
+            b.onboardingTipModesRow,
+        )
+        rows.forEachIndexed { index, row ->
+            SettingsCards.apply(row, first = index == 0, last = index == rows.lastIndex)
         }
     }
 
@@ -616,6 +659,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private class StorageHolder(val binding: PageOnboardingStorageBinding) : RecyclerView.ViewHolder(binding.root)
     private class AccountHolder(val binding: PageOnboardingAccountBinding) : RecyclerView.ViewHolder(binding.root)
     private class RepoHolder(val binding: PageOnboardingReposBinding) : RecyclerView.ViewHolder(binding.root)
+    private class DoneHolder(val binding: PageOnboardingDoneBinding) : RecyclerView.ViewHolder(binding.root)
 
     companion object {
         const val EXTRA_MANUAL_REPLAY = "manual_replay"
@@ -627,12 +671,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         private const val STATE_REPO_INPUT = "onboarding_repo_input"
         private const val AUTH_ANILIST = "anilist"
         private const val AUTH_MAL = "mal"
-        private const val PAGE_COUNT = 6
+        private const val PAGE_COUNT = 7
         private const val PAGE_WELCOME = 0
         private const val PAGE_THEME = 1
         private const val PAGE_PERMISSIONS = 2
         private const val PAGE_STORAGE = 3
         private const val PAGE_ACCOUNT = 4
         private const val PAGE_REPOS = 5
+        private const val PAGE_DONE = 6
     }
 }

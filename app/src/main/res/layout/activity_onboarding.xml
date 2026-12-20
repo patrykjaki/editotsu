@@ -14,7 +14,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingTop="12dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -78,21 +79,16 @@
                 android:layout_weight="1"
                 android:background="@drawable/onboarding_story_segment"
                 android:importantForAccessibility="no" />
-        </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/onboardingSkipButton"
-            style="@style/Widget.Editotsu.Button.Text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="4dp"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="48dp"
-            android:text="@string/onboarding_skip"
-            android:textAllCaps="false"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="14sp" />
+            <View
+                android:id="@+id/storyBar6"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/onboarding_story_segment"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
     </LinearLayout>
 
     <androidx.viewpager2.widget.ViewPager2
@@ -120,18 +116,23 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/onboardingBackButton"
-            style="@style/Widget.Editotsu.Button.Tonal"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minWidth="88dp"
-            android:paddingHorizontal="20dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
             android:text="@string/onboarding_back"
             android:textAllCaps="false"
+            android:textColor="?attr/colorPrimary"
             android:textSize="14sp"
-            android:visibility="invisible" />
+            android:visibility="visible"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconSize="18dp"
+            app:iconTint="?attr/colorPrimary" />
 
         <Space
             android:layout_width="0dp"
@@ -146,7 +147,7 @@
             android:fontFamily="@font/poppins_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:minWidth="136dp"
+            android:minWidth="128dp"
             android:paddingHorizontal="24dp"
             android:text="@string/onboarding_next"
             android:textAllCaps="false"

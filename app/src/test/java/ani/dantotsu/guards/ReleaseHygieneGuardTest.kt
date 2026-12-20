@@ -83,4 +83,30 @@ class ReleaseHygieneGuardTest {
         assertFalse("MANAGE_EXTERNAL_STORAGE must not be declared", manifest.contains("MANAGE_EXTERNAL_STORAGE"))
         assertFalse("autoVerify must not be declared", manifest.contains("autoVerify=\"true\""))
     }
+
+    @Test
+    fun manifestDeclaresBatteryOptimizationPermission() {
+        val manifest = File(repoRoot(), "app/src/main/AndroidManifest.xml").readText()
+        assertTrue(
+            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS must be declared so onboarding background access works",
+            manifest.contains("android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"),
+        )
+    }
+
+    @Test
+    fun userFacingStringsContainNoEmDashes() {
+        val root = repoRoot()
+        val valuesDir = File(root, "app/src/main/res/values")
+        val fastlaneDir = File(root, "fastlane/metadata/android/en-US")
+        val files = buildList {
+            valuesDir.listFiles { f -> f.isFile && f.name.startsWith("strings") && f.extension == "xml" }
+                ?.let(::addAll)
+            fastlaneDir.listFiles { f -> f.isFile && f.extension == "txt" }
+                ?.let(::addAll)
+        }
+        val offending = files
+            .filter { it.readText().contains('\u2014') }
+            .map { it.relativeTo(root).path }
+        assertTrue("Em dashes found in user-facing copy: $offending", offending.isEmpty())
+    }
 }

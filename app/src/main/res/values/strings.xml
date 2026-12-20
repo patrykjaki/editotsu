@@ -960,12 +960,12 @@
     <string name="female">Female</string>
 
     <string name="question_1">What is Editotsu?</string>
-    <string name="answer_1">Editotsu is a fork of Dantotsu ("the best of the best") with a few edits of its own — hence the name.\n\nIt tracks your anime and manga on AniList and MyAnimeList, plays video through mpv, and supports third-party extensions for watching and reading.\n>Editotsu does not host or provide any media — anything you watch or read comes from extensions you choose to install.</string>
+    <string name="answer_1">Editotsu is a fork of Dantotsu ("the best of the best") with a few edits of its own, hence the name.\n\nIt tracks your anime and manga on AniList and MyAnimeList, plays video through mpv, and supports third-party extensions for watching and reading.\n>Editotsu does not host or provide any media. Anything you watch or read comes from extensions you choose to install.</string>
 
     <string name="question_2">What does Editotsu actually add?</string>
     <string name="answer_2">Quite a bit, honestly:\n\n• Native mpv player with Vulkan rendering, hardware decoding, GPU upscaling (CuNNy shaders), and picture-in-picture seek buttons.\n• AnimeThemes openings &amp; endings right on every anime page (plus favourites, radio shuffle, spoiler shield, and offline downloads).\n• Dual AniList + MyAnimeList tracking and Rescue mode for the weekly AniList outage.\n• Material 3 Expressive UI with floating pills, spring chips, OLED dark mode, and one unified search.\n• Full single-file backup &amp; restore so switching phones doesn\'t ruin your week.</string>
 
-    <string name="question_3">Stable vs Beta vs Alpha — which one do I install?</string>
+    <string name="question_3">Stable vs Beta vs Alpha: which one do I install?</string>
     <string name="answer_3">• **Stable** (`ani.editotsu`): for people who just want to watch their show in peace.\n• **Beta** (`ani.editotsu.beta`): new features, installs right next to Stable, mild risk of weirdness. Great if you like reporting bugs.\n• **Alpha**: freshly compiled chaos. You will get features early and you will find bugs we didn\'t know were mathematically possible.</string>
 
     <string name="question_4">Is Editotsu on PC (Windows / Linux / Mac)?</string>
@@ -975,7 +975,7 @@
     <string name="answer_5">No. Best we can do is carve "Editotsu" into an actual apple. (And no, we\'re not paying Tim Cook $99/year just to get rejected in App Review.)</string>
 
     <string name="question_6">Why aren\'t my AniList stats updating?</string>
-    <string name="answer_6">AniList only recalculates stats every 48 hours — it\'s not ignoring you personally. If you\'re impatient, you can poke it manually on [AniList](https://anilist.co/settings/lists).</string>
+    <string name="answer_6">AniList only recalculates stats every 48 hours, so it\'s not ignoring you personally. If you\'re impatient, you can poke it manually on [AniList](https://anilist.co/settings/lists).</string>
 
     <string name="question_7">How do I download episodes or chapters?</string>
     <string name="answer_7">You can download **internally** (plays right inside Editotsu with tracking intact) or hand off to an **external** download manager like 1DM or ADM.\n\n• **Internal:** tap the download icon on an episode or chapter, pick a folder the first time, pick a quality, done. Saved under `{your folder}/Editotsu/`.\n• **External:** pick your downloader under `Settings &gt; Data &gt; Downloads` (or long-press any server in the source picker to send it straight to another app).\n\nNote: if you change your download folder later, previously downloaded files stay in the old folder unless you move them.</string>
@@ -990,27 +990,27 @@
     <string name="answer_11">1. Export your AniList list to MAL XML format.\n2. Open [MyAnimeList Import](https://myanimelist.net/import.php), choose `MyAnimeList Import`, and upload your anime/manga XML files.\n3. Bonus: you can connect both accounts at once in `Settings &gt; Tracking` so Editotsu updates both automatically.</string>
 
     <string name="question_12">Why can\'t I find a specific show or manga?</string>
-    <string name="answer_12">Editotsu\'s catalog comes from AniList (or MAL in Rescue mode). If a show isn\'t on AniList — like western cartoons or random spin-offs — it won\'t show up in search.\n\nWorkaround: open any show, go to Watch/Read, tap **Wrong title?**, and search your extension directly. If even the extension doesn\'t have it, then we\'re out of magic tricks.</string>
+    <string name="answer_12">Editotsu\'s catalog comes from AniList (or MAL in Rescue mode). If a show isn\'t on AniList (like western cartoons or random spin-offs), it won\'t show up in search.\n\nWorkaround: open any show, go to Watch/Read, tap **Wrong title?**, and search your extension directly. If even the extension doesn\'t have it, then we\'re out of magic tricks.</string>
 
-    <string name="question_13">A source picked the completely wrong show — how do I fix it?</string>
+    <string name="question_13">A source picked the completely wrong show. How do I fix it?</string>
     <string name="answer_13">Extensions just return their best guess for a title, and sometimes "best guess" means a 1984 OVA with two matching words.\n\nTap **Wrong title?** right under the source selector on the Watch/Read tab and pick the actual match. Editotsu remembers your fix for next time.</string>
 
     <string name="question_14">How do I read coloured manga?</string>
     <string name="answer_14">Only a handful of manga have official or fan coloured editions. If your source carries one:\n\n1. Open the manga and go to **Read**.\n2. Tap **Wrong title?**.\n3. Pick the coloured edition from the search results.\n\nIf none of your sources have it, someone hasn\'t coloured it yet (feel free to grab some crayons).</string>
 
     <string name="question_15">Why aren\'t OP/ED skip timestamps loading?</string>
-    <string name="answer_15">Make sure timestamps are enabled under `Settings &gt; Player`. If a brand-new episode has no skip buttons yet, nobody has submitted timestamps for it yet — give it a few hours or skip manually like our ancestors did.</string>
+    <string name="answer_15">Make sure timestamps are enabled under `Settings &gt; Player`. If a brand-new episode has no skip buttons yet, nobody has submitted timestamps for it yet. Give it a few hours or skip manually like our ancestors did.</string>
 
-    <string name="question_16">A source isn\'t loading anything — what do I try?</string>
-    <string name="answer_16">The usual suspects:\n\n• Check for extension updates (Editotsu pops a pill on Home when updates are ready).\n• Open WebView inside the source to pass any security check, then come back.\n• Try a different DNS under `Settings &gt; Sources` (or a VPN if your ISP is being nosy).\n• If it returns 404/503, the site itself is probably taking a nap — switch to another source.</string>
+    <string name="question_16">A source isn\'t loading anything. What do I try?</string>
+    <string name="answer_16">The usual suspects:\n\n• Check for extension updates (Editotsu pops a pill on Home when updates are ready).\n• Open WebView inside the source to pass any security check, then come back.\n• Try a different DNS under `Settings &gt; Sources` (or a VPN if your ISP is being nosy).\n• If it returns 404/503, the site itself is probably taking a nap, so switch to another source.</string>
 
     <string name="question_17">Tips and hidden shortcuts</string>
     <string name="answer_17">Stuff we didn\'t put giant flashing arrows on:\n\n• **Slide your thumb** across the floating bottom pill to scrub between tabs.\n• **Hold the bottom-right avatar** on Home to jump straight into Settings.\n• **Tap your username** on Home to open your Profile.\n• **Long-press any server** in the source picker to open it in an external player or downloader.\n• **Long-press a title, synonym, or tag** to copy it.\n• **Tap any active tab again** to scroll smoothly back to the top.</string>
 
     <string name="question_18">I can\'t log in to AniList</string>
-    <string name="answer_18">If the in-app AniList login page gets stuck on the security check, tap the **browser icon** in the top bar to finish signing in using your normal browser.\n\nIf even your browser can\'t open [anilist.co](https://anilist.co), AniList is probably having one of its moments — flip on **Rescue mode** in the account sheet in the meantime.</string>
+    <string name="answer_18">If the in-app AniList login page gets stuck on the security check, tap the **browser icon** in the top bar to finish signing in using your normal browser.\n\nIf even your browser can\'t open [anilist.co](https://anilist.co), AniList is probably having one of its moments. Flip on **Rescue mode** in the account sheet in the meantime.</string>
 
-    <string name="question_19">AniList is down — what is Rescue mode?</string>
+    <string name="question_19">AniList is down. What is Rescue mode?</string>
     <string name="answer_19">Rescue mode switches Editotsu over to MyAnimeList (or local browsing if you don\'t have a MAL account) so you can still search, check lists, and watch shows while AniList is on fire.\n\nToggle it anytime from the account sheet (tap your avatar on the bottom right). Turn it back off once AniList remembers how to respond to HTTP requests.</string>
 
     <string name="subscribed_notification">Subscribed! Receiving notifications, when new episodes are released on %1$s.</string>
@@ -1160,9 +1160,9 @@
     <string name="widget_continue_empty_detail">Open Editotsu to start</string>
     <string name="widget_continue_chapter">Chapter %1$s (%2$d/%3$d)</string>
     <string name="anilist_rate_limited">Rate limited. Try after %1$d seconds</string>
-    <string name="anilist_rate_limit_waiting">AniList is busy — retrying in %1$ds…</string>
-    <string name="anilist_rate_limit_waiting_short">AniList is busy — retrying shortly…</string>
-    <string name="anilist_rate_limit_exhausted">AniList rate limit reached — showing saved data</string>
+    <string name="anilist_rate_limit_waiting">AniList is busy, retrying in %1$ds…</string>
+    <string name="anilist_rate_limit_waiting_short">AniList is busy, retrying shortly…</string>
+    <string name="anilist_rate_limit_exhausted">AniList rate limit reached. Showing saved data</string>
     <string name="anilist_token_expired">AniList login expired, log in again</string>
     <string name="anilist_error_fetching">Error fetching AniList data: %1$s</string>
     <string name="activity_like_failed">Failed to like activity</string>
@@ -1801,9 +1801,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="manual_torrent_clipboard_empty">Clipboard has no magnet link or .torrent URL</string>
     <string name="manual_torrent_file_too_large">Torrent file is too large or unreadable</string>
     <string name="manual_torrent_resolve_failed">Couldn\'t read that torrent</string>
-    <string name="manual_torrent_identity_failed">Couldn\'t set up isolated playback — try again</string>
+    <string name="manual_torrent_identity_failed">Couldn\'t set up isolated playback. Try again</string>
     <string name="manual_torrent_no_files">No files found in that torrent</string>
-    <string name="manual_torrent_received_toast">Torrent received — open an anime to attach it</string>
+    <string name="manual_torrent_received_toast">Torrent received. Open an anime to attach it</string>
     <string name="manual_torrent_receive_failed">Couldn\'t read the shared torrent</string>
     <string name="manual_torrent_server_name">Manual torrent</string>
     <string name="play_via_torrent_magnet">Play via torrent / magnet</string>
@@ -1935,7 +1935,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="download_dir_busy">Downloads are running. Change the folder after they finish</string>
     <string name="download_dir_not_changed">Download folder not changed: %1$s</string>
     <string name="purge_downloads">Delete all downloads</string>
-    <string name="purge_incomplete">Purge did not fully settle — some items may remain; retry once downloads are idle</string>
+    <string name="purge_incomplete">Purge did not fully settle. Some items may remain; retry once downloads are idle</string>
     <string name="purge_downloads_desc">Delete all downloaded anime, manga, and novel files to free up storage</string>
 
     <!-- MAX MERGE M3: outdated indicator (upstream e1476cc7, own repo only) -->
@@ -1968,7 +1968,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="upscaler_group_sharpen_desc">Denoise and sharpen anime lines</string>
     <string name="upscaler_vulkan_not_in_build">Larger models require Vulkan rendering (not included in this build)</string>
     <string name="upscaler_vulkan_not_on_device">Larger models require Vulkan support on this device</string>
-    <string name="upscaler_vulkan_failed_note">Vulkan failed to initialize — restart the app to retry larger models</string>
+    <string name="upscaler_vulkan_failed_note">Vulkan failed to initialize. Restart the app to retry larger models</string>
     <string name="upscaler_unavailable">Upscaler files are missing or damaged</string>
     <string name="upscaler_vulkan_failed">Vulkan couldn\'t start on this device. The upscaler is off until you restart the app.</string>
     <!-- Audio night mode (feature/audio-night-mode) -->
@@ -2405,36 +2405,37 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="global">Global</string>
 
     <!-- Onboarding & beta migration -->
-    <string name="onboarding_skip">Skip</string>
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_open_app">Open Editotsu</string>
     <string name="onboarding_welcome_subtitle">Let\'s get things set up.</string>
     <string name="onboarding_beta_card_title">Move from Editotsu β</string>
     <string name="onboarding_beta_card_subtitle">Bring over your settings, logins, repositories, and history in one tap.</string>
     <string name="onboarding_beta_import_action">Import from beta</string>
-    <string name="onboarding_restore_backup">Restore a backup</string>
+    <string name="onboarding_restore_backup_short">Restore backup</string>
     <string name="onboarding_theme_title">Pick your look</string>
     <string name="onboarding_theme_subtitle">Try a palette now. You can customize more in Settings anytime.</string>
     <string name="onboarding_theme_oled">OLED dark mode</string>
     <string name="onboarding_theme_oled_desc">True black surfaces in dark theme</string>
     <string name="onboarding_permissions_title">Permissions</string>
-    <string name="onboarding_permissions_subtitle">Optional — grant what you use so downloads, notifications, and extensions work smoothly.</string>
+    <string name="onboarding_permissions_subtitle">All optional. Turn on what you use for downloads, alerts, and extensions.</string>
     <string name="onboarding_perm_notif_title">Notifications</string>
     <string name="onboarding_perm_notif_desc">Alerts for new episodes, downloads, and updates.</string>
     <string name="onboarding_perm_install_title">Install extensions</string>
-    <string name="onboarding_perm_install_desc">Allow installing extension packages inside Editotsu.</string>
+    <string name="onboarding_perm_install_desc">Install extension packages directly inside Editotsu.</string>
     <string name="onboarding_perm_battery_title">Unrestricted background</string>
     <string name="onboarding_perm_battery_desc">Keep downloads and auto-backups reliable.</string>
-    <string name="onboarding_perm_grant">Grant</string>
-    <string name="onboarding_perm_granted">Granted</string>
+    <string name="onboarding_perm_grant">Allow</string>
+    <string name="onboarding_perm_granted">Allowed</string>
     <string name="onboarding_storage_title">Storage &amp; backups</string>
     <string name="onboarding_storage_subtitle">Choose where downloads are saved and turn on automatic backups so you never lose your setup.</string>
     <string name="onboarding_account_title">Connect an account</string>
     <string name="onboarding_account_subtitle">Sign in to sync your lists and progress, or skip and browse freely.</string>
+    <string name="onboarding_account_connected">Connected</string>
     <string name="onboarding_sign_in_anilist">Sign in with AniList</string>
     <string name="onboarding_sign_in_mal">Sign in with MyAnimeList</string>
-    <string name="onboarding_account_later_note">You can sign in or switch accounts anytime from Home.</string>
+    <string name="onboarding_account_later_note">Sign in with AniList first to also sync MyAnimeList, or tap Next to browse without an account.</string>
     <string name="onboarding_repo_title">Add a repository</string>
     <string name="onboarding_repo_subtitle">Editotsu supports Aniyomi and Cloudstream repositories. Paste a link now, or add one later in Extensions.</string>
     <string name="onboarding_repo_hint">Repository URL or user/repo</string>
@@ -2448,6 +2449,16 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_add">Add repository</string>
     <string name="onboarding_repo_added">Repository added</string>
     <string name="onboarding_repo_already_added">Already added</string>
+    <string name="onboarding_done_title">You\'re all set</string>
+    <string name="onboarding_done_subtitle">A few things worth trying once you\'re in:</string>
+    <string name="onboarding_tip_gestures_title">Quick gestures</string>
+    <string name="onboarding_tip_gestures_desc">Slide across the bottom bar to switch tabs, or hold your avatar to open Settings.</string>
+    <string name="onboarding_tip_themes_title">AnimeThemes &amp; radio</string>
+    <string name="onboarding_tip_themes_desc">Play openings and endings from any anime page with shuffle radio and downloads.</string>
+    <string name="onboarding_tip_player_title">mpv &amp; GPU upscaling</string>
+    <string name="onboarding_tip_player_desc">Hardware decoding, Vulkan CuNNy shaders, and picture-in-picture playback.</string>
+    <string name="onboarding_tip_modes_title">Rescue &amp; Incognito</string>
+    <string name="onboarding_tip_modes_desc">Tap your avatar to switch to MAL when AniList is down, or browse without tracking.</string>
     <string name="onboarding_setup_guide">Setup guide</string>
     <string name="beta_migration_failed">Could not import from Editotsu β</string>
     <string name="beta_migration_finish_title">Finish your move</string>
