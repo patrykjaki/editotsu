@@ -20,6 +20,7 @@ class OnboardingGateTest {
                 malUserName = "",
                 animeRepos = emptySet(),
                 mangaRepos = emptySet(),
+                cloudstreamRepos = emptySet(),
                 isViewIntent = false,
             )
         )
@@ -27,12 +28,13 @@ class OnboardingGateTest {
 
     @Test
     fun skipsWhenAlreadyCompletedOrHasExistingData() {
-        assertFalse(OnboardingGate.shouldShow(true, "", "", emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "tok", "", emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "user", emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", setOf("https://example.com/repo.json"), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), setOf("https://example.com/index.min.json"), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), true))
+        assertFalse(OnboardingGate.shouldShow(true, "", "", emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "tok", "", emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "user", emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", setOf("https://example.com/repo.json"), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), setOf("https://example.com/index.min.json"), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), setOf("https://example.com/cs.json"), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), emptySet(), true))
     }
 
     @Test

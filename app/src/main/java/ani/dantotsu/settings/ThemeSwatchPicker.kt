@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -116,8 +117,21 @@ object ThemeSwatchPicker {
         is Option.Preset -> presetDisplayName(option.theme)
     }
 
-    fun bind(host: SettingsHost, root: View, onPickColor: (SettingsHost) -> Unit) {
-        val context = host.activity
+    fun bind(host: SettingsHost, root: View, onPickColor: (SettingsHost) -> Unit) =
+        bind(
+            activity = host.activity,
+            root = root,
+            onPickColor = { onPickColor(host) },
+            onThemeChanged = { ThemeSwitch.apply(host.activity) },
+        )
+
+    fun bind(
+        activity: Activity,
+        root: View,
+        onPickColor: () -> Unit,
+        onThemeChanged: () -> Unit = { ThemeSwitch.apply(activity) },
+    ) {
+        val context = activity
         val supportsDynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val options = orderedOptions(supportsDynamic)
         val active = activeOption(
@@ -150,7 +164,7 @@ object ThemeSwatchPicker {
                 val itemView = clickedView.parent as? View ?: clickedView
                 saveScroll(lm, list, revealEdgeChild = itemView)
                 if (option == Option.Custom && current == Option.Custom) {
-                    onPickColor(host)
+                    onPickColor()
                     return@SwatchAdapter
                 }
                 if (option == current) return@SwatchAdapter
@@ -158,8 +172,7 @@ object ThemeSwatchPicker {
                 PrefManager.setVal(PrefName.UseMaterialYou, next.useMaterialYou)
                 PrefManager.setVal(PrefName.UseCustomTheme, next.useCustomTheme)
                 next.presetName?.let { PrefManager.setVal(PrefName.Theme, it) }
-                host.refresh()
-                ThemeSwitch.apply(host.activity)
+                onThemeChanged()
             },
         ).also { list.adapter = it }
 

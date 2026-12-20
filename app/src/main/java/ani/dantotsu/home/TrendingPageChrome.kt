@@ -50,6 +50,7 @@ internal class TrendingPageChrome {
     private var trendRun: Runnable? = null
     private var trendCallback: ViewPager2.OnPageChangeCallback? = null
     private var entranceAnimated = false
+    private var loadedAvatarUrl: String? = null
 
     fun bindHeader(
         root: View,
@@ -58,6 +59,7 @@ internal class TrendingPageChrome {
         ready: Boolean,
     ): ViewPager2 {
         val tb = LayoutTrendingBinding.bind(root)
+        if (tb !== trendingBinding) loadedAvatarUrl = null
         trendingBinding = tb
 
         val surfaceHigh = root.context.getThemeColor(MaterialR.attr.colorSurfaceContainerHigh)
@@ -165,6 +167,8 @@ internal class TrendingPageChrome {
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         val avatarUrl = if (rescueMode) MAL.avatar else Anilist.avatar
         if (avatarUrl != null && ready) {
+            if (avatarUrl == loadedAvatarUrl && tb.userAvatar.drawable != null) return
+            loadedAvatarUrl = avatarUrl
             tb.userAvatar.scaleType = ImageView.ScaleType.FIT_CENTER
             tb.userAvatar.loadImage(avatarUrl)
             tb.userAvatar.imageTintList = null

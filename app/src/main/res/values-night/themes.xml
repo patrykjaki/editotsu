@@ -1,6 +1,6 @@
 <resources>
 
-    <style name="Theme.Dantotsu" parent="Theme.Base">
+    <style name="Theme.Dantotsu" parent="Theme.Dantotsu.Ocean">
         <item name="android:statusBarColor">@color/transparent</item>
         <item name="colorOnPrimary">@color/bg_black</item>
         <item name="android:textColor">@color/bg_white</item>

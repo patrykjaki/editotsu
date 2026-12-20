@@ -10,13 +10,15 @@ object OnboardingGate {
         malUserName: String?,
         animeRepos: Set<String>,
         mangaRepos: Set<String>,
+        cloudstreamRepos: Set<String> = emptySet(),
         isViewIntent: Boolean,
     ): Boolean = !onboardingDone &&
         !isViewIntent &&
         anilistToken.isNullOrBlank() &&
         malUserName.isNullOrBlank() &&
         animeRepos.isEmpty() &&
-        mangaRepos.isEmpty()
+        mangaRepos.isEmpty() &&
+        cloudstreamRepos.isEmpty()
 
     fun shouldShowFromPrefs(isViewIntent: Boolean): Boolean = shouldShow(
         onboardingDone = PrefManager.getVal(PrefName.OnboardingDone),
@@ -24,6 +26,7 @@ object OnboardingGate {
         malUserName = PrefManager.getVal(PrefName.MALUserName),
         animeRepos = PrefManager.getVal(PrefName.AnimeExtensionRepos),
         mangaRepos = PrefManager.getVal(PrefName.MangaExtensionRepos),
+        cloudstreamRepos = PrefManager.getVal(PrefName.CloudstreamExtensionRepos),
         isViewIntent = isViewIntent,
     )
 }

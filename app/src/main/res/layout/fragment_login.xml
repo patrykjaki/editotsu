@@ -16,35 +16,17 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
+        android:paddingHorizontal="24dp"
         android:paddingTop="32dp">
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="72dp"
-            android:layout_height="72dp"
-            app:cardBackgroundColor="?attr/colorPrimaryContainer"
-            app:cardCornerRadius="22dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
-
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="@string/app_name"
-                android:scaleX="1.2"
-                android:scaleY="1.2"
-                android:src="@drawable/ic_launcher_foreground" />
-        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/loginAppText"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:fontFamily="@font/poppins_bold"
+            android:fontFamily="@font/poppins_thin"
             android:text="@string/app_name"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="32sp" />
+            android:textColor="?attr/colorPrimary"
+            android:textSize="64sp" />
 
         <TextView
             android:id="@+id/loginAppSlogan"
@@ -62,7 +44,7 @@
             android:id="@+id/loginBetaMigrationCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="28dp"
             android:visibility="gone"
             app:cardBackgroundColor="?attr/colorPrimaryContainer"
             app:cardCornerRadius="24dp"
@@ -107,53 +89,37 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/loginButton"
+            style="@style/Widget.Editotsu.Button"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-            app:cardCornerRadius="28dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
+            android:layout_height="56dp"
+            android:layout_marginTop="36dp"
+            android:fontFamily="@font/poppins_bold"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="@string/onboarding_sign_in_anilist"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            app:icon="@drawable/ic_anilist"
+            app:iconGravity="textStart"
+            app:iconPadding="10dp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/loginButton"
-                    style="@style/Widget.Editotsu.Button"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:fontFamily="@font/poppins_bold"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="@string/onboarding_sign_in_anilist"
-                    android:textAllCaps="false"
-                    android:textSize="15sp"
-                    app:icon="@drawable/ic_anilist"
-                    app:iconGravity="textStart"
-                    app:iconPadding="10dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/importSettingsButton"
-                    style="@style/Widget.Editotsu.Button.Tonal"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="@string/restore_settings"
-                    android:textAllCaps="false"
-                    android:textSize="14sp"
-                    app:icon="@drawable/backup_restore"
-                    app:iconGravity="textStart"
-                    app:iconPadding="8dp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/importSettingsButton"
+            style="@style/Widget.Editotsu.Button.Tonal"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/poppins_semi_bold"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:text="@string/restore_settings"
+            android:textAllCaps="false"
+            android:textSize="14sp"
+            app:icon="@drawable/backup_restore"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp" />
 
         <LinearLayout
             android:layout_width="wrap_content"

@@ -304,6 +304,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
 
         binding.homeRefresh.topInsetPx = height
+        binding.homeRefresh.holdWhileRefreshing = true
         binding.homeRefresh.setOnRefreshListener {
             showRowSkeletons()
             Refresh.activity[1]!!.postValue(true)

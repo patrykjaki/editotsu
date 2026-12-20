@@ -60,6 +60,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var offlineMode: Boolean = false
     private var incognitoOn: Boolean = false
     private var hasAvatarPhoto: Boolean = false
+    private var loadedAvatarUrl: String? = null
     private var indicatorSpring: SpringAnimation? = null
 
     private var downX = 0f
@@ -364,8 +365,13 @@ class ExpressiveNavPill @JvmOverloads constructor(
         val avatarUrl = (if (rescue) MAL.avatar else Anilist.avatar).takeIf { signedIn }
         hasAvatarPhoto = !avatarUrl.isNullOrEmpty()
         if (hasAvatarPhoto) {
-            ImageViewCompat.setImageTintList(avatarView, null)
-            avatarView.loadImage(avatarUrl)
+            if (avatarUrl != loadedAvatarUrl || avatarView.drawable == null) {
+                loadedAvatarUrl = avatarUrl
+                ImageViewCompat.setImageTintList(avatarView, null)
+                avatarView.loadImage(avatarUrl)
+            }
+        } else {
+            loadedAvatarUrl = null
         }
         notifDot.isVisible = !offlineMode && !rescue && Anilist.token != null &&
             Anilist.unreadNotificationCount > 0 &&

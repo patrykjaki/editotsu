@@ -46,7 +46,10 @@ object ThemeSwitch {
     private var nightRecreateGuard: Runnable? = null
     private var backgroundRecreate: Runnable? = null
     private var activeFade: ValueAnimator? = null
-    private val fallback = Runnable { finish() }
+    private val fallback = Runnable {
+        pending = null
+        picture = null
+    }
     private val madeWith = WeakHashMap<Activity, Int>()
 
     private var picture: Bitmap? = null
@@ -213,7 +216,9 @@ object ThemeSwitch {
             if (made != null && made != theme &&
                 activity !is PlayerActivity && activity !is MangaReaderActivity
             ) {
-                finish()
+                madeWith[activity] = theme
+                activity.recreate()
+                suppressTransition(activity)
             }
             return
         }
@@ -240,9 +245,6 @@ object ThemeSwitch {
                     doOnEnd {
                         decor.overlay.remove(cover)
                         if (activeFade === this) activeFade = null
-                        // a second switch that started meanwhile finishes by itself; debounce background
-                        // recreates so rapid swatch browsing doesn't stall the UI recreating MainActivity
-                        if (!cancelled && pending == null && picture == null) scheduleBackgroundFinish()
                     }
                     start()
                 }

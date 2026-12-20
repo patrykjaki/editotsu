@@ -370,10 +370,19 @@ class AnilistAnimeViewModel : ViewModel() {
     private val type = "ANIME"
     private val trending: MutableLiveData<MutableList<Media>> =
         MutableLiveData<MutableList<Media>>(null)
+    private val trendingSeasonCache = mutableMapOf<String, MutableList<Media>>()
 
     fun getTrending(): LiveData<MutableList<Media>> = trending
-    suspend fun loadTrending(i: Int) {
+    suspend fun loadTrending(i: Int, forceRefresh: Boolean = false) {
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+        val adultOnly: Boolean = PrefManager.getVal(PrefName.AdultOnly)
+        val cacheKey = "$i:$rescueMode:$adultOnly"
+        if (!forceRefresh) {
+            trendingSeasonCache[cacheKey]?.let {
+                trending.postValue(it)
+                return
+            }
+        }
         if (rescueMode) {
             val res = when (i) {
                 0 -> {
@@ -383,21 +392,27 @@ class AnilistAnimeViewModel : ViewModel() {
                 2 -> MAL.jikan.getSeasonUpcoming(limit = 12)
                 else -> MAL.jikan.getSeasonNow(limit = 12)
             }
-            trending.postValue(res?.data?.map { Media(it, true) }?.toMutableList())
+            val list = res?.data?.map { Media(it, true) }?.toMutableList()
+            if (!list.isNullOrEmpty()) {
+                trendingSeasonCache[cacheKey] = list
+                trending.postValue(list)
+            }
             return
         }
         val (season, year) = Anilist.currentSeasons[i]
-        trending.postValue(
-            Anilist.query.searchAniManga(
-                type,
-                perPage = 12,
-                sort = Anilist.sortBy[2],
-                season = season,
-                seasonYear = year,
-                hd = true,
-                adultOnly = PrefManager.getVal(PrefName.AdultOnly)
-            )?.results
-        )
+        val list = Anilist.query.searchAniManga(
+            type,
+            perPage = 12,
+            sort = Anilist.sortBy[2],
+            season = season,
+            seasonYear = year,
+            hd = true,
+            adultOnly = adultOnly
+        )?.results
+        if (!list.isNullOrEmpty()) {
+            trendingSeasonCache[cacheKey] = list
+            trending.postValue(list)
+        }
     }
 
 
@@ -546,6 +561,7 @@ class AnilistAnimeViewModel : ViewModel() {
         onList: Boolean = PrefManager.getVal(PrefName.PopularAnimeList),
         forceRefresh: Boolean = false,
     ): Boolean {
+        if (forceRefresh) trendingSeasonCache.clear()
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         if (rescueMode) {
             loadAllFromMAL()

@@ -75,6 +75,7 @@ class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val scope = viewLifecycleOwner.lifecycleScope
 
         binding.mangaRefresh.topInsetPx = activity.refreshTopInsetPx()
+        binding.mangaRefresh.holdWhileRefreshing = true
         binding.mangaRefresh.setOnRefreshListener {
             if (this::mangaPageAdapter.isInitialized) mangaPageAdapter.showSkeletons()
             Refresh.activity[this.hashCode()]!!.postValue(true)

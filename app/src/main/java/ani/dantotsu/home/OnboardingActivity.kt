@@ -4,7 +4,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.os.Build
+import android.content.res.Configuration
+import android.graphics.drawable.Animatable
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -25,6 +26,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
+import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.ActivityOnboardingBinding
@@ -33,8 +35,11 @@ import ani.dantotsu.databinding.PageOnboardingReposBinding
 import ani.dantotsu.databinding.PageOnboardingThemeBinding
 import ani.dantotsu.databinding.PageOnboardingWelcomeBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.ThemeSwatchPicker
+import ani.dantotsu.settings.UserInterfaceSettingsActivity
 import ani.dantotsu.settings.data.BackupRestore
 import ani.dantotsu.settings.data.BetaMigrationClient
 import ani.dantotsu.settings.saving.PrefManager
@@ -43,17 +48,19 @@ import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
-import com.google.android.material.card.MaterialCardView
+import eltos.simpledialogfragment.SimpleDialog
+import eltos.simpledialogfragment.color.SimpleColorDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class OnboardingActivity : AppCompatActivity() {
+class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListener {
 
     private lateinit var binding: ActivityOnboardingBinding
     private var currentPage = 0
     private var betaAvailable = false
     private var isManualReplay = false
+    private var logoAnimated = false
 
     private val openBackupLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -113,6 +120,19 @@ class OnboardingActivity : AppCompatActivity() {
         outState.putInt(STATE_PAGE, binding.onboardingPager.currentItem)
     }
 
+    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean {
+        if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE &&
+            dialogTag == UserInterfaceSettingsActivity.COLOR_PICKER
+        ) {
+            val color = extras.getInt(SimpleColorDialog.COLOR)
+            PrefManager.setVal(PrefName.CustomThemeInt, color)
+            PrefManager.setVal(PrefName.UseCustomTheme, true)
+            PrefManager.setVal(PrefName.UseMaterialYou, false)
+            recreateForTheme()
+        }
+        return true
+    }
+
     private fun setupInsets() {
         val topPadBase = binding.onboardingTopBar.paddingTop
         val bottomPadBase = binding.onboardingBottomBar.paddingBottom
@@ -161,7 +181,7 @@ class OnboardingActivity : AppCompatActivity() {
         bars.forEachIndexed { index, view ->
             view.backgroundTintList = if (index <= position) activeColor else inactiveColor
         }
-        binding.onboardingStepLabel.text = "${position + 1} / $PAGE_COUNT"
+        binding.onboardingSkipButton.visibility = if (position == PAGE_COUNT - 1) View.INVISIBLE else View.VISIBLE
         binding.onboardingBackButton.visibility = if (position == 0) View.INVISIBLE else View.VISIBLE
         binding.onboardingNextButton.setText(
             if (position == PAGE_COUNT - 1) R.string.onboarding_get_started else R.string.onboarding_next
@@ -184,6 +204,24 @@ class OnboardingActivity : AppCompatActivity() {
         recreate()
         @Suppress("DEPRECATION")
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+
+    private fun openColorPicker() {
+        val originalColor: Int = PrefManager.getVal(PrefName.CustomThemeInt)
+        SimpleColorDialog.build().title(R.string.custom_theme)
+            .colorPreset(originalColor)
+            .colors(this, SimpleColorDialog.MATERIAL_COLOR_PALLET)
+            .allowCustom(true).showOutline(0x46000000).gridNumColumn(5)
+            .choiceMode(SimpleColorDialog.SINGLE_CHOICE).neg()
+            .show(this, UserInterfaceSettingsActivity.COLOR_PICKER)
+    }
+
+    private fun isDarkModeActive(): Boolean {
+        val mode: Int = PrefManager.getVal(PrefName.DarkMode)
+        if (mode == 2) return true
+        if (mode == 1) return false
+        return (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
     }
 
     private inner class OnboardingPagerAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -211,8 +249,11 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun bindWelcome(b: PageOnboardingWelcomeBinding) {
+        if (!logoAnimated) {
+            logoAnimated = true
+            (b.onboardingLogo.drawable as? Animatable)?.start()
+        }
         b.onboardingBetaCard.isVisible = betaAvailable
-        b.onboardingHighlightsCard.isVisible = !betaAvailable
         b.onboardingBetaImportButton.setOnClickListener {
             b.onboardingBetaImportButton.isEnabled = false
             b.onboardingBetaProgress.isVisible = true
@@ -228,42 +269,42 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun bindTheme(b: PageOnboardingThemeBinding) {
-        val currentTheme = PrefManager.getVal<String>(PrefName.Theme)
-        val useMaterialYou = PrefManager.getVal<Boolean>(PrefName.UseMaterialYou)
-        val useOled = PrefManager.getVal<Boolean>(PrefName.UseOLED)
-        val strokeWidthPx = (2.5f * resources.displayMetrics.density).toInt()
-
-        val swatches: List<Triple<String, View, Pair<MaterialCardView, View>>> = listOf(
-            Triple(ThemeManager.Companion.Theme.OCEAN.theme, b.swatchOcean, b.swatchOceanCircle to b.swatchOceanCheck),
-            Triple(ThemeManager.Companion.Theme.PINK.theme, b.swatchPink, b.swatchPinkCircle to b.swatchPinkCheck),
-            Triple(ThemeManager.Companion.Theme.PURPLE.theme, b.swatchPurple, b.swatchPurpleCircle to b.swatchPurpleCheck),
-            Triple(ThemeManager.Companion.Theme.MONOCHROME.theme, b.swatchMono, b.swatchMonoCircle to b.swatchMonoCheck),
-        )
-        swatches.forEach { (key, container, visuals) ->
-            val selected = !useMaterialYou && currentTheme == key
-            visuals.first.strokeWidth = if (selected) strokeWidthPx else 0
-            visuals.second.isVisible = selected
-            container.setOnClickListener {
-                if (PrefManager.getVal<String>(PrefName.Theme) == key &&
-                    !PrefManager.getVal<Boolean>(PrefName.UseMaterialYou)
-                ) return@setOnClickListener
-                PrefManager.setVal(PrefName.UseMaterialYou, false)
-                PrefManager.setVal(PrefName.Theme, key)
-                recreateForTheme()
-            }
+        val currentMode: Int = PrefManager.getVal(PrefName.DarkMode)
+        val initialCheck = when (currentMode) {
+            1 -> b.onboardingModeLight.id
+            2 -> b.onboardingModeDark.id
+            else -> b.onboardingModeAuto.id
         }
-
-        b.onboardingMaterialYouRow.isVisible = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        b.onboardingMaterialYouSwitch.isChecked = useMaterialYou
-        b.onboardingMaterialYouRow.setOnClickListener {
-            val next = !b.onboardingMaterialYouSwitch.isChecked
-            b.onboardingMaterialYouSwitch.isChecked = next
-            PrefManager.setVal(PrefName.UseMaterialYou, next)
+        b.onboardingDarkModeGroup.check(initialCheck)
+        b.onboardingDarkModeGroup.clearOnButtonCheckedListeners()
+        b.onboardingDarkModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val nextMode = when (checkedId) {
+                b.onboardingModeLight.id -> 1
+                b.onboardingModeDark.id -> 2
+                else -> 0
+            }
+            if (nextMode == PrefManager.getVal<Int>(PrefName.DarkMode)) return@addOnButtonCheckedListener
+            if (nextMode == 1) PrefManager.setVal(PrefName.UseOLED, false)
+            PrefManager.setVal(PrefName.DarkMode, nextMode)
+            initActivity(this)
             recreateForTheme()
         }
 
-        b.onboardingOledSwitch.isChecked = useOled
+        ThemeSwatchPicker.bind(
+            activity = this,
+            root = b.onboardingThemePicker.root,
+            onPickColor = ::openColorPicker,
+            onThemeChanged = ::recreateForTheme,
+        )
+
+        val darkActive = isDarkModeActive()
+        b.onboardingOledRow.isEnabled = darkActive
+        b.onboardingOledRow.alpha = if (darkActive) 1f else 0.5f
+        b.onboardingOledSwitch.isEnabled = darkActive
+        b.onboardingOledSwitch.isChecked = darkActive && PrefManager.getVal(PrefName.UseOLED)
         b.onboardingOledRow.setOnClickListener {
+            if (!isDarkModeActive()) return@setOnClickListener
             val next = !b.onboardingOledSwitch.isChecked
             b.onboardingOledSwitch.isChecked = next
             PrefManager.setVal(PrefName.UseOLED, next)
@@ -287,12 +328,52 @@ class OnboardingActivity : AppCompatActivity() {
     }
 
     private fun bindRepos(b: PageOnboardingReposBinding) {
+        fun isCloudstream(): Boolean =
+            b.onboardingRepoTypeGroup.checkedButtonId == b.onboardingRepoCloudstream.id
+
         fun selectedMediaType(): MediaType =
             if (b.onboardingRepoTypeGroup.checkedButtonId == b.onboardingRepoManga.id) MediaType.MANGA else MediaType.ANIME
+
+        fun updateHelperText() {
+            b.onboardingRepoInputLayout.error = null
+            b.onboardingRepoInputLayout.isErrorEnabled = false
+            b.onboardingRepoInputLayout.helperText = getString(
+                if (isCloudstream()) R.string.onboarding_repo_helper_cloudstream
+                else R.string.onboarding_repo_helper
+            )
+        }
+
+        b.onboardingRepoTypeGroup.clearOnButtonCheckedListeners()
+        b.onboardingRepoTypeGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) updateHelperText()
+        }
+        updateHelperText()
 
         fun submitRepo() {
             val raw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
             if (raw.isBlank()) return
+            if (isCloudstream()) {
+                b.onboardingRepoInputLayout.error = null
+                b.onboardingRepoInputLayout.isErrorEnabled = false
+                b.onboardingRepoAddButton.isEnabled = false
+                lifecycleScope.launch {
+                    val repo = withContext(Dispatchers.IO) {
+                        CloudstreamRepositoryManager.addRepository(raw)
+                    }
+                    if (isFinishing || isDestroyed) return@launch
+                    b.onboardingRepoAddButton.isEnabled = true
+                    if (repo != null) {
+                        b.onboardingRepoInput.text?.clear()
+                        b.onboardingRepoStatus.isVisible = true
+                        b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
+                    } else {
+                        b.onboardingRepoInputLayout.isErrorEnabled = true
+                        b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_cloudstream_error)
+                    }
+                }
+                return
+            }
+
             val mediaType = selectedMediaType()
             val error = AddRepositoryBottomSheet.isValidUrl(raw, mediaType)
             if (error != null) {
