@@ -889,12 +889,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             if (intent.type == null) return
-            val jsonString =
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw Exception("Error reading file")
-            val name =
-                DocumentFile.fromSingleUri(this, uri)?.name ?: "settings"
-            ani.dantotsu.settings.data.BackupRestore.restore(this, jsonString, name, confirm = true)
+            ani.dantotsu.settings.data.BackupRestore.restoreFromUriAsync(this, uri, confirm = true)
         } catch (e: Exception) {
             e.printStackTrace()
             toast(R.string.error_importing_settings)

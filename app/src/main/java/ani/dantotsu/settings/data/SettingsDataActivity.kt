@@ -137,16 +137,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
 
     /** Restore from a picked file; [BackupRestore] validates before writing anything. */
     private fun restoreFromUri(uri: Uri?) {
-        if (uri == null) return
-        try {
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw Exception("Error reading file")
-            val name = DocumentFile.fromSingleUri(this, uri)?.name ?: "settings"
-            BackupRestore.restore(this, bytes, name)
-        } catch (e: Exception) {
-            e.printStackTrace()
-            toast(getString(R.string.error_importing_settings))
-        }
+        if (uri != null) BackupRestore.restoreFromUriAsync(this, uri)
     }
 
     internal fun downloadsPath(): String = getReadableDownloadPath(PrefManager.getVal(PrefName.DownloadsDir))

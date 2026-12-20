@@ -89,7 +89,22 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             ),
             onChange = { host, mode ->
                 if (mode == 1) PrefManager.setVal(PrefName.UseOLED, false)
-                reloadTheme(host)
+                val mask = android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                val currentIsNight = (host.activity.resources.configuration.uiMode and mask) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                val systemIsNight = (host.activity.applicationContext.resources.configuration.uiMode and mask) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                val targetIsNight = when (mode) {
+                    2 -> true
+                    1 -> false
+                    else -> systemIsNight
+                }
+                if (targetIsNight != currentIsNight) {
+                    ThemeSwatchPicker.preserveScroll(host.activity)
+                    ThemeSwitch.apply(host.activity, settleMs = 180L)
+                } else {
+                    initActivity(host.activity)
+                }
             }),
         Row(
             id = PrefName.Theme.name, title = R.string.theme, icon = R.drawable.ic_palette,
