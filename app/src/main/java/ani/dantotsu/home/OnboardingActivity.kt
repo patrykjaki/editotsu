@@ -291,6 +291,7 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             recreateForTheme()
         }
 
+        b.onboardingThemePicker.themePickerIcon.isVisible = false
         ThemeSwatchPicker.bind(
             activity = this,
             root = b.onboardingThemePicker.root,
@@ -329,22 +330,34 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
 
     private fun bindRepos(b: PageOnboardingReposBinding) {
         fun isCloudstream(): Boolean =
-            b.onboardingRepoTypeGroup.checkedButtonId == b.onboardingRepoCloudstream.id
+            b.onboardingRepoPlatformGroup.checkedButtonId == b.onboardingRepoCloudstream.id
 
-        fun selectedMediaType(): MediaType =
-            if (b.onboardingRepoTypeGroup.checkedButtonId == b.onboardingRepoManga.id) MediaType.MANGA else MediaType.ANIME
+        fun selectedMediaType(): MediaType = when (b.onboardingRepoMediaGroup.checkedButtonId) {
+            b.onboardingRepoManga.id -> MediaType.MANGA
+            b.onboardingRepoNovel.id -> MediaType.NOVEL
+            else -> MediaType.ANIME
+        }
 
         fun updateHelperText() {
+            val cloud = isCloudstream()
+            b.onboardingRepoMediaGroup.isVisible = !cloud
             b.onboardingRepoInputLayout.error = null
             b.onboardingRepoInputLayout.isErrorEnabled = false
             b.onboardingRepoInputLayout.helperText = getString(
-                if (isCloudstream()) R.string.onboarding_repo_helper_cloudstream
-                else R.string.onboarding_repo_helper
+                when {
+                    cloud -> R.string.onboarding_repo_helper_cloudstream
+                    selectedMediaType() == MediaType.NOVEL -> R.string.onboarding_repo_helper_novel
+                    else -> R.string.onboarding_repo_helper
+                }
             )
         }
 
-        b.onboardingRepoTypeGroup.clearOnButtonCheckedListeners()
-        b.onboardingRepoTypeGroup.addOnButtonCheckedListener { _, _, isChecked ->
+        b.onboardingRepoPlatformGroup.clearOnButtonCheckedListeners()
+        b.onboardingRepoPlatformGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) updateHelperText()
+        }
+        b.onboardingRepoMediaGroup.clearOnButtonCheckedListeners()
+        b.onboardingRepoMediaGroup.addOnButtonCheckedListener { _, _, isChecked ->
             if (isChecked) updateHelperText()
         }
         updateHelperText()
@@ -384,7 +397,11 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             b.onboardingRepoInputLayout.error = null
             b.onboardingRepoInputLayout.isErrorEnabled = false
             val finalUrl = AddRepositoryBottomSheet.getRepoUrl(raw)
-            val pref = if (mediaType == MediaType.MANGA) PrefName.MangaExtensionRepos else PrefName.AnimeExtensionRepos
+            val pref = when (mediaType) {
+                MediaType.MANGA -> PrefName.MangaExtensionRepos
+                MediaType.NOVEL -> PrefName.NovelExtensionRepos
+                MediaType.ANIME -> PrefName.AnimeExtensionRepos
+            }
             AddRepositoryBottomSheet.addRepoWarning(this) {
                 val existing = PrefManager.getVal<Set<String>>(pref).toMutableSet()
                 val added = existing.add(finalUrl)

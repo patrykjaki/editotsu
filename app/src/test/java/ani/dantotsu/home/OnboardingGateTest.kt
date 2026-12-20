@@ -20,6 +20,7 @@ class OnboardingGateTest {
                 malUserName = "",
                 animeRepos = emptySet(),
                 mangaRepos = emptySet(),
+                novelRepos = emptySet(),
                 cloudstreamRepos = emptySet(),
                 isViewIntent = false,
             )
@@ -28,13 +29,14 @@ class OnboardingGateTest {
 
     @Test
     fun skipsWhenAlreadyCompletedOrHasExistingData() {
-        assertFalse(OnboardingGate.shouldShow(true, "", "", emptySet(), emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "tok", "", emptySet(), emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "user", emptySet(), emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", setOf("https://example.com/repo.json"), emptySet(), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), setOf("https://example.com/index.min.json"), emptySet(), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), setOf("https://example.com/cs.json"), false))
-        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), emptySet(), true))
+        assertFalse(OnboardingGate.shouldShow(true, "", "", emptySet(), emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "tok", "", emptySet(), emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "user", emptySet(), emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", setOf("https://example.com/repo.json"), emptySet(), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), setOf("https://example.com/index.min.json"), emptySet(), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), setOf("https://example.com/novels.json"), emptySet(), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), emptySet(), setOf("https://example.com/cs.json"), false))
+        assertFalse(OnboardingGate.shouldShow(false, "", "", emptySet(), emptySet(), emptySet(), emptySet(), true))
     }
 
     @Test

@@ -1,0 +1,1 @@
+AniList and MyAnimeList client with an mpv player and AnimeThemes

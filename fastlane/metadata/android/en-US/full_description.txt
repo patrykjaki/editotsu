@@ -1,0 +1,22 @@
+Editotsu is an Android client for AniList and MyAnimeList, based on Dantotsu.
+
+<b>What Editotsu adds</b>
+<ul>
+<li>Material 3 Expressive design with dynamic palettes, Material You, custom colors and OLED dark mode</li>
+<li>mpv player with Vulkan rendering, hardware decoding and GPU upscaling (CuNNy shaders)</li>
+<li>AnimeThemes: openings and endings on every anime page, with background audio, a mini player, favourites and a spoiler shield</li>
+<li>AniList and MyAnimeList support, including full single-file backup and restore</li>
+</ul>
+
+<b>From Dantotsu</b>
+<ul>
+<li>Anime and manga lists, search, calendars and profiles</li>
+<li>Manga and novel readers</li>
+<li>Subtitle styling and audio/subtitle delay</li>
+<li>Optional Discord Rich Presence</li>
+</ul>
+
+<b>Content</b>
+Editotsu is a client and tracking app. It does not host, provide, distribute or index any media, and it ships with no content sources. Playback and reading only work through third-party extensions that you choose to install. They are made by their own authors, not by Editotsu. Use Editotsu in line with the law where you live and with the terms of the services you connect to.
+
+Source code: https://github.com/patrykjaki/editotsu
