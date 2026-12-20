@@ -8,10 +8,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetBetaMigrationFinishBinding
+import ani.dantotsu.download.hasStoredDownloads
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 
@@ -45,33 +49,56 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val ctx = requireContext()
-        val needsFolder =
-            PrefManager.getVal<String>(PrefName.DownloadsKeys).isNotBlank() &&
-                PrefManager.getVal<String>(PrefName.DownloadsDir).isBlank()
-        val betaInstalled = BetaMigrationClient.isBetaInstalled(ctx)
-
-        if (!needsFolder && !betaInstalled) {
-            PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
-            dismissAllowingStateLoss()
-            return
+        val baseBottom = binding.migrationContent.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.migrationContent) { v, insets ->
+            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            v.updatePadding(bottom = baseBottom + nav)
+            insets
         }
+        ViewCompat.requestApplyInsets(binding.migrationContent)
 
-        binding.migrationFolderCard.isVisible = needsFolder
-        binding.migrationUninstallCard.isVisible = betaInstalled
+        if (!refreshCards()) return
 
         binding.migrationChooseFolderButton.setOnClickListener {
             folderPicker.launch(null)
         }
         binding.migrationUninstallButton.setOnClickListener {
-            startActivity(
-                Intent(Intent.ACTION_DELETE, Uri.parse("package:${BetaMigrationProvider.BETA_PACKAGE}"))
-            )
+            runCatching {
+                startActivity(
+                    Intent(Intent.ACTION_DELETE, Uri.parse("package:${BetaMigrationProvider.BETA_PACKAGE}"))
+                )
+            }
         }
         binding.migrationDoneButton.setOnClickListener {
             PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
             dismiss()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (_binding != null) refreshCards()
+    }
+
+    private fun refreshCards(): Boolean {
+        val ctx = context ?: return false
+        val needsFolder = needsFolder()
+        val betaInstalled = BetaMigrationClient.isBetaInstalled(ctx)
+
+        if (!needsFolder && !betaInstalled) {
+            PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, false)
+            dismissAllowingStateLoss()
+            return false
+        }
+
+        binding.migrationFolderCard.isVisible = needsFolder
+        binding.migrationUninstallCard.isVisible = betaInstalled
+        val count = (if (needsFolder) 1 else 0) + (if (betaInstalled) 1 else 0)
+        binding.migrationSubtitle.setText(
+            if (count == 1) R.string.beta_migration_finish_subtitle_one
+            else R.string.beta_migration_finish_subtitle
+        )
+        return true
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -86,5 +113,12 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "beta_migration_finish"
+
+        fun needsFolder(): Boolean =
+            hasStoredDownloads(PrefManager.getVal(PrefName.DownloadsKeys)) &&
+                PrefManager.getVal<String>(PrefName.DownloadsDir).isBlank()
+
+        fun hasPendingSteps(context: android.content.Context): Boolean =
+            needsFolder() || BetaMigrationClient.isBetaInstalled(context)
     }
 }

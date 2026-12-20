@@ -30,6 +30,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 class LoginWebActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var progress: LinearProgressIndicator
+    private lateinit var openInBrowserButton: android.widget.ImageButton
     private var finishing = false
     private lateinit var signingIn: View
 
@@ -88,7 +89,8 @@ class LoginWebActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams(size, size, android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL)
                     .apply { marginStart = (4 * dp).toInt() })
             // If the page will not load here, finish the login in the browser instead.
-            addView(iconButton(R.drawable.ic_round_open_in_new_24, R.string.open_in_browser) { openInBrowser(url) },
+            openInBrowserButton = iconButton(R.drawable.ic_round_open_in_new_24, R.string.open_in_browser) { openInBrowser(url) }
+            addView(openInBrowserButton,
                 FrameLayout.LayoutParams(size, size, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL)
                     .apply { marginEnd = (4 * dp).toInt() })
         }
@@ -144,6 +146,10 @@ class LoginWebActivity : AppCompatActivity() {
         if (host != "mal" && host != "anilist") return false
         if (finishing) return true
         finishing = true
+        if (::openInBrowserButton.isInitialized) {
+            openInBrowserButton.isEnabled = false
+            openInBrowserButton.visibility = View.INVISIBLE
+        }
         web.visibility = View.INVISIBLE
         progress.visibility = View.GONE
         signingIn.visibility = View.VISIBLE

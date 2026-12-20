@@ -2409,19 +2409,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_back">Back</string>
     <string name="onboarding_next">Next</string>
     <string name="onboarding_get_started">Get started</string>
-    <string name="onboarding_welcome_title">Welcome to Editotsu</string>
     <string name="onboarding_welcome_subtitle">Let\'s get things set up.</string>
-    <string name="onboarding_feature_sync">Sync lists with AniList &amp; MyAnimeList</string>
-    <string name="onboarding_feature_player">Hardware-accelerated mpv playback</string>
-    <string name="onboarding_feature_themes">Material 3 Expressive themes &amp; OLED</string>
     <string name="onboarding_beta_card_title">Move from Editotsu β</string>
     <string name="onboarding_beta_card_subtitle">Bring over your settings, logins, repositories, and history in one tap.</string>
     <string name="onboarding_beta_import_action">Import from beta</string>
     <string name="onboarding_restore_backup">Restore a backup</string>
     <string name="onboarding_theme_title">Pick your look</string>
     <string name="onboarding_theme_subtitle">Try a palette now. You can customize more in Settings anytime.</string>
-    <string name="onboarding_theme_material_you">Material You</string>
-    <string name="onboarding_theme_material_you_desc">Adapt colors to your wallpaper</string>
     <string name="onboarding_theme_oled">OLED dark mode</string>
     <string name="onboarding_theme_oled_desc">True black surfaces in dark theme</string>
     <string name="onboarding_account_title">Connect an account</string>
@@ -2446,6 +2440,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="beta_migration_failed">Could not import from Editotsu β</string>
     <string name="beta_migration_finish_title">Finish your move</string>
     <string name="beta_migration_finish_subtitle">Your settings and data are ready. Two quick optional steps left.</string>
+    <string name="beta_migration_finish_subtitle_one">Your settings and data are ready. One quick optional step left.</string>
     <string name="beta_migration_folder_title">Reconnect downloads folder</string>
     <string name="beta_migration_folder_desc">Android requires picking your existing downloads folder once for the new app.</string>
     <string name="beta_migration_choose_folder">Choose folder</string>

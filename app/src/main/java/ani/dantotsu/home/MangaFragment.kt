@@ -274,38 +274,40 @@ class MangaFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (!running && it) {
                 running = true
                 scope.launch {
-                    val ctx = context?.applicationContext ?: return@launch
-                    withContext(Dispatchers.IO) {
-                        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                        if (rescueMode) {
-                            withContext(Dispatchers.Main) { load() }
-                        } else {
-                            Anilist.userid =
-                                PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
-                                    ?.toIntOrNull()
-                            getUserId(ctx) {
-                                load()
+                    try {
+                        val ctx = context?.applicationContext ?: return@launch
+                        withContext(Dispatchers.IO) {
+                            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                            if (rescueMode) {
+                                withContext(Dispatchers.Main) { load() }
+                            } else {
+                                Anilist.userid =
+                                    PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
+                                        ?.toIntOrNull()
+                                getUserId(ctx) {
+                                    load()
+                                }
                             }
                         }
+                        val isPullToRefresh = _binding?.mangaRefresh?.isRefreshing == true
+                        if (isPullToRefresh) {
+                            mangaPageAdapter.showSkeletons()
+                        }
+                        val loadedOk = withContext(Dispatchers.IO) {
+                            model.loadAll(
+                                onList = PrefManager.getVal(PrefName.PopularMangaList),
+                                forceRefresh = isPullToRefresh,
+                            )
+                        }
+                        if (isPullToRefresh) {
+                            mangaPageAdapter.restoreLoadedSkeletons()
+                        }
+                        model.loaded = loadedOk
+                    } finally {
+                        live.postValue(false)
+                        _binding?.mangaRefresh?.isRefreshing = false
+                        running = false
                     }
-                    val isPullToRefresh = _binding?.mangaRefresh?.isRefreshing == true
-                    if (isPullToRefresh) {
-                        mangaPageAdapter.showSkeletons()
-                    }
-                    val loadedOk = withContext(Dispatchers.IO) {
-                        model.loadAll(
-                            onList = PrefManager.getVal(PrefName.PopularMangaList),
-                            forceRefresh = isPullToRefresh,
-                        )
-                    }
-                    if (isPullToRefresh) {
-                        mangaPageAdapter.restoreLoadedSkeletons()
-                    }
-                    model.loaded = loadedOk
-
-                    live.postValue(false)
-                    _binding?.mangaRefresh?.isRefreshing = false
-                    running = false
                 }
             }
         }

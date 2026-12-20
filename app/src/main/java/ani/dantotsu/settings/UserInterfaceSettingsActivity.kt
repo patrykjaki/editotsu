@@ -48,17 +48,8 @@ private val COVER_COUNT_DETAILS = listOf(
 class UserInterfaceSettingsActivity : SettingsScreenActivity(), SimpleDialog.OnDialogResultListener {
     override val screen get() = AppearanceScreen
 
-    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean {
-        if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE && dialogTag == COLOR_PICKER) {
-            val color = extras.getInt(SimpleColorDialog.COLOR)
-            PrefManager.setVal(PrefName.CustomThemeInt, color)
-            PrefManager.setVal(PrefName.UseCustomTheme, true)
-            PrefManager.setVal(PrefName.UseMaterialYou, false)
-            Logger.log("Custom Theme: $color")
-            ThemeSwitch.apply(this)
-        }
-        return true
-    }
+    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean =
+        AppearanceScreen.handleColorPickerResult(this, dialogTag, which, extras)
 
     companion object {
         const val COLOR_PICKER = "colorPicker"
@@ -81,9 +72,74 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             android.content.res.Configuration.UI_MODE_NIGHT_YES
     }
 
-    private fun reloadTheme(host: SettingsHost) = ThemeSwitch.apply(host.activity)
+    private fun reloadTheme(host: SettingsHost) {
+        ThemeSwatchPicker.preserveScroll(host.activity)
+        ThemeSwitch.apply(host.activity)
+    }
 
     private val redraw: (SettingsHost, Any) -> Unit = { host, _ -> ThemeSwitch.applyBelow(host.activity) }
+
+    /** Single source of truth for the core theme controls shared by Settings > Appearance and Onboarding. */
+    private fun themeCoreRows(): List<Row> = listOf(
+        segmentedRow(PrefName.DarkMode, R.string.theme_mode, R.drawable.ic_round_brightness_auto_24,
+            options = listOf(
+                Segment(R.drawable.ic_round_brightness_auto_24, R.string.theme_mode_auto),
+                Segment(R.drawable.ic_round_brightness_high_24, R.string.theme_mode_light),
+                Segment(R.drawable.ic_round_brightness_4_24, R.string.theme_mode_dark),
+            ),
+            onChange = { host, mode ->
+                if (mode == 1) PrefManager.setVal(PrefName.UseOLED, false)
+                reloadTheme(host)
+            }),
+        Row(
+            id = PrefName.Theme.name, title = R.string.theme, icon = R.drawable.ic_palette,
+            keys = listOf(PrefName.Theme, PrefName.UseMaterialYou, PrefName.UseCustomTheme),
+            keywords = listOf(R.string.use_material_you, R.string.use_custom_theme, R.string.color_picker),
+            kind = Kind.Custom(
+                layout = R.layout.item_setting_theme_picker,
+                inSection = true,
+                bind = { host, view -> ThemeSwatchPicker.bind(host, view, ::pickColor) },
+            ),
+        ),
+        Row(
+            id = PrefName.CustomThemeInt.name, title = R.string.color_picker,
+            summary = R.string.color_picker_desc, icon = R.drawable.ic_palette,
+            visible = { sdkS() && PrefManager.getVal<Boolean>(PrefName.UseCustomTheme) },
+            keys = listOf(PrefName.CustomThemeInt),
+            trailing = { _, slot -> ThemeSwatchPicker.bindColorDot(slot, PrefManager.getVal(PrefName.CustomThemeInt)) },
+            kind = Kind.Action(onClick = { host, _ -> pickColor(host) }),
+        ),
+        switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
+            R.drawable.ic_round_brightness_4_24,
+            enabled = ::isDarkModeActive,
+            onChange = { host, _ -> reloadTheme(host) }),
+    )
+
+    /** Shared Appearance theme section for Onboarding Page 2. */
+    fun onboardingThemeSection(): Section = Section(0, themeCoreRows())
+
+    /** Handles [UserInterfaceSettingsActivity.COLOR_PICKER] results for both Settings and Onboarding. */
+    fun handleColorPickerResult(
+        activity: android.app.Activity,
+        dialogTag: String,
+        which: Int,
+        extras: Bundle,
+    ): Boolean {
+        if (dialogTag == UserInterfaceSettingsActivity.COLOR_PICKER) {
+            if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE) {
+                ThemeSwatchPicker.preserveScroll(activity)
+                val color = extras.getInt(SimpleColorDialog.COLOR)
+                PrefManager.setVal(PrefName.CustomThemeInt, color)
+                PrefManager.setVal(PrefName.UseCustomTheme, true)
+                PrefManager.setVal(PrefName.UseMaterialYou, false)
+                Logger.log("Custom Theme: $color")
+                ThemeSwitch.apply(activity)
+            } else {
+                ThemeSwatchPicker.clearSavedScroll()
+            }
+        }
+        return true
+    }
 
     /** Animation speed: slider position (multiplier) to stored duration scale. */
     private val SPEED_TO_PREF = mapOf(
@@ -93,39 +149,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
     private val PREF_TO_SPEED = SPEED_TO_PREF.entries.associate { it.value to it.key }
 
     override fun sections() = listOf(
-        Section(R.string.theme, listOf(
-            segmentedRow(PrefName.DarkMode, R.string.theme_mode, R.drawable.ic_round_brightness_auto_24,
-                options = listOf(
-                    Segment(R.drawable.ic_round_brightness_auto_24, R.string.theme_mode_auto),
-                    Segment(R.drawable.ic_round_brightness_high_24, R.string.theme_mode_light),
-                    Segment(R.drawable.ic_round_brightness_4_24, R.string.theme_mode_dark),
-                ),
-                onChange = { host, mode ->
-                    if (mode == 1) PrefManager.setVal(PrefName.UseOLED, false)
-                    reloadTheme(host)
-                }),
-            Row(
-                id = PrefName.Theme.name, title = R.string.theme, icon = R.drawable.ic_palette,
-                keys = listOf(PrefName.Theme, PrefName.UseMaterialYou, PrefName.UseCustomTheme),
-                keywords = listOf(R.string.use_material_you, R.string.use_custom_theme, R.string.color_picker),
-                kind = Kind.Custom(
-                    layout = R.layout.item_setting_theme_picker,
-                    inSection = true,
-                    bind = { host, view -> ThemeSwatchPicker.bind(host, view, ::pickColor) },
-                ),
-            ),
-            Row(
-                id = PrefName.CustomThemeInt.name, title = R.string.color_picker,
-                summary = R.string.color_picker_desc, icon = R.drawable.ic_palette,
-                visible = { sdkS() && PrefManager.getVal<Boolean>(PrefName.UseCustomTheme) },
-                keys = listOf(PrefName.CustomThemeInt),
-                trailing = { _, slot -> ThemeSwatchPicker.bindColorDot(slot, PrefManager.getVal(PrefName.CustomThemeInt)) },
-                kind = Kind.Action(onClick = { host, _ -> pickColor(host) }),
-            ),
-            switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
-                R.drawable.ic_round_brightness_4_24,
-                enabled = ::isDarkModeActive,
-                onChange = { host, _ -> reloadTheme(host) }),
+        Section(R.string.theme, themeCoreRows() + listOf(
             switchRow(PrefName.UseSystemFont, R.string.use_system_font, icon = R.drawable.ic_round_font_size_24,
                 onChange = { host, _ -> reloadTheme(host) }),
             switchRow(PrefName.UseSourceTheme, R.string.use_unique_theme_for_each_item,
@@ -196,10 +220,11 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
     )
 
     private fun pickColor(host: SettingsHost) {
-        val activity = host.activity as? UserInterfaceSettingsActivity ?: return
+        val activity = host.activity
+        ThemeSwatchPicker.preserveScroll(activity)
         val originalColor: Int = PrefManager.getVal(PrefName.CustomThemeInt)
 
-        // a plain SimpleColorDialog survives rotation; onResult saves and reloads the theme
+        // a plain SimpleColorDialog survives rotation; handleColorPickerResult saves and reloads the theme
         SimpleColorDialog.build().title(R.string.custom_theme)
             .colorPreset(originalColor)
             .colors(activity, SimpleColorDialog.MATERIAL_COLOR_PALLET)

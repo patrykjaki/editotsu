@@ -6,13 +6,16 @@ import ani.dantotsu.okHttpClient
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 
 /**
  * Cloudstream repository handling, independent of the Aniyomi repositories.
@@ -23,17 +26,12 @@ import java.net.URI
  */
 object CloudstreamRepositoryManager {
 
-    /** Shortcode "megarepo": the official Mega repository that lists the known repositories. */
-    const val MEGA_REPO = "https://raw.githubusercontent.com/self-similarity/MegaRepo/builds/repo.json"
+    private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
-    /** The only official Cloudstream repository. */
-    const val OFFICIAL_REPO = "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json"
-
-    private val SHORTCODES = mapOf(
-        "megarepo" to MEGA_REPO,
-        "mega" to MEGA_REPO,
-        "official" to OFFICIAL_REPO,
-        "recloudstream" to OFFICIAL_REPO,
+    // SHA-256 digests of the two legacy seeded repository URLs removed before 1.0.
+    private val LEGACY_SEEDED_SHA256 = setOf(
+        "ea4f0ec71b2e56dbb28f2b410c31cfe9e7c4096ea76a206eef87e0e9b4b51979",
+        "867ef258e534230c6fecbcd7d8d689527cb9c657b00a0df2fd006d9aadfd951c",
     )
 
     /** The repository URLs the user added, in the order they were added. */
@@ -42,50 +40,80 @@ object CloudstreamRepositoryManager {
         return stored.toList()
     }
 
+    /** True when the resolved URL of [input] is already saved. */
+    fun hasRepository(input: String): Boolean {
+        val url = resolveUrl(input) ?: return false
+        return repositories().contains(url)
+    }
+
     /**
-     * Older builds added the Mega and the official repository on first start. Users must add
-     * their own repositories, so remove those two once when the user did not change the list.
+     * Older builds added two default repositories on first start. Users must add
+     * their own repositories, so remove that pair once when the user did not change the list.
      */
     fun removeSeededDefaults() {
         if (PrefManager.getVal<Boolean>(PrefName.CloudstreamReposSeeded)) return
         val current: Set<String> = PrefManager.getVal(PrefName.CloudstreamExtensionRepos)
-        if (current == setOf(MEGA_REPO, OFFICIAL_REPO)) {
+        if (current.map(::sha256Hex).toSet() == LEGACY_SEEDED_SHA256) {
             PrefManager.setVal(PrefName.CloudstreamExtensionRepos, emptySet<String>())
         }
         PrefManager.setVal(PrefName.CloudstreamReposSeeded, true)
     }
 
+    private fun sha256Hex(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
     /**
-     * Turns user input into a repo.json URL. Accepts a full link, a github.com link, a
-     * `user/repo` path, or a known shortcode.
+     * Turns user input into a repo.json URL. Accepts a full link, a github.com link, or a
+     * `user/repo` path.
      */
     fun resolveUrl(input: String): String? {
         val text = input.trim()
         if (text.isEmpty()) return null
-        SHORTCODES[text.lowercase()]?.let { return it }
-        if (text.startsWith("http://", true) || text.startsWith("https://", true)) return text
-        if (text.startsWith("cloudstreamrepo://", true)) {
-            val rest = text.substringAfter("cloudstreamrepo://")
-            return if (rest.startsWith("http", true)) rest else "https://$rest"
+        val candidate = when {
+            text.startsWith("http://", true) || text.startsWith("https://", true) -> text
+            text.startsWith("cloudstreamrepo://", true) -> {
+                val rest = text.substring("cloudstreamrepo://".length)
+                if (rest.startsWith("http://", true) || rest.startsWith("https://", true)) rest
+                else "https://$rest"
+            }
+            text.startsWith("github.com/", true) -> "https://$text"
+            Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(text) ->
+                "https://raw.githubusercontent.com/$text/builds/repo.json"
+            else -> return null
         }
-        if (text.startsWith("github.com/", true)) {
-            val raw = "https://" + text.removePrefix("github.com/").removePrefix("GitHub.com/")
-            return raw
+        return normalizeGithubBlob(candidate).removeSuffix("/")
+    }
+
+    private fun normalizeGithubBlob(url: String): String {
+        val uri = runCatching { URI(url) }.getOrNull() ?: return url
+        val host = uri.host ?: return url
+        val path = uri.rawPath ?: return url
+        return if (host.equals("github.com", true) && path.contains("/blob/")) {
+            val rawPath = path.replaceFirst("/blob/", "/")
+            URI(uri.scheme ?: "https", uri.userInfo, "raw.githubusercontent.com", uri.port, rawPath, uri.rawQuery, uri.rawFragment).toString()
+        } else {
+            url
         }
-        if (Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(text)) {
-            return "https://raw.githubusercontent.com/$text/builds/repo.json"
-        }
-        return null
     }
 
     /**
-     * Adds a repository. Returns null when the link does not resolve or does not read as a
-     * repository manifest.
+     * Adds a repository. Returns null when the link does not resolve, does not read as a
+     * repository manifest, or contains no plugin lists.
      */
     suspend fun addRepository(input: String): CloudstreamRepository? {
         val url = resolveUrl(input) ?: return null
-        val repo = runCatching { parseRepository(url) }.getOrElse {
-            Logger.log("Cloudstream: cannot read $url: ${it.message}")
+        val repo = try {
+            parseRepository(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Logger.log("Cloudstream: cannot read $url: ${t.message}")
+            return null
+        }
+        if (repo.pluginLists.isEmpty()) {
+            Logger.log("Cloudstream: manifest at $url has no pluginLists")
             return null
         }
         val current = repositories().toMutableList()
@@ -122,6 +150,8 @@ object CloudstreamRepositoryManager {
                         Mapper.json.decodeFromString(
                             ListSerializer(CloudstreamPlugin.serializer()), text,
                         )
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (t: Throwable) {
                         Logger.log("Cloudstream: cannot read $absolute: ${t.message}")
                         emptyList()
@@ -134,6 +164,8 @@ object CloudstreamRepositoryManager {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 Logger.log("Cloudstream: cannot read repository $repoUrl: ${t.message}")
             }
@@ -160,7 +192,18 @@ object CloudstreamRepositoryManager {
             .build()
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            response.body.string()
+            val stream = response.body.byteStream()
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val read = stream.read(buffer)
+                if (read == -1) break
+                total += read
+                if (total > MAX_RESPONSE_BYTES) throw IOException("Response too large")
+                out.write(buffer, 0, read)
+            }
+            out.toString(Charsets.UTF_8.name())
         }
     }
 }

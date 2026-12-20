@@ -3,5 +3,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="ani.dantotsu.protected.xml" />
     <exclude domain="sharedpref" path="ani.dantotsu.irrelevant.xml" />
+    <exclude domain="sharedpref" path="ani.dantotsu.ui.xml" />
+    <exclude domain="sharedpref" path="ani.dantotsu.general.xml" />
     <exclude domain="root" path="app_webview/" />
 </full-backup-content>

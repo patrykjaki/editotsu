@@ -1,0 +1,40 @@
+package ani.dantotsu.cloudstream
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CloudstreamRepositoryManagerTest {
+
+    @Test
+    fun resolveUrl_keepsGithubHostAndRewritesBlob() {
+        assertEquals(
+            "https://github.com/owner/repo/raw/main/repo.json",
+            CloudstreamRepositoryManager.resolveUrl("github.com/owner/repo/raw/main/repo.json"),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/owner/repo/main/repo.json",
+            CloudstreamRepositoryManager.resolveUrl("https://github.com/owner/repo/blob/main/repo.json"),
+        )
+    }
+
+    @Test
+    fun resolveUrl_handlesMixedCaseSchemeAndUserRepo() {
+        assertEquals(
+            "https://example.com/repo.json",
+            CloudstreamRepositoryManager.resolveUrl("CloudstreamRepo://https://example.com/repo.json/"),
+        )
+        assertEquals(
+            "https://raw.githubusercontent.com/owner/repo/builds/repo.json",
+            CloudstreamRepositoryManager.resolveUrl("owner/repo"),
+        )
+    }
+
+    @Test
+    fun resolveUrl_rejectsRemovedShortcodesAndBlank() {
+        assertNull(CloudstreamRepositoryManager.resolveUrl(""))
+        assertNull(CloudstreamRepositoryManager.resolveUrl("   "))
+        assertNull(CloudstreamRepositoryManager.resolveUrl("megarepo"))
+        assertNull(CloudstreamRepositoryManager.resolveUrl("official"))
+    }
+}

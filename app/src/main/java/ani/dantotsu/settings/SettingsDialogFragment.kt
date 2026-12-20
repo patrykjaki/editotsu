@@ -121,10 +121,19 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         binding.settingsLogin.setText(R.string.account_login)
         binding.settingsLogin.setOnClickListener {
             val host = activity ?: return@setOnClickListener
-            leaving = true
-            dismiss()
-            if (PrefManager.getVal(PrefName.RescueMode)) MAL.loginIntent(host)
-            else Anilist.loginIntent(host)
+            if (PrefManager.getVal(PrefName.RescueMode)) {
+                if (!MAL.isLoginAvailable()) {
+                    snackString(getString(R.string.mal_login_unavailable))
+                    return@setOnClickListener
+                }
+                leaving = true
+                dismiss()
+                MAL.loginIntent(host)
+            } else {
+                leaving = true
+                dismiss()
+                Anilist.loginIntent(host)
+            }
         }
         bindService(isRescueMode, isOfflineMode)
 

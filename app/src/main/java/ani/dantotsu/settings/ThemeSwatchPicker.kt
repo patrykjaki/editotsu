@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -81,6 +82,19 @@ object ThemeSwatchPicker {
 
     private var savedScrollPosition = -1
     private var savedScrollOffset = 0
+
+    /** Saves the current horizontal swatch scroll before an external recreate (DarkMode, OLED, Custom). */
+    fun preserveScroll(activity: Activity) {
+        val list = activity.window?.decorView?.findViewById<RecyclerView>(R.id.themeSwatchList) ?: return
+        val lm = list.layoutManager as? LinearLayoutManager ?: return
+        saveScroll(lm, list)
+    }
+
+    /** Clears any saved scroll offset (e.g. when a color-picker dialog is cancelled). */
+    fun clearSavedScroll() {
+        savedScrollPosition = -1
+        savedScrollOffset = 0
+    }
 
     internal fun orderedOptions(supportsDynamic: Boolean): List<Option> = buildList {
         if (supportsDynamic) {
@@ -186,6 +200,20 @@ object ThemeSwatchPicker {
 
         if (list.getTag(R.id.themeSwatchList) == null) {
             list.setTag(R.id.themeSwatchList, true)
+            // Keep ViewPager2 from hijacking horizontal drags across the swatch carousel.
+            list.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+                override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                            rv.parent?.requestDisallowInterceptTouchEvent(true)
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                            rv.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    return false
+                }
+                override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) = Unit
+                override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+            })
             if (savedScrollPosition >= 0) {
                 lm.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset)
                 savedScrollPosition = -1
@@ -201,11 +229,11 @@ object ThemeSwatchPicker {
         if (first != RecyclerView.NO_POSITION) {
             savedScrollPosition = first
             val child = lm.findViewByPosition(first)
-            var offset = (child?.left ?: 0) - list.paddingStart
+            var offset = (child?.left ?: 0) - list.paddingLeft
             if (revealEdgeChild != null && list.width > 0) {
                 val edgePad = (12 * list.resources.displayMetrics.density).toInt()
-                val visibleLeft = list.paddingStart
-                val visibleRight = list.width - list.paddingEnd
+                val visibleLeft = list.paddingLeft
+                val visibleRight = list.width - list.paddingRight
                 val dx = edgeScrollDelta(
                     childLeft = revealEdgeChild.left,
                     childRight = revealEdgeChild.right,
@@ -259,10 +287,8 @@ object ThemeSwatchPicker {
         val themed: Context = runCatching {
             when (option) {
                 Option.MaterialYou -> {
-                    val opts = DynamicColorsOptions.Builder().apply {
-                        if (useOLED) setThemeOverlay(R.style.AppTheme_Amoled)
-                    }.build()
-                    DynamicColors.wrapContextIfAvailable(context, opts)
+                    val base = DynamicColors.wrapContextIfAvailable(context, DynamicColorsOptions.Builder().build())
+                    if (useOLED) ContextThemeWrapper(base, R.style.AppTheme_Amoled) else base
                 }
                 Option.Custom -> {
                     val base = DynamicColors.wrapContextIfAvailable(

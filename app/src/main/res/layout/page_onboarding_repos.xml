@@ -145,11 +145,12 @@
             android:id="@+id/onboardingRepoAddButton"
             style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="48dp"
             android:text="@string/onboarding_repo_add"
             android:textAllCaps="false"
             android:textSize="14sp" />
@@ -159,6 +160,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:accessibilityLiveRegion="polite"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">

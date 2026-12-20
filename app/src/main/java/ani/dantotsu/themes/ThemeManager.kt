@@ -28,26 +28,19 @@ class ThemeManager(private val context: Activity) {
         val customTheme: Int = PrefManager.getVal(PrefName.CustomThemeInt)
         val useSource: Boolean = PrefManager.getVal(PrefName.UseSourceTheme)
         val useMaterial: Boolean = PrefManager.getVal(PrefName.UseMaterialYou)
-        if (useSource) {
-            val returnedEarly = applyDynamicColors(
+        val applyPreset = if (useSource) {
+            applyDynamicColors(
                 useMaterial,
                 context,
                 useOLED,
                 fromImage,
                 useCustom = if (useCustomTheme) customTheme else null
             )
-            if (!returnedEarly) return
         } else if (useCustomTheme) {
-            val returnedEarly =
-                applyDynamicColors(useMaterial, context, useOLED, useCustom = customTheme)
-            if (!returnedEarly) return
+            applyDynamicColors(useMaterial, context, useOLED, useCustom = customTheme)
         } else {
-            val returnedEarly = applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
-            if (!returnedEarly) return
+            applyDynamicColors(useMaterial, context, useOLED, useCustom = null)
         }
-        val theme: String = PrefManager.getVal(PrefName.Theme)
-        val themeToApply = styleResFor(theme, useOLED)
-
         val window = context.window
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             @Suppress("DEPRECATION")
@@ -55,7 +48,10 @@ class ThemeManager(private val context: Activity) {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         window.statusBarColor = 0x00000000
-        context.setTheme(themeToApply)
+        if (applyPreset) {
+            val theme: String = PrefManager.getVal(PrefName.Theme)
+            context.setTheme(styleResFor(theme, useOLED))
+        }
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         // one place for every screen: dark icons on light backgrounds, light on dark. Screens with
         // artwork under the status bar (home banners, media page, character banner, player,
@@ -94,23 +90,15 @@ class ThemeManager(private val context: Activity) {
             needMaterial = false
         }
 
-        if (useOLED) {
-            builder.setThemeOverlay(R.style.AppTheme_Amoled)
-        }
         if (needMaterial && !useMaterialYou) return true
 
-        // Build the options
-        val options = builder.build()
-
-        // Apply the dynamic colors to the activity
+        // Apply dynamic/custom palette first, then layer OLED black surfaces on top so
+        // AppTheme.Amoled does not replace the dynamic color overlay.
         val activity = context as Activity
-        DynamicColors.applyToActivityIfAvailable(activity, options)
+        DynamicColors.applyToActivityIfAvailable(activity, builder.build())
 
         if (useOLED) {
-            val options2 = DynamicColorsOptions.Builder()
-                .setThemeOverlay(R.style.AppTheme_Amoled)
-                .build()
-            DynamicColors.applyToActivityIfAvailable(activity, options2)
+            activity.theme.applyStyle(R.style.AppTheme_Amoled, true)
         }
 
         return false

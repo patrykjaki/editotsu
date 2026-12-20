@@ -23,6 +23,7 @@
             android:id="@+id/onboardingStoryBars"
             android:layout_width="match_parent"
             android:layout_height="4dp"
+            android:importantForAccessibility="yes"
             android:orientation="horizontal">
 
             <View
@@ -30,7 +31,8 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment" />
+                android:background="@drawable/onboarding_story_segment"
+                android:importantForAccessibility="no" />
 
             <View
                 android:id="@+id/storyBar1"
@@ -38,7 +40,8 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment" />
+                android:background="@drawable/onboarding_story_segment"
+                android:importantForAccessibility="no" />
 
             <View
                 android:id="@+id/storyBar2"
@@ -46,7 +49,8 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment" />
+                android:background="@drawable/onboarding_story_segment"
+                android:importantForAccessibility="no" />
 
             <View
                 android:id="@+id/storyBar3"
@@ -54,7 +58,8 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment" />
+                android:background="@drawable/onboarding_story_segment"
+                android:importantForAccessibility="no" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

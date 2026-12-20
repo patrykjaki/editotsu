@@ -127,6 +127,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     private var directDownY = 0f
     private var directLastY = 0f
     private var directDragging = false
+    private var cancellingTouch = false
 
     init {
         isNestedScrollingEnabled = true
@@ -312,6 +313,9 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             startedAtTop = !canChildScrollUp()
+            cancellingTouch = false
+        } else if (ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            cancellingTouch = true
         }
         val handled = super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
@@ -322,6 +326,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                cancellingTouch = false
                 if (rawPullPx > 0f || (currentDropPx > 0f && !(isRefreshing && holdWhileRefreshing))) {
                     cancelPull()
                 }
@@ -333,6 +338,11 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         settleAnimator?.cancel()
         popAnimator?.cancel()
+        if (!isRefreshing) {
+            rawPullPx = 0f
+            armed = false
+            applyBadgeState(0f, 0f)
+        }
         super.onDetachedFromWindow()
     }
 
@@ -493,7 +503,7 @@ class OverscrollRefreshLayout @JvmOverloads constructor(
         if (type == ViewCompat.TYPE_TOUCH) {
             nestedScrollActive = false
             if (rawPullPx > 0f || (currentDropPx > 0f && !(isRefreshing && holdWhileRefreshing))) {
-                finishPull()
+                if (cancellingTouch) cancelPull() else finishPull()
             }
         }
     }

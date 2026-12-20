@@ -370,7 +370,7 @@ class AnilistAnimeViewModel : ViewModel() {
     private val type = "ANIME"
     private val trending: MutableLiveData<MutableList<Media>> =
         MutableLiveData<MutableList<Media>>(null)
-    private val trendingSeasonCache = mutableMapOf<String, MutableList<Media>>()
+    private val trendingSeasonCache = java.util.concurrent.ConcurrentHashMap<String, MutableList<Media>>()
 
     fun getTrending(): LiveData<MutableList<Media>> = trending
     suspend fun loadTrending(i: Int, forceRefresh: Boolean = false) {
@@ -541,7 +541,12 @@ class AnilistAnimeViewModel : ViewModel() {
         list["trendingMovies"]?.let { popularMovies.postValue(it) }
         list["topRated"]?.let { topRatedAnime.postValue(it) }
         list["mostFav"]?.let { mostFavAnime.postValue(it) }
-        list["trending"]?.let { trending.postValue(it) }
+        list["trending"]?.let {
+            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+            val adultOnly: Boolean = PrefManager.getVal(PrefName.AdultOnly)
+            trendingSeasonCache["1:$rescueMode:$adultOnly"] = it
+            trending.postValue(it)
+        }
         list["popular"]?.let {
             animePopular.postValue(
                 AniMangaSearchResults(

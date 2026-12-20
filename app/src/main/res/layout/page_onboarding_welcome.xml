@@ -8,7 +8,7 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingHorizontal="24dp"
@@ -80,11 +80,12 @@
                     android:id="@+id/onboardingBetaImportButton"
                     style="@style/Widget.Editotsu.Button"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
+                    android:minHeight="48dp"
                     android:text="@string/onboarding_beta_import_action"
                     android:textAllCaps="false"
                     android:textSize="14sp" />
@@ -108,15 +109,21 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/onboardingRestoreBackupBtn"
-            style="@style/Widget.Editotsu.Button.Text"
-            android:layout_width="wrap_content"
+            style="@style/Widget.Editotsu.Button.Tonal"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:layout_marginBottom="8dp"
             android:fontFamily="@font/poppins_semi_bold"
-            android:minHeight="48dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="52dp"
             android:text="@string/onboarding_restore_backup"
             android:textAllCaps="false"
-            android:textSize="14sp" />
+            android:textSize="15sp"
+            app:icon="@drawable/backup_restore"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp" />
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

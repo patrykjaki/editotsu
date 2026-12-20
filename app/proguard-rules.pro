@@ -210,3 +210,9 @@
 # Rhino bundles a JSR-223 ScriptEngineFactory referencing desktop javax.script.*,
 # which does not exist on Android.
 -dontwarn javax.script.**
+# Cloudstream .cs3 plugins also reflect into Jackson (AppUtils.parseJson) and NewPipeExtractor.
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+-keep class org.schabi.newpipe.** { *; }
+-dontwarn org.schabi.newpipe.**
+-keep class tachiyomi.core.metadata.** { *; }

@@ -312,21 +312,26 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         private const val PRIVATE_TOGGLE_TOP_DP = 16
 
         fun isValidUrl(input: String, mediaType: MediaType): String? {
-            if (input.startsWith("http://") || input.startsWith("https://")) {
+            val trimmed = input.trim()
+            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
                 if (mediaType == MediaType.NOVEL) {
-                    if (!input.removeSuffix("/").endsWith(".json")) {
+                    if (!trimmed.removeSuffix("/").endsWith(".json", ignoreCase = true)) {
                         return "URL must end with a .json file"
                     }
                 } else {
-                    val clean = input.removeSuffix("/")
-                    if (!clean.endsWith("index.min.json") && !clean.endsWith("repo.json") && !clean.endsWith("index.json") && !clean.endsWith("index.pb")) {
+                    val clean = trimmed.removeSuffix("/")
+                    if (!clean.endsWith("index.min.json", ignoreCase = true) &&
+                        !clean.endsWith("repo.json", ignoreCase = true) &&
+                        !clean.endsWith("index.json", ignoreCase = true) &&
+                        !clean.endsWith("index.pb", ignoreCase = true)
+                    ) {
                         return "URL must end with repo.json or index.json or index.min.json or index.pb"
                     }
                 }
                 return null
             }
 
-            val parts = input.split("/")
+            val parts = trimmed.split("/")
             if (parts.size !in 2..3) {
                 return "Must be a full URL or in format: username/repo[/branch]"
             }
@@ -341,16 +346,26 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             if (parts.size == 3 && branch.isBlank()) {
                 return "Branch name cannot be empty"
             }
+            if (parts.any { p -> p.any { it.isWhitespace() } }) {
+                return "Repository path cannot contain spaces"
+            }
 
             return null
         }
 
         fun getRepoUrl(input: String): String {
-            if (input.startsWith("http://") || input.startsWith("https://")) {
-                return input
+            val trimmed = input.trim()
+            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+                val cleaned = trimmed.removeSuffix("/")
+                return if (cleaned.contains("github.com", ignoreCase = true) && cleaned.contains("/blob/")) {
+                    cleaned.replace(Regex("(?i)github\\.com"), "raw.githubusercontent.com")
+                        .replaceFirst("/blob/", "/")
+                } else {
+                    cleaned
+                }
             }
 
-            val parts = input.split("/")
+            val parts = trimmed.split("/")
             val username = parts[0]
             val repo = parts[1]
             val branch = if (parts.size == 3) parts[2] else "repo"
@@ -369,78 +384,39 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
                 .show()
         }
 
+        private fun prefFor(mediaType: MediaType): PrefName = when (mediaType) {
+            MediaType.ANIME -> PrefName.AnimeExtensionRepos
+            MediaType.MANGA -> PrefName.MangaExtensionRepos
+            MediaType.NOVEL -> PrefName.NovelExtensionRepos
+        }
+
+        fun hasRepo(url: String, mediaType: MediaType): Boolean =
+            PrefManager.getVal<Set<String>>(prefFor(mediaType)).contains(url)
+
         fun addRepo(input: String, mediaType: MediaType) {
-            val validLink = if (input.contains("github.com") && input.contains("blob")) {
-                input.replace("github.com", "raw.githubusercontent.com")
-                    .replace("/blob/", "/")
-            } else input
-
-            when (mediaType) {
-                MediaType.ANIME -> {
-                    val anime =
-                        PrefManager.getVal<Set<String>>(PrefName.AnimeExtensionRepos)
-                            .plus(validLink)
-                    PrefManager.setVal(PrefName.AnimeExtensionRepos, anime)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        ExtensionRepoMetaHelper.getMeta(validLink)
-                        Injekt.get<AnimeExtensionManager>().findAvailableExtensions()
-                    }
-                }
-
-                MediaType.MANGA -> {
-                    val manga =
-                        PrefManager.getVal<Set<String>>(PrefName.MangaExtensionRepos)
-                            .plus(validLink)
-                    PrefManager.setVal(PrefName.MangaExtensionRepos, manga)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        ExtensionRepoMetaHelper.getMeta(validLink)
-                        Injekt.get<MangaExtensionManager>().findAvailableExtensions()
-                    }
-                }
-
-                MediaType.NOVEL -> {
-                    val novel =
-                        PrefManager.getVal<Set<String>>(PrefName.NovelExtensionRepos)
-                            .plus(validLink)
-                    PrefManager.setVal(PrefName.NovelExtensionRepos, novel)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        ExtensionRepoMetaHelper.getMeta(validLink)
-                        Injekt.get<NovelExtensionManager>().findAvailableExtensions()
-                    }
+            val validLink = getRepoUrl(input)
+            val pref = prefFor(mediaType)
+            val updated = PrefManager.getVal<Set<String>>(pref).plus(validLink)
+            PrefManager.setVal(pref, updated)
+            CoroutineScope(Dispatchers.IO).launch {
+                ExtensionRepoMetaHelper.getMeta(validLink)
+                when (mediaType) {
+                    MediaType.ANIME -> Injekt.get<AnimeExtensionManager>().findAvailableExtensions()
+                    MediaType.MANGA -> Injekt.get<MangaExtensionManager>().findAvailableExtensions()
+                    MediaType.NOVEL -> Injekt.get<NovelExtensionManager>().findAvailableExtensions()
                 }
             }
         }
 
         fun removeRepo(input: String, mediaType: MediaType) {
-            when (mediaType) {
-                MediaType.ANIME -> {
-                    val anime =
-                        PrefManager.getVal<Set<String>>(PrefName.AnimeExtensionRepos)
-                            .minus(input)
-                    PrefManager.setVal(PrefName.AnimeExtensionRepos, anime)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        Injekt.get<AnimeExtensionManager>().findAvailableExtensions()
-                    }
-                }
-
-                MediaType.MANGA -> {
-                    val manga =
-                        PrefManager.getVal<Set<String>>(PrefName.MangaExtensionRepos)
-                            .minus(input)
-                    PrefManager.setVal(PrefName.MangaExtensionRepos, manga)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        Injekt.get<MangaExtensionManager>().findAvailableExtensions()
-                    }
-                }
-
-                MediaType.NOVEL -> {
-                    val novel =
-                        PrefManager.getVal<Set<String>>(PrefName.NovelExtensionRepos)
-                            .minus(input)
-                    PrefManager.setVal(PrefName.NovelExtensionRepos, novel)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        Injekt.get<NovelExtensionManager>().findAvailableExtensions()
-                    }
+            val pref = prefFor(mediaType)
+            val updated = PrefManager.getVal<Set<String>>(pref).minus(input)
+            PrefManager.setVal(pref, updated)
+            CoroutineScope(Dispatchers.IO).launch {
+                when (mediaType) {
+                    MediaType.ANIME -> Injekt.get<AnimeExtensionManager>().findAvailableExtensions()
+                    MediaType.MANGA -> Injekt.get<MangaExtensionManager>().findAvailableExtensions()
+                    MediaType.NOVEL -> Injekt.get<NovelExtensionManager>().findAvailableExtensions()
                 }
             }
         }

@@ -10,9 +10,9 @@
     <string name="extensions_platform_cloudstream">Cloudstream</string>
     <string name="cloudstream_search">Search Cloudstream extensions</string>
     <string name="cloudstream_repositories">Cloudstream repositories</string>
-    <string name="cloudstream_repository_desc">Paste a repo.json link, or type the shortcode megarepo for the official Mega repository.</string>
-    <string name="cloudstream_repository_hint">Repository link or shortcode</string>
-    <string name="cloudstream_repository_invalid">Enter a repo.json link or a valid shortcode</string>
+    <string name="cloudstream_repository_desc">Paste a repo.json link or a GitHub user/repo path.</string>
+    <string name="cloudstream_repository_hint">Repository URL or user/repo</string>
+    <string name="cloudstream_repository_invalid">Enter a valid repo.json link or user/repo</string>
     <string name="cloudstream_repository_failed">Could not read this repository</string>
     <string name="cloudstream_repository_added">Repository added</string>
     <string name="cloudstream_repository_removed">Repository removed</string>

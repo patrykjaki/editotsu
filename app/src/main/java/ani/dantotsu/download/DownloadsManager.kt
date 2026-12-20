@@ -1123,6 +1123,10 @@ internal fun parseDownloadsJson(
     }
 }
 
+/** True when persisted `DownloadsKeys` JSON contains at least one stored download entry. */
+internal fun hasStoredDownloads(jsonString: String?, gson: Gson = Gson()): Boolean =
+    parseDownloadsJson(jsonString, gson).isNotEmpty()
+
 data class DownloadedType(
     private val pTitle: String?,
     private val pChapter: String?,

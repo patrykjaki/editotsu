@@ -772,114 +772,113 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (!running && shouldRefresh) {
                 running = true
                 scope.launch {
-                    val ctx = context ?: run {
-                        running = false
-                        return@launch
-                    }
-                    withContext(Dispatchers.IO) {
-                        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                        if (rescueMode) {
-                            if (MAL.token != null && MAL.episodesWatched == null) {
-                                tryWithSuspend { MAL.query.getUserData() }
-                            }
-                            withContext(Dispatchers.Main) { load() }
-                        } else {
-                            Anilist.userid =
-                                PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
-                                    ?.toIntOrNull()
-                            getUserId(ctx) {
-                                load()
-                            }
-                        }
-                    }
-
-                    if (Anilist.anilistDisabledSignal && !PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
-                        withContext(Dispatchers.Main) {
-                            if (isAdded && _binding != null) {
-                                requireContext().customAlertDialog().apply {
-                                    setTitle(R.string.rescue_mode_prompt_title)
-                                    setMessage(R.string.rescue_mode_prompt_message)
-                                    setPosButton(R.string.rescue_mode_enable) {
-                                        PrefManager.setVal(PrefName.RescueMode, true)
-                                        Anilist.anilistDisabledSignal = false
-                                        (activity as? MainActivity)?.serviceChanged()
-                                            ?: MainActivity.accountChanged()
-                                    }
-                                    setNegButton(R.string.no) {
-                                        Anilist.anilistDisabledSignal = false
-                                    }
-                                    setOnCancelListener {
-                                        Anilist.anilistDisabledSignal = false
-                                    }
-                                    show()
+                    try {
+                        val ctx = context ?: return@launch
+                        withContext(Dispatchers.IO) {
+                            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                            if (rescueMode) {
+                                if (MAL.token != null && MAL.episodesWatched == null) {
+                                    tryWithSuspend { MAL.query.getUserData() }
+                                }
+                                withContext(Dispatchers.Main) { load() }
+                            } else {
+                                Anilist.userid =
+                                    PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
+                                        ?.toIntOrNull()
+                                getUserId(ctx) {
+                                    load()
                                 }
                             }
                         }
-                    }
 
-                    var empty = true
-                    val homeLayoutShow = HomeLayoutDefaults.normalizeVisibility(
-                        PrefManager.getVal(PrefName.HomeLayout)
-                    )
-
-                    withContext(Dispatchers.Main) {
-                        layoutRows.indices.forEach { i ->
-                            if (homeLayoutShow.getOrElse(i) { true }) {
-                                empty = false
-                            } else {
-                                layoutRows[i].visibility = View.GONE
+                        if (Anilist.anilistDisabledSignal && !PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
+                            withContext(Dispatchers.Main) {
+                                if (isAdded && _binding != null) {
+                                    requireContext().customAlertDialog().apply {
+                                        setTitle(R.string.rescue_mode_prompt_title)
+                                        setMessage(R.string.rescue_mode_prompt_message)
+                                        setPosButton(R.string.rescue_mode_enable) {
+                                            PrefManager.setVal(PrefName.RescueMode, true)
+                                            Anilist.anilistDisabledSignal = false
+                                            (activity as? MainActivity)?.serviceChanged()
+                                                ?: MainActivity.accountChanged()
+                                        }
+                                        setNegButton(R.string.no) {
+                                            Anilist.anilistDisabledSignal = false
+                                        }
+                                        setOnCancelListener {
+                                            Anilist.anilistDisabledSignal = false
+                                        }
+                                        show()
+                                    }
+                                }
                             }
                         }
-                        updateWatchNextVisibility(model.getWatchNext().value)
 
-                        applyOrder()
-                    }
+                        var empty = true
+                        val homeLayoutShow = HomeLayoutDefaults.normalizeVisibility(
+                            PrefManager.getVal(PrefName.HomeLayout)
+                        )
 
-                    val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                    val isPullToRefresh = _binding?.homeRefresh?.isRefreshing == true
-                    if (isPullToRefresh) {
-                        withContext(Dispatchers.Main) { showRowSkeletons() }
-                    }
-                    val homeLoaded = withContext(Dispatchers.IO) {
-                        model.initHomePage(forceRefresh = isPullToRefresh)
-                    }
-                    model.loaded = homeLoaded
-                    // Run after initHomePage so seeded banners reuse already-fetched home data.
-                    val bannerJob = async(Dispatchers.IO) { model.setListImages() }
-                    val statusJob = if (!rescueMode) {
-                        // Upstream 5ffa682b: PTR bypasses the stories cache.
-                        async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
-                    } else null
-                    bannerJob.await()
-                    statusJob?.await()
-
-                    withContext(Dispatchers.Main) {
-                        model.empty.postValue(empty)
-                        binding.homeHiddenItemsContainer.visibility = View.GONE
-                        if (isPullToRefresh) {
-                            // Restore any row whose LiveData kept its previous value (e.g. network failure).
-                            homeRows(binding).forEach { row ->
-                                val emptyView = row.emptyView ?: return@forEach
-                                val items = row.items?.invoke() ?: return@forEach
-                                if (row.progress.visibility == View.VISIBLE) {
-                                    row.progress.visibility = View.GONE
-                                    if (items.isNotEmpty()) row.recycler.visibility = View.VISIBLE
-                                    else emptyView.visibility = View.VISIBLE
+                        withContext(Dispatchers.Main) {
+                            layoutRows.indices.forEach { i ->
+                                if (homeLayoutShow.getOrElse(i) { true }) {
+                                    empty = false
+                                } else {
+                                    layoutRows[i].visibility = View.GONE
                                 }
                             }
                             updateWatchNextVisibility(model.getWatchNext().value)
-                            if (binding.homeUserStatusProgressBar.visibility == View.VISIBLE) {
-                                val storiesEnabled = HomeLayoutDefaults.normalizeVisibility(
-                                    PrefManager.getVal(PrefName.HomeLayout)
-                                ).getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !rescueMode
-                                applyStoriesVisibility(binding, model.getUserStatus().value, storiesEnabled)
+
+                            applyOrder()
+                        }
+
+                        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                        val isPullToRefresh = _binding?.homeRefresh?.isRefreshing == true
+                        if (isPullToRefresh) {
+                            withContext(Dispatchers.Main) { showRowSkeletons() }
+                        }
+                        val homeLoaded = withContext(Dispatchers.IO) {
+                            model.initHomePage(forceRefresh = isPullToRefresh)
+                        }
+                        model.loaded = homeLoaded
+                        // Run after initHomePage so seeded banners reuse already-fetched home data.
+                        val bannerJob = async(Dispatchers.IO) { model.setListImages() }
+                        val statusJob = if (!rescueMode) {
+                            // Upstream 5ffa682b: PTR bypasses the stories cache.
+                            async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
+                        } else null
+                        bannerJob.await()
+                        statusJob?.await()
+
+                        withContext(Dispatchers.Main) {
+                            model.empty.postValue(empty)
+                            val b = _binding ?: return@withContext
+                            b.homeHiddenItemsContainer.visibility = View.GONE
+                            if (isPullToRefresh) {
+                                // Restore any row whose LiveData kept its previous value (e.g. network failure).
+                                homeRows(b).forEach { row ->
+                                    if (row.progress.visibility == View.VISIBLE) {
+                                        val items = row.items?.invoke()
+                                        row.progress.visibility = View.GONE
+                                        if (!items.isNullOrEmpty()) row.recycler.visibility = View.VISIBLE
+                                        else row.emptyView?.visibility = View.VISIBLE
+                                    }
+                                }
+                                updateWatchNextVisibility(model.getWatchNext().value)
+                                if (b.homeUserStatusProgressBar.visibility == View.VISIBLE) {
+                                    val storiesEnabled = HomeLayoutDefaults.normalizeVisibility(
+                                        PrefManager.getVal(PrefName.HomeLayout)
+                                    ).getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !rescueMode
+                                    applyStoriesVisibility(b, model.getUserStatus().value, storiesEnabled)
+                                }
                             }
                         }
+                    } finally {
+                        live.postValue(false)
+                        _binding?.homeRefresh?.isRefreshing = false
+                        running = false
                     }
-
-                    live.postValue(false)
-                    _binding?.homeRefresh?.isRefreshing = false
-                    running = false
                 }
             }
         }

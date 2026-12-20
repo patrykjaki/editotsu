@@ -4,7 +4,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.drawable.Animatable
 import android.os.Bundle
 import android.view.KeyEvent
@@ -12,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,12 +20,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.documentfile.provider.DocumentFile
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
+import ani.dantotsu.cloudstream.CloudstreamExtensionManager
 import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
@@ -38,52 +41,52 @@ import ani.dantotsu.getThemeColor
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.AddRepositoryBottomSheet
-import ani.dantotsu.settings.ThemeSwatchPicker
-import ani.dantotsu.settings.UserInterfaceSettingsActivity
+import ani.dantotsu.settings.AppearanceScreen
 import ani.dantotsu.settings.data.BackupRestore
 import ani.dantotsu.settings.data.BetaMigrationClient
+import ani.dantotsu.settings.rows.RowAdapter
+import ani.dantotsu.settings.rows.ScreenItems
+import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.followThemeStatusBarIcons
-import ani.dantotsu.toast
-import ani.dantotsu.util.Logger
 import eltos.simpledialogfragment.SimpleDialog
-import eltos.simpledialogfragment.color.SimpleColorDialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListener {
+class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListener, SettingsHost {
+
+    override val activity: AppCompatActivity get() = this
 
     private lateinit var binding: ActivityOnboardingBinding
+    private var themeRows: RowAdapter? = null
     private var currentPage = 0
     private var betaAvailable = false
     private var isManualReplay = false
     private var logoAnimated = false
+    private var pendingAuthProvider: String? = null
+    private var savedRepoCloudstream = false
+    private var savedRepoMediaIndex = 0
+    private var savedRepoInput = ""
+    private var cloudstreamJob: Job? = null
 
     private val openBackupLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
-            try {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("Error reading backup file")
-                val name = DocumentFile.fromSingleUri(this, uri)?.name ?: "settings.ani"
-                BackupRestore.restore(
-                    activity = this,
-                    bytes = bytes,
-                    name = name,
-                    onBeforeRestart = { PrefManager.setVal(PrefName.OnboardingDone, true) },
-                )
-            } catch (e: Exception) {
-                Logger.log(e)
-                toast(R.string.error_importing_settings)
-            }
+            BackupRestore.restoreFromUriAsync(
+                activity = this,
+                uri = uri,
+                onBeforeRestart = { PrefManager.setVal(PrefName.OnboardingDone, true) },
+            )
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
+        initActivity(this)
         enableEdgeToEdge()
         binding = ActivityOnboardingBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -91,6 +94,11 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
 
         isManualReplay = intent.getBooleanExtra(EXTRA_MANUAL_REPLAY, false)
         currentPage = savedInstanceState?.getInt(STATE_PAGE, 0)?.coerceIn(0, PAGE_COUNT - 1) ?: 0
+        logoAnimated = savedInstanceState?.getBoolean(STATE_LOGO_ANIMATED, false) ?: false
+        pendingAuthProvider = savedInstanceState?.getString(STATE_PENDING_AUTH)
+        savedRepoCloudstream = savedInstanceState?.getBoolean(STATE_REPO_CLOUDSTREAM, false) ?: false
+        savedRepoMediaIndex = savedInstanceState?.getInt(STATE_REPO_MEDIA, 0) ?: 0
+        savedRepoInput = savedInstanceState?.getString(STATE_REPO_INPUT).orEmpty()
 
         setupInsets()
         setupPager()
@@ -102,8 +110,10 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
                 BetaMigrationClient.hasMigratableBeta(applicationContext)
             }
             if (isFinishing || isDestroyed) return@launch
-            betaAvailable = hasBeta
-            binding.onboardingPager.adapter?.notifyItemChanged(PAGE_WELCOME)
+            if (hasBeta != betaAvailable) {
+                betaAvailable = hasBeta
+                binding.onboardingPager.adapter?.notifyItemChanged(PAGE_WELCOME)
+            }
         }
 
         onBackPressedDispatcher.addCallback(this) {
@@ -115,22 +125,57 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePendingAuthReturn()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        themeRows?.let { refresh() }
+        handlePendingAuthReturn()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_PAGE, binding.onboardingPager.currentItem)
+        outState.putBoolean(STATE_LOGO_ANIMATED, logoAnimated)
+        outState.putString(STATE_PENDING_AUTH, pendingAuthProvider)
+        outState.putBoolean(STATE_REPO_CLOUDSTREAM, savedRepoCloudstream)
+        outState.putInt(STATE_REPO_MEDIA, savedRepoMediaIndex)
+        outState.putString(STATE_REPO_INPUT, savedRepoInput)
     }
 
-    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean {
-        if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE &&
-            dialogTag == UserInterfaceSettingsActivity.COLOR_PICKER
-        ) {
-            val color = extras.getInt(SimpleColorDialog.COLOR)
-            PrefManager.setVal(PrefName.CustomThemeInt, color)
-            PrefManager.setVal(PrefName.UseCustomTheme, true)
-            PrefManager.setVal(PrefName.UseMaterialYou, false)
-            recreateForTheme()
+    override fun refresh() {
+        val adapter = themeRows ?: return
+        adapter.submitList(ScreenItems.build(listOf(AppearanceScreen.onboardingThemeSection()), emptySet()))
+    }
+
+    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean =
+        AppearanceScreen.handleColorPickerResult(this, dialogTag, which, extras)
+
+    private fun handlePendingAuthReturn() {
+        val pending = pendingAuthProvider ?: return
+        pendingAuthProvider = null
+        val anilistSignedIn = !Anilist.token.isNullOrBlank() || Anilist.userid != null
+        val malSignedIn = !MAL.token.isNullOrBlank()
+        when {
+            pending == AUTH_ANILIST && anilistSignedIn -> {
+                PrefManager.setVal(PrefName.RescueMode, false)
+                binding.onboardingPager.setCurrentItem(PAGE_REPOS, true)
+            }
+            pending == AUTH_MAL && malSignedIn -> {
+                PrefManager.setVal(PrefName.RescueMode, true)
+                binding.onboardingPager.setCurrentItem(PAGE_REPOS, true)
+            }
+            else -> {
+                // Cancelled or failed: stay on the account page with prefs unchanged.
+                if (binding.onboardingPager.currentItem != PAGE_ACCOUNT) {
+                    binding.onboardingPager.setCurrentItem(PAGE_ACCOUNT, false)
+                }
+            }
         }
-        return true
     }
 
     private fun setupInsets() {
@@ -139,8 +184,11 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         ViewCompat.setOnApplyWindowInsetsListener(binding.onboardingRoot) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val imeVisible = ime.bottom > bars.bottom
             binding.onboardingTopBar.updatePadding(top = topPadBase + bars.top)
-            binding.onboardingBottomBar.updatePadding(bottom = bottomPadBase + maxOf(bars.bottom, ime.bottom))
+            binding.onboardingBottomBar.isVisible = !imeVisible
+            binding.onboardingBottomBar.updatePadding(bottom = bottomPadBase + bars.bottom)
+            binding.onboardingPager.updatePadding(bottom = if (imeVisible) ime.bottom else 0)
             insets
         }
         ViewCompat.requestApplyInsets(binding.onboardingRoot)
@@ -154,8 +202,14 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             override fun onPageSelected(position: Int) {
                 currentPage = position
                 updateChrome(position)
+                if (position != PAGE_REPOS) hideKeyboard()
             }
         })
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        currentFocus?.windowToken?.let { imm.hideSoftInputFromWindow(it, 0) }
     }
 
     private fun setupNavigation() {
@@ -181,6 +235,7 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         bars.forEachIndexed { index, view ->
             view.backgroundTintList = if (index <= position) activeColor else inactiveColor
         }
+        binding.onboardingStoryBars.contentDescription = "${position + 1} / $PAGE_COUNT"
         binding.onboardingSkipButton.visibility = if (position == PAGE_COUNT - 1) View.INVISIBLE else View.VISIBLE
         binding.onboardingBackButton.visibility = if (position == 0) View.INVISIBLE else View.VISIBLE
         binding.onboardingNextButton.setText(
@@ -198,30 +253,6 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             )
         }
         finish()
-    }
-
-    private fun recreateForTheme() {
-        recreate()
-        @Suppress("DEPRECATION")
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
-    }
-
-    private fun openColorPicker() {
-        val originalColor: Int = PrefManager.getVal(PrefName.CustomThemeInt)
-        SimpleColorDialog.build().title(R.string.custom_theme)
-            .colorPreset(originalColor)
-            .colors(this, SimpleColorDialog.MATERIAL_COLOR_PALLET)
-            .allowCustom(true).showOutline(0x46000000).gridNumColumn(5)
-            .choiceMode(SimpleColorDialog.SINGLE_CHOICE).neg()
-            .show(this, UserInterfaceSettingsActivity.COLOR_PICKER)
-    }
-
-    private fun isDarkModeActive(): Boolean {
-        val mode: Int = PrefManager.getVal(PrefName.DarkMode)
-        if (mode == 2) return true
-        if (mode == 1) return false
-        return (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
     }
 
     private inner class OnboardingPagerAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -269,62 +300,34 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
     }
 
     private fun bindTheme(b: PageOnboardingThemeBinding) {
-        val currentMode: Int = PrefManager.getVal(PrefName.DarkMode)
-        val initialCheck = when (currentMode) {
-            1 -> b.onboardingModeLight.id
-            2 -> b.onboardingModeDark.id
-            else -> b.onboardingModeAuto.id
+        val list = b.onboardingThemeSettingsList
+        if (list.layoutManager == null) {
+            list.layoutManager = LinearLayoutManager(this)
+            (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
-        b.onboardingDarkModeGroup.check(initialCheck)
-        b.onboardingDarkModeGroup.clearOnButtonCheckedListeners()
-        b.onboardingDarkModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val nextMode = when (checkedId) {
-                b.onboardingModeLight.id -> 1
-                b.onboardingModeDark.id -> 2
-                else -> 0
-            }
-            if (nextMode == PrefManager.getVal<Int>(PrefName.DarkMode)) return@addOnButtonCheckedListener
-            if (nextMode == 1) PrefManager.setVal(PrefName.UseOLED, false)
-            PrefManager.setVal(PrefName.DarkMode, nextMode)
-            initActivity(this)
-            recreateForTheme()
+        val adapter = (list.adapter as? RowAdapter) ?: RowAdapter(this).also {
+            list.adapter = it
         }
-
-        b.onboardingThemePicker.themePickerIcon.isVisible = false
-        ThemeSwatchPicker.bind(
-            activity = this,
-            root = b.onboardingThemePicker.root,
-            onPickColor = ::openColorPicker,
-            onThemeChanged = ::recreateForTheme,
-        )
-
-        val darkActive = isDarkModeActive()
-        b.onboardingOledRow.isEnabled = darkActive
-        b.onboardingOledRow.alpha = if (darkActive) 1f else 0.5f
-        b.onboardingOledSwitch.isEnabled = darkActive
-        b.onboardingOledSwitch.isChecked = darkActive && PrefManager.getVal(PrefName.UseOLED)
-        b.onboardingOledRow.setOnClickListener {
-            if (!isDarkModeActive()) return@setOnClickListener
-            val next = !b.onboardingOledSwitch.isChecked
-            b.onboardingOledSwitch.isChecked = next
-            PrefManager.setVal(PrefName.UseOLED, next)
-            recreateForTheme()
-        }
+        themeRows = adapter
+        refresh()
     }
 
     private fun bindAccount(b: PageOnboardingAccountBinding) {
         b.onboardingAnilistButton.setOnClickListener {
-            PrefManager.setVal(PrefName.OnboardingDone, true)
-            PrefManager.setVal(PrefName.RescueMode, false)
+            pendingAuthProvider = AUTH_ANILIST
             Anilist.loginIntent(this)
-            finish()
         }
-        b.onboardingMalButton.setOnClickListener {
-            PrefManager.setVal(PrefName.OnboardingDone, true)
-            PrefManager.setVal(PrefName.RescueMode, true)
-            MAL.loginIntent(this)
-            finish()
+        if (MAL.isLoginAvailable()) {
+            b.onboardingMalButton.isEnabled = true
+            b.onboardingMalButton.setText(R.string.onboarding_sign_in_mal)
+            b.onboardingMalButton.setOnClickListener {
+                pendingAuthProvider = AUTH_MAL
+                MAL.loginIntent(this)
+            }
+        } else {
+            b.onboardingMalButton.isEnabled = false
+            b.onboardingMalButton.setText(R.string.mal_login_unavailable)
+            b.onboardingMalButton.setOnClickListener(null)
         }
     }
 
@@ -338,11 +341,18 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             else -> MediaType.ANIME
         }
 
-        fun updateHelperText() {
+        fun updateHelperText(clearStatus: Boolean = true) {
             val cloud = isCloudstream()
+            savedRepoCloudstream = cloud
+            savedRepoMediaIndex = when (selectedMediaType()) {
+                MediaType.MANGA -> 1
+                MediaType.NOVEL -> 2
+                MediaType.ANIME -> 0
+            }
             b.onboardingRepoMediaGroup.isVisible = !cloud
             b.onboardingRepoInputLayout.error = null
             b.onboardingRepoInputLayout.isErrorEnabled = false
+            if (clearStatus) b.onboardingRepoStatus.isVisible = false
             b.onboardingRepoInputLayout.helperText = getString(
                 when {
                     cloud -> R.string.onboarding_repo_helper_cloudstream
@@ -353,35 +363,90 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         }
 
         b.onboardingRepoPlatformGroup.clearOnButtonCheckedListeners()
-        b.onboardingRepoPlatformGroup.addOnButtonCheckedListener { _, _, isChecked ->
-            if (isChecked) updateHelperText()
-        }
         b.onboardingRepoMediaGroup.clearOnButtonCheckedListeners()
-        b.onboardingRepoMediaGroup.addOnButtonCheckedListener { _, _, isChecked ->
-            if (isChecked) updateHelperText()
+        b.onboardingRepoPlatformGroup.check(
+            if (savedRepoCloudstream) b.onboardingRepoCloudstream.id else b.onboardingRepoAniyomi.id
+        )
+        b.onboardingRepoMediaGroup.check(
+            when (savedRepoMediaIndex) {
+                1 -> b.onboardingRepoManga.id
+                2 -> b.onboardingRepoNovel.id
+                else -> b.onboardingRepoAnime.id
+            }
+        )
+        if (b.onboardingRepoInput.text.isNullOrEmpty() && savedRepoInput.isNotEmpty()) {
+            b.onboardingRepoInput.setText(savedRepoInput)
+            b.onboardingRepoInput.setSelection(savedRepoInput.length)
         }
-        updateHelperText()
+        updateHelperText(clearStatus = false)
 
-        fun submitRepo() {
-            val raw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
-            if (raw.isBlank()) return
-            if (isCloudstream()) {
+        b.onboardingRepoPlatformGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) {
+                cloudstreamJob?.cancel()
+                cloudstreamJob = null
+                b.onboardingRepoAddButton.isEnabled = true
+                updateHelperText(clearStatus = true)
+            }
+        }
+        b.onboardingRepoMediaGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) updateHelperText(clearStatus = true)
+        }
+        b.onboardingRepoInput.doAfterTextChanged { text ->
+            savedRepoInput = text?.toString().orEmpty()
+            if (b.onboardingRepoInputLayout.error != null) {
                 b.onboardingRepoInputLayout.error = null
                 b.onboardingRepoInputLayout.isErrorEnabled = false
-                b.onboardingRepoAddButton.isEnabled = false
-                lifecycleScope.launch {
-                    val repo = withContext(Dispatchers.IO) {
-                        CloudstreamRepositoryManager.addRepository(raw)
-                    }
-                    if (isFinishing || isDestroyed) return@launch
-                    b.onboardingRepoAddButton.isEnabled = true
-                    if (repo != null) {
-                        b.onboardingRepoInput.text?.clear()
-                        b.onboardingRepoStatus.isVisible = true
-                        b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
-                    } else {
-                        b.onboardingRepoInputLayout.isErrorEnabled = true
-                        b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_cloudstream_error)
+            }
+        }
+
+        fun submitRepo() {
+            if (!b.onboardingRepoAddButton.isEnabled) return
+            val raw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
+            if (raw.isBlank()) {
+                b.onboardingRepoInputLayout.isErrorEnabled = true
+                b.onboardingRepoInputLayout.error = getString(
+                    if (isCloudstream()) R.string.cloudstream_repository_invalid
+                    else R.string.onboarding_repo_hint
+                )
+                return
+            }
+
+            if (isCloudstream()) {
+                if (CloudstreamRepositoryManager.resolveUrl(raw) == null) {
+                    b.onboardingRepoInputLayout.isErrorEnabled = true
+                    b.onboardingRepoInputLayout.error = getString(R.string.cloudstream_repository_invalid)
+                    return
+                }
+                if (CloudstreamRepositoryManager.hasRepository(raw)) {
+                    b.onboardingRepoInputLayout.error = null
+                    b.onboardingRepoInputLayout.isErrorEnabled = false
+                    b.onboardingRepoStatus.isVisible = true
+                    b.onboardingRepoStatusText.setText(R.string.onboarding_repo_already_added)
+                    return
+                }
+                b.onboardingRepoInputLayout.error = null
+                b.onboardingRepoInputLayout.isErrorEnabled = false
+                AddRepositoryBottomSheet.addRepoWarning(this) {
+                    val expectedRaw = raw
+                    b.onboardingRepoAddButton.isEnabled = false
+                    cloudstreamJob?.cancel()
+                    cloudstreamJob = lifecycleScope.launch {
+                        val repo = withContext(Dispatchers.IO) {
+                            CloudstreamRepositoryManager.addRepository(expectedRaw)
+                        }
+                        if (isFinishing || isDestroyed) return@launch
+                        b.onboardingRepoAddButton.isEnabled = true
+                        val currentRaw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
+                        if (!isCloudstream() || currentRaw != expectedRaw) return@launch
+                        if (repo != null) {
+                            CloudstreamExtensionManager.requestRefresh()
+                            b.onboardingRepoInput.text?.clear()
+                            b.onboardingRepoStatus.isVisible = true
+                            b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
+                        } else {
+                            b.onboardingRepoInputLayout.isErrorEnabled = true
+                            b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_cloudstream_error)
+                        }
                     }
                 }
                 return
@@ -397,26 +462,27 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             b.onboardingRepoInputLayout.error = null
             b.onboardingRepoInputLayout.isErrorEnabled = false
             val finalUrl = AddRepositoryBottomSheet.getRepoUrl(raw)
-            val pref = when (mediaType) {
-                MediaType.MANGA -> PrefName.MangaExtensionRepos
-                MediaType.NOVEL -> PrefName.NovelExtensionRepos
-                MediaType.ANIME -> PrefName.AnimeExtensionRepos
+            if (AddRepositoryBottomSheet.hasRepo(finalUrl, mediaType)) {
+                b.onboardingRepoStatus.isVisible = true
+                b.onboardingRepoStatusText.setText(R.string.onboarding_repo_already_added)
+                return
             }
             AddRepositoryBottomSheet.addRepoWarning(this) {
-                val existing = PrefManager.getVal<Set<String>>(pref).toMutableSet()
-                val added = existing.add(finalUrl)
-                if (added) PrefManager.setVal(pref, existing)
+                AddRepositoryBottomSheet.addRepo(finalUrl, mediaType)
                 b.onboardingRepoInput.text?.clear()
                 b.onboardingRepoStatus.isVisible = true
-                b.onboardingRepoStatusText.setText(
-                    if (added) R.string.onboarding_repo_added else R.string.onboarding_repo_already_added
-                )
+                b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
             }
         }
 
         b.onboardingRepoInputLayout.setEndIconOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val clipText = cm?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+            val clip = cm?.primaryClip
+            val clipText = if (clip != null && clip.itemCount > 0) {
+                runCatching { clip.getItemAt(0)?.coerceToText(this)?.toString()?.trim() }.getOrNull().orEmpty()
+            } else {
+                ""
+            }
             if (clipText.isNotEmpty()) {
                 b.onboardingRepoInput.setText(clipText)
                 b.onboardingRepoInput.setSelection(clipText.length)
@@ -445,9 +511,17 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
     companion object {
         const val EXTRA_MANUAL_REPLAY = "manual_replay"
         private const val STATE_PAGE = "onboarding_page"
+        private const val STATE_LOGO_ANIMATED = "onboarding_logo_animated"
+        private const val STATE_PENDING_AUTH = "onboarding_pending_auth"
+        private const val STATE_REPO_CLOUDSTREAM = "onboarding_repo_cloudstream"
+        private const val STATE_REPO_MEDIA = "onboarding_repo_media"
+        private const val STATE_REPO_INPUT = "onboarding_repo_input"
+        private const val AUTH_ANILIST = "anilist"
+        private const val AUTH_MAL = "mal"
         private const val PAGE_COUNT = 4
         private const val PAGE_WELCOME = 0
         private const val PAGE_THEME = 1
         private const val PAGE_ACCOUNT = 2
+        private const val PAGE_REPOS = 3
     }
 }

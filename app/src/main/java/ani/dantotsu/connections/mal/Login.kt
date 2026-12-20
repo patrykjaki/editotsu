@@ -69,6 +69,14 @@ internal object MalCallback {
                     try {
                         val exchangeSuccess = MAL.exchangeAuthorizationCode(callbackResult.code, verifier)
                         if (exchangeSuccess) {
+                            if (ani.dantotsu.connections.anilist.Anilist.token.isNullOrBlank() &&
+                                ani.dantotsu.connections.anilist.Anilist.userid == null
+                            ) {
+                                ani.dantotsu.settings.saving.PrefManager.setVal(
+                                    ani.dantotsu.settings.saving.PrefName.RescueMode,
+                                    true,
+                                )
+                            }
                             if (!quiet) snackString(getString(R.string.getting_user_data))
                             // Name first so the login returns at once; avatar and stats after.
                             MAL.query.getUserData(quick = true)

@@ -59,7 +59,7 @@ internal class TrendingPageChrome {
         ready: Boolean,
     ): ViewPager2 {
         val tb = LayoutTrendingBinding.bind(root)
-        if (tb !== trendingBinding) loadedAvatarUrl = null
+        if (tb.root !== trendingBinding?.root) loadedAvatarUrl = null
         trendingBinding = tb
 
         val surfaceHigh = root.context.getThemeColor(MaterialR.attr.colorSurfaceContainerHigh)
@@ -172,6 +172,10 @@ internal class TrendingPageChrome {
             tb.userAvatar.scaleType = ImageView.ScaleType.FIT_CENTER
             tb.userAvatar.loadImage(avatarUrl)
             tb.userAvatar.imageTintList = null
+            ani.dantotsu.bottomBarOrNull?.refreshAccount()
+        } else if (avatarUrl == null && loadedAvatarUrl != null) {
+            loadedAvatarUrl = null
+            tb.userAvatar.setImageResource(R.drawable.ic_round_settings_24)
             ani.dantotsu.bottomBarOrNull?.refreshAccount()
         }
     }

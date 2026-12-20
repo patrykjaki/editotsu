@@ -3,9 +3,16 @@ package ani.dantotsu.settings.data
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.rows.ChoiceOption
 import android.app.Activity
+import android.net.Uri
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.appcompat.app.AlertDialog
+import androidx.documentfile.provider.DocumentFile
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.animethemes.ThemeFavourites
@@ -75,6 +82,31 @@ object BackupRestore {
                 }
             },
         )
+    }
+
+    /** Reads a backup document off the main thread and launches [restore]. */
+    fun restoreFromUriAsync(
+        activity: FragmentActivity,
+        uri: Uri,
+        confirm: Boolean = false,
+        onBeforeRestart: (() -> Unit)? = null,
+    ) {
+        val appContext = activity.applicationContext
+        activity.lifecycleScope.launch {
+            try {
+                val (bytes, name) = withContext(Dispatchers.IO) {
+                    val data = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IllegalStateException("Error reading backup file")
+                    val docName = DocumentFile.fromSingleUri(appContext, uri)?.name ?: "settings.ani"
+                    data to docName
+                }
+                if (activity.isFinishing || activity.isDestroyed) return@launch
+                restore(activity, bytes, name, confirm = confirm, onBeforeRestart = onBeforeRestart)
+            } catch (e: Exception) {
+                Logger.log(e)
+                toast(R.string.error_importing_settings)
+            }
+        }
     }
 
     /**

@@ -18,7 +18,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:importantForAccessibility="no"
-            android:src="@drawable/ic_anilist"
+            android:src="@drawable/ic_round_person_24"
             app:tint="?attr/colorPrimary" />
 
         <TextView
@@ -43,33 +43,37 @@
             android:id="@+id/onboardingAnilistButton"
             style="@style/Widget.Editotsu.Button"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="36dp"
             android:fontFamily="@font/poppins_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="56dp"
             android:text="@string/onboarding_sign_in_anilist"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:icon="@drawable/ic_anilist"
             app:iconGravity="textStart"
-            app:iconPadding="10dp" />
+            app:iconPadding="10dp"
+            app:iconSize="20dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/onboardingMalButton"
             style="@style/Widget.Editotsu.Button.Tonal"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
+            android:minHeight="56dp"
             android:text="@string/onboarding_sign_in_mal"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:icon="@drawable/ic_myanimelist"
             app:iconGravity="textStart"
-            app:iconPadding="10dp" />
+            app:iconPadding="10dp"
+            app:iconSize="24dp" />
 
         <TextView
             android:layout_width="match_parent"

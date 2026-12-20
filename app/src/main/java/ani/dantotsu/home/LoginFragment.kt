@@ -6,8 +6,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.documentfile.provider.DocumentFile
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
@@ -19,8 +21,6 @@ import ani.dantotsu.settings.data.BackupRestore
 import ani.dantotsu.settings.data.BetaMigrationClient
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.toast
-import ani.dantotsu.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,19 +33,7 @@ class LoginFragment : Fragment() {
     private val openDocumentLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val act = activity ?: return@registerForActivityResult
-            if (uri != null) {
-                try {
-                    val jsonString =
-                        act.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: throw Exception("Error reading file")
-                    val name =
-                        DocumentFile.fromSingleUri(act, uri)?.name ?: "settings"
-                    BackupRestore.restore(act, jsonString, name)
-                } catch (e: Exception) {
-                    Logger.log(e)
-                    toast(R.string.error_importing_settings)
-                }
-            }
+            if (uri != null) BackupRestore.restoreFromUriAsync(act, uri)
         }
 
     override fun onCreateView(
@@ -58,12 +46,28 @@ class LoginFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val baseTop = binding.loginContent.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            binding.loginContent.updatePadding(top = baseTop + top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
         val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
         if (rescueMode) {
-            binding.loginButton.setText(R.string.onboarding_sign_in_mal)
             binding.loginButton.setIconResource(R.drawable.ic_myanimelist)
-            binding.loginButton.setOnClickListener { MAL.loginIntent(requireActivity()) }
+            if (MAL.isLoginAvailable()) {
+                binding.loginButton.isEnabled = true
+                binding.loginButton.setText(R.string.onboarding_sign_in_mal)
+                binding.loginButton.setOnClickListener { MAL.loginIntent(requireActivity()) }
+            } else {
+                binding.loginButton.isEnabled = false
+                binding.loginButton.setText(R.string.mal_login_unavailable)
+                binding.loginButton.setOnClickListener(null)
+            }
         } else {
+            binding.loginButton.isEnabled = true
             binding.loginButton.setText(R.string.onboarding_sign_in_anilist)
             binding.loginButton.setIconResource(R.drawable.ic_anilist)
             binding.loginButton.setOnClickListener { Anilist.loginIntent(requireActivity()) }

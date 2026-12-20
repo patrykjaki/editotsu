@@ -131,6 +131,7 @@
         android:ellipsize="end"
         android:fontFamily="@font/poppins"
         android:gravity="center"
+        android:importantForAccessibility="no"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:textSize="12sp"

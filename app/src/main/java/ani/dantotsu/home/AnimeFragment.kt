@@ -263,8 +263,10 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             animePageAdapter.updateAvatar()
         }
 
+        var seasonJob: kotlinx.coroutines.Job? = null
         animePageAdapter.onSeasonClick = { i ->
-            scope.launch(Dispatchers.IO) {
+            seasonJob?.cancel()
+            seasonJob = scope.launch(Dispatchers.IO) {
                 model.loadTrending(i)
             }
         }
@@ -289,37 +291,40 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (it && !running) {
                 running = true
                 scope.launch {
-                    val ctx = context?.applicationContext ?: return@launch
-                    withContext(Dispatchers.IO) {
-                        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                        if (rescueMode) {
-                            withContext(Dispatchers.Main) { load() }
-                        } else {
-                            Anilist.userid =
-                                PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
-                                    ?.toIntOrNull()
-                            getUserId(ctx) {
-                                load()
+                    try {
+                        val ctx = context?.applicationContext ?: return@launch
+                        withContext(Dispatchers.IO) {
+                            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                            if (rescueMode) {
+                                withContext(Dispatchers.Main) { load() }
+                            } else {
+                                Anilist.userid =
+                                    PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
+                                        ?.toIntOrNull()
+                                getUserId(ctx) {
+                                    load()
+                                }
                             }
                         }
+                        val isPullToRefresh = _binding?.animeRefresh?.isRefreshing == true
+                        if (isPullToRefresh) {
+                            animePageAdapter.showSkeletons()
+                        }
+                        val loadedOk = withContext(Dispatchers.IO) {
+                            model.loadAll(
+                                onList = PrefManager.getVal(PrefName.PopularAnimeList),
+                                forceRefresh = isPullToRefresh,
+                            )
+                        }
+                        if (isPullToRefresh) {
+                            animePageAdapter.restoreLoadedSkeletons()
+                        }
+                        model.loaded = loadedOk
+                    } finally {
+                        live.postValue(false)
+                        _binding?.animeRefresh?.isRefreshing = false
+                        running = false
                     }
-                    val isPullToRefresh = _binding?.animeRefresh?.isRefreshing == true
-                    if (isPullToRefresh) {
-                        animePageAdapter.showSkeletons()
-                    }
-                    val loadedOk = withContext(Dispatchers.IO) {
-                        model.loadAll(
-                            onList = PrefManager.getVal(PrefName.PopularAnimeList),
-                            forceRefresh = isPullToRefresh,
-                        )
-                    }
-                    if (isPullToRefresh) {
-                        animePageAdapter.restoreLoadedSkeletons()
-                    }
-                    model.loaded = loadedOk
-                    live.postValue(false)
-                    _binding?.animeRefresh?.isRefreshing = false
-                    running = false
                 }
             }
         }

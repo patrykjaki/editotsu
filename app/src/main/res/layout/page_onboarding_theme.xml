@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/onboardingThemeScroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -42,118 +42,14 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
-        <ani.dantotsu.others.ExpressiveSegmentGroup
-            android:id="@+id/onboardingDarkModeGroup"
-            style="@style/Widget.Editotsu.SegmentGroup"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/onboardingThemeSettingsList"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="24dp"
-            android:layout_marginTop="28dp"
-            app:selectionRequired="true"
-            app:singleSelection="true">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/onboardingModeAuto"
-                style="@style/Widget.Editotsu.Segment"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:contentDescription="@string/theme_mode_auto"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:tooltipText="@string/theme_mode_auto"
-                app:icon="@drawable/ic_round_brightness_auto_24"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                tools:ignore="UnusedAttribute" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/onboardingModeLight"
-                style="@style/Widget.Editotsu.Segment"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:contentDescription="@string/theme_mode_light"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:tooltipText="@string/theme_mode_light"
-                app:icon="@drawable/ic_round_brightness_high_24"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                tools:ignore="UnusedAttribute" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/onboardingModeDark"
-                style="@style/Widget.Editotsu.Segment"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:contentDescription="@string/theme_mode_dark"
-                android:minWidth="0dp"
-                android:paddingHorizontal="12dp"
-                android:tooltipText="@string/theme_mode_dark"
-                app:icon="@drawable/ic_round_brightness_4_24"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                tools:ignore="UnusedAttribute" />
-        </ani.dantotsu.others.ExpressiveSegmentGroup>
-
-        <include
-            android:id="@+id/onboardingThemePicker"
-            layout="@layout/item_setting_theme_picker"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="8dp"
-            android:layout_marginTop="16dp" />
-
-        <LinearLayout
-            android:id="@+id/onboardingOledRow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minHeight="64dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="24dp"
-            android:paddingVertical="10dp">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:text="@string/onboarding_theme_oled"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/poppins"
-                    android:text="@string/onboarding_theme_oled_desc"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/onboardingOledSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:clickable="false"
-                android:focusable="false" />
-        </LinearLayout>
+            android:layout_marginTop="16dp"
+            android:clipToPadding="false"
+            android:nestedScrollingEnabled="false"
+            android:overScrollMode="never" />
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

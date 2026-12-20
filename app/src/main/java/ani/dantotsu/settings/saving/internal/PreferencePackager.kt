@@ -212,6 +212,9 @@ class PreferencePackager {
             val result = mutableMapOf<String, Map<String, Any>>()
             for ((location, preferences) in map) {
                 result[location.name] = when (location) {
+                    Location.General -> packageOne(preferences) { key ->
+                        key != ani.dantotsu.settings.saving.PrefName.CloudstreamInstalledPlugins.name
+                    }
                     Location.Irrelevant -> packageOne(preferences) {
                         BackupSections.keepHistoryKey(it, includeDownloadKeys = includeDownloadKeys)
                     }

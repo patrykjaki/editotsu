@@ -37,14 +37,12 @@ object ThemeSwitch {
     const val SHEET_SETTLE_MS = 350L
     private const val FADE_MS = 220L
     private const val NIGHT_RECREATE_GUARD_MS = 120L
-    private const val BACKGROUND_DEBOUNCE_MS = 600L
 
     private val handler = Handler(Looper.getMainLooper())
     private var theme = 0
     private var createdCount = 0
     private var pending: Runnable? = null
     private var nightRecreateGuard: Runnable? = null
-    private var backgroundRecreate: Runnable? = null
     private var activeFade: ValueAnimator? = null
     private val fallback = Runnable {
         pending = null
@@ -58,8 +56,6 @@ object ThemeSwitch {
     /** The control that was tapped finishes its own motion first. */
     fun apply(activity: Activity, settleMs: Long = SETTLE_MS) {
         pending?.let(handler::removeCallbacks)
-        backgroundRecreate?.let(handler::removeCallbacks)
-        backgroundRecreate = null
         val run = Runnable { if (gone(activity)) left() else capture(activity) }
         pending = run
         handler.postDelayed(run, settleMs)
@@ -176,22 +172,10 @@ object ThemeSwitch {
         activity.overridePendingTransition(0, 0)
     }
 
-    private fun scheduleBackgroundFinish() {
-        backgroundRecreate?.let(handler::removeCallbacks)
-        val run = Runnable {
-            backgroundRecreate = null
-            if (pending == null && picture == null) finish()
-        }
-        backgroundRecreate = run
-        handler.postDelayed(run, BACKGROUND_DEBOUNCE_MS)
-    }
-
     private fun finish() {
         handler.removeCallbacks(fallback)
         nightRecreateGuard?.let(handler::removeCallbacks)
         nightRecreateGuard = null
-        backgroundRecreate?.let(handler::removeCallbacks)
-        backgroundRecreate = null
         pending = null
         picture = null
         pages { true }.forEach { it.recreate() }
@@ -212,6 +196,10 @@ object ThemeSwitch {
     fun started(activity: Activity) {
         val old = picture
         if (old == null || activity.javaClass != pictured) {
+            if (old != null) {
+                picture = null
+                pictured = null
+            }
             val made = madeWith[activity]
             if (made != null && made != theme &&
                 activity !is PlayerActivity && activity !is MangaReaderActivity
@@ -223,6 +211,7 @@ object ThemeSwitch {
             return
         }
         picture = null
+        pictured = null
         nightRecreateGuard?.let(handler::removeCallbacks)
         nightRecreateGuard = null
         val decor = activity.window.decorView as ViewGroup
@@ -232,16 +221,10 @@ object ThemeSwitch {
         decor.doOnPreDraw {
             it.post {
                 activeFade?.cancel()
-                var cancelled = false
                 val fade = ValueAnimator.ofInt(255, 0).apply {
                     duration = FADE_MS
                     interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
                     addUpdateListener { a -> cover.alpha = a.animatedValue as Int }
-                    addListener(object : android.animation.AnimatorListenerAdapter() {
-                        override fun onAnimationCancel(animation: android.animation.Animator) {
-                            cancelled = true
-                        }
-                    })
                     doOnEnd {
                         decor.overlay.remove(cover)
                         if (activeFade === this) activeFade = null

@@ -177,12 +177,22 @@ object CloudstreamExtensionManager {
             it.internalName == entry.plugin.internalName && it.repositoryUrl == entry.repositoryUrl
         }
 
-    private fun readInstalled(): List<CloudstreamInstalledPlugin> = runCatching {
-        val raw: String = PrefManager.getVal(PrefName.CloudstreamInstalledPlugins)
-        Mapper.json.decodeFromString(
-            ListSerializer(CloudstreamInstalledPlugin.serializer()), raw,
-        )
-    }.getOrElse { emptyList() }
+    private fun readInstalled(): List<CloudstreamInstalledPlugin> {
+        val list = runCatching {
+            val raw: String = PrefManager.getVal(PrefName.CloudstreamInstalledPlugins)
+            Mapper.json.decodeFromString(
+                ListSerializer(CloudstreamInstalledPlugin.serializer()), raw,
+            )
+        }.getOrElse { emptyList() }
+        val existing = list.filter { File(it.filePath).exists() }
+        if (existing.size != list.size) {
+            val raw = Mapper.json.encodeToString(
+                ListSerializer(CloudstreamInstalledPlugin.serializer()), existing,
+            )
+            PrefManager.setVal(PrefName.CloudstreamInstalledPlugins, raw)
+        }
+        return existing
+    }
 
     private fun persist(list: List<CloudstreamInstalledPlugin>) {
         _installed.value = list

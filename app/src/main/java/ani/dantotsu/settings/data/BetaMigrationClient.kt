@@ -46,16 +46,19 @@ object BetaMigrationClient {
         }.getOrDefault(false)
     }
 
-    /** Streams the signed beta migration envelope via ContentProvider pipe and opens the restore confirmation flow. */
-    fun importFromBeta(activity: Activity): Boolean {
-        if (!hasMigratableBeta(activity)) return false
+    private fun readExportBytes(context: Context): ByteArray? {
+        if (!hasMigratableBeta(context)) return null
         val uri = Uri.parse("content://${BetaMigrationProvider.authorityFor(BetaMigrationProvider.BETA_PACKAGE)}/export")
-        val bytes = runCatching {
-            activity.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        return runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         }.onFailure {
             Logger.log("Beta migration export failed: ${it.message}")
-        }.getOrNull() ?: return false
-        if (bytes.isEmpty()) return false
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Streams the signed beta migration envelope via ContentProvider pipe and opens the restore confirmation flow. */
+    fun importFromBeta(activity: Activity): Boolean {
+        val bytes = readExportBytes(activity) ?: return false
         BackupRestore.restore(
             activity = activity,
             bytes = bytes,
@@ -75,18 +78,10 @@ object BetaMigrationClient {
         onFinished: ((Boolean) -> Unit)? = null,
     ) {
         val appContext = activity.applicationContext
-        val uri = Uri.parse("content://${BetaMigrationProvider.authorityFor(BetaMigrationProvider.BETA_PACKAGE)}/export")
         activity.lifecycleScope.launch {
-            val bytes = withContext(Dispatchers.IO) {
-                if (!hasMigratableBeta(appContext)) return@withContext null
-                runCatching {
-                    appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                }.onFailure {
-                    Logger.log("Beta migration export failed: ${it.message}")
-                }.getOrNull()
-            }
+            val bytes = withContext(Dispatchers.IO) { readExportBytes(appContext) }
             if (activity.isFinishing || activity.isDestroyed) return@launch
-            if (bytes == null || bytes.isEmpty()) {
+            if (bytes == null) {
                 toast(R.string.beta_migration_failed)
                 onFinished?.invoke(false)
                 return@launch

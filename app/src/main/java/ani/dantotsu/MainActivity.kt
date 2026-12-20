@@ -243,10 +243,7 @@ class MainActivity : AppCompatActivity() {
                 showExtensionUpdateBanner(pendingExtUpdates)
             }
             if (fresh && PrefManager.getVal<Boolean>(PrefName.BetaMigrationPostStepsPending)) {
-                val needsFolder =
-                    PrefManager.getVal<String>(PrefName.DownloadsKeys).isNotBlank() &&
-                        PrefManager.getVal<String>(PrefName.DownloadsDir).isBlank()
-                if (needsFolder || BetaMigrationClient.isBetaInstalled(this)) {
+                if (BetaMigrationFinishSheet.hasPendingSteps(this)) {
                     if (supportFragmentManager.findFragmentByTag(BetaMigrationFinishSheet.TAG) == null) {
                         BetaMigrationFinishSheet().show(supportFragmentManager, BetaMigrationFinishSheet.TAG)
                     }
@@ -394,7 +391,9 @@ class MainActivity : AppCompatActivity() {
                 load = true
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !PrefManager.getVal<Boolean>(PrefName.BetaMigrationPostStepsPending)
+            ) {
                 if (!(PrefManager.getVal(PrefName.AllowOpeningLinks) as Boolean)) {
                     CustomBottomDialog.newInstance().apply {
                         title = this@MainActivity.getString(R.string.allow_opening_links_title)

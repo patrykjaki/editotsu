@@ -58,7 +58,7 @@ class CloudstreamRepoItem(
 }
 
 /**
- * Cloudstream repository management: add a repo.json link (or the megarepo shortcode), see the
+ * Cloudstream repository management: add a repo.json link or GitHub user/repo path, see the
  * added repositories and remove them. It is separate from the Aniyomi repositories sheet.
  */
 class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
