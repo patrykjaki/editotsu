@@ -42,6 +42,7 @@ class AnimeThemesList(
     private val openRows = mutableSetOf<Int>()
     private val revealed = mutableSetOf<Int>()
     private val rows = mutableMapOf<Int, ItemAnimeThemeRowBinding>()
+    private var audioState: ThemeAudioState = ThemeAudioState()
 
     init {
         binding.themesSettings.setOnClickListener { onSettings() }
@@ -149,6 +150,7 @@ class AnimeThemesList(
             row.themeMain.setOnLongClickListener { downloads.showMenu(row.themeDownload, shown[i], mediaId = 0); true }
         }
         bindFavourite(row, track)
+        applyPlayIcon(row, track)
         bindDownload(row, track)
 
         val count = choice.versions.size
@@ -204,19 +206,38 @@ class AnimeThemesList(
         }
     }
 
+    private fun applyFavourite(row: ItemAnimeThemeRowBinding, track: ThemeTrack, animate: Boolean) {
+        val fav = ThemeFavourites.isFavourite(track.themeId)
+        ani.dantotsu.others.applyFavouriteHeart(row.themeFavourite, fav, animate)
+        val label = context.getString(if (fav) R.string.theme_favourite_remove else R.string.theme_favourite_add)
+        row.themeFavourite.contentDescription = label
+        row.themeFavourite.tooltipText = label
+    }
+
+    private fun applyPlayIcon(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {
+        val playing = audioState.matches(track) && audioState.playing
+        row.themePlay.setImageResource(
+            if (playing) R.drawable.ic_round_pause_24 else R.drawable.ic_round_play_arrow_24
+        )
+    }
+
     private fun bindFavourite(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {
-        fun apply(animate: Boolean) {
-            val fav = ThemeFavourites.isFavourite(track.themeId)
-            ani.dantotsu.others.applyFavouriteHeart(row.themeFavourite, fav, animate)
-            val label = context.getString(if (fav) R.string.theme_favourite_remove else R.string.theme_favourite_add)
-            row.themeFavourite.contentDescription = label
-            row.themeFavourite.tooltipText = label
-        }
-        apply(animate = false)
+        applyFavourite(row, track, animate = false)
         row.themeFavourite.setOnClickListener {
             ThemeFavourites.toggle(track.mediaId, track.showTitle, track)
-            apply(animate = true)
+            applyFavourite(row, track, animate = true)
         }
+    }
+
+    /** Refreshes favourite heart icons across all rows after changes from the player sheet or elsewhere. */
+    fun refreshFavourites() {
+        rows.forEach { (i, row) -> applyFavourite(row, shown[i], animate = false) }
+    }
+
+    /** Updates play/pause icons across all rows to reflect background audio playback. */
+    fun updatePlayingState(state: ThemeAudioState) {
+        audioState = state
+        rows.forEach { (i, row) -> applyPlayIcon(row, shown[i]) }
     }
 
     /** "Artist · Eps 1–12"; empty when both are missing. */

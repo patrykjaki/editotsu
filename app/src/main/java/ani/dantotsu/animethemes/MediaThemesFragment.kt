@@ -6,14 +6,15 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import ani.dantotsu.R
 import ani.dantotsu.databinding.FragmentMediaThemesBinding
 import ani.dantotsu.databinding.ItemTitleTextBinding
@@ -75,6 +76,16 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 bottom = if (visible) extraMiniPad else 0,
             )
         }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    ThemeFavourites.flow.collect { list?.refreshFavourites() }
+                }
+                launch {
+                    ThemeAudioSession.state.collect { list?.updatePlayingState(it) }
+                }
+            }
+        }
         model.scrolledToTop.observe(viewLifecycleOwner) { if (it) binding.themesScroll.scrollTo(0, 0) }
         model.getMedia().observe(viewLifecycleOwner) { media ->
             if (media?.anime != null && shownFor != media.id) {
@@ -135,6 +146,7 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 downloads = controls,
             )
         list = themes
+        themes.updatePlayingState(ThemeAudioSession.state.value)
         binding.themesContent.addView(themes.root)
         controls.refresh(themes.shownTracks())
     }
@@ -196,7 +208,7 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             return
         }
         // Audio only may have changed on the Themes screen.
-        _binding?.themesContent?.findViewById<ImageButton>(R.id.themesAudioOnly)?.let(ThemeAudioToggle::show)
+        _binding?.themesContent?.findViewById<com.google.android.material.button.MaterialButton>(R.id.themesAudioOnly)?.let(ThemeAudioToggle::show)
         // Downloads may have finished or been deleted on the Themes screen.
         list?.let { downloads?.refresh(it.shownTracks()) }
     }

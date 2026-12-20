@@ -1,6 +1,5 @@
 package ani.dantotsu.settings
 
-import android.graphics.drawable.Animatable
 import android.os.Build.BRAND
 import android.os.Build.DEVICE
 import android.os.Build.SUPPORTED_ABIS
@@ -183,12 +182,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             }
 
 
-            (settingsLogo.drawable as Animatable).start()
+            settingsLogo.play()
             val array = resources.getStringArray(R.array.tips)
 
-            settingsLogo.setSafeOnClickListener {
+            settingsLogo.setOnLogoClickListener {
                 cursedCounter++
-                (settingsLogo.drawable as Animatable).start()
                 if (cursedCounter % 16 == 0) {
                     val oldVal: Boolean = PrefManager.getVal(PrefName.OC)
                     if (!oldVal) {
@@ -200,7 +198,6 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
                 } else {
                     snackString(array[(Math.random() * array.size).toInt()], context)
                 }
-
             }
 
             // Main scope: cancelled with the activity, and show() never runs after it stopped.

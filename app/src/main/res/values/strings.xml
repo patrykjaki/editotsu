@@ -4,7 +4,7 @@
     <string name="preference_file_key" translatable="false">dantotsuprefs</string>
 
     <string name="app_name" translatable="false">Editotsu</string>
-    <string name="slogan">The MPV-powered anime &amp; manga client for Android.</string>
+    <string name="slogan">Track, watch, and read in one place.</string>
 
 
     <string name="account_login">Login</string>
@@ -1906,10 +1906,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="auto_backup_interval_off">Off</string>
     <string name="auto_backup_interval_6h">Every 6 hours</string>
     <string name="auto_backup_interval_12h">Every 12 hours</string>
-    <string name="auto_backup_interval_24h">Daily (24 hours)</string>
-    <string name="auto_backup_interval_48h">Every 2 days (48 hours)</string>
+    <string name="auto_backup_interval_24h">Daily</string>
+    <string name="auto_backup_interval_48h">Every 2 days</string>
     <string name="auto_backup_interval_weekly">Weekly</string>
-    <string name="auto_backup_max_copies">Backups to retain</string>
+    <string name="auto_backup_max_copies">Backups to keep</string>
     <string name="last_auto_backup">Last Auto-Backup: %1$s</string>
     <string name="last_auto_backup_never">Last Auto-Backup: Never</string>
     <string name="backup_now">Back up now</string>
@@ -1928,7 +1928,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="backup_missing_extensions_message">These extensions from the backup are not installed. Their repos are restored, so you can install them from Extensions.</string>
     <string name="restore_backup">Restore backup</string>
     <string name="restore_backup_desc">Restore from a .ani or .sani backup file</string>
-    <string name="change_download_directory">Change download directory</string>
+    <string name="change_download_directory">Downloads folder</string>
     <string name="change_download_directory_desc">Choose a directory to store downloads</string>
     <string name="change_download_directory_confirm">Are you sure you want to change the download directory? Existing downloads will remain in the old directory.</string>
     <string name="download_paused_fgs_limit">Downloads paused: Android\'s daily background limit</string>
@@ -2429,7 +2429,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_perm_grant">Allow</string>
     <string name="onboarding_perm_granted">Allowed</string>
     <string name="onboarding_storage_title">Storage &amp; backups</string>
-    <string name="onboarding_storage_subtitle">Choose where downloads are saved and turn on automatic backups so you never lose your setup.</string>
+    <string name="onboarding_storage_subtitle">Pick a downloads folder and turn on automatic backups.</string>
     <string name="onboarding_account_title">Connect an account</string>
     <string name="onboarding_account_subtitle">Sign in to sync your lists and progress, or skip and browse freely.</string>
     <string name="onboarding_account_connected">Connected</string>
@@ -2450,15 +2450,17 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_added">Repository added</string>
     <string name="onboarding_repo_already_added">Already added</string>
     <string name="onboarding_done_title">You\'re all set</string>
-    <string name="onboarding_done_subtitle">A few things worth trying once you\'re in:</string>
-    <string name="onboarding_tip_gestures_title">Quick gestures</string>
-    <string name="onboarding_tip_gestures_desc">Slide across the bottom bar to switch tabs, or hold your avatar to open Settings.</string>
-    <string name="onboarding_tip_themes_title">AnimeThemes &amp; radio</string>
-    <string name="onboarding_tip_themes_desc">Play openings and endings from any anime page with shuffle radio and downloads.</string>
-    <string name="onboarding_tip_player_title">mpv &amp; GPU upscaling</string>
-    <string name="onboarding_tip_player_desc">Hardware decoding, Vulkan CuNNy shaders, and picture-in-picture playback.</string>
-    <string name="onboarding_tip_modes_title">Rescue &amp; Incognito</string>
-    <string name="onboarding_tip_modes_desc">Tap your avatar to switch to MAL when AniList is down, or browse without tracking.</string>
+    <string name="onboarding_done_subtitle">Fine-tune anything else now, or dive right in.</string>
+    <string name="onboarding_next_home_title">Customize home &amp; cards</string>
+    <string name="onboarding_next_home_desc">Reorder Home sections and pick your card style.</string>
+    <string name="onboarding_next_player_title">Player &amp; GPU upscaling</string>
+    <string name="onboarding_next_player_desc">Configure mpv, Vulkan upscaling, and skip timestamps.</string>
+    <string name="onboarding_next_reader_title">Reader settings</string>
+    <string name="onboarding_next_reader_desc">Choose reading direction, page layout, and scaling.</string>
+    <string name="onboarding_next_sources_title">Extensions &amp; sources</string>
+    <string name="onboarding_next_sources_desc">Manage repositories, DNS over HTTPS, and sources.</string>
+    <string name="onboarding_next_faq_title">Tips &amp; FAQ</string>
+    <string name="onboarding_next_faq_desc">Gestures, AnimeThemes radio, Rescue mode, and help.</string>
     <string name="onboarding_setup_guide">Setup guide</string>
     <string name="beta_migration_failed">Could not import from Editotsu β</string>
     <string name="beta_migration_finish_title">Finish your move</string>

@@ -2,6 +2,7 @@ package ani.dantotsu.animethemes
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -18,6 +19,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetThemeNowPlayingBinding
+import ani.dantotsu.getThemeColor
 import com.bumptech.glide.Glide
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
@@ -88,6 +90,11 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    ThemeFavourites.flow.collect {
+                        lastTrack?.let { t -> updateFavouriteButton(ThemeFavourites.isFavourite(t.themeId)) }
+                    }
+                }
                 ThemeAudioSession.state.collect { state ->
                     val track = state.track
                     if (!state.active || track == null) {
@@ -167,9 +174,22 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
     }
 
     private fun updateFavouriteButton(isFav: Boolean) {
+        val ctx = binding.nowPlayingFavourite.context
+        binding.nowPlayingFavourite.isSelected = isFav
         binding.nowPlayingFavourite.setIconResource(
             if (isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24,
         )
+        val bg = ctx.getThemeColor(
+            if (isFav) com.google.android.material.R.attr.colorPrimaryContainer
+            else com.google.android.material.R.attr.colorSecondaryContainer
+        )
+        val fg = ctx.getThemeColor(
+            if (isFav) com.google.android.material.R.attr.colorOnPrimaryContainer
+            else com.google.android.material.R.attr.colorOnSecondaryContainer
+        )
+        binding.nowPlayingFavourite.backgroundTintList = ColorStateList.valueOf(bg)
+        binding.nowPlayingFavourite.setTextColor(fg)
+        binding.nowPlayingFavourite.iconTint = ColorStateList.valueOf(fg)
     }
 
     override fun onDestroyView() {

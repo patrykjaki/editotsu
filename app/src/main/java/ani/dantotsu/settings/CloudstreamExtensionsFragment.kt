@@ -16,6 +16,7 @@ import ani.dantotsu.R
 import ani.dantotsu.cloudstream.CloudstreamExtensionManager
 import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
 import ani.dantotsu.cloudstream.CloudstreamPluginEntry
+import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
 import ani.dantotsu.databinding.FragmentExtensionsBinding
 import ani.dantotsu.databinding.ItemExtensionBinding
 import ani.dantotsu.loadImage
@@ -72,13 +73,19 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
                 it.repositoryName.lowercase(Locale.ROOT).contains(text)
         }
         adapter.submitList(filtered)
-        val empty = filtered.isEmpty()
-        binding.extensionsEmpty.isVisible = empty
-        if (empty) {
-            binding.extensionsEmptyText.setText(R.string.cloudstream_no_available)
-            binding.extensionsEmptySubtitle.setText(R.string.cloudstream_no_available_desc)
-            binding.extensionsEmptyAction.isVisible = false
-        }
+        ExtensionEmptyState.onCloudstreamList(
+            views = ExtensionEmptyState.Views(
+                root = binding.extensionsEmpty,
+                icon = binding.extensionsEmptyIcon,
+                text = binding.extensionsEmptyText,
+                subtitle = binding.extensionsEmptySubtitle,
+                action = binding.extensionsEmptyAction,
+            ),
+            itemCount = filtered.size,
+            query = query,
+            installedPage = false,
+            hasRepos = CloudstreamRepositoryManager.repositories().isNotEmpty(),
+        )
     }
 
     private fun install(entry: CloudstreamPluginEntry) {
@@ -189,13 +196,19 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
             it.name.lowercase(Locale.ROOT).contains(text)
         }
         adapter.submitList(filtered)
-        val empty = filtered.isEmpty()
-        binding.extensionsEmpty.isVisible = empty
-        if (empty) {
-            binding.extensionsEmptyText.setText(R.string.cloudstream_no_installed)
-            binding.extensionsEmptySubtitle.setText(R.string.cloudstream_no_installed_desc)
-            binding.extensionsEmptyAction.isVisible = false
-        }
+        ExtensionEmptyState.onCloudstreamList(
+            views = ExtensionEmptyState.Views(
+                root = binding.extensionsEmpty,
+                icon = binding.extensionsEmptyIcon,
+                text = binding.extensionsEmptyText,
+                subtitle = binding.extensionsEmptySubtitle,
+                action = binding.extensionsEmptyAction,
+            ),
+            itemCount = filtered.size,
+            query = query,
+            installedPage = true,
+            hasRepos = true,
+        )
     }
 
     private fun remove(plugin: CloudstreamInstalledPlugin) {

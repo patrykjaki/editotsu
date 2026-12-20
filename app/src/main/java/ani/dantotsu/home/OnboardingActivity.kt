@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -52,15 +51,22 @@ import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.AppearanceScreen
+import ani.dantotsu.settings.FAQActivity
 import ani.dantotsu.settings.data.BackupRestore
 import ani.dantotsu.settings.data.BetaMigrationClient
 import ani.dantotsu.settings.data.DataScreen
 import ani.dantotsu.settings.rows.RowAdapter
 import ani.dantotsu.settings.rows.ScreenItems
+import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.rows.SettingsHost
+import ani.dantotsu.settings.rows.SettingsScreenActivity
+import ani.dantotsu.settings.rows.actionRow
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.screens.PlayerScreen
+import ani.dantotsu.settings.screens.ReaderScreen
+import ani.dantotsu.settings.screens.SourcesScreen
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.util.LauncherWrapper
@@ -338,7 +344,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private fun bindWelcome(b: PageOnboardingWelcomeBinding) {
         if (!logoAnimated) {
             logoAnimated = true
-            (b.onboardingLogo.drawable as? Animatable)?.start()
+            b.onboardingLogo.play()
         }
         b.onboardingBetaCard.isVisible = betaAvailable
         b.onboardingBetaImportButton.setOnClickListener {
@@ -470,15 +476,72 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun bindDone(b: PageOnboardingDoneBinding) {
-        val rows = listOf(
-            b.onboardingTipGesturesRow,
-            b.onboardingTipThemesRow,
-            b.onboardingTipPlayerRow,
-            b.onboardingTipModesRow,
+        val adapter = bindSettingsList(b.onboardingDoneList)
+        adapter.submitList(
+            ScreenItems.build(
+                listOf(
+                    Section(
+                        0,
+                        listOf(
+                            actionRow(
+                                "done_home",
+                                R.string.onboarding_next_home_title,
+                                R.string.onboarding_next_home_desc,
+                                R.drawable.ic_round_grid_view_24,
+                                opensScreen = true,
+                            ) { host, _ ->
+                                host.activity.startActivity(
+                                    SettingsScreenActivity.intent(host.activity, AppearanceScreen, PrefName.HomeLayout.name)
+                                )
+                            },
+                            actionRow(
+                                "done_player",
+                                R.string.onboarding_next_player_title,
+                                R.string.onboarding_next_player_desc,
+                                R.drawable.ic_round_high_quality_24,
+                                opensScreen = true,
+                            ) { host, _ ->
+                                host.activity.startActivity(
+                                    SettingsScreenActivity.intent(host.activity, PlayerScreen, "upscaler")
+                                )
+                            },
+                            actionRow(
+                                "done_reader",
+                                R.string.onboarding_next_reader_title,
+                                R.string.onboarding_next_reader_desc,
+                                R.drawable.ic_round_reader_settings,
+                                opensScreen = true,
+                            ) { host, _ ->
+                                host.activity.startActivity(
+                                    SettingsScreenActivity.intent(host.activity, ReaderScreen)
+                                )
+                            },
+                            actionRow(
+                                "done_sources",
+                                R.string.onboarding_next_sources_title,
+                                R.string.onboarding_next_sources_desc,
+                                R.drawable.ic_extension,
+                                opensScreen = true,
+                            ) { host, _ ->
+                                host.activity.startActivity(
+                                    SettingsScreenActivity.intent(host.activity, SourcesScreen)
+                                )
+                            },
+                            actionRow(
+                                "done_faq",
+                                R.string.onboarding_next_faq_title,
+                                R.string.onboarding_next_faq_desc,
+                                R.drawable.ic_round_help_24,
+                                opensScreen = true,
+                            ) { host, _ ->
+                                host.activity.startActivity(Intent(host.activity, FAQActivity::class.java))
+                            },
+                        ),
+                    )
+                ),
+                emptySet(),
+            )
         )
-        rows.forEachIndexed { index, row ->
-            SettingsCards.apply(row, first = index == 0, last = index == rows.lastIndex)
-        }
     }
 
     private fun bindRepos(b: PageOnboardingReposBinding) {

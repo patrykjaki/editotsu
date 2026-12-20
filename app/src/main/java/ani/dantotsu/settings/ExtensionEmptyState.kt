@@ -79,7 +79,12 @@ object ExtensionEmptyState {
         render(views, type, query, kind(itemCount, query, true, true))
     }
 
-    private fun render(views: Views, type: MediaType, query: String, kind: Kind) {
+    fun onCloudstreamList(views: Views, itemCount: Int, query: String, installedPage: Boolean, hasRepos: Boolean) {
+        views.loading?.isVisible = false
+        render(views, MediaType.ANIME, query, kind(itemCount, query, installedPage, hasRepos), cloudstream = true)
+    }
+
+    private fun render(views: Views, type: MediaType, query: String, kind: Kind, cloudstream: Boolean = false) {
         views.root.isVisible = kind != Kind.NONE
         if (kind == Kind.NONE) return
         val context = views.root.context
@@ -93,14 +98,16 @@ object ExtensionEmptyState {
         views.text.text = when (kind) {
             Kind.NO_MATCH -> context.getString(R.string.extensions_empty_search, query.trim())
             Kind.NO_INSTALLED -> context.getString(
-                when (type) {
+                if (cloudstream) R.string.cloudstream_no_installed
+                else when (type) {
                     MediaType.ANIME -> R.string.extensions_empty_installed_anime
                     MediaType.MANGA -> R.string.extensions_empty_installed_manga
                     MediaType.NOVEL -> R.string.extensions_empty_installed_novel
                 }
             )
             Kind.NO_REPOS -> context.getString(
-                when (type) {
+                if (cloudstream) R.string.cloudstream_no_repositories
+                else when (type) {
                     MediaType.ANIME -> R.string.extensions_empty_repos_anime
                     MediaType.MANGA -> R.string.extensions_empty_repos_manga
                     MediaType.NOVEL -> R.string.extensions_empty_repos_novel

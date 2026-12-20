@@ -52,7 +52,7 @@
                     android:text="@string/settings"
                     android:textSize="28sp" />
 
-                <ImageView
+                <ani.dantotsu.others.EditotsuLogoView
                     android:id="@+id/settingsLogo"
                     android:layout_width="96dp"
                     android:layout_height="96dp"

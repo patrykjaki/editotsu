@@ -144,7 +144,10 @@ object ThemeAudioSession {
     fun togglePlayPause() {
         runOnMain {
             val p = player ?: return@runOnMain
-            if (p.isPlaying || p.playWhenReady) {
+            if (p.playbackState == Player.STATE_ENDED) {
+                p.seekTo(0L)
+                p.play()
+            } else if (p.isPlaying) {
                 p.pause()
             } else {
                 p.play()
