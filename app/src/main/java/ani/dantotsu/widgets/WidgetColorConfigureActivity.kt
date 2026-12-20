@@ -10,17 +10,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import ani.dantotsu.R
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.settings.rows.ColorPickerSheet
 import ani.dantotsu.themes.ThemeManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
-import eltos.simpledialogfragment.SimpleDialog
-import eltos.simpledialogfragment.color.SimpleColorDialog
 
 /**
  * Shared base activity for AppWidget color-configuration screens ([ProfileStatsConfigure],
- * [UpcomingWidgetConfigure]). Owns color picker dialogs, Use-App-Theme switch, and widget confirmation.
+ * [UpcomingWidgetConfigure]). Owns color picker sheets, Use-App-Theme switch, and widget confirmation.
  */
-abstract class WidgetColorConfigureActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListener {
+abstract class WidgetColorConfigureActivity : AppCompatActivity() {
 
     protected data class ColorSlot(
         val prefKey: String,
@@ -67,16 +66,20 @@ abstract class WidgetColorConfigureActivity : AppCompatActivity(), SimpleDialog.
             slot.button.iconTint = ColorStateList.valueOf(current)
             slot.button.setOnClickListener {
                 val latest = prefs.getInt(slot.prefKey, slot.defaultColor)
-                SimpleColorDialog().title(R.string.custom_theme)
-                    .colorPreset(latest)
-                    .colors(this, SimpleColorDialog.MATERIAL_COLOR_PALLET)
-                    .setupColorWheelAlpha(slot.allowAlpha)
-                    .allowCustom(true)
-                    .showOutline(0x46000000)
-                    .gridNumColumn(5)
-                    .choiceMode(SimpleColorDialog.SINGLE_CHOICE)
-                    .neg()
-                    .show(this, slot.prefKey)
+                ColorPickerSheet.show(
+                    context = this,
+                    title = getString(R.string.custom_theme).trimEnd(':'),
+                    initialColor = latest,
+                    allowAlpha = slot.allowAlpha,
+                ) { color ->
+                    if (!isMonetEnabled) {
+                        getSharedPreferences(prefsName(appWidgetId), Context.MODE_PRIVATE)
+                            .edit()
+                            .putInt(slot.prefKey, color)
+                            .apply()
+                        slot.button.iconTint = ColorStateList.valueOf(color)
+                    }
+                }
             }
         }
 
@@ -109,18 +112,5 @@ abstract class WidgetColorConfigureActivity : AppCompatActivity(), SimpleDialog.
             }
             apply()
         }
-    }
-
-    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean {
-        if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE && !isMonetEnabled) {
-            val slot = slots.firstOrNull { it.prefKey == dialogTag } ?: return true
-            val color = extras.getInt(SimpleColorDialog.COLOR)
-            getSharedPreferences(prefsName(appWidgetId), Context.MODE_PRIVATE)
-                .edit()
-                .putInt(slot.prefKey, color)
-                .apply()
-            slot.button.iconTint = ColorStateList.valueOf(color)
-        }
-        return true
     }
 }

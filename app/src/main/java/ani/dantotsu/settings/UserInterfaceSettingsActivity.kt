@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.initActivity
+import ani.dantotsu.settings.rows.ColorPickerSheet
 import ani.dantotsu.settings.rows.Kind
 import ani.dantotsu.settings.rows.Row
 import ani.dantotsu.settings.rows.Section
@@ -32,8 +33,6 @@ import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.materialswitch.MaterialSwitch
-import eltos.simpledialogfragment.SimpleDialog
-import eltos.simpledialogfragment.color.SimpleColorDialog
 
 /** Same order as [ani.dantotsu.media.CoverCountMode]. */
 private val COVER_COUNT_LABELS = listOf(
@@ -45,15 +44,8 @@ private val COVER_COUNT_DETAILS = listOf(
 )
 
 /** Settings > Appearance ([AppearanceScreen]). Theme changes apply in place ([ThemeSwitch]). */
-class UserInterfaceSettingsActivity : SettingsScreenActivity(), SimpleDialog.OnDialogResultListener {
+class UserInterfaceSettingsActivity : SettingsScreenActivity() {
     override val screen get() = AppearanceScreen
-
-    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean =
-        AppearanceScreen.handleColorPickerResult(this, dialogTag, which, extras)
-
-    companion object {
-        const val COLOR_PICKER = "colorPicker"
-    }
 }
 
 /** Settings > Appearance: theme, general, home, animations, blur. */
@@ -132,29 +124,6 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
 
     /** Shared Appearance theme section for Onboarding Page 2. */
     fun onboardingThemeSection(): Section = Section(0, themeCoreRows())
-
-    /** Handles [UserInterfaceSettingsActivity.COLOR_PICKER] results for both Settings and Onboarding. */
-    fun handleColorPickerResult(
-        activity: android.app.Activity,
-        dialogTag: String,
-        which: Int,
-        extras: Bundle,
-    ): Boolean {
-        if (dialogTag == UserInterfaceSettingsActivity.COLOR_PICKER) {
-            if (which == SimpleDialog.OnDialogResultListener.BUTTON_POSITIVE) {
-                ThemeSwatchPicker.preserveScroll(activity)
-                val color = extras.getInt(SimpleColorDialog.COLOR)
-                PrefManager.setVal(PrefName.CustomThemeInt, color)
-                PrefManager.setVal(PrefName.UseCustomTheme, true)
-                PrefManager.setVal(PrefName.UseMaterialYou, false)
-                Logger.log("Custom Theme: $color")
-                ThemeSwitch.apply(activity)
-            } else {
-                ThemeSwatchPicker.clearSavedScroll()
-            }
-        }
-        return true
-    }
 
     /** Animation speed: slider position (multiplier) to stored duration scale. */
     private val SPEED_TO_PREF = mapOf(
@@ -238,14 +207,20 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         val activity = host.activity
         ThemeSwatchPicker.preserveScroll(activity)
         val originalColor: Int = PrefManager.getVal(PrefName.CustomThemeInt)
-
-        // a plain SimpleColorDialog survives rotation; handleColorPickerResult saves and reloads the theme
-        SimpleColorDialog.build().title(R.string.custom_theme)
-            .colorPreset(originalColor)
-            .colors(activity, SimpleColorDialog.MATERIAL_COLOR_PALLET)
-            .allowCustom(true).showOutline(0x46000000).gridNumColumn(5)
-            .choiceMode(SimpleColorDialog.SINGLE_CHOICE).neg()
-            .show(activity, UserInterfaceSettingsActivity.COLOR_PICKER)
+        ColorPickerSheet.show(
+            context = activity,
+            title = activity.getString(R.string.custom_theme).trimEnd(':'),
+            initialColor = originalColor,
+            allowAlpha = false,
+            onCancel = { ThemeSwatchPicker.clearSavedScroll() },
+        ) { color ->
+            ThemeSwatchPicker.preserveScroll(activity)
+            PrefManager.setVal(PrefName.CustomThemeInt, color)
+            PrefManager.setVal(PrefName.UseCustomTheme, true)
+            PrefManager.setVal(PrefName.UseMaterialYou, false)
+            Logger.log("Custom Theme: $color")
+            ThemeSwitch.apply(activity)
+        }
     }
 
     /** Home sections: show/hide each, drag to reorder; the first one stays first. */

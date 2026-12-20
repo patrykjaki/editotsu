@@ -28,13 +28,14 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri == null) return@registerForActivityResult
             val ctx = context ?: return@registerForActivityResult
-            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, flags) }
-            PrefManager.setVal(PrefName.DownloadsDir, uri.toString())
-            _binding?.migrationChooseFolderButton?.apply {
-                isEnabled = false
-                setText(R.string.beta_migration_folder_connected)
-                setIconResource(R.drawable.ic_round_check_circle_24)
+            if (ani.dantotsu.util.StoragePermissions.adoptDownloadsDir(ctx, uri)) {
+                _binding?.migrationChooseFolderButton?.apply {
+                    isEnabled = false
+                    setText(R.string.beta_migration_folder_connected)
+                    setIconResource(R.drawable.ic_round_check_circle_24)
+                }
+            } else {
+                ani.dantotsu.toast(ctx.getString(R.string.dir_error))
             }
         }
 

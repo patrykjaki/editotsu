@@ -1,11 +1,17 @@
 package ani.dantotsu.home
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.Animatable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
@@ -34,35 +40,42 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.ActivityOnboardingBinding
 import ani.dantotsu.databinding.PageOnboardingAccountBinding
+import ani.dantotsu.databinding.PageOnboardingPermissionsBinding
 import ani.dantotsu.databinding.PageOnboardingReposBinding
+import ani.dantotsu.databinding.PageOnboardingStorageBinding
 import ani.dantotsu.databinding.PageOnboardingThemeBinding
 import ani.dantotsu.databinding.PageOnboardingWelcomeBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.hasNotificationPermission
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.AppearanceScreen
 import ani.dantotsu.settings.data.BackupRestore
 import ani.dantotsu.settings.data.BetaMigrationClient
+import ani.dantotsu.settings.data.DataScreen
 import ani.dantotsu.settings.rows.RowAdapter
 import ani.dantotsu.settings.rows.ScreenItems
+import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.followThemeStatusBarIcons
-import eltos.simpledialogfragment.SimpleDialog
+import ani.dantotsu.util.LauncherWrapper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListener, SettingsHost {
+class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     override val activity: AppCompatActivity get() = this
 
     private lateinit var binding: ActivityOnboardingBinding
+    private lateinit var folderPicker: LauncherWrapper
     private var themeRows: RowAdapter? = null
+    private var storageRows: RowAdapter? = null
     private var currentPage = 0
     private var betaAvailable = false
     private var isManualReplay = false
@@ -83,6 +96,11 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             )
         }
 
+    private val notifPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            binding.onboardingPager.adapter?.notifyItemChanged(PAGE_PERMISSIONS)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeManager(this).applyTheme()
@@ -91,6 +109,9 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         binding = ActivityOnboardingBinding.inflate(layoutInflater)
         setContentView(binding.root)
         followThemeStatusBarIcons()
+
+        folderPicker = LauncherWrapper(this, ActivityResultContracts.OpenDocumentTree())
+        folderPicker.registerForCallback { refresh() }
 
         isManualReplay = intent.getBooleanExtra(EXTRA_MANUAL_REPLAY, false)
         currentPage = savedInstanceState?.getInt(STATE_PAGE, 0)?.coerceIn(0, PAGE_COUNT - 1) ?: 0
@@ -133,7 +154,9 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
 
     override fun onResume() {
         super.onResume()
-        themeRows?.let { refresh() }
+        refresh()
+        binding.onboardingPager.adapter?.notifyItemChanged(PAGE_PERMISSIONS)
+        binding.onboardingPager.adapter?.notifyItemChanged(PAGE_ACCOUNT)
         handlePendingAuthReturn()
     }
 
@@ -148,12 +171,14 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
     }
 
     override fun refresh() {
-        val adapter = themeRows ?: return
-        adapter.submitList(ScreenItems.build(listOf(AppearanceScreen.onboardingThemeSection()), emptySet()))
+        themeRows?.submitList(ScreenItems.build(listOf(AppearanceScreen.onboardingThemeSection()), emptySet()))
+        storageRows?.submitList(
+            ScreenItems.build(
+                listOf(DataScreen.onboardingStorageBackupSection { folderPicker.launch() }),
+                emptySet(),
+            )
+        )
     }
-
-    override fun onResult(dialogTag: String, which: Int, extras: Bundle): Boolean =
-        AppearanceScreen.handleColorPickerResult(this, dialogTag, which, extras)
 
     private fun handlePendingAuthReturn() {
         val pending = pendingAuthProvider ?: return
@@ -170,7 +195,6 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
                 binding.onboardingPager.setCurrentItem(PAGE_REPOS, true)
             }
             else -> {
-                // Cancelled or failed: stay on the account page with prefs unchanged.
                 if (binding.onboardingPager.currentItem != PAGE_ACCOUNT) {
                     binding.onboardingPager.setCurrentItem(PAGE_ACCOUNT, false)
                 }
@@ -231,7 +255,14 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
     private fun updateChrome(position: Int) {
         val activeColor = ColorStateList.valueOf(getThemeColor(androidx.appcompat.R.attr.colorPrimary))
         val inactiveColor = ColorStateList.valueOf(getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest))
-        val bars = listOf(binding.storyBar0, binding.storyBar1, binding.storyBar2, binding.storyBar3)
+        val bars = listOf(
+            binding.storyBar0,
+            binding.storyBar1,
+            binding.storyBar2,
+            binding.storyBar3,
+            binding.storyBar4,
+            binding.storyBar5,
+        )
         bars.forEachIndexed { index, view ->
             view.backgroundTintList = if (index <= position) activeColor else inactiveColor
         }
@@ -264,6 +295,8 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             return when (viewType) {
                 PAGE_WELCOME -> WelcomeHolder(PageOnboardingWelcomeBinding.inflate(inflater, parent, false))
                 PAGE_THEME -> ThemeHolder(PageOnboardingThemeBinding.inflate(inflater, parent, false))
+                PAGE_PERMISSIONS -> PermissionsHolder(PageOnboardingPermissionsBinding.inflate(inflater, parent, false))
+                PAGE_STORAGE -> StorageHolder(PageOnboardingStorageBinding.inflate(inflater, parent, false))
                 PAGE_ACCOUNT -> AccountHolder(PageOnboardingAccountBinding.inflate(inflater, parent, false))
                 else -> RepoHolder(PageOnboardingReposBinding.inflate(inflater, parent, false))
             }
@@ -273,6 +306,8 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
             when (holder) {
                 is WelcomeHolder -> bindWelcome(holder.binding)
                 is ThemeHolder -> bindTheme(holder.binding)
+                is PermissionsHolder -> bindPermissions(holder.binding)
+                is StorageHolder -> bindStorage(holder.binding)
                 is AccountHolder -> bindAccount(holder.binding)
                 is RepoHolder -> bindRepos(holder.binding)
             }
@@ -299,27 +334,99 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         }
     }
 
-    private fun bindTheme(b: PageOnboardingThemeBinding) {
-        val list = b.onboardingThemeSettingsList
+    private fun bindSettingsList(list: RecyclerView): RowAdapter {
         if (list.layoutManager == null) {
             list.layoutManager = LinearLayoutManager(this)
             (list.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         }
-        val adapter = (list.adapter as? RowAdapter) ?: RowAdapter(this).also {
-            list.adapter = it
-        }
-        themeRows = adapter
+        return (list.adapter as? RowAdapter) ?: RowAdapter(this).also { list.adapter = it }
+    }
+
+    private fun bindTheme(b: PageOnboardingThemeBinding) {
+        themeRows = bindSettingsList(b.onboardingThemeSettingsList)
         refresh()
     }
 
+    private fun bindStorage(b: PageOnboardingStorageBinding) {
+        storageRows = bindSettingsList(b.onboardingStorageSettingsList)
+        refresh()
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun bindPermissions(b: PageOnboardingPermissionsBinding) {
+        val showNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        b.onboardingPermNotifRow.isVisible = showNotif
+        val notifGranted = !showNotif || hasNotificationPermission(this)
+        val installGranted = packageManager.canRequestPackageInstalls()
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryGranted = pm?.isIgnoringBatteryOptimizations(packageName) == true
+
+        val visibleRows = listOfNotNull(
+            if (showNotif) b.onboardingPermNotifRow else null,
+            b.onboardingPermInstallRow,
+            b.onboardingPermBatteryRow,
+        )
+        visibleRows.forEachIndexed { index, row ->
+            SettingsCards.apply(row, first = index == 0, last = index == visibleRows.lastIndex)
+        }
+
+        b.onboardingPermNotifGrant.isVisible = !notifGranted
+        b.onboardingPermNotifDone.isVisible = notifGranted
+        b.onboardingPermNotifGrant.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        b.onboardingPermInstallGrant.isVisible = !installGranted
+        b.onboardingPermInstallDone.isVisible = installGranted
+        b.onboardingPermInstallGrant.setOnClickListener {
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                )
+            }
+        }
+
+        b.onboardingPermBatteryGrant.isVisible = !batteryGranted
+        b.onboardingPermBatteryDone.isVisible = batteryGranted
+        b.onboardingPermBatteryGrant.setOnClickListener {
+            val launched = runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                )
+            }.isSuccess
+            if (!launched) {
+                runCatching { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            }
+        }
+    }
+
     private fun bindAccount(b: PageOnboardingAccountBinding) {
+        val anilistConnected = !Anilist.token.isNullOrBlank() || Anilist.userid != null
+        val malConnected = !MAL.token.isNullOrBlank()
+
+        b.onboardingAnilistButton.setText(
+            if (anilistConnected) R.string.onboarding_perm_granted else R.string.onboarding_sign_in_anilist
+        )
+        if (anilistConnected) {
+            b.onboardingAnilistButton.setIconResource(R.drawable.ic_round_check_circle_24)
+        } else {
+            b.onboardingAnilistButton.setIconResource(R.drawable.ic_anilist)
+        }
         b.onboardingAnilistButton.setOnClickListener {
             pendingAuthProvider = AUTH_ANILIST
             Anilist.loginIntent(this)
         }
+
         if (MAL.isLoginAvailable()) {
             b.onboardingMalButton.isEnabled = true
-            b.onboardingMalButton.setText(R.string.onboarding_sign_in_mal)
+            b.onboardingMalButton.setText(
+                if (malConnected) R.string.onboarding_perm_granted else R.string.onboarding_sign_in_mal
+            )
+            b.onboardingMalButton.setIconResource(
+                if (malConnected) R.drawable.ic_round_check_circle_24 else R.drawable.ic_myanimelist
+            )
             b.onboardingMalButton.setOnClickListener {
                 pendingAuthProvider = AUTH_MAL
                 MAL.loginIntent(this)
@@ -505,6 +612,8 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
 
     private class WelcomeHolder(val binding: PageOnboardingWelcomeBinding) : RecyclerView.ViewHolder(binding.root)
     private class ThemeHolder(val binding: PageOnboardingThemeBinding) : RecyclerView.ViewHolder(binding.root)
+    private class PermissionsHolder(val binding: PageOnboardingPermissionsBinding) : RecyclerView.ViewHolder(binding.root)
+    private class StorageHolder(val binding: PageOnboardingStorageBinding) : RecyclerView.ViewHolder(binding.root)
     private class AccountHolder(val binding: PageOnboardingAccountBinding) : RecyclerView.ViewHolder(binding.root)
     private class RepoHolder(val binding: PageOnboardingReposBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -518,10 +627,12 @@ class OnboardingActivity : AppCompatActivity(), SimpleDialog.OnDialogResultListe
         private const val STATE_REPO_INPUT = "onboarding_repo_input"
         private const val AUTH_ANILIST = "anilist"
         private const val AUTH_MAL = "mal"
-        private const val PAGE_COUNT = 4
+        private const val PAGE_COUNT = 6
         private const val PAGE_WELCOME = 0
         private const val PAGE_THEME = 1
-        private const val PAGE_ACCOUNT = 2
-        private const val PAGE_REPOS = 3
+        private const val PAGE_PERMISSIONS = 2
+        private const val PAGE_STORAGE = 3
+        private const val PAGE_ACCOUNT = 4
+        private const val PAGE_REPOS = 5
     }
 }

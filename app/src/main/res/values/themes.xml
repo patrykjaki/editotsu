@@ -16,7 +16,7 @@
         <item name="android:spotShadowAlpha">0.08</item>
         <item name="snackbarStyle">@style/MySnackbar</item>
         <item name="snackbarButtonStyle">
-            @style/Widget.MaterialComponents.Button.TextButton.Snackbar
+            @style/Widget.Material3.Button.TextButton.Snackbar
         </item>
         <item name="snackbarTextViewStyle">@string/MySnackBarText</item>
         <item name="popupMenuStyle">@style/MyPopup</item>

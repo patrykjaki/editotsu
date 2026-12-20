@@ -119,7 +119,6 @@ readium-adapter-pdfium-navigator = { module = "org.readium.kotlin-toolkit:readiu
 image-decoder = { module = "ca.mpreg:imagedecoder", version.ref = "image-decoder" }
 mlkit-text-japanese = { module = "com.google.mlkit:text-recognition-japanese", version.ref = "mlkit-text-japanese" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text" }
-dialogs = "com.github.eltos:simpledialogfragments:3.10"
 charts = "com.github.AAChartModel:AAChartCore-Kotlin:8.2.1"
 
 # Markwon

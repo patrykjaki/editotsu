@@ -867,23 +867,20 @@ class MainActivity : AppCompatActivity() {
                 (uri.host == "add-repo" || uri.host == "extension-store")
             ) {
                 val url = uri.getQueryParameter("url") ?: throw Exception("No url for repo import")
-                val (prefName, name) = when (uri.scheme) {
-                    "tachiyomi" -> PrefName.MangaExtensionRepos to "Manga"
-                    "aniyomi" -> PrefName.AnimeExtensionRepos to "Anime"
-                    "novelyomi" -> PrefName.NovelExtensionRepos to "Novel"
+                val (mediaType, name) = when (uri.scheme) {
+                    "tachiyomi" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
+                    "aniyomi" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
+                    "novelyomi" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
                     "editotsu", "dantotsu" -> when (uri.getQueryParameter("type")?.lowercase()) {
-                        "anime" -> PrefName.AnimeExtensionRepos to "Anime"
-                        "manga" -> PrefName.MangaExtensionRepos to "Manga"
-                        "novel" -> PrefName.NovelExtensionRepos to "Novel"
+                        "anime" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
+                        "manga" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
+                        "novel" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
                         else -> throw Exception("Repo import needs type=anime|manga|novel")
                     }
                     else -> throw Exception("Invalid scheme")
                 }
-                val savedRepos: Set<String> = PrefManager.getVal(prefName)
-                val newRepos = savedRepos.toMutableSet()
                 AddRepositoryBottomSheet.addRepoWarning(this) {
-                    newRepos.add(url)
-                    PrefManager.setVal(prefName, newRepos)
+                    AddRepositoryBottomSheet.addRepo(url, mediaType)
                     toast(getString(R.string.extension_repo_added, name))
                 }
                 return

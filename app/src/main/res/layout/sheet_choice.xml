@@ -84,7 +84,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/choiceReset"
-            style="@style/Widget.Material3.Button.TextButton.Icon"
+            style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:contentDescription="@string/reset"
@@ -103,6 +103,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/choiceConfirm"
+            style="@style/Widget.Editotsu.Button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@font/poppins_semi_bold"

@@ -384,7 +384,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
                 .show()
         }
 
-        private fun prefFor(mediaType: MediaType): PrefName = when (mediaType) {
+        internal fun prefFor(mediaType: MediaType): PrefName = when (mediaType) {
             MediaType.ANIME -> PrefName.AnimeExtensionRepos
             MediaType.MANGA -> PrefName.MangaExtensionRepos
             MediaType.NOVEL -> PrefName.NovelExtensionRepos

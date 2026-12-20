@@ -131,11 +131,7 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
     internal fun parseNumber(text: String, range: IntRange): Int? =
         text.trim().toIntOrNull()?.takeIf { it in range }
 
-    private fun repoPref(type: MediaType) = when (type) {
-        MediaType.ANIME -> PrefName.AnimeExtensionRepos
-        MediaType.MANGA -> PrefName.MangaExtensionRepos
-        MediaType.NOVEL -> PrefName.NovelExtensionRepos
-    }
+    private fun repoPref(type: MediaType) = AddRepositoryBottomSheet.prefFor(type)
 
     private fun showRepos(list: ViewGroup, type: MediaType) {
         list.removeAllViews()

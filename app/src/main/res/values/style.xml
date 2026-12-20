@@ -34,9 +34,8 @@
         <item name="shapeAppearance">@style/ShapeAppearanceOverlay.Demo</item>
     </style>
 
-    <style name="ShapeAppearanceOverlay.Demo" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="ShapeAppearanceOverlay.Demo" parent="">
         <item name="cornerSize">28dp</item>
-        <item name="background">@id/bg</item>
         <item name="cornerFamily">rounded</item>
     </style>
 

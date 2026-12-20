@@ -203,14 +203,14 @@
 
                             </LinearLayout>
 
-                            <ProgressBar
+                            <com.google.android.material.progressindicator.LinearProgressIndicator
                                 android:id="@+id/homeUserDataProgressBar"
-                                style="?android:attr/progressBarStyleHorizontal"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_gravity="center"
                                 android:layout_marginEnd="16dp"
                                 android:indeterminate="true"
+                                app:trackCornerRadius="4dp"
                                 tools:visibility="gone" />
 
                         </FrameLayout>
@@ -629,8 +629,9 @@
                             android:alpha="0.58"
                             android:text="@string/empty" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/homeWatchingBrowseButton"
+                            style="@style/Widget.Editotsu.Button.Tonal"
                             android:layout_width="128dp"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
@@ -877,8 +878,9 @@
                             android:alpha="0.58"
                             android:text="@string/empty" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/homePlannedAnimeBrowseButton"
+                            style="@style/Widget.Editotsu.Button.Tonal"
                             android:layout_width="128dp"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
@@ -971,8 +973,9 @@
                             android:alpha="0.58"
                             android:text="@string/empty" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/homeReadingBrowseButton"
+                            style="@style/Widget.Editotsu.Button.Tonal"
                             android:layout_width="128dp"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
@@ -1156,8 +1159,9 @@
                             android:alpha="0.58"
                             android:text="@string/empty" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/homePlannedMangaBrowseButton"
+                            style="@style/Widget.Editotsu.Button.Tonal"
                             android:layout_width="128dp"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"

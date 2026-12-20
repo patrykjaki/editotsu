@@ -140,84 +140,8 @@ class SettingsDataActivity : SettingsScreenActivity() {
         if (uri != null) BackupRestore.restoreFromUriAsync(this, uri)
     }
 
-    internal fun downloadsPath(): String = getReadableDownloadPath(PrefManager.getVal(PrefName.DownloadsDir))
-
-    private fun getReadableDownloadPath(uriString: String): String {
-        val defaultPath =
-            "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path}/Editotsu"
-        if (uriString.isBlank()) return defaultPath
-
-        return try {
-            val uri = Uri.parse(uriString)
-
-            val docFile = DocumentFile.fromTreeUri(this, uri)
-            val resolvedPath = runCatching { docFile?.getAbsolutePath(this) }.getOrNull()
-            if (!resolvedPath.isNullOrBlank() && !resolvedPath.contains("/tree/") && !resolvedPath.contains("msd:")) {
-                return resolvedPath
-            }
-
-            val docId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
-                ?: uri.lastPathSegment ?: ""
-            if (docId.startsWith("msd:") || uriString.contains("msd:")) {
-                val mediaId = docId.substringAfterLast(":")
-                if (mediaId.isNotEmpty() && mediaId.all { it.isDigit() }) {
-                    val contentUri = MediaStore.Files.getContentUri("external")
-                    val projection = arrayOf(
-                        MediaStore.MediaColumns.DATA,
-                        MediaStore.MediaColumns.RELATIVE_PATH,
-                        MediaStore.MediaColumns.DISPLAY_NAME
-                    )
-                    contentResolver.query(
-                        contentUri,
-                        projection,
-                        "${MediaStore.MediaColumns._ID} = ?",
-                        arrayOf(mediaId),
-                        null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val dataIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
-                            if (dataIdx != -1) {
-                                val path = cursor.getString(dataIdx)
-                                if (!path.isNullOrBlank()) return path
-                            }
-                            val relIdx = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
-                            val nameIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-                            val rel = if (relIdx != -1) cursor.getString(relIdx) else null
-                            val name = if (nameIdx != -1) cursor.getString(nameIdx) else null
-                            if (!rel.isNullOrBlank()) {
-                                return "/storage/emulated/0/${rel.trimEnd('/')}"
-                            } else if (!name.isNullOrBlank()) {
-                                return "/storage/emulated/0/Download/$name"
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (docId.contains("primary:") || uriString.contains("primary:") || uriString.contains("primary%3A")) {
-                val decoded = Uri.decode(docId)
-                val relative = decoded.substringAfter("primary:").substringAfter("primary%3A").trimStart('/')
-                return "/storage/emulated/0/$relative"
-            }
-
-            if (docId.contains(":")) {
-                val volume = docId.substringBefore(":")
-                val relative = docId.substringAfter(":").trimStart('/')
-                if (volume.matches(Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}"))) {
-                    return "/storage/$volume/$relative"
-                }
-            }
-
-            val docName = docFile?.name
-            if (!docName.isNullOrBlank() && !docName.contains("msd:")) {
-                return "/storage/emulated/0/Download/$docName"
-            }
-
-            defaultPath
-        } catch (e: Exception) {
-            defaultPath
-        }
-    }
+    internal fun downloadsPath(): String =
+        ani.dantotsu.util.StoragePermissions.readableDownloadsPath(this, PrefManager.getVal(PrefName.DownloadsDir))
 
     private fun calculateCacheSize() {
         lifecycleScope.launch(Dispatchers.IO) {

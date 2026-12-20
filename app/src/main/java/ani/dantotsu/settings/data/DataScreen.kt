@@ -73,6 +73,38 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
         c.getString(R.string.auto_backup_interval_weekly),
     )
 
+    private fun downloadsDirRow(onClick: (SettingsHost) -> Unit) = actionRow(
+        "DownloadsDir", R.string.change_download_directory, icon = R.drawable.ic_round_folder_24,
+        keys = listOf(PrefName.DownloadsDir),
+        current = { c ->
+            ani.dantotsu.util.StoragePermissions.readableDownloadsPath(c, PrefManager.getVal(PrefName.DownloadsDir))
+        },
+        onClick = { host, _ -> onClick(host) },
+    )
+
+    private fun autoBackupIntervalRow() = choiceRow(
+        PrefName.AutoBackupInterval, R.string.auto_backup_interval, R.drawable.ic_round_auto_awesome_24,
+        labels = ::intervalLabels, refresh = true,
+        onChange = { host, which -> AutoBackupWorker.schedule(host.activity, which) },
+    )
+
+    private fun autoBackupMaxCopiesRow() = stepsRow(
+        "AutoBackupMaxCopies", R.string.auto_backup_max_copies, COPY_COUNTS.size,
+        label = { _, i -> COPY_COUNTS[i].toString() },
+        get = { COPY_COUNTS.indexOf(PrefManager.getVal<Int>(PrefName.AutoBackupMaxCopies)).let { if (it < 0) 2 else it } },
+        icon = R.drawable.backup_restore, keys = listOf(PrefName.AutoBackupMaxCopies),
+    ) { _, which -> PrefManager.setVal(PrefName.AutoBackupMaxCopies, COPY_COUNTS[which]) }
+
+    /** Shared Storage & auto-backup rows reused by Onboarding Page 3. */
+    fun onboardingStorageBackupSection(onPickDownloadsDir: (SettingsHost) -> Unit): Section = Section(
+        0,
+        listOf(
+            downloadsDirRow(onPickDownloadsDir),
+            autoBackupIntervalRow(),
+            autoBackupMaxCopiesRow(),
+        ),
+    )
+
     override fun sections() = listOf(
         Section(R.string.settings_section_storage, listOf(
             customRow("storage_usage", R.string.storage_usage, R.layout.item_setting_storage, inSection = true) { host, view ->
@@ -115,10 +147,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 R.drawable.ic_round_delete_24, advanced = true, onClick = { host, _ -> clearAll(host) }),
         )),
         Section(R.string.downloads, listOf(
-            actionRow("DownloadsDir", R.string.change_download_directory, icon = R.drawable.ic_round_folder_24,
-                keys = listOf(PrefName.DownloadsDir),
-                current = { (it as SettingsDataActivity).downloadsPath() },
-                onClick = { host, _ -> changeDownloadDir(host) }),
+            downloadsDirRow(::changeDownloadDir),
             segmentedRow(PrefName.DownloadManager, R.string.download_manager_select, R.drawable.ic_download_24, listOf(
                 textSegment(R.string.dm_default), textSegment(R.string.dm_1dm), textSegment(R.string.dm_adm),
             )),
@@ -174,16 +203,9 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             actionRow("restore_backup", R.string.restore_backup, R.string.restore_backup_desc, R.drawable.backup_restore,
                 keywords = listOf(R.string.import_settings_keyword),
                 onClick = { host, _ -> host.data.openBackup.launch(arrayOf("*/*")) }),
-            choiceRow(PrefName.AutoBackupInterval, R.string.auto_backup_interval, R.drawable.ic_round_auto_awesome_24,
-                labels = ::intervalLabels, refresh = true,
-                onChange = { host, which -> AutoBackupWorker.schedule(host.activity, which) }),
+            autoBackupIntervalRow(),
             // A count: stepper like the other numbers on this screen.
-            stepsRow(
-                "AutoBackupMaxCopies", R.string.auto_backup_max_copies, COPY_COUNTS.size,
-                label = { _, i -> COPY_COUNTS[i].toString() },
-                get = { COPY_COUNTS.indexOf(PrefManager.getVal<Int>(PrefName.AutoBackupMaxCopies)).let { if (it < 0) 2 else it } },
-                icon = R.drawable.backup_restore, keys = listOf(PrefName.AutoBackupMaxCopies),
-            ) { _, which -> PrefManager.setVal(PrefName.AutoBackupMaxCopies, COPY_COUNTS[which]) },
+            autoBackupMaxCopiesRow(),
             actionRow("auto_backup", R.string.auto_backup, icon = R.drawable.backup_restore,
                 current = { c ->
                     val timestamp = PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp)
