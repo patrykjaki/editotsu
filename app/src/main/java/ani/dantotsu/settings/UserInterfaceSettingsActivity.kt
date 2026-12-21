@@ -212,6 +212,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             title = activity.getString(R.string.custom_theme).trimEnd(':'),
             initialColor = originalColor,
             allowAlpha = false,
+            liveThemePreview = true,
             onCancel = { ThemeSwatchPicker.clearSavedScroll() },
         ) { color ->
             ThemeSwatchPicker.preserveScroll(activity)

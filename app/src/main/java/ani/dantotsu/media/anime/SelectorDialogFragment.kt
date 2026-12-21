@@ -33,6 +33,8 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
+import ani.dantotsu.others.activeCountPill
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.torrent.TorrentBufferingDialogFragment
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
@@ -1387,8 +1389,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             val sourceSettings = configurableSource()
             val showFilterChip = list.entries.isNotEmpty() &&
                 (PickerFilter.showButton(shownRows, effectiveFilter()) || sourceSettings != null)
+            val filteredForAudio = PickerFilter.matchingFilters(list.entries, shownFacets, effectiveFilter())
             val audioCounts = if (show) (listOf<AudioKind?>(null) + AudioKindFilter.kinds(list.entries))
-                .map { it to AudioKindFilter.count(list.entries, it) } else emptyList()
+                .map { it to AudioKindFilter.count(filteredForAudio, it) } else emptyList()
             val activeFilters = effectiveFilter().let { f -> FilterDimension.values().sumOf { f.values(it).size } }
             val hasReleases = list.entries.any { it is PickerEntry.Release }
             val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
@@ -1427,7 +1430,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             val hasReleases = list.entries.any { it is PickerEntry.Release }
             val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
             val active = n > 0 || activeSort != PickerSort.DEFAULT
-            return actionChip(group, if (n > 0) n.toString() else "") { openFilterPanel() }.apply {
+            return actionChip(group, if (n > 0) group.context.activeCountPill(n) else "") { openFilterPanel() }.apply {
                 chipIcon = ContextCompat.getDrawable(context, R.drawable.ic_round_filter_list_24)
                 isChipIconVisible = true
                 if (active) {
@@ -1457,7 +1460,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         /** A plain tap chip in the audio ChipGroup; not checkable, so the audio selection is untouched. */
         private fun actionChip(
             group: ViewGroup,
-            label: String,
+            label: CharSequence,
             onTap: () -> Unit,
         ) = (LayoutInflater.from(group.context).inflate(R.layout.item_picker_filter_chip, group, false) as com.google.android.material.chip.Chip).apply {
             id = View.generateViewId()
@@ -1470,15 +1473,19 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         @SuppressLint("NotifyDataSetChanged")
         private fun bindAudioChips(group: com.google.android.material.chip.ChipGroup) {
             val inflater = LayoutInflater.from(group.context)
+            val filteredForAudio = PickerFilter.matchingFilters(list.entries, shownFacets, effectiveFilter())
             val options = listOf<AudioKind?>(null) + AudioKindFilter.kinds(list.entries)
             options.forEach { kind ->
-                val count = AudioKindFilter.count(list.entries, kind)
-                val label = when (kind) {
-                    null -> getString(R.string.picker_filter_all, count)
-                    AudioKind.SUB -> getString(R.string.picker_filter_sub, count)
-                    AudioKind.DUB -> getString(R.string.picker_filter_dub, count)
-                    AudioKind.DUAL -> getString(R.string.picker_filter_dual, count)
-                }
+                val count = AudioKindFilter.count(filteredForAudio, kind)
+                val baseLabel = getString(
+                    when (kind) {
+                        null -> R.string.picker_audio_all
+                        AudioKind.SUB -> R.string.picker_audio_sub
+                        AudioKind.DUB -> R.string.picker_audio_dub
+                        AudioKind.DUAL -> R.string.picker_audio_dual
+                    }
+                )
+                val label = group.context.labelWithCount(baseLabel, count)
                 val chip = (inflater.inflate(R.layout.item_picker_filter_chip, group, false) as com.google.android.material.chip.Chip).apply {
                     id = View.generateViewId()
                     text = label
@@ -1616,13 +1623,22 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             column.addView(sorts)
 
             val options = PickerFilter.options(shownRows)
-            val counts = PickerFilter.counts(list.entries, shownFacets)
+            val initialCounts = PickerFilter.facetCounts(list.entries, shownFacets, filter, state)
+            val facetChipTargets = mutableListOf<Triple<FilterDimension, String, com.google.android.material.chip.Chip>>()
+            fun updateFacetChipLabels() {
+                val liveCounts = PickerFilter.facetCounts(list.entries, shownFacets, filter, effectiveFilter())
+                facetChipTargets.forEach { (dim, value, chip) ->
+                    val label = if (dim == FilterDimension.CODEC) CodecLabel.of(value) else value
+                    val count = liveCounts.getValue(dim)[value] ?: 0
+                    chip.text = ctx.labelWithCount(label, count)
+                }
+            }
             for (dim in FilterDimension.values()) {
                 val values = options.getValue(dim)
                 val selected = state.values(dim)
                 if (values.size < 2 && selected.isEmpty()) continue
                 column.addView(sectionTitle(getString(titles.getValue(dim))))
-                val dimCounts = counts.getValue(dim)
+                val dimCounts = initialCounts.getValue(dim)
                 val (shownValues, hiddenValues) = if (dim == FilterDimension.GROUP) {
                     PickerFilter.groupList(values, dimCounts, selected).let {
                         if (groupsOpen) it.shown + it.hidden to emptyList() else it.shown to it.hidden
@@ -1636,17 +1652,20 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 }
                 shownValues.forEach { value ->
                     val label = if (dim == FilterDimension.CODEC) CodecLabel.of(value) else value
+                    val count = dimCounts[value] ?: 0
                     val chip = filterOptionChip(chips).apply {
-                        text = dimCounts[value]?.let { getString(R.string.picker_filter_value_count, label, it) } ?: label
+                        text = ctx.labelWithCount(label, count)
                         isCheckable = true
                         isChecked = value in selected
                         setOnCheckedChangeListener { _, _ ->
                             if (!clearingFilters) {
                                 setFilterState(filterState.toggled(dim, value), rebuildFilterPage = false)
+                                updateFacetChipLabels()
                             }
                         }
                     }
                     filterChips.add(chip)
+                    facetChipTargets.add(Triple(dim, value, chip))
                     chips.addView(chip)
                 }
                 if (hiddenValues.isNotEmpty()) {

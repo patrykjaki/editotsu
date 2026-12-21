@@ -198,6 +198,10 @@
     <string name="picker_meta_releases">%1$s · %2$d releases</string>
     <string name="picker_meta_servers">%1$s · %2$d servers</string>
     <string name="picker_meta_loading">%1$s · loading…</string>
+    <string name="picker_audio_all">All</string>
+    <string name="picker_audio_sub">Sub</string>
+    <string name="picker_audio_dub">Dub</string>
+    <string name="picker_audio_dual">Dual</string>
     <string name="picker_filter_all">All %1$d</string>
     <string name="picker_filter_sub">Sub %1$d</string>
     <string name="picker_filter_dub">Dub %1$d</string>
@@ -1012,6 +1016,9 @@
 
     <string name="question_19">AniList is down. What is Rescue mode?</string>
     <string name="answer_19">Rescue mode switches Editotsu over to MyAnimeList (or local browsing if you don\'t have a MAL account) so you can still search, check lists, and watch shows while AniList is on fire.\n\nToggle it anytime from the account sheet (tap your avatar on the bottom right). Turn it back off once AniList remembers how to respond to HTTP requests.</string>
+
+    <string name="question_20">How do AnimeThemes and radio work?</string>
+    <string name="answer_20">Open any anime and switch to the **Themes** tab to play openings and endings in video or **Audio only** mode.\n\nTap the heart on any track to save it to **Favourites** (open **Themes** from the menu for favourites playback, offline downloads, and completed-anime shuffle radio).</string>
 
     <string name="subscribed_notification">Subscribed! Receiving notifications, when new episodes are released on %1$s.</string>
     <string name="subscribe_prompt_title">Subscribe for updates?</string>
@@ -2451,8 +2458,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_already_added">Already added</string>
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_subtitle">Fine-tune anything else now, or dive right in.</string>
-    <string name="onboarding_next_home_title">Customize home &amp; cards</string>
-    <string name="onboarding_next_home_desc">Reorder Home sections and pick your card style.</string>
+    <string name="onboarding_next_home_title">Appearance &amp; home</string>
+    <string name="onboarding_next_home_desc">Reorder Home sections, pick card styles, and tweak animations.</string>
     <string name="onboarding_next_player_title">Player &amp; GPU upscaling</string>
     <string name="onboarding_next_player_desc">Configure mpv, Vulkan upscaling, and skip timestamps.</string>
     <string name="onboarding_next_reader_title">Reader settings</string>

@@ -258,10 +258,14 @@ class RowAdapter(
                         kind.format(context, v),
                         rollDirection,
                     )
-                    b.rowMinus.isEnabled = enabled && v > kind.from
-                    b.rowPlus.isEnabled = enabled && v < kind.to
-                    b.rowMinus.alpha = if (b.rowMinus.isEnabled) 1f else DISABLED_ALPHA
-                    b.rowPlus.alpha = if (b.rowPlus.isEnabled) 1f else DISABLED_ALPHA
+                    val minusEnabled = enabled && v > kind.from
+                    val plusEnabled = enabled && v < kind.to
+                    if (!minusEnabled && b.rowMinus.hasFocus()) b.rowMinus.clearFocus()
+                    if (!plusEnabled && b.rowPlus.hasFocus()) b.rowPlus.clearFocus()
+                    b.rowMinus.isEnabled = minusEnabled
+                    b.rowPlus.isEnabled = plusEnabled
+                    b.rowMinus.alpha = if (minusEnabled) 1f else DISABLED_ALPHA
+                    b.rowPlus.alpha = if (plusEnabled) 1f else DISABLED_ALPHA
                 }
                 fun step(by: Float) {
                     val prev = kind.get()

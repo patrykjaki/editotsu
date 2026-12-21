@@ -15,6 +15,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.addCallback
@@ -23,6 +24,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
@@ -83,9 +85,14 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private lateinit var folderPicker: LauncherWrapper
     private var themeRows: RowAdapter? = null
     private var storageRows: RowAdapter? = null
+    private var welcomeBinding: PageOnboardingWelcomeBinding? = null
+    private var permissionsBinding: PageOnboardingPermissionsBinding? = null
+    private var accountBinding: PageOnboardingAccountBinding? = null
     private var currentPage = 0
     private var betaAvailable = false
     private var isManualReplay = false
+    private var fromSplash = false
+    private var splashIntroPlayed = false
     private var logoAnimated = false
     private var pendingAuthProvider: String? = null
     private var savedRepoCloudstream = false
@@ -105,7 +112,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            binding.onboardingPager.adapter?.notifyItemChanged(PAGE_PERMISSIONS)
+            permissionsBinding?.let(::bindPermissions)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,6 +128,19 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         folderPicker.registerForCallback { refresh() }
 
         isManualReplay = intent.getBooleanExtra(EXTRA_MANUAL_REPLAY, false)
+        fromSplash = intent.getBooleanExtra(EXTRA_FROM_SPLASH, false)
+        splashIntroPlayed = savedInstanceState?.getBoolean(STATE_SPLASH_INTRO_PLAYED, false) ?: false
+        val animationsEnabled = runCatching {
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+        if (!animationsEnabled) splashIntroPlayed = true
+        if (fromSplash && !splashIntroPlayed) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            }
+            binding.onboardingTopBar.alpha = 0f
+            binding.onboardingBottomBar.alpha = 0f
+        }
         currentPage = savedInstanceState?.getInt(STATE_PAGE, 0)?.coerceIn(0, PAGE_COUNT - 1) ?: 0
         logoAnimated = savedInstanceState?.getBoolean(STATE_LOGO_ANIMATED, false) ?: false
         pendingAuthProvider = savedInstanceState?.getString(STATE_PENDING_AUTH)
@@ -140,7 +160,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             if (isFinishing || isDestroyed) return@launch
             if (hasBeta != betaAvailable) {
                 betaAvailable = hasBeta
-                binding.onboardingPager.adapter?.notifyItemChanged(PAGE_WELCOME)
+                welcomeBinding?.let(::bindWelcome)
             }
         }
 
@@ -162,8 +182,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     override fun onResume() {
         super.onResume()
         refresh()
-        binding.onboardingPager.adapter?.notifyItemChanged(PAGE_PERMISSIONS)
-        binding.onboardingPager.adapter?.notifyItemChanged(PAGE_ACCOUNT)
+        permissionsBinding?.let(::bindPermissions)
+        accountBinding?.let(::bindAccount)
         handlePendingAuthReturn()
     }
 
@@ -171,6 +191,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_PAGE, binding.onboardingPager.currentItem)
         outState.putBoolean(STATE_LOGO_ANIMATED, logoAnimated)
+        outState.putBoolean(STATE_SPLASH_INTRO_PLAYED, splashIntroPlayed)
         outState.putString(STATE_PENDING_AUTH, pendingAuthProvider)
         outState.putBoolean(STATE_REPO_CLOUDSTREAM, savedRepoCloudstream)
         outState.putInt(STATE_REPO_MEDIA, savedRepoMediaIndex)
@@ -195,8 +216,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         when {
             pending == AUTH_ANILIST && anilistSignedIn -> {
                 PrefManager.setVal(PrefName.RescueMode, false)
-                binding.onboardingPager.adapter?.notifyItemChanged(PAGE_ACCOUNT)
-                if (binding.onboardingPager.currentItem != PAGE_ACCOUNT) {
+                accountBinding?.let(::bindAccount)
+                if (currentPage != PAGE_ACCOUNT) {
                     binding.onboardingPager.setCurrentItem(PAGE_ACCOUNT, false)
                 }
             }
@@ -230,6 +251,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private fun setupPager() {
         binding.onboardingPager.adapter = OnboardingPagerAdapter()
         binding.onboardingPager.offscreenPageLimit = 1
+        ((binding.onboardingPager.getChildAt(0) as? RecyclerView)?.itemAnimator as? SimpleItemAnimator)
+            ?.supportsChangeAnimations = false
         binding.onboardingPager.setCurrentItem(currentPage, false)
         binding.onboardingPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
@@ -247,17 +270,17 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     private fun setupNavigation() {
         binding.onboardingBackButton.setOnClickListener {
-            val item = binding.onboardingPager.currentItem
-            if (item == PAGE_WELCOME) {
+            currentFocus?.clearFocus()
+            if (currentPage == PAGE_WELCOME) {
                 openBackupLauncher.launch(arrayOf("*/*"))
             } else {
-                binding.onboardingPager.setCurrentItem(item - 1, true)
+                binding.onboardingPager.setCurrentItem((currentPage - 1).coerceAtLeast(0), true)
             }
         }
         binding.onboardingNextButton.setOnClickListener {
-            val item = binding.onboardingPager.currentItem
-            if (item < PAGE_COUNT - 1) {
-                binding.onboardingPager.setCurrentItem(item + 1, true)
+            currentFocus?.clearFocus()
+            if (currentPage < PAGE_COUNT - 1) {
+                binding.onboardingPager.setCurrentItem((currentPage + 1).coerceAtMost(PAGE_COUNT - 1), true)
             } else {
                 finishOnboarding()
             }
@@ -342,9 +365,96 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun bindWelcome(b: PageOnboardingWelcomeBinding) {
-        if (!logoAnimated) {
+        welcomeBinding = b
+        if (fromSplash && !splashIntroPlayed) {
+            splashIntroPlayed = true
             logoAnimated = true
-            b.onboardingLogo.play()
+            b.onboardingWelcomeTitle.alpha = 0f
+            b.onboardingWelcomeSubtitle.alpha = 0f
+            b.onboardingBetaCard.alpha = 0f
+            b.onboardingLogo.doOnPreDraw {
+                val rootLoc = IntArray(2)
+                val logoLoc = IntArray(2)
+                binding.onboardingRoot.getLocationInWindow(rootLoc)
+                b.onboardingLogo.getLocationInWindow(logoLoc)
+                val dy = (rootLoc[1] + binding.onboardingRoot.height / 2f) -
+                    (logoLoc[1] + b.onboardingLogo.height / 2f)
+                val density = resources.displayMetrics.density
+                val ease = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+
+                b.onboardingLogo.translationY = dy
+                b.onboardingLogo.scaleX = 1.75f
+                b.onboardingLogo.scaleY = 1.75f
+                b.onboardingLogo.play()
+
+                binding.onboardingTopBar.translationY = -16f * density
+                binding.onboardingBottomBar.translationY = 24f * density
+                b.onboardingWelcomeTitle.translationY = 24f * density
+                b.onboardingWelcomeSubtitle.translationY = 18f * density
+                b.onboardingBetaCard.translationY = 24f * density
+
+                b.onboardingLogo.animate()
+                    .translationY(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setStartDelay(620L)
+                    .setDuration(560L)
+                    .setInterpolator(ease)
+                    .start()
+                b.onboardingWelcomeTitle.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(760L)
+                    .setDuration(440L)
+                    .setInterpolator(ease)
+                    .start()
+                b.onboardingWelcomeSubtitle.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(860L)
+                    .setDuration(400L)
+                    .setInterpolator(ease)
+                    .start()
+                binding.onboardingTopBar.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(920L)
+                    .setDuration(420L)
+                    .setInterpolator(ease)
+                    .start()
+                binding.onboardingBottomBar.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(920L)
+                    .setDuration(420L)
+                    .setInterpolator(ease)
+                    .start()
+                b.onboardingBetaCard.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(960L)
+                    .setDuration(420L)
+                    .setInterpolator(ease)
+                    .start()
+            }
+        } else {
+            binding.onboardingTopBar.alpha = 1f
+            binding.onboardingTopBar.translationY = 0f
+            binding.onboardingBottomBar.alpha = 1f
+            binding.onboardingBottomBar.translationY = 0f
+            b.onboardingWelcomeTitle.alpha = 1f
+            b.onboardingWelcomeTitle.translationY = 0f
+            b.onboardingWelcomeSubtitle.alpha = 1f
+            b.onboardingWelcomeSubtitle.translationY = 0f
+            b.onboardingBetaCard.alpha = 1f
+            b.onboardingBetaCard.translationY = 0f
+            b.onboardingLogo.translationY = 0f
+            b.onboardingLogo.scaleX = 1f
+            b.onboardingLogo.scaleY = 1f
+            if (!logoAnimated) {
+                logoAnimated = true
+                b.onboardingLogo.play()
+            }
         }
         b.onboardingBetaCard.isVisible = betaAvailable
         b.onboardingBetaImportButton.setOnClickListener {
@@ -378,6 +488,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     @SuppressLint("BatteryLife")
     private fun bindPermissions(b: PageOnboardingPermissionsBinding) {
+        permissionsBinding = b
         val showNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         b.onboardingPermNotifRow.isVisible = showNotif
         val notifGranted = !showNotif || hasNotificationPermission(this)
@@ -427,6 +538,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun bindAccount(b: PageOnboardingAccountBinding) {
+        accountBinding = b
         val anilistConnected = !Anilist.token.isNullOrBlank() || Anilist.userid != null
         val malConnected = !MAL.token.isNullOrBlank()
 
@@ -491,7 +603,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                                 opensScreen = true,
                             ) { host, _ ->
                                 host.activity.startActivity(
-                                    SettingsScreenActivity.intent(host.activity, AppearanceScreen, PrefName.HomeLayout.name)
+                                    SettingsScreenActivity.intent(host.activity, AppearanceScreen)
                                 )
                             },
                             actionRow(
@@ -502,7 +614,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                                 opensScreen = true,
                             ) { host, _ ->
                                 host.activity.startActivity(
-                                    SettingsScreenActivity.intent(host.activity, PlayerScreen, "upscaler")
+                                    SettingsScreenActivity.intent(host.activity, PlayerScreen)
                                 )
                             },
                             actionRow(
@@ -726,8 +838,10 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     companion object {
         const val EXTRA_MANUAL_REPLAY = "manual_replay"
+        const val EXTRA_FROM_SPLASH = "from_splash"
         private const val STATE_PAGE = "onboarding_page"
         private const val STATE_LOGO_ANIMATED = "onboarding_logo_animated"
+        private const val STATE_SPLASH_INTRO_PLAYED = "onboarding_splash_intro_played"
         private const val STATE_PENDING_AUTH = "onboarding_pending_auth"
         private const val STATE_REPO_CLOUDSTREAM = "onboarding_repo_cloudstream"
         private const val STATE_REPO_MEDIA = "onboarding_repo_media"

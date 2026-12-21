@@ -199,6 +199,12 @@ object ThemeAudioSession {
         val currentIndex = index.coerceIn(0, (currentQueue.size - 1).coerceAtLeast(0))
         val currentTitle = showTitle
         val currentRadio = radio
+        val st = _state.value
+        val resumeMs = if (st.positionMs > 1_000L && (st.durationMs <= 0L || st.positionMs < st.durationMs - 2_000L)) {
+            st.positionMs
+        } else {
+            0L
+        }
         stop(context)
         if (currentQueue.isNotEmpty()) {
             PlayerActivity.openThemes(
@@ -208,6 +214,7 @@ object ThemeAudioSession {
                 currentTitle,
                 radio = currentRadio,
                 forceVideo = true,
+                startPositionMs = resumeMs,
             )
         }
     }

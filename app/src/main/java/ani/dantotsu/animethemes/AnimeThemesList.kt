@@ -57,6 +57,7 @@ class AnimeThemesList(
         val s = ItemAnimeThemeSectionBinding.inflate(inflater, binding.themesSections, false)
         s.sectionLabel.setText(label)
         val playAll = context.getString(if (label == R.string.theme_section_endings) R.string.theme_play_all_endings else R.string.theme_play_all_openings)
+        s.sectionPlayAll.visibility = if (indices.size > 1) View.VISIBLE else View.GONE
         s.sectionPlayAll.contentDescription = playAll
         s.sectionPlayAll.tooltipText = playAll
         s.sectionPlayAll.setOnClickListener {

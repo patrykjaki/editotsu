@@ -2,10 +2,13 @@ package ani.dantotsu.settings.rows
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -19,8 +22,12 @@ import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetColorPickerBinding
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import com.google.android.material.color.MaterialColors
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -43,6 +50,7 @@ object ColorPickerSheet {
         title: CharSequence,
         initialColor: Int,
         allowAlpha: Boolean = false,
+        liveThemePreview: Boolean = false,
         onCancel: (() -> Unit)? = null,
         onPick: (Int) -> Unit,
     ) {
@@ -62,16 +70,21 @@ object ColorPickerSheet {
         ViewCompat.requestApplyInsets(b.colorPickerContent)
 
         val d = context.resources.displayMetrics.density
-        val outlineColor = MaterialColors.getColor(
+        val outlineColorInit = MaterialColors.getColor(
             b.root,
             com.google.android.material.R.attr.colorOutlineVariant,
             Color.GRAY,
         )
-        val primaryColor = MaterialColors.getColor(
+        val primaryColorInit = MaterialColors.getColor(
             b.root,
             androidx.appcompat.R.attr.colorPrimary,
             Color.CYAN,
         )
+        var outlineColor = outlineColorInit
+        var primaryColor = primaryColorInit
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val useOled = isDark && PrefManager.getVal<Boolean>(PrefName.UseOLED)
 
         b.colorPickerTitle.text = title
         b.colorPickerAlphaRow.isVisible = allowAlpha
@@ -81,7 +94,57 @@ object ColorPickerSheet {
         var confirmed = false
         val swatchViews = ArrayList<Pair<Int, ImageView>>(PALETTE.size)
 
+        fun applyLiveTheme(color: Int) {
+            if (!liveThemePreview || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+            val seed = color or 0xFF000000.toInt()
+            val previewCtx = DynamicColors.wrapContextIfAvailable(
+                context,
+                DynamicColorsOptions.Builder().setContentBasedSource(seed).build(),
+            )
+            val pPrimary = MaterialColors.getColor(previewCtx, androidx.appcompat.R.attr.colorPrimary, primaryColorInit)
+            val pOnPrimary = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
+            val pSecondaryContainer = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorSecondaryContainer, pPrimary)
+            val pOnSecondaryContainer = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorOnSecondaryContainer, pPrimary)
+            val pSurface = if (useOled) Color.BLACK else MaterialColors.getColor(
+                previewCtx, com.google.android.material.R.attr.colorSurfaceContainerLow, Color.DKGRAY
+            )
+            val pOnSurface = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
+            val pOnSurfaceVariant = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
+            val pOutlineVariant = MaterialColors.getColor(previewCtx, com.google.android.material.R.attr.colorOutlineVariant, outlineColorInit)
+
+            primaryColor = pPrimary
+            outlineColor = pOutlineVariant
+
+            val sheetView = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            if (sheetView != null) {
+                sheetView.backgroundTintList = ColorStateList.valueOf(pSurface)
+            }
+            b.colorPickerTitle.setTextColor(pOnSurface)
+            b.colorPickerCancel.setTextColor(pPrimary)
+            b.colorPickerApply.backgroundTintList = ColorStateList.valueOf(pPrimary)
+            b.colorPickerApply.setTextColor(pOnPrimary)
+
+            val strokeStates = arrayOf(
+                intArrayOf(android.R.attr.state_focused),
+                intArrayOf(),
+            )
+            val strokeColors = ColorStateList(strokeStates, intArrayOf(pPrimary, pOutlineVariant))
+            b.colorPickerHexLayout.setBoxStrokeColorStateList(strokeColors)
+            b.colorPickerHexLayout.hintTextColor = ColorStateList.valueOf(pPrimary)
+            b.colorPickerHexLayout.defaultHintTextColor = ColorStateList.valueOf(pOnSurfaceVariant)
+            b.colorPickerHexInput.setTextColor(pOnSurface)
+
+            listOf(b.colorPickerHue, b.colorPickerSat, b.colorPickerVal, b.colorPickerAlpha).forEach { slider ->
+                slider.trackActiveTintList = ColorStateList.valueOf(pPrimary)
+                slider.thumbTintList = ColorStateList.valueOf(pPrimary)
+                slider.trackInactiveTintList = ColorStateList.valueOf(pSecondaryContainer)
+                slider.tickActiveTintList = ColorStateList.valueOf(pOnPrimary)
+                slider.tickInactiveTintList = ColorStateList.valueOf(pOnSecondaryContainer)
+            }
+        }
+
         fun updatePreviewAndSwatches(color: Int) {
+            applyLiveTheme(color)
             b.colorPickerPreview.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(color)
@@ -223,6 +286,7 @@ object ColorPickerSheet {
 
         syncSlidersFromColor(currentColor, updateHex = true)
         dialog.show()
+        updatePreviewAndSwatches(currentColor)
     }
 
     internal fun formatHex(color: Int, allowAlpha: Boolean): String = if (allowAlpha) {

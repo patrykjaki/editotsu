@@ -369,6 +369,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         private const val EXTRA_THEME_ANIME = "themeAnime"
         private const val EXTRA_THEME_RADIO = "themeRadio"
         private const val EXTRA_THEME_FORCE_VIDEO = "themeForceVideo"
+        private const val EXTRA_THEME_START_MS = "themeStartMs"
 
         /**
          * Plays AnimeThemes openings/endings in this player, starting at [start]. With
@@ -381,6 +382,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             animeTitle: String,
             radio: Boolean = false,
             forceVideo: Boolean = false,
+            startPositionMs: Long = 0L,
         ) {
             if (tracks.isEmpty()) return
             context.startActivity(
@@ -391,6 +393,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     .putExtra(EXTRA_THEME_ANIME, animeTitle)
                     .putExtra(EXTRA_THEME_RADIO, radio)
                     .putExtra(EXTRA_THEME_FORCE_VIDEO, forceVideo)
+                    .putExtra(EXTRA_THEME_START_MS, startPositionMs.coerceAtLeast(0L))
             )
         }
     }
@@ -2651,7 +2654,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             override val currentIndex get() = themeIndex
             override fun skipTo(index: Int) = playTheme(index)
         }
-        playTheme(intent.getIntExtra(EXTRA_THEME_START, 0).coerceIn(0, themeTracks.lastIndex))
+        playTheme(
+            intent.getIntExtra(EXTRA_THEME_START, 0).coerceIn(0, themeTracks.lastIndex),
+            startMs = intent.getLongExtra(EXTRA_THEME_START_MS, 0L).coerceAtLeast(0L),
+        )
     }
 
     /**

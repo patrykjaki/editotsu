@@ -102,6 +102,37 @@ object PickerFilter {
             }
         }
 
+    /** Entries matching [state] across all active filter dimensions (without applying [AudioKind]). */
+    fun matchingFilters(
+        entries: List<PickerEntry>,
+        facets: Map<RowRef, RowFacets>,
+        state: FilterState,
+    ): List<PickerEntry> = if (!state.hasFilters) entries else entries.filter { e ->
+        e.refs.any { ref -> facets[ref]?.let { matches(it, state) } == true }
+    }
+
+    /**
+     * Dynamic facet counts: for each dimension [d], counts cards matching [audio] and every
+     * active filter in [state] EXCEPT [d] itself so options update live without hiding siblings.
+     */
+    fun facetCounts(
+        entries: List<PickerEntry>,
+        facets: Map<RowRef, RowFacets>,
+        audio: AudioKind?,
+        state: FilterState,
+    ): Map<FilterDimension, Map<String, Int>> {
+        val byAudio = AudioKindFilter.apply(entries, audio)
+        return FilterDimension.values().associateWith { d ->
+            val relevant = matchingFilters(byAudio, facets, state.with(d, emptySet()))
+            val out = HashMap<String, Int>()
+            relevant.forEach { e ->
+                e.refs.mapNotNull { facets[it]?.let { f -> valueOf(f, d) } }.toSet()
+                    .forEach { v -> out[v] = (out[v] ?: 0) + 1 }
+            }
+            out
+        }
+    }
+
     /** Per dimension and value: how many cards (releases) have a row with that value. */
     fun counts(entries: List<PickerEntry>, facets: Map<RowRef, RowFacets>): Map<FilterDimension, Map<String, Int>> =
         FilterDimension.values().associateWith { d ->

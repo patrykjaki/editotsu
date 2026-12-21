@@ -378,7 +378,7 @@ class ExtensionsActivity : AppCompatActivity() {
     /** Applies the chrome of the selected platform: tabs, hint, logo and pager. */
     private fun showPlatformChrome(installed: Boolean) {
         val cloud = platform == ExtensionPlatform.CLOUDSTREAM
-        binding.extensionsPlatformLogo.setText(
+        binding.extensionsPlatformText.setText(
             if (cloud) R.string.extensions_platform_cloudstream else R.string.extensions_platform_aniyomi,
         )
         binding.extensionsTypeTabs.isVisible = !cloud

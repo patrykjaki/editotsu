@@ -208,7 +208,7 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             return
         }
         // Audio only may have changed on the Themes screen.
-        _binding?.themesContent?.findViewById<com.google.android.material.button.MaterialButton>(R.id.themesAudioOnly)?.let(ThemeAudioToggle::show)
+        _binding?.themesContent?.findViewById<com.google.android.material.chip.Chip>(R.id.themesAudioOnly)?.let(ThemeAudioToggle::show)
         // Downloads may have finished or been deleted on the Themes screen.
         list?.let { downloads?.refresh(it.shownTracks()) }
     }

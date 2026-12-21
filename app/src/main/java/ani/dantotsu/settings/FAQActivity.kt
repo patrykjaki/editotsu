@@ -35,6 +35,11 @@ class FAQActivity : AppCompatActivity() {
                 currContext()?.getString(R.string.answer_17) ?: ""
             ),
             Triple(
+                R.drawable.ic_round_audiotrack_24,
+                currContext()?.getString(R.string.question_20) ?: "",
+                currContext()?.getString(R.string.answer_20) ?: ""
+            ),
+            Triple(
                 R.drawable.ic_download_24,
                 currContext()?.getString(R.string.question_3) ?: "",
                 currContext()?.getString(R.string.answer_3) ?: ""

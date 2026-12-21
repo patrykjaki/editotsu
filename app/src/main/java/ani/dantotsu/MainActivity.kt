@@ -153,7 +153,16 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null &&
             OnboardingGate.shouldShowFromPrefs(isViewIntent = Intent.ACTION_VIEW == intent.action)
         ) {
-            startActivity(Intent(this, OnboardingActivity::class.java))
+            startActivity(
+                Intent(this, OnboardingActivity::class.java)
+                    .putExtra(OnboardingActivity.EXTRA_FROM_SPLASH, true)
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            } else {
+                @Suppress("DEPRECATION")
+                overridePendingTransition(0, 0)
+            }
             finish()
             return
         }

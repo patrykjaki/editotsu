@@ -159,4 +159,22 @@ class PickerFilterTest {
         assertEquals(listOf("e", "b", "c", "a", "d"), all.shown)
         assertTrue(all.hidden.isEmpty())
     }
+
+    @Test
+    fun matchingFilters_and_facetCounts_update_dynamically() {
+        val hevcState = FilterState(codecs = setOf("HEVC"))
+        val hevcCards = PickerFilter.matchingFilters(list.entries, facets, hevcState)
+        assertEquals(1, hevcCards.size)
+        assertEquals(listOf(RowRef(2, 0)), hevcCards.flatMap { it.refs })
+
+        val fc = PickerFilter.facetCounts(list.entries, facets, audio = null, state = hevcState)
+        assertEquals(1, fc.getValue(FilterDimension.RESOLUTION)["4K"])
+        assertEquals(null, fc.getValue(FilterDimension.RESOLUTION)["1080p"])
+        assertEquals(1, fc.getValue(FilterDimension.CODEC)["HEVC"])
+        assertEquals(1, fc.getValue(FilterDimension.CODEC)["AV1"])
+
+        val subFc = PickerFilter.facetCounts(list.entries, facets, audio = AudioKind.SUB, state = FilterState())
+        assertEquals(null, subFc.getValue(FilterDimension.CODEC)["AV1"])
+        assertEquals(1, subFc.getValue(FilterDimension.CODEC)["HEVC"])
+    }
 }

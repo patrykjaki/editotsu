@@ -7,8 +7,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.FragmentActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.FileUrl
@@ -26,6 +29,8 @@ import ani.dantotsu.toast
 import ani.dantotsu.util.StoragePermissions.Companion.downloadsPermission
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import com.davemorrissey.labs.subscaleview.ImageSource
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.launch
 
 class ImageViewDialog : BottomSheetDialogFragment() {
@@ -64,6 +69,18 @@ class ImageViewDialog : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
+            state = BottomSheetBehavior.STATE_EXPANDED
+            skipCollapsed = true
+        }
+        val baseBottom = binding.bottomImageActions.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomImageActions) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            v.updatePadding(bottom = baseBottom + bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.bottomImageActions)
+
         val (title, image, image2) = Triple(_title, _image, _image2)
         if (image == null || title == null) {
             dismiss()
@@ -147,7 +164,7 @@ class ImageViewDialog : BottomSheetDialogFragment() {
         }
     }
 
-    /** The area takes the picture's own shape, up to about half the screen so the actions stay visible. */
+    /** The area takes the picture's own shape, up to 55% of the screen so the actions stay visible. */
     private fun fitArea(imageWidth: Int, imageHeight: Int) {
         val area = _binding?.bottomImageArea ?: return
         if (imageWidth <= 0 || imageHeight <= 0) return
@@ -155,7 +172,9 @@ class ImageViewDialog : BottomSheetDialogFragment() {
         val padding = (32 * screen.density).toInt()
         val width = (area.width.takeIf { it > 0 } ?: screen.widthPixels) - padding
         val wanted = width * imageHeight / imageWidth + padding
-        area.updateLayoutParams { height = wanted.coerceAtMost((screen.heightPixels * 0.6f).toInt()) }
+        val minH = (140 * screen.density).toInt()
+        val maxH = (screen.heightPixels * 0.55f).toInt()
+        area.updateLayoutParams { height = wanted.coerceIn(minH, maxH) }
     }
 
     override fun onDestroyView() {

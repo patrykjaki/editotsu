@@ -28,15 +28,34 @@ fun Context.labelWithCount(label: CharSequence, count: Int): CharSequence = with
 /** "Filters 2": the number in a filled accent pill, because it is something the user switched on. */
 fun Context.labelWithActiveCount(label: CharSequence, count: Int): CharSequence {
     val number = NumberFormat.getIntegerInstance().format(count)
+    val density = resources.displayMetrics.density
     return SpannableStringBuilder(label).append(
         " $number",
         CountPillSpan(
-            number, ResourcesCompat.getFont(this, R.font.poppins_semi_bold), resources.displayMetrics.density,
+            number, ResourcesCompat.getFont(this, R.font.poppins_semi_bold), density,
             MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, 0),
             MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnPrimary, 0),
+            leadingGap = 6f * density,
         ),
         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
     )
+}
+
+/** Icon-only active count pill matching [labelWithActiveCount] with no leading text gap. */
+fun Context.activeCountPill(count: Int): CharSequence {
+    val number = NumberFormat.getIntegerInstance().format(count)
+    return SpannableStringBuilder(number).apply {
+        setSpan(
+            CountPillSpan(
+                number, ResourcesCompat.getFont(this@activeCountPill, R.font.poppins_semi_bold), resources.displayMetrics.density,
+                MaterialColors.getColor(this@activeCountPill, androidx.appcompat.R.attr.colorPrimary, 0),
+                MaterialColors.getColor(this@activeCountPill, com.google.android.material.R.attr.colorOnPrimary, 0),
+                leadingGap = 0f,
+            ),
+            0, number.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+    }
 }
 
 private fun Context.withCount(label: CharSequence, count: Int, alpha: Float): CharSequence {
@@ -60,6 +79,7 @@ private class CountPillSpan(
     private val density: Float,
     private val fill: Int,
     private val onFill: Int,
+    private val leadingGap: Float = 6f * density,
 ) : ReplacementSpan() {
     private fun numberPaint(paint: Paint) = Paint(paint).also { p ->
         typeface?.let { p.typeface = it }
@@ -71,12 +91,12 @@ private class CountPillSpan(
 
     override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         keepLine(paint, fm)
-        return ceil(6f * density + pillWidth(paint)).toInt()
+        return ceil(leadingGap + pillWidth(paint)).toInt()
     }
 
     override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
         val p = numberPaint(paint)
-        val left = x + 6f * density
+        val left = x + leadingGap
         val width = pillWidth(paint)
         // centred on the label's capitals, so the pill sits level with the text
         val caps = android.graphics.Rect().also { paint.getTextBounds("H", 0, 1, it) }
