@@ -41,4 +41,15 @@ class BackupRulesTest {
         assertTrue(manifest.contains("android:dataExtractionRules=\"@xml/data_extraction_rules\""))
         assertTrue(manifest.contains("android:fullBackupContent=\"@xml/backup_rules\""))
     }
+
+    /** A new phone has to get the settings back; only sign-ins stay on the device. */
+    @Test
+    fun settingsAreBackedUp() {
+        for (name in listOf("backup_rules.xml", "data_extraction_rules.xml")) {
+            val excluded = excludes(res(name))
+            for (f in listOf("ani.dantotsu.general.xml", "ani.dantotsu.ui.xml")) {
+                assertTrue("$f excluded in $name", f !in excluded)
+            }
+        }
+    }
 }

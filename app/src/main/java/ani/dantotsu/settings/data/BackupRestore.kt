@@ -112,18 +112,20 @@ object BackupRestore {
     /**
      * Restores [bytes] read from a file called [name]; restarts the app process when done.
      * With [confirm] (files opened from other apps) nothing is written until the user
-     * accepts a dialog listing what the backup replaces.
+     * accepts a dialog listing what the backup replaces. [arrivingPackages] are extensions
+     * [onBeforeRestart] puts in place, so they are not listed as missing.
      */
     fun restore(
         activity: Activity,
         bytes: ByteArray,
         name: String,
         confirm: Boolean = false,
+        arrivingPackages: Set<String> = emptySet(),
         onBeforeRestart: (() -> Unit)? = null,
     ) {
         val applyOrConfirm: (String) -> Unit = { json ->
-            if (confirm) confirmThenApply(activity, json, name, onBeforeRestart)
-            else apply(activity, json, onBeforeRestart)
+            if (confirm) confirmThenApply(activity, json, name, arrivingPackages, onBeforeRestart)
+            else apply(activity, json, arrivingPackages, onBeforeRestart)
         }
         when {
             name.endsWith(".sani") -> passwordDialog(activity, exporting = false) { password ->
@@ -154,7 +156,8 @@ object BackupRestore {
         activity: Activity,
         json: String,
         name: String,
-        onBeforeRestart: (() -> Unit)? = null,
+        arrivingPackages: Set<String>,
+        onBeforeRestart: (() -> Unit)?,
     ) {
         val replaced = PreferencePackager.preview(json)?.let { BackupSections.replacedBy(it) }
         if (replaced.isNullOrEmpty()) {
@@ -176,15 +179,20 @@ object BackupRestore {
         activity.customAlertDialog().apply {
             setTitle(activity.getString(R.string.restore_confirm_title, name))
             setMessage(activity.getString(R.string.restore_confirm_message) + "\n\n" + lines)
-            setPosButton(R.string.restore) { this@BackupRestore.apply(activity, json, onBeforeRestart) }
+            setPosButton(R.string.restore) { this@BackupRestore.apply(activity, json, arrivingPackages, onBeforeRestart) }
             setNegButton(R.string.cancel)
             show()
         }
     }
 
-    private fun apply(activity: Activity, json: String, onBeforeRestart: (() -> Unit)? = null) {
+    private fun apply(
+        activity: Activity,
+        json: String,
+        arrivingPackages: Set<String>,
+        onBeforeRestart: (() -> Unit)?,
+    ) {
         val ok = try {
-            PreferencePackager.unpack(json)
+            PreferencePackager.unpack(json, arrivingPackages)
         } catch (e: Exception) {
             Logger.log("Backup restore failed: ${e.message}")
             false

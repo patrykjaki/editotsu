@@ -113,10 +113,10 @@ class PreferencePackager {
 
         /**
          * Validates [json] (a versioned envelope or a bare payload) and writes it.
-         * Nothing is written when validation fails.
+         * Nothing is written when validation fails. [arrivingPackages] count as installed.
          * @return true if successful, false if error
          */
-        fun unpack(json: String): Boolean {
+        fun unpack(json: String, arrivingPackages: Set<String> = emptySet()): Boolean {
             val payloadJson = when (val check = validateBackupPayload(json)) {
                 is BackupCheck.Valid -> check.payloadJson
                 is BackupCheck.Invalid -> {
@@ -124,7 +124,7 @@ class PreferencePackager {
                     return false
                 }
             }
-            return unpackagePreferences(decodePayload(payloadJson))
+            return unpackagePreferences(decodePayload(payloadJson), arrivingPackages)
         }
 
         /** Location -> keys a valid backup would write, or null when [json] is not a valid backup. */
@@ -250,7 +250,10 @@ class PreferencePackager {
         /**
          * @return true if successful, false if error
          */
-        private fun unpackagePreferences(map: Map<String, Map<String, *>>): Boolean {
+        private fun unpackagePreferences(
+            map: Map<String, Map<String, *>>,
+            arrivingPackages: Set<String>,
+        ): Boolean {
             val context = Injekt.get<Application>()
             var success = true
             lastMissingExtensions = emptyList()
@@ -260,7 +263,7 @@ class PreferencePackager {
                     location == BackupSections.INSTALLED_EXTENSIONS -> {
                         val backedUp = prefMap.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
                         lastMissingExtensions =
-                            BackupSections.missingExtensions(backedUp, installedPackages())
+                            BackupSections.missingExtensions(backedUp, installedPackages() + arrivingPackages)
                     }
                     location == BackupSections.APP_PREFS -> {
                         if (!writePrefs(PreferenceManager.getDefaultSharedPreferences(context), prefMap, clear = false)) success = false

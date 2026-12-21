@@ -5,7 +5,6 @@ import android.annotation.SuppressLint
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,12 +20,15 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -40,6 +42,7 @@ import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.ActivityOnboardingBinding
+import ani.dantotsu.databinding.ItemOnboardingRowBinding
 import ani.dantotsu.databinding.PageOnboardingAccountBinding
 import ani.dantotsu.databinding.PageOnboardingDoneBinding
 import ani.dantotsu.databinding.PageOnboardingPermissionsBinding
@@ -47,10 +50,11 @@ import ani.dantotsu.databinding.PageOnboardingReposBinding
 import ani.dantotsu.databinding.PageOnboardingStorageBinding
 import ani.dantotsu.databinding.PageOnboardingThemeBinding
 import ani.dantotsu.databinding.PageOnboardingWelcomeBinding
-import ani.dantotsu.getThemeColor
+import ani.dantotsu.databinding.ViewOnboardingHeaderBinding
 import ani.dantotsu.hasNotificationPermission
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
+import ani.dantotsu.others.ShapeMorphView
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.AppearanceScreen
 import ani.dantotsu.settings.FAQActivity
@@ -72,6 +76,8 @@ import ani.dantotsu.settings.screens.SourcesScreen
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.followThemeStatusBarIcons
 import ani.dantotsu.util.LauncherWrapper
+import ani.dantotsu.util.LinkHandling
+import com.google.android.material.shape.MaterialShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -89,6 +95,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private var permissionsBinding: PageOnboardingPermissionsBinding? = null
     private var accountBinding: PageOnboardingAccountBinding? = null
     private var currentPage = 0
+    private val pageScrolls = mutableMapOf<Int, Int>()
     private var betaAvailable = false
     private var isManualReplay = false
     private var fromSplash = false
@@ -111,9 +118,12 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         }
 
     private val notifPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            // After two refusals Android stops asking and answers at once; settings is the way left.
+            if (!granted && !notifRationaleBefore && !canExplainNotifications()) openNotificationSettings()
             permissionsBinding?.let(::bindPermissions)
         }
+    private var notifRationaleBefore = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -202,7 +212,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         themeRows?.submitList(ScreenItems.build(listOf(AppearanceScreen.onboardingThemeSection()), emptySet()))
         storageRows?.submitList(
             ScreenItems.build(
-                listOf(DataScreen.onboardingStorageBackupSection { folderPicker.launch() }),
+                listOf(
+                    DataScreen.onboardingStorageBackupSection { folderPicker.launch() }.let { section ->
+                        // How many backups to keep means nothing until backups are on.
+                        if (PrefManager.getVal<Int>(PrefName.AutoBackupInterval) != 0) section
+                        else Section(section.title, section.rows.filter { it.id != "AutoBackupMaxCopies" })
+                    }
+                ),
                 emptySet(),
             )
         )
@@ -249,18 +265,40 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun setupPager() {
+        binding.onboardingSteps.steps = PAGE_COUNT
+        binding.onboardingBadge.setSteps(BADGES)
         binding.onboardingPager.adapter = OnboardingPagerAdapter()
         binding.onboardingPager.offscreenPageLimit = 1
         ((binding.onboardingPager.getChildAt(0) as? RecyclerView)?.itemAnimator as? SimpleItemAnimator)
             ?.supportsChangeAnimations = false
         binding.onboardingPager.setCurrentItem(currentPage, false)
+        showProgress(currentPage.toFloat())
         binding.onboardingPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                showProgress(position + positionOffset)
+            }
+
             override fun onPageSelected(position: Int) {
                 currentPage = position
                 updateChrome(position)
                 if (position != PAGE_REPOS) hideKeyboard()
             }
         })
+    }
+
+    private fun showProgress(progress: Float) {
+        binding.onboardingSteps.progress = progress
+        binding.onboardingBadge.progress = progress
+        placeBadge()
+    }
+
+    /** The badge scrolls away with the page it belongs to, and between two pages while they slide. */
+    private fun placeBadge() {
+        val progress = binding.onboardingBadge.progress
+        val page = progress.toInt()
+        val from = pageScrolls[page] ?: 0
+        val to = pageScrolls[page + 1] ?: from
+        binding.onboardingBadge.translationY = -(from + (to - from) * (progress - page))
     }
 
     private fun hideKeyboard() {
@@ -288,21 +326,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun updateChrome(position: Int) {
-        val activeColor = ColorStateList.valueOf(getThemeColor(androidx.appcompat.R.attr.colorPrimary))
-        val inactiveColor = ColorStateList.valueOf(getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest))
-        val bars = listOf(
-            binding.storyBar0,
-            binding.storyBar1,
-            binding.storyBar2,
-            binding.storyBar3,
-            binding.storyBar4,
-            binding.storyBar5,
-            binding.storyBar6,
-        )
-        bars.forEachIndexed { index, view ->
-            view.backgroundTintList = if (index <= position) activeColor else inactiveColor
-        }
-        binding.onboardingStoryBars.contentDescription = "${position + 1} / $PAGE_COUNT"
+        binding.onboardingSteps.contentDescription =
+            getString(R.string.onboarding_step, position + 1, PAGE_COUNT)
         when (position) {
             PAGE_WELCOME -> {
                 binding.onboardingBackButton.setText(R.string.onboarding_restore_backup_short)
@@ -325,6 +350,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private fun finishOnboarding() {
         if (!isManualReplay) {
             PrefManager.setVal(PrefName.OnboardingDone, true)
+            // The permissions step offered this already.
+            PrefManager.setVal(PrefName.AllowOpeningLinks, true)
             startActivity(
                 Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -352,6 +379,15 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            (holder.itemView as NestedScrollView).let { page ->
+                pageScrolls[position] = page.scrollY
+                page.setOnScrollChangeListener(
+                    NestedScrollView.OnScrollChangeListener { _, _, y, _, _ ->
+                        pageScrolls[position] = y
+                        placeBadge()
+                    }
+                )
+            }
             when (holder) {
                 is WelcomeHolder -> bindWelcome(holder.binding)
                 is ThemeHolder -> bindTheme(holder.binding)
@@ -361,6 +397,49 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 is RepoHolder -> bindRepos(holder.binding)
                 is DoneHolder -> bindDone(holder.binding)
             }
+        }
+    }
+
+    private fun bindHeader(b: ViewOnboardingHeaderBinding, @StringRes title: Int, @StringRes subtitle: Int) {
+        b.onboardingHeaderTitle.setText(title)
+        b.onboardingHeaderSubtitle.setText(subtitle)
+    }
+
+    /** Fills a row; [onAction] null leaves the action visible but disabled. */
+    private fun bindRow(
+        b: ItemOnboardingRowBinding,
+        @DrawableRes icon: Int,
+        @StringRes title: Int,
+        desc: CharSequence,
+        done: Boolean,
+        @StringRes action: Int = R.string.onboarding_perm_grant,
+        onAction: (() -> Unit)?,
+    ) {
+        b.onboardingRowIcon.setImageResource(icon)
+        b.onboardingRowTitle.setText(title)
+        b.onboardingRowDesc.text = desc
+        b.onboardingRowDone.isVisible = done
+        b.onboardingRowAction.isVisible = !done && onAction != null
+        b.onboardingRowAction.setText(action)
+        // Every row's button reads the same; name what it is for.
+        b.onboardingRowAction.contentDescription = "${getString(action)}, ${getString(title)}"
+        b.onboardingRowAction.setOnClickListener { onAction?.invoke() }
+    }
+
+    private fun applyCards(rows: List<ItemOnboardingRowBinding>) = rows.forEachIndexed { index, row ->
+        SettingsCards.apply(row.root, first = index == 0, last = index == rows.lastIndex)
+    }
+
+    private fun canExplainNotifications(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+
+    private fun openNotificationSettings() {
+        runCatching {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
         }
     }
 
@@ -477,11 +556,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun bindTheme(b: PageOnboardingThemeBinding) {
+        bindHeader(b.onboardingHeader, R.string.onboarding_theme_title, R.string.onboarding_theme_subtitle)
         themeRows = bindSettingsList(b.onboardingThemeSettingsList)
         refresh()
     }
 
     private fun bindStorage(b: PageOnboardingStorageBinding) {
+        bindHeader(b.onboardingHeader, R.string.onboarding_storage_title, R.string.onboarding_storage_subtitle)
         storageRows = bindSettingsList(b.onboardingStorageSettingsList)
         refresh()
     }
@@ -489,43 +570,62 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     @SuppressLint("BatteryLife")
     private fun bindPermissions(b: PageOnboardingPermissionsBinding) {
         permissionsBinding = b
-        val showNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-        b.onboardingPermNotifRow.isVisible = showNotif
-        val notifGranted = !showNotif || hasNotificationPermission(this)
-        val installGranted = packageManager.canRequestPackageInstalls()
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val batteryGranted = pm?.isIgnoringBatteryOptimizations(packageName) == true
-
-        val visibleRows = listOfNotNull(
-            if (showNotif) b.onboardingPermNotifRow else null,
-            b.onboardingPermInstallRow,
-            b.onboardingPermBatteryRow,
+        bindHeader(b.onboardingHeader, R.string.onboarding_permissions_title, R.string.onboarding_permissions_subtitle)
+        val asksNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val asksLinks = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        b.onboardingPermNotif.root.isVisible = asksNotifications
+        b.onboardingPermLinks.root.isVisible = asksLinks
+        applyCards(
+            listOfNotNull(
+                b.onboardingPermNotif.takeIf { asksNotifications },
+                b.onboardingPermInstall,
+                b.onboardingPermLinks.takeIf { asksLinks },
+                b.onboardingPermBattery,
+            )
         )
-        visibleRows.forEachIndexed { index, row ->
-            SettingsCards.apply(row, first = index == 0, last = index == visibleRows.lastIndex)
-        }
 
-        b.onboardingPermNotifGrant.isVisible = !notifGranted
-        b.onboardingPermNotifDone.isVisible = notifGranted
-        b.onboardingPermNotifGrant.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (asksNotifications) {
+            bindRow(
+                b.onboardingPermNotif,
+                R.drawable.ic_round_notifications_active_24,
+                R.string.onboarding_perm_notif_title,
+                getString(R.string.onboarding_perm_notif_desc),
+                done = hasNotificationPermission(this),
+            ) {
+                notifRationaleBefore = canExplainNotifications()
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-
-        b.onboardingPermInstallGrant.isVisible = !installGranted
-        b.onboardingPermInstallDone.isVisible = installGranted
-        b.onboardingPermInstallGrant.setOnClickListener {
+        bindRow(
+            b.onboardingPermInstall,
+            R.drawable.ic_extension,
+            R.string.onboarding_perm_install_title,
+            getString(R.string.onboarding_perm_install_desc),
+            done = packageManager.canRequestPackageInstalls(),
+        ) {
             runCatching {
                 startActivity(
                     Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
                 )
             }
         }
-
-        b.onboardingPermBatteryGrant.isVisible = !batteryGranted
-        b.onboardingPermBatteryDone.isVisible = batteryGranted
-        b.onboardingPermBatteryGrant.setOnClickListener {
+        if (asksLinks) {
+            bindRow(
+                b.onboardingPermLinks,
+                R.drawable.format_link_24,
+                R.string.onboarding_perm_links_title,
+                getString(R.string.onboarding_perm_links_desc),
+                done = LinkHandling.isOn(this),
+            ) { LinkHandling.openSettings(this) }
+        }
+        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        bindRow(
+            b.onboardingPermBattery,
+            R.drawable.ic_round_sync_24,
+            R.string.onboarding_perm_battery_title,
+            getString(R.string.onboarding_perm_battery_desc),
+            done = power?.isIgnoringBatteryOptimizations(packageName) == true,
+        ) {
             val launched = runCatching {
                 startActivity(
                     Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
@@ -539,55 +639,46 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     private fun bindAccount(b: PageOnboardingAccountBinding) {
         accountBinding = b
+        bindHeader(b.onboardingHeader, R.string.onboarding_account_title, R.string.onboarding_account_subtitle)
+        applyCards(listOf(b.onboardingAnilist, b.onboardingMal))
         val anilistConnected = !Anilist.token.isNullOrBlank() || Anilist.userid != null
         val malConnected = !MAL.token.isNullOrBlank()
 
-        b.onboardingAnilistButton.setText(
-            if (anilistConnected) R.string.onboarding_account_connected else R.string.onboarding_sign_in_anilist
-        )
-        if (anilistConnected) {
-            b.onboardingAnilistButton.setIconResource(R.drawable.ic_round_check_circle_24)
-        } else {
-            b.onboardingAnilistButton.setIconResource(R.drawable.ic_anilist)
-        }
-        b.onboardingAnilistButton.setOnClickListener {
+        bindRow(
+            b.onboardingAnilist,
+            R.drawable.ic_anilist,
+            R.string.anilist,
+            if (anilistConnected) Anilist.username ?: getString(R.string.onboarding_account_connected)
+            else getString(R.string.onboarding_account_anilist_desc),
+            done = anilistConnected,
+            action = R.string.onboarding_account_sign_in,
+        ) {
             pendingAuthProvider = AUTH_ANILIST
             Anilist.loginIntent(this)
         }
 
-        when {
-            !MAL.isLoginAvailable() -> {
-                b.onboardingMalButton.isEnabled = false
-                b.onboardingMalButton.alpha = 0.5f
-                b.onboardingMalButton.setText(R.string.mal_login_unavailable)
-                b.onboardingMalButton.setIconResource(R.drawable.ic_myanimelist)
-                b.onboardingMalButton.setOnClickListener(null)
-            }
-            !anilistConnected -> {
-                b.onboardingMalButton.isEnabled = false
-                b.onboardingMalButton.alpha = 0.5f
-                b.onboardingMalButton.setText(R.string.onboarding_sign_in_mal)
-                b.onboardingMalButton.setIconResource(R.drawable.ic_myanimelist)
-                b.onboardingMalButton.setOnClickListener(null)
-            }
-            else -> {
-                b.onboardingMalButton.isEnabled = true
-                b.onboardingMalButton.alpha = 1f
-                b.onboardingMalButton.setText(
-                    if (malConnected) R.string.onboarding_account_connected else R.string.onboarding_sign_in_mal
-                )
-                b.onboardingMalButton.setIconResource(
-                    if (malConnected) R.drawable.ic_round_check_circle_24 else R.drawable.ic_myanimelist
-                )
-                b.onboardingMalButton.setOnClickListener {
-                    pendingAuthProvider = AUTH_MAL
-                    MAL.loginIntent(this)
-                }
-            }
+        val signInToMal = {
+            pendingAuthProvider = AUTH_MAL
+            MAL.loginIntent(this)
         }
+        bindRow(
+            b.onboardingMal,
+            R.drawable.ic_myanimelist,
+            R.string.myanimelist,
+            when {
+                !MAL.isLoginAvailable() -> getString(R.string.mal_login_unavailable)
+                malConnected -> MAL.username ?: getString(R.string.onboarding_account_connected)
+                !anilistConnected -> getString(R.string.onboarding_account_mal_locked)
+                else -> getString(R.string.onboarding_account_mal_desc)
+            },
+            done = malConnected,
+            action = R.string.onboarding_account_sign_in,
+            onAction = signInToMal.takeIf { MAL.isLoginAvailable() && anilistConnected },
+        )
     }
 
     private fun bindDone(b: PageOnboardingDoneBinding) {
+        bindHeader(b.onboardingHeader, R.string.onboarding_done_title, R.string.onboarding_done_subtitle)
         val adapter = bindSettingsList(b.onboardingDoneList)
         adapter.submitList(
             ScreenItems.build(
@@ -657,6 +748,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     }
 
     private fun bindRepos(b: PageOnboardingReposBinding) {
+        bindHeader(b.onboardingHeader, R.string.onboarding_repo_title, R.string.onboarding_repo_subtitle)
+
         fun isCloudstream(): Boolean =
             b.onboardingRepoPlatformGroup.checkedButtonId == b.onboardingRepoCloudstream.id
 
@@ -705,11 +798,18 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         }
         updateHelperText(clearStatus = false)
 
+        // Nothing to add while the field is empty or a Cloudstream repository is still loading.
+        fun updateAddButton() {
+            b.onboardingRepoAddButton.isEnabled =
+                cloudstreamJob == null && !b.onboardingRepoInput.text.isNullOrBlank()
+        }
+        updateAddButton()
+
         b.onboardingRepoPlatformGroup.addOnButtonCheckedListener { _, _, isChecked ->
             if (isChecked) {
                 cloudstreamJob?.cancel()
                 cloudstreamJob = null
-                b.onboardingRepoAddButton.isEnabled = true
+                updateAddButton()
                 updateHelperText(clearStatus = true)
             }
         }
@@ -718,6 +818,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         }
         b.onboardingRepoInput.doAfterTextChanged { text ->
             savedRepoInput = text?.toString().orEmpty()
+            updateAddButton()
             if (b.onboardingRepoInputLayout.error != null) {
                 b.onboardingRepoInputLayout.error = null
                 b.onboardingRepoInputLayout.isErrorEnabled = false
@@ -727,14 +828,6 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         fun submitRepo() {
             if (!b.onboardingRepoAddButton.isEnabled) return
             val raw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
-            if (raw.isBlank()) {
-                b.onboardingRepoInputLayout.isErrorEnabled = true
-                b.onboardingRepoInputLayout.error = getString(
-                    if (isCloudstream()) R.string.cloudstream_repository_invalid
-                    else R.string.onboarding_repo_hint
-                )
-                return
-            }
 
             if (isCloudstream()) {
                 if (CloudstreamRepositoryManager.resolveUrl(raw) == null) {
@@ -753,14 +846,14 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingRepoInputLayout.isErrorEnabled = false
                 AddRepositoryBottomSheet.addRepoWarning(this) {
                     val expectedRaw = raw
-                    b.onboardingRepoAddButton.isEnabled = false
                     cloudstreamJob?.cancel()
                     cloudstreamJob = lifecycleScope.launch {
                         val repo = withContext(Dispatchers.IO) {
                             CloudstreamRepositoryManager.addRepository(expectedRaw)
                         }
                         if (isFinishing || isDestroyed) return@launch
-                        b.onboardingRepoAddButton.isEnabled = true
+                        cloudstreamJob = null
+                        updateAddButton()
                         val currentRaw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
                         if (!isCloudstream() || currentRaw != expectedRaw) return@launch
                         if (repo != null) {
@@ -773,6 +866,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                             b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_cloudstream_error)
                         }
                     }
+                    updateAddButton()
                 }
                 return
             }
@@ -856,5 +950,16 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         private const val PAGE_ACCOUNT = 4
         private const val PAGE_REPOS = 5
         private const val PAGE_DONE = 6
+
+        /** One per page; the welcome page shows the logo instead. */
+        private val BADGES = listOf(
+            ShapeMorphView.Step(MaterialShapes.CIRCLE, null),
+            ShapeMorphView.Step(MaterialShapes.COOKIE_9, R.drawable.ic_palette),
+            ShapeMorphView.Step(MaterialShapes.CLOVER_4, R.drawable.ic_shield),
+            ShapeMorphView.Step(MaterialShapes.COOKIE_4, R.drawable.ic_round_folder_24),
+            ShapeMorphView.Step(MaterialShapes.COOKIE_6, R.drawable.ic_round_person_24),
+            ShapeMorphView.Step(MaterialShapes.CLOVER_8, R.drawable.ic_extension),
+            ShapeMorphView.Step(MaterialShapes.SOFT_BURST, R.drawable.ic_check),
+        )
     }
 }

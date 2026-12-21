@@ -94,6 +94,10 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
 
         binding.migrationFolderCard.isVisible = needsFolder
         binding.migrationUninstallCard.isVisible = betaInstalled
+        binding.migrationUninstallDesc.setText(
+            if (PrefManager.getVal(PrefName.BetaMigrationFilesCopied)) R.string.beta_migration_uninstall_desc
+            else R.string.beta_migration_uninstall_desc_partial
+        )
         val count = (if (needsFolder) 1 else 0) + (if (betaInstalled) 1 else 0)
         binding.migrationSubtitle.setText(
             if (count == 1) R.string.beta_migration_finish_subtitle_one

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title block of an onboarding step. The top padding leaves room for the step badge the activity draws. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="96dp"
+    android:paddingBottom="24dp">
+
+    <TextView
+        android:id="@+id/onboardingHeaderTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:fontFamily="@font/poppins_bold"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="28sp"
+        tools:text="@string/onboarding_theme_title" />
+
+    <TextView
+        android:id="@+id/onboardingHeaderSubtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:fontFamily="@font/poppins"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="14sp"
+        tools:text="@string/onboarding_theme_subtitle" />
+</LinearLayout>

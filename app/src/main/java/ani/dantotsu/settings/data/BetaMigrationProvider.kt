@@ -8,9 +8,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import ani.dantotsu.BuildConfig
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.internal.PreferencePackager
 import ani.dantotsu.settings.saving.internal.wrapBackupEnvelope
+import ani.dantotsu.util.Logger
 import java.io.FileNotFoundException
+import java.io.OutputStream
 import java.util.concurrent.Executors
 
 /**
@@ -31,6 +35,7 @@ class BetaMigrationProvider : ContentProvider() {
             METHOD_PING -> Bundle().apply {
                 putString(EXTRA_VERSION, BuildConfig.VERSION_NAME)
                 putString(EXTRA_PACKAGE, ctx.packageName)
+                putBoolean(EXTRA_HAS_FILES, true)
             }
             else -> null
         }
@@ -39,19 +44,25 @@ class BetaMigrationProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         verifyCaller()
         if (mode != "r") throw SecurityException("Read-only provider")
+        if (uri.lastPathSegment == PATH_FILES) {
+            val filesDir = context?.filesDir ?: throw FileNotFoundException("Provider context unavailable")
+            val records: String = PrefManager.getVal(PrefName.CloudstreamInstalledPlugins)
+            return pipe { BetaMigrationFiles.export(filesDir, records, it) }
+        }
         val envelopeBytes = wrapBackupEnvelope(
             PreferencePackager.packForMigration(),
             BuildConfig.VERSION_NAME,
             System.currentTimeMillis(),
         ).toByteArray(Charsets.UTF_8)
+        return pipe { it.write(envelopeBytes) }
+    }
+
+    private fun pipe(write: (OutputStream) -> Unit): ParcelFileDescriptor {
         val pipe = ParcelFileDescriptor.createPipe()
         pipeExecutor.execute {
             runCatching {
-                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out ->
-                    out.write(envelopeBytes)
-                    out.flush()
-                }
-            }
+                ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use(write)
+            }.onFailure { Logger.log("Beta migration stream failed: ${it.message}") }
         }
         return pipe[0]
     }
@@ -87,6 +98,11 @@ class BetaMigrationProvider : ContentProvider() {
         const val EXTRA_PAYLOAD = "payload"
         const val EXTRA_VERSION = "version"
         const val EXTRA_PACKAGE = "package"
+
+        /** Set in the ping reply by versions that also serve [PATH_FILES]; older ones send settings only. */
+        const val EXTRA_HAS_FILES = "has_files"
+        const val PATH_EXPORT = "export"
+        const val PATH_FILES = "files"
 
         const val BETA_PACKAGE = "ani.editotsu.beta"
         const val STABLE_PACKAGE = "ani.editotsu"

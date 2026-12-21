@@ -83,7 +83,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
     )
 
     private fun autoBackupIntervalRow() = choiceRow(
-        PrefName.AutoBackupInterval, R.string.auto_backup_interval, R.drawable.ic_round_auto_awesome_24,
+        PrefName.AutoBackupInterval, R.string.auto_backup_interval, R.drawable.ic_round_history_24,
         labels = ::intervalLabels, refresh = true,
         onChange = { host, which -> AutoBackupWorker.schedule(host.activity, which) },
     )

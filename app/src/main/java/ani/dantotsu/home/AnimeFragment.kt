@@ -236,6 +236,7 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     animePageAdapter.updateHeight()
                     model.getTrending().observe(viewLifecycleOwner) {
                         if (it != null) {
+                            animePageAdapter.showSeason(model.shownSeason)
                             if (PrefManager.getVal(PrefName.CarouselClearLogo)) {
                                 scope.launch(Dispatchers.IO) {
                                     CarouselLogoResolver.preload(it)
@@ -267,7 +268,11 @@ class AnimeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         animePageAdapter.onSeasonClick = { i ->
             seasonJob?.cancel()
             seasonJob = scope.launch(Dispatchers.IO) {
-                model.loadTrending(i)
+                if (model.loadTrending(i)) return@launch
+                withContext(Dispatchers.Main) {
+                    animePageAdapter.showSeason(model.shownSeason)
+                    snackString(getString(R.string.season_load_failed))
+                }
             }
         }
 

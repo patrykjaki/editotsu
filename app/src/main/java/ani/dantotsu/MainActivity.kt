@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnticipateInterpolator
@@ -81,6 +80,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.AudioHelper
+import ani.dantotsu.util.LinkHandling
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.snackbar.BaseTransientBottomBar
@@ -400,7 +400,8 @@ class MainActivity : AppCompatActivity() {
                 load = true
             }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            // Onboarding asks this too; here it waits when a link or file already opened something.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && intent.data == null &&
                 !PrefManager.getVal<Boolean>(PrefName.BetaMigrationPostStepsPending)
             ) {
                 if (!(PrefManager.getVal(PrefName.AllowOpeningLinks) as Boolean)) {
@@ -421,12 +422,7 @@ class MainActivity : AppCompatActivity() {
 
                         setPositiveButton(this@MainActivity.getString(R.string.yes)) {
                             PrefManager.setVal(PrefName.AllowOpeningLinks, true)
-                            tryWith(true) {
-                                startActivity(
-                                    Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS)
-                                        .setData(Uri.parse("package:$packageName"))
-                                )
-                            }
+                            LinkHandling.openSettings(this@MainActivity)
                             dismiss()
                         }
                     }.show(supportFragmentManager, "dialog")
@@ -887,6 +883,10 @@ class MainActivity : AppCompatActivity() {
                         else -> throw Exception("Repo import needs type=anime|manga|novel")
                     }
                     else -> throw Exception("Invalid scheme")
+                }
+                AddRepositoryBottomSheet.isValidUrl(url, mediaType)?.let { error ->
+                    toast(error)
+                    return
                 }
                 AddRepositoryBottomSheet.addRepoWarning(this) {
                     AddRepositoryBottomSheet.addRepo(url, mediaType)

@@ -147,7 +147,7 @@ object ThemeAudioSession {
             if (p.playbackState == Player.STATE_ENDED) {
                 p.seekTo(0L)
                 p.play()
-            } else if (p.isPlaying) {
+            } else if (p.playWhenReady) {
                 p.pause()
             } else {
                 p.play()

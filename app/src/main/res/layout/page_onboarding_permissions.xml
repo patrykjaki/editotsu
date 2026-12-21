@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -10,238 +9,26 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="16dp"
         android:paddingBottom="24dp">
 
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginHorizontal="24dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_shield"
-            app:tint="?attr/colorPrimary" />
+        <include
+            android:id="@+id/onboardingHeader"
+            layout="@layout/view_onboarding_header" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="24dp"
-            android:layout_marginTop="16dp"
-            android:fontFamily="@font/poppins_bold"
-            android:text="@string/onboarding_permissions_title"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="28sp" />
+        <include
+            android:id="@+id/onboardingPermNotif"
+            layout="@layout/item_onboarding_row" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="24dp"
-            android:layout_marginTop="6dp"
-            android:fontFamily="@font/poppins"
-            android:text="@string/onboarding_permissions_subtitle"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="14sp" />
+        <include
+            android:id="@+id/onboardingPermInstall"
+            layout="@layout/item_onboarding_row" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:orientation="vertical">
+        <include
+            android:id="@+id/onboardingPermLinks"
+            layout="@layout/item_onboarding_row" />
 
-            <!-- Notifications -->
-            <LinearLayout
-                android:id="@+id/onboardingPermNotifRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="72dp"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="14dp">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_round_notifications_active_24"
-                    app:tint="?attr/colorPrimary" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins_semi_bold"
-                        android:text="@string/onboarding_perm_notif_title"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:text="@string/onboarding_perm_notif_desc"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/onboardingPermNotifGrant"
-                    style="@style/Widget.Editotsu.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:minHeight="48dp"
-                    android:text="@string/onboarding_perm_grant"
-                    android:textAllCaps="false"
-                    android:textSize="13sp" />
-
-                <ImageView
-                    android:id="@+id/onboardingPermNotifDone"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginStart="12dp"
-                    android:contentDescription="@string/onboarding_perm_granted"
-                    android:src="@drawable/ic_round_check_circle_24"
-                    android:visibility="gone"
-                    app:tint="?attr/colorPrimary" />
-            </LinearLayout>
-
-            <!-- Install extensions -->
-            <LinearLayout
-                android:id="@+id/onboardingPermInstallRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="72dp"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="14dp">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_extension"
-                    app:tint="?attr/colorPrimary" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins_semi_bold"
-                        android:text="@string/onboarding_perm_install_title"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:text="@string/onboarding_perm_install_desc"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/onboardingPermInstallGrant"
-                    style="@style/Widget.Editotsu.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:minHeight="48dp"
-                    android:text="@string/onboarding_perm_grant"
-                    android:textAllCaps="false"
-                    android:textSize="13sp" />
-
-                <ImageView
-                    android:id="@+id/onboardingPermInstallDone"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginStart="12dp"
-                    android:contentDescription="@string/onboarding_perm_granted"
-                    android:src="@drawable/ic_round_check_circle_24"
-                    android:visibility="gone"
-                    app:tint="?attr/colorPrimary" />
-            </LinearLayout>
-
-            <!-- Unrestricted background -->
-            <LinearLayout
-                android:id="@+id/onboardingPermBatteryRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="72dp"
-                android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="14dp">
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_round_sync_24"
-                    app:tint="?attr/colorPrimary" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins_semi_bold"
-                        android:text="@string/onboarding_perm_battery_title"
-                        android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:text="@string/onboarding_perm_battery_desc"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/onboardingPermBatteryGrant"
-                    style="@style/Widget.Editotsu.Button.Tonal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:minHeight="48dp"
-                    android:text="@string/onboarding_perm_grant"
-                    android:textAllCaps="false"
-                    android:textSize="13sp" />
-
-                <ImageView
-                    android:id="@+id/onboardingPermBatteryDone"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginStart="12dp"
-                    android:contentDescription="@string/onboarding_perm_granted"
-                    android:src="@drawable/ic_round_check_circle_24"
-                    android:visibility="gone"
-                    app:tint="?attr/colorPrimary" />
-            </LinearLayout>
-        </LinearLayout>
-
+        <include
+            android:id="@+id/onboardingPermBattery"
+            layout="@layout/item_onboarding_row" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

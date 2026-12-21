@@ -88,6 +88,7 @@ object BackupSections {
         "HasUpdatedPrefs",
         "OnboardingDone",
         "BetaMigrationPostStepsPending",
+        "BetaMigrationFilesCopied",
         "GenresList",
         "TagsListIsAdult",
         "TagsListNonAdult",

@@ -31,4 +31,12 @@ class AddRepositoryValidationTest {
             AddRepositoryBottomSheet.getRepoUrl("https://github.com/owner/repo/blob/main/index.min.json"),
         )
     }
+
+    /** A repo link from outside the app goes through this check before it is offered. */
+    @Test
+    fun isValidUrl_rejectsTextThatIsNotARepo() {
+        listOf("foo", "", " ", "a/b/c/d", "javascript:alert(1)").forEach {
+            assertNotNull(it, AddRepositoryBottomSheet.isValidUrl(it, MediaType.ANIME))
+        }
+    }
 }

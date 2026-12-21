@@ -49,11 +49,7 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
             ready = ready.value == true,
         )
 
-        val seasonButtons = listOf(
-            binding.animePreviousSeason,
-            binding.animeThisSeason,
-            binding.animeNextSeason,
-        )
+        val seasonButtons = seasonButtons()
         binding.animeSeasonsCont.clearOnButtonCheckedListeners()
         binding.animeSeasonsCont.check(seasonButtons[selectedSeasonIndex.coerceIn(0, 2)].id)
         binding.animeSeasonsCont.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -106,6 +102,18 @@ class AnimePageAdapter : RecyclerView.Adapter<AnimePageAdapter.AnimePageViewHold
 
     fun updateHeight() {
         trendingViewPager!!.updateLayoutParams { height += statusBarHeight }
+    }
+
+    private fun seasonButtons() = listOf(
+        binding.animePreviousSeason,
+        binding.animeThisSeason,
+        binding.animeNextSeason,
+    )
+
+    /** Marks the season the carousel shows; does not load anything. */
+    fun showSeason(index: Int) {
+        selectedSeasonIndex = index
+        if (this::binding.isInitialized) binding.animeSeasonsCont.check(seasonButtons()[index].id)
     }
 
     private fun railSkeletons(): List<Pair<RecyclerView, View>> = listOf(

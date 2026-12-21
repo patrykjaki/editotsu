@@ -13,82 +13,18 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
+        android:paddingHorizontal="16dp"
         android:paddingTop="14dp"
         android:paddingBottom="8dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
-            android:id="@+id/onboardingStoryBars"
+        <ani.dantotsu.others.StepProgressView
+            android:id="@+id/onboardingSteps"
             android:layout_width="match_parent"
             android:layout_height="4dp"
-            android:importantForAccessibility="yes"
-            android:orientation="horizontal">
-
-            <View
-                android:id="@+id/storyBar0"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar1"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar2"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar3"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar4"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar5"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-
-            <View
-                android:id="@+id/storyBar6"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/onboarding_story_segment"
-                android:importantForAccessibility="no" />
-        </LinearLayout>
+            android:importantForAccessibility="yes" />
     </LinearLayout>
 
     <androidx.viewpager2.widget.ViewPager2
@@ -101,14 +37,33 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/onboardingTopBar" />
 
+    <!-- Drawn over the pages, so it stays put and changes shape while they slide past. -->
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="noHideDescendants"
+        app:layout_constraintBottom_toBottomOf="@id/onboardingPager"
+        app:layout_constraintEnd_toEndOf="@id/onboardingPager"
+        app:layout_constraintStart_toStartOf="@id/onboardingPager"
+        app:layout_constraintTop_toTopOf="@id/onboardingPager">
+
+        <ani.dantotsu.others.ShapeMorphView
+            android:id="@+id/onboardingBadge"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_marginStart="14dp"
+            android:layout_marginTop="12dp" />
+    </FrameLayout>
+
     <LinearLayout
         android:id="@+id/onboardingBottomBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
+        android:paddingStart="4dp"
         android:paddingTop="12dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -119,12 +74,11 @@
             style="@style/Widget.Editotsu.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
-            android:layout_marginStart="-10dp"
             android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="8dp"
+            android:paddingStart="12dp"
             android:paddingEnd="12dp"
             android:text="@string/onboarding_back"
             android:textAllCaps="false"

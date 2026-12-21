@@ -30,6 +30,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -373,14 +375,21 @@ class AnilistAnimeViewModel : ViewModel() {
     private val trendingSeasonCache = java.util.concurrent.ConcurrentHashMap<String, MutableList<Media>>()
 
     fun getTrending(): LiveData<MutableList<Media>> = trending
-    suspend fun loadTrending(i: Int, forceRefresh: Boolean = false) {
+    /** The season [getTrending] holds, set before each post, so the season buttons can follow it. */
+    @Volatile
+    var shownSeason = 1
+        private set
+
+    /** Loads season [i] (0 previous, 1 current, 2 next); false when nothing could be shown for it. */
+    suspend fun loadTrending(i: Int, forceRefresh: Boolean = false): Boolean {
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         val adultOnly: Boolean = PrefManager.getVal(PrefName.AdultOnly)
         val cacheKey = "$i:$rescueMode:$adultOnly"
         if (!forceRefresh) {
             trendingSeasonCache[cacheKey]?.let {
+                shownSeason = i
                 trending.postValue(it)
-                return
+                return true
             }
         }
         if (rescueMode) {
@@ -393,11 +402,7 @@ class AnilistAnimeViewModel : ViewModel() {
                 else -> MAL.jikan.getSeasonNow(limit = 12)
             }
             val list = res?.data?.map { Media(it, true) }?.toMutableList()
-            if (!list.isNullOrEmpty()) {
-                trendingSeasonCache[cacheKey] = list
-                trending.postValue(list)
-            }
-            return
+            return showSeason(i, cacheKey, list)
         }
         val (season, year) = Anilist.currentSeasons[i]
         val list = Anilist.query.searchAniManga(
@@ -409,10 +414,17 @@ class AnilistAnimeViewModel : ViewModel() {
             hd = true,
             adultOnly = adultOnly
         )?.results
-        if (!list.isNullOrEmpty()) {
-            trendingSeasonCache[cacheKey] = list
-            trending.postValue(list)
-        }
+        return showSeason(i, cacheKey, list)
+    }
+
+    private suspend fun showSeason(i: Int, cacheKey: String, list: MutableList<Media>?): Boolean {
+        if (list.isNullOrEmpty()) return false
+        trendingSeasonCache[cacheKey] = list
+        // A newer chip tap cancelled this load: keep the result, don't show it.
+        currentCoroutineContext().ensureActive()
+        shownSeason = i
+        trending.postValue(list)
+        return true
     }
 
 
@@ -545,6 +557,7 @@ class AnilistAnimeViewModel : ViewModel() {
             val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
             val adultOnly: Boolean = PrefManager.getVal(PrefName.AdultOnly)
             trendingSeasonCache["1:$rescueMode:$adultOnly"] = it
+            shownSeason = 1
             trending.postValue(it)
         }
         list["popular"]?.let {

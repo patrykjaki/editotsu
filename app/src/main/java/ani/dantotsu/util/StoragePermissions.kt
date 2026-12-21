@@ -105,7 +105,11 @@ class StoragePermissions {
         }
 
         /** Human-readable path for the selected downloads folder URI (or default public path). */
-        fun readableDownloadsPath(context: Context, uriString: String): String {
+        fun readableDownloadsPath(context: Context, uriString: String): String =
+            downloadsPath(context, uriString)
+                .removePrefix("${Environment.getExternalStorageDirectory().path}/")
+
+        private fun downloadsPath(context: Context, uriString: String): String {
             val defaultPath =
                 "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).path}/Editotsu"
             if (uriString.isBlank()) return defaultPath

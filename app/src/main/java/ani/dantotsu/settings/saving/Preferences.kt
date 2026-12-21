@@ -285,6 +285,7 @@ enum class PrefName(val data: Pref) {
     HasUpdatedPrefs(Pref(Location.Irrelevant, Boolean::class, false)),
     OnboardingDone(Pref(Location.Irrelevant, Boolean::class, false)),
     BetaMigrationPostStepsPending(Pref(Location.Irrelevant, Boolean::class, false)),
+    BetaMigrationFilesCopied(Pref(Location.Irrelevant, Boolean::class, false)),
     LangSort(Pref(Location.Irrelevant, String::class, "all")),
     GenresList(Pref(Location.Irrelevant, Set::class, setOf<String>())),
     TagsListIsAdult(Pref(Location.Irrelevant, Set::class, setOf<String>())),
