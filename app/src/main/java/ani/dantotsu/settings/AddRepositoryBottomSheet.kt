@@ -280,6 +280,10 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         val hasRepos = repositories.isNotEmpty()
         _binding?.currentRepositoriesText?.isVisible = hasRepos
         _binding?.repositoriesEmptyText?.isVisible = !hasRepos
+        _binding?.ownRepositoriesButton?.ownRepositories?.let {
+            it.isVisible = !hasRepos && mediaType == MediaType.ANIME
+            it.setOnClickListener { _ -> openOwnRepositories(it.context) }
+        }
     }
 
     private fun acceptUrl(url: String) {
@@ -310,6 +314,12 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
     companion object {
         private const val PRIVATE_TOGGLE_TOP_DP = 16
+
+        /** The GitHub account Editotsu is published from. */
+        fun ownAccount(context: Context): String = context.getString(R.string.repo).substringBefore('/')
+
+        fun openOwnRepositories(context: Context) =
+            context.openInBrowser("https://github.com/${ownAccount(context)}?tab=repositories")
 
         fun isValidUrl(input: String, mediaType: MediaType): String? {
             val trimmed = input.trim()
@@ -375,9 +385,9 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
         fun addRepoWarning(context: Context, onRepositoryAdded: () -> Unit) {
             context.customAlertDialog()
-                .setTitle(R.string.warning)
+                .setTitle(R.string.add_repository_question)
                 .setMessage(R.string.add_repository_warning)
-                .setPosButton(R.string.ok) {
+                .setPosButton(R.string.add) {
                     onRepositoryAdded.invoke()
                 }
                 .setNegButton(R.string.cancel) { }

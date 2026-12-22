@@ -32,7 +32,7 @@ object AdaptationSeasons {
             val label = (s?.let(::label) ?: e?.let(::label))
             val endPoint = e?.let(::point)
             Season(label, s?.let(::point), endPoint, ongoing = endPoint == null)
-        }
+        }.filter { it.label != null || it.start != null || it.end != null } // leftover text, nothing to show
     }
 
     /** The chapter after the last adapted one, when the last season has finished. */

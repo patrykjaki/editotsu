@@ -302,23 +302,28 @@ object SearchFiltersSheet {
 
         sync()
 
-        dialog.setContentView(container)
+        return dialog.showExpanded(container, b)
+    }
+
+    /** Opens the filled sheet at full height, its end above the navigation bar. */
+    private fun BottomSheetDialog.showExpanded(container: View, b: SheetSearchFiltersBinding): BottomSheetDialog {
+        setContentView(container)
         val basePadding = b.root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             v.updatePadding(bottom = basePadding + nav)
             insets
         }
-        dialog.setTitle(b.searchFiltersTitle.text)
-        dialog.behavior.apply {
+        setTitle(b.searchFiltersTitle.text)
+        behavior.apply {
             skipCollapsed = true
             state = BottomSheetBehavior.STATE_EXPANDED
         }
-        dialog.show()
-        dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
+        show()
+        findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
             ColorStateList.valueOf(MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow))
         ViewCompat.requestApplyInsets(b.root)
-        return dialog
+        return this
     }
 
     /**
@@ -467,23 +472,7 @@ object SearchFiltersSheet {
 
         sync()
 
-        dialog.setContentView(container)
-        val basePadding = b.root.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
-            val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.updatePadding(bottom = basePadding + nav)
-            insets
-        }
-        dialog.setTitle(b.searchFiltersTitle.text)
-        dialog.behavior.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        dialog.show()
-        dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =
-            ColorStateList.valueOf(MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow))
-        ViewCompat.requestApplyInsets(b.root)
-        return dialog
+        return dialog.showExpanded(container, b)
     }
 
     /** A labelled single-choice row; tapping the chosen chip again clears it. */

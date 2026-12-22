@@ -1,5 +1,6 @@
 package ani.dantotsu.profile.activity
 
+import ani.dantotsu.media.compactCount
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.view.View
@@ -17,7 +18,6 @@ import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.databinding.ItemActivityBinding
 import ani.dantotsu.home.status.AnilistLinkPreviewView
 import ani.dantotsu.loadImage
-import ani.dantotsu.profile.User
 import ani.dantotsu.profile.UsersDialogFragment
 import ani.dantotsu.setAnimation
 import ani.dantotsu.snackString
@@ -74,7 +74,7 @@ class ActivityItem(
                 binding.activityLike,
                 ColorStateList.valueOf(if (liked) likeColor else variantColor)
             )
-            binding.activityLikeCount.text = (activity.likeCount ?: 0).toString()
+            binding.activityLikeCount.text = compactCount(activity.likeCount ?: 0)
         }
 
         renderLikeState()
@@ -84,7 +84,7 @@ class ActivityItem(
             RepliesBottomDialog.newInstance(activity.id)
                 .show((context as FragmentActivity).supportFragmentManager, "replies")
         }
-        binding.replyCount.text = activity.replyCount.toString()
+        binding.replyCount.text = compactCount(activity.replyCount)
         ImageViewCompat.setImageTintList(binding.activityReplies, ColorStateList.valueOf(variantColor))
 
         binding.activityLikeContainer.setOnLongClickListener {

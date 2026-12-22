@@ -1,5 +1,6 @@
 package ani.dantotsu.parsers
 
+import ani.dantotsu.download.DownloadedType
 import android.app.Application
 import ani.dantotsu.currContext
 import ani.dantotsu.download.DownloadCompat.Companion.loadEpisodesCompat
@@ -10,7 +11,6 @@ import ani.dantotsu.download.anime.AnimeDownloaderService.AnimeDownloadTask.Comp
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.tryWithSuspend
-import ani.dantotsu.util.Logger
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.SEpisodeImpl
@@ -85,22 +85,8 @@ class OfflineAnimeParser : AnimeParser() {
     }
 
     override suspend fun search(query: String): List<ShowResponse> {
-        val titles = downloadManager.animeDownloadedTypes.map { it.titleName }.distinct()
-        if (titles.isEmpty()) return emptyList()
-        val returnTitlesPair: MutableList<Pair<String, Int>> = mutableListOf()
-        for (title in titles) {
-            Logger.log("Comparing $title to $query")
-            val score = FuzzySearch.ratio(title.lowercase(), query.lowercase())
-            if (score > 80) {
-                returnTitlesPair.add(Pair(title, score))
-            }
-        }
-        val returnTitles = returnTitlesPair.sortedByDescending { it.second }.map { it.first }
-        val returnList: MutableList<ShowResponse> = mutableListOf()
-        for (title in returnTitles) {
-            returnList.add(ShowResponse(title, title, title))
-        }
-        return returnList
+        val returnTitles = downloadManager.animeDownloadedTypes.titlesLike(query)
+        return returnTitles.map { ShowResponse(it, it, it) }
     }
 
     override suspend fun loadByVideoServers(
@@ -174,3 +160,11 @@ class OfflineVideoExtractor(private val videoServer: VideoServer) : VideoExtract
         }
     }
 }
+
+/** Downloaded titles close to [query], the closest first. */
+internal fun Collection<DownloadedType>.titlesLike(query: String): List<String> =
+    map { it.titleName }.distinct()
+        .map { it to FuzzySearch.ratio(it.lowercase(), query.lowercase()) }
+        .filter { it.second > 80 }
+        .sortedByDescending { it.second }
+        .map { it.first }

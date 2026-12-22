@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -399,18 +398,24 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         val onlineName = activeOnlineName ?: savedEpSub?.let { "${it.displayName} (${it.provider})" }
         val savedLang: String? = PrefManager.getNullableCustomVal(legacySubLangKey(media.id, episode.number), null, String::class.java)
 
+        // What the player really shows: also right when it picked the track by itself.
+        val playing = exoActivity?.playerManager?.playbackEngine?.availableTracks
+            ?.firstOrNull { it.type == ani.dantotsu.media.anime.player.TrackType.SUBTITLE && it.selected }
+            ?.let { track -> track.language?.let { mapLanguageCode(it) } ?: track.name }
+
         val badgeText = when {
             onlineName != null -> {
                 getString(R.string.active_sub_prefix, onlineName)
             }
-            savedLang == null || savedLang == "None" -> getString(R.string.status_sub_off)
+            savedLang == "None" -> getString(R.string.status_sub_off)
+            savedLang == null -> playing?.let { getString(R.string.active_sub_prefix, it) }
+                ?: getString(R.string.status_sub_off)
             savedLang.startsWith("[Local]") -> {
                 val clean = savedLang.removePrefix("[Local]").trim()
                 getString(R.string.active_sub_prefix, "Local: $clean")
             }
             savedLang.startsWith("Embedded:") -> {
-                val trackName = SubtitleLanguageMatch.embeddedLabel(savedLang)
-                getString(R.string.active_sub_prefix, "Stream: $trackName")
+                getString(R.string.active_sub_prefix, playing ?: SubtitleLanguageMatch.embeddedLabel(savedLang))
             }
             savedLang.startsWith("Online:") -> {
                 PrefManager.setCustomVal(legacySubLangKey(media.id, episode.number), null)
@@ -479,6 +484,12 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
         val hasAnySubtitles = items.size > 1
         binding.noServerSubsBanner.isVisible = !hasAnySubtitles
+        // Without any track yet the episode is still opening: nothing says it has no subtitles.
+        val loading = exoActivity?.playerManager?.playbackEngine?.availableTracks.isNullOrEmpty()
+        binding.noServerSubsTitle.setText(if (loading) R.string.loading else R.string.no_server_subtitles)
+        binding.noServerSubsText.setText(
+            if (loading) R.string.subtitles_still_loading else R.string.no_server_subtitles_desc
+        )
         binding.serverSubtitlesRecycler.adapter = SubtitleAdapter(items, TabType.SERVER)
     }
 
@@ -804,9 +815,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
             val itemBinding = holder.binding
             val item = items[position]
 
-            val primaryColor = PrefManager.getVal<Int>(PrefName.PrimaryColor)
-            val highlightColor = ColorUtils.setAlphaComponent(primaryColor, 35)
-            val borderSelectedColor = ColorUtils.setAlphaComponent(primaryColor, 180)
+            val highlightColor = requireContext().getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer)
+            val borderSelectedColor = highlightColor
             val normalBorderColor = try {
                 val themeColor = requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant)
                 if (themeColor != 0) themeColor else ContextCompat.getColor(requireContext(), R.color.grey_20)

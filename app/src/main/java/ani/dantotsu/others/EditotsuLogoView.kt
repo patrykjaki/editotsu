@@ -25,6 +25,14 @@ class EditotsuLogoView @JvmOverloads constructor(
         (drawable as? Animatable)?.start()
     }
 
+    /** Jumps to the finished logo, for a page that takes over from the system splash screen. */
+    fun showFinished() {
+        (drawable as? Animatable)?.run {
+            start()
+            stop()
+        }
+    }
+
     fun setOnLogoClickListener(onClick: (() -> Unit)? = null) {
         setSafeOnClickListener {
             play()

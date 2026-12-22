@@ -26,8 +26,6 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.model.GlideUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import android.widget.NumberPicker
-import ani.dantotsu.currContext
 import ani.dantotsu.download.anime.AnimeDownloader
 
 fun handleProgress(cont: LinearLayout, bar: View, empty: View, mediaId: Int, ep: String) {
@@ -257,7 +255,7 @@ class EpisodeAdapter(
     ) {
         if (ep.rating != null) {
             ratingView.visibility = View.VISIBLE
-            ratingView.text = "★ ${ep.rating}"
+            ratingView.text = "★ ${ani.dantotsu.media.oneDecimal(ep.rating)}"
         } else {
             ratingView.visibility = View.GONE
         }
@@ -430,8 +428,8 @@ class EpisodeAdapter(
                         return@setOnClickListener
                     } else if (downloadedEpisodes.contains(episodeNumber)) {
                         binding.root.context.customAlertDialog().apply {
-                            setTitle("Delete Episode")
-                            setMessage("Are you sure you want to delete Episode $episodeNumber?")
+                            setTitle(R.string.delete_episodes)
+                            setMessage("Episode $episodeNumber will be deleted from your phone.")
                             setPosButton(R.string.yes) {
                                 fragment.onAnimeEpisodeRemoveDownloadClick(episodeNumber)
                             }
@@ -451,14 +449,14 @@ class EpisodeAdapter(
                     if (downloadedEpisodes.contains(episodeNumber)) {
                         ani.dantotsu.media.SourcePicker.showCountPickerDialog(
                             context = fragment.requireContext(),
-                            title = "Multi Episode Deleter",
-                            message = "Enter the number of episodes to delete",
+                            title = fragment.getString(R.string.delete_episodes),
+                            message = fragment.getString(R.string.how_many_episodes),
                             maxCount = maxCount,
                         ) { count ->
                             val endIdx = (pos + count - 1).coerceAtMost(arr.lastIndex)
                             binding.root.context.customAlertDialog().apply {
-                                setTitle("Delete Episodes")
-                                setMessage("Are you sure you want to delete Episodes $episodeNumber -> ${arr[endIdx].number}?")
+                                setTitle(R.string.delete_episodes)
+                                setMessage(if (count == 1) "Episode $episodeNumber will be deleted from your phone." else "Episodes $episodeNumber to ${arr[endIdx].number} will be deleted from your phone.")
                                 setPosButton(R.string.yes) {
                                     fragment.multiDelete(episodeNumber, count)
                                 }
@@ -468,8 +466,8 @@ class EpisodeAdapter(
                     } else {
                         ani.dantotsu.media.SourcePicker.showCountPickerDialog(
                             context = fragment.requireContext(),
-                            title = "Multi Episode Downloader",
-                            message = "Enter the number of episodes to download",
+                            title = fragment.getString(R.string.download_episodes),
+                            message = fragment.getString(R.string.how_many_episodes),
                             maxCount = maxCount,
                         ) { count ->
                             fragment.multiDownload(episodeNumber, count)

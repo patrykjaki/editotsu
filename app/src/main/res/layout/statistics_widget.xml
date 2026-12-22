@@ -1,200 +1,186 @@
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colours, texts and what is shown come from the code. Launchers don't load the app's fonts. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widgetContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:theme="@style/Theme.Dantotsu.AppWidgetContainer">
+    android:background="@drawable/widget_clip"
+    android:clipToOutline="true"
+    android:theme="@style/Theme.Dantotsu"
+    tools:targetApi="s">
 
     <ImageView
-        android:id="@+id/backgroundView"
+        android:id="@+id/widgetBackground"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY"
-        android:src="@drawable/widget_stats_rounded"
-        tools:ignore="ContentDescription" />
-
-    <LinearLayout
-        android:id="@+id/headerLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_margin="4dp"
-        android:baselineAligned="false"
-        android:gravity="center_horizontal"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/userAvatar"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_dantotsu_round"
-            tools:ignore="ContentDescription" />
-
-        <TextView
-            android:id="@+id/userLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginStart="8dp"
-            android:fontFamily="@font/poppins_bold"
-            android:text="@string/loading"
-            android:textSize="18sp" />
-    </LinearLayout>
+        android:src="@drawable/widget_background"
+        android:importantForAccessibility="no" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/headerLayout"
-        android:layout_gravity="center"
-        android:background="@drawable/widget_stats_rounded"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="4dp">
+        android:orientation="vertical">
 
-        <LinearLayout
+        <FrameLayout
+            android:id="@+id/headerLayout"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center"
-            android:layout_weight="1"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
+            android:layout_height="92dp">
+
+            <ImageView
+                android:id="@+id/bannerWash"
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:scaleType="fitXY"
+                android:src="@drawable/widget_banner"
+                android:importantForAccessibility="no" />
+
+            <ImageView
+                android:id="@+id/bannerShape"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="-34dp"
+                android:layout_marginEnd="-14dp"
+                android:importantForAccessibility="no" />
+
+            <ImageView
+                android:id="@+id/bannerImage"
+                android:layout_width="match_parent"
+                android:layout_height="62dp"
+                android:scaleType="centerCrop"
+                android:importantForAccessibility="no" />
 
             <LinearLayout
-                android:id="@+id/topLeft"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                tools:ignore="NestedWeights">
-
-                <TextView
-                    android:id="@+id/topLeftItem"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="@string/loading" />
-
-                <TextView
-                    android:id="@+id/topLeftLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:gravity="center"
-                    android:text="@string/anime_watched" />
-            </LinearLayout>
-
-            <RelativeLayout
-                android:id="@+id/dividerTop"
-                android:layout_width="4dp"
                 android:layout_height="match_parent"
-                android:layout_marginTop="4dp"
-                android:background="?android:attr/listDivider" />
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp">
+
+                <FrameLayout
+                    android:id="@+id/avatarLayout"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="bottom"
+                    android:layout_marginEnd="6dp">
+
+                    <ImageView
+                        android:id="@+id/avatarRing"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:src="@drawable/widget_pill"
+                        android:scaleType="fitXY"
+                        android:importantForAccessibility="no" />
+
+                    <ImageView
+                        android:id="@+id/userAvatar"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center"
+                        android:scaleType="centerCrop"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/userLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="30dp"
+                    android:layout_gravity="bottom"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    tools:text="Name" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
             <LinearLayout
-                android:id="@+id/topRight"
+                android:id="@+id/statsBody"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/topRightItem"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="@string/loading" />
-
-                <TextView
-                    android:id="@+id/topRightLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:gravity="center"
-                    android:text="@string/episodes_watched_n" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <RelativeLayout
-            android:id="@+id/dividerMiddle"
-            android:layout_width="match_parent"
-            android:layout_height="2dp"
-            android:layout_margin="4dp"
-            android:background="?android:attr/listDivider" />
-
-        <LinearLayout
-            android:id="@+id/bottomLeft"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center"
-            android:layout_weight="1"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_weight="1"
-                android:orientation="vertical"
-                tools:ignore="NestedWeights">
-
-                <TextView
-                    android:id="@+id/bottomLeftItem"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="@string/loading" />
-
-                <TextView
-                    android:id="@+id/bottomLeftLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:gravity="center"
-                    android:text="@string/manga_read" />
-            </LinearLayout>
-
-            <RelativeLayout
-                android:id="@+id/dividerBottom"
-                android:layout_width="4dp"
                 android:layout_height="match_parent"
-                android:layout_marginBottom="4dp"
-                android:background="?android:attr/listDivider" />
+                android:baselineAligned="false"
+                android:orientation="horizontal"
+                android:padding="12dp">
 
-            <LinearLayout
-                android:id="@+id/bottomRight"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="5">
 
-                <TextView
-                    android:id="@+id/bottomRightItem"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_bold"
-                    android:text="@string/loading" />
+                    <ImageView
+                        android:id="@+id/heroShape"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="fitCenter"
+                        android:importantForAccessibility="no" />
 
-                <TextView
-                    android:id="@+id/bottomRightLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:gravity="center"
-                    android:text="@string/chapters_read_n" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/heroNumber"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:textSize="26sp"
+                            android:textStyle="bold"
+                            tools:text="41" />
+
+                        <TextView
+                            android:id="@+id/heroLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:includeFontPadding="false"
+                            android:maxLines="1"
+                            android:textSize="11sp"
+                            tools:text="@string/profile_days" />
+                    </LinearLayout>
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/statsFirst"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="4"
+                    android:orientation="vertical" />
+
+                <LinearLayout
+                    android:id="@+id/statsSecond"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="4"
+                    android:orientation="vertical" />
+
+                <ImageView
+                    android:id="@+id/favouriteCovers"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="4"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone"
+                    android:importantForAccessibility="no" />
             </LinearLayout>
-        </LinearLayout>
+
+            <include layout="@layout/widget_sign_in" />
+        </FrameLayout>
     </LinearLayout>
-</RelativeLayout>
+</FrameLayout>

@@ -1,14 +1,9 @@
 package ani.dantotsu.profile.activity
 
+import ani.dantotsu.profile.notification.fitSystemBars
 import android.os.Bundle
-import android.view.View
-import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -19,12 +14,10 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityNotificationBinding
 import ani.dantotsu.forum.ForumFragment
 import ani.dantotsu.initActivity
-import ani.dantotsu.navBarHeight
 import ani.dantotsu.others.ExpressiveTabPill
 import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.animatorsEnabled
 import ani.dantotsu.profile.activity.ActivityFragment.Companion.ActivityType
-import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 
 class FeedActivity : AppCompatActivity() {
@@ -44,21 +37,7 @@ class FeedActivity : AppCompatActivity() {
         binding.notificationTitle.text = getString(R.string.activities)
         navBar = binding.notificationNavBar
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val topInset = if (bars.top > 0) bars.top else statusBarHeight
-            val bottomInset = if (bars.bottom > 0) bars.bottom else navBarHeight
-            binding.notificationHeader.updatePadding(
-                left = bars.left,
-                top = topInset,
-                right = bars.right,
-            )
-            binding.notificationNavBarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = bottomInset
-            }
-            insets
-        }
-        ViewCompat.requestApplyInsets(binding.root)
+        binding.fitSystemBars()
 
         val tabs = listOf(
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_person_24, getString(R.string.following)),

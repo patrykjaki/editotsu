@@ -489,8 +489,6 @@ class MpvPlaybackEngine(
             mpvClient.observeProperty("aid", MPV_FORMAT_INT64)
             mpvClient.observeProperty("video-params/w", MPV_FORMAT_INT64)
             mpvClient.observeProperty("video-params/h", MPV_FORMAT_INT64)
-            mpvClient.observeProperty("dwidth", MPV_FORMAT_INT64)
-            mpvClient.observeProperty("dheight", MPV_FORMAT_INT64)
             ani.dantotsu.util.Logger.log("MPVSTEP 10 after observeProperty")
 
             // Start paused so playback only begins when play is explicitly requested
@@ -1914,11 +1912,11 @@ class MpvPlaybackEngine(
                 val sid = mpvClient.getPropertyInt("sid")
                 updateSnapshot(currentSnapshot.copy(selectedSubtitleTrackId = sid))
             }
-            "video-params/w", "video-params/h", "dwidth", "dheight" -> {
-                val realW = mpvClient.getPropertyInt("video-params/w")?.takeIf { it > 0 }
-                    ?: mpvClient.getPropertyInt("dwidth") ?: 0
-                val realH = mpvClient.getPropertyInt("video-params/h")?.takeIf { it > 0 }
-                    ?: mpvClient.getPropertyInt("dheight") ?: 0
+            "video-params/w", "video-params/h" -> {
+                // Not dwidth/dheight: before a file loads they are mpv's own 960x540 window,
+                // which showed "Quality: 540p" and shaped picture-in-picture while buffering.
+                val realW = mpvClient.getPropertyInt("video-params/w") ?: 0
+                val realH = mpvClient.getPropertyInt("video-params/h") ?: 0
                 if (realW > 0 && realH > 0) {
                     val dims = VideoDimensions(realW, realH)
                     if (currentSnapshot.videoDimensions != dims) {

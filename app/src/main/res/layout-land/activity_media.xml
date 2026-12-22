@@ -203,6 +203,7 @@
                             android:layout_margin="8dp"
                             android:padding="8dp"
                             android:tintMode="src_atop"
+                            android:visibility="invisible"
                             app:srcCompat="@drawable/ic_round_favorite_border_24"
                             app:tint="@color/bg_opp"
                             tools:ignore="ContentDescription,ImageContrastCheck" />
@@ -420,8 +421,9 @@
 
                 <ImageButton
                     android:id="@+id/commentGif"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:contentDescription="@string/comment_add_gif"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center_vertical"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:padding="6dp"
@@ -434,8 +436,9 @@
 
                 <ImageButton
                     android:id="@+id/commentSpoiler"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:contentDescription="@string/comment_add_spoiler"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center_vertical"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:padding="7dp"
@@ -448,8 +451,9 @@
 
                 <ImageButton
                     android:id="@+id/commentLabel"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:contentDescription="@string/comment_add_label"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center_vertical"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:padding="7dp"
@@ -462,6 +466,7 @@
 
                 <ImageButton
                     android:id="@+id/commentSend"
+                    android:contentDescription="@string/comment_send"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:layout_gravity="center_vertical"

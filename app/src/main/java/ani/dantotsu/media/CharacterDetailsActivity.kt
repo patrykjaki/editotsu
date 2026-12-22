@@ -1,232 +1,77 @@
 package ani.dantotsu.media
 
-import android.content.Intent
 import android.os.Bundle
-import android.view.View
-import android.view.ViewGroup
-import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.core.math.MathUtils.clamp
-import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
-import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistMutations
-import ani.dantotsu.databinding.ActivityCharacterBinding
-import ani.dantotsu.initActivity
 import ani.dantotsu.loadImage
-import ani.dantotsu.navBarHeight
-import ani.dantotsu.openLinkInBrowser
-import ani.dantotsu.others.ImageViewDialog
 import ani.dantotsu.others.getSerialized
-import ani.dantotsu.px
-import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.snackString
-import ani.dantotsu.statusBarHeight
-import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.statusBarOverArtwork
-import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
-class CharacterDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener {
-    private lateinit var binding: ActivityCharacterBinding
-    private val scope = lifecycleScope
-    private val model: OtherDetailsViewModel by viewModels()
+class CharacterDetailsActivity : PersonActivity() {
     private lateinit var character: Character
-    private var loaded = false
 
-    private var isCollapsed = false
-    private val percent = 30
-    private var mMaxScrollSize = 0
-    private var screenWidth: Float = 0f
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        ThemeManager(this).applyTheme()
-        statusBarOverArtwork(true)
-        binding = ActivityCharacterBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
-        initActivity(this)
-        screenWidth = resources.displayMetrics.run { widthPixels / density }
-        if (PrefManager.getVal(PrefName.ImmersiveMode)) this.window.statusBarColor =
-            ContextCompat.getColor(this, R.color.transparent)
-
-        val banner =
-            if (PrefManager.getVal(PrefName.BannerAnimations)) binding.characterBanner else binding.characterBannerNoKen
-
-        banner.updateLayoutParams { height += statusBarHeight }
-        binding.characterClose.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
-        binding.characterCollapsing.minimumHeight = statusBarHeight
-        binding.characterCover.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
-        binding.characterScrollContent.updatePadding(bottom = 64f.px + navBarHeight)
-        binding.characterTitle.isSelected = true
-        binding.characterAppBar.addOnOffsetChangedListener(this)
-
-        binding.characterClose.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
-        }
-
+    override fun readPerson(): Person? {
         binding.authorCharactersRecycler.isVisible = false
         binding.AuthorCharactersText.isVisible = false
         binding.authorBioContainer.isVisible = false
+        character = intent.getSerialized("character") ?: return null
+        return Person(
+            id = character.id,
+            name = character.name,
+            image = character.image,
+            banner = character.banner,
+            favType = AnilistMutations.FavType.CHARACTER,
+            anilistPath = "character",
+            malPath = "character",
+            isFav = character.isFav,
+            setFav = { character.isFav = it },
+        )
+    }
 
-        character = intent.getSerialized("character") ?: return
-        binding.characterTitle.text = character.name
-        banner.loadImage(character.banner ?: character.image)
-        binding.characterCoverImage.loadImage(character.image)
-        showFav(character.isFav)
-        binding.characterCoverImage.setOnLongClickListener {
-            ImageViewDialog.newInstance(
-                this,
-                character.name,
-                character.image
-            )
-        }
-        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        val link = if (rescueMode) {
-            "https://myanimelist.net/character/${character.id}"
-        } else {
-            "https://anilist.co/character/${character.id}"
-        }
-        binding.characterShare.setOnClickListener {
-            val i = Intent(Intent.ACTION_SEND)
-            i.type = "text/plain"
-            i.putExtra(Intent.EXTRA_TEXT, link)
-            startActivity(Intent.createChooser(i, character.name))
-        }
-        binding.characterShare.setOnLongClickListener {
-            openLinkInBrowser(link)
-            true
-        }
-        if (!rescueMode) {
-            lifecycleScope.launch {
-                withContext(Dispatchers.IO) {
-                    character.isFav =
-                        Anilist.query.isUserFav(AnilistMutations.FavType.CHARACTER, character.id)
-                }
-                withContext(Dispatchers.Main) {
-                    showFav(character.isFav)
-                }
-            }
-            binding.characterFav.setOnClickListener {
-                lifecycleScope.launch {
-                    if (Anilist.mutation.toggleFav(AnilistMutations.FavType.CHARACTER, character.id)) {
-                        character.isFav = !character.isFav
-                        showFav(character.isFav, animate = true)
-                    } else {
-                        snackString("Failed to toggle favorite")
-                    }
-                }
-            }
-        } else {
-            binding.characterFav.visibility = View.GONE
-        }
-        model.getCharacter().observe(this) {
-            if (it != null && !loaded) {
-                val preservedFavState = character.isFav
-                val oldBanner = character.banner
-                val oldImage = character.image
-                character = it
-                character.isFav = preservedFavState
-                loaded = true
-                binding.characterProgress.visibility = View.GONE
-                binding.characterRecyclerView.visibility = View.VISIBLE
-
-                if (!character.name.isNullOrBlank()) {
-                    binding.characterTitle.text = character.name
-                }
-                if (!character.image.isNullOrBlank() && character.image != oldImage) {
-                    binding.characterCoverImage.loadImage(character.image)
-                }
-                if (oldBanner.isNullOrBlank()) {
-                    val upgradedBanner = character.roles?.firstOrNull { media ->
-                        !media.banner.isNullOrBlank()
-                    }?.banner ?: character.image
-                    if (!upgradedBanner.isNullOrBlank()) {
-                        banner.loadImage(upgradedBanner)
-                    }
-                }
-
-                val roles = character.roles ?: arrayListOf()
-                val mediaAdaptor = MediaAdaptor(0, roles, this, matchParent = true)
-                val concatAdaptor =
-                    ConcatAdapter(CharacterDetailsAdapter(character, this), mediaAdaptor)
-
-                val gridSize = (screenWidth / 124f).toInt().coerceAtLeast(2)
-                val gridLayoutManager = GridLayoutManager(this, gridSize)
-                gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int {
-                        return when (position) {
-                            0 -> gridSize
-                            else -> 1
-                        }
-                    }
-                }
-                binding.characterRecyclerView.adapter = concatAdaptor
-                binding.characterRecyclerView.layoutManager = gridLayoutManager
-            }
-        }
-
+    override fun onPersonShown(savedInstanceState: Bundle?) {
+        model.getCharacter().observe(this) { if (it != null && !loaded) show(it) }
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(true) }
         live.observe(this) {
-            scope.launch(Dispatchers.IO) {
-                model.loadCharacter(character)
+            lifecycleScope.launch(Dispatchers.IO) { model.loadCharacter(character) }
+        }
+    }
+
+    private fun show(details: Character) {
+        val oldBanner = character.banner
+        val oldImage = character.image
+        details.isFav = character.isFav
+        character = details
+        loaded = true
+        binding.characterRecyclerView.isVisible = true
+        showDetails(character.name, character.image, oldImage)
+        showFavourites(character.favourites)
+        if (oldBanner.isNullOrBlank()) {
+            val better = character.roles?.firstOrNull { !it.banner.isNullOrBlank() }?.banner ?: character.image
+            if (!better.isNullOrBlank()) banner.loadImage(better)
+        }
+
+        val roles = character.roles ?: arrayListOf()
+        val mediaAdaptor = MediaAdaptor(0, roles, this, matchParent = true)
+        val concatAdaptor =
+            ConcatAdapter(CharacterDetailsAdapter(character, this), mediaAdaptor)
+
+        val gridSize = (resources.displayMetrics.run { widthPixels / density } / 124f).toInt().coerceAtLeast(2)
+        val gridLayoutManager = GridLayoutManager(this, gridSize)
+        gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int {
+                return when (position) {
+                    0 -> gridSize
+                    else -> 1
+                }
             }
         }
-    }
-
-    private fun showFav(fav: Boolean, animate: Boolean = false) {
-        ani.dantotsu.others.applyFavouriteHeart(binding.characterFav, fav, animate)
-        binding.characterFav.contentDescription =
-            getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
-    }
-
-    override fun onResume() {
-        binding.characterProgress.isGone = loaded
-        super.onResume()
-    }
-
-    override fun onOffsetChanged(appBar: AppBarLayout, i: Int) {
-        mMaxScrollSize = appBar.totalScrollRange
-        if (mMaxScrollSize == 0) return
-        val percentage = abs(i) * 100 / mMaxScrollSize
-        val cap = clamp((percent - percentage) / percent.toFloat(), 0f, 1f)
-
-        binding.characterCover.scaleX = 1f * cap
-        binding.characterCover.scaleY = 1f * cap
-        binding.characterCover.cardElevation = 32f * cap
-
-        binding.characterCover.visibility =
-            if (binding.characterCover.scaleX == 0f) View.GONE else View.VISIBLE
-        val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-        if (percentage >= ICONS_AT && !isCollapsed) {
-            isCollapsed = true
-            statusBarOverArtwork(false)
-            if (immersiveMode) this.window.statusBarColor =
-                ContextCompat.getColor(this, R.color.nav_bg)
-        }
-        if (percentage < ICONS_AT && isCollapsed) {
-            isCollapsed = false
-            statusBarOverArtwork(true)
-            if (immersiveMode) this.window.statusBarColor =
-                ContextCompat.getColor(this, R.color.transparent)
-        }
+        binding.characterRecyclerView.adapter = concatAdaptor
+        binding.characterRecyclerView.layoutManager = gridLayoutManager
     }
 }
-
-/** Scroll percentage at which the banner has left the status bar. */
-private const val ICONS_AT = 90

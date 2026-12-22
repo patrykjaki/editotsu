@@ -83,7 +83,7 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
         Section(R.string.manga, listOf(
             segmentedRow(PrefName.MangaDefaultView, R.string.default_chp_view, R.drawable.view_list_24,
                 listOf(textSegment(R.string.list), textSegment(R.string.compact))),
-            switchRow(PrefName.IncludeMangaList, R.string.include_list, R.string.include_list_desc, R.drawable.view_list_24,
+            switchRow(PrefName.IncludeMangaList, R.string.include_list, null, R.drawable.view_list_24,
                 onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
     )

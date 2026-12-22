@@ -55,21 +55,7 @@ class NotificationActivity : AppCompatActivity() {
 
         navBar = binding.notificationNavBar
 
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val topInset = if (bars.top > 0) bars.top else statusBarHeight
-            val bottomInset = if (bars.bottom > 0) bars.bottom else navBarHeight
-            binding.notificationHeader.updatePadding(
-                left = bars.left,
-                top = topInset,
-                right = bars.right,
-            )
-            binding.notificationNavBarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = bottomInset
-            }
-            insets
-        }
-        ViewCompat.requestApplyInsets(binding.root)
+        binding.fitSystemBars()
 
         updateCounts()
 
@@ -205,4 +191,23 @@ class NotificationActivity : AppCompatActivity() {
     companion object {
         private const val STATE_SELECTED_TAB = "selectedTab"
     }
+}
+
+/** Header below the status bar, tab pill above the navigation bar; Notifications and Activities share it. */
+fun ActivityNotificationBinding.fitSystemBars() {
+    ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val topInset = if (bars.top > 0) bars.top else statusBarHeight
+        val bottomInset = if (bars.bottom > 0) bars.bottom else navBarHeight
+        notificationHeader.updatePadding(
+            left = bars.left,
+            top = topInset,
+            right = bars.right,
+        )
+        notificationNavBarContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = bottomInset
+        }
+        insets
+    }
+    ViewCompat.requestApplyInsets(root)
 }

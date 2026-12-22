@@ -87,6 +87,7 @@ class NoInternet : AppCompatActivity() {
             intent.getStringExtra("FRAGMENT_CLASS_NAME"),
             PrefManager.getVal(PrefName.DefaultStartUpTab)
         )
+        if (!ani.dantotsu.others.ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
         val navbar = binding.includedNavbar.navbar
         ani.dantotsu.bottomBar = navbar
         navbar.visibility = View.VISIBLE

@@ -1,5 +1,6 @@
 package ani.dantotsu.profile
 
+import ani.dantotsu.others.addFoldingChoices
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -14,8 +15,6 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.databinding.FragmentStatisticsBinding
 import ani.dantotsu.others.ChipRowTransition
-import ani.dantotsu.others.foldingNextValue
-import ani.dantotsu.others.foldingVisibleOptions
 import ani.dantotsu.others.setClearableText
 import ani.dantotsu.others.sharedAxisDirection
 import ani.dantotsu.others.sharedAxisX
@@ -146,37 +145,19 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private fun updateMetricChipLabel() {
         val row = binding.metricChipRow
         val options = StatType.entries.map { it to metricLabel(it) }
-        val folded = statType != StatType.COUNT
-        val visible = foldingVisibleOptions(options, statType, StatType.COUNT)
         val transition = ChipRowTransition(row)
-        val inflater = LayoutInflater.from(row.context)
-
-        visible.forEach { (value, label) ->
-            val isSelected = value == statType
-            val chip = transition.chip("choice:$value") {
-                inflater.inflate(R.layout.item_search_chip, row, false)
-            } as Chip
-            if (folded) chip.setClearableText(label) else chip.text = label
-            chip.contentDescription = label
-            chip.isCheckedIconVisible = false
-            chip.isChecked = isSelected
-            chip.setOnClickListener {
-                chip.isChecked = isSelected
-                val next = foldingNextValue(value, statType, StatType.COUNT)
-                if (next != statType) {
-                    statType = next
-                    PrefManager.setVal(PrefName.StatsMetric, statType.ordinal)
-                    updateMetricChipLabel()
-                    rebuildCharts()
-                }
-            }
+        transition.addFoldingChoices(row, options, statType, StatType.COUNT) { next ->
+            statType = next
+            PrefManager.setVal(PrefName.StatsMetric, statType.ordinal)
+            updateMetricChipLabel()
+            rebuildCharts()
         }
 
         val canCompare = Anilist.userid != null && user.id != Anilist.userid
         if (canCompare) {
             val label = getString(R.string.stats_compare_chip)
             val compareChip = transition.chip("compare") {
-                inflater.inflate(R.layout.item_search_chip, row, false)
+                layoutInflater.inflate(R.layout.item_search_chip, row, false)
             } as Chip
             if (isComparing) compareChip.setClearableText(label) else compareChip.text = label
             compareChip.contentDescription = label

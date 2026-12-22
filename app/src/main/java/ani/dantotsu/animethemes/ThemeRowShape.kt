@@ -1,10 +1,8 @@
 package ani.dantotsu.animethemes
 
-import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
 import android.view.View
+import ani.dantotsu.others.TouchTintBackground
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 
 /**
@@ -24,19 +22,12 @@ object ThemeRowShape {
             .setTopLeftCornerSize(top).setTopRightCornerSize(top)
             .setBottomLeftCornerSize(bottom).setBottomRightCornerSize(bottom)
             .build()
-        view.background = RippleDrawable(
-            ColorStateList.valueOf(MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlHighlight)),
-            MaterialShapeDrawable(model).apply {
-                fillColor = ColorStateList.valueOf(MaterialColors.getColor(
-                    view,
-                    if (active) com.google.android.material.R.attr.colorSecondaryContainer
-                    else com.google.android.material.R.attr.colorSurfaceVariant,
-                ))
-            },
-            MaterialShapeDrawable(model).apply {
-                fillColor = ColorStateList.valueOf(0xFFFFFFFF.toInt())
-            },
+        val fill = MaterialColors.getColor(
+            view,
+            if (active) com.google.android.material.R.attr.colorSecondaryContainer
+            else com.google.android.material.R.attr.colorSurfaceVariant,
         )
+        view.background = TouchTintBackground.of(view, model, fill)
         view.clipToOutline = true
     }
 }

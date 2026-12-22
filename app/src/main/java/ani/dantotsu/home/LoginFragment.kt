@@ -68,7 +68,7 @@ class LoginFragment : Fragment() {
             }
         } else {
             binding.loginButton.isEnabled = true
-            binding.loginButton.setText(R.string.onboarding_sign_in_anilist)
+            binding.loginButton.setText(R.string.login_with_anilist)
             binding.loginButton.setIconResource(R.drawable.ic_anilist)
             binding.loginButton.setOnClickListener { Anilist.loginIntent(requireActivity()) }
         }

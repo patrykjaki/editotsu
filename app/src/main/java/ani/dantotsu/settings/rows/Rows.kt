@@ -68,8 +68,13 @@ sealed interface Kind {
         val get: () -> Int,
         val set: (SettingsHost, Int) -> Unit,
         val details: ((Context) -> List<String?>)? = null,
+        /** Extra text after the chosen label, e.g. when the last backup ran. */
+        val note: ((Context) -> String?)? = null,
     ) : Kind {
-        override fun value(context: Context) = labels(context).let { it.getOrNull(get()) ?: it.firstOrNull() }
+        override fun value(context: Context): String? {
+            val label = labels(context).let { it.getOrNull(get()) ?: it.firstOrNull() }
+            return listOfNotNull(label, note?.invoke(context)).joinToString("\n").ifEmpty { null }
+        }
     }
 
     class Slider(
@@ -188,6 +193,7 @@ fun choiceRow(
     enabled: () -> Boolean = { true },
     keywords: List<Int> = emptyList(),
     refresh: Boolean = false,
+    note: ((Context) -> String?)? = null,
     onChange: (SettingsHost, Int) -> Unit = { _, _ -> },
 ) = Row(
     id = key.name, title = title, icon = icon, advanced = advanced, visible = visible,
@@ -195,6 +201,7 @@ fun choiceRow(
     kind = Kind.Choice(
         labels = labels,
         details = details,
+        note = note,
         get = { PrefManager.getVal(key) },
         set = { host, value ->
             PrefManager.setVal(key, value)
@@ -308,9 +315,10 @@ fun segmentedRow(
     advanced: Boolean = false,
     visible: () -> Boolean = { true },
     keywords: List<Int> = emptyList(),
+    @StringRes summary: Int? = null,
     onChange: (SettingsHost, Int) -> Unit = { _, _ -> },
 ) = Row(
-    id = key.name, title = title, icon = icon, advanced = advanced, visible = visible,
+    id = key.name, title = title, summary = summary, icon = icon, advanced = advanced, visible = visible,
     keywords = keywords, keys = listOf(key),
     kind = Kind.Segmented(
         options = options,

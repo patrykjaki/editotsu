@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.RippleDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -29,8 +28,8 @@ import ani.dantotsu.others.useChoiceChips
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.chip.Chip
+import ani.dantotsu.others.TouchTintBackground
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
 import java.util.Calendar
 
@@ -107,24 +106,7 @@ object SearchFilterPickers {
             layoutManager.scrollToPositionWithOffset(selectedPos, (48 * context.resources.displayMetrics.density).toInt())
         }
 
-        applyNavBarInset(b.root)
-        if (host != null) {
-            b.filterPickerBack.isVisible = true
-            b.filterPickerBack.setOnClickListener { host.close() }
-            host.show(b.root)
-            ViewCompat.requestApplyInsets(b.root)
-            return null
-        }
-        dialog!!.setContentView(b.root)
-        dialog.setTitle(title)
-        dialog.behavior.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        dialog.show()
-        applySurfaceBackground(dialog, b.root)
-        ViewCompat.requestApplyInsets(b.root)
-        return dialog
+        return present(b.root, b.filterPickerBack, title, dialog, host)
     }
 
     fun showYearGrid(
@@ -184,23 +166,31 @@ object SearchFilterPickers {
         }
         b.yearPickerDecades.useChoiceChips()
 
-        applyNavBarInset(b.root)
+        return present(b.root, b.yearPickerBack, title, dialog, host)
+    }
+
+    /** Inside [host] when the picker belongs to an open sheet, else as a sheet of its own. */
+    private fun present(
+        content: View,
+        back: View,
+        title: CharSequence,
+        dialog: BottomSheetDialog?,
+        host: PickerHost?,
+    ): BottomSheetDialog? {
+        applyNavBarInset(content)
         if (host != null) {
-            b.yearPickerBack.isVisible = true
-            b.yearPickerBack.setOnClickListener { host.close() }
-            host.show(b.root)
-            ViewCompat.requestApplyInsets(b.root)
-            return null
+            back.isVisible = true
+            back.setOnClickListener { host.close() }
+            host.show(content)
+        } else dialog?.apply {
+            setContentView(content)
+            setTitle(title)
+            behavior.skipCollapsed = true
+            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            show()
+            applySurfaceBackground(this, content)
         }
-        dialog!!.setContentView(b.root)
-        dialog.setTitle(title)
-        dialog.behavior.apply {
-            skipCollapsed = true
-            state = BottomSheetBehavior.STATE_EXPANDED
-        }
-        dialog.show()
-        applySurfaceBackground(dialog, b.root)
-        ViewCompat.requestApplyInsets(b.root)
+        ViewCompat.requestApplyInsets(content)
         return dialog
     }
 
@@ -220,28 +210,13 @@ object SearchFilterPickers {
             )
     }
 
-    private fun roundedRippleBackground(
-        view: View,
-        cornerDp: Float,
-        fillColor: Int,
-        strokeColor: Int? = null,
-    ): RippleDrawable {
-        val density = view.resources.displayMetrics.density
-        val shape = ShapeAppearanceModel.builder()
-            .setAllCornerSizes(cornerDp * density)
-            .build()
-        val content = MaterialShapeDrawable(shape).apply {
-            setFillColor(ColorStateList.valueOf(fillColor))
-            if (strokeColor != null) {
-                setStroke(1f * density, strokeColor)
-            }
-        }
-        val mask = MaterialShapeDrawable(shape).apply {
-            setFillColor(ColorStateList.valueOf(Color.WHITE))
-        }
-        val ripple = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlHighlight)
-        return RippleDrawable(ColorStateList.valueOf(ripple), content, mask)
-    }
+    private fun roundedBackground(view: View, cornerDp: Float, fillColor: Int, strokeColor: Int? = null) =
+        TouchTintBackground.of(
+            view,
+            ShapeAppearanceModel.builder().setAllCornerSizes(cornerDp * view.resources.displayMetrics.density).build(),
+            fillColor,
+            strokeColor,
+        )
 
     private class OptionHolder(val binding: ItemFilterOptionBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -274,7 +249,7 @@ object SearchFilterPickers {
                     com.google.android.material.R.attr.colorOnSurface
                 },
             )
-            b.filterOptionRoot.background = roundedRippleBackground(b.root, OPTION_CORNER_DP, fill)
+            b.filterOptionRoot.background = roundedBackground(b.root, OPTION_CORNER_DP, fill)
             b.filterOptionLabel.text = option.label
             b.filterOptionLabel.setTextColor(textColor)
             b.filterOptionCheck.isVisible = selected
@@ -333,7 +308,7 @@ object SearchFilterPickers {
                     com.google.android.material.R.attr.colorOnSurface
                 },
             )
-            b.yearCellRoot.background = roundedRippleBackground(b.root, YEAR_CORNER_DP, fill, stroke)
+            b.yearCellRoot.background = roundedBackground(b.root, YEAR_CORNER_DP, fill, stroke)
             b.yearCellCheck.isVisible = selected
             b.yearCellLabel.text = year.toString()
             b.yearCellLabel.setTextColor(textColor)

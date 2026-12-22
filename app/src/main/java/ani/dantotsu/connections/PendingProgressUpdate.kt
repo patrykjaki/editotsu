@@ -30,12 +30,22 @@ data class PendingProgressUpdate(
     val malPending: Boolean = false,
     /** Sync runs in which a send was tried and failed. */
     val failedAttempts: Int = 0,
+    /** Saved by watching or reading, not by the list editor: must never move the list back. */
+    val onlyForward: Boolean = false,
 ) : java.io.Serializable {
     val isComplete: Boolean get() = anilistDone && !malPending
 
     companion object {
         private const val serialVersionUID = 2L
     }
+}
+
+/** What the user's list says about a title. */
+sealed interface ListEntry {
+    data class Found(val progress: Int, val status: String?) : ListEntry
+    data object None : ListEntry
+    /** The list could not be read. */
+    data object Unknown : ListEntry
 }
 
 /** Pure rules for progress updates and the pending queue. */
@@ -45,6 +55,16 @@ object PendingProgressRules {
 
     /** Only a forward update is sent; an equal or lower episode/chapter is ignored. */
     fun shouldSend(target: Int, current: Int?): Boolean = target > (current ?: -1)
+
+    /**
+     * The same for a title whose page didn't know its list entry. Marking it as started (0) needs
+     * a readable list; a watched episode is kept, the queue checks the list again before sending.
+     */
+    fun shouldSend(target: Int, entry: ListEntry): Boolean = when (entry) {
+        is ListEntry.Found -> shouldSend(target, entry.progress)
+        ListEntry.None -> true
+        ListEntry.Unknown -> target > 0
+    }
 
     data class Decision(
         /** Set media.userProgress and show "Setting progress to N". */
@@ -113,6 +133,7 @@ object PendingProgressRules {
             endDate = new.endDate ?: old.endDate,
             customLists = new.customLists ?: old.customLists,
             isPrivate = new.isPrivate || old.isPrivate,
+            onlyForward = old.onlyForward && new.onlyForward,
             anilistDone = old.anilistDone && new.anilistDone,
             malPending = old.malPending || new.malPending,
             failedAttempts = 0,

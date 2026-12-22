@@ -609,4 +609,6 @@
     <color name="md_theme_dark_9_scrim">#000000</color>
 
 
+    <!-- A home screen widget before its first drawing -->
+    <color name="widget_loading">#EDEEF2</color>
 </resources>

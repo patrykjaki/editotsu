@@ -11,7 +11,7 @@
     app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
     app:cardCornerRadius="12dp"
     app:cardElevation="0dp"
-    app:strokeColor="?attr/colorPrimaryContainer"
+    app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp">
 
     <LinearLayout

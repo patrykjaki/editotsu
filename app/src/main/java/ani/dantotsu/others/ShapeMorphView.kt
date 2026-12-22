@@ -10,10 +10,14 @@ import android.util.AttributeSet
 import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.toPath
 import ani.dantotsu.getThemeColor
+import com.google.android.material.shape.MaterialShapes
 import kotlin.math.abs
 
 /**
@@ -62,6 +66,16 @@ class ShapeMorphView @JvmOverloads constructor(
         }
         morphs = steps.zipWithNext { a, b -> Morph(a.shape, b.shape) }
         invalidate()
+    }
+
+    /** Grows [step] out of nothing with a spring, for something that just finished. */
+    fun springOpen(step: Step) {
+        setSteps(listOf(Step(MaterialShapes.CIRCLE, null), step))
+        SpringAnimation(FloatValueHolder(0f)).apply {
+            spring = SpringForce(1f).setDampingRatio(0.6f).setStiffness(200f)
+            minimumVisibleChange = 0.002f
+            addUpdateListener { _, value, _ -> progress = value }
+        }.start()
     }
 
     override fun onDraw(canvas: Canvas) {

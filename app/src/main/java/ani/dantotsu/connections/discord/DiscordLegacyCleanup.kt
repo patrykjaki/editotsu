@@ -189,6 +189,12 @@ internal class ProductionCleanupBackend(private val context: Context) : CleanupB
     }
 
     override fun deleteWebViewOrigin(origin: String, onComplete: (Boolean) -> Unit) {
+        // No WebView was ever used (a new install): nothing to delete, and asking would
+        // load the whole browser engine on the main thread before the first screen.
+        if (!File(context.applicationInfo.dataDir, "app_webview").exists()) {
+            onComplete(true)
+            return
+        }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
             // AndroidX site-scoped deletion — removes HTML5 localStorage, cookies,
             // cache, and other site data for the specific origin.

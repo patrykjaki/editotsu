@@ -1,5 +1,6 @@
 package ani.dantotsu.settings.screens
 
+import ani.dantotsu.media.anime.player.PlayerButtons
 import android.content.Context
 import android.util.TypedValue
 import android.widget.TextView
@@ -127,21 +128,23 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
         @StringRes title: Int,
         @DrawableRes icon: Int,
         values: List<String>,
-        labels: List<String>,
+        labels: (Context) -> List<String>,
         /** Stored set as [values]; the languages pref may hold old names instead of codes. */
         read: (Set<String>) -> Set<String> = { it },
+        enabled: () -> Boolean = { true },
     ) = actionRow(
-        key.name, title, icon = icon, enabled = onlineSubsOn, keys = listOf(key),
+        key.name, title, icon = icon, enabled = enabled, keys = listOf(key),
         current = { c ->
             val set = read(PrefManager.getVal(key))
-            values.indices.filter { values[it] in set }.joinToString(", ") { labels[it] }
+            val names = labels(c)
+            values.indices.filter { values[it] in set }.joinToString(", ") { names[it] }
                 .ifEmpty { c.getString(R.string.nothing_selected) }
         },
     ) { host, _ ->
         val c = host.activity
         val set = read(PrefManager.getVal(key))
         ChoiceSheet.multi(
-            c, c.getString(title), labels.map { ChoiceOption(it) },
+            c, c.getString(title), labels(c).map { ChoiceOption(it) },
             BooleanArray(values.size) { values[it] in set },
         ) { checked ->
             PrefManager.setVal(key, values.filterIndexed { i, _ -> checked[i] }.toSet())
@@ -277,11 +280,11 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             switchRow(PrefName.OnlineSubtitlesEnabled, R.string.online_subtitles, icon = R.drawable.ic_download_24,
                 refresh = true),
             multiRow(PrefName.OnlineSubtitleProviders, R.string.online_subtitle_providers,
-                R.drawable.ic_round_view_list_24, PROVIDERS, PROVIDER_LABELS),
+                R.drawable.ic_round_view_list_24, PROVIDERS, { PROVIDER_LABELS }, enabled = onlineSubsOn),
             multiRow(PrefName.OnlineSubtitleLanguages, R.string.online_subtitle_languages,
                 R.drawable.ic_round_translate_24, OnlineSubtitleLanguages.CODES,
-                OnlineSubtitleLanguages.CODES.map(OnlineSubtitleLanguages::englishName),
-                read = OnlineSubtitleLanguages::codes),
+                { OnlineSubtitleLanguages.CODES.map(OnlineSubtitleLanguages::englishName) },
+                read = OnlineSubtitleLanguages::codes, enabled = onlineSubsOn),
         )),
         Section(R.string.subtitles, listOf(
             // Live sample of the colour, font and size settings below.
@@ -335,7 +338,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 R.drawable.ic_round_play_disabled_24, enabled = timestampsOn),
             switchRow(PrefName.AutoPlay, R.string.auto_play_next_episode, R.string.auto_play_next_episode_info,
                 R.drawable.ic_round_skip_next_24),
-            switchRow(PrefName.AutoSkipFiller, R.string.auto_skip_fillers, R.string.auto_skip_fillers_info,
+            switchRow(PrefName.AutoSkipFiller, R.string.auto_skip_fillers, null,
                 R.drawable.ic_round_play_disabled_24),
             // Routes segment requests through a proxy, for networks where the handshake fails.
             switchRow(PrefName.UseProxyForTimeStamps, R.string.timestamp_proxy, R.string.timestamp_proxy_desc,
@@ -361,6 +364,10 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             switchRow(PrefName.Cast, R.string.show_cast_button, icon = R.drawable.ic_round_cast_24,
                 visible = { FlavorFeatures.googleServices }),
             switchRow(PrefName.RotationPlayer, R.string.show_rotate_button, icon = R.drawable.ic_round_screen_rotation_alt_24),
+            multiRow(PrefName.PlayerButtons, R.string.player_extra_buttons, R.drawable.ic_round_view_list_24,
+                PlayerButtons.entries.map { it.name }, { c -> PlayerButtons.entries.map { c.getString(it.label) } }),
+            switchRow(PrefName.PlayerButtonBackgrounds, R.string.player_button_backgrounds,
+                icon = R.drawable.ic_round_play_circle_24),
             switchRow(PrefName.UseInternalCast, R.string.internal_cast_experimental, icon = R.drawable.cast_warning,
                 advanced = true, visible = { FlavorFeatures.googleServices }),
         )),
@@ -369,10 +376,10 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             segmentedRow(PrefName.AnimeDefaultView, R.string.default_ep_view, R.drawable.view_list_24, listOf(
                 textSegment(R.string.list), textSegment(R.string.grid), textSegment(R.string.compact),
             )),
-            switchRow(PrefName.SettingsPreferDub, R.string.prefer_dub, R.string.prefer_dub_desc,
+            switchRow(PrefName.SettingsPreferDub, R.string.prefer_dub, null,
                 R.drawable.ic_round_audiotrack_24),
-            switchRow(PrefName.ShowYtButton, R.string.show_yt, R.string.show_yt_desc, R.drawable.ic_round_play_circle_24),
-            switchRow(PrefName.IncludeAnimeList, R.string.include_list, R.string.include_list_anime_desc,
+            switchRow(PrefName.ShowYtButton, R.string.show_yt, null, R.drawable.ic_round_play_circle_24),
+            switchRow(PrefName.IncludeAnimeList, R.string.include_list, null,
                 R.drawable.view_list_24, onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
         Section(R.string.anime_themes_section, listOf(

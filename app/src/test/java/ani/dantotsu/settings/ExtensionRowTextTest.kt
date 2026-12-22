@@ -2,6 +2,8 @@ package ani.dantotsu.settings
 
 import ani.dantotsu.settings.ExtensionEmptyState.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExtensionRowTextTest {
@@ -18,6 +20,18 @@ class ExtensionRowTextTest {
     fun `blank fields are dropped`() {
         assertEquals("Multi · 14.11", ExtensionRowText.versionLine("Multi", "14.11", false, null))
         assertEquals("1.4.62", ExtensionRowText.versionLine(" ", "1.4.62", false, ""))
+    }
+
+    @Test
+    fun `only the account's own repositories are recommended`() {
+        fun own(url: String) = ExtensionRowText.isFromAccount(url, "me")
+        assertTrue(own("https://raw.githubusercontent.com/me/things/repo/index.min.json"))
+        assertTrue(own("https://github.com/Me/things"))
+        assertFalse(own("https://raw.githubusercontent.com/other/me/repo/index.min.json"))
+        assertFalse(own("https://raw.githubusercontent.com.example.org/me/things"))
+        assertFalse(own("http://github.com/me/things"))
+        assertFalse(own("me/things"))
+        assertFalse(ExtensionRowText.isFromAccount("https://github.com/", ""))
     }
 
     @Test

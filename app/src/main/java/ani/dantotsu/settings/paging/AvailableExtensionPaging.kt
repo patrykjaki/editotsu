@@ -22,7 +22,7 @@ import ani.dantotsu.settings.saving.PrefName
 import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 
-internal data class AvailableExtensionMeta<T>(
+data class AvailableExtensionMeta<T>(
     val pkgName: (T) -> String,
     val name: (T) -> String,
     val lang: (T) -> String,
@@ -31,23 +31,20 @@ internal data class AvailableExtensionMeta<T>(
     val isNsfw: (T) -> Boolean,
     val iconUrl: (T) -> String,
     val displayVersion: (T) -> String,
+    val isLanguage: (T, code: String) -> Boolean = { ext, code -> lang(ext) == code },
+    /** Listed first and labelled, whatever language is picked. */
+    val isRecommended: (T) -> Boolean = { false },
 )
 
-/**
- * Shared [PagingSource] for available Anime and Manga extensions.
- */
-internal open class AvailableExtensionPagingSource<T : Any, I>(
-    private val availableExtensions: List<T>,
-    private val installedExtensions: List<I>,
+/** [available] in pages, by the search and the extension settings. */
+internal class AvailableExtensionPagingSource<T : Any>(
+    private val available: List<T>,
     private val searchQuery: String,
     private val meta: AvailableExtensionMeta<T>,
-    private val installedPkgName: (I) -> String,
 ) : PagingSource<Int, T>() {
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> {
         val position = params.key ?: 0
-        val installedPkgs = installedExtensions.map(installedPkgName).toSet()
-        val available = availableExtensions.filterNot { meta.pkgName(it) in installedPkgs }
         val isNsfwEnabled: Boolean = PrefManager.getVal(PrefName.NSFWExtension)
         val filtered = if (searchQuery.isEmpty()) {
             available
@@ -55,8 +52,9 @@ internal open class AvailableExtensionPagingSource<T : Any, I>(
             available.filter { meta.name(it).contains(searchQuery, ignoreCase = true) }
         }
         val lang: String = PrefManager.getVal(PrefName.LangSort)
-        val langFiltered = if (lang != "all") filtered.filter { meta.lang(it) == lang } else filtered
-        val finalList = if (isNsfwEnabled) langFiltered else langFiltered.filterNot(meta.isNsfw)
+        val langFiltered = if (lang != "all") filtered.filter { meta.isLanguage(it, lang) || meta.isRecommended(it) } else filtered
+        val finalList = (if (isNsfwEnabled) langFiltered else langFiltered.filterNot(meta.isNsfw))
+            .sortedByDescending(meta.isRecommended)
         return try {
             val sublist = finalList.subList(
                 fromIndex = position,
@@ -76,10 +74,9 @@ internal open class AvailableExtensionPagingSource<T : Any, I>(
 }
 
 /**
- * Shared [PagingDataAdapter] for available Anime and Manga extensions, preserving per-type
- * version formatting and install-spinner lifecycle in one place.
+ * Rows of the extensions that can be installed, each with its install spinner.
  */
-open class AvailableExtensionAdapter<T : Any> internal constructor(
+class AvailableExtensionAdapter<T : Any>(
     private val meta: AvailableExtensionMeta<T>,
     private val onInstallClick: (T) -> Unit,
 ) : PagingDataAdapter<T, AvailableExtensionAdapter<T>.ExtensionViewHolder>(diffCallback(meta)) {
@@ -134,7 +131,10 @@ open class AvailableExtensionAdapter<T : Any> internal constructor(
             val repo = meta.repoName(extension)
                 ?: ExtensionRepoMetaHelper.getRepoBadgeName(meta.repository(extension))
             binding.extensionVersionTextView.text =
-                ExtensionRowText.versionLine(lang, displayVersion, meta.isNsfw(extension), repo)
+                ExtensionRowText.versionLine(lang, displayVersion, meta.isNsfw(extension), repo).let {
+                    if (!meta.isRecommended(extension)) it
+                    else itemView.context.getString(R.string.recommended) + ExtensionRowText.SEPARATOR + it
+                }
             setInstalling(installingKeys.contains("${meta.pkgName(extension)}|${meta.repository(extension)}"))
         }
 

@@ -168,12 +168,19 @@ abstract class AnimeParser : BaseParser() {
      * **/
     open var selectDub = false
 
+    /** Whether sub and dub are different titles in the source, so each keeps its own match. */
+    protected open val savesPerDub: Boolean get() = isDubAvailableSeparately()
+
+    private fun savedKey(mediaId: Int): String {
+        val dub = if (savesPerDub) "_${if (selectDub) "dub" else "sub"}" else ""
+        return "${saveName}${dub}_$mediaId"
+    }
+
     /** Saved per sub/dub when the source lists them separately. */
     override suspend fun loadSavedShowResponse(mediaId: Int): ShowResponse? {
         checkIfVariablesAreEmpty()
-        val dub = if (isDubAvailableSeparately()) "_${if (selectDub) "dub" else "sub"}" else ""
         return PrefManager.getNullableCustomVal(
-            "${saveName}${dub}_$mediaId",
+            savedKey(mediaId),
             null,
             ShowResponse::class.java
         )
@@ -189,8 +196,7 @@ abstract class AnimeParser : BaseParser() {
                 ctx?.getString(R.string.found) ?: "Found"
             }
             setUserText("$label: ${response.name}")
-            val dub = if (isDubAvailableSeparately()) "_${if (selectDub) "dub" else "sub"}" else ""
-            PrefManager.setCustomVal("${saveName}${dub}_$mediaId", response)
+            PrefManager.setCustomVal(savedKey(mediaId), response)
         }
     }
 }

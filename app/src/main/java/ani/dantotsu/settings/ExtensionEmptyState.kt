@@ -11,7 +11,6 @@ import androidx.paging.LoadState
 import ani.dantotsu.R
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.button.MaterialButton
 
 /** Icon, copy, loading skeleton and action shown in place of an empty extension list. */
@@ -27,11 +26,7 @@ object ExtensionEmptyState {
             else -> Kind.NO_AVAILABLE
         }
 
-    fun repositories(type: MediaType): Set<String> = when (type) {
-        MediaType.ANIME -> PrefManager.getVal(PrefName.AnimeExtensionRepos)
-        MediaType.MANGA -> PrefManager.getVal(PrefName.MangaExtensionRepos)
-        MediaType.NOVEL -> PrefManager.getVal(PrefName.NovelExtensionRepos)
-    }
+    fun repositories(type: MediaType): Set<String> = PrefManager.getVal(AddRepositoryBottomSheet.prefFor(type))
 
     private fun MaterialButton.setAction(icon: Int, label: Int, onClick: () -> Unit) {
         setIconResource(icon)

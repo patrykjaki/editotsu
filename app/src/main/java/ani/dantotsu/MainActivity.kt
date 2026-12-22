@@ -6,7 +6,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.Animatable
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,7 +28,6 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updateMargins
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
@@ -38,24 +36,20 @@ import androidx.media3.common.util.UnstableApi
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.torrent.ManualTorrentInbox
-import ani.dantotsu.torrent.ManualTorrentEntry
 import ani.dantotsu.torrent.ManualTorrentIntentDispatch
 import ani.dantotsu.torrent.ManualTorrentPayload
 import ani.dantotsu.torrent.StagedPublishResult
-import ani.dantotsu.torrent.copyBounded
 import ani.dantotsu.torrent.publishStagedReceipt
 import ani.dantotsu.addons.torrent.TorrentServerService
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistHomeViewModel
 import ani.dantotsu.databinding.ActivityMainBinding
-import ani.dantotsu.databinding.DialogUserAgentBinding
 import ani.dantotsu.databinding.SplashScreenBinding
 import ani.dantotsu.home.AnimeFragment
 import ani.dantotsu.home.HomeFragment
 import ani.dantotsu.home.LoginFragment
 import ani.dantotsu.home.OnboardingActivity
 import ani.dantotsu.home.OnboardingGate
-import ani.dantotsu.settings.data.BetaMigrationClient
 import ani.dantotsu.settings.data.BetaMigrationFinishSheet
 import ani.dantotsu.home.MangaFragment
 import ani.dantotsu.download.anime.OfflineAnimeFragment
@@ -65,6 +59,8 @@ import ani.dantotsu.offline.LocalFragment
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.SearchFragment
 import ani.dantotsu.notifications.TaskScheduler
+import ani.dantotsu.others.AppShortcuts
+import ani.dantotsu.others.ExpressiveNavPill
 import ani.dantotsu.others.CustomBottomDialog
 import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.animatorsEnabled
@@ -82,7 +78,6 @@ import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.AudioHelper
 import ani.dantotsu.util.LinkHandling
 import ani.dantotsu.util.Logger
-import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import eu.kanade.domain.source.service.SourcePreferences
@@ -265,6 +260,8 @@ class MainActivity : AppCompatActivity() {
                 savedInstanceState.getInt(STATE_TAB)
             } else if (intent.getBooleanExtra("goToHome", false)) {
                 1
+            } else if (intent.getStringExtra(AppShortcuts.EXTRA) == AppShortcuts.SEARCH) {
+                3
             } else if (fragment != null) {
                 when (fragment) {
                     AnimeFragment::class.java.name -> 0
@@ -275,6 +272,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 PrefManager.getVal(PrefName.DefaultStartUpTab)
             }
+            if (!ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
             val navbar = binding.includedNavbar.navbar
             bottomBar = navbar
             navbar.visibility = View.VISIBLE
@@ -429,6 +427,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        if (fresh) AppShortcuts.page(this, intent)?.let { startActivity(it) }
         if (PrefManager.getVal(PrefName.OC)) {
             AudioHelper.run(this, R.raw.audio)
             PrefManager.setVal(PrefName.OC, false)
@@ -452,6 +451,7 @@ class MainActivity : AppCompatActivity() {
         // After super: fragments can only be swapped once the activity has started again.
         super.onStart()
         if (::binding.isInitialized) {
+            binding.includedNavbar.navbar.applyVisibleTabs()
             binding.includedNavbar.navbar.setOffline(PrefManager.getVal(PrefName.OfflineMode))
             binding.includedNavbar.navbar.setIncognito(PrefManager.getVal(PrefName.Incognito))
             binding.includedNavbar.navbar.refreshAccount()
@@ -656,6 +656,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Widgets and icon shortcuts show the theme, account and last title of the app being left. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val margin = if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) 8 else 32
@@ -695,7 +696,7 @@ class MainActivity : AppCompatActivity() {
                     // canceled before publication, the finally deletes it.
                     // CancellationException propagates (never swallowed).
                     val staged = if (uri.scheme == "file") {
-                        stageFileUri(applicationContext, uri)
+                        ManualTorrentInbox.stageFileUri(applicationContext, uri)
                     } else {
                         ManualTorrentInbox.stageContentUri(applicationContext, uri)
                     }
@@ -731,42 +732,6 @@ class MainActivity : AppCompatActivity() {
                 // sheet, never here. Defensive reject like StagedFile.
                 toast(R.string.manual_torrent_receive_failed)
             }
-        }
-    }
-
-    /**
-     * MAX MERGE M7A correction 1 (HOLD1-A): copies a `file://` document
-     * into the same bounded private cache as content URIs. Returns the
-     * staged path or null. The original file is never modified or deleted.
-     */
-    private fun stageFileUri(context: android.content.Context, uri: Uri): String? {
-        var owned: java.io.File? = null
-        try {
-            val source = java.io.File(uri.path ?: return null)
-            if (!source.isFile || !source.canRead()) return null
-            val tmp = java.io.File.createTempFile("manual_", ".torrent", context.cacheDir)
-            owned = tmp
-            source.inputStream().use { input ->
-                tmp.outputStream().use { output ->
-                    val total = copyBounded(
-                        input, output, ManualTorrentEntry.MAX_TORRENT_FILE_BYTES.toLong()
-                    ) ?: run {
-                        runCatching { tmp.delete() }
-                        owned = null
-                        return null
-                    }
-                    if (total == 0L) {
-                        runCatching { tmp.delete() }
-                        owned = null
-                        return null
-                    }
-                }
-            }
-            owned = null
-            return tmp.absolutePath
-        } catch (_: Exception) {
-            owned?.let { runCatching { it.delete() } }
-            return null
         }
     }
 
@@ -942,6 +907,12 @@ class MainActivity : AppCompatActivity() {
             binding.includedNavbar.navbar.selectTabAt(1)
             binding.viewpager.setCurrentItem(1, false)
         }
+        if (intent.getStringExtra(AppShortcuts.EXTRA) == AppShortcuts.SEARCH &&
+            !PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+        ) {
+            binding.includedNavbar.navbar.selectTabAt(3)
+        }
+        AppShortcuts.page(this, intent)?.let { startActivity(it) }
         // M6: route deep links/notifications arriving while alive.
         if (Intent.ACTION_VIEW == intent.action) {
             handleViewIntent(intent)

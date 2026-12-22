@@ -142,21 +142,6 @@ object StableReleaseMetadataExtractor {
         "1080P HEVC", "1080P AVC", "1080P X265", "1080P X264",
     )
 
-    private val KNOWN_LANG_CODES: Set<String> = setOf(
-        "AR", "DE", "EN", "ES", "FR", "IT", "JA", "JP", "KO", "PT", "RU", "ZH",
-        "BS", "BG", "CA", "CS", "DA", "EL", "EO", "ET", "FA", "FI", "HE", "HI",
-        "HR", "HU", "ID", "IS", "KK", "KM", "LT", "LV", "MK", "ML", "MN",
-        "MR", "MS", "MY", "NL", "NO", "PL", "RO", "SH", "SI", "SK", "SL", "SR",
-        "SV", "TA", "TE", "TH", "TL", "TR", "UK", "UR", "VI", "YI", "YO",
-        "ARA", "BAQ", "BUL", "CAT", "CHI", "CZE", "DAN", "DUT", "ELL", "ENG",
-        "EST", "FIN", "FRE", "GER", "GRE", "HEB", "HIN", "HRV", "HUN", "ICE",
-        "IND", "ITA", "JPN", "KAN", "KOR", "LAV", "LIT", "MAC", "MAL", "MAR",
-        "MAY", "MKD", "MNG", "NOR", "PER", "POL", "POR", "RUM", "RUS", "SCC",
-        "SCR", "SIN", "SLO", "SLV", "SPA", "SRP", "SWE", "TAM", "TEL", "THA",
-        "TIR", "TUR", "UKR", "URD", "VIE", "YID", "YOR", "ZHO",
-        "CHT", "CHS", "PT-BR", "ZH-CN", "ZH-TW", "ZH-HK",
-    )
-
     private val SOURCE_SERVICE_ALIASES: Set<String> = setOf(
         "AMZN", "NF", "CR", "DSNP", "HULU", "AT-X", "ATX",
     )
@@ -284,7 +269,7 @@ object StableReleaseMetadataExtractor {
         if (upper == "DL" || upper == "RIP") return false
         if ('-' in upper && upper.split('-').any { it in SUFFIX_DENY || it == "MULTI" || it == "DL" }) return false
         if (upper in SOURCE_SERVICE_ALIASES) return false
-        if (KNOWN_LANG_CODES.any { it.equals(upper, ignoreCase = true) }) return false
+        if (SourceRowClassifier.KNOWN_LANG_CODES.any { it.equals(upper, ignoreCase = true) }) return false
         return true
     }
 
@@ -396,7 +381,7 @@ object StableReleaseMetadataExtractor {
         val upper = s.uppercase(Locale.ROOT)
         if (upper in KNOWN_NON_GROUP_BRACKETS) return false
         if (SOURCE_SERVICE_ALIASES.contains(upper)) return false
-        if (KNOWN_LANG_CODES.any { it.equals(upper, ignoreCase = true) }) {
+        if (SourceRowClassifier.KNOWN_LANG_CODES.any { it.equals(upper, ignoreCase = true) }) {
             return false
         }
         return true

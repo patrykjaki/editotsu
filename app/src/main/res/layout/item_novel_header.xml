@@ -275,7 +275,7 @@
             android:maxLines="2"
             android:text="@string/continue_reading"
             android:textColor="@color/bg_white"
-            app:drawableEndCompat="@drawable/ic_round_play_arrow_24" />
+            app:drawableEndCompat="@drawable/ic_play_arrow_32" />
 
         <LinearLayout
             android:id="@+id/itemMediaProgressCont"

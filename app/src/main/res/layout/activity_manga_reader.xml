@@ -266,7 +266,7 @@
                             android:backgroundTint="@android:color/white"
                             android:backgroundTintMode="src_atop"
                             android:entries="@array/tips"
-                            android:popupBackground="@drawable/round_corner"
+                            android:prompt="@string/chapter_plural"
                             tools:ignore="SpeakableTextPresentCheck" />
 
                         <TextView
@@ -413,12 +413,12 @@
                 android:id="@+id/mangaReaderBottomLayout"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginBottom="28dp"
+                android:background="@drawable/bg_reader_pill_scrim"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingTop="12dp"
-                android:paddingEnd="4dp"
-                android:paddingBottom="24dp">
+                android:paddingHorizontal="4dp">
 
                 <ImageButton
                     android:id="@+id/mangaReaderPreviousChapter"

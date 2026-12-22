@@ -325,13 +325,25 @@ fun <T> bindFoldingChoices(
     defaultValue: T,
     onSelect: (T) -> Unit,
 ) {
+    val transition = ChipRowTransition(row)
+    transition.addFoldingChoices(row, options, selected, defaultValue, onSelect)
+    transition.commit(toStart = true)
+}
+
+/** The choices of [bindFoldingChoices], for a row that also holds other chips. */
+internal fun <T> ChipRowTransition.addFoldingChoices(
+    row: ViewGroup,
+    options: List<Pair<T, String>>,
+    selected: T,
+    defaultValue: T,
+    onSelect: (T) -> Unit,
+) {
     val folded = selected != defaultValue
     val visible = foldingVisibleOptions(options, selected, defaultValue)
-    val transition = ChipRowTransition(row)
     val inflater = android.view.LayoutInflater.from(row.context)
     visible.forEach { (value, label) ->
         val isSelected = value == selected
-        val chip = transition.chip("choice:$value") {
+        val chip = chip("choice:$value") {
             inflater.inflate(R.layout.item_search_chip, row, false)
         } as Chip
         if (folded) chip.setClearableText(label) else chip.text = label
@@ -344,5 +356,4 @@ fun <T> bindFoldingChoices(
             if (next != selected) onSelect(next)
         }
     }
-    transition.commit(toStart = true)
 }

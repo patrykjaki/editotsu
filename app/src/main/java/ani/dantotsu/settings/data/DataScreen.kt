@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -83,8 +84,14 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
     )
 
     private fun autoBackupIntervalRow() = choiceRow(
-        PrefName.AutoBackupInterval, R.string.auto_backup_interval, R.drawable.ic_round_history_24,
+        PrefName.AutoBackupInterval, R.string.auto_backup, R.drawable.ic_round_sync_24,
         labels = ::intervalLabels, refresh = true,
+        note = { c ->
+            PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp).takeIf { it > 0 }?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                c.getString(R.string.last_auto_backup, format.format(Date(it)))
+            }
+        },
         onChange = { host, which -> AutoBackupWorker.schedule(host.activity, which) },
     )
 
@@ -92,7 +99,9 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
         "AutoBackupMaxCopies", R.string.auto_backup_max_copies, COPY_COUNTS.size,
         label = { _, i -> COPY_COUNTS[i].toString() },
         get = { COPY_COUNTS.indexOf(PrefManager.getVal<Int>(PrefName.AutoBackupMaxCopies)).let { if (it < 0) 2 else it } },
-        icon = R.drawable.backup_restore, keys = listOf(PrefName.AutoBackupMaxCopies),
+        icon = R.drawable.stacks, keys = listOf(PrefName.AutoBackupMaxCopies),
+        // How many to keep means nothing until automatic backups are on.
+        visible = { PrefManager.getVal<Int>(PrefName.AutoBackupInterval) != 0 },
     ) { _, which -> PrefManager.setVal(PrefName.AutoBackupMaxCopies, COPY_COUNTS[which]) }
 
     /** Shared Storage & auto-backup rows reused by Onboarding Page 3. */
@@ -113,8 +122,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             actionRow("clear_cache", R.string.clear_cache, icon = R.drawable.ic_round_delete_24,
                 current = { c ->
                     val size = (c as SettingsDataActivity).cacheSize
-                    c.getString(R.string.clear_cache_desc,
-                        if (size != null && size > 0) formatStorageSize(size) else c.getString(R.string.cache_calculating))
+                    if (size != null && size > 0) formatStorageSize(size) else c.getString(R.string.cache_calculating)
                 },
                 onClick = { host, _ ->
                     host.activity.customAlertDialog().apply {
@@ -125,8 +133,8 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                         show()
                     }
                 }),
-            actionRow("purge_downloads", R.string.purge_downloads, R.string.purge_downloads_desc,
-                R.drawable.ic_round_delete_24, onClick = { host, _ -> purgeAll(host) }),
+            actionRow("purge_downloads", R.string.purge_downloads,
+                icon = R.drawable.ic_round_delete_24, onClick = { host, _ -> purgeAll(host) }),
             // Stored in bytes; the stepper walks QUOTAS (the last one is unlimited).
             stepsRow(
                 "TorrentRetainedCacheQuota", R.string.torrent_cache_quota, QUOTAS.size,
@@ -162,11 +170,11 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 current = { PrefManager.getPreferredDownloadResolutions(null).joinToString(", ") },
             ) { host, _ -> ResolutionPriorityDialog.show(host.activity, null) { host.refresh() } },
             switchRow(PrefName.AutoSelectResolutionPriority, R.string.auto_select_resolution_priority,
-                R.string.auto_select_resolution_priority_desc, R.drawable.ic_round_high_quality_24),
-            switchRow(PrefName.SmartDownloadAnime, R.string.smart_download_anime, R.string.smart_download_anime_desc,
-                R.drawable.ic_download_24),
-            switchRow(PrefName.SmartDownloadManga, R.string.smart_download_manga, R.string.smart_download_manga_desc,
-                R.drawable.ic_download_24),
+                icon = R.drawable.ic_round_high_quality_24),
+            switchRow(PrefName.SmartDownloadAnime, R.string.smart_download_anime,
+                icon = R.drawable.ic_download_24),
+            switchRow(PrefName.SmartDownloadManga, R.string.smart_download_manga,
+                icon = R.drawable.ic_download_24),
             purgeRow("purge_anime", R.string.purge_anime_downloads, R.string.anime) { host ->
                 ContextCompat.startForegroundService(host.activity,
                     Intent(host.activity, AnimeDownloaderService::class.java).apply {
@@ -189,7 +197,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             },
         )),
         Section(R.string.settings_section_backups, listOf(
-            actionRow("backup_now", R.string.backup_now, R.string.backup_now_desc, R.drawable.backup_restore,
+            actionRow("backup_now", R.string.backup_now, icon = R.drawable.ic_round_save_24,
                 keywords = listOf(R.string.export_settings_keyword),
                 onClick = { host, _ ->
                     BackupRestore.chooseSections(host.activity) { sections, password ->
@@ -200,61 +208,16 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                         host.data.saveBackup(payload, "Editotsu_${stamp}.$ext")
                     }
                 }),
-            actionRow("restore_backup", R.string.restore_backup, R.string.restore_backup_desc, R.drawable.backup_restore,
+            actionRow("restore_backup", R.string.restore_backup, icon = R.drawable.backup_restore,
                 keywords = listOf(R.string.import_settings_keyword),
                 onClick = { host, _ -> host.data.openBackup.launch(arrayOf("*/*")) }),
             autoBackupIntervalRow(),
             // A count: stepper like the other numbers on this screen.
             autoBackupMaxCopiesRow(),
-            actionRow("auto_backup", R.string.auto_backup, icon = R.drawable.backup_restore,
-                current = { c ->
-                    val timestamp = PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp)
-                    if (timestamp > 0) {
-                        c.getString(R.string.last_auto_backup,
-                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp)))
-                    } else {
-                        c.getString(R.string.last_auto_backup_never)
-                    }
-                },
-                onClick = { host, _ ->
-                    val act = host.activity
-                    val labels = intervalLabels(act)
-                    val currentInterval = PrefManager.getVal<Int>(PrefName.AutoBackupInterval).coerceIn(0, labels.lastIndex)
-                    val timestamp = PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp)
-                    val lastText = if (timestamp > 0) {
-                        act.getString(
-                            R.string.last_auto_backup,
-                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
-                        )
-                    } else {
-                        act.getString(R.string.last_auto_backup_never)
-                    }
-                    act.customAlertDialog().apply {
-                        setTitle(R.string.auto_backup)
-                        setMessage("$lastText\n${act.getString(R.string.auto_backup_interval)}: ${labels[currentInterval]}")
-                        setPosButton(R.string.backup_now) {
-                            AutoBackupWorker.runNow(act)
-                            ani.dantotsu.snackString(act.getString(R.string.backup_now))
-                        }
-                        setNeutralButton(R.string.auto_backup_interval) {
-                            ani.dantotsu.settings.rows.ChoiceSheet.single(
-                                act,
-                                act.getString(R.string.auto_backup_interval),
-                                labels.map { ani.dantotsu.settings.rows.ChoiceOption(it) },
-                                currentInterval,
-                            ) { which ->
-                                PrefManager.setVal(PrefName.AutoBackupInterval, which)
-                                AutoBackupWorker.schedule(act, which)
-                                host.refresh()
-                            }
-                        }
-                        setNegButton(R.string.cancel)
-                        show()
-                    }
-                }),
         )),
         Section(R.string.settings_section_privacy, listOf(
-            actionRow("app_lock", R.string.app_lock, R.string.app_lock_desc, R.drawable.ic_round_lock_open_24,
+            actionRow("app_lock", R.string.app_lock, icon = R.drawable.ic_round_lock_24,
+                current = { c -> c.getString(if (appLockSet()) R.string.app_lock_on else R.string.auto_backup_interval_off) },
                 keys = listOf(PrefName.AppPassword, PrefName.BiometricToken, PrefName.OverridePassword),
                 onClick = { host, _ -> showAppLockDialog(host) }),
             switchRow(PrefName.HidePrivate, R.string.hide_private, R.string.hide_private_desc,
@@ -408,6 +371,8 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
         }
     }
 
+    private fun appLockSet() = PrefManager.getVal(PrefName.AppPassword, "").isNotEmpty()
+
     private fun showAppLockDialog(host: SettingsHost) = with(host.activity) {
         customAlertDialog().apply {
             val view = DialogSetPasswordBinding.inflate(layoutInflater)
@@ -418,6 +383,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 val confirmPassword = view.confirmPasswordInput.text.toString()
                 if (password == confirmPassword && password.isNotEmpty()) {
                     PrefManager.setVal(PrefName.AppPassword, password)
+                    host.refresh()
                     PrefManager.setVal(PrefName.OverridePassword, view.forgotPasswordCheckbox.isChecked)
                     if (view.biometricCheckbox.isChecked) {
                         val canBiometricPrompt = BiometricManager.from(applicationContext)
@@ -439,10 +405,11 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 }
             }
             setNegButton(R.string.cancel)
-            setNeutralButton(R.string.remove) {
+            if (appLockSet()) setNeutralButton(R.string.remove) {
                 PrefManager.setVal(PrefName.AppPassword, "")
                 PrefManager.setVal(PrefName.BiometricToken, "")
                 PrefManager.setVal(PrefName.OverridePassword, false)
+                host.refresh()
                 toast(R.string.success)
             }
             setOnShowListener {

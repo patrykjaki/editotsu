@@ -1,5 +1,7 @@
 package ani.dantotsu.cloudstream
 
+import android.content.Context
+import ani.dantotsu.R
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,7 +51,9 @@ data class CloudstreamInstalledPlugin(
     val description: String? = null,
     val filePath: String,
     val fileHash: String? = null,
-)
+) {
+    val key: String get() = "$repositoryUrl|$internalName"
+}
 
 /** A plugin of a repository, together with the repository that offers it. */
 data class CloudstreamPluginEntry(
@@ -58,6 +62,32 @@ data class CloudstreamPluginEntry(
     val repositoryName: String,
 ) {
     val key: String get() = "$repositoryUrl|${plugin.internalName}"
+
+    fun isFor(installed: CloudstreamInstalledPlugin): Boolean = key == installed.key
+
+    /** A higher version, or the same version with another file (some repositories never count up). */
+    fun updates(installed: CloudstreamInstalledPlugin): Boolean = isFor(installed) &&
+        (plugin.version > installed.version || plugin.version == installed.version &&
+            !plugin.fileHash.isNullOrBlank() && !installed.fileHash.isNullOrBlank() &&
+            plugin.fileHash != installed.fileHash)
+}
+
+/** What a plugin row shows. Lists name plugins like "SomeSiteProvider" and leave the icon size open. */
+object CloudstreamRow {
+    fun name(name: String): String = name.removeSuffix("Provider").ifBlank { name }
+
+    fun installFailed(context: Context, name: String, error: Throwable): String = context.getString(
+        if (needsCloudstreamApp(error)) R.string.cloudstream_app_only else R.string.cloudstream_install_failed, name(name),
+    )
+
+    /** The plugin uses parts of the Cloudstream app that its library, and so this app, doesn't have. */
+    internal fun needsCloudstreamApp(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.take(8).any { it is LinkageError }
+
+    fun iconUrl(url: String?): String? = url?.takeIf { it.isNotBlank() }
+        ?.replace("%size%", ICON_SIZE)?.replace("%exact_size%", ICON_SIZE)
+
+    private const val ICON_SIZE = "128"
 }
 
 /** The two extension ecosystems the Extensions screen can show. */

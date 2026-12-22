@@ -12,7 +12,7 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.GenresViewModel
 import ani.dantotsu.databinding.ActivityGenreBinding
 import ani.dantotsu.initActivity
-import ani.dantotsu.navBarHeight
+import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
@@ -34,7 +34,7 @@ class GenreActivity : AppCompatActivity() {
         initActivity(this)
         binding.genreBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
-        binding.genreContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight;bottomMargin += navBarHeight }
+        binding.genreContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin += statusBarHeight }
         val screenWidth = resources.displayMetrics.run { widthPixels / density }
         val type = intent.getStringExtra("type")
         if (type != null) {
@@ -53,6 +53,7 @@ class GenreActivity : AppCompatActivity() {
                 if (model.done)
                     model.doneListener?.invoke()
             }
+            binding.mediaInfoGenresRecyclerView.scrollUnderNavBar()
             binding.mediaInfoGenresRecyclerView.adapter = adapter
             binding.mediaInfoGenresRecyclerView.layoutManager =
                 GridLayoutManager(this, (screenWidth / 156f).toInt())

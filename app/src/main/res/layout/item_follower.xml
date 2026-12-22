@@ -49,7 +49,7 @@
                 android:id="@+id/profileUserAvatar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="fitCenter"
+                android:scaleType="centerCrop"
                 app:srcCompat="@drawable/ic_round_person_24"
                 tools:ignore="ContentDescription,ImageContrastCheck" />
         </com.google.android.material.card.MaterialCardView>
@@ -91,7 +91,7 @@
                 tools:text="@string/lorem_ipsum" />
         </LinearLayout>
 
-        <com.google.android.material.chip.Chip
+        <ani.dantotsu.others.ExpressiveChip
             android:id="@+id/followStatusChip"
             style="@style/Widget.Editotsu.Chip.Filter"
             android:layout_width="wrap_content"

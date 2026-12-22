@@ -2,7 +2,6 @@ package ani.dantotsu.connections.discord.rpc
 
 import android.content.Context
 import android.util.Log
-import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.media.manga.MangaChapter
@@ -92,6 +91,18 @@ object DiscordRpcPublisher {
         }
     }
 
+    /** The title to show for [media], or null when nothing may be shown now. */
+    private fun nameToPublish(token: DiscordPresenceOwnership.OwnerToken, context: Context, media: Media): String? {
+        if (!publishingEnabled()) {
+            teardown()
+            return null
+        }
+        val name = if (blocked(context, media)) null
+        else DiscordProgressText.resolveMediaName(media.userPreferredName, media.mainName())
+        if (name == null) synchronized(lock) { controller?.suppressClear(token) }
+        return name
+    }
+
     fun publishAnime(
         token: DiscordPresenceOwnership.OwnerToken,
         context: Context,
@@ -105,20 +116,8 @@ object DiscordRpcPublisher {
             synchronized(lock) { controller?.suppressClear(token) }
             return
         }
-        if (!publishingEnabled()) {
-            teardown()
-            return
-        }
-        if (blocked(context, media)) {
-            synchronized(lock) { controller?.suppressClear(token) }
-            return
-        }
+        val displayName = nameToPublish(token, context, media) ?: return
         val ctx = context.applicationContext
-        val displayName = DiscordProgressText.resolveMediaName(media.userPreferredName, media.mainName())
-        if (displayName == null) {
-            synchronized(lock) { controller?.suppressClear(token) }
-            return
-        }
         val number = DiscordProgressText.number(episode.number)
         val details = DiscordProgressText.distinctDetails(episode.title, number, isAnime = true)
         val episodeState = DiscordProgressText.progress("Episode", number, media.anime?.totalEpisodes)
@@ -167,20 +166,8 @@ object DiscordRpcPublisher {
             synchronized(lock) { controller?.suppressClear(token) }
             return
         }
-        if (!publishingEnabled()) {
-            teardown()
-            return
-        }
-        if (blocked(context, media)) {
-            synchronized(lock) { controller?.suppressClear(token) }
-            return
-        }
+        val displayName = nameToPublish(token, context, media) ?: return
         val ctx = context.applicationContext
-        val displayName = DiscordProgressText.resolveMediaName(media.userPreferredName, media.mainName())
-        if (displayName == null) {
-            synchronized(lock) { controller?.suppressClear(token) }
-            return
-        }
         val number = DiscordProgressText.number(chapter.number)
         val details = DiscordProgressText.distinctDetails(chapter.title, number, isAnime = false)
         // Discord has no "Reading" activity type, so the card says it in the state line.

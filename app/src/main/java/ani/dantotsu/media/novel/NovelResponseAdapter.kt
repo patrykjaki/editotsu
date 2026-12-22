@@ -3,7 +3,6 @@ package ani.dantotsu.media.novel
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -36,9 +35,6 @@ class NovelResponseAdapter(
         fun bind(novel: ShowResponse, position: Int) {
             setAnimation(fragment.requireContext(), binding.root)
             binding.itemMediaImage.loadImage(novel.coverUrl, 400, 0)
-
-            val color = fragment.requireContext()
-                .getThemeColor(com.google.android.material.R.attr.colorOnBackground)
             binding.itemEpisodeTitle.text = novel.name
             binding.itemEpisodeFiller.text =
                 if (fragment.media.format == "LOCAL" || fragment.media.format == "LOCAL_NOVEL") {
@@ -48,18 +44,17 @@ class NovelResponseAdapter(
                 } else {
                     novel.extra?.get("0") ?: ""
                 }
-            if (binding.itemEpisodeFiller.text.contains("Downloading")) {
-                binding.itemEpisodeFiller.setTextColor(
-                    ContextCompat.getColor(fragment.requireContext(), android.R.color.holo_blue_light)
+            binding.itemEpisodeFiller.isVisible = binding.itemEpisodeFiller.text.isNotBlank()
+            // Download states stand out, anything else a source writes here stays quiet.
+            val isDownloadState = binding.itemEpisodeFiller.text.startsWith("Download")
+            binding.itemEpisodeFiller.setTextColor(
+                fragment.requireContext().getThemeColor(
+                    if (isDownloadState) androidx.appcompat.R.attr.colorPrimary
+                    else com.google.android.material.R.attr.colorOnSurfaceVariant
                 )
-            } else if (binding.itemEpisodeFiller.text.contains("Downloaded")) {
-                binding.itemEpisodeFiller.setTextColor(
-                    ContextCompat.getColor(fragment.requireContext(), android.R.color.holo_green_light)
-                )
-            } else {
-                binding.itemEpisodeFiller.setTextColor(color)
-            }
+            )
             binding.itemEpisodeDesc2.text = novel.extra?.get("1") ?: ""
+            binding.itemEpisodeDesc2.isVisible = binding.itemEpisodeDesc2.text.isNotBlank()
             val desc = novel.extra?.get("2")
             binding.itemEpisodeDesc.isVisible = !desc.isNullOrBlank()
             binding.itemEpisodeDesc.text = desc ?: ""
@@ -126,32 +121,13 @@ class NovelResponseAdapter(
                 if (pos in list.indices) {
                     val currentNovel = list[pos]
                     val maxCount = itemCount - pos
-                    if (activeDownloads.contains(currentNovel.link) || downloadedCheckCallback.downloadedCheck(currentNovel) || downloadedChapters.contains(currentNovel.link)) {
-                        ani.dantotsu.media.SourcePicker.showCountPickerDialog(
-                            context = it.context,
-                            title = "Multi Chapter Deleter",
-                            message = "Enter the number of chapters to delete",
-                            maxCount = maxCount,
-                        ) { count ->
-                            binding.root.context.customAlertDialog().apply {
-                                setTitle("Delete Chapters")
-                                setMessage("Are you sure you want to delete the next $count chapters?")
-                                setPosButton(R.string.yes) {
-                                    deleteNChaptersFrom(pos, count)
-                                }
-                                setNegButton(R.string.no)
-                            }.show()
-                        }
-                    } else {
-                        ani.dantotsu.media.SourcePicker.showCountPickerDialog(
-                            context = it.context,
-                            title = "Multi Chapter Downloader",
-                            message = "Enter the number of chapters to download",
-                            maxCount = maxCount,
-                        ) { count ->
-                            downloadNChaptersFrom(pos, count)
-                        }
-                    }
+                    ani.dantotsu.media.SourcePicker.askChapterCount(
+                        context = it.context,
+                        downloaded = activeDownloads.contains(currentNovel.link) || downloadedCheckCallback.downloadedCheck(currentNovel) || downloadedChapters.contains(currentNovel.link),
+                        maxCount = maxCount,
+                        onDelete = { count -> deleteNChaptersFrom(pos, count) },
+                        onDownload = { count -> downloadNChaptersFrom(pos, count) },
+                    )
                 }
                 true
             }

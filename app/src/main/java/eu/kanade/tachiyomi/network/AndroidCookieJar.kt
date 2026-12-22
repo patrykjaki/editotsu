@@ -8,11 +8,18 @@ import okhttp3.HttpUrl
 
 class AndroidCookieJar : CookieJar {
 
-    val manager: CookieManager? = try {
-        CookieManager.getInstance()
-    } catch (e: Exception) {
-        snackString("Webview is outdated, please update your webview")
-        null
+    /**
+     * Lazy, because the first use loads the browser engine and the app start must not wait for it.
+     * PUBLICATION holds no lock: a request thread can't block the main thread while the engine
+     * finishes loading there.
+     */
+    val manager: CookieManager? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        try {
+            CookieManager.getInstance()
+        } catch (e: Exception) {
+            snackString("Webview is outdated, please update your webview")
+            null
+        }
     }
 
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -38,7 +45,8 @@ class AndroidCookieJar : CookieJar {
 
     fun remove(url: HttpUrl, cookieNames: List<String>? = null, maxAge: Int = -1): Int {
         val urlString = url.toString()
-        val cookies = manager?.getCookie(urlString) ?: return 0
+        val manager = manager ?: return 0
+        val cookies = manager.getCookie(urlString) ?: return 0
 
         fun List<String>.filterNames(): List<String> {
             return if (cookieNames != null) {
@@ -57,9 +65,7 @@ class AndroidCookieJar : CookieJar {
     }
 
     fun removeAll() {
-        manager?.removeAllCookies {
-            manager.flush()
-        }
+        manager?.removeAllCookies { flush() }
     }
 
     fun flush() {

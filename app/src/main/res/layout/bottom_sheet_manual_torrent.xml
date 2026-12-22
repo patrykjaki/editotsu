@@ -160,7 +160,7 @@
             android:insetBottom="0dp"
             android:minWidth="0dp"
             android:paddingHorizontal="20dp"
-            android:text="@string/manual_torrent_add"
+            android:text="@string/add"
             android:textSize="14sp" />
     </LinearLayout>
 

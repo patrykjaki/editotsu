@@ -74,46 +74,19 @@ class GifPickerBottomDialog : BottomSheetDialogFragment() {
         loadTrending()
     }
 
-    private fun loadTrending() {
+    private fun loadTrending() = loadGifs("featured?")
+
+    private fun searchGifs(query: String) =
+        loadGifs("search?q=${java.net.URLEncoder.encode(query, "UTF-8")}&")
+
+    private fun loadGifs(path: String) {
         binding.gifProgressBar.visibility = View.VISIBLE
         binding.gifRecycler.visibility = View.GONE
 
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val gifs = try {
                 val response = client.get(
-                    "$baseUrl/v2/featured?key=$apiKey&media_filter=tinygif&limit=20&contentfilter=high",
-                    headers = mapOf("Content-Type" to "application/json")
-                )
-                parseGifs(response.text)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
-
-            withContext(Dispatchers.Main) {
-                _binding?.let { b ->
-                    b.gifProgressBar.visibility = View.GONE
-                    b.gifRecycler.visibility = View.VISIBLE
-
-                    b.gifRecycler.adapter = GifAdapter(gifs) { url ->
-                        onGifSelected?.invoke(url)
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun searchGifs(query: String) {
-        binding.gifProgressBar.visibility = View.VISIBLE
-        binding.gifRecycler.visibility = View.GONE
-
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            val gifs = try {
-                val encodedQuery = java.net.URLEncoder.encode(query, "UTF-8")
-                val response = client.get(
-                    "$baseUrl/v2/search?key=$apiKey&q=$encodedQuery&media_filter=tinygif&limit=20&contentfilter=high",
+                    "$baseUrl/v2/${path}key=$apiKey&media_filter=tinygif&limit=20&contentfilter=high",
                     headers = mapOf("Content-Type" to "application/json")
                 )
                 parseGifs(response.text)

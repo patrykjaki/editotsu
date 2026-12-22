@@ -1,28 +1,28 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.attachSourceSheets
+import ani.dantotsu.media.bindLanguages
+import ani.dantotsu.media.showTextIn
+import ani.dantotsu.media.subscribeBell
+import ani.dantotsu.media.webViewTarget
+import ani.dantotsu.media.clearStoredProgress
 import android.content.Intent
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.NumberPicker
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getString
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.FileUrl
 import ani.dantotsu.R
 import ani.dantotsu.cloudstream.CloudstreamAnimeParser
 import ani.dantotsu.currActivity
-import ani.dantotsu.currContext
-import ani.dantotsu.databinding.CustomDialogLayoutBinding
-import ani.dantotsu.databinding.DialogLayoutBinding
 import ani.dantotsu.databinding.ItemMediaSourceBinding
 import ani.dantotsu.displayTimer
 import ani.dantotsu.isOnline
@@ -32,13 +32,10 @@ import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.SourceSearchDialogFragment
 import ani.dantotsu.openSettings
-import ani.dantotsu.others.LanguageMapper
-import ani.dantotsu.others.webview.CookieCatcher
 import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.DynamicAnimeParser
 import ani.dantotsu.parsers.OfflineAnimeParser
 import ani.dantotsu.parsers.WatchSources
-import ani.dantotsu.px
 import ani.dantotsu.settings.FAQActivity
 import ani.dantotsu.others.SkeletonView
 import ani.dantotsu.settings.saving.PrefManager
@@ -46,12 +43,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentWatchEntry
-import ani.dantotsu.util.customAlertDialog
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
-import eu.kanade.tachiyomi.data.notification.Notifications.CHANNEL_SUBSCRIPTION_CHECK
-import eu.kanade.tachiyomi.util.system.WebViewUtil
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
 
 
 class AnimeWatchAdapter(
@@ -141,8 +133,7 @@ class AnimeWatchAdapter(
             binding.mediaSource.setText(watchSources.names[source])
             watchSources[source].apply {
                 this.selectDub = media.selected!!.preferDub
-                binding.mediaSourceTitle.text = showUserText
-                showUserTextListener = { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                showTextIn { _binding }
                 binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
             }
         }
@@ -180,38 +171,26 @@ class AnimeWatchAdapter(
             val actualIndex = watchSources.names.indexOf(displayNames[i])
             val isOffline = watchSources.isDownloadedSource(actualIndex)
             fragment.onSourceChange(actualIndex).apply {
-                binding.mediaSourceTitle.text = showUserText
-                showUserTextListener = { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                showTextIn { _binding }
                 changing = true
                 binding.animeSourceDubbed.isChecked = selectDub
                 changing = false
                 binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
                 source = actualIndex
-                setLanguageList(0, actualIndex)
+                setLanguageList(media.selected!!.langIndex, actualIndex)
             }
             subscribeButton(false)
             fragment.loadEpisodes(actualIndex, isOffline)
         }
 
-        ani.dantotsu.media.SourcePicker.attachSheet(
-            binding.mediaSourceLanguageContainer,
-            binding.mediaSourceLanguage,
-            { binding.mediaSourceLanguageLabel.text },
-        )
-        ani.dantotsu.media.SourcePicker.attachSheet(
-            binding.mediaSourceScanlatorContainer,
-            binding.mediaSourceScanlator,
-            { binding.mediaSourceScanlatorLabel.text },
-        )
+        binding.attachSourceSheets()
         binding.mediaSourceLanguage.setOnItemClickListener { _, _, i, _ ->
             // Check if 'extension' and 'selected' properties exist and are accessible
             (watchSources[source] as? DynamicAnimeParser)?.let { ext ->
                 ext.sourceLanguage = i
                 fragment.onLangChange(i)
                 fragment.onSourceChange(media.selected!!.sourceIndex).apply {
-                    binding.mediaSourceTitle.text = showUserText
-                    showUserTextListener =
-                        { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                    showTextIn { _binding }
                     changing = true
                     binding.animeSourceDubbed.isChecked = selectDub
                     changing = false
@@ -233,34 +212,8 @@ class AnimeWatchAdapter(
         // Icons
 
         // Subscribe
-        subscribe = MediaDetailsActivity.PopImageButton(
-            fragment.lifecycleScope,
-            binding.mediaSourceSubscribe,
-            R.drawable.ic_round_notifications_active_24,
-            R.drawable.ic_round_notifications_none_24,
-            R.color.bg_opp,
-            R.color.violet_400,
-            fragment.subscribed,
-            true
-        ) {
+        subscribe = fragment.subscribeBell(binding.mediaSourceSubscribe, fragment.subscribed) {
             fragment.onNotificationPressed(it, binding.mediaSource.text.toString())
-        }
-
-        subscribeButton(false)
-
-        binding.mediaSourceSubscribe.setOnLongClickListener {
-            openSettings(fragment.requireContext(), CHANNEL_SUBSCRIPTION_CHECK)
-        }
-
-        // Play via Torrent / Magnet (upstream placement). Opens Editotsu's
-        // ManualTorrentBottomSheet anchored to the Continue episode.
-        updateTorrentButton()
-        binding.mediaTorrentButton.setOnClickListener {
-            fragment.openManualTorrent(continueEpisodeKey)
-        }
-        binding.mediaTorrentButton.setOnLongClickListener {
-            toast(fragment.getString(R.string.play_via_torrent_magnet))
-            true
         }
 
         // Nested Button
@@ -274,10 +227,19 @@ class AnimeWatchAdapter(
                 initialReversed = media.selected!!.recyclerReversed,
                 supportsGrid = true,
                 isLocal = media.format == "LOCAL",
-                multiDownloadTitle = "Multi Episode Downloader",
-                multiDownloadMessage = "Enter the number of episodes to download",
+                multiDownloadTitle = fragment.getString(R.string.download_episodes),
+                multiDownloadMessage = fragment.getString(R.string.how_many_episodes),
                 resetProgressLabel = getString(ctx, R.string.clear_stored_episode),
                 metadataApiLabel = { if (metadataApi == 0) "Kitsu" else "AniZip" },
+                onPlayOwnTorrent = {
+                    // anchored to the episode the Continue card shows
+                    fragment.openManualTorrent(continueEpisodeKey)
+                }.takeIf {
+                    TorrentWatchEntry.isAvailable(
+                        android.os.Build.VERSION.SDK_INT,
+                        PrefManager.getVal(PrefName.TorrentEnabled)
+                    )
+                },
                 onToggleMetadataApi = {
                     metadataApi = if (metadataApi == 0) 1 else 0
                     PrefManager.setVal(PrefName.EpisodeMetadataSource, metadataApi)
@@ -288,15 +250,7 @@ class AnimeWatchAdapter(
                     if (watchSources.names.isNotEmpty() && source in 0 until watchSources.names.size) {
                         val sourceAHH = watchSources[source] as? DynamicAnimeParser
                         val sourceHttp = sourceAHH?.extension?.sources?.firstOrNull() as? AnimeHttpSource
-                        val url = sourceHttp?.baseUrl
-                        url?.let {
-                            val headersMap = try {
-                                sourceHttp.headers.toMultimap().mapValues { it.value.getOrNull(0) ?: "" }
-                            } catch (_: Exception) {
-                                emptyMap()
-                            }
-                            it to headersMap
-                        }
+                        sourceHttp?.let { webViewTarget(it.baseUrl) { it.headers } }
                     } else null
                 },
                 onResetProgress = { confirmClearEpisodeProgress() },
@@ -318,16 +272,10 @@ class AnimeWatchAdapter(
     private fun confirmClearEpisodeProgress() {
         ani.dantotsu.media.SourcePicker.confirmClearLocalProgress(
             context = fragment.requireContext(),
-            title = "Delete progress for all episodes of ${media.nameRomaji}",
-            message = "This will delete all the locally stored progress for all episodes",
+            name = media.userPreferredName,
         ) {
-            val prefix = "${media.id}_"
-            val regex = Regex("^${prefix}\\d+$")
-            PrefManager.getAllCustomValsForMedia(prefix)
-                .keys
-                .filter { it.matches(regex) }
-                .onEach { key -> PrefManager.removeCustomVal(key) }
-            snackString("Deleted the progress of all Episodes for ${media.nameRomaji}")
+            clearStoredProgress(media.id)
+            snackString("Progress cleared")
         }
     }
 
@@ -354,19 +302,12 @@ class AnimeWatchAdapter(
 
     /**
      * Key of the episode the Continue card currently shows, or null when the
-     * card is hidden. The torrent button anchors to exactly this episode.
+     * card is hidden. "Your own torrent" anchors to exactly this episode.
      */
     var continueEpisodeKey: String? = null
         private set
 
     /** Shows the torrent button only while the Torrent add-on is available. */
-    fun updateTorrentButton() {
-        _binding?.mediaTorrentButton?.isVisible = TorrentWatchEntry.isButtonVisible(
-            android.os.Build.VERSION.SDK_INT,
-            PrefManager.getVal(PrefName.TorrentEnabled)
-        )
-    }
-
     fun clearChips() {
         _binding?.mediaSourceChipGroup?.removeAllViews()
     }
@@ -477,6 +418,11 @@ class AnimeWatchAdapter(
 
                 binding.sourceProgressBar.visibility = View.GONE
 
+                // Some sources know only now whether this title has both.
+                watchSources[media.selected!!.sourceIndex].let {
+                    binding.animeSourceDubbedCont.isVisible = it.isDubAvailableSeparately()
+                }
+
                 val sourceFound = media.anime.episodes!!.isNotEmpty()
                 val isDownloadedSource =
                     watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser
@@ -506,9 +452,7 @@ class AnimeWatchAdapter(
                     if (nextIndex != null) {
                         binding.mediaSource.setText(watchSources.names[nextIndex], false)
                         fragment.onSourceChange(nextIndex).apply {
-                            binding.mediaSourceTitle.text = showUserText
-                            showUserTextListener =
-                                { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                            showTextIn { _binding }
                             binding.animeSourceDubbed.isChecked = selectDub
                             binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
                             setLanguageList(0, nextIndex)
@@ -546,20 +490,10 @@ class AnimeWatchAdapter(
     }
 
     private fun setLanguageList(lang: Int, source: Int) {
-        val binding = _binding
         if (watchSources is AnimeSources) {
             val parser = watchSources[source] as? DynamicAnimeParser ?: return
             parser.sourceLanguage = lang
-            ani.dantotsu.media.SourcePicker.bindLanguageDropdown(
-                context = fragment.requireContext(),
-                languages = parser.extension.sources.map { LanguageMapper.getLanguageName(it.lang) },
-                names = parser.extension.sources.map { it.name },
-                selectedIndex = lang,
-                field = binding?.mediaSourceLanguage,
-                labelView = binding?.mediaSourceLanguageLabel,
-                iconView = binding?.mediaSourceLanguageIcon,
-                container = binding?.mediaSourceLanguageContainer,
-            )
+            _binding?.bindLanguages(parser.extension.sources.map { it.lang to it.name }, lang)
         }
     }
 

@@ -65,7 +65,7 @@ object SourceRowClassifier {
      * 2- and 3-letter language codes (ISO 639-1 + 639-2). Used to reject
      * 2-3 letter bracketed tokens as the release group.
      */
-    private val KNOWN_LANG_CODES: Set<String> = setOf(
+    internal val KNOWN_LANG_CODES: Set<String> = setOf(
         "AR", "DE", "EN", "ES", "FR", "IT", "JA", "JP", "KO", "PT", "RU", "ZH",
         "BS", "BG", "CA", "CS", "DA", "EL", "EO", "ET", "FA", "FI", "HE", "HI",
         "HR", "HU", "ID", "IS", "KK", "KM", "LT", "LV", "MK", "ML", "MN",

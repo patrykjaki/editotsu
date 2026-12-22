@@ -2,248 +2,142 @@ package ani.dantotsu.widgets.upcoming
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.text.format.DateUtils
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.download.savedMediaGson
 import ani.dantotsu.media.Media
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.BitmapUtil.downloadImageAsBitmap
 import ani.dantotsu.util.Logger
-import com.google.gson.GsonBuilder
-import com.google.gson.InstanceCreator
-import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.animesource.model.SAnimeImpl
-import eu.kanade.tachiyomi.animesource.model.SEpisode
-import eu.kanade.tachiyomi.animesource.model.SEpisodeImpl
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SChapterImpl
+import ani.dantotsu.widgets.WidgetKind
+import ani.dantotsu.widgets.WidgetStyle
+import ani.dantotsu.widgets.WidgetStyle.Role
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 
-class UpcomingRemoteViewsFactory(private val context: Context) :
-    RemoteViewsService.RemoteViewsFactory {
+class UpcomingRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
+    private class Row(val id: Int, val title: String, val cover: String?, val episode: Int?, val airsAt: Long)
+
     @Volatile
-    private var widgetItems: List<WidgetItem> = emptyList()
+    private var rows: List<Row> = emptyList()
     @Volatile
-    private var refreshing = false
-    private val prefs =
-        context.getSharedPreferences(UpcomingWidget.PREFS_NAME, Context.MODE_PRIVATE)
+    private var style: WidgetStyle? = null
+    private val prefs = WidgetKind.UPCOMING.prefs(context, 0)
 
-    override fun onCreate() {
-        Logger.log("UpcomingRemoteViewsFactory onCreate")
-        fillWidgetItems()
-    }
+    override fun onCreate() = Unit
 
-    private fun formatTime(timeUntil: Long): String {
-        val days = timeUntil / (1000 * 60 * 60 * 24)
-        val hours = (timeUntil % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)
-        val minutes = ((timeUntil % (1000 * 60 * 60 * 24)) % (1000 * 60 * 60)) / (1000 * 60)
-        
-        return if (timeUntil >= 0) {
-            buildString {
-                if (days > 0) append("$days day${if (days > 1) "s" else ""} ")
-                if (hours > 0 || days > 0) append("$hours hour${if (hours > 1) "s" else ""} ")
-                append("$minutes minute${if (minutes > 1) "s" else ""}")
-            }.trim()
-        } else {
-            val elapsedDays = -days
-            val elapsedHours = -hours
-            val elapsedMinutes = -minutes
-            buildString {
-                append("Aired ")
-                if (elapsedDays > 0) append("$elapsedDays day${if (elapsedDays > 1) "s" else ""} ")
-                if (elapsedHours > 0 || elapsedDays > 0) append("$elapsedHours hour${if (elapsedHours > 1) "s" else ""} ")
-                append("$elapsedMinutes minute${if (elapsedMinutes > 1) "s" else ""} ago")
-            }.trim()
-        }
-    }
-
+    /** Runs on a background thread, also right after [onCreate]. */
     override fun onDataSetChanged() {
-        if (refreshing) return
-        Logger.log("UpcomingRemoteViewsFactory onDataSetChanged")
-        fillWidgetItems()
-    }
-
-    private fun fillWidgetItems() {
-        refreshing = true
-        val nextItems = mutableListOf<WidgetItem>()
+        style = WidgetStyle.of(context, prefs, WidgetKind.UPCOMING)
         try {
-            val userId = PrefManager.getVal<String>(PrefName.AnilistUserId)
-            val prefs = context.getSharedPreferences(UpcomingWidget.PREFS_NAME, Context.MODE_PRIVATE)
-            val lastUpdated = prefs.getLong(UpcomingWidget.LAST_UPDATE, 0)
-            val serializedMedia = prefs.getString(UpcomingWidget.PREF_SERIALIZED_MEDIA, "")
-            val timeSinceLastUpdate = System.currentTimeMillis() - lastUpdated
-            val media = if (!serializedMedia.isNullOrEmpty()) deserializeMedia(serializedMedia) else null
-            var forceRefresh = false
-
-            if (media != null) {
-                for (mediaItem in media) {
-                    val timeUntilAiring = (mediaItem.timeUntilAiring?.minus(timeSinceLastUpdate) ?: 0)
-                    if (timeUntilAiring <= 0 || mediaItem.anime?.nextAiringEpisode == null) {
-                        forceRefresh = true
-                        break
-                    }
-                }
+            val user = PrefManager.getVal<String>(PrefName.AnilistUserId)
+            if (user.isEmpty()) {
+                rows = emptyList()
+                return
             }
-
-            if (timeSinceLastUpdate > 1000 * 60 * 60 * 4 || serializedMedia.isNullOrEmpty() || forceRefresh) {
-                runBlocking(Dispatchers.IO) {
-                    Anilist.getSavedToken()
-                    val upcoming = Anilist.query.getUpcomingAnime(userId)
-                    val seen = mutableSetOf<Int>()
-                    upcoming.forEach { mediaItem ->
-                        if (seen.add(mediaItem.id)) {
-                            val timeUntilAiring = mediaItem.timeUntilAiring ?: 0
-                            if (timeUntilAiring > 0) {
-                                val episodeNumber = mediaItem.anime?.nextAiringEpisode?.let { it + 1 }
-                                nextItems.add(
-                                    WidgetItem(
-                                        title = mediaItem.userPreferredName,
-                                        countdown = formatTime(timeUntilAiring),
-                                        image = mediaItem.cover ?: "",
-                                        id = mediaItem.id,
-                                        episode = episodeNumber
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    prefs.edit().putLong(UpcomingWidget.LAST_UPDATE, System.currentTimeMillis()).apply()
-                    val serialized = serializeMedia(upcoming)
-                    if (serialized != null) {
-                        prefs.edit().putString(UpcomingWidget.PREF_SERIALIZED_MEDIA, serialized).apply()
-                    } else {
-                        prefs.edit().putString(UpcomingWidget.PREF_SERIALIZED_MEDIA, "").apply()
-                        Logger.log("Error serializing media")
-                    }
-                }
-                widgetItems = nextItems
-            } else if (media != null) {
-                val seen = mutableSetOf<Int>()
-                media.forEach { mediaItem ->
-                    if (seen.add(mediaItem.id)) {
-                        val timeUntilAiring = (mediaItem.timeUntilAiring?.minus(timeSinceLastUpdate) ?: 0)
-                        if (timeUntilAiring > 0) {
-                            val episodeNumber = mediaItem.anime?.nextAiringEpisode?.let { it + 1 }
-                            nextItems.add(
-                                WidgetItem(
-                                    title = mediaItem.userPreferredName,
-                                    countdown = formatTime(timeUntilAiring),
-                                    image = mediaItem.cover ?: "",
-                                    id = mediaItem.id,
-                                    episode = episodeNumber
-                                )
-                            )
-                        }
-                    }
-                }
-                widgetItems = nextItems
-            } else {
-                prefs.edit().putString(UpcomingWidget.PREF_SERIALIZED_MEDIA, "").apply()
-                prefs.edit().putLong(UpcomingWidget.LAST_UPDATE, 0).apply()
-                Logger.log("Error deserializing media")
+            val savedAt = prefs.getLong(UpcomingWidget.LAST_UPDATE, 0)
+            val age = System.currentTimeMillis() - savedAt
+            val saved = prefs.getString(UpcomingWidget.SAVED_MEDIA, null)
+                ?.takeIf { prefs.getString(UpcomingWidget.USER_ID, null) == user }
+                ?.let(::read)
+            val outdated = saved == null || age > FRESH_FOR ||
+                saved.any { (it.timeUntilAiring ?: 0) <= age || it.anime?.nextAiringEpisode == null }
+            // What was saved stays on screen while the list can't be loaded.
+            saved?.let { rows = it.airing(savedAt) }
+            if (!outdated) return
+            if (saved == null) rows = emptyList()
+            val loaded = runBlocking(Dispatchers.IO) {
+                Anilist.getSavedToken()
+                Anilist.query.getUpcomingAnime(user)
             }
+            val now = System.currentTimeMillis()
+            rows = loaded.airing(now)
+            prefs.edit()
+                .putLong(UpcomingWidget.LAST_UPDATE, now)
+                .putString(UpcomingWidget.USER_ID, user)
+                .putString(UpcomingWidget.SAVED_MEDIA, savedMediaGson.toJson(loaded))
+                .apply()
         } catch (e: Exception) {
             Logger.log(e)
-        } finally {
-            refreshing = false
         }
     }
 
-    private fun serializeMedia(media: List<Media>): String? {
-        return try {
-            val gson = GsonBuilder()
-                .registerTypeAdapter(SChapter::class.java, InstanceCreator<SChapter> {
-                    SChapterImpl()
-                })
-                .registerTypeAdapter(SAnime::class.java, InstanceCreator<SAnime> {
-                    SAnimeImpl()
-                })
-                .registerTypeAdapter(SEpisode::class.java, InstanceCreator<SEpisode> {
-                    SEpisodeImpl()
-                })
-                .create()
-            gson.toJson(media)
-        } catch (e: Exception) {
-            Logger.log("Error serializing media: $e")
-            Logger.log(e)
-            null
+    private fun read(json: String): List<Media>? = try {
+        savedMediaGson.fromJson(json, Array<Media>::class.java)?.toList()
+    } catch (e: Exception) {
+        Logger.log(e)
+        null
+    }
+
+    /** What still airs, once per title. */
+    private fun List<Media>.airing(loadedAt: Long): List<Row> = distinctBy { it.id }.mapNotNull { media ->
+        val airsAt = loadedAt + (media.timeUntilAiring ?: return@mapNotNull null)
+        if (airsAt <= System.currentTimeMillis()) return@mapNotNull null
+        Row(media.id, media.userPreferredName, media.cover, media.anime?.nextAiringEpisode?.let { it + 1 }, airsAt)
+    }.sortedBy { it.airsAt }
+
+    override fun getViewAt(position: Int): RemoteViews? {
+        val row = rows.getOrNull(position) ?: return null
+        val style = style ?: return null
+        return RemoteViews(context.packageName, R.layout.item_upcoming_widget).apply {
+            setTextViewText(R.id.rowTitle, row.title)
+            setTextViewText(R.id.rowDetail, detail(row))
+            val left = row.airsAt - System.currentTimeMillis()
+            val today = left < DateUtils.DAY_IN_MILLIS
+            setTextViewText(R.id.rowCountdown, countdown(left))
+            style.text(this, R.id.rowTitle, Role.TITLE)
+            style.text(this, R.id.rowDetail, Role.TEXT)
+            style.text(this, R.id.rowCountdown, if (today) Role.ON_ACCENT else Role.ON_SECONDARY_TILE)
+            style.tint(this, R.id.rowBackground, Role.ROW)
+            style.tint(this, R.id.rowCountdownBackground, if (today) Role.ACCENT else Role.SECONDARY_TILE)
+            val cover = row.cover?.takeIf { it.isNotEmpty() }?.let { downloadImageAsBitmap(it) }
+            setViewVisibility(R.id.rowCover, if (cover != null) View.VISIBLE else View.GONE)
+            cover?.let { setImageViewBitmap(R.id.rowCover, WidgetStyle.rowCover(it)) }
+            setOnClickFillInIntent(R.id.widget_item, Intent().putExtra("mediaId", row.id))
         }
     }
 
-    private fun deserializeMedia(json: String): List<Media>? {
-        return try {
-            val gson = GsonBuilder()
-                .registerTypeAdapter(SChapter::class.java, InstanceCreator<SChapter> {
-                    SChapterImpl()
-                })
-                .registerTypeAdapter(SAnime::class.java, InstanceCreator<SAnime> {
-                    SAnimeImpl()
-                })
-                .registerTypeAdapter(SEpisode::class.java, InstanceCreator<SEpisode> {
-                    SEpisodeImpl()
-                })
-                .create()
-            gson.fromJson(json, Array<Media>::class.java).toList()
-        } catch (e: Exception) {
-            Logger.log("Error deserializing media: $e")
-            Logger.log(e)
-            null
-        }
+    private fun detail(row: Row): String {
+        val soon = row.airsAt - System.currentTimeMillis() < 6 * DateUtils.DAY_IN_MILLIS
+        val airs = DateUtils.formatDateTime(
+            context, row.airsAt,
+            if (soon) DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_TIME
+            else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR,
+        )
+        val episode = row.episode ?: return airs
+        return context.getString(
+            R.string.calendar_time_and_distance, context.getString(R.string.episode_n, episode.toString()), airs,
+        )
     }
 
-    override fun onDestroy() {
-        widgetItems = emptyList()
-    }
-
-    override fun getCount(): Int = widgetItems.size
-
-    override fun getViewAt(position: Int): RemoteViews {
-        Logger.log("UpcomingRemoteViewsFactory getViewAt")
-        val item = widgetItems.getOrNull(position) ?: return loadingView ?: RemoteViews(context.packageName, R.layout.item_upcoming_widget)
-        val titleTextColor = prefs.getInt(UpcomingWidget.PREF_TITLE_TEXT_COLOR, Color.WHITE)
-        val countdownTextColor = prefs.getInt(UpcomingWidget.PREF_COUNTDOWN_TEXT_COLOR, Color.WHITE)
-        val rv = RemoteViews(context.packageName, R.layout.item_upcoming_widget).apply {
-            setTextViewText(R.id.text_show_title, item.title)
-            setTextViewText(R.id.text_show_countdown, item.countdown)
-            
-            val episodeText = item.episode?.let { context.getString(R.string.episode_n, it.toString()) } ?: ""
-            setTextViewText(R.id.text_show_episode, episodeText)
-            setViewVisibility(R.id.text_show_episode, if (episodeText.isEmpty()) View.GONE else View.VISIBLE)
-            
-            setTextColor(R.id.text_show_title, titleTextColor)
-            setTextColor(R.id.text_show_countdown, countdownTextColor)
-            setTextColor(R.id.text_show_episode, countdownTextColor)
-            
-            val bitmap = downloadImageAsBitmap(item.image)
-            setImageViewBitmap(R.id.image_show_icon, bitmap)
-            
-            val fillInIntent = Intent().apply {
-                putExtra("mediaId", item.id)
-            }
-            setOnClickFillInIntent(R.id.widget_item, fillInIntent)
-        }
-        return rv
-    }
-
-    override fun getLoadingView(): RemoteViews =
-        RemoteViews(context.packageName, R.layout.item_upcoming_widget)
-
+    override fun getCount(): Int = rows.size
+    override fun getLoadingView(): RemoteViews? = null
     override fun getViewTypeCount(): Int = 1
-
-    override fun getItemId(p0: Int): Long = p0.toLong()
-
+    override fun getItemId(position: Int): Long = rows.getOrNull(position)?.id?.toLong() ?: position.toLong()
     override fun hasStableIds(): Boolean = true
-}
+    override fun onDestroy() {
+        rows = emptyList()
+    }
 
-data class WidgetItem(
-    val title: String,
-    val countdown: String,
-    val image: String,
-    val id: Int,
-    val episode: Int?
-)
+    companion object {
+        private const val FRESH_FOR = 4 * 60 * 60 * 1000L
+
+        /** "1d 4h", "16h", "45m": short, and still true when the widget is drawn an hour later. */
+        internal fun countdown(left: Long): String {
+            val minutes = left / DateUtils.MINUTE_IN_MILLIS
+            val hours = minutes / 60
+            val days = hours / 24
+            return when {
+                days > 0 && hours % 24 > 0 -> "${days}d ${hours % 24}h"
+                days > 0 -> "${days}d"
+                hours > 0 -> "${hours}h"
+                else -> "${minutes.coerceAtLeast(1)}m"
+            }
+        }
+    }
+}

@@ -108,7 +108,13 @@ abstract class BaseParser {
                     async { searchOrEmpty(romaji) }
                 } else null
                 // a failed search for the main title still fails the lookup, as before
-                val main = search(mainName)
+                val main = try {
+                    search(mainName)
+                } catch (e: Throwable) {
+                    if (e !is kotlinx.coroutines.CancellationException)
+                        setUserText(currContext()?.getString(R.string.source_search_failed) ?: "")
+                    throw e
+                }
                 main to (romajiSearch?.await() ?: main)
             }
             results.forEach { Logger.log("Result: ${it.name}") }
@@ -148,6 +154,7 @@ abstract class BaseParser {
                     }
                 }
             }
+            if (response == null) setUserText(currContext()?.getString(R.string.source_nothing_found, mainName) ?: "")
             saveShowResponse(mediaObj.id, response)
         }
         return response

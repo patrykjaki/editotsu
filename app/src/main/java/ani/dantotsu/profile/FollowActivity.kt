@@ -8,6 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -52,6 +53,7 @@ class FollowActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             navBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.listToolbar.updateLayoutParams { height = 64f.px + topInset }
             binding.listToolbar.updatePadding(top = topInset)
             applyRecyclerPadding()
             insets

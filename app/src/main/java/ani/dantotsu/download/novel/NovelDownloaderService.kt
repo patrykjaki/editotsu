@@ -1,5 +1,9 @@
 package ani.dantotsu.download.novel
 
+import ani.dantotsu.download.showPendingDownloads
+import ani.dantotsu.download.startDownloadForeground
+import ani.dantotsu.media.DownloadBroadcast
+import ani.dantotsu.download.savedMediaGson
 import android.Manifest
 import android.app.Service
 import android.content.BroadcastReceiver
@@ -7,11 +11,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.widget.Toast
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -36,12 +38,7 @@ import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import com.anggrayudi.storage.file.forceDelete
 import com.anggrayudi.storage.file.openOutputStream
-import com.google.gson.GsonBuilder
-import com.google.gson.InstanceCreator
-import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SChapterImpl
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import kotlinx.coroutines.sync.Semaphore
@@ -54,7 +51,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -132,21 +128,10 @@ class NovelDownloaderService : Service() {
     override fun onCreate() {
         super.onCreate()
         notificationManager = NotificationManagerCompat.from(this)
-        builder = NotificationCompat.Builder(this, Notifications.CHANNEL_DOWNLOADER_PROGRESS).apply {
-            setContentTitle("Novel Download Progress")
-            setSmallIcon(R.drawable.ic_download_24)
-            priority = NotificationCompat.PRIORITY_DEFAULT
-            setOnlyAlertOnce(true)
-            setProgress(0, 0, false)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, builder.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(NOTIFICATION_ID, builder.build())
-        }
+        builder = startDownloadForeground(NOTIFICATION_ID, "Novel Download Progress")
         // Only this app may cancel downloads.
         ContextCompat.registerReceiver(this, cancelReceiver, IntentFilter(ACTION_CANCEL_DOWNLOAD), ContextCompat.RECEIVER_NOT_EXPORTED)
-        ensureWifiMonitor()
+        wifiLossMonitor.ensure()
     }
 
     /**
@@ -154,27 +139,16 @@ class NovelDownloaderService : Service() {
      * Edge-triggered exactly once per loss; stops active work through the
      * existing safe path. Manual retry only — never auto-resume.
      */
-    private var wifiLossMonitor: WifiLossMonitor? = null
-
-    private fun ensureWifiMonitor() {
-        val monitor = wifiLossMonitor ?: WifiLossMonitor(
-            this,
-            onBlocked = {
-                cancelAllDownloads()
-                snackString(getString(R.string.download_wifi_only_warning))
-            }
-        ).also { wifiLossMonitor = it }
-        monitor.ensure()
-    }
-
-    private fun releaseWifiMonitor() {
-        wifiLossMonitor?.release()
-        wifiLossMonitor = null
+    private val wifiLossMonitor by lazy {
+        WifiLossMonitor(this, onBlocked = {
+            cancelAllDownloads()
+            snackString(getString(R.string.download_wifi_only_warning))
+        })
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        releaseWifiMonitor()
+        wifiLossMonitor.release()
         purgeScope.cancel()
         purgeCoordinator.shutdown()
         processorScope.cancel()
@@ -191,7 +165,7 @@ class NovelDownloaderService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         snackString("Download started")
-        ensureWifiMonitor()
+        wifiLossMonitor.ensure()
         if (intent?.action == ACTION_CANCEL_ALL_DOWNLOADS) {
             // MAX MERGE M3 (Blocker 5): cancel-all through the full-scope
             // safe path (queue + current + semaphore waiters).
@@ -472,15 +446,8 @@ class NovelDownloaderService : Service() {
         }
     }
 
-    private fun updateNotification() {
-        val text = if (NovelServiceDataSingleton.downloadQueue.size > 0)
-            "Pending downloads: ${NovelServiceDataSingleton.downloadQueue.size}"
-        else "All downloads completed"
-        builder.setContentText(text)
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED) return
-        notificationManager.notify(NOTIFICATION_ID, builder.build())
-    }
+    private fun updateNotification() =
+        showPendingDownloads(NOTIFICATION_ID, builder, NovelServiceDataSingleton.downloadQueue.size)
 
     private suspend fun isEpubFile(urlString: String): Boolean {
         return withContext(Dispatchers.IO) {
@@ -693,8 +660,8 @@ class NovelDownloaderService : Service() {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.log("Exception while downloading .epub: ${e.message}")
-            snackString("Exception while downloading .epub: ${e.message}")
+            Logger.log("Download failed: ${e.message}")
+            snackString("Download failed: ${e.message}")
             Injekt.get<CrashlyticsInterface>().logException(e)
             broadcastDownloadFailed(task.originalLink)
         }
@@ -716,15 +683,12 @@ class NovelDownloaderService : Service() {
             try {
                 directory.findFile("media.json")?.forceDelete(this@NovelDownloaderService)
                 val file = directory.createFile("application/json", "media.json") ?: return@launchIO
-                val gson = GsonBuilder()
-                    .registerTypeAdapter(SChapter::class.java, InstanceCreator<SChapter> { SChapterImpl() })
-                    .create()
-                val mediaJson = gson.toJson(task.sourceMedia)
-                val media = gson.fromJson(mediaJson, Media::class.java)
+                val mediaJson = savedMediaGson.toJson(task.sourceMedia)
+                val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
                 if (media != null) {
                     media.cover  = media.cover?.let  { downloadImage(it, directory, "cover.jpg") }
                     media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
-                    val jsonString = gson.toJson(media)
+                    val jsonString = savedMediaGson.toJson(media)
                     try {
                         file.openOutputStream(this@NovelDownloaderService, false).use { output ->
                             if (output == null) return@launchIO
@@ -772,16 +736,16 @@ class NovelDownloaderService : Service() {
         }
 
     private fun broadcastDownloadStarted(link: String) =
-        sendBroadcast(Intent(NovelReadFragment.ACTION_DOWNLOAD_STARTED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendBroadcast(Intent(DownloadBroadcast.STARTED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadFinished(link: String) =
-        sendBroadcast(Intent(NovelReadFragment.ACTION_DOWNLOAD_FINISHED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendBroadcast(Intent(DownloadBroadcast.FINISHED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadFailed(link: String) =
-        sendBroadcast(Intent(NovelReadFragment.ACTION_DOWNLOAD_FAILED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendBroadcast(Intent(DownloadBroadcast.FAILED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadProgress(link: String, progress: Int) =
-        sendBroadcast(Intent(NovelReadFragment.ACTION_DOWNLOAD_PROGRESS).apply {
+        sendBroadcast(Intent(DownloadBroadcast.PROGRESS).apply {
             putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link)
             putExtra("progress", progress)
         })

@@ -313,28 +313,7 @@ class AnilistMutations {
         val query = """
             mutation {
                 RateReview(reviewId: $reviewId, rating: $rating) {
-                    id
-                    mediaId
-                    mediaType
-                    summary
-                    body(asHtml: true, htmlVersion: 2)
-                    rating
-                    ratingAmount
-                    userRating
-                    score
-                    private
-                    siteUrl
-                    createdAt
-                    updatedAt
-                    user {
-                        id
-                        name
-                        bannerImage
-                        avatar {
-                            medium
-                            large
-                        }
-                    }
+                    $reviewInformation
                 }
             }
         """.trimIndent()

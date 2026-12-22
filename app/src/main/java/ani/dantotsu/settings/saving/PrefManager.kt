@@ -115,56 +115,7 @@ object PrefManager {
     }
 
     @Suppress("UNCHECKED_CAST")
-    fun <T> getVal(prefName: PrefName): T {
-        return try {
-            val pref = getPrefLocation(prefName.data.prefLocation)
-            when (prefName.data.type) {
-                Boolean::class -> pref.getBoolean(
-                    prefName.name,
-                    prefName.data.default as Boolean
-                ) as T
-
-                Int::class -> pref.getInt(prefName.name, prefName.data.default as Int) as T
-                Float::class -> pref.getFloat(prefName.name, prefName.data.default as Float) as T
-                Long::class -> pref.getLong(prefName.name, prefName.data.default as Long) as T
-                String::class -> pref.getString(
-                    prefName.name,
-                    prefName.data.default as String?
-                ) as T
-
-                Set::class -> {
-                    val raw = try {
-                        pref.all[prefName.name]
-                    } catch (_: Exception) {
-                        null
-                    }
-                    val stringSet: Set<String> = when (raw) {
-                        is Set<*> -> StringIdSets.sanitizeToStrings(raw)
-                        is Collection<*> -> StringIdSets.sanitizeToStrings(raw)
-                        else -> {
-                            val prefsSet = try {
-                                pref.getStringSet(prefName.name, null)
-                            } catch (_: Exception) {
-                                null
-                            }
-                            prefsSet?.mapNotNull { (it as? Any)?.toString() }?.toSet() ?: (prefName.data.default as Set<String>)
-                        }
-                    }
-                    stringSet as T
-                }
-
-                List::class -> deserializeClass(
-                    prefName.name,
-                    prefName.data.default,
-                    prefName.data.prefLocation
-                ) as T
-
-                else -> throw IllegalArgumentException("Type not supported")
-            }
-        } catch (e: Exception) {
-            prefName.data.default as T
-        }
-    }
+    fun <T> getVal(prefName: PrefName): T = getVal(prefName, prefName.data.default as T)
 
     @Suppress("UNCHECKED_CAST")
     fun <T> getNullableVal(

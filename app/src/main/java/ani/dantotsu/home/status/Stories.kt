@@ -1,5 +1,6 @@
 package ani.dantotsu.home.status
 
+import ani.dantotsu.media.compactCount
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -37,7 +38,6 @@ import ani.dantotsu.profile.activity.ActivityItemBuilder
 import ani.dantotsu.profile.activity.RepliesBottomDialog
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.snackString
 import ani.dantotsu.util.AniMarkdown
 import ani.dantotsu.util.AnilistLinkParser
 import ani.dantotsu.util.Logger
@@ -135,91 +135,13 @@ class Stories @JvmOverloads constructor(
         storiesList.forEach { _ ->
             val progressBar = findViewWithTag<ProgressBar>("story${counter}")
             if (progressBar != null) {
-                if (storiesList.size > 1) {
-                    when (counter) {
-                        storiesList.size -> {
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.END,
-                                LayoutParams.PARENT_ID,
-                                ConstraintSet.END
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.TOP,
-                                LayoutParams.PARENT_ID,
-                                ConstraintSet.TOP
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.START,
-                                getId("story${counter - 1}"),
-                                ConstraintSet.END
-                            )
-                        }
-
-                        1 -> {
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.TOP,
-                                LayoutParams.PARENT_ID,
-                                ConstraintSet.TOP
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.START,
-                                LayoutParams.PARENT_ID,
-                                ConstraintSet.START
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.END,
-                                getId("story${counter + 1}"),
-                                ConstraintSet.START
-                            )
-                        }
-
-                        else -> {
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.TOP,
-                                LayoutParams.PARENT_ID,
-                                ConstraintSet.TOP
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.START,
-                                getId("story${counter - 1}"),
-                                ConstraintSet.END
-                            )
-                            constraintSet.connect(
-                                getId("story${counter}"),
-                                ConstraintSet.END,
-                                getId("story${counter + 1}"),
-                                ConstraintSet.START
-                            )
-                        }
-                    }
-                } else {
-                    constraintSet.connect(
-                        getId("story${counter}"),
-                        ConstraintSet.END,
-                        LayoutParams.PARENT_ID,
-                        ConstraintSet.END
-                    )
-                    constraintSet.connect(
-                        getId("story${counter}"),
-                        ConstraintSet.TOP,
-                        LayoutParams.PARENT_ID,
-                        ConstraintSet.TOP
-                    )
-                    constraintSet.connect(
-                        getId("story${counter}"),
-                        ConstraintSet.START,
-                        LayoutParams.PARENT_ID,
-                        ConstraintSet.START
-                    )
-                }
+                val id = getId("story${counter}")
+                fun connect(side: Int, other: Int, otherSide: Int) = constraintSet.connect(id, side, other, otherSide)
+                connect(ConstraintSet.TOP, LayoutParams.PARENT_ID, ConstraintSet.TOP)
+                if (counter == 1) connect(ConstraintSet.START, LayoutParams.PARENT_ID, ConstraintSet.START)
+                else connect(ConstraintSet.START, getId("story${counter - 1}"), ConstraintSet.END)
+                if (counter == storiesList.size) connect(ConstraintSet.END, LayoutParams.PARENT_ID, ConstraintSet.END)
+                else connect(ConstraintSet.END, getId("story${counter + 1}"), ConstraintSet.START)
             }
             counter--
         }
@@ -351,7 +273,7 @@ class Stories @JvmOverloads constructor(
         binding.activityLike.setColorFilter(
             if (liked) ContextCompat.getColor(context, R.color.yt_red) else Color.WHITE
         )
-        binding.activityLikeCount.text = (story.likeCount ?: 0).toString()
+        binding.activityLikeCount.text = compactCount(story.likeCount ?: 0)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -486,7 +408,7 @@ class Stories @JvmOverloads constructor(
         }
 
         val userList = ActivityItemBuilder.toProfileUsers(story.likes)
-        binding.replyCount.text = story.replyCount.toString()
+        binding.replyCount.text = compactCount(story.replyCount)
         binding.activityReplies.setColorFilter(Color.WHITE)
         binding.activityRepliesContainer.setOnClickListener {
             val hostActivity = it.context as? FragmentActivity ?: return@setOnClickListener

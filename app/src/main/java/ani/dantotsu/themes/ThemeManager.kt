@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Build
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -115,6 +116,25 @@ class ThemeManager(private val context: Activity) {
 
 
     companion object {
+        /** The app's theme for colours outside a screen: widgets and launcher shortcuts. */
+        fun themedContext(base: Context, dark: Boolean): Context {
+            val night = if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            val config = Configuration(base.resources.configuration)
+            config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+            val themed = ContextThemeWrapper(base.createConfigurationContext(config), R.style.Theme_Dantotsu)
+
+            val oled = dark && PrefManager.getVal<Boolean>(PrefName.UseOLED)
+            val custom = PrefManager.getVal<Int>(PrefName.CustomThemeInt)
+                .takeIf { PrefManager.getVal<Boolean>(PrefName.UseCustomTheme) }
+            if (custom == null && !PrefManager.getVal<Boolean>(PrefName.UseMaterialYou)) {
+                themed.setTheme(styleResFor(PrefManager.getVal(PrefName.Theme), oled))
+                return themed
+            }
+            val options = DynamicColorsOptions.Builder().apply { custom?.let { setContentBasedSource(it) } }.build()
+            return DynamicColors.wrapContextIfAvailable(themed, options)
+                .also { if (oled) it.theme.applyStyle(R.style.AppTheme_Amoled, true) }
+        }
+
         fun styleResFor(theme: String, useOLED: Boolean): Int = when (theme) {
             "BLUE" -> if (useOLED) R.style.Theme_Dantotsu_BlueOLED else R.style.Theme_Dantotsu_Blue
             "GREEN" -> if (useOLED) R.style.Theme_Dantotsu_GreenOLED else R.style.Theme_Dantotsu_Green

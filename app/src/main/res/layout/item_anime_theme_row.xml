@@ -122,6 +122,7 @@
 
             <ImageButton
                 android:id="@+id/themeDownload"
+            android:contentDescription="@string/download"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"

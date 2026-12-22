@@ -12,7 +12,6 @@ import ani.dantotsu.settings.CurrentNovelReaderSettings
 import ani.dantotsu.settings.CurrentReaderSettings
 import ani.dantotsu.settings.saving.PrefManager
 import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipDrawable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -38,21 +37,11 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         val activity = requireActivity() as NovelReaderActivity
         val settings = activity.defaultSettings
         binding.closeNovelReaderSheet.setOnClickListener { dismiss() }
-        fun makeFilterChip(label: String): Chip = Chip(requireContext()).apply {
-            id = View.generateViewId()
-            setChipDrawable(
-                ChipDrawable.createFromAttributes(
-                    requireContext(),
-                    null,
-                    0,
-                    R.style.Widget_Editotsu_Chip_Filter
-                )
-            )
-            text = label
-            isCheckable = true
-            isClickable = true
-            isFocusable = true
-        }
+        fun makeFilterChip(label: String): Chip =
+            (layoutInflater.inflate(R.layout.item_picker_filter_chip, binding.themeChipGroup, false) as Chip).apply {
+                id = View.generateViewId()
+                text = label
+            }
 
         val themeLabels = activity.themes.map { it.name }
         val themeIdToName = mutableMapOf<Int, String>()

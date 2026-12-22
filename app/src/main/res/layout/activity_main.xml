@@ -109,8 +109,7 @@
                 android:paddingBottom="0dp"
                 android:text="@string/review"
                 android:textAllCaps="false"
-                android:textSize="13sp"
-                app:cornerRadius="18dp" />
+                android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/extensionUpdateDismiss"

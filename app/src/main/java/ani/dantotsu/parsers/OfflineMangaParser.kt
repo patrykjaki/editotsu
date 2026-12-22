@@ -10,7 +10,6 @@ import ani.dantotsu.media.MediaType
 import ani.dantotsu.util.Logger
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import me.xdrop.fuzzywuzzy.FuzzySearch
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -86,21 +85,8 @@ class OfflineMangaParser : MangaParser() {
     }
 
     override suspend fun search(query: String): List<ShowResponse> {
-        val titles = downloadManager.mangaDownloadedTypes.map { it.titleName }.distinct()
-        if (titles.isEmpty()) return emptyList()
-        val returnTitlesPair: MutableList<Pair<String, Int>> = mutableListOf()
-        for (title in titles) {
-            val score = FuzzySearch.ratio(title.lowercase(), query.lowercase())
-            if (score > 80) {
-                returnTitlesPair.add(Pair(title, score))
-            }
-        }
-        val returnTitles = returnTitlesPair.sortedByDescending { it.second }.map { it.first }
-        val returnList: MutableList<ShowResponse> = mutableListOf()
-        for (title in returnTitles) {
-            returnList.add(ShowResponse(title, title, title))
-        }
-        return returnList
+        val returnTitles = downloadManager.mangaDownloadedTypes.titlesLike(query)
+        return returnTitles.map { ShowResponse(it, it, it) }
     }
 
 }

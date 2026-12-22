@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.anime.player.PlayerButtons
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.app.PendingIntent
@@ -29,7 +30,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ImageButton
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,16 +60,11 @@ import kotlinx.serialization.builtins.ListSerializer
 import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
-import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.connections.discord.rpc.DiscordPresenceThrottle
 import ani.dantotsu.connections.subtitles.OpenSubRestItem
-import ani.dantotsu.connections.subtitles.OpenSubtitlesRestApi
 import ani.dantotsu.connections.subtitles.StremioSub
-import ani.dantotsu.connections.subtitles.StremioSubtitles
 import ani.dantotsu.connections.subtitles.SubSourceSub
-import ani.dantotsu.connections.subtitles.SubSourceSubtitles
 import ani.dantotsu.connections.subtitles.WyzieSub
-import ani.dantotsu.connections.subtitles.WyzieSubtitles
 import ani.dantotsu.databinding.ActivityPlayerBinding
 import ani.dantotsu.hideSystemBars
 import ani.dantotsu.isOnline
@@ -110,9 +105,10 @@ import ani.dantotsu.parsers.HAnimeSources
 import ani.dantotsu.parsers.Subtitle
 import ani.dantotsu.parsers.Video
 import ani.dantotsu.parsers.VideoExtractor
-import ani.dantotsu.parsers.VideoType
 import ani.dantotsu.parsers.preferredPlayableFallback
 import ani.dantotsu.settings.PlayerSettingsActivity
+import ani.dantotsu.settings.rows.ChoiceOption
+import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
@@ -121,7 +117,6 @@ import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
-import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -212,7 +207,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private lateinit var timeStampText: TextView
     private lateinit var animeTitle: TextView
     private lateinit var videoInfo: TextView
-    private lateinit var episodeTitle: Spinner
+    private lateinit var episodeTitle: ani.dantotsu.SpinnerNoSwipe
     private lateinit var customCastButton: CustomCastButton
     private lateinit var castScreenView: CastScreenView
     private lateinit var timeline: ExtendedTimeBar
@@ -323,7 +318,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             subtitleManager.applySubtitlePreferences()
         }
         if (playingBeforeSettings && this::playerManager.isInitialized && playerManager.isInitialized) {
-            playerManager.playbackEngine?.play()
+            playerManager.play()
         }
         playingBeforeSettings = false
     }
@@ -356,6 +351,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         var hiddenPlayerTaskId: Int? = null
         const val EXTRA_RETURN_TO_PLAYER = "returnToPlayer"
         private const val MAX_PLAYER_ERROR_RETRIES = 1
+        private const val ASK_AFTER_MS = 4_000L
+        private const val ASK_FOR_MS = 10_000L
 
         const val ACTION_PIP_PREV_EP = "ani.dantotsu.PIP_PREV_EP"
         const val ACTION_PIP_REWIND = "ani.dantotsu.PIP_REWIND"
@@ -461,7 +458,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         timeStampText.doAfterTextChanged { timeStampSep.isVisible = !it.isNullOrEmpty() }
         animeTitle = playerView.findViewById(R.id.exo_anime_title)
         episodeTitle = playerView.findViewById(R.id.exo_ep_sel)
+        episodeTitle.onClosed = { hideSystemBars() }
         customCastButton = playerView.findViewById(R.id.exo_cast)
+        PlayerButtons.apply(playerView)
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
         val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
         timeline.setPlayedColor(timelineColor)
@@ -595,7 +594,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             castScreenView.hide(true)
             owner?.takeIf { playbackSession.acceptsEngine(it, selectedEpisodeKey()) }?.let { engine ->
                 engine.seekTo(resumePositionMs)
-                if (shouldPlay) engine.play() else engine.pause()
+                if (shouldPlay) playerManager.play() else playerManager.pause()
             }
         }
 
@@ -912,19 +911,12 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         var curSpeed = savedIndex.coerceIn(0, speeds.size - 1)
 
         exoSpeed.setOnClickListener {
-            ani.dantotsu.settings.rows.ChoiceSheet.single(
-                context = this,
-                title = getString(R.string.speed),
-                options = speedsName.map { ani.dantotsu.settings.rows.ChoiceOption(it) },
-                selected = curSpeed,
-                onCancel = { hideSystemBars() },
-            ) { i ->
+            choose(getString(R.string.speed), speedsName.map { ChoiceOption(it) }, curSpeed, stayOpen = true) { i ->
                 PrefManager.setCustomVal("${media.id}_speed", i)
                 val speed = speeds.getOrNull(i) ?: 1f
                 curSpeed = i
                 playerManager.playbackEngine?.setPlaybackSpeed(speed)
                 discordThrottle.onPlaybackSpeedChanged()
-                hideSystemBars()
             }
         }
 
@@ -953,26 +945,72 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             !media.isUnlinkedPlayback() &&
             (if (media.isAdult) PrefManager.getVal(PrefName.UpdateForHPlayer) else true)
         ) {
-            customAlertDialog().apply {
-                setTitle(getString(R.string.auto_update, media.userPreferredName))
-                setCancelable(false)
-                setPosButton(R.string.yes) {
-                    PrefManager.setCustomVal("${media.id}_progressDialog", false)
-                    PrefManager.setCustomVal("${media.id}_save_progress", true)
-                    model.setEpisode(initialEp, "invoke")
-                }
-                setNegButton(R.string.no) {
-                    PrefManager.setCustomVal("${media.id}_progressDialog", false)
-                    PrefManager.setCustomVal("${media.id}_save_progress", false)
-                    toast(getString(R.string.reset_auto_update))
-                    model.setEpisode(initialEp, "invoke")
-                }
-                setOnCancelListener { hideSystemBars() }
-                show()
-            }
-        } else {
-            model.setEpisode(initialEp, "invoke")
+            progressManager.askBeforeSaving = true
+            progressManager.onAskToTrack = ::askToTrackProgress
+            askOncePlaying = true
         }
+        model.setEpisode(initialEp, "invoke")
+    }
+
+    /** The progress question waits for the picture, however long the server takes. */
+    private var askOncePlaying = false
+    private val hideProgressQuestion = Runnable { closeProgressQuestion() }
+
+    /**
+     * Asks once per title whether finished episodes go to the list, on a card over the playing
+     * video. Left alone it goes away and nothing is saved; it comes back when an episode is finished.
+     */
+    private fun askToTrackProgress(onYes: () -> Unit = {}) {
+        if (isFinishing || isDestroyed || isInPictureInPictureMode || !progressManager.askBeforeSaving) return
+        val card = binding.progressQuestion
+        fun answer(save: Boolean) {
+            progressManager.askBeforeSaving = false
+            PrefManager.setCustomVal("${media.id}_progressDialog", false)
+            PrefManager.setCustomVal("${media.id}_save_progress", save)
+            closeProgressQuestion()
+            if (save) onYes() else toast(getString(R.string.reset_auto_update))
+        }
+        binding.progressQuestionYes.setOnClickListener { answer(true) }
+        binding.progressQuestionNo.setOnClickListener { answer(false) }
+        card.removeCallbacks(hideProgressQuestion)
+        card.animate().cancel()
+        card.isVisible = true
+        card.alpha = 0f
+        card.translationY = -card.resources.displayMetrics.density * 24
+        card.animate().alpha(1f).translationY(0f).setDuration(250L).withEndAction(null).start()
+        card.postDelayed(hideProgressQuestion, ASK_FOR_MS)
+    }
+
+    private fun closeProgressQuestion() {
+        val card = binding.progressQuestion
+        card.removeCallbacks(hideProgressQuestion)
+        card.animate().cancel()
+        card.animate().alpha(0f).setDuration(150L).withEndAction { card.isVisible = false }.start()
+    }
+
+    private var openChoice: androidx.appcompat.app.AppCompatDialog? = null
+
+    /** The player's one list of choices: beside the video in landscape, a bottom sheet in portrait. */
+    private fun choose(
+        title: CharSequence,
+        options: List<ChoiceOption>,
+        selected: Int,
+        stayOpen: Boolean = false,
+        onPick: (Int) -> Unit,
+    ) {
+        closeChoice()
+        openChoice = ChoiceSheet.single(
+            this, title, options, selected,
+            onCancel = { hideSystemBars() }, overVideo = true, stayOpen = stayOpen,
+        ) { i ->
+            onPick(i)
+            hideSystemBars()
+        }
+    }
+
+    private fun closeChoice() {
+        openChoice?.takeIf { it.isShowing }?.dismiss()
+        openChoice = null
     }
 
     private fun resizeModeFor(mode: Int): ResizeMode = when (mode) {
@@ -1237,6 +1275,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun buildMpvPlayer() {
+        // A closed player would never release the engine made here: its sound could not be stopped.
+        if (isFinishing || isDestroyed) return
         playerErrorRetryCount = 0
         hideSystemBars()
 
@@ -1285,9 +1325,14 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // Media3 DRM backend; everything else stays on MPV.
             preferDrmBackend = drmDecision is ani.dantotsu.media.anime.player.DrmBackendPolicy.BackendDecision.DrmReady
         )
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            // Not on screen (still opening, or left while the stream was loading): onResume starts it.
+            playerManager.playbackCoordinator?.setLifecycleSuppressed(true)
+        }
         val active = playbackSession.bind(selEp ?: episode.number, engine)
         engine.addListener(playbackSession.listener(active, { selectedEpisodeKey() }, this))
-        videoInfo.text = video?.quality?.toString()?.takeIf { it.isNotBlank() && !it.equals("null", true) } ?: ""
+        // Sources without a known resolution number their videos 1, 2, ...: not a quality to show.
+        videoInfo.text = video?.quality?.takeIf { it >= 144 }?.let { getString(R.string.video_quality, it) } ?: ""
 
         val episodeDisplayName = episodeTitleArr.getOrNull(currentEpisodeIndex) ?: episode.number
         val savedSubLang = PrefManager.getNullableCustomVal(legacySubLangKey(media.id, episode.number), null, String::class.java)
@@ -1337,7 +1382,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (!sentToCast) playerManager.playbackCoordinator?.play() ?: engine.play()
 
         applyResizeMode(isFullscreen)
-        progressManager.updateWidgetState(isExiting = false)
+        progressManager.rememberForContinue()
     }
 
     /**
@@ -1377,7 +1422,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         gestureManager.stopTemporarySpeed()
         progressManager.resetForNewEpisode()
         aniSkipManager.stopTracking()
-        progressManager.updateWidgetState(isExiting = true)
         discordManager.clear()
         playerManager.releasePlayer()
     }
@@ -1449,7 +1493,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     PrefManager.setCustomVal(audioChoiceKey(), AudioTrackChoice.encode(track))
                     audioChoiceRestored = true
                 }
-                snackString("Audio: ${track?.name ?: "Off"}", this)
+                snackString("Audio: ${track?.let { AudioTrackChoice.label(it).first } ?: "Off"}", this)
             }
             TrackType.SUBTITLE -> {
                 engine.selectSubtitleTrack(track?.id)
@@ -1462,7 +1506,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     // PlaybackListener callbacks
     override fun onPositionChanged(positionMs: Long, durationMs: Long) {
         if (positionMs > 0L) lastPositionMs = positionMs
-        if (durationMs > 0L) lastDurationMs = durationMs
+        if (durationMs > 0L) {
+            lastDurationMs = durationMs
+            playerView.findViewById<View>(R.id.exo_duration_sep)?.isVisible = true
+        }
         timeline.setPosition(positionMs)
         timeline.setDuration(durationMs)
         // The loaded part of the bar: what the engine has read ahead of the playhead,
@@ -1486,6 +1533,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             discordManager.updatePresence(media, episode, positionMs, durationMs, true)
         }
         if (!themeMode) updateNowPlaying(positionMs)
+        if (askOncePlaying && isPlayerPlaying) {
+            askOncePlaying = false
+            playerView.postDelayed({ askToTrackProgress() }, ASK_AFTER_MS)
+        }
     }
 
     private fun notifyDiscordSeek(targetMs: Long) {
@@ -1646,8 +1697,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         exoAudioTrack.isVisible = audioTracks.size > 1
         exoAudioTrack.setOnClickListener {
-            TrackGroupDialogFragment.newInstance(TrackType.AUDIO)
-                .show(supportFragmentManager, "dialog")
+            // Entry 0 turns the sound track off.
+            val choices = listOf<PlayerTrack?>(null) + audioTracks
+            val options = choices.map { track ->
+                val (label, detail) = track?.let(AudioTrackChoice::label) ?: (getString(R.string.disabled_track) to null)
+                ChoiceOption(label, detail)
+            }
+            val selected = choices.indexOfFirst { it?.selected == true }.coerceAtLeast(0)
+            choose(getString(R.string.audio_tracks), options, selected) { i ->
+                onSelectTrack(choices[i], TrackType.AUDIO)
+            }
         }
 
         exoSubtitle.isVisible = true
@@ -1991,6 +2050,21 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         updatePipParams()
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+    private fun pipParams(): android.app.PictureInPictureParams.Builder {
+        val builder = android.app.PictureInPictureParams.Builder()
+            .setAspectRatio(getClampedAspectRatio(aspectRatio))
+            .setActions(buildPipActions(isPlayerPlaying))
+        val surfaceView = playerView.surfaceView
+        if (surfaceView != null && surfaceView.isLaidOut) {
+            val rect = android.graphics.Rect()
+            if (surfaceView.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0) {
+                builder.setSourceRectHint(rect)
+            }
+        }
+        return builder
+    }
+
     private fun updatePipParams() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // The source-rect hint and auto-enter only matter for entering PiP.
@@ -1999,18 +2073,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 return
             }
             try {
-                val clampedRatio = getClampedAspectRatio(aspectRatio)
-                val builder = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(clampedRatio)
-                    .setActions(buildPipActions(isPlayerPlaying))
-
-                val surfaceView = playerView.surfaceView
-                if (surfaceView != null && surfaceView.isLaidOut) {
-                    val rect = android.graphics.Rect()
-                    if (surfaceView.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0) {
-                        builder.setSourceRectHint(rect)
-                    }
-                }
+                val builder = pipParams()
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val liveIsPlaying = if (this::playerManager.isInitialized && playerManager.isInitialized) {
@@ -2246,17 +2309,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
                 playerView.hideController()
-                val clampedRatio = getClampedAspectRatio(aspectRatio)
-                val builder = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(clampedRatio)
-                    .setActions(buildPipActions(isPlayerPlaying))
-                val surfaceView = playerView.surfaceView
-                if (surfaceView != null && surfaceView.isLaidOut) {
-                    val rect = android.graphics.Rect()
-                    if (surfaceView.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0) {
-                        builder.setSourceRectHint(rect)
-                    }
-                }
+                val builder = pipParams()
                 enterPictureInPictureMode(builder.build())
             } catch (e: Exception) {
                 Logger.log("enterPipMode failed: ${e.message}")
@@ -2314,6 +2367,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         sentPipState = null
         if (isInPictureInPictureMode) {
+            closeChoice()
+            closeProgressQuestion()
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 playerManager.playbackCoordinator?.setLifecycleSuppressed(false)
             }
@@ -2336,7 +2391,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 unregisterPipReceiver()
                 if (this::playerManager.isInitialized && playerManager.isInitialized) {
                     // through the coordinator, so coming back doesn't resume by itself
-                    playerManager.playbackCoordinator?.pause() ?: playerManager.playbackEngine?.pause()
+                    playerManager.pause()
+                    // themes may go on from their notification; an episode may not
+                    if (!themeMode) playerManager.playbackCoordinator?.setLifecycleSuppressed(true)
                 }
                 // The player now sits in its own task behind everything; the next time the
                 // app is opened, App brings that task forward instead of the details page.
@@ -2409,7 +2466,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             themeJob?.cancel()
             themeRadioJob?.cancel()
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
-                playerManager.playbackEngine?.pause()
+                playerManager.pause()
             }
         }
         if (this::aniSkipManager.isInitialized) {
@@ -2475,13 +2532,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             SleepTimer.Mode.EndOfEpisode -> getString(R.string.sleep_timer_title_episode)
             is SleepTimer.Mode.At -> getString(R.string.sleep_timer_title_remaining, sleepTimer.remainingMinutes(now) ?: 0)
         }
-        ani.dantotsu.settings.rows.ChoiceSheet.single(
-            context = this,
-            title = title,
-            options = labels.map { ani.dantotsu.settings.rows.ChoiceOption(it) },
-            selected = current,
-            onCancel = { hideSystemBars() },
-        ) { i ->
+        choose(title, labels.map { ChoiceOption(it) }, current) { i ->
             val minutes = choices[i]
             sleepTimerHandler.removeCallbacks(sleepTimerFire)
             when {
@@ -2607,16 +2658,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         var themeSpeed = speeds.indexOf(1f).coerceAtLeast(0)
         exoSpeed.visibility = View.VISIBLE
         exoSpeed.setOnClickListener {
-            ani.dantotsu.settings.rows.ChoiceSheet.single(
-                context = this,
-                title = getString(R.string.speed),
-                options = speeds.map { ani.dantotsu.settings.rows.ChoiceOption(PlayerDisplayFormat.speed(it)) },
-                selected = themeSpeed,
-                onCancel = { hideSystemBars() },
-            ) { i ->
+            val options = speeds.map { ChoiceOption(PlayerDisplayFormat.speed(it)) }
+            choose(getString(R.string.speed), options, themeSpeed, stayOpen = true) { i ->
                 themeSpeed = i
                 playerManager.playbackEngine?.setPlaybackSpeed(speeds.getOrNull(i) ?: 1f)
-                hideSystemBars()
             }
         }
 
@@ -2635,6 +2680,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         themeAdapter = NoPaddingArrayAdapter(this, R.layout.item_dropdown, ArrayList(themeTracks.map { ThemeQueue.label(it) }))
         episodeTitle.adapter = themeAdapter
+        episodeTitle.prompt = getString(R.string.anime_themes_title)
         episodeTitle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, position: Int, p3: Long) {
                 if (position != themeIndex) playTheme(position)
@@ -2899,7 +2945,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val minutes = (totalSeconds / 60) % 60
         val hours = totalSeconds / 3600
         return if (hours > 0) {
-            String.format("%d:%02d:%02d", hours, minutes, seconds)
+            String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
         } else {
             String.format("%02d:%02d", minutes, seconds)
         }

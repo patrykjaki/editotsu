@@ -132,16 +132,24 @@ object ChartBuilder {
         val isEmpty: Boolean get() = summary == null || (summary.count == 0 && sections.isEmpty())
     }
 
+    /** What every chart measures. */
+    internal interface Measured {
+        val count: Int
+        val minutesWatched: Int
+        val chaptersRead: Int
+        val meanScore: Float
+    }
+
     internal data class RawStatRow(
         val key: String,
         val label: String,
-        val count: Int,
-        val minutesWatched: Int,
-        val chaptersRead: Int,
-        val meanScore: Float,
+        override val count: Int,
+        override val minutesWatched: Int,
+        override val chaptersRead: Int,
+        override val meanScore: Float,
         val entityId: Int? = null,
         val imageUrl: String? = null,
-    )
+    ) : Measured
 
     const val DEFAULT_BAR_LIMIT = 8
     const val TAG_FLOW_LIMIT = 15
@@ -332,14 +340,45 @@ object ChartBuilder {
 
     // ---- Metric extraction ----
 
-    private fun extractMetric(row: RawStatRow, statType: StatType, mediaType: MediaType): Double = when (statType) {
+    private fun extractMetric(row: Measured, statType: StatType, mediaType: MediaType): Double = when (statType) {
         StatType.COUNT -> row.count.toDouble()
-        StatType.TIME -> if (mediaType == MediaType.ANIME) row.minutesWatched / 60.0 else row.chaptersRead.toDouble()
+        StatType.TIME -> extractTimeValue(row, mediaType)
         StatType.AVG_SCORE -> row.meanScore.toDouble()
     }
 
-    private fun extractTimeValue(minutesWatched: Int, chaptersRead: Int, mediaType: MediaType): Double =
-        if (mediaType == MediaType.ANIME) minutesWatched / 60.0 else chaptersRead.toDouble()
+    private fun extractTimeValue(row: Measured, mediaType: MediaType): Double =
+        if (mediaType == MediaType.ANIME) row.minutesWatched / 60.0 else row.chaptersRead.toDouble()
+
+    /** Mean scores do not add up, so they have no total. */
+    private fun total(rows: Collection<Measured>, statType: StatType, mediaType: MediaType): Double =
+        if (statType == StatType.AVG_SCORE) 0.0 else rows.sumOf { extractMetric(it, statType, mediaType) }
+
+    /** [total] is the first user's, for the share; two users side by side show no shares. */
+    private fun chartEntry(
+        key: String,
+        label: String,
+        primary: Measured?,
+        compare: Measured?,
+        comparing: Boolean,
+        total: Double,
+        statType: StatType,
+        mediaType: MediaType,
+    ): ChartEntry {
+        val value = primary?.let { extractMetric(it, statType, mediaType) } ?: 0.0
+        return ChartEntry(
+            key = key,
+            label = label,
+            value = value,
+            compareValue = if (comparing) compare?.let { extractMetric(it, statType, mediaType) } ?: 0.0 else null,
+            sharePercent = if (!comparing && total > 0.0) value / total * 100.0 else null,
+            count = primary?.count ?: 0,
+            timeValue = primary?.let { extractTimeValue(it, mediaType) } ?: 0.0,
+            meanScore = primary?.meanScore ?: 0f,
+            compareCount = if (comparing) compare?.count ?: 0 else null,
+            compareTimeValue = if (comparing) compare?.let { extractTimeValue(it, mediaType) } ?: 0.0 else null,
+            compareMeanScore = if (comparing) compare?.meanScore ?: 0f else null,
+        )
+    }
 
     // ---- Builders ----
 
@@ -719,37 +758,15 @@ object ChartBuilder {
         primaryRows.forEach { allKeys.add(it.key) }
         compareRows?.forEach { allKeys.add(it.key) }
 
-        val totalPrimary = if (statType != StatType.AVG_SCORE) {
-            primaryRows.sumOf { extractMetric(it, statType, mediaType) }
-        } else 0.0
+        val totalPrimary = total(primaryRows, statType, mediaType)
 
         val entries = allKeys.mapNotNull { key ->
             val p = primaryByKey[key]
             val c = compareByKey[key]
             val label = p?.label ?: c?.label ?: return@mapNotNull null
-            val pVal = p?.let { extractMetric(it, statType, mediaType) } ?: 0.0
-            val cVal = if (compareUser != null) c?.let { extractMetric(it, statType, mediaType) } ?: 0.0 else null
-            if (pVal <= 0.0 && (cVal == null || cVal <= 0.0)) return@mapNotNull null
-            val share = if (compareUser == null && statType != StatType.AVG_SCORE && totalPrimary > 0.0) {
-                (pVal / totalPrimary) * 100.0
-            } else null
-            ChartEntry(
-                key = key,
-                label = label,
-                value = pVal,
-                compareValue = cVal,
-                sharePercent = share,
-                count = p?.count ?: 0,
-                timeValue = p?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0,
-                meanScore = p?.meanScore ?: 0f,
-                compareCount = if (compareUser != null) c?.count ?: 0 else null,
-                compareTimeValue = if (compareUser != null) {
-                    c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                } else null,
-                compareMeanScore = if (compareUser != null) c?.meanScore ?: 0f else null,
-                entityId = p?.entityId ?: c?.entityId,
-                imageUrl = p?.imageUrl ?: c?.imageUrl,
-            )
+            chartEntry(key, label, p, c, compareUser != null, totalPrimary, statType, mediaType)
+                .takeIf { it.value > 0.0 || (it.compareValue ?: 0.0) > 0.0 }
+                ?.copy(entityId = p?.entityId ?: c?.entityId, imageUrl = p?.imageUrl ?: c?.imageUrl)
         }
 
         if (entries.isEmpty()) return null
@@ -784,12 +801,12 @@ object ChartBuilder {
     // ---- Score histogram bucketing ----
 
     private data class BucketAccum(
-        var count: Int = 0,
-        var minutesWatched: Int = 0,
-        var chaptersRead: Int = 0,
+        override var count: Int = 0,
+        override var minutesWatched: Int = 0,
+        override var chaptersRead: Int = 0,
         var weightedScoreSum: Double = 0.0,
         var weightCount: Int = 0,
-    ) {
+    ) : Measured {
         fun add(s: Query.StatisticsScore) {
             count += s.count
             minutesWatched += s.minutesWatched
@@ -799,7 +816,7 @@ object ChartBuilder {
             weightCount += w
         }
 
-        val meanScore: Float
+        override val meanScore: Float
             get() = if (weightCount > 0) (weightedScoreSum / weightCount).toFloat() else 0f
     }
 
@@ -864,49 +881,10 @@ object ChartBuilder {
 
         if (pMap.isEmpty() && cMap.isEmpty()) return null
 
-        val totalPrimary = if (statType != StatType.AVG_SCORE) {
-            pMap.values.sumOf {
-                when (statType) {
-                    StatType.COUNT -> it.count.toDouble()
-                    StatType.TIME -> extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType)
-                    StatType.AVG_SCORE -> 0.0
-                }
-            }
-        } else 0.0
+        val totalPrimary = total(pMap.values, statType, mediaType)
 
         val entries = binSpecs.map { (bin, label) ->
-            val p = pMap[bin]
-            val c = cMap[bin]
-            val pVal = when (statType) {
-                StatType.COUNT -> (p?.count ?: 0).toDouble()
-                StatType.TIME -> p?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                StatType.AVG_SCORE -> (p?.meanScore ?: 0f).toDouble()
-            }
-            val cVal = if (compareUser != null) {
-                when (statType) {
-                    StatType.COUNT -> (c?.count ?: 0).toDouble()
-                    StatType.TIME -> c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                    StatType.AVG_SCORE -> (c?.meanScore ?: 0f).toDouble()
-                }
-            } else null
-            val share = if (compareUser == null && statType != StatType.AVG_SCORE && totalPrimary > 0.0) {
-                (pVal / totalPrimary) * 100.0
-            } else null
-            ChartEntry(
-                key = bin.toString(),
-                label = label,
-                value = pVal,
-                compareValue = cVal,
-                sharePercent = share,
-                count = p?.count ?: 0,
-                timeValue = p?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0,
-                meanScore = p?.meanScore ?: 0f,
-                compareCount = if (compareUser != null) c?.count ?: 0 else null,
-                compareTimeValue = if (compareUser != null) {
-                    c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                } else null,
-                compareMeanScore = if (compareUser != null) c?.meanScore ?: 0f else null,
-            )
+            chartEntry(bin.toString(), label, pMap[bin], cMap[bin], compareUser != null, totalPrimary, statType, mediaType)
         }
 
         val peak = entries.maxByOrNull { it.value }
@@ -930,11 +908,11 @@ object ChartBuilder {
 
     internal data class YearPoint(
         val year: Int,
-        val count: Int,
-        val minutesWatched: Int,
-        val chaptersRead: Int,
-        val meanScore: Float,
-    )
+        override val count: Int,
+        override val minutesWatched: Int,
+        override val chaptersRead: Int,
+        override val meanScore: Float,
+    ) : Measured
 
     internal fun buildYearTimelineSection(
         id: SectionId,
@@ -963,48 +941,12 @@ object ChartBuilder {
             presentYears
         }
 
-        val totalPrimary = if (statType != StatType.AVG_SCORE) {
-            validPrimary.sumOf {
-                when (statType) {
-                    StatType.COUNT -> it.count.toDouble()
-                    StatType.TIME -> extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType)
-                    StatType.AVG_SCORE -> 0.0
-                }
-            }
-        } else 0.0
+        val totalPrimary = total(validPrimary, statType, mediaType)
 
         val entries = timelineYears.map { year ->
-            val p = pByYear[year]
-            val c = cByYear[year]
-            val pVal = when (statType) {
-                StatType.COUNT -> (p?.count ?: 0).toDouble()
-                StatType.TIME -> p?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                StatType.AVG_SCORE -> (p?.meanScore ?: 0f).toDouble()
-            }
-            val cVal = if (compareUser != null) {
-                when (statType) {
-                    StatType.COUNT -> (c?.count ?: 0).toDouble()
-                    StatType.TIME -> c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                    StatType.AVG_SCORE -> (c?.meanScore ?: 0f).toDouble()
-                }
-            } else null
-            val share = if (compareUser == null && statType != StatType.AVG_SCORE && totalPrimary > 0.0) {
-                (pVal / totalPrimary) * 100.0
-            } else null
-            ChartEntry(
-                key = year.toString(),
-                label = year.toString(),
-                value = pVal,
-                compareValue = cVal,
-                sharePercent = share,
-                count = p?.count ?: 0,
-                timeValue = p?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0,
-                meanScore = p?.meanScore ?: 0f,
-                compareCount = if (compareUser != null) c?.count ?: 0 else null,
-                compareTimeValue = if (compareUser != null) {
-                    c?.let { extractTimeValue(it.minutesWatched, it.chaptersRead, mediaType) } ?: 0.0
-                } else null,
-                compareMeanScore = if (compareUser != null) c?.meanScore ?: 0f else null,
+            chartEntry(
+                year.toString(), year.toString(), pByYear[year], cByYear[year],
+                compareUser != null, totalPrimary, statType, mediaType,
             )
         }
 

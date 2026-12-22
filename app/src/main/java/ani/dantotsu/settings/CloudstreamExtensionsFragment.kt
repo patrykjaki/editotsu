@@ -12,16 +12,20 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.R
 import ani.dantotsu.cloudstream.CloudstreamExtensionManager
 import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
 import ani.dantotsu.cloudstream.CloudstreamPluginEntry
 import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
+import ani.dantotsu.cloudstream.CloudstreamRow
 import ani.dantotsu.databinding.FragmentExtensionsBinding
 import ani.dantotsu.databinding.ItemExtensionBinding
-import ani.dantotsu.loadImage
+import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.snackString
 import ani.dantotsu.util.customAlertDialog
+import com.bumptech.glide.Glide
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -41,6 +45,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
         savedInstanceState: Bundle?,
     ): View {
         _binding = FragmentExtensionsBinding.inflate(inflater, container, false)
+        binding.allExtensionsRecyclerView.scrollUnderNavBar()
         binding.allExtensionsRecyclerView.layoutManager = SafeLinearLayoutManager(requireContext())
         binding.allExtensionsRecyclerView.addItemDecoration(ExtensionCardDecoration())
         binding.allExtensionsRecyclerView.adapter = adapter
@@ -49,6 +54,11 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 CloudstreamExtensionManager.refreshTicks.collect { load() }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                CloudstreamExtensionManager.installed.collect { applyFilter() }
             }
         }
         return binding.root
@@ -68,8 +78,9 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
 
     private fun applyFilter() {
         val text = query.lowercase(Locale.ROOT)
-        val filtered = if (text.isEmpty()) entries else entries.filter {
-            it.plugin.name.lowercase(Locale.ROOT).contains(text) ||
+        val installed = CloudstreamExtensionManager.installed.value
+        val filtered = entries.filter { entry -> installed.none(entry::isFor) }.filter {
+            text.isEmpty() || it.plugin.name.lowercase(Locale.ROOT).contains(text) ||
                 it.repositoryName.lowercase(Locale.ROOT).contains(text)
         }
         adapter.submitList(filtered)
@@ -93,12 +104,12 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { CloudstreamExtensionManager.install(entry) }
                 .onSuccess {
-                    snackString(context.getString(R.string.cloudstream_installed_success, it.name))
+                    snackString(context.getString(R.string.cloudstream_installed_success, CloudstreamRow.name(it.name)))
                     adapter.notifyDataSetChanged()
                     CloudstreamExtensionManager.requestRefresh()
                 }
                 .onFailure {
-                    snackString(context.getString(R.string.cloudstream_install_failed, entry.plugin.name))
+                    snackString(CloudstreamRow.installFailed(context, entry.plugin.name, it))
                 }
         }
     }
@@ -128,13 +139,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = getItem(position)
             val plugin = entry.plugin
-            holder.b.extensionNameTextView.text = plugin.name
-            val version = plugin.language?.takeIf { it.isNotBlank() }?.let {
-                "v${plugin.version} · $it"
-            } ?: "v${plugin.version}"
-            holder.b.extensionVersionTextView.text = version
-            holder.b.extensionIconImageView.setImageResource(R.drawable.ic_extension)
-            if (!plugin.iconUrl.isNullOrBlank()) holder.b.extensionIconImageView.loadImage(plugin.iconUrl)
+            holder.b.showPlugin(plugin.name, plugin.version, plugin.language, plugin.iconUrl)
             holder.b.deleteTextView.isVisible = false
             holder.b.settingsImageView.isVisible = false
             holder.b.updateTextView.isVisible = true
@@ -173,6 +178,7 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
         savedInstanceState: Bundle?,
     ): View {
         _binding = FragmentExtensionsBinding.inflate(inflater, container, false)
+        binding.allExtensionsRecyclerView.scrollUnderNavBar()
         binding.allExtensionsRecyclerView.layoutManager = SafeLinearLayoutManager(requireContext())
         binding.allExtensionsRecyclerView.addItemDecoration(ExtensionCardDecoration())
         binding.allExtensionsRecyclerView.adapter = adapter
@@ -180,11 +186,16 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
         adapter.onUpdate = ::update
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                CloudstreamExtensionManager.installed.collect { list ->
-                    installed = list
-                    applyFilter()
-                    (activity as? ExtensionsActivity)?.showCloudstreamInstalled(list.size)
-                }
+                CloudstreamExtensionManager.installed
+                    .combine(CloudstreamExtensionManager.available) { list, offered ->
+                        list to list.filter { plugin -> offered.any { it.updates(plugin) } }.map { it.key }.toSet()
+                    }
+                    .collect { (list, updates) ->
+                        installed = list
+                        adapter.updates = updates
+                        applyFilter()
+                        (activity as? ExtensionsActivity)?.showCloudstreamInstalled(list.size)
+                    }
             }
         }
         return binding.root
@@ -213,15 +224,15 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
 
     private fun remove(plugin: CloudstreamInstalledPlugin) {
         requireContext().customAlertDialog().apply {
-            setTitle(plugin.name)
-            setMessage(requireContext().getString(R.string.cloudstream_uninstall_confirm, plugin.name))
+            setTitle(CloudstreamRow.name(plugin.name))
+            setMessage(requireContext().getString(R.string.cloudstream_uninstall_confirm, CloudstreamRow.name(plugin.name)))
             setPosButton(R.string.cloudstream_uninstall) {
                 viewLifecycleOwner.lifecycleScope.launch {
                     runCatching { CloudstreamExtensionManager.uninstall(plugin) }
                         .onSuccess {
                             snackString(
                                 requireContext().getString(
-                                    R.string.cloudstream_uninstalled_success, plugin.name,
+                                    R.string.cloudstream_uninstalled_success, CloudstreamRow.name(plugin.name),
                                 ),
                             )
                         }
@@ -236,10 +247,10 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { CloudstreamExtensionManager.update(plugin) }
                 .onSuccess {
-                    snackString(requireContext().getString(R.string.cloudstream_installed_success, it.name))
+                    snackString(requireContext().getString(R.string.cloudstream_installed_success, CloudstreamRow.name(it.name)))
                 }
                 .onFailure {
-                    snackString(requireContext().getString(R.string.cloudstream_install_failed, plugin.name))
+                    snackString(CloudstreamRow.installFailed(requireContext(), plugin.name, it))
                 }
         }
     }
@@ -264,20 +275,22 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
         var onRemove: ((CloudstreamInstalledPlugin) -> Unit)? = null
         var onUpdate: ((CloudstreamInstalledPlugin) -> Unit)? = null
 
+        /** Keys of the plugins whose repository offers something newer. */
+        var updates: Set<String> = emptySet()
+            set(value) {
+                if (field == value) return
+                field = value
+                notifyDataSetChanged()
+            }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
             Holder(ItemExtensionBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val plugin = getItem(position)
-            holder.b.extensionNameTextView.text = plugin.name
-            val version = plugin.language?.takeIf { it.isNotBlank() }?.let {
-                "v${plugin.version} · $it"
-            } ?: "v${plugin.version}"
-            holder.b.extensionVersionTextView.text = version
-            holder.b.extensionIconImageView.setImageResource(R.drawable.ic_extension)
-            if (!plugin.iconUrl.isNullOrBlank()) holder.b.extensionIconImageView.loadImage(plugin.iconUrl)
+            holder.b.showPlugin(plugin.name, plugin.version, plugin.language, plugin.iconUrl)
             holder.b.settingsImageView.isVisible = false
-            holder.b.updateTextView.isVisible = !plugin.pluginUrl.isNullOrBlank()
+            holder.b.updateTextView.isVisible = plugin.key in updates
             holder.b.updateTextView.setOnClickListener { onUpdate?.invoke(plugin) }
             holder.b.deleteTextView.isVisible = true
             holder.b.deleteTextView.setOnClickListener { onRemove?.invoke(plugin) }
@@ -300,4 +313,14 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
             ) = a == b
         }
     }
+}
+
+private fun ItemExtensionBinding.showPlugin(name: String, version: Int, language: String?, iconUrl: String?) {
+    extensionNameTextView.text = CloudstreamRow.name(name)
+    extensionVersionTextView.text = ExtensionRowText.versionLine(
+        lang = language?.takeIf { it.isNotBlank() }?.let(LanguageMapper::getLanguageName).orEmpty(),
+        version = "v$version", nsfw = false, repo = null,
+    )
+    Glide.with(extensionIconImageView).load(CloudstreamRow.iconUrl(iconUrl))
+        .placeholder(R.drawable.ic_extension).error(R.drawable.ic_extension).into(extensionIconImageView)
 }

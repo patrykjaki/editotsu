@@ -2,7 +2,6 @@ package ani.dantotsu.connections.anilist
 
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
 import ani.dantotsu.Mapper
 import ani.dantotsu.R
@@ -392,7 +391,7 @@ object Anilist {
 
     fun rateLimitedMessage(seconds: Long): String =
         currContext()?.getString(R.string.anilist_rate_limited, seconds)
-            ?: "Rate limited. Try after $seconds seconds"
+            ?: "AniList is busy. Try again in $seconds seconds"
 
     fun anilistErrorMessage(detail: String): String =
         currContext()?.getString(R.string.anilist_error_fetching, detail)
@@ -537,7 +536,7 @@ object Anilist {
                 } else if (response.code == 401 || message.contains("Invalid token")) {
                     if (!show) snackString(
                         currContext()?.getString(R.string.anilist_token_expired)
-                            ?: "AniList login expired, log in again"
+                            ?: "AniList login expired, sign in again"
                     )
                 } else {
                     if (!show) snackString(anilistErrorMessage(message))

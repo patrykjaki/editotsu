@@ -224,14 +224,13 @@ class AlertDialogBuilder(private val context: Context) {
             onDismiss?.invoke()
         }
         val hasCustom = customView != null
-        dialog.setOnShowListener {
-            styleExpressiveDialog(context, dialog, hasCustomView = hasCustom)
-            onShow?.invoke()
-        }
+        dialog.setOnShowListener { onShow?.invoke() }
         val hostActivity = context as? android.app.Activity
         if (hostActivity != null && (hostActivity.isFinishing || hostActivity.isDestroyed)) return
         prepareExpressiveWindow(context, dialog, hasCustomView = hasCustom)
         dialog.show()
+        // Here and not in the show listener: that runs later, after the plain dialog was already drawn.
+        styleExpressiveDialog(context, dialog, hasCustomView = hasCustom)
     }
 
     companion object {

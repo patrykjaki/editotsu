@@ -11,7 +11,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.BottomSheetDialogFragment
@@ -21,16 +20,19 @@ import ani.dantotsu.cloudstream.CloudstreamRepositoryManager
 import ani.dantotsu.cloudstream.ExtensionPlatform
 import ani.dantotsu.databinding.BottomSheetAddRepositoryBinding
 import ani.dantotsu.databinding.ItemRepoBinding
+import ani.dantotsu.parsers.ExtensionRepoMetaHelper
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.snackString
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.viewbinding.BindableItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** One repository URL in the Cloudstream repositories sheet. */
 class CloudstreamRepoItem(
     val url: String,
+    private val scope: CoroutineScope,
     private val onRemove: (String) -> Unit,
 ) : BindableItem<ItemRepoBinding>() {
 
@@ -40,14 +42,14 @@ class CloudstreamRepoItem(
 
     override fun bind(viewBinding: ItemRepoBinding, position: Int) {
         viewBinding.root.tag = url
-        val shown = url.removePrefix("https://").removePrefix("http://")
-        viewBinding.repoNameTextView.text = shown.substringBefore('/')
+        val shown = ExtensionRepoMetaHelper.cleanShownUrl(ExtensionRepoMetaHelper.getRepoPageUrl(url) ?: url)
+        viewBinding.repoNameTextView.text = shown.substringAfter('/')
         viewBinding.repoUrlTextView.text = shown
         viewBinding.repoMoreImageView.isVisible = false
         viewBinding.repoDeleteImageView.setOnClickListener { onRemove(url) }
 
         // Show the name the repository gives itself, when the manifest can be read.
-        viewBinding.root.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
+        scope.launch {
             val repo = runCatching { CloudstreamRepositoryManager.parseRepository(url) }.getOrNull()
             val name = repo?.name?.takeIf { it.isNotBlank() }
             if (viewBinding.root.isAttachedToWindow && viewBinding.root.tag == url && name != null) {
@@ -84,6 +86,8 @@ class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
         binding.repositoryInput.hint = getString(R.string.cloudstream_repository_hint)
         // Cloudstream plugins are always private files; there is no package install toggle.
         binding.privateInstallRow.root.isVisible = false
+        // None of our own repositories is for Cloudstream.
+        binding.ownRepositoriesButton.ownRepositories.isVisible = false
 
         val baseBottomPadding = binding.root.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
@@ -119,6 +123,10 @@ class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
             binding.repositoryInputLayout.error = getString(R.string.cloudstream_repository_invalid)
             return
         }
+        AddRepositoryBottomSheet.addRepoWarning(binding.root.context) { if (_binding != null) add(input) }
+    }
+
+    private fun add(input: String) {
         viewLifecycleOwner.lifecycleScope.launch {
             val repo = CloudstreamRepositoryManager.addRepository(input)
             if (repo == null) {
@@ -137,7 +145,7 @@ class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
     private fun loadRepositories() {
         val urls = CloudstreamRepositoryManager.repositories()
         adapter.clear()
-        adapter.addAll(urls.map { CloudstreamRepoItem(it, ::remove) })
+        adapter.addAll(urls.map { CloudstreamRepoItem(it, viewLifecycleOwner.lifecycleScope, ::remove) })
         binding.currentRepositoriesText.isVisible = urls.isNotEmpty()
         binding.repositoriesEmptyText.isVisible = urls.isEmpty()
     }

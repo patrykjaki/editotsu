@@ -27,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.Locale
 
 class TorrentBufferingDialogFragment : BottomSheetDialogFragment() {
 
@@ -144,19 +143,9 @@ class TorrentBufferingDialogFragment : BottomSheetDialogFragment() {
         binding.torrentBufferingProgressBar.showRunning((progress.progressPercent * 100).toInt().takeIf { started })
 
         binding.torrentBufferingStatus.text = progress.stateDescription
-        binding.torrentBufferingSpeed.text = formatBytesPerSecond(progress.downloadRateBytes)
+        binding.torrentBufferingSpeed.text = ani.dantotsu.util.SizeFormatter.formatSpeed(progress.downloadRateBytes)
         binding.torrentBufferingPeers.text = getString(R.string.torrent_buffering_peers, progress.numPeers, progress.numSeeds)
         binding.torrentBufferingPieces.text = "Pieces: ${progress.piecesReady}/${progress.totalPieces}"
-    }
-
-    private fun formatBytesPerSecond(bytes: Long): String {
-        if (bytes <= 0) return "0 KB/s"
-        val kb = bytes / 1024.0
-        if (kb < 1024.0) {
-            return String.format(Locale.US, "%.1f KB/s", kb)
-        }
-        val mb = kb / 1024.0
-        return String.format(Locale.US, "%.1f MB/s", mb)
     }
 
     private fun cancelBuffering(userInitiated: Boolean) {

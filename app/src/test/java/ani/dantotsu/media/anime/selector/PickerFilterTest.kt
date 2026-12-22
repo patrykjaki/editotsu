@@ -138,7 +138,7 @@ class PickerFilterTest {
 
     @Test
     fun counts_are_cards_per_value() {
-        val c = PickerFilter.counts(list.entries, facets)
+        val c = PickerFilter.facetCounts(list.entries, facets, null, FilterState())
         val toonsCards = list.entries.count { e -> e.refs.any { it == RowRef(0, 0) || it == RowRef(1, 0) } }
         assertEquals(toonsCards, c.getValue(FilterDimension.GROUP)["GrpsHubb"])
         assertEquals(1, c.getValue(FilterDimension.GROUP)["NQb"])
@@ -158,6 +158,28 @@ class PickerFilterTest {
         val all = PickerFilter.groupList(values, counts, emptySet(), limit = 10)
         assertEquals(listOf("e", "b", "c", "a", "d"), all.shown)
         assertTrue(all.hidden.isEmpty())
+    }
+
+    /** The number on a chip is the number of releases that tapping it leaves. */
+    @Test
+    fun every_count_equals_what_tapping_the_chip_shows() {
+        // one card, two files: one is HEVC, the other 1080p, none is both
+        val card = PickerEntry.Release(rows[0], others = listOf(rows[1]))
+        val entries = listOf(card, PickerEntry.Release(rows[2]), PickerEntry.Release(rows[3]), PickerEntry.Release(rows[4]))
+        val differing = facets + (rows[1].ref to rows[1].facets.copy(codec = "HEVC"))
+        val values = FilterDimension.values().associateWith { d ->
+            PickerFilter.facetCounts(entries, differing, null, FilterState()).getValue(d).keys
+        }
+        val states = listOf(FilterState()) + values.flatMap { (d, vs) -> vs.map { FilterState().with(d, setOf(it)) } }
+        for (state in states) for (audio in listOf(null) + AudioKind.values()) {
+            val counts = PickerFilter.facetCounts(entries, differing, audio, state)
+            for ((d, vs) in values) for (v in vs) {
+                val shown = PickerFilter.matchingFilters(
+                    AudioKindFilter.apply(entries, audio), differing, state.with(d, setOf(v))
+                ).size
+                assertEquals("$v after $state, $audio", shown, counts.getValue(d)[v] ?: 0)
+            }
+        }
     }
 
     @Test

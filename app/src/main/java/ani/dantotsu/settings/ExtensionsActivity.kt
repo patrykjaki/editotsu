@@ -27,7 +27,7 @@ import ani.dantotsu.R
 import ani.dantotsu.databinding.ActivityExtensionsBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
-import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.ExpressivePillHelper
 import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.others.setDropdownText
 import ani.dantotsu.parsers.ParserTestActivity
@@ -125,8 +125,7 @@ class ExtensionsActivity : AppCompatActivity() {
 
         fun applyPageChrome(type: MediaType, installed: Boolean) {
             searchView.hint = getString(searchHint(type))
-            binding.extensionsLanguageChip.isVisible = !installed
-            if (!installed) updateLanguageChip()
+            showLanguageChip(installed)
             updateInstalledBar(type, installed)
         }
 
@@ -187,6 +186,7 @@ class ExtensionsActivity : AppCompatActivity() {
                     if (binding.extensionsStatusToggle.checkedButtonId != targetButton) {
                         binding.extensionsStatusToggle.check(targetButton)
                     }
+                    showCloudstreamInstalled()
                     return
                 }
                 val installed = ExtensionPages.isInstalledStatusIndex(position)
@@ -227,6 +227,7 @@ class ExtensionsActivity : AppCompatActivity() {
             openRepositories(currentType)
         }
         binding.extensionsMenuButton.setOnClickListener { showMenu(it) }
+        ExpressivePillHelper.squishOnPress(binding.extensionsPlatformLogo)
         binding.extensionsPlatformLogo.setOnClickListener {
             ExtensionPlatformPicker.show(this, platform) { picked -> switchPlatform(picked) }
         }
@@ -256,7 +257,7 @@ class ExtensionsActivity : AppCompatActivity() {
             }
         })
 
-        binding.settingsContainer.setPadding(0, statusBarHeight, 0, navBarHeight)
+        binding.settingsContainer.setPadding(0, statusBarHeight, 0, 0)
         // Read real insets too (when this screen is opened directly or when the IME shows).
         ViewCompat.setOnApplyWindowInsetsListener(binding.settingsContainer) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -265,7 +266,7 @@ class ExtensionsActivity : AppCompatActivity() {
                 bars.left,
                 if (bars.top > 0) bars.top else statusBarHeight,
                 bars.right,
-                maxOf(bars.bottom, ime.bottom, navBarHeight),
+                ime.bottom, // the lists end above the gesture bar themselves
             )
             insets
         }
@@ -383,7 +384,7 @@ class ExtensionsActivity : AppCompatActivity() {
         )
         binding.extensionsTypeTabs.isVisible = !cloud
         binding.extensionsTabsDivider.isVisible = !cloud
-        binding.extensionsLanguageChip.isVisible = !cloud && !installed
+        if (cloud) binding.extensionsLanguageChip.isVisible = false
         binding.extensionsCount.isVisible = false
         binding.extensionsUpdateAll.isVisible = false
         binding.searchViewText.hint = if (cloud) {
@@ -401,21 +402,20 @@ class ExtensionsActivity : AppCompatActivity() {
                 binding.viewPager.adapter = statusPagerAdapter
             }
             binding.viewPager.setCurrentItem(ExtensionPages.statusIndexOf(installed), false)
-            binding.extensionsLanguageChip.isVisible = !installed
-            if (!installed) updateLanguageChip()
+            showLanguageChip(installed)
             updateInstalledBar(currentType, installed)
         }
     }
 
     /** The Installed Cloudstream page reports its count here. */
-    internal fun showCloudstreamInstalled(count: Int) {
+    internal fun showCloudstreamInstalled(count: Int = CloudstreamExtensionManager.installed.value.size) {
         if (platform != ExtensionPlatform.CLOUDSTREAM) return
         val installedPage = binding.viewPager.currentItem == 0
         binding.extensionsCount.isVisible = installedPage && count > 0
         binding.extensionsUpdateAll.isVisible = false
         if (count > 0) {
             binding.extensionsCount.text = resources.getQuantityString(
-                R.plurals.cloudstream_installed_count, count, count,
+                R.plurals.extensions_installed_count, count, count,
             )
         }
     }
@@ -560,6 +560,16 @@ class ExtensionsActivity : AppCompatActivity() {
             binding.extensionsUpdateAll.isVisible = false
             ExtensionUpdateAll.setButtonIconSpinning(binding.extensionsUpdateAll, false)
         }
+    }
+
+    /** Without a repository there is nothing to filter, so the chip waits for the first one. */
+    internal fun showLanguageChip(
+        installed: Boolean = ExtensionPages.isInstalledStatusIndex(binding.viewPager.currentItem),
+    ) {
+        if (platform == ExtensionPlatform.CLOUDSTREAM) return
+        val visible = !installed && ExtensionEmptyState.repositories(currentType).isNotEmpty()
+        binding.extensionsLanguageChip.isVisible = visible
+        if (visible) updateLanguageChip()
     }
 
     private fun updateLanguageChip() {

@@ -15,6 +15,7 @@ import ani.dantotsu.connections.mal.MalAnimeNode
 import ani.dantotsu.connections.mal.MalListEntry
 import ani.dantotsu.connections.mal.JikanMediaData
 import ani.dantotsu.connections.mal.JikanBroadcast
+import ani.dantotsu.connections.mal.JikanRecommendation
 import ani.dantotsu.connections.mal.JikanRelationEntry
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.media.manga.Manga
@@ -113,6 +114,20 @@ data class Media(
     var cameFromContinue: Boolean = false,
     var watchNextReason: String? = null
 ) : Serializable {
+
+    /** Forgets status, progress, score and dates: the show is not on the signed-in user's list. */
+    fun clearListEntry() {
+        userListId = null
+        isListPrivate = false
+        userStatus = null
+        userProgress = null
+        userProgressVolumes = null
+        userScore = 0
+        userRepeat = 0
+        userUpdatedAt = null
+        userStartedAt = FuzzyDate()
+        userCompletedAt = FuzzyDate()
+    }
 
     constructor(apiMedia: ApiMedia) : this(
         id = apiMedia.id,
@@ -540,26 +555,7 @@ data class Media(
             this.externalLinks = ArrayList(allLinks)
         }
 
-        val mappedRecommendations = jikan.recommendations
-            ?.mapNotNull { it.entry }
-            ?.map {
-                Media(
-                    id = it.malId,
-                    idMAL = it.malId,
-                    name = it.title,
-                    nameRomaji = it.title ?: "",
-                    userPreferredName = it.title ?: "",
-                    cover = it.images?.jpg?.largeImageUrl ?: it.images?.jpg?.imageUrl,
-                    banner = it.images?.jpg?.largeImageUrl,
-                    isAdult = false,
-                    status = null,
-                    meanScore = null,
-                    popularity = null,
-                    format = null,
-                )
-            }
-            ?.distinctBy { it.id }
-            ?.let { ArrayList(it) }
+        val mappedRecommendations = jikan.recommendations?.toMedia(isAnime = anime != null)
         if (!mappedRecommendations.isNullOrEmpty()) {
             this.recommendations = mappedRecommendations
         }
@@ -1013,3 +1009,28 @@ object MediaSingleton {
     var media: Media? = null
     var bitmap: Bitmap? = null
 }
+
+/** MAL recommendations as cards that can be opened. */
+fun List<JikanRecommendation>.toMedia(isAnime: Boolean): ArrayList<Media> =
+    mapNotNull { it.entry }
+        .map {
+            Media(
+                // opening a card needs one of the two set
+                anime = if (isAnime) Anime() else null,
+                manga = if (isAnime) null else Manga(),
+                id = it.malId,
+                idMAL = it.malId,
+                name = it.title,
+                nameRomaji = it.title ?: "",
+                userPreferredName = it.title ?: "",
+                cover = it.images?.jpg?.largeImageUrl ?: it.images?.jpg?.imageUrl,
+                banner = it.images?.jpg?.largeImageUrl,
+                isAdult = false,
+                status = null,
+                meanScore = null,
+                popularity = null,
+                format = null,
+            )
+        }
+        .distinctBy { it.id }
+        .toCollection(ArrayList())

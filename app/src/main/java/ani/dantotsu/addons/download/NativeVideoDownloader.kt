@@ -102,11 +102,8 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             }
         }
 
-        class Aria2Session(
-            override val sessionId: Long,
-            override val downloadPath: String,
-            val context: Context
-        ) : DownloadSession() {
+        /** A download run by a coroutine of ours, which reports its own state. */
+        abstract class JobSession : DownloadSession() {
             @Volatile
             var currentStatus: String = "RUNNING"
             @Volatile
@@ -115,87 +112,52 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             var hasError: Boolean = false
             @Volatile
             var job: Job? = null
-
-            @Volatile
-            var downloadedBytes: Long = 0L
             @Volatile
             var totalBytes: Long = 0L
 
-            override fun cancel() {
+            fun fail(reason: String?) {
                 currentStatus = "FAILED"
                 hasError = true
-                failReason = "Cancelled by user"
+                failReason = reason
+            }
+
+            override fun cancel() {
+                fail("Cancelled by user")
                 job?.cancel()
             }
 
             override fun getStatus(): String = currentStatus
             override fun getStackTrace(): String? = failReason
             override fun hadError(): Boolean = hasError
+        }
+
+        /** A download made of many segments, fetched side by side. */
+        abstract class SegmentedSession : JobSession() {
+            val downloadedBytes = AtomicLong(0L)
+            @Volatile
+            var durationSeconds: Double = 0.0
+        }
+
+        class Aria2Session(
+            override val sessionId: Long,
+            override val downloadPath: String,
+            val context: Context
+        ) : JobSession() {
+            @Volatile
+            var downloadedBytes: Long = 0L
         }
 
         class HlsSession(
             override val sessionId: Long,
             override val downloadPath: String,
             val context: Context
-        ) : DownloadSession() {
-            @Volatile
-            var currentStatus: String = "RUNNING"
-            @Volatile
-            var failReason: String? = null
-            @Volatile
-            var hasError: Boolean = false
-            @Volatile
-            var job: Job? = null
-
-            val downloadedBytes = AtomicLong(0L)
-            @Volatile
-            var totalBytes: Long = 0L
-            @Volatile
-            var durationSeconds: Double = 0.0
-
-            override fun cancel() {
-                currentStatus = "FAILED"
-                hasError = true
-                failReason = "Cancelled by user"
-                job?.cancel()
-            }
-
-            override fun getStatus(): String = currentStatus
-            override fun getStackTrace(): String? = failReason
-            override fun hadError(): Boolean = hasError
-        }
+        ) : SegmentedSession()
 
         class ComplexHlsSession(
             override val sessionId: Long,
             override val downloadPath: String,
             val context: Context
-        ) : DownloadSession() {
-            @Volatile
-            var currentStatus: String = "RUNNING"
-            @Volatile
-            var failReason: String? = null
-            @Volatile
-            var hasError: Boolean = false
-            @Volatile
-            var job: Job? = null
-
-            val downloadedBytes = AtomicLong(0L)
-            @Volatile
-            var totalBytes: Long = 0L
-            @Volatile
-            var durationSeconds: Double = 0.0
-
-            override fun cancel() {
-                currentStatus = "FAILED"
-                hasError = true
-                failReason = "Cancelled by user"
-                job?.cancel()
-            }
-
-            override fun getStatus(): String = currentStatus
-            override fun getStackTrace(): String? = failReason
-            override fun hadError(): Boolean = hasError
-        }
+        ) : SegmentedSession()
     }
 
     override fun cancelDownload(sessionId: Long) {
@@ -320,13 +282,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                         session.currentStatus = "COMPLETED"
                     }
                 } catch (e: CancellationException) {
-                    session.currentStatus = "FAILED"
-                    session.hasError = true
-                    session.failReason = "Cancelled by user"
+                    session.fail("Cancelled by user")
                 } catch (e: Exception) {
-                    session.currentStatus = "FAILED"
-                    session.hasError = true
-                    session.failReason = e.message
+                    session.fail(e.message)
                     Logger.log("Built-in: Parallel HLS download failed: ${e.message}")
                     e.printStackTrace()
                 } finally {
@@ -555,13 +513,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                         session.currentStatus = "COMPLETED"
                     }
                 } catch (e: CancellationException) {
-                    session.currentStatus = "FAILED"
-                    session.hasError = true
-                    session.failReason = "Cancelled by user"
+                    session.fail("Cancelled by user")
                 } catch (e: Exception) {
-                    session.currentStatus = "FAILED"
-                    session.hasError = true
-                    session.failReason = e.message
+                    session.fail(e.message)
                     Logger.log("Built-in: Complex HLS download failed: ${e.message}")
                     e.printStackTrace()
                 } finally {

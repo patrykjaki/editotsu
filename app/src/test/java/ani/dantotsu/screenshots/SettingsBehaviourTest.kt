@@ -20,6 +20,7 @@ import ani.dantotsu.settings.screens.SourcesScreen
 import ani.dantotsu.settings.screens.TrackingScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,10 +62,8 @@ class SettingsBehaviourTest : ScreenshotTest() {
     @Test fun search_does_not_crash() {
         val hits = SettingsIndex.search(context, "backup")
         assertTrue("no hit for backup", hits.isNotEmpty())
-        // About is the untitled section that used to crash. "share" hits its share-username row,
-        // which the fdroid build hides, so fdroid checks "log to file" instead.
-        val aboutQuery = if (ani.dantotsu.BuildConfig.FLAVOR.contains("fdroid")) "log to file" else "share"
-        assertTrue("no About hit for $aboutQuery", SettingsIndex.search(context, aboutQuery).any { it.entry.screen == AboutScreen })
+        // About is the untitled section that used to crash.
+        assertTrue("no About hit", SettingsIndex.search(context, "log to file").any { it.entry.screen == AboutScreen })
     }
 
     @Test fun search_backup_jumps_to_its_row() = assertSearchJumps("backup")
@@ -72,8 +71,8 @@ class SettingsBehaviourTest : ScreenshotTest() {
     @Test fun search_advanced_row_opens_with_advanced_shown() = assertSearchJumps("user agent")
 
     @Test fun search_moved_rows_jump_to_new_screens() {
-        assertSearchJumps("smart download (next episode)")
-        assertSearchJumps("hide notification dot")
+        assertSearchJumps(context.getString(R.string.smart_download_anime).lowercase())
+        assertSearchJumps(context.getString(R.string.view_subscriptions).lowercase())
     }
 
     @Test fun search_tracking_still_finds_accounts_and_tracking_rows() {
@@ -81,19 +80,16 @@ class SettingsBehaviourTest : ScreenshotTest() {
         assertTrue("no TrackingScreen hit for 'tracking'", hits.any { it.entry.screen == TrackingScreen })
     }
 
-    @Test fun notifications_signed_out_is_not_empty_and_drops_hidden_headers() {
+    @Test fun notifications_signed_out_keep_subscriptions_and_drop_anilist_rows() {
         val intent = SettingsScreenActivity.intent(context, NotificationsScreen)
         ActivityScenario.launch<SettingsScreenActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
                 val list = activity.findViewById<RecyclerView>(R.id.settingScreenList)
                 idle()
-                assertEquals(
-                    listOf(
-                        "header:${R.string.settings_section_anilist_comments}:",
-                        PrefName.ShowNotificationRedDot.name,
-                    ),
-                    list.rowAdapterKeys(),
-                )
+                val rows = list.rowAdapterKeys()
+                assertTrue("$rows", "view_subscriptions" in rows && PrefName.SubscriptionNotificationInterval.name in rows)
+                assertFalse("$rows", PrefName.ShowNotificationRedDot.name in rows)
+                assertFalse("$rows", "header:${R.string.settings_section_anilist_comments}:" in rows)
             }
         }
     }

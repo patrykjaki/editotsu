@@ -39,7 +39,7 @@
                     android:id="@+id/activityUserAvatar"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="fitCenter"
+                    android:scaleType="centerCrop"
                     app:srcCompat="@drawable/ic_round_person_24"
                     tools:ignore="ContentDescription,ImageContrastCheck" />
             </com.google.android.material.card.MaterialCardView>
@@ -109,7 +109,7 @@
                 android:layout_marginTop="12dp"
                 android:background="@android:color/transparent"
                 android:fontFamily="@font/poppins"
-                android:lineSpacingMultiplier="1.25"
+                android:lineSpacingMultiplier="1.1"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="14sp"
                 tools:text="@string/lorem_ipsum" />

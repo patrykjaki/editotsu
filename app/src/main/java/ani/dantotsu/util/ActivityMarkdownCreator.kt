@@ -318,7 +318,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
                 }
                 val score = scoreText.toIntOrNull()
                 if (score == null || score < 0 || score > 100) {
-                    toast("Please enter a valid score between 0 and 100")
+                    toast("The score goes from 0 to 100")
                     return@setOnClickListener
                 }
             } else if (type == "thread") {

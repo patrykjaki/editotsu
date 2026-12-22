@@ -1,6 +1,5 @@
 package ani.dantotsu.media.comments
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context.INPUT_METHOD_SERVICE
 import android.graphics.drawable.ColorDrawable
@@ -11,8 +10,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import androidx.core.animation.doOnEnd
-import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +35,7 @@ import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import ani.dantotsu.util.AlertDialogBuilder
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import com.xwray.groupie.GroupieAdapter
@@ -104,7 +102,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val mediaId = arguments?.getInt("mediaId") ?: -1
         mediaName = arguments?.getString("mediaName") ?: "unknown"
         if (mediaId == -1) {
-            snackString("Invalid Media ID")
+            snackString("Couldn't open the comments")
             return
         }
         this.mediaId = mediaId
@@ -243,21 +241,8 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         binding.openRules.setOnClickListener {
             activity.customAlertDialog().apply {
-                setTitle("Commenting Rules")
-                    .setMessage(
-                        "🚨 BREAK ANY RULE = YOU'RE GONE\n\n" +
-                                "1. NO RACISM, DISCRIMINATION, OR HATE SPEECH\n" +
-                                "2. NO SPAMMING OR SELF-PROMOTION\n" +
-                                "3. ABSOLUTELY NO NSFW CONTENT\n" +
-                                "4. ENGLISH ONLY – NO EXCEPTIONS\n" +
-                                "5. NO IMPERSONATION, HARASSMENT, OR ABUSE\n" +
-                                "6. NO ILLEGAL CONTENT OR EXTREME DISRESPECT TOWARDS ANY FANDOM\n" +
-                                "7. DO NOT REQUEST OR SHARE REPOSITORIES/EXTENSIONS\n" +
-                                "8. SPOILERS ALLOWED ONLY WITH SPOILER TAGS AND A WARNING\n" +
-                                "9. NO SEXUALIZING OR INAPPROPRIATE COMMENTS ABOUT MINOR CHARACTERS\n" +
-                                "10. IF IT'S WRONG, DON'T POST IT!\n\n"
-                    )
-                setNegButton("I Understand") {}
+                showRules()
+                setNegButton("Got it") {}
                 show()
             }
         }
@@ -282,7 +267,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         loadAndDisplayComments()
                     }
                 }
-                setNegButton("Cancel") {}
+                setNegButton(R.string.cancel) {}
                 show()
             }
         }
@@ -438,7 +423,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         tag = null
                         activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                     }
-                    setNegButton("Cancel") {
+                    setNegButton(R.string.cancel) {
                         tag = null
                         activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
                     }
@@ -529,7 +514,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
                 model.onEpisodeClick(currentMedia, targetTag, childFragmentManager, true)
             } else {
-                snackString("Episode $targetTag not found for this provider")
+                snackString("Episode $targetTag isn't on this source")
             }
         } else {
             onTagClicked(targetTag)
@@ -545,12 +530,12 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (ep != null) {
                 model.onEpisodeClick(currentMedia, tag, childFragmentManager, true)
             } else {
-                snackString("Episode $tag not found for this provider")
+                snackString("Episode $tag isn't on this source")
             }
         } else {
             val selected = currentMedia.selected
             if (selected?.sourceIndex == null) {
-                snackString("Please select an extension first")
+                snackString("Pick a source first")
                 return
             }
             val sourceIndex = selected.sourceIndex
@@ -603,7 +588,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             ani.dantotsu.media.manga.mangareader.ChapterLoaderDialog.newInstance(foundChp, true)
                                 .show(childFragmentManager, "dialog")
                         } else {
-                            snackString("Chapter $tag not found for this provider")
+                            snackString("Chapter $tag isn't on this source")
                         }
                     }
                 }
@@ -1027,27 +1012,31 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
     }
 
+    private fun AlertDialogBuilder.showRules() {
+        setTitle("Comment rules")
+            .setMessage(
+                "🚨 BREAK ANY RULE = YOU'RE GONE\n\n" +
+                        "1. NO RACISM, DISCRIMINATION, OR HATE SPEECH\n" +
+                        "2. NO SPAMMING OR SELF-PROMOTION\n" +
+                        "3. ABSOLUTELY NO NSFW CONTENT\n" +
+                        "4. ENGLISH ONLY – NO EXCEPTIONS\n" +
+                        "5. NO IMPERSONATION, HARASSMENT, OR ABUSE\n" +
+                        "6. NO ILLEGAL CONTENT OR EXTREME DISRESPECT TOWARDS ANY FANDOM\n" +
+                        "7. DO NOT REQUEST OR SHARE REPOSITORIES/EXTENSIONS\n" +
+                        "8. SPOILERS ALLOWED ONLY WITH SPOILER TAGS AND A WARNING\n" +
+                        "9. NO SEXUALIZING OR INAPPROPRIATE COMMENTS ABOUT MINOR CHARACTERS\n" +
+                        "10. IF IT'S WRONG, DON'T POST IT!\n\n"
+            )
+    }
+
     /**
      * Shows the comment rules dialog
      * Called when the user tries to comment for the first time
      */
     private fun showCommentRulesDialog() {
         activity.customAlertDialog().apply {
-            setTitle("Commenting Rules")
-                .setMessage(
-                    "🚨 BREAK ANY RULE = YOU'RE GONE\n\n" +
-                            "1. NO RACISM, DISCRIMINATION, OR HATE SPEECH\n" +
-                            "2. NO SPAMMING OR SELF-PROMOTION\n" +
-                            "3. ABSOLUTELY NO NSFW CONTENT\n" +
-                            "4. ENGLISH ONLY – NO EXCEPTIONS\n" +
-                            "5. NO IMPERSONATION, HARASSMENT, OR ABUSE\n" +
-                            "6. NO ILLEGAL CONTENT OR EXTREME DISRESPECT TOWARDS ANY FANDOM\n" +
-                            "7. DO NOT REQUEST OR SHARE REPOSITORIES/EXTENSIONS\n" +
-                            "8. SPOILERS ALLOWED ONLY WITH SPOILER TAGS AND A WARNING\n" +
-                            "9. NO SEXUALIZING OR INAPPROPRIATE COMMENTS ABOUT MINOR CHARACTERS\n" +
-                            "10. IF IT'S WRONG, DON'T POST IT!\n\n"
-                )
-            setPosButton("I Understand") {
+            showRules()
+            setPosButton("Got it") {
                 PrefManager.setVal(PrefName.FirstComment, false)
                 showTagDialogThenProcess()
             }

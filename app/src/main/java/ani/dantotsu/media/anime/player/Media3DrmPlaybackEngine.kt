@@ -8,7 +8,6 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -208,25 +207,28 @@ class Media3DrmPlaybackEngine(
         evaluateSubtitleIntent()
     }
 
+    private fun subtitleRef(index: Int): DrmSubtitleIntentMachine.TrackRef {
+        val track = subtitleTracks[index]
+        val (groupIndex, trackIndex) = subtitleGroups.getOrNull(index) ?: (0 to 0)
+        return DrmSubtitleIntentMachine.TrackRef(
+            id = track.id,
+            externalId = subtitleExternalIds.getOrNull(index),
+            language = track.language,
+            name = track.name,
+            default = track.default,
+            forced = track.forced,
+            groupIndex = groupIndex,
+            indexInGroup = trackIndex
+        )
+    }
+
     /**
      * HOLD7: single evaluation point mapping intent state to track-selector
      * commands. Stale generations are ignored inside the machine.
      */
     private fun evaluateSubtitleIntent() {
         val req = activeRequest ?: return
-        val refs = subtitleTracks.mapIndexed { index, track ->
-            val (groupIndex, trackIndex) = subtitleGroups.getOrNull(index) ?: (0 to 0)
-            DrmSubtitleIntentMachine.TrackRef(
-                id = track.id,
-                externalId = subtitleExternalIds.getOrNull(index),
-                language = track.language,
-                name = track.name,
-                default = track.default,
-                forced = track.forced,
-                groupIndex = groupIndex,
-                indexInGroup = trackIndex
-            )
-        }
+        val refs = subtitleTracks.indices.map(::subtitleRef)
         val autoId = resolveDrmAutoSubtitleId(refs, req.preferredSubLang, req.fallbackSubLang)
         val currentSelectedId = subtitleTracks.firstOrNull { it.selected }?.id
         // HOLD9: authority is computed, never assumed. Only a settled
@@ -394,22 +396,7 @@ class Media3DrmPlaybackEngine(
                 null
             } else {
                 val index = subtitleTracks.indexOfFirst { it.id == id }
-                if (index < 0) {
-                    null
-                } else {
-                    val (groupIndex, trackIndex) = subtitleGroups.getOrNull(index) ?: (0 to 0)
-                    val track = subtitleTracks[index]
-                    DrmSubtitleIntentMachine.TrackRef(
-                        id = track.id,
-                        externalId = subtitleExternalIds.getOrNull(index),
-                        language = track.language,
-                        name = track.name,
-                        default = track.default,
-                        forced = track.forced,
-                        groupIndex = groupIndex,
-                        indexInGroup = trackIndex
-                    )
-                }
+                if (index < 0) null else subtitleRef(index)
             }
             applySubtitleAction(subtitleIntent.onSelectTrack(id, ref))
         }

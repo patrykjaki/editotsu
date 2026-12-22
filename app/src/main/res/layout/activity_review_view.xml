@@ -129,7 +129,7 @@
                             android:id="@+id/userAvatar"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:scaleType="fitCenter"
+                            android:scaleType="centerCrop"
                             tools:ignore="ContentDescription"
                             tools:srcCompat="@drawable/ic_round_person_24" />
                     </com.google.android.material.card.MaterialCardView>
@@ -215,7 +215,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:fontFamily="@font/poppins_semi_bold"
-                android:lineSpacingMultiplier="1.25"
+                android:lineSpacingMultiplier="1.1"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="16sp"
                 android:visibility="gone"
@@ -229,7 +229,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:fontFamily="@font/poppins"
-                android:lineSpacingMultiplier="1.35"
+                android:lineSpacingMultiplier="1.1"
                 android:textColor="?attr/colorOnSurface"
                 android:textColorLink="?attr/colorPrimary"
                 android:textSize="15sp"
@@ -263,13 +263,12 @@
                         android:paddingVertical="4dp">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/downvote"
+                            android:id="@+id/upvote"
                             style="@style/Widget.Editotsu.IconButton"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:contentDescription="@string/comment_downvote"
-                            android:rotation="180"
-                            android:tooltipText="@string/comment_downvote"
+                            android:contentDescription="@string/comment_upvote"
+                            android:tooltipText="@string/comment_upvote"
                             app:icon="@drawable/ic_round_upvote_inactive_24"
                             app:iconSize="22dp"
                             app:iconTint="?attr/colorOnSurfaceVariant"
@@ -289,12 +288,13 @@
                             tools:text="42" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/upvote"
+                            android:id="@+id/downvote"
                             style="@style/Widget.Editotsu.IconButton"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:contentDescription="@string/comment_upvote"
-                            android:tooltipText="@string/comment_upvote"
+                            android:contentDescription="@string/comment_downvote"
+                            android:rotation="180"
+                            android:tooltipText="@string/comment_downvote"
                             app:icon="@drawable/ic_round_upvote_inactive_24"
                             app:iconSize="22dp"
                             app:iconTint="?attr/colorOnSurfaceVariant"

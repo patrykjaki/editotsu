@@ -14,19 +14,19 @@ import ani.dantotsu.getThemeColor
 import ani.dantotsu.others.showCookie
 import ani.dantotsu.settings.rows.SettingsCards
 
-/** Questions in grouped cards; a tap opens the answer in place and its icon turns into a cookie. */
-internal class FAQAdapter(sections: List<FaqContent.Section>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+/** Titles in grouped cards; a tap opens the text in place and its icon turns into a cookie. */
+internal class FAQAdapter(groups: List<InfoCards.Group>, startOpen: Boolean = false) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private sealed interface Item {
-        data class Header(val title: Int) : Item
-        data class Row(val faq: FaqContent.Question, val first: Boolean, val last: Boolean) : Item
+        data class Header(val title: String) : Item
+        data class Row(val card: InfoCards.Card, val first: Boolean, val last: Boolean) : Item
     }
 
-    private val items: List<Item> = sections.flatMap { section ->
-        listOf(Item.Header(section.title)) + section.questions.mapIndexed { i, faq ->
-            Item.Row(faq, i == 0, i == section.questions.lastIndex)
+    private val items: List<Item> = groups.flatMap { group ->
+        listOf(Item.Header(group.title)) + group.cards.mapIndexed { i, card ->
+            Item.Row(card, i == 0, i == group.cards.lastIndex)
         }
     }
-    private val open = mutableSetOf<Int>()
+    private val open = if (startOpen) groups.flatMap { it.cards }.toMutableSet() else mutableSetOf()
 
     private class Head(val b: ItemDownloadsHeaderBinding) : RecyclerView.ViewHolder(b.root)
     private class Question(val b: ItemQuestionBinding) : RecyclerView.ViewHolder(b.root)
@@ -43,7 +43,7 @@ internal class FAQAdapter(sections: List<FaqContent.Section>) : RecyclerView.Ada
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = items[position]) {
-            is Item.Header -> (holder as Head).b.headerTitle.setText(item.title)
+            is Item.Header -> (holder as Head).b.headerTitle.text = item.title
             is Item.Row -> bind((holder as Question).b, item, animate = false)
         }
     }
@@ -56,19 +56,19 @@ internal class FAQAdapter(sections: List<FaqContent.Section>) : RecyclerView.Ada
 
     private fun bind(b: ItemQuestionBinding, item: Item.Row, animate: Boolean) {
         SettingsCards.apply(b.root, first = item.first, last = item.last)
-        b.faqIcon.setImageResource(item.faq.icon)
-        b.faqQuestion.setText(item.faq.question)
+        b.faqIcon.setImageResource(item.card.icon)
+        b.faqQuestion.text = item.card.title
         showOpen(b, item, animate)
         b.root.setOnClickListener {
-            if (!open.add(item.faq.question)) open.remove(item.faq.question)
+            if (!open.add(item.card)) open.remove(item.card)
             notifyItemChanged(items.indexOf(item), OPEN)
         }
     }
 
     private fun showOpen(b: ItemQuestionBinding, item: Item.Row, animate: Boolean) {
         val context = b.root.context
-        val isOpen = item.faq.question in open
-        if (isOpen) buildMarkwon(context).setMarkdown(b.faqAnswer, context.getString(item.faq.answer))
+        val isOpen = item.card in open
+        if (isOpen) buildMarkwon(context).setMarkdown(b.faqAnswer, item.card.body)
         b.faqAnswer.isVisible = isOpen
         b.faqAnswer.animate().cancel()
         b.faqAnswer.alpha = 1f

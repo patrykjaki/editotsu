@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.initActivity
 import ani.dantotsu.others.bindFoldingChoices
 import ani.dantotsu.others.showCookie
 import android.content.res.ColorStateList
@@ -7,7 +8,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updateLayoutParams
@@ -21,11 +21,8 @@ import ani.dantotsu.Refresh
 import ani.dantotsu.databinding.ActivityCalendarBinding
 import ani.dantotsu.databinding.ItemCalendarDayBinding
 import ani.dantotsu.getThemeColor
-import ani.dantotsu.hideSystemBarsExtendView
 import ani.dantotsu.media.calendar.CalendarDayFragment
 import ani.dantotsu.media.calendar.CalendarWeek
-import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import kotlinx.coroutines.Dispatchers
@@ -66,17 +63,11 @@ class CalendarActivity : AppCompatActivity() {
         val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
         window.statusBarColor = surface
         window.navigationBarColor = surface
-        if (!(PrefManager.getVal(PrefName.ImmersiveMode) as Boolean)) {
-            binding.root.fitsSystemWindows = true
-        } else {
-            binding.root.fitsSystemWindows = false
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            hideSystemBarsExtendView()
-            binding.calendarHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = statusBarHeight
-            }
-        }
         setContentView(binding.root)
+        initActivity(this)
+        binding.calendarHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = statusBarHeight
+        }
 
         binding.calendarBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         showWeekPlaceholder()

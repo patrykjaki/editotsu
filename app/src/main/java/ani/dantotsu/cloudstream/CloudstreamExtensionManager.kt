@@ -76,9 +76,14 @@ object CloudstreamExtensionManager {
         }.apply { name = "cloudstream-plugin-loader"; isDaemon = true }.start()
     }
 
-    /** All plugins of the added repositories, with their repository. */
+    private val _available = MutableStateFlow<List<CloudstreamPluginEntry>>(emptyList())
+
+    /** The plugins of the added repositories as last read, to tell which installed ones have an update. */
+    val available: StateFlow<List<CloudstreamPluginEntry>> = _available
+
+    /** Reads all plugins of the added repositories, with their repository. */
     suspend fun available(): List<CloudstreamPluginEntry> =
-        CloudstreamRepositoryManager.fetchPlugins()
+        CloudstreamRepositoryManager.fetchPlugins().also { _available.value = it }
 
     suspend fun install(entry: CloudstreamPluginEntry): CloudstreamInstalledPlugin =
         withContext(Dispatchers.IO) {
@@ -93,14 +98,6 @@ object CloudstreamExtensionManager {
                     directory,
                     CloudstreamRepositoryManager.sanitize(entry.plugin.internalName) + ".cs3",
                 )
-                // Android 14+ refuses to load a writable dex file, so the plugin is stored
-                // read-only. Make a previous copy writable again before it is overwritten.
-                if (file.exists()) file.setWritable(true)
-                download(entry.plugin, file)
-                if (!file.setReadOnly()) {
-                    throw IOException("Cannot make ${file.name} read-only")
-                }
-
                 val record = CloudstreamInstalledPlugin(
                     internalName = entry.plugin.internalName,
                     name = entry.plugin.name,
@@ -114,13 +111,21 @@ object CloudstreamExtensionManager {
                     fileHash = entry.plugin.fileHash,
                 )
 
-                unloadPlugin(file.absolutePath)
-                val loaded = loadPlugin(record)
-                if (!loaded) {
-                    // Never keep a plugin that the runtime cannot execute.
+                val fresh = File(directory, file.name + ".new")
+                try {
+                    download(entry.plugin, fresh)
                     unloadPlugin(file.absolutePath)
-                    file.delete()
-                    throw IOException("Plugin ${record.name} did not load")
+                    loadError = null
+                    val loaded = PluginFile.replace(file, fresh) { loadPlugin(record) }
+                    if (!loaded) {
+                        val cause = loadError
+                        unloadPlugin(file.absolutePath)
+                        _installed.value.firstOrNull { it.filePath == record.filePath }?.let(::loadPlugin)
+                        publishProviders()
+                        throw IOException("Plugin ${record.name} did not load", cause)
+                    }
+                } finally {
+                    fresh.delete()
                 }
                 persist(_installed.value.filterNot {
                     it.internalName == record.internalName && it.repositoryUrl == record.repositoryUrl
@@ -130,23 +135,9 @@ object CloudstreamExtensionManager {
             }
         }
 
-    suspend fun update(plugin: CloudstreamInstalledPlugin): CloudstreamInstalledPlugin {
-        val entry = CloudstreamPluginEntry(
-            plugin = CloudstreamPlugin(
-                url = plugin.pluginUrl ?: throw IOException("No download link"),
-                name = plugin.name,
-                internalName = plugin.internalName,
-                version = plugin.version,
-                iconUrl = plugin.iconUrl,
-                language = plugin.language,
-                description = plugin.description,
-                fileHash = plugin.fileHash,
-            ),
-            repositoryUrl = plugin.repositoryUrl,
-            repositoryName = plugin.repositoryUrl,
-        )
-        return install(entry)
-    }
+    /** Installs the newest version its repository offers; the installed one stays when that fails. */
+    suspend fun update(plugin: CloudstreamInstalledPlugin): CloudstreamInstalledPlugin =
+        install(available().firstOrNull { it.isFor(plugin) } ?: throw IOException("${plugin.name} is not in its repository"))
 
     suspend fun uninstall(plugin: CloudstreamInstalledPlugin) = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -165,17 +156,6 @@ object CloudstreamExtensionManager {
         File(CloudstreamRepositoryManager.pluginDirectory(context), CloudstreamRepositoryManager.sanitize(repositoryUrl))
             .deleteRecursively()
     }
-
-    /** True when the plugin file of this entry is already installed. */
-    fun isInstalled(entry: CloudstreamPluginEntry): Boolean =
-        _installed.value.any {
-            it.internalName == entry.plugin.internalName && it.repositoryUrl == entry.repositoryUrl
-        }
-
-    fun installedVersion(entry: CloudstreamPluginEntry): CloudstreamInstalledPlugin? =
-        _installed.value.firstOrNull {
-            it.internalName == entry.plugin.internalName && it.repositoryUrl == entry.repositoryUrl
-        }
 
     private fun readInstalled(): List<CloudstreamInstalledPlugin> {
         val list = runCatching {
@@ -210,6 +190,9 @@ object CloudstreamExtensionManager {
         }
     }
 
+    /** Why the last [loadPlugin] failed. */
+    private var loadError: Throwable? = null
+
     private fun loadPlugin(record: CloudstreamInstalledPlugin): Boolean {
         val context = appContext ?: return false
         val file = File(record.filePath)
@@ -239,6 +222,7 @@ object CloudstreamExtensionManager {
             true
         } catch (t: Throwable) {
             Logger.log("Cloudstream: cannot load ${record.name}: ${t.message}")
+            loadError = t
             false
         }
     }

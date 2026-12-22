@@ -1,13 +1,12 @@
 package ani.dantotsu.settings.rows
 
 import android.content.res.ColorStateList
-import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.ViewGroup
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.shape.MaterialShapeDrawable
+import ani.dantotsu.others.TouchTintBackground
 import com.google.android.material.shape.ShapeAppearanceModel
 
 /**
@@ -29,14 +28,11 @@ internal object SettingsCards {
         else com.google.android.material.R.attr.colorSurfaceContainerHigh,
     )
 
-    /** Card background and ripple for one row at its place in the section; [fillColor] replaces the card fill (selected option). */
+    /** Card background and touch tint for one row at its place in the section; [fillColor] replaces the card fill (selected option). */
     fun apply(view: View, first: Boolean, last: Boolean, topMarginDp: Int = 0, fillColor: Int? = null, onSheet: Boolean = false) {
         val shape = shape(view, first, last)
         val color = fillColor ?: fill(view, onSheet)
-        val content = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(color)) }
-        val mask = MaterialShapeDrawable(shape).apply { setFillColor(ColorStateList.valueOf(0xFFFFFFFF.toInt())) }
-        val ripple = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorControlHighlight)
-        view.background = RippleDrawable(ColorStateList.valueOf(ripple), content, mask)
+        view.background = TouchTintBackground.of(view, shape, color)
         margins(view, top = if (first) topMarginDp else GAP_DP)
     }
 
@@ -56,10 +52,7 @@ internal object SettingsCards {
     /** Rounds a card row's top or bottom corners from their place in the section ([f] 0) to a card of its own (1). */
     fun detach(view: View, first: Boolean, last: Boolean, topF: Float, bottomF: Float) {
         val shape = detachShape(view.resources.displayMetrics.density, first, last, topF, bottomF)
-        val background = view.background as? RippleDrawable ?: return
-        for (i in 0 until background.numberOfLayers) {
-            (background.getDrawable(i) as? MaterialShapeDrawable)?.shapeAppearanceModel = shape
-        }
+        (view.background as? TouchTintBackground)?.setShape(shape)
     }
 
     /** A MaterialButton row (the avatar sheet's shortcuts): same card shape, fill and margins via the button's own shape and tint. */

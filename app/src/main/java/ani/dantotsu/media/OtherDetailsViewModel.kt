@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.connections.mal.JikanRoleMedia
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
@@ -47,17 +48,7 @@ class OtherDetailsViewModel : ViewModel() {
 
                     jikanData.anime.forEach { role ->
                         role.anime?.let { animeEntry ->
-                            val media = Media(
-                                id = animeEntry.malId,
-                                idMAL = animeEntry.malId,
-                                name = animeEntry.title,
-                                nameRomaji = animeEntry.title ?: "",
-                                userPreferredName = animeEntry.title ?: "",
-                                cover = animeEntry.images?.jpg?.largeImageUrl ?: animeEntry.images?.jpg?.imageUrl,
-                                isAdult = false,
-                                format = "TV",
-                                anime = Anime(null, null, null)
-                            )
+                            val media = animeEntry.toMedia(isAnime = true)
                             media.relation = role.role
                             roles.add(media)
                         }
@@ -65,17 +56,7 @@ class OtherDetailsViewModel : ViewModel() {
 
                     jikanData.manga.forEach { role ->
                         role.manga?.let { mangaEntry ->
-                            val media = Media(
-                                id = mangaEntry.malId,
-                                idMAL = mangaEntry.malId,
-                                name = mangaEntry.title,
-                                nameRomaji = mangaEntry.title ?: "",
-                                userPreferredName = mangaEntry.title ?: "",
-                                cover = mangaEntry.images?.jpg?.largeImageUrl ?: mangaEntry.images?.jpg?.imageUrl,
-                                isAdult = false,
-                                format = "MANGA",
-                                manga = Manga()
-                            )
+                            val media = mangaEntry.toMedia(isAnime = false)
                             media.relation = role.role
                             roles.add(media)
                         }
@@ -220,17 +201,7 @@ class OtherDetailsViewModel : ViewModel() {
                             val positionKey = role.position?.ifBlank { "Other" } ?: "Other"
                             val title = "$positionKey (Anime)"
                             if (!yearMedia.containsKey(title)) yearMedia[title] = arrayListOf()
-                            val media = Media(
-                                id = animeEntry.malId,
-                                idMAL = animeEntry.malId,
-                                name = animeEntry.title,
-                                nameRomaji = animeEntry.title ?: "",
-                                userPreferredName = animeEntry.title ?: "",
-                                cover = animeEntry.images?.jpg?.largeImageUrl ?: animeEntry.images?.jpg?.imageUrl,
-                                isAdult = false,
-                                format = "TV",
-                                anime = Anime(null, null, null)
-                            )
+                            val media = animeEntry.toMedia(isAnime = true)
                             media.relation = role.position
                             yearMedia[title]?.add(media)
                         }
@@ -241,17 +212,7 @@ class OtherDetailsViewModel : ViewModel() {
                             val positionKey = role.position?.ifBlank { "Other" } ?: "Other"
                             val title = "$positionKey (Manga)"
                             if (!yearMedia.containsKey(title)) yearMedia[title] = arrayListOf()
-                            val media = Media(
-                                id = mangaEntry.malId,
-                                idMAL = mangaEntry.malId,
-                                name = mangaEntry.title,
-                                nameRomaji = mangaEntry.title ?: "",
-                                userPreferredName = mangaEntry.title ?: "",
-                                cover = mangaEntry.images?.jpg?.largeImageUrl ?: mangaEntry.images?.jpg?.imageUrl,
-                                isAdult = false,
-                                format = "MANGA",
-                                manga = Manga()
-                            )
+                            val media = mangaEntry.toMedia(isAnime = false)
                             media.relation = role.position
                             yearMedia[title]?.add(media)
                         }
@@ -274,17 +235,7 @@ class OtherDetailsViewModel : ViewModel() {
                                     }
                                 }
                             } else {
-                                val media = Media(
-                                    id = animeEntry.malId,
-                                    idMAL = animeEntry.malId,
-                                    name = animeEntry.title,
-                                    nameRomaji = animeEntry.title ?: "",
-                                    userPreferredName = animeEntry.title ?: "",
-                                    cover = animeEntry.images?.jpg?.largeImageUrl ?: animeEntry.images?.jpg?.imageUrl,
-                                    isAdult = false,
-                                    format = "TV",
-                                    anime = Anime(null, null, null)
-                                )
+                                val media = animeEntry.toMedia(isAnime = true)
                                 media.relation = characterInfo
                                 voiceMediaMap[animeEntry.malId] = media
                             }
@@ -611,4 +562,17 @@ class OtherDetailsViewModel : ViewModel() {
 private data class DubEpisodeFeedItem(
     @SerialName("id") val id: Int? = null,
     @SerialName("idMal") val idMal: Int? = null,
+)
+
+private fun JikanRoleMedia.toMedia(isAnime: Boolean) = Media(
+    id = malId,
+    idMAL = malId,
+    name = title,
+    nameRomaji = title ?: "",
+    userPreferredName = title ?: "",
+    cover = images?.jpg?.largeImageUrl ?: images?.jpg?.imageUrl,
+    isAdult = false,
+    format = if (isAnime) "TV" else "MANGA",
+    anime = if (isAnime) Anime(null, null, null) else null,
+    manga = if (isAnime) null else Manga(),
 )

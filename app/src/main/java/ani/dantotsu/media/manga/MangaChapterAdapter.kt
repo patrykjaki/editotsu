@@ -4,12 +4,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
-import android.widget.NumberPicker
 import androidx.lifecycle.coroutineScope
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.updateProgress
-import ani.dantotsu.currContext
 import ani.dantotsu.databinding.ItemChapterListBinding
 import ani.dantotsu.databinding.ItemEpisodeCompactBinding
 import ani.dantotsu.media.Media
@@ -291,8 +289,8 @@ class MangaChapterAdapter(
                         return@setOnClickListener
                     } else if (downloadedChapters.contains(chapterNumber)) {
                         it.context.customAlertDialog().apply {
-                            setTitle("Delete Chapter")
-                            setMessage("Are you sure you want to delete ${chapterNumber}?")
+                            setTitle(R.string.delete_chapters)
+                            setMessage("$chapterNumber will be deleted from your phone.")
                             setPosButton(R.string.delete) {
                                 fragment.onMangaChapterRemoveDownloadClick(chapter)
                             }
@@ -310,32 +308,13 @@ class MangaChapterAdapter(
                 if (pos in arr.indices) {
                     val chapterNumber = arr[pos].uniqueNumber()
                     val maxCount = itemCount - pos
-                    if (activeDownloads.contains(chapterNumber) || downloadedChapters.contains(chapterNumber)) {
-                        ani.dantotsu.media.SourcePicker.showCountPickerDialog(
-                            context = fragment.requireContext(),
-                            title = "Multi Chapter Deleter",
-                            message = "Enter the number of chapters to delete",
-                            maxCount = maxCount,
-                        ) { count ->
-                            binding.root.context.customAlertDialog().apply {
-                                setTitle("Delete Chapters")
-                                setMessage("Are you sure you want to delete the next $count chapters?")
-                                setPosButton(R.string.yes) {
-                                    deleteNChaptersFrom(pos, count)
-                                }
-                                setNegButton(R.string.no)
-                            }.show()
-                        }
-                    } else {
-                        ani.dantotsu.media.SourcePicker.showCountPickerDialog(
-                            context = it.context,
-                            title = "Multi Chapter Downloader",
-                            message = "Enter the number of chapters to download",
-                            maxCount = maxCount,
-                        ) { count ->
-                            downloadNChaptersFrom(pos, count)
-                        }
-                    }
+                    ani.dantotsu.media.SourcePicker.askChapterCount(
+                        context = it.context,
+                        downloaded = activeDownloads.contains(chapterNumber) || downloadedChapters.contains(chapterNumber),
+                        maxCount = maxCount,
+                        onDelete = { count -> deleteNChaptersFrom(pos, count) },
+                        onDownload = { count -> downloadNChaptersFrom(pos, count) },
+                    )
                 }
                 true
             }

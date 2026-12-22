@@ -6,13 +6,10 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewGroup
-import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -209,6 +206,7 @@ class ExpressiveTabPill @JvmOverloads constructor(
             }
             row.addView(slot, lp)
 
+            ExpressivePillHelper.squishOnPress(slot)
             slot.setOnClickListener {
                 ViewCompat.performHapticFeedback(slot, HapticFeedbackConstantsCompat.CLOCK_TICK)
                 if (selectedIndex == idx) {

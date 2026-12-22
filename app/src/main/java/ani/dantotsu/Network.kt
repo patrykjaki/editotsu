@@ -14,11 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.encodeToString
@@ -124,19 +121,7 @@ inline fun <reified T> Response.parseAs(json: Json = Mapper.json): T {
 suspend fun <A, B> Collection<A>.asyncMap(
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     f: suspend (A) -> B
-): List<B> = supervisorScope {
-    map { item ->
-        async(dispatcher) {
-            try {
-                f(item)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                null
-            }
-        }
-    }.mapNotNull { it.await() }
-}
+): List<B> = asyncMapNotNull(dispatcher, f)
 
 /**
  * Performs parallel processing of collection items without blocking threads,
@@ -188,6 +173,9 @@ fun logError(e: Throwable, post: Boolean = true, snackbar: Boolean = true) {
     if (post) {
         val message = if (isCloudflareOr403(e)) {
             "Cloudflare protection detected. Please bypass Cloudflare via WebView."
+        } else if (e is NotImplementedError) {
+            // an extension that leaves a part out; its own text is for developers
+            currContext()?.getString(R.string.source_cant_do_that) ?: "Unknown error"
         } else {
             e.localizedMessage ?: e.message ?: "Unknown error"
         }

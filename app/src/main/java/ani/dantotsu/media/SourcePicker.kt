@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import ani.dantotsu.R
 import ani.dantotsu.databinding.DialogLayoutBinding
@@ -226,15 +227,14 @@ internal object SourcePicker {
      */
     fun confirmClearLocalProgress(
         context: Context,
-        title: String,
-        message: String,
+        name: String,
         onConfirm: () -> Unit,
     ) {
         context.customAlertDialog().apply {
-            setTitle(title)
-            setMessage(message)
-            setPosButton(R.string.ok) { onConfirm() }
-            setNegButton(R.string.no)
+            setTitle(R.string.clear_local_progress)
+            setMessage(context.getString(R.string.clear_local_progress_message, name))
+            setPosButton(R.string.clear) { onConfirm() }
+            setNegButton(R.string.cancel)
             show()
         }
     }
@@ -265,6 +265,32 @@ internal object SourcePicker {
         }
     }
 
+    /** Asks how many chapters from the held one on to download, or to delete when it is [downloaded]. */
+    fun askChapterCount(
+        context: Context,
+        downloaded: Boolean,
+        maxCount: Int,
+        onDelete: (count: Int) -> Unit,
+        onDownload: (count: Int) -> Unit,
+    ) {
+        if (!downloaded) {
+            return showCountPickerDialog(
+                context, context.getString(R.string.download_chapters), context.getString(R.string.how_many_chapters), maxCount, onDownload,
+            )
+        }
+        showCountPickerDialog(
+            context, context.getString(R.string.delete_chapters), context.getString(R.string.how_many_chapters), maxCount,
+        ) { count ->
+            context.customAlertDialog().apply {
+                setTitle(R.string.delete_chapters)
+                setMessage(if (count == 1) "This chapter will be deleted from your phone." else "$count chapters, starting with this one, will be deleted from your phone.")
+                setPosButton(R.string.yes) { onDelete(count) }
+                setNegButton(R.string.no)
+                show()
+            }
+        }
+    }
+
     /**
      * Shared Source Options dialog for anime watch and manga read tabs:
      * layout toggle (List / optional Grid / Compact), sort order, optional metadata API switcher,
@@ -282,6 +308,7 @@ internal object SourcePicker {
         resetProgressLabel: String,
         metadataApiLabel: (() -> String)? = null,
         onToggleMetadataApi: (() -> String)? = null,
+        onPlayOwnTorrent: (() -> Unit)? = null,
         webViewTarget: () -> Pair<String, Map<String, String>>?,
         onResetProgress: () -> Unit,
         onApplyLayout: (style: Int, reversed: Boolean) -> Unit,
@@ -382,7 +409,14 @@ internal object SourcePicker {
                 }
             }
 
-            downloadNo.setText("0")
+            var dialog: AlertDialog? = null
+            mediaTorrentContainer.isVisible = onPlayOwnTorrent != null
+            mediaTorrentContainer.setOnClickListener {
+                dialog?.dismiss()
+                onPlayOwnTorrent?.invoke()
+            }
+
+            downloadNo.hint = multiDownloadMessage
             if (isLocal) {
                 animeDownloadContainer.visibility = View.GONE
                 mediaWebviewContainer.visibility = View.GONE
@@ -404,9 +438,10 @@ internal object SourcePicker {
             resetProgressDef.text = resetProgressLabel
 
             context.customAlertDialog().apply {
-                setTitle("Options")
+                setTitle(R.string.options)
                 setCustomView(dialogBinding.root)
-                setPosButton("OK") {
+                attach { dialog = it }
+                setPosButton(R.string.ok) {
                     if (run) onApplyLayout(style, reversed)
                     val count = downloadNo.text.toString().toIntOrNull()
                     if (count != null && count > 0) {
@@ -414,7 +449,7 @@ internal object SourcePicker {
                     }
                     if (refresh) onRefresh()
                 }
-                setNegButton("Cancel") {
+                setNegButton(R.string.cancel) {
                     if (refresh) onRefresh()
                 }
                 show()

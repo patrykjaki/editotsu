@@ -14,14 +14,24 @@ import ani.dantotsu.parsers.VideoServer
 import ani.dantotsu.parsers.VideoType
 import com.lagradost.cloudstream3.AnimeLoadResponse
 import com.lagradost.cloudstream3.DubStatus
+import com.lagradost.cloudstream3.LiveStreamLoadResponse
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.Qualities
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Adapts one Cloudstream provider (a MainAPI instance of a loaded plugin) to the app's parser
@@ -47,13 +57,20 @@ class CloudstreamAnimeParser(
 
     override val iconUrl: String? = null
 
-    /** Links of the last loadLinks call, kept so the extractor can return them. */
-    private val linksByUrl = ConcurrentHashMap<String, ExtractorLink>()
+    /** Every link handed out, with its episode's subtitles: the next episode may load while this one plays. */
+    private val linksByUrl = ConcurrentHashMap<String, Pair<ExtractorLink, List<SubtitleFile>>>()
+
+    /** Whether the title loaded last has both; they are two lists of the same title. */
     @Volatile
-    private var lastSubtitles: List<SubtitleFile> = emptyList()
+    private var hasSubAndDub = false
+
+    override fun isDubAvailableSeparately(sourceLang: Int?): Boolean = hasSubAndDub
+
+    override val savesPerDub: Boolean get() = false
 
     override suspend fun search(query: String): List<ShowResponse> {
-        val results = api.search(query) ?: return emptyList()
+        // Newer plugins only have the paged search; it falls back to the older one by itself.
+        val results = api.search(query, 1)?.items ?: return emptyList()
         return results.mapNotNull { result ->
             val link = result.url ?: return@mapNotNull null
             ShowResponse(
@@ -70,15 +87,17 @@ class CloudstreamAnimeParser(
         extra: Map<String, String>?,
         sAnime: SAnime,
     ): List<Episode> {
+        hasSubAndDub = false
         val response = api.load(animeLink) ?: return emptyList()
         val episodes: List<com.lagradost.cloudstream3.Episode> = when (response) {
             // Most anime providers use this type. Its episodes are grouped by sub/dub, so the
             // map must be flattened; reading only TvSeriesLoadResponse gave one false episode.
             is AnimeLoadResponse -> {
-                val byStatus = response.episodes
-                byStatus[DubStatus.Subbed].orEmpty()
-                    .ifEmpty { byStatus[DubStatus.Dubbed].orEmpty() }
-                    .ifEmpty { byStatus.values.flatten() }
+                val sub = response.episodes[DubStatus.Subbed].orEmpty()
+                val dub = response.episodes[DubStatus.Dubbed].orEmpty()
+                hasSubAndDub = sub.isNotEmpty() && dub.isNotEmpty()
+                (if (selectDub) dub.ifEmpty { sub } else sub.ifEmpty { dub })
+                    .ifEmpty { response.episodes.values.flatten() }
             }
             is TvSeriesLoadResponse -> response.episodes
             else -> emptyList()
@@ -91,7 +110,11 @@ class CloudstreamAnimeParser(
                 return emptyList()
             }
             // A movie has no episode list: the title itself is the playable entry.
-            val url = response.url
+            val url = when (response) {
+                is MovieLoadResponse -> response.dataUrl
+                is LiveStreamLoadResponse -> response.dataUrl
+                else -> response.url
+            }
             if (url.isNullOrBlank()) {
                 Logger.log("Cloudstream: ${api.name} has no playable link for $animeLink")
                 return emptyList()
@@ -104,14 +127,18 @@ class CloudstreamAnimeParser(
             return listOf(Episode(number = "1", link = url, title = response.name, sEpisode = sEpisode))
         }
         Logger.log("Cloudstream: ${api.name} returned ${episodes.size} episodes for $animeLink")
+        // Seasons count from 1 again; the app keeps one episode per number, so those count through.
+        // Episodes without a number, like specials, come after the others.
+        val counted = episodes.mapNotNull { it.episode }
+        val countThrough = counted.size != counted.distinct().size
+        var last = counted.maxOrNull() ?: 0
         return episodes.mapIndexed { index, episode ->
-            val number = episode.episode?.toString()
-                ?: episode.name?.takeIf { it.isNotBlank() }
-                ?: (index + 1).toString()
+            val count = if (countThrough) index + 1 else episode.episode ?: ++last
+            val number = count.toString()
             val sEpisode = SEpisode.create().apply {
                 url = episode.data
                 name = episode.name.orEmpty().ifBlank { number }
-                episode_number = episode.episode?.toFloat() ?: (index + 1).toFloat()
+                episode_number = count.toFloat()
                 summary = episode.description
                 preview_url = episode.posterUrl
             }
@@ -131,15 +158,13 @@ class CloudstreamAnimeParser(
         extra: Map<String, String>?,
         sEpisode: SEpisode,
     ): List<VideoServer> {
-        val links = mutableListOf<ExtractorLink>()
-        val subtitles = mutableListOf<SubtitleFile>()
+        // Plugins ask several servers at once and call back from each.
+        val links = CopyOnWriteArrayList<ExtractorLink>()
+        val subtitles = CopyOnWriteArrayList<SubtitleFile>()
         val started = try {
-            api.loadLinks(
-                data = episodeLink,
-                isCasting = false,
-                subtitleCallback = { subtitles += it },
-                callback = { links += it },
-            )
+            loadLinks(episodeLink, links, subtitles)
+        } catch (e: CancellationException) {
+            throw e
         } catch (t: Throwable) {
             Logger.log("Cloudstream: ${api.name} loadLinks threw for $episodeLink: ${t.javaClass.simpleName}: ${t.message}")
             false
@@ -148,11 +173,9 @@ class CloudstreamAnimeParser(
             Logger.log("Cloudstream: ${api.name} returned no video servers for $episodeLink (started=$started)")
             return emptyList()
         }
-        lastSubtitles = subtitles
-        linksByUrl.clear()
         return links.mapNotNull { link ->
             val url = link.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            linksByUrl[url] = link
+            linksByUrl[url] = link to subtitles
             VideoServer(
                 name = link.name.ifBlank { link.source.ifBlank { name } },
                 embed = FileUrl(url, link.getAllHeaders()),
@@ -160,9 +183,55 @@ class CloudstreamAnimeParser(
         }.distinctBy { it.embed.url }
     }
 
+    /**
+     * One dead host can take a minute to give up, so with a server in hand the rest get a few
+     * seconds after the last answer, and longer while no subtitles came. The plugin keeps working
+     * after that: a late subtitle still reaches the servers that share [subtitles].
+     */
+    private suspend fun loadLinks(
+        data: String,
+        links: MutableList<ExtractorLink>,
+        subtitles: MutableList<SubtitleFile>,
+    ): Boolean {
+        val answers = Channel<Unit>(Channel.CONFLATED)
+        val loading = CoroutineScope(Dispatchers.IO).async {
+            try {
+                withTimeoutOrNull(GIVE_UP_MS) {
+                    api.loadLinks(
+                        data = data,
+                        isCasting = false,
+                        subtitleCallback = { subtitles += it; answers.trySend(Unit) },
+                        callback = { links += it; answers.trySend(Unit) },
+                    )
+                } ?: false
+            } finally {
+                answers.close()
+            }
+        }
+        try {
+            while (true) {
+                val answer = when {
+                    links.isEmpty() -> answers.receiveCatching()
+                    subtitles.isEmpty() -> withTimeoutOrNull(NO_SUBTITLES_YET_MS) { answers.receiveCatching() }
+                    else -> withTimeoutOrNull(STRAGGLERS_MS) { answers.receiveCatching() }
+                } ?: return true
+                if (answer.isClosed) return loading.await()
+            }
+        } catch (e: CancellationException) {
+            loading.cancel()
+            throw e
+        }
+    }
+
     override suspend fun getVideoExtractor(server: VideoServer): VideoExtractor? {
-        val link = linksByUrl[server.embed.url] ?: return null
-        return CloudstreamVideoExtractor(server, listOf(link), lastSubtitles)
+        val (link, subtitles) = linksByUrl[server.embed.url] ?: return null
+        return CloudstreamVideoExtractor(server, listOf(link), subtitles)
+    }
+
+    private companion object {
+        const val STRAGGLERS_MS = 3_000L
+        const val NO_SUBTITLES_YET_MS = 8_000L
+        const val GIVE_UP_MS = 90_000L
     }
 
     private class CloudstreamVideoExtractor(
@@ -182,7 +251,8 @@ class CloudstreamAnimeParser(
 }
 
 private fun ExtractorLink.toVideo(): Video = Video(
-    quality = quality.takeIf { it > 0 },
+    // "Unknown" is a number too.
+    quality = quality.takeIf { it > 0 && it != Qualities.Unknown.value },
     format = when (type) {
         ExtractorLinkType.M3U8 -> VideoType.M3U8
         ExtractorLinkType.DASH -> VideoType.DASH

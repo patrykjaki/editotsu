@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.databinding.DialogLayoutBinding
 import ani.dantotsu.databinding.ItemNovelHeaderBinding
+import ani.dantotsu.media.clearStoredProgress
 import ani.dantotsu.media.Media
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.loadImage
@@ -21,7 +22,6 @@ import ani.dantotsu.parsers.NovelReadSources
 import ani.dantotsu.others.webview.CookieCatcher
 import ani.dantotsu.settings.FAQActivity
 import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.customAlertDialog
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 
@@ -242,8 +242,8 @@ class NovelReadAdapter(
                 mediaDownloadTop.setOnClickListener {
                     ani.dantotsu.media.SourcePicker.showCountPickerDialog(
                         context = fragment.requireContext(),
-                        title = "Multi Chapter Downloader",
-                        message = "Enter the number of chapters to download",
+                        title = fragment.getString(R.string.download_chapters),
+                        message = fragment.getString(R.string.how_many_chapters),
                         maxCount = 20,
                     ) { picked ->
                         downloadNo.setText(picked.toString(), android.widget.TextView.BufferType.EDITABLE)
@@ -276,26 +276,20 @@ class NovelReadAdapter(
             }
 
 
-            resetProgressDef.text = "Clear stored chapter details"
+            resetProgressDef.text = fragment.getString(R.string.clear_stored_chapter)
             resetProgress.setOnClickListener {
                 ani.dantotsu.media.SourcePicker.confirmClearLocalProgress(
                     context = fragment.requireContext(),
-                    title = "Delete Progress for all chapters of ${fragment.media.nameRomaji}",
-                    message = "This will delete all the locally stored progress for chapters",
+                    name = fragment.media.userPreferredName,
                 ) {
-                    val prefix = "${fragment.media.id}_"
-                    val regex = Regex("^${prefix}\\d+$")
-                    PrefManager.getAllCustomValsForMedia(prefix)
-                        .keys
-                        .filter { it.matches(regex) }
-                        .onEach { key -> PrefManager.removeCustomVal(key) }
-                    ani.dantotsu.snackString("Deleted the progress of Chapters for ${fragment.media.nameRomaji}")
+                    clearStoredProgress(fragment.media.id)
+                    ani.dantotsu.snackString("Progress cleared")
                 }
             }
         }
 
         fragment.requireContext().customAlertDialog().apply {
-            setTitle("Options")
+            setTitle(R.string.options)
             setCustomView(dialogBinding.root)
             setPosButton(R.string.ok) {
                 if (run) {

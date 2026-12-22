@@ -106,7 +106,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button7"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -118,12 +118,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button8"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -135,12 +134,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button9"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -152,12 +150,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonDivide"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
@@ -168,19 +165,19 @@
                     android:textColor="?attr/colorOnSecondaryContainer"
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button4"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -192,12 +189,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button5"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -209,12 +205,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button6"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -226,12 +221,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonMultiply"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
@@ -242,19 +236,19 @@
                     android:textColor="?attr/colorOnSecondaryContainer"
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button1"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -266,12 +260,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button2"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -283,12 +276,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button3"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -300,12 +292,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonSubtract"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
@@ -316,19 +307,19 @@
                     android:textColor="?attr/colorOnSecondaryContainer"
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button0"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -340,12 +331,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonDot"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -357,12 +347,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonBackspace"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -374,12 +363,11 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonAdd"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
@@ -390,19 +378,19 @@
                     android:textColor="?attr/colorOnSecondaryContainer"
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonClear"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Editotsu.Button.Tonal"
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
@@ -414,7 +402,6 @@
                     android:textColor="?attr/colorOnTertiaryContainer"
                     android:textSize="22sp"
                     app:backgroundTint="?attr/colorTertiaryContainer"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
 
                 <com.google.android.material.button.MaterialButton
@@ -430,7 +417,6 @@
                     android:textColor="?attr/colorOnPrimary"
                     android:textSize="26sp"
                     app:backgroundTint="?attr/colorPrimary"
-                    app:cornerRadius="34dp"
                     tools:ignore="HardcodedText" />
             </LinearLayout>
         </LinearLayout>

@@ -35,4 +35,13 @@ class AudioTrackChoiceTest {
         assertNull(AudioTrackChoice.restore(listOf(audio(1, "eng", "Dub")), "jpn|Japanese"))
         assertNull(AudioTrackChoice.restore(dual, null))
     }
+
+    @Test
+    fun `the list names the language and keeps a title that adds something`() {
+        assertEquals("Japanese" to null, AudioTrackChoice.label(audio(1, "ja", "ja")))
+        assertEquals("English" to "Commentary", AudioTrackChoice.label(audio(2, "en", "Commentary")))
+        assertEquals("English" to null, AudioTrackChoice.label(audio(2, "en", "English")))
+        assertEquals("Main" to null, AudioTrackChoice.label(audio(3, "und", "Main")))
+        assertEquals("Track #4" to null, AudioTrackChoice.label(audio(4, null, null)))
+    }
 }

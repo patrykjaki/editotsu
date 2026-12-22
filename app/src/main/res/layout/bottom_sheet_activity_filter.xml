@@ -61,56 +61,56 @@
             app:selectionRequired="true"
             app:singleSelection="true">
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterAll"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/all" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterText"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/text" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterAnimeProgress"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/anime_progress" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterMangaProgress"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/manga_progress" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterAllProgress"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/all_progress" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterMessages"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/messages" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterPinned"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/pinned" />
 
-            <com.google.android.material.chip.Chip
+            <ani.dantotsu.others.ExpressiveChip
                 android:id="@+id/filterSubscribed"
                 style="@style/Widget.Editotsu.Chip.Filter"
                 android:layout_width="wrap_content"

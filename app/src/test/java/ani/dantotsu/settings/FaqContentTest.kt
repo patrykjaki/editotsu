@@ -24,4 +24,15 @@ class FaqContentTest {
 
     @Test
     fun `no section is empty`() = assertTrue(FaqContent.sections.all { it.questions.isNotEmpty() })
+
+    @Test
+    fun `the whole privacy policy lands on cards`() {
+        val policy = java.io.File("../privacy_policy.md").readText()
+        val groups = InfoCards.parsePolicy(policy, restTitle = "Rest")
+        assertTrue(groups.first().title.startsWith("Last Updated"))
+        val shown = groups.flatMap { g -> g.cards.flatMap { listOf(it.title, it.body) } + g.title }.joinToString("\n")
+        policy.lines().map { it.trimStart('#', ' ').trim() }.filter { it.isNotEmpty() && it != "Privacy Policy" }
+            .forEach { assertTrue(it, it in shown) }
+        assertTrue(groups.all { g -> g.cards.isNotEmpty() && g.cards.all { it.title.isNotEmpty() && it.body.isNotEmpty() } })
+    }
 }

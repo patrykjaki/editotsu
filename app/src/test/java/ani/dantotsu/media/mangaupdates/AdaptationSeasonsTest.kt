@@ -35,4 +35,10 @@ class AdaptationSeasonsTest {
         val seasons = AdaptationSeasons.parse("Unknown", "Ongoing")
         assertTrue(AdaptationSeasons.unreadable(seasons))
     }
+
+    @Test
+    fun `a part without label, volume or chapter is left out`() {
+        val seasons = AdaptationSeasons.parse("Vol 1, Chap 1 (S1) / see notes", "Vol 7, Chap 58 (S1) / see notes")
+        assertEquals(listOf("1"), seasons.map { it.label })
+    }
 }

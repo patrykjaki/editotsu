@@ -1,27 +1,23 @@
 package ani.dantotsu.media.manga
 
+import ani.dantotsu.media.attachSourceSheets
+import ani.dantotsu.media.bindLanguages
+import ani.dantotsu.media.showTextIn
+import ani.dantotsu.media.subscribeBell
+import ani.dantotsu.media.webViewTarget
 import android.content.Intent
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.NumberPicker
-import android.widget.TextView
 import androidx.core.content.ContextCompat.getString
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.isGone
-import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.currActivity
-import ani.dantotsu.currContext
-import ani.dantotsu.databinding.CustomDialogLayoutBinding
-import ani.dantotsu.databinding.DialogLayoutBinding
 import ani.dantotsu.databinding.ItemMediaSourceBinding
 import ani.dantotsu.isOnline
 import ani.dantotsu.loadImage
@@ -31,24 +27,16 @@ import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.SourceSearchDialogFragment
 import ani.dantotsu.media.anime.handleProgress
 import ani.dantotsu.openSettings
-import ani.dantotsu.others.LanguageMapper
-import ani.dantotsu.others.webview.CookieCatcher
 import ani.dantotsu.parsers.DynamicMangaParser
 import ani.dantotsu.parsers.MangaReadSources
 import ani.dantotsu.parsers.MangaSources
 import ani.dantotsu.parsers.OfflineMangaParser
-import ani.dantotsu.px
 import ani.dantotsu.settings.FAQActivity
 import ani.dantotsu.others.SkeletonView
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
-import ani.dantotsu.toast
-import ani.dantotsu.util.customAlertDialog
-import eu.kanade.tachiyomi.data.notification.Notifications.CHANNEL_SUBSCRIPTION_CHECK
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.util.system.WebViewUtil
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 
@@ -120,8 +108,7 @@ class MangaReadAdapter(
         if (mangaReadSources.names.isNotEmpty() && source in 0 until mangaReadSources.names.size) {
             binding.mediaSource.setText(mangaReadSources.names[source])
             mangaReadSources[source].apply {
-                binding.mediaSourceTitle.text = showUserText
-                showUserTextListener = { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                showTextIn { _binding }
             }
         }
         hiddenScanlators.clear()
@@ -150,10 +137,9 @@ class MangaReadAdapter(
         binding.mediaSource.setOnItemClickListener { _, _, i, _ ->
             val actualIndex = mangaReadSources.names.indexOf(displayNames[i])
             fragment.onSourceChange(actualIndex).apply {
-                binding.mediaSourceTitle.text = showUserText
-                showUserTextListener = { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                showTextIn { _binding }
                 source = actualIndex
-                setLanguageList(0, actualIndex)
+                setLanguageList(media.selected!!.langIndex, actualIndex)
             }
             subscribeButton(false)
             // Invalidate if it's the last source
@@ -161,25 +147,14 @@ class MangaReadAdapter(
             fragment.loadChapters(actualIndex, invalidate)
         }
 
-        ani.dantotsu.media.SourcePicker.attachSheet(
-            binding.mediaSourceLanguageContainer,
-            binding.mediaSourceLanguage,
-            { binding.mediaSourceLanguageLabel.text },
-        )
-        ani.dantotsu.media.SourcePicker.attachSheet(
-            binding.mediaSourceScanlatorContainer,
-            binding.mediaSourceScanlator,
-            { binding.mediaSourceScanlatorLabel.text },
-        )
+        binding.attachSourceSheets()
         binding.mediaSourceLanguage.setOnItemClickListener { _, _, i, _ ->
             // Check if 'extension' and 'selected' properties exist and are accessible
             (mangaReadSources[source] as? DynamicMangaParser)?.let { ext ->
                 ext.sourceLanguage = i
                 fragment.onLangChange(i, ext.saveName)
                 fragment.onSourceChange(media.selected!!.sourceIndex).apply {
-                    binding.mediaSourceTitle.text = showUserText
-                    showUserTextListener =
-                        { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                    showTextIn { _binding }
                     setLanguageList(i, source)
                 }
                 subscribeButton(false)
@@ -196,27 +171,11 @@ class MangaReadAdapter(
         }
 
         // Grids
-        subscribe = MediaDetailsActivity.PopImageButton(
-            fragment.lifecycleScope,
-            binding.mediaSourceSubscribe,
-            R.drawable.ic_round_notifications_active_24,
-            R.drawable.ic_round_notifications_none_24,
-            R.color.bg_opp,
-            R.color.violet_400,
-            fragment.subscribed,
-            true
-        ) {
+        subscribe = fragment.subscribeBell(binding.mediaSourceSubscribe, fragment.subscribed) {
             fragment.onNotificationPressed(it, binding.mediaSource.text.toString())
         }
 
-        subscribeButton(false)
-
-        binding.mediaSourceSubscribe.setOnLongClickListener {
-            openSettings(fragment.requireContext(), CHANNEL_SUBSCRIPTION_CHECK)
-        }
-
         // Torrent button is anime-only (upstream hides it here too).
-        binding.mediaTorrentButton.visibility = View.GONE
 
         binding.mediaNestedButton.setOnClickListener {
             val ctx = fragment.requireContext()
@@ -227,22 +186,14 @@ class MangaReadAdapter(
                 initialReversed = media.selected!!.recyclerReversed,
                 supportsGrid = false,
                 isLocal = media.format == "LOCAL",
-                multiDownloadTitle = "Multi Chapter Downloader",
-                multiDownloadMessage = "Enter the number of chapters to download",
+                multiDownloadTitle = fragment.getString(R.string.download_chapters),
+                multiDownloadMessage = fragment.getString(R.string.how_many_chapters),
                 resetProgressLabel = getString(ctx, R.string.clear_stored_chapter),
                 webViewTarget = {
                     if (mangaReadSources.names.isNotEmpty() && source in 0 until mangaReadSources.names.size) {
                         val sourceAHH = mangaReadSources[source] as? DynamicMangaParser
                         val sourceHttp = sourceAHH?.extension?.sources?.firstOrNull() as? HttpSource
-                        val url = sourceHttp?.baseUrl
-                        url?.let {
-                            val headersMap = try {
-                                sourceHttp.headers.toMultimap().mapValues { it.value.getOrNull(0) ?: "" }
-                            } catch (_: Exception) {
-                                emptyMap()
-                            }
-                            it to headersMap
-                        }
+                        sourceHttp?.let { webViewTarget(it.baseUrl) { it.headers } }
                     } else null
                 },
                 onResetProgress = { confirmClearChapterProgress() },
@@ -401,9 +352,7 @@ class MangaReadAdapter(
                                 .getItem(nextIndex).toString(), false
                         )
                         fragment.onSourceChange(nextIndex).apply {
-                            binding.mediaSourceTitle.text = showUserText
-                            showUserTextListener =
-                                { _binding?.root?.post { _binding?.mediaSourceTitle?.text = it } }
+                            showTextIn { _binding }
                             setLanguageList(0, nextIndex)
                         }
                         subscribeButton(false)
@@ -438,30 +387,19 @@ class MangaReadAdapter(
     private fun confirmClearChapterProgress() {
         ani.dantotsu.media.SourcePicker.confirmClearLocalProgress(
             context = fragment.requireContext(),
-            title = "Delete progress for all chapters of ${media.nameRomaji}",
-            message = "This will delete all the locally stored progress for chapters",
+            name = media.userPreferredName,
         ) {
             clearCustomValsForMedia("${media.id}", "_Chapter")
             clearCustomValsForMedia("${media.id}", "_Vol")
-            snackString("Deleted the progress of Chapters for ${media.nameRomaji}")
+            snackString("Progress cleared")
         }
     }
 
     private fun setLanguageList(lang: Int, source: Int) {
-        val binding = _binding
         if (mangaReadSources is MangaSources) {
             val parser = mangaReadSources[source] as? DynamicMangaParser ?: return
             parser.sourceLanguage = lang
-            ani.dantotsu.media.SourcePicker.bindLanguageDropdown(
-                context = fragment.requireContext(),
-                languages = parser.extension.sources.map { LanguageMapper.getLanguageName(it.lang) },
-                names = parser.extension.sources.map { it.name },
-                selectedIndex = lang,
-                field = binding?.mediaSourceLanguage,
-                labelView = binding?.mediaSourceLanguageLabel,
-                iconView = binding?.mediaSourceLanguageIcon,
-                container = binding?.mediaSourceLanguageContainer,
-            )
+            _binding?.bindLanguages(parser.extension.sources.map { it.lang to it.name }, lang)
         }
     }
 

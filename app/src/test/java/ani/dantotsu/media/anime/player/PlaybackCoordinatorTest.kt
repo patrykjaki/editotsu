@@ -233,4 +233,40 @@ class PlaybackCoordinatorTest {
         assertEquals(1, fakeFocus.abandonCount)
         assertFalse(coordinator.userPlayIntent)
     }
+
+    @Test
+    fun playWhileOffScreenStaysSilentUntilThePlayerIsBack() {
+        coordinator.setLifecycleSuppressed(true)
+        coordinator.play()
+
+        assertEquals(0, fakeEngine.playCalls)
+        assertEquals(0, fakeFocus.requestCount)
+
+        coordinator.setLifecycleSuppressed(false)
+        assertEquals(1, fakeEngine.playCalls)
+        assertTrue(coordinator.shouldPlayLocally)
+    }
+
+    @Test
+    fun pausingOffScreenCancelsTheWaitingPlay() {
+        coordinator.setLifecycleSuppressed(true)
+        coordinator.play()
+        coordinator.pause()
+        coordinator.setLifecycleSuppressed(false)
+
+        assertEquals(0, fakeEngine.playCalls)
+        assertFalse(coordinator.userPlayIntent)
+    }
+
+    @Test
+    fun endingACastOffScreenDoesNotStartSoundOnThePhone() {
+        coordinator.play()
+        coordinator.setPlaybackTarget(PlaybackTarget.REMOTE_CAST)
+        coordinator.setLifecycleSuppressed(true)
+        val before = fakeEngine.playCalls
+        coordinator.setPlaybackTarget(PlaybackTarget.LOCAL)
+
+        assertEquals(before, fakeEngine.playCalls)
+        assertFalse(fakeEngine.isPlaying)
+    }
 }

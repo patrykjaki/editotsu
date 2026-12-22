@@ -1,7 +1,7 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.DownloadBroadcast
 import android.annotation.SuppressLint
-import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.DialogInterface
@@ -27,15 +27,12 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.withCreated
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
-import ani.dantotsu.others.activeCountPill
 import ani.dantotsu.others.labelWithCount
-import ani.dantotsu.torrent.TorrentBufferingDialogFragment
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.copyToClipboard
@@ -58,18 +55,15 @@ import ani.dantotsu.others.Download.download
 import ani.dantotsu.parsers.Subtitle
 import ani.dantotsu.parsers.Video
 import ani.dantotsu.parsers.VideoExtractor
-import ani.dantotsu.parsers.VideoType
 import ani.dantotsu.parsers.hasExplicitServer
 import ani.dantotsu.parsers.preferredPlayableFallback
 import ani.dantotsu.media.anime.selector.SourceMetaIcon
 import ani.dantotsu.media.anime.selector.SourcePillKind
 import ani.dantotsu.media.anime.selector.SourceRowPill
 import ani.dantotsu.media.anime.selector.StreamCardQualities
-import ani.dantotsu.media.anime.selector.SourceRowSummarizer
 import ani.dantotsu.media.anime.selector.ShowTitles
 import ani.dantotsu.media.anime.selector.SourceRowViewModel
 import ani.dantotsu.media.anime.selector.AudioKind
-import ani.dantotsu.media.anime.selector.AudioKindDetector
 import ani.dantotsu.media.anime.selector.AudioKindFilter
 import ani.dantotsu.media.anime.selector.BestReason
 import ani.dantotsu.media.anime.selector.CompactDetails
@@ -89,12 +83,10 @@ import ani.dantotsu.media.anime.selector.PickerSort
 import ani.dantotsu.media.anime.selector.RowFacets
 import ani.dantotsu.parsers.DynamicAnimeParser
 import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
-import ani.dantotsu.media.anime.selector.QualityVariant
 import ani.dantotsu.media.anime.selector.ResolutionLabel
 import ani.dantotsu.media.anime.selector.RowRef
 import ani.dantotsu.media.anime.selector.SeederHealth
 import ani.dantotsu.media.anime.selector.SourceRowClassifier
-import ani.dantotsu.media.anime.selector.TransportLabel
 import ani.dantotsu.media.anime.selector.FamilyAttemptSuppression
 import ani.dantotsu.media.anime.selector.FamilyPayload
 import ani.dantotsu.media.anime.selector.RecoveryCoordinator
@@ -126,11 +118,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import tachiyomi.core.util.lang.launchIO
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.text.DecimalFormat
 
 
 class SelectorDialogFragment : BottomSheetDialogFragment() {
@@ -416,7 +406,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         binding.selectorFilters.visibility = View.GONE
                         binding.selectorNotice.visibility = View.GONE
                         binding.selectorEmpty.visibility = View.VISIBLE
-                        binding.selectorHeaderMeta.text = getString(R.string.picker_meta_servers, sourceName, 0)
+                        binding.selectorHeaderMeta.text = resources.getQuantityString(R.plurals.picker_meta_servers, 0, sourceName, 0)
                         binding.selectorEmptyTitle.text = getString(R.string.picker_empty_title, ep.number)
                         binding.selectorEmptyMessage.text = getString(R.string.picker_empty_message, sourceName)
                         binding.selectorEmptyRetry.setOnClickListener {
@@ -633,7 +623,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                         ?: media!!.cover
                                     )
                                     val intent =
-                                        Intent(AnimeWatchFragment.ACTION_DOWNLOAD_STARTED).apply {
+                                        Intent(DownloadBroadcast.STARTED).apply {
                                             putExtra(
                                                 AnimeWatchFragment.EXTRA_EPISODE_NUMBER,
                                                 currentEp.number,
@@ -1098,24 +1088,12 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     } else {
                         try {
                             externalPlayerResult.launch(exportMagnetIntent(ep, video))
-                        } catch (e: ActivityNotFoundException) {
-                            val amnis = "com.amnis"
-                            try {
-                                startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("market://details?id=$amnis")
-                                    )
-                                )
-                                dismissAllowingStateLoss()
-                            } catch (e: ActivityNotFoundException) {
-                                startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://play.google.com/store/apps/details?id=$amnis")
-                                    )
-                                )
-                            }
+                        } catch (_: ActivityNotFoundException) {
+                            // no external torrent player: offer the built-in one and play this same release
+                            ani.dantotsu.torrent.TorrentSwitch.ask(
+                                requireContext(),
+                                onDeclined = { if (currentPage == SheetPage.AUTO) dismissAllowingStateLoss() },
+                            ) { startPlayerNow(media) }
                         }
                     }
                     return
@@ -1352,8 +1330,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 list.entries.isEmpty() -> getString(R.string.picker_meta_loading, source)
                 effectiveFilter().hasFilters ->
                     getString(R.string.picker_filter_count, source, filtered.entries.size, filtered.total)
-                releases > 0 -> getString(R.string.picker_meta_releases, source, releases)
-                else -> getString(R.string.picker_meta_servers, source, list.entries.size)
+                releases > 0 -> resources.getQuantityString(R.plurals.picker_meta_releases, releases, source, releases)
+                else -> resources.getQuantityString(R.plurals.picker_meta_servers, list.entries.size, source, list.entries.size)
             }
             val hiddenByFilters = effectiveFilter().hasFilters && filtered.entries.isEmpty() &&
                 AudioKindFilter.apply(list.entries, filter).isNotEmpty()
@@ -1430,7 +1408,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             val hasReleases = list.entries.any { it is PickerEntry.Release }
             val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
             val active = n > 0 || activeSort != PickerSort.DEFAULT
-            return actionChip(group, if (n > 0) group.context.activeCountPill(n) else "") { openFilterPanel() }.apply {
+            return actionChip(group, if (n > 0) group.context.labelWithCount("", n) else "") { openFilterPanel() }.apply {
                 chipIcon = ContextCompat.getDrawable(context, R.drawable.ic_round_filter_list_24)
                 isChipIconVisible = true
                 if (active) {
@@ -1449,6 +1427,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 if (n == 0) {
                     textStartPadding = 0f
                     textEndPadding = 0f
+                    // 48dp wide, a full touch target: a narrower chip gets invisible insets that widen the gap before it
+                    chipStartPadding = (48f * resources.displayMetrics.density - chipIconSize) / 2
                     chipEndPadding = chipStartPadding
                 }
                 contentDescription = if (n > 0) getString(R.string.picker_filter_active_cd, n)
@@ -1794,7 +1774,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     makePillTextView(b.root.context, SourceRowPill(main.label, SourcePillKind.QUALITY)),
                     flexParams(b.root.context, endDp = 4, bottomDp = 0),
                 )
-                main.transport?.takeIf { it.isNotBlank() }?.let { transport ->
+                main.transport?.takeIf { it.isNotBlank() && it != main.label }?.let { transport ->
                     b.streamQualities.addView(
                         makePillTextView(b.root.context, SourceRowPill(transport, SourcePillKind.CODEC)),
                         flexParams(b.root.context, endDp = 4, bottomDp = 0),
@@ -1813,7 +1793,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             bindExpand(b.streamExpand, b.streamDetails, entry) {
                 (entry.primary + entry.alternates).joinToString("\n") { v ->
                     val raw = shown.getOrNull(v.ref.extractor)?.server?.name?.lineSequence()?.firstOrNull().orEmpty()
-                    listOfNotNull(v.label, v.transport).joinToString(" · ") + ": " + raw
+                    listOfNotNull(v.label, v.transport).distinct().joinToString(" · ") + ": " + raw
                 }
             }
         }
@@ -2174,7 +2154,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 if (ani.dantotsu.torrent.TorrentLinks.isTorrentSource(url)) {
                     val torrentManager = Injekt.get<TorrentServerManager>()
                     if (!torrentManager.isAvailable()) {
-                        toast(R.string.torrent_addon_not_available)
+                        ani.dantotsu.torrent.TorrentSwitch.ask(requireContext()) { startDownload(position, subtitles) }
                         return@startDownload
                     }
                 }

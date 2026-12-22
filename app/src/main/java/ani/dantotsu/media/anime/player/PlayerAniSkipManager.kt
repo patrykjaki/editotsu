@@ -76,7 +76,7 @@ class PlayerAniSkipManager(
                     listOf(false, false)
                 }.toBooleanArray()
                 timeBar?.setAdGroupTimesMs(adGroups, playedAdGroups, adGroups.size)
-                exoSkipOpEd.visibility = View.VISIBLE
+                exoSkipOpEd.isVisible = PlayerButtons.AutoSkip.shown
             } else {
                 isTimeStampsLoaded = false
                 exoSkipOpEd.visibility = View.GONE

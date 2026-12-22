@@ -28,6 +28,29 @@ class PendingProgressRulesTest {
     }
 
     @Test
+    fun `a finished title is never set back when its page did not know the list`() {
+        val finished = ListEntry.Found(12, "COMPLETED")
+        assertFalse(PendingProgressRules.shouldSend(0, finished))
+        assertFalse(PendingProgressRules.shouldSend(1, finished))
+        assertTrue(PendingProgressRules.shouldSend(13, finished))
+    }
+
+    @Test
+    fun `a title is only marked as started when the list could be read`() {
+        assertTrue(PendingProgressRules.shouldSend(0, ListEntry.None))
+        assertFalse(PendingProgressRules.shouldSend(0, ListEntry.Unknown))
+        assertTrue(PendingProgressRules.shouldSend(3, ListEntry.Unknown))
+    }
+
+    @Test
+    fun `an edit made by hand may lower the progress, watching may not`() {
+        val watched = entry(progress = 3).copy(onlyForward = true)
+        assertTrue(PendingProgressRules.enqueue(listOf(watched), watched).single().onlyForward)
+        assertFalse(PendingProgressRules.enqueue(listOf(entry()), watched).single().onlyForward)
+        assertFalse(PendingProgressRules.enqueue(listOf(watched), entry()).single().onlyForward)
+    }
+
+    @Test
     fun `success on both trackers advances and queues nothing`() {
         val d = PendingProgressRules.decide(entry(), rescueMode = false, anilistOk = true, malOk = true)
         assertTrue(d.advanceLocal)

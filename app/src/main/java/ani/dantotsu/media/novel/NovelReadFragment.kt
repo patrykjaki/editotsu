@@ -1,65 +1,49 @@
 package ani.dantotsu.media.novel
 
+import ani.dantotsu.media.DownloadBroadcast
+import ani.dantotsu.media.registerDownloadReceiver
+import ani.dantotsu.media.setGrid
+import ani.dantotsu.media.bindScrollTop
+import ani.dantotsu.media.endAboveBottomBar
+import ani.dantotsu.media.withDownloadFolder
+import ani.dantotsu.media.openExtensionSettings
+import ani.dantotsu.settings.showExtensionInfo
+import ani.dantotsu.settings.settings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
-import androidx.core.view.updatePadding
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
-import androidx.cardview.widget.CardView
-import android.widget.FrameLayout
-import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.appbar.AppBarLayout
-import ani.dantotsu.parsers.novel.ConfigurableNovelSource
 import ani.dantotsu.parsers.novel.NovelExtension
-import ani.dantotsu.settings.extensionprefs.NovelSourcePreferencesFragment
-import ani.dantotsu.util.customAlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.currContext
 import ani.dantotsu.databinding.FragmentMediaSourceBinding
-import ani.dantotsu.dp
 import ani.dantotsu.download.DownloadedType
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.findValidName
 import ani.dantotsu.download.novel.NovelDownloaderService
 import ani.dantotsu.download.novel.NovelServiceDataSingleton
 import ani.dantotsu.media.Media
-import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.media.novel.novelreader.NovelReaderActivity
-import ani.dantotsu.navBarHeight
-import ani.dantotsu.setBaseline
-import ani.dantotsu.toPx
 import ani.dantotsu.isOnline
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
-import ani.dantotsu.util.StoragePermissions
-import ani.dantotsu.util.StoragePermissions.Companion.accessAlertDialog
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
-import kotlin.math.roundToInt
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -130,35 +114,25 @@ class NovelReadFragment : Fragment(),
                 )
                 NovelServiceDataSingleton.isServiceRunning = true
             }
-            if (!StoragePermissions.hasDirAccess(it)) {
-                (it as MediaDetailsActivity).accessAlertDialog(it.launcher) { success ->
-                    if (success) {
-                        continueDownload()
-                    } else {
-                        snackString(getString(R.string.download_permission_required))
-                    }
-                }
-            } else {
-                continueDownload()
-            }
+            it.withDownloadFolder(::continueDownload)
         }
+    }
+
+    private fun openEpub(uri: android.net.Uri): Boolean = try {
+        startActivity(Intent(requireContext(), NovelReaderActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            setDataAndType(uri, "application/epub+zip")
+            flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        })
+        true
+    } catch (e: Exception) {
+        Logger.log(e)
+        false
     }
 
     override fun downloadedCheckWithStart(novel: ShowResponse): Boolean {
         if (media.format == "LOCAL" || media.format == "LOCAL_NOVEL" || novel.link.startsWith("content://") || novel.link.startsWith("file://")) {
-            try {
-                val fileUri = android.net.Uri.parse(novel.link)
-                val intent = Intent(requireContext(), NovelReaderActivity::class.java).apply {
-                    action = Intent.ACTION_VIEW
-                    setDataAndType(fileUri, "application/epub+zip")
-                    flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                }
-                startActivity(intent)
-                return true
-            } catch (e: Exception) {
-                Logger.log(e)
-                return false
-            }
+            return openEpub(android.net.Uri.parse(novel.link))
         }
 
         val downloadsManager = Injekt.get<DownloadsManager>()
@@ -196,19 +170,7 @@ class NovelReadFragment : Fragment(),
             }
 
         if (file != null && file.exists()) {
-            try {
-                val fileUri = file.uri
-                val intent = Intent(requireContext(), NovelReaderActivity::class.java).apply {
-                    action = Intent.ACTION_VIEW
-                    setDataAndType(fileUri, "application/epub+zip")
-                    flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                }
-                startActivity(intent)
-                return true
-            } catch (e: Exception) {
-                Logger.log(e)
-                return false
-            }
+            return openEpub(file.uri)
         }
         return false
     }
@@ -253,28 +215,28 @@ class NovelReadFragment : Fragment(),
         override fun onReceive(context: Context, intent: Intent) {
             if (!this@NovelReadFragment::novelResponseAdapter.isInitialized) return
             when (intent.action) {
-                ACTION_DOWNLOAD_STARTED -> {
+                DownloadBroadcast.STARTED -> {
                     val link = intent.getStringExtra(EXTRA_NOVEL_LINK)
                     link?.let {
                         novelResponseAdapter.startDownload(it)
                     }
                 }
 
-                ACTION_DOWNLOAD_FINISHED -> {
+                DownloadBroadcast.FINISHED -> {
                     val link = intent.getStringExtra(EXTRA_NOVEL_LINK)
                     link?.let {
                         novelResponseAdapter.stopDownload(it)
                     }
                 }
 
-                ACTION_DOWNLOAD_FAILED -> {
+                DownloadBroadcast.FAILED -> {
                     val link = intent.getStringExtra(EXTRA_NOVEL_LINK)
                     link?.let {
                         novelResponseAdapter.purgeDownload(it)
                     }
                 }
 
-                ACTION_DOWNLOAD_PROGRESS -> {
+                DownloadBroadcast.PROGRESS -> {
                     val link = intent.getStringExtra(EXTRA_NOVEL_LINK)
                     val progress = intent.getIntExtra("progress", 0)
                     link?.let {
@@ -427,48 +389,13 @@ class NovelReadFragment : Fragment(),
     var response: List<ShowResponse>? = null
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val intentFilter = IntentFilter().apply {
-            addAction(ACTION_DOWNLOAD_STARTED)
-            addAction(ACTION_DOWNLOAD_FINISHED)
-            addAction(ACTION_DOWNLOAD_FAILED)
-            addAction(ACTION_DOWNLOAD_PROGRESS)
+        registerDownloadReceiver(downloadStatusReceiver)
+
+        binding.endAboveBottomBar(activity)
+
+        val gridLayoutManager = binding.setGrid { position, columns ->
+            if (style == 1 && !(position == 0 && ::headerAdapter.isInitialized)) 1 else columns
         }
-
-        ContextCompat.registerReceiver(
-            requireContext(),
-            downloadStatusReceiver,
-            intentFilter,
-            ContextCompat.RECEIVER_EXPORTED
-        )
-
-        // Batch 2 correction (Blocker 2): see MangaReadFragment.
-        val mediaDetailsActivity = activity as? MediaDetailsActivity
-        if (mediaDetailsActivity?.bindingReady == true) {
-            val actBinding = mediaDetailsActivity.binding
-            val baselineAnchor = actBinding.mediaBottomBarContainer ?: actBinding.commentMessageContainer
-            baselineAnchor?.let {
-                val includeSystemPaddings = it != actBinding.mediaBottomBarContainer
-                binding.mediaSourceRecycler.setBaseline(it, includeSystemNavBar = includeSystemPaddings)
-                binding.mediaSourceRecycler.clipToPadding = false
-            }
-        }
-
-        val screenWidth = resources.displayMetrics.widthPixels.dp
-        var maxGridSize = (screenWidth / 100f).roundToInt()
-        maxGridSize = max(4, maxGridSize - (maxGridSize % 2))
-
-        val gridLayoutManager = androidx.recyclerview.widget.GridLayoutManager(requireContext(), maxGridSize)
-        gridLayoutManager.spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int): Int {
-
-                if (position == 0 && ::headerAdapter.isInitialized) return maxGridSize
-                return when (style) {
-                    1 -> 1
-                    else -> maxGridSize
-                }
-            }
-        }
-        binding.mediaSourceRecycler.layoutManager = gridLayoutManager
 
         binding.mediaSourceSwipeRefresh.apply {
             holdWhileRefreshing = true
@@ -490,23 +417,7 @@ class NovelReadFragment : Fragment(),
             }
         }
 
-        binding.ScrollTop.setOnClickListener {
-            binding.mediaSourceRecycler.scrollToPosition(10)
-            binding.mediaSourceRecycler.smoothScrollToPosition(0)
-        }
-        binding.mediaSourceRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                super.onScrolled(recyclerView, dx, dy)
-
-                val position = gridLayoutManager.findFirstVisibleItemPosition()
-                if (position > 2) {
-                    binding.ScrollTop.translationY = -(navBarHeight + 12.toPx).toFloat()
-                    binding.ScrollTop.visibility = View.VISIBLE
-                } else {
-                    binding.ScrollTop.visibility = View.GONE
-                }
-            }
-        })
+        binding.bindScrollTop(gridLayoutManager)
         model.scrolledToTop.observe(viewLifecycleOwner) {
             if (it) binding.mediaSourceRecycler.scrollToPosition(0)
         }
@@ -733,48 +644,14 @@ class NovelReadFragment : Fragment(),
     }
 
     fun openSettings(pkg: NovelExtension.Installed) {
-        val changeUIVisibility: (Boolean) -> Unit = { show ->
-            if (isAdded) (activity as? MediaDetailsActivity)?.setSourcePrefsVisible(!show)
-        }
-        val configurable = pkg.sources.filterIsInstance<ConfigurableNovelSource>()
-        val hasPrefMethod = pkg.sources.any { src ->
-            src.javaClass.methods.any { it.name == "setupPreferenceScreen" }
-        }
-        if (configurable.isNotEmpty() || hasPrefMethod) {
-            changeUIVisibility(false)
-            val fragment = NovelSourcePreferencesFragment().getInstance(pkg.pkgName, pkg.name) {
-                changeUIVisibility(true)
-                val sel = media.selected?.sourceIndex ?: 0
-                lifecycleScope.launch {
-                    model.loadNovelChapters(media, sel, invalidate = true)
-                }
-            }
-            parentFragmentManager.beginTransaction()
-                .setCustomAnimations(R.anim.slide_up, R.anim.slide_down)
-                .replace(R.id.fragmentExtensionsContainer, fragment)
-                .addToBackStack(null)
-                .commit()
-        } else {
-            requireContext().customAlertDialog().apply {
-                setTitle(pkg.name)
-                val msg = buildString {
-                    append("Package: ${pkg.pkgName}\n")
-                    append("Version: ${pkg.versionName}\n")
-                    pkg.repository?.let { append("Repository: $it\n") }
-                    append("Sources: ${pkg.sources.size}")
-                }
-                setMessage(msg)
-                setPosButton(R.string.ok)
-                show()
-            }
+        val settings = pkg.settings()
+        if (settings.isEmpty()) return showExtensionInfo(pkg)
+        openExtensionSettings(pkg.name, settings) {
+            lifecycleScope.launch { model.loadNovelChapters(media, media.selected?.sourceIndex ?: 0, invalidate = true) }
         }
     }
 
     companion object {
-        const val ACTION_DOWNLOAD_STARTED = "ani.dantotsu.ACTION_DOWNLOAD_STARTED"
-        const val ACTION_DOWNLOAD_FINISHED = "ani.dantotsu.ACTION_DOWNLOAD_FINISHED"
-        const val ACTION_DOWNLOAD_FAILED = "ani.dantotsu.ACTION_DOWNLOAD_FAILED"
-        const val ACTION_DOWNLOAD_PROGRESS = "ani.dantotsu.ACTION_DOWNLOAD_PROGRESS"
         const val EXTRA_NOVEL_LINK = "extra_novel_link"
     }
 }

@@ -1,4 +1,5 @@
 package ani.dantotsu.torrent
+import ani.dantotsu.media.DownloadBroadcast
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import android.annotation.SuppressLint
@@ -376,9 +377,13 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                     inputTitle
                 }
                 val torrent = manager.addTorrent(url, title, "", "", false)
-                val entries = (torrent.file_stats ?: emptyList()).mapIndexed { idx, stat ->
-                    ManualTorrentFileEntry(stat.id ?: idx, stat.path, stat.length)
-                }
+                val entries = BatchEpisode.ordered(
+                    (torrent.file_stats ?: emptyList()).mapIndexed { idx, stat ->
+                        ManualTorrentFileEntry(stat.id ?: idx, stat.path, stat.length)
+                    }
+                )
+                val titles = targetMedia?.let { listOfNotNull(it.name, it.nameRomaji, it.userPreferredName) }.orEmpty()
+                val suggested = pickDefaultManualFile(entries, targetEp?.number, titles)
                 if (entries.isEmpty()) {
                     withContext(Dispatchers.Main) {
                         if (!cancelled) showInput(getString(R.string.manual_torrent_no_files))
@@ -418,10 +423,13 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                     restoreFileId = null
                     val restoredIndex = restoreId?.let { id -> entries.indexOfFirst { it.index == id } }
                     selectedPosition = restoredIndex?.takeIf { it >= 0 } ?: entries
-                        .indexOfFirst { it == pickDefaultManualFile(entries) }
+                        .indexOfFirst { it == suggested }
                         .coerceAtLeast(0)
                     fileAdapter?.submit(files, selectedPosition)
                     showFiles()
+                    // the chosen file first, with the one before it peeking in
+                    (binding.manualTorrentFileList.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)
+                        ?.scrollToPositionWithOffset((selectedPosition - 1).coerceAtLeast(0), 0)
                 }
             } catch (e: Exception) {
                 // Sheet dismissed: cancellation is not a failure (r2).
@@ -605,12 +613,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                 video.file.url = manager.getLink(torrent, entry.index)
                 deleteOwnedTemp()
                 withContext(Dispatchers.Main) {
-                    if (cancelled) return@withContext
-                    val act = activity ?: currActivity()
-                    if (act == null) {
-                        showFiles()
-                        return@withContext
-                    }
+                    val act = activityForHandoff() ?: return@withContext
                     Helper.startAnimeDownloadService(
                         act,
                         targetMedia.mainName(),
@@ -622,7 +625,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                         targetEp.thumb?.url ?: targetMedia.banner ?: targetMedia.cover
                     )
                     act.sendBroadcast(
-                        Intent(AnimeWatchFragment.ACTION_DOWNLOAD_STARTED).apply {
+                        Intent(DownloadBroadcast.STARTED).apply {
                             putExtra(AnimeWatchFragment.EXTRA_EPISODE_NUMBER, targetEp.number)
                             putExtra("mediaId", targetMedia.id)
                         }
@@ -682,12 +685,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                 video.file.url = manager.getLink(torrent, entry.index)
                 deleteOwnedTemp()
                 withContext(Dispatchers.Main) {
-                    if (cancelled) return@withContext
-                    val act = activity ?: currActivity()
-                    if (act == null) {
-                        showFiles()
-                        return@withContext
-                    }
+                    val act = activityForHandoff() ?: return@withContext
                     // HOLD2: the task episode string carries the 1-based file
                     // key, so same-name files in different torrent folders
                     // cannot collapse into one queue task (which would read
@@ -718,6 +716,12 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                 }
             }
         }
+    }
+
+    /** Null when the sheet was dismissed, or when nothing can start the download and the files show again. */
+    private fun activityForHandoff(): android.app.Activity? {
+        if (cancelled) return null
+        return (activity ?: currActivity()).also { if (it == null) showFiles() }
     }
 
     // ---- UI states ----
@@ -831,7 +835,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val entry = items[position]
             holder.binding.manualFileName.text = entry.displayName
-            holder.binding.manualFileSize.text = formatBytes(entry.length)
+            holder.binding.manualFileSize.text = ani.dantotsu.util.SizeFormatter.formatBytes(entry.length)
             val isSelected = position == selected
             holder.binding.manualFileRoot.isActivated = isSelected
             holder.binding.manualFileSelected.visibility =
@@ -852,17 +856,6 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
 
         class Holder(val binding: ItemManualTorrentFileBinding) :
             RecyclerView.ViewHolder(binding.root)
-
-        companion object {
-            fun formatBytes(bytes: Long): String {
-                if (bytes <= 0) return "0 B"
-                val kb = bytes / 1024.0
-                if (kb < 1024.0) return String.format(java.util.Locale.US, "%.1f KB", kb)
-                val mb = kb / 1024.0
-                if (mb < 1024.0) return String.format(java.util.Locale.US, "%.1f MB", mb)
-                return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0)
-            }
-        }
     }
 
     companion object {

@@ -110,8 +110,16 @@ fun applyFavouriteHeart(
     }
 }
 
-/** The same for a button with the count next to its heart (Studio page). */
-fun applyFavouriteHeart(
+/** Heart and how many people favourited it: studio, character and staff pages. */
+fun showFavouriteCount(button: MaterialButton, fav: Boolean, count: Int, animate: Boolean = false) {
+    applyFavouriteHeart(button, fav, animate)
+    button.text = if (count > 0) ani.dantotsu.media.compactCount(count) else ""
+    button.contentDescription =
+        button.context.getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
+}
+
+/** The same for a button with the count next to its heart. */
+private fun applyFavouriteHeart(
     button: MaterialButton,
     fav: Boolean,
     animate: Boolean,

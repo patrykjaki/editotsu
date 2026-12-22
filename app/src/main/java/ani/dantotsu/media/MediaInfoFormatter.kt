@@ -101,3 +101,7 @@ internal object MediaInfoFormatter {
         return listOfNotNull(seasonPart, rangePart).joinToString(" · ").ifEmpty { null }
     }
 }
+
+/** Scores read with one decimal everywhere; anything that isn't a number stays as the source wrote it. */
+internal fun oneDecimal(score: String?): String? =
+    score?.toDoubleOrNull()?.let { String.format(Locale.US, "%.1f", it) } ?: score

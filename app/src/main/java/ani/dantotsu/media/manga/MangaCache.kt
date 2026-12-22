@@ -1,18 +1,11 @@
 package ani.dantotsu.media.manga
 
-import android.content.ContentResolver
-import android.content.ContentValues
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import android.util.LruCache
 import ani.dantotsu.media.manga.mangareader.BaseImageAdapter
 import ani.dantotsu.media.manga.mangareader.MAX_PAGE_DIMENSION
 import ani.dantotsu.media.manga.mangareader.pageInSampleSize
-import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.createDataSaver
 import eu.kanade.tachiyomi.source.model.Page
@@ -21,9 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.FileNotFoundException
-import java.io.FileOutputStream
 
 data class ImageData(
     val page: Page,
@@ -109,58 +99,6 @@ inline fun <T : Any> decodeWithFallback(
     primary: (ByteArray) -> T?,
     fallback: (ByteArray) -> T?,
 ): T? = primary(bytes) ?: fallback(bytes)
-
-fun saveImage(
-    bitmap: Bitmap,
-    contentResolver: ContentResolver,
-    filename: String,
-    format: Bitmap.CompressFormat,
-    quality: Int
-) {
-    try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val contentValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                put(MediaStore.MediaColumns.MIME_TYPE, "image/${format.name.lowercase()}")
-                put(
-                    MediaStore.MediaColumns.RELATIVE_PATH,
-                    "${Environment.DIRECTORY_DOWNLOADS}/Dantotsu/Manga"
-                )
-            }
-
-            val uri: Uri? =
-                contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-
-            uri?.let {
-                contentResolver.openOutputStream(it)?.use { os ->
-                    bitmap.compress(format, quality, os)
-                } ?: throw FileNotFoundException("Failed to open output stream for URI: $uri")
-            }
-        } else {
-            val directory =
-                File("${Environment.getExternalStorageDirectory()}${File.separator}Dantotsu${File.separator}Manga")
-            if (!directory.exists()) {
-                directory.mkdirs()
-            }
-
-            val file = File(directory, filename)
-
-            // Check if the file already exists
-            if (file.exists()) {
-                println("File already exists: ${file.absolutePath}")
-                return
-            }
-
-            FileOutputStream(file).use { outputStream ->
-                bitmap.compress(format, quality, outputStream)
-            }
-        }
-    } catch (e: FileNotFoundException) {
-        println("File not found: ${e.message}")
-    } catch (e: Exception) {
-        println("Exception while saving image: ${e.message}")
-    }
-}
 
 class MangaCache {
     // HOLD2 bitmap-cache correction: the M4 candidate added a Bitmap LRU

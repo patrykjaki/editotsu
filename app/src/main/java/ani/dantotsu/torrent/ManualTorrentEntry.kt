@@ -230,11 +230,15 @@ data class ManualTorrentFileEntry(
 }
 
 /**
- * Default file pick: the largest entry (no hardcoded season/episode
- * heuristics — the user confirms explicitly in the sheet).
+ * The file chosen when a torrent opens: the wanted episode when the names tell, else the
+ * largest one. The user can still tap any other.
  */
-fun pickDefaultManualFile(files: List<ManualTorrentFileEntry>): ManualTorrentFileEntry? =
-    files.maxByOrNull { it.length }
+fun pickDefaultManualFile(
+    files: List<ManualTorrentFileEntry>,
+    episode: String? = null,
+    titles: List<String> = emptyList(),
+): ManualTorrentFileEntry? =
+    episode?.let { BatchEpisode.find(files, it, titles) } ?: files.maxByOrNull { it.length }
 
 /**
  * Memory-only pending receipt for system-intent torrents. Generation

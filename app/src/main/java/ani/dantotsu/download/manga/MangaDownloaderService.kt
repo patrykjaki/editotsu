@@ -1,5 +1,9 @@
 package ani.dantotsu.download.manga
 
+import ani.dantotsu.download.showPendingDownloads
+import ani.dantotsu.download.startDownloadForeground
+import ani.dantotsu.media.DownloadBroadcast
+import ani.dantotsu.download.savedMediaGson
 import android.Manifest
 import kotlin.coroutines.coroutineContext
 import android.app.Service
@@ -8,12 +12,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.IBinder
 import android.widget.Toast
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -29,13 +31,7 @@ import ani.dantotsu.download.findValidName
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.media.manga.ImageData
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.ACTION_DOWNLOAD_FAILED
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.ACTION_DOWNLOAD_FINISHED
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.ACTION_DOWNLOAD_PROGRESS
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.ACTION_DOWNLOAD_STARTED
 import ani.dantotsu.media.manga.MangaReadFragment.Companion.EXTRA_CHAPTER_NUMBER
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.EXTRA_DOWNLOADED_BYTES
-import ani.dantotsu.media.manga.MangaReadFragment.Companion.EXTRA_ESTIMATED_TOTAL_BYTES
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.NumberConverter.Companion.ofLength
@@ -48,11 +44,6 @@ import kotlinx.coroutines.sync.withPermit
 import com.anggrayudi.storage.file.deleteRecursively
 import com.anggrayudi.storage.file.forceDelete
 import com.anggrayudi.storage.file.openOutputStream
-import com.google.gson.GsonBuilder
-import com.google.gson.InstanceCreator
-import eu.kanade.tachiyomi.data.notification.Notifications.CHANNEL_DOWNLOADER_PROGRESS
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SChapterImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -161,22 +152,7 @@ class MangaDownloaderService : Service() {
     override fun onCreate() {
         super.onCreate()
         notificationManager = NotificationManagerCompat.from(this)
-        builder = NotificationCompat.Builder(this, CHANNEL_DOWNLOADER_PROGRESS).apply {
-            setContentTitle("Manga Download Progress")
-            setSmallIcon(R.drawable.ic_download_24)
-            priority = NotificationCompat.PRIORITY_DEFAULT
-            setOnlyAlertOnce(true)
-            setProgress(0, 0, false)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                builder.build(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, builder.build())
-        }
+        builder = startDownloadForeground(NOTIFICATION_ID, "Manga Download Progress")
         ContextCompat.registerReceiver(
             this,
             cancelReceiver,
@@ -220,7 +196,7 @@ class MangaDownloaderService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        releaseWifiMonitor()
+        wifiLossMonitor.release()
         // NOTE: the download queue is intentionally NOT cleared here. Teardown runs
         // only when idle (veto-safe stop with an empty queue and no newer starts), so
         // anything still queued is fresh work that must survive for the deterministic
@@ -285,7 +261,7 @@ class MangaDownloaderService : Service() {
             return START_NOT_STICKY
         }
         snackString("Download started")
-        ensureWifiMonitor()
+        wifiLossMonitor.ensure()
         ensureProcessor()
         return START_NOT_STICKY
     }
@@ -296,22 +272,11 @@ class MangaDownloaderService : Service() {
      * through the existing scope transaction (same as clear-all). Manual
      * retry only — never auto-resume.
      */
-    private var wifiLossMonitor: WifiLossMonitor? = null
-
-    private fun ensureWifiMonitor() {
-        val monitor = wifiLossMonitor ?: WifiLossMonitor(
-            this,
-            onBlocked = {
-                runClearMangaQueueCommand()
-                snackString(getString(R.string.download_wifi_only_warning))
-            }
-        ).also { wifiLossMonitor = it }
-        monitor.ensure()
-    }
-
-    private fun releaseWifiMonitor() {
-        wifiLossMonitor?.release()
-        wifiLossMonitor = null
+    private val wifiLossMonitor by lazy {
+        WifiLossMonitor(this, onBlocked = {
+            runClearMangaQueueCommand()
+            snackString(getString(R.string.download_wifi_only_warning))
+        })
     }
 
     /**
@@ -681,14 +646,14 @@ class MangaDownloaderService : Service() {
         when (outcome) {
             is MangaChapterDeleteResult.Deleted,
             is MangaChapterDeleteResult.AlreadyAbsent,
-            -> snackString("Successfully deleted")
+            -> snackString("Deleted")
             is MangaChapterDeleteResult.Failed -> {
                 Logger.log("MangaDownloaderService: scope delete failed: ${outcome.reason}")
-                snackString("Failed to delete")
+                snackString("Couldn't delete it")
             }
             is MangaChapterDeleteResult.Unavailable -> {
                 Logger.log("MangaDownloaderService: scope delete unavailable: ${outcome.reason}")
-                snackString("Failed to delete")
+                snackString("Couldn't delete it")
             }
         }
     }
@@ -726,24 +691,8 @@ class MangaDownloaderService : Service() {
         }
     }
 
-    private fun updateNotification() {
-        // Update the notification to reflect the current state of the queue
-        val pendingDownloads = MangaServiceDataSingleton.downloadQueue.size
-        val text = if (pendingDownloads > 0) {
-            "Pending downloads: $pendingDownloads"
-        } else {
-            "All downloads completed"
-        }
-        builder.setContentText(text)
-        if (ActivityCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        notificationManager.notify(NOTIFICATION_ID, builder.build())
-    }
+    private fun updateNotification() =
+        showPendingDownloads(NOTIFICATION_ID, builder, MangaServiceDataSingleton.downloadQueue.size)
 
     suspend fun download(task: DownloadTask) {
         // MAX MERGE M3 (upstream 3dbce385): fail-closed Wi-Fi gate BEFORE
@@ -952,8 +901,8 @@ class MangaDownloaderService : Service() {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Logger.log("Exception while downloading file: ${e.message}")
-            snackString("Exception while downloading file: ${e.message}")
+            Logger.log("Download failed: ${e.message}")
+            snackString("Download failed: ${e.message}")
             Injekt.get<CrashlyticsInterface>().logException(e)
             broadcastDownloadFailed(task.uniqueName)
         } finally {
@@ -999,18 +948,13 @@ class MangaDownloaderService : Service() {
         directory.findFile("media.json")?.forceDelete(this@MangaDownloaderService)
         val file = directory.createFile("application/json", "media.json")
             ?: throw Exception("File not created")
-        val gson = GsonBuilder()
-            .registerTypeAdapter(SChapter::class.java, InstanceCreator<SChapter> {
-                SChapterImpl() // Provide an instance of SChapterImpl
-            })
-            .create()
-        val mediaJson = gson.toJson(task.sourceMedia)
-        val media = gson.fromJson(mediaJson, Media::class.java)
+        val mediaJson = savedMediaGson.toJson(task.sourceMedia)
+        val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
         if (media != null) {
             media.cover = media.cover?.let { downloadImage(it, directory, "cover.jpg") }
             media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
 
-            val jsonString = gson.toJson(media)
+            val jsonString = savedMediaGson.toJson(media)
             try {
                 file.openOutputStream(this@MangaDownloaderService, false).use { output ->
                     if (output == null) throw Exception("Output stream is null")
@@ -1068,21 +1012,21 @@ class MangaDownloaderService : Service() {
         }
 
     private fun broadcastDownloadStarted(chapterNumber: String) {
-        val intent = Intent(ACTION_DOWNLOAD_STARTED).apply {
+        val intent = Intent(DownloadBroadcast.STARTED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
         sendBroadcast(intent)
     }
 
     private fun broadcastDownloadFinished(chapterNumber: String) {
-        val intent = Intent(ACTION_DOWNLOAD_FINISHED).apply {
+        val intent = Intent(DownloadBroadcast.FINISHED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
         sendBroadcast(intent)
     }
 
     private fun broadcastDownloadFailed(chapterNumber: String) {
-        val intent = Intent(ACTION_DOWNLOAD_FAILED).apply {
+        val intent = Intent(DownloadBroadcast.FAILED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
         sendBroadcast(intent)
@@ -1098,7 +1042,7 @@ class MangaDownloaderService : Service() {
      * fragment can also refresh an offline source listing.
      */
     private fun broadcastDownloadDeleted(chapterNumber: String) {
-        val intent = Intent(ACTION_DOWNLOAD_FAILED).apply {
+        val intent = Intent(DownloadBroadcast.FAILED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
             putExtra(EXTRA_MANGA_DELETED, true)
         }
@@ -1112,7 +1056,7 @@ class MangaDownloaderService : Service() {
      * user must be able to retry.
      */
     private fun broadcastDownloadDeleteFailed(chapterNumber: String) {
-        val intent = Intent(ACTION_DOWNLOAD_FAILED).apply {
+        val intent = Intent(DownloadBroadcast.FAILED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
             putExtra(EXTRA_MANGA_DELETE_FAILED, true)
         }
@@ -1125,11 +1069,11 @@ class MangaDownloaderService : Service() {
         downloadedBytes: Long,
         estimatedTotalBytes: Long
     ) {
-        val intent = Intent(ACTION_DOWNLOAD_PROGRESS).apply {
+        val intent = Intent(DownloadBroadcast.PROGRESS).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
             putExtra("progress", progress)
-            putExtra(EXTRA_DOWNLOADED_BYTES, downloadedBytes)
-            putExtra(EXTRA_ESTIMATED_TOTAL_BYTES, estimatedTotalBytes)
+            putExtra(DownloadBroadcast.EXTRA_DOWNLOADED_BYTES, downloadedBytes)
+            putExtra(DownloadBroadcast.EXTRA_ESTIMATED_TOTAL_BYTES, estimatedTotalBytes)
         }
         sendBroadcast(intent)
     }

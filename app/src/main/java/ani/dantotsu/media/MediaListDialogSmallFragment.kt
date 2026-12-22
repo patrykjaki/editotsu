@@ -1,9 +1,7 @@
 package ani.dantotsu.media
 
 import android.os.Bundle
-import android.text.InputFilter.LengthFilter
 import android.text.TextWatcher
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -12,7 +10,6 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
-import ani.dantotsu.InputFilterMinMax
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
 import ani.dantotsu.connections.PendingProgressUpdate
@@ -26,8 +23,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.toPx
-import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.chip.Chip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,74 +96,33 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
             if (media.manga == null) resources.getStringArray(R.array.status_anime) else resources.getStringArray(
                 R.array.status_manga
             )
-        var selectedStatusIndex =
+        val initialStatus =
             savedInstanceState?.takeIf { it.containsKey(STATE_STATUS) }?.getInt(STATE_STATUS)
                 ?: if (media.userStatus != null) statuses.indexOf(media.userStatus).coerceAtLeast(0) else 0
-        currentStatus = { selectedStatusIndex }
+        val statusChips = StatusChips(
+            binding.mediaListStatus, binding.mediaListStatusScroll, statusStrings, initialStatus,
+        )
+        currentStatus = { statusChips.index }
 
-        var statusChips: List<Chip> = emptyList()
-        fun selectStatus(index: Int, smooth: Boolean = true) {
-            val clamped = index.coerceIn(0, statusStrings.lastIndex)
-            selectedStatusIndex = clamped
-            statusChips.forEachIndexed { idx, chip ->
-                if (chip.isChecked != (idx == clamped)) {
-                    chip.isChecked = idx == clamped
-                }
-            }
-            scrollStatusChipIntoView(binding.mediaListStatusScroll, statusChips, clamped, smooth)
-        }
-
-        statusChips = populateStatusChips(
-            group = binding.mediaListStatus,
-            scroll = binding.mediaListStatusScroll,
-            labels = statusStrings,
-            selectedIndex = selectedStatusIndex,
-        ) { i ->
-            if (i == selectedStatusIndex) return@populateStatusChips
-            selectedStatusIndex = i
-            scrollStatusChipIntoView(binding.mediaListStatusScroll, statusChips, i, smooth = true)
-        }
-
-        var total: Int? = null
+        val total = media.totalProgress()
         binding.mediaListProgress.setText(if (media.userProgress != null) media.userProgress.toString() else "")
-        if (media.anime != null) {
-            if (media.anime!!.totalEpisodes != null) {
-                total = media.anime!!.totalEpisodes!!
-                binding.mediaListProgress.filters =
-                    arrayOf(
-                        InputFilterMinMax(0.0, total.toDouble()),
-                        LengthFilter(total.toString().length)
-                    )
-            }
-        } else if (media.manga != null) {
-            if (media.manga!!.totalChapters != null) {
-                total = media.manga!!.totalChapters!!
-                binding.mediaListProgress.filters =
-                    arrayOf(
-                        InputFilterMinMax(0.0, total.toDouble()),
-                        LengthFilter(total.toString().length)
-                    )
-            }
-        }
         binding.mediaListProgressTotal.text = "/ ${total ?: '?'}"
         binding.mediaListProgressCard.setOnClickListener {
             focusEditableField(binding.mediaListProgress)
         }
 
-        fun updateProgressButtons() {
-            val cur = binding.mediaListProgress.text.toString().toIntOrNull()
-            binding.mediaListDecrement.isEnabled = canDecrementProgress(cur)
-            binding.mediaListIncrement.isEnabled = canIncrementProgress(cur, total)
-        }
+        val stepper = ProgressStepper(
+            binding.mediaListProgress, binding.mediaListDecrement, binding.mediaListIncrement, total
+        )
 
         progressWatcher = binding.mediaListProgress.doAfterTextChanged { editable ->
-            updateProgressButtons()
+            stepper.refresh()
             val entered = editable?.toString()?.toIntOrNull()
-            if (total != null && entered == total && selectedStatusIndex != 2) {
-                selectStatus(2)
+            if (total != null && entered == total && statusChips.index != 2) {
+                statusChips.select(2)
             }
         }
-        updateProgressButtons()
+        stepper.refresh()
 
         val scoreField = ScoreFieldBinder(
             binding.mediaListScore,
@@ -176,27 +130,9 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
             media.userScore
         ).also { it.bind() }
 
-        binding.mediaListDecrement.setOnClickListener { v ->
-            val cur = binding.mediaListProgress.text.toString().toIntOrNull()
-            if (canDecrementProgress(cur)) {
-                v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                binding.mediaListProgress.setText(stepProgressValue(cur, -1, total).toString())
-                ani.dantotsu.others.animateStepperNudge(binding.mediaListProgress, -1)
-            }
-        }
-
-        binding.mediaListIncrement.setOnClickListener { v ->
-            if (selectedStatusIndex == 0) selectStatus(1)
-            val init = binding.mediaListProgress.text.toString().toIntOrNull() ?: 0
-            if (init < (total ?: DEFAULT_PROGRESS_MAX)) {
-                v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                val progressText = "${init + 1}"
-                binding.mediaListProgress.setText(progressText)
-                ani.dantotsu.others.animateStepperNudge(binding.mediaListProgress, 1)
-            }
-            if (init + 1 == (total ?: DEFAULT_PROGRESS_MAX)) {
-                selectStatus(2)
-            }
+        binding.mediaListIncrement.setOnClickListener {
+            if (statusChips.index == 0) statusChips.select(1)
+            if (stepper.step(1) && stepper.value == (total ?: DEFAULT_PROGRESS_MAX)) statusChips.select(2)
         }
 
         val isRescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
@@ -219,7 +155,7 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
             val progress = binding.mediaListProgress.text.toString().toIntOrNull()
             val score = scoreField.rawToSave()
             val malScore = scoreField.rawForMal()
-            val status = statuses[selectedStatusIndex.coerceIn(0, statuses.lastIndex)]
+            val status = statuses[statusChips.index.coerceIn(0, statuses.lastIndex)]
             scope.launch {
                 var saveSucceeded = true
                 withContext(Dispatchers.IO) {

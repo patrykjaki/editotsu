@@ -1,5 +1,6 @@
 package ani.dantotsu.profile.activity
 
+import ani.dantotsu.media.compactCount
 import android.content.Intent
 import android.view.View
 import androidx.core.content.ContextCompat
@@ -11,7 +12,6 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.ActivityReply
 import ani.dantotsu.databinding.ItemActivityReplyBinding
 import ani.dantotsu.loadImage
-import ani.dantotsu.profile.User
 import ani.dantotsu.profile.UsersDialogFragment
 import ani.dantotsu.snackString
 import ani.dantotsu.util.ActivityMarkdownCreator
@@ -41,7 +41,7 @@ class ActivityReplyItem(
         binding.activityUserAvatar.loadImage(reply.user.avatar?.medium)
         binding.activityUserName.text = reply.user.name
         binding.activityTime.text = ActivityItemBuilder.getDateTime(reply.createdAt)
-        binding.activityLikeCount.text = reply.likeCount.toString()
+        binding.activityLikeCount.text = compactCount(reply.likeCount)
         val likeColor = ContextCompat.getColor(context, R.color.yt_red)
         val notLikeColor = ContextCompat.getColor(context, R.color.bg_opp)
         binding.activityLike.setColorFilter(if (reply.isLiked) likeColor else notLikeColor)
@@ -60,7 +60,7 @@ class ActivityReplyItem(
         binding.activityLikeContainer.setOnClickListener {
             ActivityItemBuilder.toggleAnilistLike(scope, reply.id, "ACTIVITY_REPLY") {
                 reply.likeCount = if (reply.isLiked) reply.likeCount - 1 else reply.likeCount + 1
-                binding.activityLikeCount.text = reply.likeCount.toString()
+                binding.activityLikeCount.text = compactCount(reply.likeCount)
                 reply.isLiked = !reply.isLiked
                 binding.activityLike.setColorFilter(if (reply.isLiked) likeColor else notLikeColor)
             }

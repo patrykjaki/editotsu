@@ -248,7 +248,7 @@ class AnilistRateLimiter(
                     }
                     throw AnilistRateLimitException(
                         waitSeconds = waitSec,
-                        message = "Rate limited. Try after $waitSec seconds",
+                        message = "AniList is busy. Try again in $waitSec seconds",
                     )
                 }
                 _state.value = AnilistRateLimitState(
@@ -336,7 +336,7 @@ class AnilistRateLimiter(
                                 )
                                 throw AnilistRateLimitException(
                                     waitSeconds = waitSec,
-                                    message = "Rate limited. Try after $waitSec seconds",
+                                    message = "AniList is busy. Try again in $waitSec seconds",
                                 )
                             }
 
@@ -377,7 +377,7 @@ class AnilistRateLimiter(
                 ) {
                     throw AnilistRateLimitException(
                         waitSeconds = waitSec,
-                        message = "Rate limited. Try after $waitSec seconds",
+                        message = "AniList is busy. Try again in $waitSec seconds",
                     )
                 }
                 if (longPacingSleepMs >= 2_500L) {

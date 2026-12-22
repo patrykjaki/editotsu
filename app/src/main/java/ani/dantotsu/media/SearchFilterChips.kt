@@ -1,9 +1,8 @@
 package ani.dantotsu.media
 
 import android.content.res.ColorStateList
-import ani.dantotsu.others.labelWithActiveCount
+import ani.dantotsu.others.labelWithCount
 import android.view.LayoutInflater
-import android.view.ViewGroup
 import ani.dantotsu.others.ChipRowTransition
 import android.widget.LinearLayout
 import ani.dantotsu.others.setClearableText
@@ -91,7 +90,7 @@ class SearchFilterChips(
         val count = SearchStatePolicy.activeFilterCount(f)
         val label = activity.getString(R.string.search_filters)
         val chip = chip("filters", R.layout.item_search_chip)
-        chip.text = if (count > 0) activity.labelWithActiveCount(label, count) else label
+        chip.text = if (count > 0) activity.labelWithCount(label, count) else label
         chip.contentDescription = if (count > 0) "$label $count" else label
         chip.isCheckedIconVisible = false
         chip.chipIcon = AppCompatResources.getDrawable(activity, R.drawable.ic_round_tune_24)

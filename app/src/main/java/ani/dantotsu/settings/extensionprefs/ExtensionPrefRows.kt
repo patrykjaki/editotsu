@@ -22,6 +22,7 @@ import androidx.preference.getOnBindEditTextListener
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
+import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.R
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
@@ -61,9 +62,9 @@ internal class ExtensionPrefRows(
         list?.let {
             (it.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             if (it.layoutManager == null) it.layoutManager = LinearLayoutManager(it.context)
-            it.clipToPadding = false
             val pad = (8 * it.resources.displayMetrics.density).toInt()
             it.setPadding(0, pad, 0, pad * 4)
+            it.scrollUnderNavBar()
         }
         fragment.setDivider(null)
         rows = RowAdapter(this, iconSlot = false)

@@ -56,7 +56,6 @@
                 android:id="@+id/extensionsPlatformLogo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:contentDescription="@string/extensions_platform_switch"
                 android:focusable="true"

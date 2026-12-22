@@ -69,7 +69,7 @@
             android:layout_marginHorizontal="16dp"
             android:layout_marginTop="12dp"
             android:fontFamily="@font/poppins"
-            android:lineSpacingMultiplier="1.3"
+            android:lineSpacingMultiplier="1.1"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="13sp"
             tools:text="@string/always_minimize_info" />

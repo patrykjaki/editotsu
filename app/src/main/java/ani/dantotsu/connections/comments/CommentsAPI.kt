@@ -46,96 +46,51 @@ object CommentsAPI {
         tag: Int?,
         sort: String?
     ): CommentResponse? {
-        var url = "$ADDRESS/comments/$id/$page"
-        val request = requestBuilder()
-        tag?.let {
-            url += "?tag=$it"
-        }
-        sort?.let {
-            url += if (tag != null) "&sort=$it" else "?sort=$it"
-        }
-        val json = try {
-            request.get(url)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to fetch comments")
-            return null
-        }
-        if (!json.text.startsWith("{")) return null
-        val res = json.code == 200
-        if (!res && json.code != 404) {
-            errorReason(json.code, json.text)
-        }
-        val parsed = try {
-            Json.decodeFromString<CommentResponse>(json.text)
-        } catch (e: Exception) {
-            return null
-        }
-        return parsed
+        val query = listOfNotNull(tag?.let { "tag=$it" }, sort?.let { "sort=$it" }).joinToString("&")
+        val url = "$ADDRESS/comments/$id/$page" + if (query.isEmpty()) "" else "?$query"
+        return fetch(url, "Failed to fetch comments")
     }
 
-    suspend fun getRepliesFromId(id: Int, page: Int = 1): CommentResponse? {
-        val url = "$ADDRESS/comments/parent/$id/$page"
+    suspend fun getRepliesFromId(id: Int, page: Int = 1): CommentResponse? =
+        fetch("$ADDRESS/comments/parent/$id/$page", "Failed to fetch comments")
+
+    suspend fun getSingleComment(id: Int): Comment? =
+        fetch("$ADDRESS/comments/$id", "Failed to fetch comment")
+
+    private suspend inline fun <reified T> fetch(url: String, failed: String): T? {
         val request = requestBuilder()
         val json = try {
             request.get(url)
         } catch (e: IOException) {
             Logger.log(e)
-            errorMessage("Failed to fetch comments")
+            errorMessage(failed)
             return null
         }
         if (!json.text.startsWith("{")) return null
-        val res = json.code == 200
-        if (!res && json.code != 404) {
-            errorReason(json.code, json.text)
-        }
-        val parsed = try {
-            Json.decodeFromString<CommentResponse>(json.text)
+        if (json.code != 200 && json.code != 404) errorReason(json.code, json.text)
+        return try {
+            Json.decodeFromString<T>(json.text)
         } catch (e: Exception) {
-            return null
+            null
         }
-        return parsed
     }
 
-    suspend fun getSingleComment(id: Int): Comment? {
-        val url = "$ADDRESS/comments/$id"
+    /** Sends a change and says whether the server took it. */
+    private suspend fun send(failed: String, call: suspend Requests.() -> NiceResponse): Boolean {
         val request = requestBuilder()
         val json = try {
-            request.get(url)
+            request.call()
         } catch (e: IOException) {
             Logger.log(e)
-            errorMessage("Failed to fetch comment")
-            return null
-        }
-        if (!json.text.startsWith("{")) return null
-        val res = json.code == 200
-        if (!res && json.code != 404) {
-            errorReason(json.code, json.text)
-        }
-        val parsed = try {
-            Json.decodeFromString<Comment>(json.text)
-        } catch (e: Exception) {
-            return null
-        }
-        return parsed
-    }
-
-    suspend fun vote(commentId: Int, voteType: Int): Boolean {
-        val url = "$ADDRESS/comments/vote/$commentId/$voteType"
-        val request = requestBuilder()
-        val json = try {
-            request.post(url)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to vote")
+            errorMessage(failed)
             return false
         }
-        val res = json.code == 200
-        if (!res) {
-            errorReason(json.code, json.text)
-        }
-        return res
+        if (json.code != 200) errorReason(json.code, json.text)
+        return json.code == 200
     }
+
+    suspend fun vote(commentId: Int, voteType: Int): Boolean =
+        send("Failed to vote") { post("$ADDRESS/comments/vote/$commentId/$voteType") }
 
     suspend fun comment(mediaId: Int, parentCommentId: Int?, content: String, tag: Int?): Comment? {
         val url = "$ADDRESS/comments"
@@ -187,59 +142,18 @@ object CommentsAPI {
         )
     }
 
-    suspend fun deleteComment(commentId: Int): Boolean {
-        val url = "$ADDRESS/comments/$commentId"
-        val request = requestBuilder()
-        val json = try {
-            request.delete(url)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to delete comment")
-            return false
-        }
-        val res = json.code == 200
-        if (!res) {
-            errorReason(json.code, json.text)
-        }
-        return res
-    }
+    suspend fun deleteComment(commentId: Int): Boolean =
+        send("Failed to delete comment") { delete("$ADDRESS/comments/$commentId") }
 
     suspend fun editComment(commentId: Int, content: String): Boolean {
-        val url = "$ADDRESS/comments/$commentId"
         val body = FormBody.Builder()
             .add("content", content)
             .build()
-        val request = requestBuilder()
-        val json = try {
-            request.put(url, requestBody = body)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to edit comment")
-            return false
-        }
-        val res = json.code == 200
-        if (!res) {
-            errorReason(json.code, json.text)
-        }
-        return res
+        return send("Failed to edit comment") { put("$ADDRESS/comments/$commentId", requestBody = body) }
     }
 
-    suspend fun banUser(userId: String): Boolean {
-        val url = "$ADDRESS/ban/$userId"
-        val request = requestBuilder()
-        val json = try {
-            request.post(url)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to ban user")
-            return false
-        }
-        val res = json.code == 200
-        if (!res) {
-            errorReason(json.code, json.text)
-        }
-        return res
-    }
+    suspend fun banUser(userId: String): Boolean =
+        send("Failed to ban user") { post("$ADDRESS/ban/$userId") }
 
     suspend fun reportComment(
         commentId: Int,
@@ -247,26 +161,13 @@ object CommentsAPI {
         mediaTitle: String,
         reportedId: String
     ): Boolean {
-        val url = "$ADDRESS/report/$commentId"
         val body = FormBody.Builder()
             .add("username", username)
             .add("mediaName", mediaTitle)
             .add("reporter", Anilist.username ?: "unknown")
             .add("reportedId", reportedId)
             .build()
-        val request = requestBuilder()
-        val json = try {
-            request.post(url, requestBody = body)
-        } catch (e: IOException) {
-            Logger.log(e)
-            errorMessage("Failed to report comment")
-            return false
-        }
-        val res = json.code == 200
-        if (!res) {
-            errorReason(json.code, json.text)
-        }
-        return res
+        return send("Failed to report comment") { post("$ADDRESS/report/$commentId", requestBody = body) }
     }
 
     suspend fun getNotifications(client: OkHttpClient): NotificationResponse? {
@@ -424,7 +325,7 @@ object CommentsAPI {
 
     private fun errorReason(code: Int, reason: String? = null) {
         val error = when (code) {
-            429 -> "Rate limited. :("
+            429 -> "Too many comments at once. Try again in a moment."
             else -> "Failed to connect"
         }
         val parsed = try {

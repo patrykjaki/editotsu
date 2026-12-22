@@ -10,11 +10,16 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
+import android.view.WindowManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
@@ -27,6 +32,7 @@ import ani.dantotsu.databinding.SheetChoiceBinding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.sidesheet.SideSheetDialog
 
 /**
  * One option of a [ChoiceSheet]. [detail] is a short second line that says what the option
@@ -60,14 +66,26 @@ object ChoiceSheet {
         options: List<ChoiceOption>,
         selected: Int,
         note: CharSequence? = null,
-        /** Closed without a pick (single) or without the confirm / reset button (multi). */
+        /** Closed with the choice unchanged. */
         onCancel: (() -> Unit)? = null,
+        /** In landscape, open at the right edge without dimming: for a choice made while watching. */
+        overVideo: Boolean = false,
+        /** Every tap applies and the sheet stays, to compare options; [onCancel] then runs on close. */
+        stayOpen: Boolean = false,
         onPick: (Int) -> Unit,
-    ) {
+    ): AppCompatDialog? {
         val state = BooleanArray(options.size) { it == selected }
-        show(context, title, options, state, multi = false, note = note, onCancel = onCancel) { sheet, index ->
+        var current = selected
+        return show(
+            context, title, options, state, multi = false, note = note, onCancel = onCancel, overVideo = overVideo,
+        ) { sheet, index ->
+            if (stayOpen) {
+                if (index != current) onPick(index)
+                current = index
+                return@show
+            }
             sheet.confirmed = true
-            if (index != selected) onPick(index)
+            if (index != selected) onPick(index) else onCancel?.invoke()
             if (context.isLeaving()) {
                 // onPick closed the screen (e.g. search switching type): its windows go with
                 // it, so close now instead of after the radio animation.
@@ -76,7 +94,7 @@ object ChoiceSheet {
                 // Let the radio animate before the sheet goes.
                 sheet.list.postDelayed({ sheet.dismissIfAttached() }, PICK_DISMISS_MS)
             }
-        }
+        }?.dialog
     }
 
     /**
@@ -95,7 +113,10 @@ object ChoiceSheet {
         onCancel: (() -> Unit)? = null,
         onChange: (BooleanArray) -> Unit = {},
     ) {
-        val sheet = show(context, title, options, checked, multi = true, note = note, onCancel = onCancel) { _, _ ->
+        val sheet = show(
+            context, title, options, checked, multi = true, note = note, onCancel = onCancel,
+            hasActions = confirm != null || onReset != null,
+        ) { _, _ ->
             if (confirm == null) onChange(checked)
         } ?: return
         val b = sheet.binding
@@ -126,8 +147,9 @@ object ChoiceSheet {
     class Confirm(@StringRes val label: Int, @DrawableRes val icon: Int = R.drawable.ic_check, val onConfirm: (BooleanArray) -> Unit)
 
     private const val PICK_DISMISS_MS = 150L
+    private const val SIDE_WIDTH_DP = 320
 
-    private class Sheet(val dialog: BottomSheetDialog, val binding: SheetChoiceBinding) {
+    private class Sheet(val dialog: AppCompatDialog, val binding: SheetChoiceBinding) {
         val list: RecyclerView get() = binding.choiceList
         var confirmed = false
 
@@ -156,10 +178,15 @@ object ChoiceSheet {
         multi: Boolean,
         note: CharSequence?,
         onCancel: (() -> Unit)?,
+        hasActions: Boolean = false,
+        overVideo: Boolean = false,
         onToggle: (Sheet, Int) -> Unit,
     ): Sheet? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
-        val dialog = BottomSheetDialog(context)
+        val landscape = context.resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val aside = overVideo && landscape
+        val dialog = if (aside) SideSheetDialog(context).apply { setFitsSystemWindows(false) } else BottomSheetDialog(context)
         val b = SheetChoiceBinding.inflate(LayoutInflater.from(context))
         val sheet = Sheet(dialog, b)
         b.choiceTitle.text = title
@@ -176,17 +203,26 @@ object ChoiceSheet {
         b.choiceList.itemAnimator = null
 
         dialog.setContentView(b.root)
-        // Keep the last option and the buttons above the gesture bar.
-        val landscape = context.resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // Keep the last option and the buttons above the gesture bar. Without buttons the list
+        // itself runs to the bottom edge, so a long one is not cut off above an empty strip.
+        val padded = if (hasActions) b.root else b.choiceList
         val basePadding = b.root.paddingBottom
-        if (!landscape) {
-            b.root.updatePadding(bottom = basePadding + ani.dantotsu.navBarHeight)
-        }
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
+        if (!hasActions) b.root.updatePadding(bottom = 0)
+        padded.updatePadding(bottom = basePadding + if (landscape) 0 else ani.dantotsu.navBarHeight)
+        ViewCompat.setOnApplyWindowInsetsListener(b.root) { _, insets ->
+            if (aside) {
+                val edge = insets.getInsets(
+                    WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.navigationBars()
+                )
+                b.root.updatePadding(right = edge.right)
+                padded.updatePadding(bottom = basePadding + edge.bottom)
+                return@setOnApplyWindowInsetsListener insets
+            }
             val sysBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             val nav = if (landscape) sysBottom else maxOf(sysBottom, ani.dantotsu.navBarHeight)
-            v.updatePadding(bottom = basePadding + nav)
+            padded.updatePadding(bottom = basePadding + nav)
+            // The sheet itself also pads for the navigation bar, which would count it twice.
+            (b.root.parent as? View)?.updatePadding(bottom = 0)
             insets
         }
         // TalkBack announces the window title when the sheet opens.
@@ -194,7 +230,7 @@ object ChoiceSheet {
         dialog.setOnDismissListener { if (!sheet.confirmed) onCancel?.invoke() }
 
         val metrics = context.resources.displayMetrics
-        dialog.behavior.apply {
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
             if (landscape) {
                 maxWidth = (420 * metrics.density).toInt()
                 maxHeight = (metrics.heightPixels * 0.88f).toInt()
@@ -214,7 +250,26 @@ object ChoiceSheet {
             (b.choiceList.layoutManager as LinearLayoutManager)
                 .scrollToPositionWithOffset(position, (metrics.heightPixels * 0.15f).toInt())
         }
+        if (aside) {
+            b.choiceHandle.isVisible = false
+            // the video and its subtitles stay as bright as they are
+            dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            // no system bars sliding in over the player
+            dialog.window?.let { window ->
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+        }
         dialog.show()
+        dialog.findViewById<View>(com.google.android.material.R.id.m3_side_sheet)?.apply {
+            updateLayoutParams { width = (SIDE_WIDTH_DP * metrics.density).toInt() }
+            backgroundTintList = ColorStateList.valueOf(
+                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
+            )
+        }
         // The default sheet surface is a tinted container; use the theme's surface so OLED and
         // custom themes match the screen behind it.
         dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =

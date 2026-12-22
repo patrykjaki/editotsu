@@ -42,7 +42,7 @@
                     android:id="@+id/reviewUserAvatar"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:scaleType="fitCenter"
+                    android:scaleType="centerCrop"
                     tools:ignore="ContentDescription"
                     tools:srcCompat="@drawable/ic_round_person_24" />
             </com.google.android.material.card.MaterialCardView>
@@ -126,7 +126,7 @@
             android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:fontFamily="@font/poppins"
-            android:lineSpacingMultiplier="1.25"
+            android:lineSpacingMultiplier="1.1"
             android:maxLines="3"
             android:textColor="?attr/colorOnSurface"
             android:textSize="13sp"

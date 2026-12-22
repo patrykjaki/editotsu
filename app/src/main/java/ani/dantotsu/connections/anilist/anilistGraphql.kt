@@ -12,6 +12,63 @@ val standardPageInformation = """
 
 fun String.prepare() = this.trimIndent().replace("\n", " ").replace("""  """, "")
 
+/** One work in the list of a character, a staff member or a studio. */
+private val workMedia = """
+    id
+    idMal
+    isAdult
+    status(version: 2)
+    chapters
+    episodes
+    nextAiringEpisode { episode }
+    type
+    meanScore
+    popularity
+    startDate { year }
+    isFavourite
+    format
+    bannerImage
+    countryOfOrigin
+    coverImage { large }
+    title {
+      english
+      romaji
+      userPreferred
+    }
+    mediaListEntry {
+      progress
+      progressVolumes
+      private
+      score(format: POINT_100)
+      status
+    }
+""".prepare()
+
+val reviewInformation = """
+    id
+    mediaId
+    mediaType
+    summary
+    body(asHtml: true, htmlVersion: 2)
+    rating
+    ratingAmount
+    userRating
+    score
+    private
+    siteUrl
+    createdAt
+    updatedAt
+    user {
+      id
+      name
+      bannerImage
+      avatar {
+        medium
+        large
+      }
+    }
+""".prepare()
+
 fun characterInformation(includeMediaInfo: Boolean) = """
     id
     name {
@@ -28,7 +85,7 @@ fun characterInformation(includeMediaInfo: Boolean) = """
     }
     age
     gender,
-    ${if (includeMediaInfo) "bloodType, height { initial { metric imperial } min { metric imperial } max { metric imperial } }," else ""}
+    ${if (includeMediaInfo) "favourites, bloodType, height { initial { metric imperial } min { metric imperial } max { metric imperial } }," else ""}
     description
     dateOfBirth {
       year
@@ -54,32 +111,7 @@ fun characterInformation(includeMediaInfo: Boolean) = """
         }
         characterRole
         node {
-          id
-          idMal
-          isAdult
-          status(version: 2)
-          chapters
-          episodes
-          nextAiringEpisode { episode }
-          type
-          meanScore
-          isFavourite
-          format
-          bannerImage
-          countryOfOrigin
-          coverImage { large }
-          title {
-              english
-              romaji
-              userPreferred
-          }
-          mediaListEntry {
-              progress
-              progressVolumes
-              private
-              score(format: POINT_100)
-              status
-          }
+          $workMedia
         }
       }
     }""".prepare() else ""
@@ -96,34 +128,7 @@ fun studioInformation(page: Int, perPage: Int) = """
       edges {
         id
         node {
-          id
-          idMal
-          isAdult
-          status(version: 2)
-          chapters
-          episodes
-          nextAiringEpisode { episode }
-          type
-          meanScore,
-          popularity,
-          startDate{ year }
-          isFavourite
-          format
-          bannerImage
-          countryOfOrigin
-          coverImage { large }
-          title {
-              english
-              romaji
-              userPreferred
-          }
-          mediaListEntry {
-              progress
-              progressVolumes
-              private
-              score(format: POINT_100)
-              status
-          }
+          $workMedia
         }
       }
     }
@@ -158,6 +163,7 @@ fun staffInformation(page: Int, perPage: Int, includeDetails: Boolean = false) =
     homeTown,
     ${
     if (includeDetails) """
+    favourites
     description
     gender
     bloodType
@@ -171,34 +177,7 @@ fun staffInformation(page: Int, perPage: Int, includeDetails: Boolean = false) =
         staffRole
         id
         node {
-          id
-          idMal
-          isAdult
-          status(version: 2)
-          chapters
-          episodes
-          nextAiringEpisode { episode }
-          type
-          meanScore,
-          popularity,
-          startDate{ year }
-          isFavourite
-          format
-          bannerImage
-          countryOfOrigin
-          coverImage { large }
-          title {
-              english
-              romaji
-              userPreferred
-          }
-          mediaListEntry {
-              progress
-              progressVolumes
-              private
-              score(format: POINT_100)
-              status
-          }
+          $workMedia
         }
       }
     }
@@ -307,28 +286,7 @@ fun fullMediaInformation(id: Int) = """
     }
     reviews(perPage: 3, sort: SCORE_DESC) {
       nodes {
-        id
-        mediaId
-        mediaType
-        summary
-        body(asHtml: true, htmlVersion: 2)
-        rating
-        ratingAmount
-        userRating
-        score
-        private
-        siteUrl
-        createdAt
-        updatedAt
-        user {
-          id
-          name
-          bannerImage
-          avatar {
-            medium
-            large
-          }
-        }
+        $reviewInformation
       }
     }
     ${standardMediaInformation()}

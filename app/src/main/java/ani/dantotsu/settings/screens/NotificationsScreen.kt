@@ -46,6 +46,7 @@ object NotificationsScreen : SettingsScreen(
 
     override val activity get() = SettingsNotificationActivity::class.java
 
+    /** Only what needs AniList: the bell on a show works without an account. */
     private val loggedIn = { Anilist.token != null }
 
     private var isImportingLists = false
@@ -64,34 +65,33 @@ object NotificationsScreen : SettingsScreen(
     override fun sections() = listOf(
         Section(R.string.subscriptions, listOf(
             choiceRow(PrefName.SubscriptionNotificationInterval, R.string.subscriptions_checking_time,
-                R.drawable.ic_round_notifications_none_24, visible = loggedIn,
+                R.drawable.ic_round_notifications_none_24,
                 labels = { intervalNames(it, SubscriptionNotificationWorker.checkIntervals.map { m -> m.toInt() }) },
                 onChange = { host, _ -> reschedule(host) }).withLongClick { reschedule(it) },
-            actionRow("view_subscriptions", R.string.view_subscriptions, R.string.view_subscriptions_desc,
-                R.drawable.ic_round_search_24, visible = loggedIn,
+            actionRow("view_subscriptions", R.string.view_subscriptions, null,
+                R.drawable.ic_round_search_24,
                 onClick = { host, _ ->
                     SubscriptionsBottomDialog.newInstance(SubscriptionHelper.getSubscriptions())
                         .show(host.activity.supportFragmentManager, "subscriptions")
                 }),
             actionRow("import_lists", R.string.import_anilist_lists_to_subscriptions,
-                R.string.import_anilist_lists_to_subscriptions_desc, R.drawable.ic_round_playlist_add_24,
+                null, R.drawable.ic_round_playlist_add_24,
                 visible = loggedIn, onClick = { host, _ -> importLists(host) }),
             actionRow("import_statuses", R.string.import_anilist_statuses_to_subscriptions,
                 R.string.import_anilist_statuses_to_subscriptions_desc, R.drawable.ic_round_playlist_add_24,
                 visible = loggedIn, onClick = { host, _ -> importStatuses(host) }),
             switchRow(PrefName.SubscriptionCheckingNotifications, R.string.notification_for_checking_subscriptions,
-                R.string.notification_for_checking_subscriptions_desc, R.drawable.ic_round_smart_button_24,
-                visible = loggedIn).withLongClick { openSettings(it.activity, null) },
+                null, R.drawable.ic_round_smart_button_24).withLongClick { openSettings(it.activity, null) },
             switchRow(PrefName.SubscriptionPromptAtEnd, R.string.subscription_prompt_at_end,
-                R.string.subscription_prompt_at_end_desc, R.drawable.ic_round_smart_button_24, visible = loggedIn),
+                null, R.drawable.ic_round_smart_button_24),
         )),
         Section(R.string.settings_section_anilist_comments, listOf(
             actionRow(PrefName.AnilistFilteredTypes.name, R.string.anilist_notification_filters,
-                R.string.anilist_notification_filters_desc, R.drawable.ic_anilist, visible = loggedIn,
+                null, R.drawable.ic_anilist, visible = loggedIn,
                 keys = listOf(PrefName.AnilistFilteredTypes), onClick = { host, _ -> editFilters(host) }),
             Row(
                 id = PrefName.ShowNotificationRedDot.name, title = R.string.hide_notification_dot,
-                icon = R.drawable.ic_round_notifications_active_24, keys = listOf(PrefName.ShowNotificationRedDot),
+                icon = R.drawable.ic_round_notifications_active_24, visible = loggedIn, keys = listOf(PrefName.ShowNotificationRedDot),
                 kind = Kind.Switch(
                     get = { !PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) },
                     set = { _, hide -> PrefManager.setVal(PrefName.ShowNotificationRedDot, !hide) },
@@ -108,7 +108,7 @@ object NotificationsScreen : SettingsScreen(
         )),
         Section(R.string.settings_section_reliability, listOf(
             actionRow("notification_permission", R.string.notification_permission,
-                icon = R.drawable.ic_round_notifications_none_24, opensScreen = true, visible = loggedIn,
+                icon = R.drawable.ic_round_notifications_none_24, opensScreen = true,
                 current = { c ->
                     c.getString(if (ani.dantotsu.hasNotificationPermission(c)) R.string.notification_permission_on
                     else R.string.notification_permission_off)
@@ -118,7 +118,7 @@ object NotificationsScreen : SettingsScreen(
             Row(
                 id = PrefName.UseAlarmManager.name, title = R.string.use_alarm_manager_reliable,
                 summary = R.string.use_alarm_manager_reliable_desc, icon = R.drawable.ic_anilist,
-                advanced = true, visible = loggedIn, keys = listOf(PrefName.UseAlarmManager),
+                advanced = true, keys = listOf(PrefName.UseAlarmManager),
                 kind = Kind.Switch(get = { PrefManager.getVal(PrefName.UseAlarmManager) }, set = ::setAlarmManager),
             ),
         )),

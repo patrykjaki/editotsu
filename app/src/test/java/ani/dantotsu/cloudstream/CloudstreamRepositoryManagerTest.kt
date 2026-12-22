@@ -37,4 +37,15 @@ class CloudstreamRepositoryManagerTest {
         assertNull(CloudstreamRepositoryManager.resolveUrl("megarepo"))
         assertNull(CloudstreamRepositoryManager.resolveUrl("official"))
     }
+
+    /** Cloudstream's own repository keeps its list on the default branch. */
+    @Test
+    fun candidates_lookOnTheDefaultBranchToo() {
+        assertEquals(
+            listOf("builds", "HEAD").map { "https://raw.githubusercontent.com/owner/repo/$it/repo.json" },
+            CloudstreamRepositoryManager.candidates("owner/repo"),
+        )
+        assertEquals(listOf("https://example.com/repo.json"), CloudstreamRepositoryManager.candidates("https://example.com/repo.json"))
+        assertEquals(emptyList<String>(), CloudstreamRepositoryManager.candidates("official"))
+    }
 }

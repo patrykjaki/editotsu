@@ -1,5 +1,6 @@
 package ani.dantotsu.forum
 
+import ani.dantotsu.media.compactCount
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -48,7 +49,7 @@ class ThreadCommentItem(
         val likeColor = ContextCompat.getColor(context, R.color.yt_red)
         val notLikeColor = ContextCompat.getColor(context, R.color.bg_opp)
         viewBinding.commentLikeIcon.setColorFilter(if (comment.isLiked == true) likeColor else notLikeColor)
-        viewBinding.commentLikeCount.text = (comment.likeCount ?: 0).toString()
+        viewBinding.commentLikeCount.text = compactCount(comment.likeCount ?: 0)
 
         // Blocker 3: mutation-only controls hidden without a session; the
         // click path can never dispatch while logged out.
@@ -64,7 +65,7 @@ class ThreadCommentItem(
                         comment.isLiked = !(comment.isLiked ?: false)
                         val count = comment.likeCount ?: 0
                         comment.likeCount = if (comment.isLiked == true) count + 1 else (count - 1).coerceAtLeast(0)
-                        viewBinding.commentLikeCount.text = (comment.likeCount ?: 0).toString()
+                        viewBinding.commentLikeCount.text = compactCount(comment.likeCount ?: 0)
                         viewBinding.commentLikeIcon.setColorFilter(if (comment.isLiked == true) likeColor else notLikeColor)
                     }
                 }

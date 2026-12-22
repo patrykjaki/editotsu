@@ -9,6 +9,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -51,13 +52,10 @@ class ReviewActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             val bottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            binding.listToolbar.updateLayoutParams { height = 64f.px + topInset }
             binding.listToolbar.updatePadding(top = topInset)
-            // item_reviews.xml has 8dp horizontal margin; 8dp here lands on the 16dp gutter.
-            binding.listRecyclerView.updatePadding(
-                left = 8f.px,
-                right = 8f.px,
-                bottom = bottomInset + 16f.px
-            )
+            // item_reviews.xml brings the 16dp gutter itself.
+            binding.listRecyclerView.updatePadding(left = 0, right = 0, bottom = bottomInset + 16f.px)
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)

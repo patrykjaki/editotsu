@@ -1,6 +1,7 @@
 package ani.dantotsu.connections.anilist
 
 import android.util.Base64
+import ani.dantotsu.App
 import ani.dantotsu.Mapper
 import ani.dantotsu.R
 import ani.dantotsu.checkGenreTime
@@ -9,6 +10,7 @@ import ani.dantotsu.connections.anilist.Anilist.authorRoles
 import ani.dantotsu.connections.anilist.Anilist.executeQuery
 import ani.dantotsu.connections.anilist.api.FeedResponse
 import ani.dantotsu.connections.anilist.api.Activity
+import ani.dantotsu.connections.ListEntry
 import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.connections.anilist.api.MediaEdge
 import ani.dantotsu.connections.anilist.api.MediaList
@@ -30,7 +32,6 @@ import ani.dantotsu.home.buildWatchNext
 import ani.dantotsu.home.completedTimestampSec
 import ani.dantotsu.home.sameSeriesName
 import ani.dantotsu.isOnline
-import ani.dantotsu.logError
 import ani.dantotsu.home.status.sortUserStatusList
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
@@ -45,6 +46,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.tryWithSuspend
+import ani.dantotsu.widgets.WidgetKind
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -128,7 +130,10 @@ class AnilistQueries {
 
         PrefManager.setVal(PrefName.AnilistUserName, user.name)
         Anilist.userid = user.id
+        val signedInNow = PrefManager.getVal<String>(PrefName.AnilistUserId) != user.id.toString()
         PrefManager.setVal(PrefName.AnilistUserId, user.id.toString())
+        // Not only once the app is left: by then the widgets should have the new account's data.
+        if (signedInNow) App.instance?.let(WidgetKind::followApp)
         Anilist.username = user.name
         Anilist.bg = user.bannerImage
         Anilist.avatar = user.avatar?.medium
@@ -190,6 +195,18 @@ class AnilistQueries {
         return MalLookupResult.Found(id)
     }
 
+    /** Where the user's list has this title right now, never from the cache. */
+    suspend fun listEntry(mediaId: Int): ListEntry {
+        if (Anilist.token == null) return ListEntry.Unknown // signed out, every title looks unlisted
+        val media = executeQuery<Query.Media>(
+            """{Media(id: $mediaId){id mediaListEntry{progress status}}}""",
+            force = true,
+            bypassCache = true,
+        )?.data?.media ?: return ListEntry.Unknown
+        val entry = media.mediaListEntry ?: return ListEntry.None
+        return ListEntry.Found(entry.progress ?: 0, entry.status?.toString())
+    }
+
     suspend fun getMedia(id: Int, mal: Boolean = false, type: String? = null): Media? {
         val typeArg = if (type != null) "type: $type," else ""
         val response = executeQuery<Query.Media>(
@@ -217,6 +234,14 @@ class AnilistQueries {
         return fetchedMediaList.map {
             Media(it)
         }
+    }
+
+    /** Adds what only MyAnimeList knows: its name and type, and the opening and ending songs. */
+    suspend fun addMalInfo(media: Media) {
+        if (media.idMAL == null && media.id != 0) {
+            media.idMAL = ani.dantotsu.others.IdMappers.getMalId(media.id)
+        }
+        if (media.idMAL != null) MalScraper.loadMedia(media)
     }
 
     fun mediaDetails(media: Media): Media {
@@ -415,16 +440,7 @@ class AnilistQueries {
                             // restoration completes. In that window an unauthenticated details
                             // response has no mediaListEntry; preserve the status carried by the
                             // restored Media instead of falsely rendering "Add to list".
-                            media.isListPrivate = false
-                            media.userStatus = null
-                            media.userListId = null
-                            media.userProgress = null
-                            media.userProgressVolumes = null
-                            media.userScore = 0
-                            media.userRepeat = 0
-                            media.userUpdatedAt = null
-                            media.userCompletedAt = FuzzyDate()
-                            media.userStartedAt = FuzzyDate()
+                            media.clearListEntry()
                         }
 
                         if (media.anime != null) {
@@ -555,20 +571,7 @@ class AnilistQueries {
                     }
                 }
             }
-            val mal = async {
-                // Upstream e5f41fe9: backfill idMAL before scraping so
-                // intro/outro links resolve even when the ID is missing.
-                if (media.idMAL == null) {
-                    anilist.await()
-                }
-                if (media.idMAL == null && media.id != 0) {
-                    media.idMAL = ani.dantotsu.others.IdMappers.getMalId(media.id)
-                }
-                if (media.idMAL != null) {
-                    MalScraper.loadMedia(media)
-                }
-            }
-            awaitAll(anilist, mal)
+            anilist.await()
         }
         return media
     }
@@ -599,15 +602,7 @@ class AnilistQueries {
                                 media.userStartedAt = startedAt ?: FuzzyDate()
                             }
                         } else {
-                            media.isListPrivate = false
-                            media.userStatus = null
-                            media.userListId = null
-                            media.userProgress = null
-                            media.userProgressVolumes = null
-                            media.userRepeat = 0
-                            media.userUpdatedAt = null
-                            media.userCompletedAt = FuzzyDate()
-                            media.userStartedAt = FuzzyDate()
+                            media.clearListEntry()
                         }
                     }
 
@@ -628,7 +623,7 @@ class AnilistQueries {
         var page = 0
 
         suspend fun getNextPage(page: Int): List<Media> {
-            val response = executeQuery<Query.User>("""{${favMediaQuery(anime, page, id)}}""")
+            val response = executeQuery<Query.User>("""{${favMediaQuery(anime, page, id)}}""", force = id != null)
             val favourites = response?.data?.user?.favourites
             val apiMediaList = if (anime) favourites?.anime else favourites?.manga
             hasNextPage = apiMediaList?.pageInfo?.hasNextPage ?: false
@@ -1361,6 +1356,8 @@ class AnilistQueries {
                 category = AnilistCacheCategory.USER_LIST,
                 freshTtlMs = 2 * 60_000L,
             ),
+            // Lists are public: another user's list opens signed out too.
+            force = true,
             bypassCache = bypassCache,
         )
 
@@ -1607,6 +1604,29 @@ class AnilistQueries {
         }
     }
 
+    /** Another [page] of the same search. */
+    suspend fun searchAniManga(r: AniMangaSearchResults, page: Int, adultOnly: Boolean = false) = searchAniManga(
+        r.type,
+        page,
+        r.perPage,
+        r.search,
+        r.sort,
+        r.genres,
+        r.tags,
+        r.status,
+        r.source,
+        r.format,
+        r.countryOfOrigin,
+        r.isAdult,
+        r.onList,
+        r.excludedGenres,
+        r.excludedTags,
+        r.startYear,
+        r.seasonYear,
+        r.season,
+        adultOnly = adultOnly,
+    )
+
     suspend fun searchAniManga(
         type: String,
         page: Int? = null,
@@ -1763,18 +1783,7 @@ class AnilistQueries {
             val responseArray = arrayListOf<Character>()
             response.characters?.forEach { i ->
                 responseArray.add(
-                    Character(
-                        i.id,
-                        i.name?.full,
-                        i.image?.medium ?: i.image?.large,
-                        null,
-                        null.toString(),
-                        i.isFavourite ?: false,
-                        i.description,
-                        i.age,
-                        i.gender,
-                        i.dateOfBirth,
-                    )
+                    i.toCharacter()
                 )
             }
 
@@ -1966,18 +1975,7 @@ class AnilistQueries {
         }?.toMutableList() ?: mutableListOf()
 
         val characters = data.characters?.characters?.map { i ->
-            Character(
-                i.id,
-                i.name?.full,
-                i.image?.medium ?: i.image?.large,
-                null,
-                null.toString(),
-                i.isFavourite ?: false,
-                i.description,
-                i.age,
-                i.gender,
-                i.dateOfBirth,
-            )
+            i.toCharacter()
         }?.toMutableList() ?: mutableListOf()
 
         val staff = data.staff?.staff?.mapNotNull { i ->
@@ -2304,6 +2302,7 @@ Page(page:$page,perPage:50) {
                 }?.distinctBy { it.id }?.let { ArrayList(it) },
                 bloodType = i.bloodType?.takeIf { it.isNotBlank() },
                 height = ani.dantotsu.media.AnilistBioParser.formatHeight(i.height),
+                favourites = i.favourites ?: 0,
             )
         }
         return character
@@ -2378,6 +2377,7 @@ Page(page:$page,perPage:50) {
                     author.image = it
                 }
                 author.age = query.age
+                author.favourites = query.favourites ?: 0
                 author.yearsActive = query.yearsActive?.takeIf { it.isNotEmpty() }
                 author.homeTown = query.homeTown?.takeIf { it.isNotBlank() }
                 author.dateOfDeath = query.dateOfDeath?.toStringOrEmpty()?.takeIf { it.isNotBlank() }
@@ -2648,7 +2648,7 @@ Page(page:$page,perPage:50) {
     }
 
     suspend fun getThreadDetails(threadId: Int): ani.dantotsu.connections.anilist.api.ForumThreadsResponse? {
-        val query = """{Thread(id:$threadId){id title body userId replyCount viewCount isLocked isSticky isSubscribed isLiked likeCount createdAt updatedAt siteUrl user{id name avatar{medium large}bannerImage}categories{id name}mediaCategories{id title{userPreferred}coverImage{medium}}}}"""
+        val query = """{Thread(id:$threadId){id title body(asHtml:true,htmlVersion:2)userId replyCount viewCount isLocked isSticky isSubscribed isLiked likeCount createdAt updatedAt siteUrl user{id name avatar{medium large}bannerImage}categories{id name}mediaCategories{id title{userPreferred}coverImage{medium}}}}"""
         return executeQuery(query, force = true)
     }
 
@@ -2699,3 +2699,17 @@ data class UserBioResponse(
  */
 internal fun escapeGraphqlString(raw: String): String =
     raw.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+
+/** Without a role: it is not shown as part of one title. */
+private fun ani.dantotsu.connections.anilist.api.Character.toCharacter() = Character(
+    id,
+    name?.full,
+    image?.medium ?: image?.large,
+    null,
+    null.toString(),
+    isFavourite ?: false,
+    description,
+    age,
+    gender,
+    dateOfBirth,
+)

@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
         android:fontFamily="@font/poppins"
-        android:lineSpacingMultiplier="1.25"
+        android:lineSpacingMultiplier="1.1"
         android:text="@string/exporting_requires_encryption"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="13sp"

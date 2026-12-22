@@ -13,6 +13,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.animethemes.ThemeRowShape
 import ani.dantotsu.databinding.FragmentCalendarDayBinding
 import ani.dantotsu.databinding.ItemCalendarEntryBinding
@@ -38,6 +39,7 @@ class CalendarDayFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val position = requireArguments().getInt(ARG_POSITION)
         val filtered = requireArguments().getBoolean(ARG_FILTERED)
+        binding.calendarDayList.scrollUnderNavBar()
         binding.calendarDayList.layoutManager = LinearLayoutManager(requireContext())
         model.getCalendar().observe(viewLifecycleOwner) { week ->
             val day = week?.entries?.toList()?.getOrNull(position) ?: return@observe

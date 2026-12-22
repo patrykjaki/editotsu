@@ -1,12 +1,12 @@
 package ani.dantotsu.download
 
+import ani.dantotsu.download.manga.MangaSafProbe
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import ani.dantotsu.download.DownloadCompat.Companion.removeDownloadCompat
 import ani.dantotsu.download.DownloadCompat.Companion.removeMediaCompat
-import ani.dantotsu.download.manga.MangaDownloadValidator
 import ani.dantotsu.download.manga.MangaDownloadReconciliation
 import ani.dantotsu.download.manga.MangaPhysicalDelete
 import ani.dantotsu.download.manga.MangaReconcileProbe
@@ -189,13 +189,13 @@ class DownloadsManager(private val context: Context) {
         if (directory?.exists() == true) {
             val deleted = directory.deleteRecursively(context, false)
             if (deleted) {
-                snackString("Successfully deleted")
+                snackString("Deleted")
             } else {
-                snackString("Failed to delete directory")
+                snackString("Couldn't delete it")
                 return
             }
         } else {
-            snackString("Directory does not exist")
+            snackString("Already gone")
             cleanDownloads()
         }
         val safeTitle = title.findValidName()
@@ -323,14 +323,17 @@ class DownloadsManager(private val context: Context) {
                     DocumentFile.fromTreeUri(context, oldUri) ?: throw Exception("Old base is null")
                 val newBase =
                     DocumentFile.fromTreeUri(context, newUri) ?: throw Exception("New base is null")
-                val folder =
-                    oldBase.findFolder(BASE_LOCATION) ?: throw Exception("Base folder not found")
+                val folder = oldBase.downloadsFolder(oldUri) ?: throw Exception("Base folder not found")
+                val folderName = folder.name ?: throw Exception("Base folder has no name")
                 // storage 3: one suspending transfer; skipEmptyFiles = false as before.
                 val result = folder.toStorageFile(context).moveTo(newBase.toStorageFile(context)) {
                     skipEmptyFiles = false
                 }
                 when (result) {
-                    is TransferResult.Success<*> -> finished(true, "Successfully moved downloads")
+                    is TransferResult.Success<*> -> {
+                        rememberDownloadsFolder(newUri, folderName)
+                        finished(true, "Successfully moved downloads")
+                    }
                     is TransferResult.Skipped -> finished(false, "Move skipped: target already exists")
                     is TransferResult.Failure -> {
                         when (result.errorCode) {
@@ -342,11 +345,13 @@ class DownloadsManager(private val context: Context) {
                             // gone from the source.
                             TransferErrorCode.INVALID_TARGET -> {
                                 val moved = isMoveVerified(
-                                    targetHasBase = newBase.findFile(BASE_LOCATION)?.isDirectory == true,
-                                    sourceHasBase = oldBase.findFile(BASE_LOCATION)?.exists() == true,
+                                    targetHasBase = newBase.findFile(folderName)?.isDirectory == true,
+                                    sourceHasBase = oldBase.findFile(folderName)?.exists() == true,
                                 )
-                                if (moved) finished(true, "Successfully moved downloads")
-                                else finished(false, "Invalid target folder")
+                                if (moved) {
+                                    rememberDownloadsFolder(newUri, folderName)
+                                    finished(true, "Successfully moved downloads")
+                                } else finished(false, "Invalid target folder")
                             }
                             TransferErrorCode.NO_SPACE_LEFT_ON_TARGET ->
                                 finished(false, "No space left on target path")
@@ -541,45 +546,11 @@ class DownloadsManager(private val context: Context) {
         // Deleted, Present → Failed, throw → Unavailable. The provider's own
         // return value never decides success — only the post-probe does — and
         // `deleteRecursively` is not on this path at all.
-        val base = baseDirectory
-            ?: return@withContext MangaChapterDeleteResult.Unavailable(
-                "manga SAF root unresolvable; absence unverifiable"
-            )
-        val treeUri = mangaProbeTreeUri()
-            ?: return@withContext MangaChapterDeleteResult.Unavailable(
-                "manga SAF root unresolvable; absence unverifiable"
-            )
-        val provider = MangaSafDelete.systemProvider(context, treeUri)
-        val baseId = DocumentsContract.getDocumentId(base.uri)
-        val target = MangaSafDelete.chapterLookup(provider, baseId, safeTitle, safeChapter)
-        val physical = MangaSafDelete.runAuthoritativeDelete(
-            preProbe = target,
-            deleteTree = { id -> MangaSafDelete.deleteTree(provider, id) },
-            postProbe = target,
-        )
-        when (physical) {
-            is MangaPhysicalDelete.Outcome.Unavailable ->
-                return@withContext MangaChapterDeleteResult.Unavailable(physical.reason)
-            is MangaPhysicalDelete.Outcome.Failed -> {
-                if (toast) snackString("Failed to delete directory")
-                return@withContext MangaChapterDeleteResult.Failed(physical.reason)
-            }
-            is MangaPhysicalDelete.Outcome.VerifiedAbsent,
-            is MangaPhysicalDelete.Outcome.Deleted,
-            -> Unit // verified state: proceed to metadata cleanup below
-        }
-        val dirExisted = physical is MangaPhysicalDelete.Outcome.Deleted
-        val dirDeleted = physical is MangaPhysicalDelete.Outcome.Deleted
-        val metadataRemoved =
-            metadataStore.transact { it.removeAll { it.titleName == safeTitle && it.chapterName == safeChapter && it.type == MediaType.MANGA } }
-        if (toast) {
-            if (metadataRemoved || dirDeleted) snackString("Successfully deleted")
-            else snackString("Directory does not exist")
-        }
-        decideMangaChapterDeleteOutcome(
-            metadataRemoved = metadataRemoved,
-            dirExisted = dirExisted,
-            dirDeleted = dirDeleted,
+        deleteMangaTree(
+            baseDirectory,
+            toast,
+            lookup = { provider, baseId -> MangaSafDelete.chapterLookup(provider, baseId, safeTitle, safeChapter) },
+            owns = { it.titleName == safeTitle && it.chapterName == safeChapter && it.type == MediaType.MANGA },
         )
     }
 
@@ -611,17 +582,32 @@ class DownloadsManager(private val context: Context) {
         // Explicit authoritative deletion (see removeMangaChapterBlocking): the
         // title probe, provider-level delete, and post-probe decide; the
         // provider's return value never does.
+        deleteMangaTree(
+            baseDirectory,
+            toast,
+            lookup = { provider, baseId -> MangaSafDelete.titleLookup(provider, baseId, safeTitle) },
+            owns = { it.titleName == safeTitle && it.type == MediaType.MANGA },
+        )
+    }
+
+    /** The files first, then their entries: [lookup] finds the folder to delete, [owns] the entries in it. */
+    private suspend fun deleteMangaTree(
+        baseDirectory: DocumentFile?,
+        toast: Boolean,
+        lookup: (provider: MangaSafDelete.Provider, baseId: String) -> () -> MangaSafProbe.ChildLookup,
+        owns: (DownloadedType) -> Boolean,
+    ): MangaChapterDeleteResult {
         val base = baseDirectory
-            ?: return@withContext MangaChapterDeleteResult.Unavailable(
+            ?: return MangaChapterDeleteResult.Unavailable(
                 "manga SAF root unresolvable; absence unverifiable"
             )
         val treeUri = mangaProbeTreeUri()
-            ?: return@withContext MangaChapterDeleteResult.Unavailable(
+            ?: return MangaChapterDeleteResult.Unavailable(
                 "manga SAF root unresolvable; absence unverifiable"
             )
         val provider = MangaSafDelete.systemProvider(context, treeUri)
         val baseId = DocumentsContract.getDocumentId(base.uri)
-        val target = MangaSafDelete.titleLookup(provider, baseId, safeTitle)
+        val target = lookup(provider, baseId)
         val physical = MangaSafDelete.runAuthoritativeDelete(
             preProbe = target,
             deleteTree = { id -> MangaSafDelete.deleteTree(provider, id) },
@@ -629,10 +615,10 @@ class DownloadsManager(private val context: Context) {
         )
         when (physical) {
             is MangaPhysicalDelete.Outcome.Unavailable ->
-                return@withContext MangaChapterDeleteResult.Unavailable(physical.reason)
+                return MangaChapterDeleteResult.Unavailable(physical.reason)
             is MangaPhysicalDelete.Outcome.Failed -> {
-                if (toast) snackString("Failed to delete directory")
-                return@withContext MangaChapterDeleteResult.Failed(physical.reason)
+                if (toast) snackString("Couldn't delete it")
+                return MangaChapterDeleteResult.Failed(physical.reason)
             }
             is MangaPhysicalDelete.Outcome.VerifiedAbsent,
             is MangaPhysicalDelete.Outcome.Deleted,
@@ -641,12 +627,12 @@ class DownloadsManager(private val context: Context) {
         val dirExisted = physical is MangaPhysicalDelete.Outcome.Deleted
         val dirDeleted = physical is MangaPhysicalDelete.Outcome.Deleted
         val metadataRemoved =
-            metadataStore.transact { it.removeAll { it.titleName == safeTitle && it.type == MediaType.MANGA } }
+            metadataStore.transact { it.removeAll(owns) }
         if (toast) {
-            if (metadataRemoved || dirDeleted) snackString("Successfully deleted")
-            else snackString("Directory does not exist")
+            if (metadataRemoved || dirDeleted) snackString("Deleted")
+            else snackString("Already gone")
         }
-        decideMangaChapterDeleteOutcome(
+        return decideMangaChapterDeleteOutcome(
             metadataRemoved = metadataRemoved,
             dirExisted = dirExisted,
             dirDeleted = dirDeleted,
@@ -685,7 +671,7 @@ class DownloadsManager(private val context: Context) {
                 is MangaPhysicalDelete.Outcome.Unavailable ->
                     return@withContext MangaChapterDeleteResult.Unavailable(physical.reason)
                 is MangaPhysicalDelete.Outcome.Failed -> {
-                    if (toast) snackString("Failed to delete directory")
+                    if (toast) snackString("Couldn't delete it")
                     return@withContext MangaChapterDeleteResult.Failed(physical.reason)
                 }
                 is MangaPhysicalDelete.Outcome.VerifiedAbsent,
@@ -699,8 +685,8 @@ class DownloadsManager(private val context: Context) {
             val dirDeleted = physical is MangaPhysicalDelete.Outcome.Deleted && purge.hadChildren
             val metadataRemoved = metadataStore.transact { it.removeAll { it.type == MediaType.MANGA } }
             if (toast) {
-                if (metadataRemoved || dirDeleted) snackString("Successfully deleted")
-                else snackString("Directory does not exist")
+                if (metadataRemoved || dirDeleted) snackString("Deleted")
+                else snackString("Already gone")
             }
             decideMangaChapterDeleteOutcome(
                 metadataRemoved = metadataRemoved,
@@ -720,12 +706,12 @@ class DownloadsManager(private val context: Context) {
         if (directory?.exists() == true) {
             val deleted = directory.deleteRecursively(context, false)
             if (deleted) {
-                if (toast) snackString("Successfully deleted")
+                if (toast) snackString("Deleted")
             } else {
-                snackString("Failed to delete directory")
+                snackString("Couldn't delete it")
             }
         } else if (toast) {
-            snackString("Directory does not exist")
+            snackString("Already gone")
         }
     }
 
@@ -740,12 +726,12 @@ class DownloadsManager(private val context: Context) {
         if (directory?.exists() == true) {
             val deleted = directory.deleteRecursively(context, false)
             if (deleted) {
-                snackString("Successfully deleted")
+                snackString("Deleted")
             } else {
-                snackString("Failed to delete directory")
+                snackString("Couldn't delete it")
             }
         } else {
-            snackString("Directory does not exist")
+            snackString("Already gone")
         }
 
         metadataStore.transact { it.removeAll { it.type == type } }
@@ -769,11 +755,38 @@ class DownloadsManager(private val context: Context) {
             )
         }
 
-        private const val BASE_LOCATION = "Dantotsu"
         private const val MANGA_SUB_LOCATION = "Manga"
         private const val ANIME_SUB_LOCATION = "Anime"
         private const val NOVEL_SUB_LOCATION = "Novel"
+        private const val DOWNLOADS_FOLDER_KEY = "downloads_folder"
 
+        /**
+         * The app's folder inside the directory the user picked ([root]), or null when there is
+         * none yet. The name is settled once per directory and then kept: see [pickDownloadsFolder].
+         */
+        private fun DocumentFile.downloadsFolder(root: Uri): DocumentFile? {
+            val known = knownDownloadsFolder(root)
+            if (known != null) return findFolder(known)
+            val candidates = listOf(DOWNLOADS_FOLDER, OLD_DOWNLOADS_FOLDER).associateWith { findFolder(it) }
+            val name = pickDownloadsFolder { candidate ->
+                candidates[candidate]?.listFiles().orEmpty().any {
+                    it.isDirectory && it.name in setOf(MANGA_SUB_LOCATION, ANIME_SUB_LOCATION, NOVEL_SUB_LOCATION)
+                }
+            }
+            return candidates[name]?.also { rememberDownloadsFolder(root, it.name ?: name) }
+        }
+
+        private fun DocumentFile.downloadsFolderOrNew(root: Uri): DocumentFile? = synchronized(lock) {
+            downloadsFolder(root) ?: createDirectory(knownDownloadsFolder(root) ?: DOWNLOADS_FOLDER)
+                ?.also { rememberDownloadsFolder(root, it.name ?: DOWNLOADS_FOLDER) }
+        }
+
+        private fun knownDownloadsFolder(root: Uri): String? =
+            PrefManager.getCustomVal(DOWNLOADS_FOLDER_KEY, "")
+                .takeIf { it.startsWith("$root\n") }?.substringAfter('\n')
+
+        private fun rememberDownloadsFolder(root: Uri, name: String) =
+            PrefManager.setCustomVal(DOWNLOADS_FOLDER_KEY, "$root\n$name")
 
         /**
          * Get and create a base directory for the given type
@@ -786,7 +799,7 @@ class DownloadsManager(private val context: Context) {
             val baseDirectory = Uri.parse(PrefManager.getVal<String>(PrefName.DownloadsDir))
             if (baseDirectory == Uri.EMPTY) return null
             var base = DocumentFile.fromTreeUri(context, baseDirectory) ?: return null
-            base = base.findOrCreateFolder(BASE_LOCATION, false) ?: return null
+            base = base.downloadsFolderOrNew(baseDirectory) ?: return null
             return when (type) {
                 MediaType.MANGA -> {
                     base.findOrCreateFolder(MANGA_SUB_LOCATION, false)
@@ -831,7 +844,7 @@ class DownloadsManager(private val context: Context) {
         private fun findBaseDirectory(context: Context, type: MediaType): DocumentFile? {
             val baseDirectory = Uri.parse(PrefManager.getVal<String>(PrefName.DownloadsDir))
             if (baseDirectory == Uri.EMPTY) return null
-            val base = DocumentFile.fromTreeUri(context, baseDirectory)?.findFile(BASE_LOCATION)
+            val base = DocumentFile.fromTreeUri(context, baseDirectory)?.downloadsFolder(baseDirectory)
                 ?: return null
             val sub = when (type) {
                 MediaType.MANGA -> MANGA_SUB_LOCATION
@@ -885,7 +898,7 @@ class DownloadsManager(private val context: Context) {
             val baseDirectory = Uri.parse(PrefManager.getVal<String>(PrefName.DownloadsDir))
             if (baseDirectory == Uri.EMPTY) return null
             val base = DocumentFile.fromTreeUri(context, baseDirectory) ?: return null
-            return base.findOrCreateFolder(BASE_LOCATION, false)
+            return base.downloadsFolderOrNew(baseDirectory)
         }
 
         private val lock = Any()

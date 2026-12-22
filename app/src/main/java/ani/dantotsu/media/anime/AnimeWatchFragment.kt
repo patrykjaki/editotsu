@@ -1,32 +1,32 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.refreshed
+import ani.dantotsu.media.DownloadBroadcast
+import ani.dantotsu.media.registerDownloadReceiver
+import ani.dantotsu.media.setGrid
+import ani.dantotsu.media.bindScrollTop
+import ani.dantotsu.media.withDownloadFolder
+import ani.dantotsu.media.setSubscribed
+import ani.dantotsu.media.openExtensionSettings
+import ani.dantotsu.settings.settings
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.Toast
 import androidx.annotation.OptIn
-import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
 import androidx.core.math.MathUtils
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
 import ani.dantotsu.databinding.FragmentMediaSourceBinding
@@ -37,38 +37,23 @@ import ani.dantotsu.download.DownloadsManager.Companion.getSubDirectory
 import ani.dantotsu.download.anime.AnimeDownloader
 import ani.dantotsu.download.anime.AnimeDownloaderService
 import ani.dantotsu.download.findValidName
-import ani.dantotsu.dp
 import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
-import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.notifications.subscription.SubscriptionHelper
-import ani.dantotsu.notifications.subscription.SubscriptionHelper.Companion.saveSubscription
-import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.parsers.AnimeParser
 import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.HAnimeSources
-import ani.dantotsu.setBaseline
 import ani.dantotsu.setNavigationTheme
-import ani.dantotsu.toPx
-import ani.dantotsu.settings.extensionprefs.AnimeSourcePreferencesFragment
-import ani.dantotsu.settings.extensionprefs.sourceChoiceLabels
-import ani.dantotsu.settings.rows.ChoiceOption
-import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
-import ani.dantotsu.util.StoragePermissions.Companion.accessAlertDialog
-import ani.dantotsu.util.StoragePermissions.Companion.hasDirAccess
-import ani.dantotsu.util.customAlertDialog
 import com.anggrayudi.storage.file.extension
-import com.google.android.material.appbar.AppBarLayout
-import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -77,9 +62,6 @@ import kotlinx.coroutines.withContext
 import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListener, ani.dantotsu.others.TabScrollable {
     override fun scrollToTop() {
@@ -118,46 +100,18 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val intentFilter = IntentFilter().apply {
-            addAction(ACTION_DOWNLOAD_STARTED)
-            addAction(ACTION_DOWNLOAD_FINISHED)
-            addAction(ACTION_DOWNLOAD_FAILED)
-            addAction(ACTION_DOWNLOAD_PROGRESS)
-        }
-
-        ContextCompat.registerReceiver(
-            requireContext(),
-            downloadStatusReceiver,
-            intentFilter,
-            ContextCompat.RECEIVER_EXPORTED
-        )
+        registerDownloadReceiver(downloadStatusReceiver)
 
 
         binding.mediaSourceRecycler.updatePadding(bottom = binding.mediaSourceRecycler.paddingBottom + navBarHeight)
-        screenWidth = resources.displayMetrics.widthPixels.dp
-
-        var maxGridSize = (screenWidth / 100f).roundToInt()
-        maxGridSize = max(4, maxGridSize - (maxGridSize % 2))
-
-        val gridLayoutManager = GridLayoutManager(requireContext(), maxGridSize)
-
-        gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int): Int {
-                val style = episodeAdapter.getItemViewType(position)
-
-                return when (position) {
-                    0 -> maxGridSize
-                    else -> when (style) {
-                        0 -> maxGridSize
-                        1 -> 2
-                        2 -> 1
-                        else -> maxGridSize
-                    }
-                }
+        val gridLayoutManager = binding.setGrid { position, columns ->
+            if (position == 0) return@setGrid columns
+            when (episodeAdapter.getItemViewType(position)) {
+                1 -> 2
+                2 -> 1
+                else -> columns
             }
         }
-
-        binding.mediaSourceRecycler.layoutManager = gridLayoutManager
 
         binding.mediaSourceSwipeRefresh.apply {
             holdWhileRefreshing = true
@@ -184,23 +138,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
             }
         }
 
-        binding.ScrollTop.setOnClickListener {
-            binding.mediaSourceRecycler.scrollToPosition(10)
-            binding.mediaSourceRecycler.smoothScrollToPosition(0)
-        }
-        binding.mediaSourceRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                super.onScrolled(recyclerView, dx, dy)
-
-                val position = gridLayoutManager.findFirstVisibleItemPosition()
-                if (position > 2) {
-                    binding.ScrollTop.translationY = -(navBarHeight + 12.toPx).toFloat()
-                    binding.ScrollTop.visibility = View.VISIBLE
-                } else {
-                    binding.ScrollTop.visibility = View.GONE
-                }
-            }
-        })
+        binding.bindScrollTop(gridLayoutManager)
         model.scrolledToTop.observe(viewLifecycleOwner) {
             if (it) binding.mediaSourceRecycler.scrollToPosition(0)
         }
@@ -524,6 +462,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         val selected = model.loadSelected(media)
         model.watchSources?.get(selected.sourceIndex)?.showUserTextListener = null
         val previousSourceIndex = selected.sourceIndex
+        // the languages of another source are numbered differently
+        if (selected.sourceIndex != i) selected.langIndex = ani.dantotsu.media.DefaultLanguage.of(model.watchSources?.get(i))
         selected.sourceIndex = i
         selected.server = null
         model.saveSelected(media.id, selected, media)
@@ -596,58 +536,12 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
     fun onNotificationPressed(subscribed: Boolean, source: String) {
         this.subscribed = subscribed
-        saveSubscription(media, subscribed)
-        if (subscribed) {
-            SubscriptionHelper.saveSource(media.id, source)
-            // Only what comes after the list shown now counts as new.
-            SubscriptionHelper.saveLatest(
-                media.id,
-                maxOf(media.anime?.episodes?.values?.maxOfOrNull { it.number.toFloatOrNull() ?: 0f } ?: 0f, media.userProgress?.toFloat() ?: 0f)
-            )
-            activity?.let {
-                if (!ani.dantotsu.requestNotificationPermission(it)) {
-                    snackString(getString(R.string.notifications_off_for_app))
-                    return
-                }
-            }
-        }
-        snackString(
-            if (subscribed) getString(R.string.subscribed_notification, source)
-            else getString(R.string.unsubscribed_notification)
-        )
+        val latest = media.anime?.episodes?.values?.maxOfOrNull { it.number.toFloatOrNull() ?: 0f } ?: 0f
+        setSubscribed(media, subscribed, source, latest)
     }
 
     fun openSettings(pkg: AnimeExtension.Installed) {
-        val changeUIVisibility: (Boolean) -> Unit = { show ->
-            if (isAdded) (activity as? MediaDetailsActivity)?.setSourcePrefsVisible(!show)
-        }
-        val allSettings = pkg.sources.filterIsInstance<ConfigurableAnimeSource>()
-        if (allSettings.isEmpty()) {
-            Toast.makeText(requireContext(), getString(R.string.extensions_not_configurable), Toast.LENGTH_SHORT)
-                .show()
-            return
-        }
-        val open: (ConfigurableAnimeSource) -> Unit = { source ->
-            changeUIVisibility(false)
-            val fragment = AnimeSourcePreferencesFragment().getInstance(source.id, pkg.name) {
-                changeUIVisibility(true)
-                loadEpisodes(media.selected!!.sourceIndex, true)
-            }
-            parentFragmentManager.beginTransaction()
-                .setCustomAnimations(R.anim.slide_up, R.anim.slide_down)
-                .replace(R.id.fragmentExtensionsContainer, fragment)
-                .addToBackStack(null)
-                .commit()
-        }
-        if (allSettings.size > 1) {
-            ChoiceSheet.single(
-                requireContext(), getString(R.string.extensions_select_source),
-                sourceChoiceLabels(allSettings.map { it.name }, allSettings.map { it.lang }).map { ChoiceOption(it) },
-                -1,
-            ) { which -> open(allSettings[which]) }
-        } else {
-            open(allSettings[0])
-        }
+        openExtensionSettings(pkg.name, pkg.settings()) { loadEpisodes(media.selected!!.sourceIndex, true) }
     }
 
     /**
@@ -688,25 +582,12 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
             return
         }
         activity?.let {
-            if (!hasDirAccess(it)) {
-                (it as MediaDetailsActivity).accessAlertDialog(it.launcher) { success ->
-                    if (success) {
-                        model.onEpisodeClick(
-                            media =  media,
-                            manager =  requireActivity().supportFragmentManager,
-                            isDownload = true,
-                            episodes = episodesToDownload
-                        )
-                    } else {
-                        snackString(getString(R.string.download_permission_required))
-                    }
-                }
-            } else {
+            it.withDownloadFolder {
                 model.onEpisodeClick(
-                    media =  media,
-                    manager =  requireActivity().supportFragmentManager,
+                    media = media,
+                    manager = requireActivity().supportFragmentManager,
                     isDownload = true,
-                    episodes = episodesToDownload
+                    episodes = episodesToDownload,
                 )
             }
         }
@@ -843,14 +724,14 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         override fun onReceive(context: Context, intent: Intent) {
             if (!this@AnimeWatchFragment::episodeAdapter.isInitialized) return
             when (intent.action) {
-                ACTION_DOWNLOAD_STARTED -> {
+                DownloadBroadcast.STARTED -> {
                     val chapterNumber = intent.getStringExtra(EXTRA_EPISODE_NUMBER)
                     val mediaId = intent.getIntExtra("mediaId", -1)
                     if (mediaId != media.id) return
                     chapterNumber?.let { episodeAdapter.startDownload(it) }
                 }
 
-                ACTION_DOWNLOAD_FINISHED -> {
+                DownloadBroadcast.FINISHED -> {
                     val chapterNumber = intent.getStringExtra(EXTRA_EPISODE_NUMBER)
                     val mediaId = intent.getIntExtra("mediaId", -1)
                     val size = intent.getDoubleExtra("size", 0.0)
@@ -858,7 +739,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                     chapterNumber?.let { episodeAdapter.addToDownloadedEpisodes(it, size) }
                 }
 
-                ACTION_DOWNLOAD_FAILED -> {
+                DownloadBroadcast.FAILED -> {
                     val chapterNumber = intent.getStringExtra(EXTRA_EPISODE_NUMBER)
                     val mediaId = intent.getIntExtra("mediaId", -1)
                     if (mediaId != media.id) return
@@ -867,12 +748,12 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                     }
                 }
 
-                ACTION_DOWNLOAD_PROGRESS -> {
+                DownloadBroadcast.PROGRESS -> {
                     val chapterNumber = intent.getStringExtra(EXTRA_EPISODE_NUMBER)
                     val progress = intent.getIntExtra("progress", 0)
                     val mediaId = intent.getIntExtra("mediaId", -1)
-                    val downloadedBytes = intent.getLongExtra(EXTRA_DOWNLOADED_BYTES, -1L)
-                    val estimatedTotalBytes = intent.getLongExtra(EXTRA_ESTIMATED_TOTAL_BYTES, -1L)
+                    val downloadedBytes = intent.getLongExtra(DownloadBroadcast.EXTRA_DOWNLOADED_BYTES, -1L)
+                    val estimatedTotalBytes = intent.getLongExtra(DownloadBroadcast.EXTRA_ESTIMATED_TOTAL_BYTES, -1L)
                     if (mediaId != media.id) return
                     chapterNumber?.let {
                         episodeAdapter.updateDownloadProgress(
@@ -950,17 +831,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
         requireActivity().setNavigationTheme()
 
-        if (this::headerAdapter.isInitialized) {
-            // Torrent add-on may have been toggled in Settings meanwhile.
-            headerAdapter.updateTorrentButton()
-        }
-
         if (this::media.isInitialized && this::headerAdapter.isInitialized) {
-            val isCurrentlySubscribed = SubscriptionHelper.isSubscribedOn(media.id, currentSourceName())
-            if (subscribed != isCurrentlySubscribed) {
-                subscribed = isCurrentlySubscribed
-                headerAdapter.subscribe?.setState(isCurrentlySubscribed)
-            }
+            subscribed = headerAdapter.subscribe.refreshed(media.id, currentSourceName(), subscribed)
         }
     }
 
@@ -970,13 +842,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
     }
 
     companion object {
-        const val ACTION_DOWNLOAD_STARTED = "ani.dantotsu.ACTION_DOWNLOAD_STARTED"
-        const val ACTION_DOWNLOAD_FINISHED = "ani.dantotsu.ACTION_DOWNLOAD_FINISHED"
-        const val ACTION_DOWNLOAD_FAILED = "ani.dantotsu.ACTION_DOWNLOAD_FAILED"
-        const val ACTION_DOWNLOAD_PROGRESS = "ani.dantotsu.ACTION_DOWNLOAD_PROGRESS"
         const val EXTRA_EPISODE_NUMBER = "extra_episode_number"
-        const val EXTRA_DOWNLOADED_BYTES = "extra_downloaded_bytes"
-        const val EXTRA_ESTIMATED_TOTAL_BYTES = "extra_estimated_total_bytes"
     }
 
 }

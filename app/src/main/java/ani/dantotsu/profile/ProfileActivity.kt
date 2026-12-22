@@ -289,7 +289,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                                     }
                                     customAlertDialog().apply {
                                         setTitle(R.string.warning)
-                                        setMessage("Toggle block status for ${user.name}?")
+                                        setMessage("Block or unblock ${user.name}?")
                                         setPosButton(R.string.ok) {
                                             lifecycleScope.launch(Dispatchers.IO) {
                                                 val success = Anilist.mutation.toggleBlock(user.id)

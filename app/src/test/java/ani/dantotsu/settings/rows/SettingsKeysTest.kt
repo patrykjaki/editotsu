@@ -68,6 +68,8 @@ class SettingsKeysTest {
         g(PrefName.DarkMode, Location.UI, Int::class, 0),
         g(PrefName.DefaultSpeed, Location.Player, Int::class, 5),
         g(PrefName.DefaultStartUpTab, Location.UI, Int::class, 1),
+        g(PrefName.VisibleTabs, Location.UI, Int::class, 0),
+        g(PrefName.TabOrder, Location.UI, List::class, listOf(0, 1, 2, 3)),
         g(PrefName.DefaultUserAgent, Location.General, String::class, "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36"),
         g(PrefName.Direction, Location.Reader, Int::class, 0),
         g(PrefName.DiscordRichPresenceEnabled, Location.Irrelevant, Boolean::class, false),
@@ -126,6 +128,8 @@ class SettingsKeysTest {
         g(PrefName.Resize, Location.Player, Int::class, 0),
         g(PrefName.Rotation, Location.Reader, Boolean::class, true),
         g(PrefName.RotationPlayer, Location.Player, Boolean::class, true),
+        g(PrefName.PlayerButtons, Location.Player, Set::class, setOf("SleepTimer", "Screenshot", "AutoSkip", "Scaling")),
+        g(PrefName.PlayerButtonBackgrounds, Location.Player, Boolean::class, false),
         g(PrefName.SearchSources, Location.General, Boolean::class, false),
         g(PrefName.SecondaryColor, Location.Player, Int::class, Color.BLACK),
         g(PrefName.SeekTime, Location.Player, Int::class, 10),
@@ -231,7 +235,7 @@ class SettingsKeysTest {
         "CustomThemeInt",
         "DarkMode",
         "DefaultSpeed",
-        "DefaultStartUpTab",
+        "DefaultStartUpTab", "VisibleTabs",
         "DefaultUserAgent",
         "Direction",
         "DiscordRichPresenceEnabled",
@@ -284,7 +288,7 @@ class SettingsKeysTest {
         "RecentlyListOnly",
         "Resize",
         "Rotation",
-        "RotationPlayer",
+        "RotationPlayer", "PlayerButtons", "PlayerButtonBackgrounds",
         "SearchSources",
         "SecondaryColor",
         "SeekTime",
@@ -357,6 +361,7 @@ class SettingsKeysTest {
     private val REMOVED_ROWS = setOf(
         "Subtitles", "TextviewSubtitles", "Outline", "SubWindow", "SubAlpha",
         "AlwaysContinue", "UseAdditionalCodec",
+        "SharedUserID", // no build sends crash reports, so there was nothing to put a name on
     )
 
     private val rowKeys = SettingsScreens.all.flatMap { s -> s.rows().flatMap { it.keys } }.toSet()

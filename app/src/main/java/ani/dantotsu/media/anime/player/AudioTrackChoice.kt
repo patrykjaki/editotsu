@@ -1,10 +1,21 @@
 package ani.dantotsu.media.anime.player
 
+import ani.dantotsu.others.LanguageMapper
+
 /**
  * The audio track picked for a show, saved as `<language>|<title>` and restored on the
  * next episode, server or reopen (dual-audio releases: Japanese vs English dub).
  */
 object AudioTrackChoice {
+
+    /** What the audio list shows: the language in words, and the track's own title when it adds something. */
+    fun label(track: PlayerTrack): Pair<String, String?> {
+        val code = track.language?.trim()?.takeUnless { it.isEmpty() || it.equals("und", ignoreCase = true) }
+        val name = track.name?.trim()?.takeUnless { it.isEmpty() || it.equals(track.language, ignoreCase = true) }
+        val language = code?.let { LanguageMapper.getLanguageName(it) }
+            ?: return (name ?: "Track #${track.id}") to null
+        return language to name?.takeUnless { it.equals(language, ignoreCase = true) }
+    }
 
     fun encode(track: PlayerTrack): String =
         "${track.language.orEmpty().replace("|", " ")}|${track.name.orEmpty()}"

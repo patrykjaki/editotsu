@@ -44,6 +44,23 @@ internal object ExpressivePillHelper {
         }
     }
 
+    /** A pill slot gives under the finger and springs back; the sliding indicator shows the rest. */
+    fun squishOnPress(slot: View) {
+        fun scaleTo(scale: Float, ms: Long, curve: android.animation.TimeInterpolator) =
+            android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                slot,
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, scale),
+                android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, scale),
+            ).apply { duration = ms; interpolator = curve }
+        slot.stateListAnimator = android.animation.StateListAnimator().apply {
+            addState(
+                intArrayOf(android.R.attr.state_pressed),
+                scaleTo(0.88f, 90L, android.view.animation.DecelerateInterpolator()),
+            )
+            addState(intArrayOf(), scaleTo(1f, 260L, OvershootInterpolator(2.2f)))
+        }
+    }
+
     /** Scales the indicator pill up during thumb-scrubbing and springs it back on release. */
     fun animateScrubIndicator(
         indicator: View,

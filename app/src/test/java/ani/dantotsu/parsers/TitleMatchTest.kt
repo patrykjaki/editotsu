@@ -28,4 +28,40 @@ class TitleMatchTest {
         val results = listOf("Attack on Titan Season 2", "Attack on Titan", "Attack on Titan: Junior High")
         assertEquals("Attack on Titan", results.maxBy { titleMatchScore(it, "Attack on Titan") })
     }
+
+    @Test
+    fun `a longer word is another title`() {
+        val results = listOf("Berserking", "Berserk Gaiden", "Tensei Berserker")
+        assertEquals("Berserk Gaiden", results.maxBy { titleMatchScore(it, "Berserk") })
+    }
+
+    @Test
+    fun `one letter more is only a spelling`() {
+        assertTrue(titleMatchScore("Haikyuu!!", "Haikyu!!") > 85)
+    }
+
+    @Test
+    fun `a first season listed by its short name is not mistaken for an arc, and arcs keep theirs`() {
+        val listed = listOf(
+            "Demon Slayer the Movie: Mugen Train", "Demon Slayer: Infinity Castle", "Demon Slayer",
+            "Demon Slayer: Hashira Training Arc", "Demon Slayer: Swordsmith Village Arc",
+            "Demon Slayer: Mugen Train Arc", "Demon Slayer: Entertainment District Arc",
+        )
+        mapOf(
+            "Demon Slayer: Kimetsu no Yaiba" to "Demon Slayer",
+            "Demon Slayer: Kimetsu no Yaiba Mugen Train Arc" to "Demon Slayer: Mugen Train Arc",
+            "Demon Slayer: Kimetsu no Yaiba Entertainment District Arc" to "Demon Slayer: Entertainment District Arc",
+            "Demon Slayer: Kimetsu no Yaiba Swordsmith Village Arc" to "Demon Slayer: Swordsmith Village Arc",
+            "Demon Slayer: Kimetsu no Yaiba Hashira Training Arc" to "Demon Slayer: Hashira Training Arc",
+            "Demon Slayer: Kimetsu no Yaiba Infinity Castle" to "Demon Slayer: Infinity Castle",
+            "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train" to "Demon Slayer the Movie: Mugen Train",
+        ).forEach { (title, expected) ->
+            assertEquals(title, expected, listed.maxBy { titleMatchScore(it, title) })
+        }
+    }
+
+    @Test
+    fun `a short name alone still sends the search on to the other titles`() {
+        assertTrue(titleMatchScore("Bleach", "Bleach: Thousand-Year Blood War") < 80)
+    }
 }

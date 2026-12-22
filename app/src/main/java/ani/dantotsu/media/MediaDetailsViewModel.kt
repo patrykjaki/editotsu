@@ -77,6 +77,13 @@ class MediaDetailsViewModel : ViewModel() {
         else PrefManager.removeCustomVal("${SelectedSource.KEY}$id")
     }
 
+    private fun parserFor(m: Media, index: Int): ani.dantotsu.parsers.BaseParser? = when {
+        m.anime != null -> (watchSources ?: if (m.isAdult) HAnimeSources else AnimeSources)[index]
+        m.format == "MANGA" || m.format == "ONE_SHOT" ->
+            (mangaReadSources ?: if (m.isAdult) HMangaSources else MangaSources)[index]
+        else -> null
+    }
+
     /** The source list a show's saved position points into, and whether its extensions have loaded. */
     private fun sourceNamesFor(m: Media): Pair<List<String>, Boolean> = when {
         m.anime != null ->
@@ -95,6 +102,7 @@ class MediaDetailsViewModel : ViewModel() {
             PrefManager.getNullableCustomVal("Selected-${media.id}", null, Selected::class.java)
                 ?: Selected().let {
                     it.sourceIndex = 0
+                    it.langIndex = DefaultLanguage.of(parserFor(media, 0))
                     it.preferDub = PrefManager.getVal(PrefName.SettingsPreferDub)
                     saveSelected(media.id, it)
                     it
@@ -102,12 +110,12 @@ class MediaDetailsViewModel : ViewModel() {
         if (!isDownload) {
             val (names, ready) = sourceNamesFor(media)
             val savedName = PrefManager.getNullableCustomVal("${SelectedSource.KEY}${media.id}", null, String::class.java)
-            if (savedName != null) {
-                if (ready) data.sourceIndex = SelectedSource.resolve(savedName, data.sourceIndex, names)
-            } else {
-                // a choice saved before names were kept: remember what its position means today
-                SelectedSource.nameFor(data.sourceIndex, names, ready)
-                    ?.let { PrefManager.setCustomVal("${SelectedSource.KEY}${media.id}", it) }
+            if (ready) data.sourceIndex = SelectedSource.resolve(savedName, data.sourceIndex, names)
+            // Saved before names were kept, or while no extension was installed: remember what the
+            // position means today, in the language that source starts with.
+            if (SelectedSource.isUnnamed(savedName) && SelectedSource.nameFor(data.sourceIndex, names, ready) != null) {
+                if (data.langIndex == 0) data.langIndex = DefaultLanguage.of(parserFor(media, data.sourceIndex))
+                saveSelected(media.id, data, media)
             }
         }
         if (isDownload) {
@@ -132,6 +140,26 @@ class MediaDetailsViewModel : ViewModel() {
     /** The media the details screen shows; reused when the activity is recreated. */
     var shownMedia: Media? = null
     fun getMedia(): LiveData<Media> = media
+
+    /** Still adding what MyAnimeList knows (songs, its name) to the media on screen; null when done or not needed. */
+    @Volatile
+    var malInfo: kotlinx.coroutines.Job? = null
+        private set
+
+    /**
+     * The details of [m] from AniList. MyAnimeList can take seconds, so its part comes in behind
+     * the page. Only a title without an English name waits: its download folder uses that name.
+     */
+    private suspend fun loadDetails(m: Media): Media {
+        fun loadMalInfo() = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { Anilist.query.addMalInfo(m) }
+        val early = if (m.idMAL != null) loadMalInfo() else null
+        Anilist.query.mediaDetails(m)
+        val mal = early ?: loadMalInfo()
+        malInfo = mal
+        if (m.name == null || m.idMAL == null) mal.join()
+        return m
+    }
+
     fun loadMedia(m: Media) {
         if (!loading) {
             loading = true
@@ -164,7 +192,7 @@ class MediaDetailsViewModel : ViewModel() {
 
                     if (mappedId != 0) {
                         val newMedia = m.copy(id = mappedId)
-                        val fetchedMedia = Anilist.query.mediaDetails(newMedia)
+                        val fetchedMedia = loadDetails(newMedia)
                         fetchedMedia?.format = m.format 
                         
                         // Cache
@@ -186,8 +214,18 @@ class MediaDetailsViewModel : ViewModel() {
                             MAL.query.getAnimeDetails(malId)
                         else
                             MAL.query.getMangaDetails(malId)
-                        if (malNode != null) {
-                            val detailed = Media(malNode, isAnime)
+                        val detailed = if (malNode != null) {
+                            Media(malNode, isAnime)
+                        } else {
+                            val jikanData = if (isAnime)
+                                MAL.jikan.getAnimeById(malId)
+                            else
+                                MAL.jikan.getMangaById(malId)
+                            jikanData?.let { Media(it, isAnime) }
+                        }
+                        if (detailed == null) {
+                            media.postValue(m)
+                        } else {
                             detailed.userProgress = m.userProgress ?: detailed.userProgress
                             detailed.userStatus = m.userStatus ?: detailed.userStatus
                             detailed.userScore = if (m.userScore != 0) m.userScore else detailed.userScore
@@ -209,43 +247,12 @@ class MediaDetailsViewModel : ViewModel() {
                             enrichRescueModeDetails(detailed)
                             media.postValue(detailed)
                             launchBackgroundEnrichment(detailed)
-                        } else {
-                            val jikanData = if (isAnime)
-                                MAL.jikan.getAnimeById(malId)
-                            else
-                                MAL.jikan.getMangaById(malId)
-                            if (jikanData != null) {
-                                val detailed = Media(jikanData, isAnime)
-                                detailed.userProgress = m.userProgress ?: detailed.userProgress
-                                detailed.userStatus = m.userStatus ?: detailed.userStatus
-                                detailed.userScore = if (m.userScore != 0) m.userScore else detailed.userScore
-                                detailed.isListPrivate = m.isListPrivate
-                                detailed.userListId = m.userListId
-                                detailed.userRepeat = m.userRepeat
-                                detailed.userUpdatedAt = m.userUpdatedAt
-                                detailed.userCompletedAt = m.userCompletedAt
-                                detailed.userStartedAt = m.userStartedAt
-                                detailed.cameFromContinue = m.cameFromContinue
-                                detailed.selected = m.selected
-                                detailed.isFav = m.isFav
-                                detailed.shareLink = "https://myanimelist.net/${if (isAnime) "anime" else "manga"}/$malId"
-                                if (isAnime) {
-                                    detailed.anime?.episodes = m.anime?.episodes
-                                } else {
-                                    detailed.manga?.chapters = m.manga?.chapters
-                                }
-                                enrichRescueModeDetails(detailed)
-                                media.postValue(detailed)
-                                launchBackgroundEnrichment(detailed)
-                            } else {
-                                media.postValue(m)
-                            }
                         }
                     }
                 } else if (rescueMode) {
                     media.postValue(m)
                 } else {
-                    media.postValue(Anilist.query.mediaDetails(m))
+                    media.postValue(loadDetails(m))
                 }
                 loading = false
             }
@@ -348,30 +355,8 @@ class MediaDetailsViewModel : ViewModel() {
             }
 
             val jRecommendations = try { recommendationsDeferred.await() } catch (_: Exception) { null }
-            val mappedRecommendations = jRecommendations
-                ?.mapNotNull { it.entry }
-                ?.map {
-                    Media(
-                        // without anime/manga set, opening a recommendation crashed (manga!!)
-                        anime = if (isAnime) Anime() else null,
-                        manga = if (isAnime) null else Manga(),
-                        id = it.malId,
-                        idMAL = it.malId,
-                        name = it.title,
-                        nameRomaji = it.title ?: "",
-                        userPreferredName = it.title ?: "",
-                        cover = it.images?.jpg?.largeImageUrl ?: it.images?.jpg?.imageUrl,
-                        banner = it.images?.jpg?.largeImageUrl,
-                        isAdult = false,
-                        status = null,
-                        meanScore = null,
-                        popularity = null,
-                        format = null,
-                    )
-                }
-                ?.distinctBy { it.id }
-                ?.let { ArrayList(it) }
-            
+            val mappedRecommendations = jRecommendations?.toMedia(isAnime)
+
             if (!mappedRecommendations.isNullOrEmpty()) {
                 if (media.recommendations.isNullOrEmpty() || mappedRecommendations.size > (media.recommendations?.size ?: 0)) {
                     media.recommendations = mappedRecommendations

@@ -35,7 +35,6 @@ import ani.dantotsu.GesturesListener
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.ZoomOutPageTransformer
 import ani.dantotsu.blurImage
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
@@ -131,6 +130,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // When a fetch is needed after process death, the restored tab fragments
         // would start before the views exist; drop them; the pager recreates them.
         super.onCreate(if (needsFetch) null else savedInstanceState)
+        // This page can be the first one of a new process; without the account every title looks unlisted.
+        if (Anilist.token == null) Anilist.getSavedToken()
         ThemeManager(this).applyTheme(MediaSingleton.bitmap)
         statusBarOverArtwork(true)
         // Activity-result launchers must be registered before the activity starts,
@@ -314,7 +315,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             media.cover ?: "",
             "#222222"
         )
-        binding.mediaStatus.text = media.status ?: ""
+        // a local file has no airing status
+        binding.mediaStatus.text = media.status?.takeUnless { it == "UNKNOWN" }.orEmpty()
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
 
         var isFavSyncRunning = false
@@ -373,6 +375,13 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
         @SuppressLint("ResourceType")
         fun total() {
+            // Not on a list and nobody knows how long it gets: "Total of ??" would say nothing.
+            val known = if (media.anime != null) media.anime?.totalEpisodes ?: media.anime?.nextAiringEpisode
+            else media.manga?.totalChapters
+            if (media.userStatus == null && known == null) {
+                binding.mediaTotal.text = null
+                return
+            }
             val text = SpannableStringBuilder().apply {
 
                 val white =
@@ -395,6 +404,10 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                     )
                 }
                 if (media.anime != null) {
+                    if (media.userStatus == null && media.anime!!.totalEpisodes == null) {
+                        bold { color(white) { append("$known") } }
+                        return@apply
+                    }
                     if (media.anime!!.nextAiringEpisode != null) {
                         bold { color(white) { append("${media.anime!!.nextAiringEpisode}") } }
                         append(" / ")
@@ -427,11 +440,11 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                     if (MAL.token != null) {
                         if (supportFragmentManager.findFragmentByTag("dialog") == null)
                             MediaListDialogFragment().show(supportFragmentManager, "dialog")
-                    } else snackString("Please login to MAL")
+                    } else snackString("Sign in to MyAnimeList first")
                 } else if (Anilist.userid != null) {
                     if (supportFragmentManager.findFragmentByTag("dialog") == null)
                         MediaListDialogFragment().show(supportFragmentManager, "dialog")
-                } else snackString(getString(R.string.please_login_anilist))
+                } else snackString(getString(R.string.login_to_anilist_first))
             }
             binding.mediaAddToList.setOnLongClickListener {
                 PrefManager.setCustomVal(
@@ -486,6 +499,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                 }
 
 
+                binding.mediaNotify.isVisible = media.shareLink != null
                 binding.mediaNotify.setOnClickListener {
                     val i = Intent(Intent.ACTION_SEND)
                     i.type = "text/plain"

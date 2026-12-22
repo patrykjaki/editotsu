@@ -16,9 +16,10 @@ import ani.dantotsu.R
 import ani.dantotsu.databinding.FragmentExtensionsBinding
 import ani.dantotsu.others.LanguageMapper.Companion.getLanguageName
 import ani.dantotsu.parsers.ExtensionRepoMetaHelper
+import com.bumptech.glide.Glide
 import java.util.Locale
 
-internal data class InstalledExtensionMeta<T>(
+data class InstalledExtensionMeta<T>(
     val pkgName: (T) -> String,
     val name: (T) -> String,
     val lang: (T) -> String,
@@ -28,10 +29,11 @@ internal data class InstalledExtensionMeta<T>(
     val hasUpdate: (T) -> Boolean,
     val icon: (T) -> Drawable?,
     val displayVersion: (T) -> String,
+    val iconUrl: (T) -> String? = { null },
 )
 
 /**
- * Shared [ListAdapter] for installed Anime and Manga extensions, preserving each type's version
+ * Shared [ListAdapter] for installed extensions, preserving each type's version
  * formatting and reorder persistence without duplicating adapter, spinner, or DiffUtil code.
  */
 internal class InstalledExtensionListAdapter<T : Any>(
@@ -96,7 +98,13 @@ internal class InstalledExtensionListAdapter<T : Any>(
             ExtensionRowText.versionLine(lang, displayVersion, meta.isNsfw(extension), repo)
         holder.extensionIconImageView.isGone = skipIcons
         if (!skipIcons) {
-            holder.extensionIconImageView.setImageDrawable(meta.icon(extension))
+            val iconUrl = meta.iconUrl(extension)
+            if (iconUrl == null) {
+                Glide.with(holder.itemView).clear(holder.extensionIconImageView)
+                holder.extensionIconImageView.setImageDrawable(meta.icon(extension))
+            } else {
+                Glide.with(holder.itemView).load(iconUrl).into(holder.extensionIconImageView)
+            }
         }
         holder.deleteView.isVisible = false
         holder.updateView.setOnClickListener { onUpdateClicked(extension) }

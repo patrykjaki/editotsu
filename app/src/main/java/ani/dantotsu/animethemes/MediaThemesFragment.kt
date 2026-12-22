@@ -26,7 +26,6 @@ import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaDetailsViewModel
-import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.setBaseline
 import ani.dantotsu.settings.PlayerSettingsActivity
 import ani.dantotsu.settings.saving.PrefManager
@@ -188,7 +187,10 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     /** AniList's own opening/ending lines, each linked to a YouTube search. */
-    private fun showAniListText(media: Media) {
+    private suspend fun showAniListText(media: Media) {
+        // these lines come from MyAnimeList, which may still be answering
+        model.malInfo?.join()
+        if (_binding == null) return
         val anime = media.anime ?: return
         val markwon = Markwon.builder(requireContext()).usePlugin(SoftBreakAddsNewLinePlugin.create()).build()
 

@@ -1,6 +1,7 @@
 package ani.dantotsu.torrent
 
 import ani.dantotsu.util.Logger
+import org.libtorrent4j.PieceIndexBitfield
 import org.libtorrent4j.Priority
 import org.libtorrent4j.TorrentHandle
 import java.io.BufferedOutputStream
@@ -285,16 +286,21 @@ class TorrentHttpServer(
                 }
                 if (!isOwner()) return
                 val plan = planner.plan(playhead, headFirst)
+                // One question for the whole window: each one waits for libtorrent's network
+                // thread, which a batch with thousands of pieces keeps busy, and the lock is held.
+                var held: PieceIndexBitfield? = null
+                fun has(piece: Int) = held?.let { piece in 0 until it.size() && it.getBit(piece) } == true
                 try {
                     synchronized(lock) {
                         if (!handle.isValid) return
+                        held = handle.status(TorrentHandle.QUERY_PIECES).pieces()
                         plan.demote.forEach { piece ->
                             if (forceReassert || appliedPriorities.remove(piece) != null) {
                                 handle.piecePriority(piece, Priority.IGNORE)
                             }
                         }
                         plan.raise.forEachIndexed { idx, (piece, _) ->
-                            if (handle.havePiece(piece)) {
+                            if (has(piece)) {
                                 appliedPriorities.remove(piece)
                                 return@forEachIndexed
                             }
@@ -316,8 +322,7 @@ class TorrentHttpServer(
                     planner.windowPieces, totalPieces, protectedTail
                 )
                 plan.deadlined(protectedTail).forEach { (piece, deadline) ->
-                    val alreadyHave = synchronized(lock) { handle.isValid && handle.havePiece(piece) }
-                    if (!alreadyHave) {
+                    if (!has(piece)) {
                         deadlineRegistry?.registerDeadline(piece, clientSessionId, deadline.toLong())
                     }
                 }

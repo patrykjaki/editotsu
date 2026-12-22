@@ -22,6 +22,9 @@ class PlaybackCoordinator(
     var isLifecycleSuppressed: Boolean = false
         private set
 
+    /** Play was asked for while the player was off screen. */
+    private var playWhenVisible = false
+
     var playbackTarget: PlaybackTarget = PlaybackTarget.LOCAL
         private set
 
@@ -55,6 +58,13 @@ class PlaybackCoordinator(
             // Handled by remote cast player
             return
         }
+        if (isLifecycleSuppressed) {
+            // Off screen: a stream that finishes loading late, or a headset's play button,
+            // must not start sound without a picture. It starts when the player is back.
+            playWhenVisible = true
+            getEngine()?.pause()
+            return
+        }
 
         val result = audioFocusController.requestFocus()
         when (result) {
@@ -75,6 +85,7 @@ class PlaybackCoordinator(
 
     fun pause() {
         userPlayIntent = false
+        playWhenVisible = false
         if (playbackTarget == PlaybackTarget.LOCAL) {
             getEngine()?.pause()
         }
@@ -127,6 +138,9 @@ class PlaybackCoordinator(
         if (playbackTarget == PlaybackTarget.LOCAL) {
             if (suppressed) {
                 getEngine()?.pause()
+            } else if (playWhenVisible) {
+                playWhenVisible = false
+                play()
             } else if (userPlayIntent && audioFocusState == FocusState.GRANTED && !isBecomingNoisySuppressed) {
                 getEngine()?.play()
             }
@@ -153,5 +167,6 @@ class PlaybackCoordinator(
         audioFocusController.setListener(null)
         audioFocusState = FocusState.NONE
         userPlayIntent = false
+        playWhenVisible = false
     }
 }

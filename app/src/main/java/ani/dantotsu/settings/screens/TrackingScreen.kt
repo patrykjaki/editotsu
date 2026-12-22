@@ -128,7 +128,7 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
             b.settingsAnilistTokenExpiry.visibility = View.GONE
             b.settingsAnilistBanner.visibility = View.GONE
             b.settingsAnilistScrim.visibility = View.GONE
-            b.settingsAnilistLogin.setText(R.string.account_login)
+            b.settingsAnilistLogin.setText(R.string.login_with_anilist)
             b.settingsAnilistLogin.setOnClickListener { Anilist.loginIntent(activity) }
             b.settingsAnilistLogin.visibility = View.VISIBLE
             b.settingsAnilistLogout.visibility = View.GONE
@@ -223,7 +223,7 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
                 b.settingsMALAvatar.setOnClickListener { MAL.loginIntent(activity) }
                 b.settingsMALUsername.visibility = View.GONE
                 b.settingsMALLogout.visibility = View.GONE
-                b.settingsMALLogin.setText(R.string.account_login)
+                b.settingsMALLogin.setText(R.string.onboarding_sign_in_mal)
                 b.settingsMALLogin.setOnClickListener { MAL.loginIntent(activity) }
             }
         }

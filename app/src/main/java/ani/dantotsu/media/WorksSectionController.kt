@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.databinding.ActivityCharacterBinding
 import android.view.View
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -110,6 +111,8 @@ internal class WorksSectionController(
 
     private fun updateChipLabel() {
         sortChip.setDropdownText(sortLabel(currentSort))
+        // a tap toggles any chip; filled means "not the usual order"
+        sortChip.isChecked = currentSort != WorksSort.POPULAR
     }
 
     private fun sortLabel(sort: WorksSort): String = when (sort) {
@@ -120,3 +123,13 @@ internal class WorksSectionController(
 }
 
 private const val POPULAR_FIRST = 60
+
+/** @param sort the name of the sort that was on before the screen was recreated */
+internal fun FragmentActivity.worksSection(binding: ActivityCharacterBinding, sort: String?) = WorksSectionController(
+    activity = this,
+    headerView = binding.worksHeader,
+    sortChip = binding.worksSortChip,
+    recyclerView = binding.characterRecyclerView,
+    showAllButton = binding.worksShowAll,
+    initialSort = WorksSort.entries.firstOrNull { it.name == sort } ?: WorksSort.POPULAR,
+)

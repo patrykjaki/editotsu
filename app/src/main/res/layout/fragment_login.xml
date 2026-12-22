@@ -36,7 +36,7 @@
             android:layout_marginTop="4dp"
             android:fontFamily="@font/poppins"
             android:gravity="center"
-            android:maxWidth="280dp"
+            android:maxWidth="328dp"
             android:text="@string/slogan"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
@@ -100,7 +100,7 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minHeight="56dp"
-            android:text="@string/onboarding_sign_in_anilist"
+            android:text="@string/login_with_anilist"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:icon="@drawable/ic_anilist"

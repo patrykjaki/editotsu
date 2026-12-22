@@ -97,6 +97,14 @@ class AniMarkdown { //istg anilist has the worst api
             }
         }
 
+        /** AniList writes "<br>\n": one line break, not two. */
+        private val HTML_LINE_BREAK_RE = Regex("""<br\s*/?>\n""")
+
+        private val PARAGRAPH_GAP_RE = Regex("""</p>\s*<p>""")
+
+        /** A text view puts html paragraphs on the next line without a gap: leaves an empty line. */
+        internal fun spaceParagraphs(html: String) = html.replace(PARAGRAPH_GAP_RE, "</p><br><p>")
+
         private fun String.replaceLeftovers(): String {
             return this.replace("&nbsp;", " ")
                 .replace("&amp;", "&")
@@ -108,13 +116,15 @@ class AniMarkdown { //istg anilist has the worst api
                 .replace("`", "")
                 .replace("~~~", "")
                 .replace(">\n<", "><")
+                .replace(HTML_LINE_BREAK_RE, "<br>")
                 .replace("\n", "<br>")
         }
 
         private fun String.underlineToHtml(): String {
-            return this.replace("(?s)___(.*?)___".toRegex(), "<br><em><strong>$1</strong></em><br>")
-                .replace("(?s)__(.*?)__".toRegex(), "<br><strong>$1</strong><br>")
-                .replace("(?s)\\s+_([^_]+)_\\s+".toRegex(), "<em>$1</em>")
+            return this.replace("(?s)___(.*?)___".toRegex(), "<em><strong>$1</strong></em>")
+                .replace("(?s)__(.*?)__".toRegex(), "<strong>$1</strong>")
+                // Not inside words or links (snake_case, /some_page_name/).
+                .replace("(?<![\\w/=\\-])_([^_<>\\s](?:[^_<>]*[^_<>\\s])?)_(?![\\w])".toRegex(), "<em>$1</em>")
         }
 
         private fun String.convertCenterToHtml(): String {

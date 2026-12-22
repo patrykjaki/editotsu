@@ -38,7 +38,7 @@ class LocalMappingSearchDialog : TitleSearchSheet() {
     private fun map(media: Media) {
         val key = folderName ?: return
         PrefManager.setCustomVal("local_mapping_$key", media.id)
-        snackString("Mapped to: ${media.userPreferredName}")
+        snackString("Linked to ${media.userPreferredName}")
         onMappingSelected?.invoke(media.id)
     }
 

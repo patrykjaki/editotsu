@@ -12,7 +12,6 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
 import android.view.inputmethod.EditorInfo
@@ -100,6 +99,10 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private var isManualReplay = false
     private var fromSplash = false
     private var splashIntroPlayed = false
+    /** The page may be bound again while the intro moves its views, e.g. once the beta is found. */
+    private var splashIntroRunning = false
+    private var splashExited = false
+    private var splashIntroStart: (() -> Unit)? = null
     private var logoAnimated = false
     private var pendingAuthProvider: String? = null
     private var savedRepoCloudstream = false
@@ -152,6 +155,15 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             binding.onboardingBottomBar.alpha = 0f
         }
         currentPage = savedInstanceState?.getInt(STATE_PAGE, 0)?.coerceIn(0, PAGE_COUNT - 1) ?: 0
+        if (fromSplash && !splashIntroPlayed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android asks for this when the activity resumes, before the first page is bound.
+            // Set later, it plays its own fade and the logo blinks.
+            splashScreen.setOnExitAnimationListener { view ->
+                view.remove()
+                splashExited = true
+                splashIntroStart?.invoke()
+            }
+        }
         logoAnimated = savedInstanceState?.getBoolean(STATE_LOGO_ANIMATED, false) ?: false
         pendingAuthProvider = savedInstanceState?.getString(STATE_PENDING_AUTH)
         savedRepoCloudstream = savedInstanceState?.getBoolean(STATE_REPO_CLOUDSTREAM, false) ?: false
@@ -213,11 +225,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         storageRows?.submitList(
             ScreenItems.build(
                 listOf(
-                    DataScreen.onboardingStorageBackupSection { folderPicker.launch() }.let { section ->
-                        // How many backups to keep means nothing until backups are on.
-                        if (PrefManager.getVal<Int>(PrefName.AutoBackupInterval) != 0) section
-                        else Section(section.title, section.rows.filter { it.id != "AutoBackupMaxCopies" })
-                    }
+                    DataScreen.onboardingStorageBackupSection { folderPicker.launch() }
                 ),
                 emptySet(),
             )
@@ -443,10 +451,60 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         }
     }
 
+    /** Moves the logo from where the splash screen left it to its place, then brings in the rest. */
+    private fun startSplashIntro(b: PageOnboardingWelcomeBinding, delay: Long) {
+        val ease = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+        b.onboardingLogo.animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setStartDelay(delay)
+            .setDuration(560L)
+            .setInterpolator(ease)
+            .withEndAction { splashIntroRunning = false }
+            .start()
+        b.onboardingWelcomeTitle.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay + 140L)
+            .setDuration(440L)
+            .setInterpolator(ease)
+            .start()
+        b.onboardingWelcomeSubtitle.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay + 240L)
+            .setDuration(400L)
+            .setInterpolator(ease)
+            .start()
+        binding.onboardingTopBar.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay + 300L)
+            .setDuration(420L)
+            .setInterpolator(ease)
+            .start()
+        binding.onboardingBottomBar.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay + 300L)
+            .setDuration(420L)
+            .setInterpolator(ease)
+            .start()
+        b.onboardingBetaCard.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setStartDelay(delay + 340L)
+            .setDuration(420L)
+            .setInterpolator(ease)
+            .start()
+    }
+
     private fun bindWelcome(b: PageOnboardingWelcomeBinding) {
         welcomeBinding = b
         if (fromSplash && !splashIntroPlayed) {
             splashIntroPlayed = true
+            splashIntroRunning = true
             logoAnimated = true
             b.onboardingWelcomeTitle.alpha = 0f
             b.onboardingWelcomeSubtitle.alpha = 0f
@@ -459,12 +517,10 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 val dy = (rootLoc[1] + binding.onboardingRoot.height / 2f) -
                     (logoLoc[1] + b.onboardingLogo.height / 2f)
                 val density = resources.displayMetrics.density
-                val ease = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
                 b.onboardingLogo.translationY = dy
-                b.onboardingLogo.scaleX = 1.75f
-                b.onboardingLogo.scaleY = 1.75f
-                b.onboardingLogo.play()
+                b.onboardingLogo.scaleX = SPLASH_LOGO_SCALE
+                b.onboardingLogo.scaleY = SPLASH_LOGO_SCALE
 
                 binding.onboardingTopBar.translationY = -16f * density
                 binding.onboardingBottomBar.translationY = 24f * density
@@ -472,51 +528,24 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingWelcomeSubtitle.translationY = 18f * density
                 b.onboardingBetaCard.translationY = 24f * density
 
-                b.onboardingLogo.animate()
-                    .translationY(0f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setStartDelay(620L)
-                    .setDuration(560L)
-                    .setInterpolator(ease)
-                    .start()
-                b.onboardingWelcomeTitle.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(760L)
-                    .setDuration(440L)
-                    .setInterpolator(ease)
-                    .start()
-                b.onboardingWelcomeSubtitle.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(860L)
-                    .setDuration(400L)
-                    .setInterpolator(ease)
-                    .start()
-                binding.onboardingTopBar.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(920L)
-                    .setDuration(420L)
-                    .setInterpolator(ease)
-                    .start()
-                binding.onboardingBottomBar.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(920L)
-                    .setDuration(420L)
-                    .setInterpolator(ease)
-                    .start()
-                b.onboardingBetaCard.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(960L)
-                    .setDuration(420L)
-                    .setInterpolator(ease)
-                    .start()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // the splash screen already drew this logo at this spot: swap without a fade
+                    b.onboardingLogo.showFinished()
+                    val start = {
+                        if (splashIntroStart != null) {
+                            splashIntroStart = null
+                            startSplashIntro(b, 0L)
+                        }
+                    }
+                    splashIntroStart = start
+                    // no splash screen was shown, e.g. the app was opened from another app
+                    if (splashExited) start() else b.onboardingLogo.postDelayed(start, SPLASH_WAIT_MS)
+                } else {
+                    b.onboardingLogo.play()
+                    startSplashIntro(b, 620L)
+                }
             }
-        } else {
+        } else if (!splashIntroRunning) {
             binding.onboardingTopBar.alpha = 1f
             binding.onboardingTopBar.translationY = 0f
             binding.onboardingBottomBar.alpha = 1f
@@ -651,7 +680,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             if (anilistConnected) Anilist.username ?: getString(R.string.onboarding_account_connected)
             else getString(R.string.onboarding_account_anilist_desc),
             done = anilistConnected,
-            action = R.string.onboarding_account_sign_in,
+            action = R.string.account_login,
         ) {
             pendingAuthProvider = AUTH_ANILIST
             Anilist.loginIntent(this)
@@ -672,7 +701,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 else -> getString(R.string.onboarding_account_mal_desc)
             },
             done = malConnected,
-            action = R.string.onboarding_account_sign_in,
+            action = R.string.account_login,
             onAction = signInToMal.takeIf { MAL.isLoginAvailable() && anilistConnected },
         )
     }
@@ -894,6 +923,8 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
         }
 
+        b.onboardingRepoOwn.ownRepositories.setOnClickListener { AddRepositoryBottomSheet.openOwnRepositories(this) }
+
         b.onboardingRepoInputLayout.setEndIconOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val clip = cm?.primaryClip
@@ -933,6 +964,10 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     companion object {
         const val EXTRA_MANUAL_REPLAY = "manual_replay"
         const val EXTRA_FROM_SPLASH = "from_splash"
+
+        /** The system splash screen draws its icon at 288dp, the page at 144dp. */
+        private const val SPLASH_LOGO_SCALE = 2f
+        private const val SPLASH_WAIT_MS = 600L
         private const val STATE_PAGE = "onboarding_page"
         private const val STATE_LOGO_ANIMATED = "onboarding_logo_animated"
         private const val STATE_SPLASH_INTRO_PLAYED = "onboarding_splash_intro_played"

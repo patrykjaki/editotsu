@@ -15,7 +15,13 @@ data class RowFacets(
     val sizeBytes: Long? = null,
     /** Vertical pixels for the quality sort. */
     val height: Int? = null,
+    /** Already held by the user's account, so it plays without anyone seeding. */
+    val instant: Boolean = false,
 ) {
+    /** Nobody shares it, so it can't start. */
+    val dead: Boolean get() = seeders == 0 && !instant
+
+
     companion object {
         /** [sizeBytes] from the source's data when it has one; otherwise parsed from the size text */
         fun of(fields: SourceRowClassifier.ReleaseFields, height: Int?, sizeBytes: Long? = null): RowFacets = RowFacets(
@@ -26,6 +32,7 @@ data class RowFacets(
             seeders = fields.seeders,
             sizeBytes = sizeBytes ?: parseSize(fields.sizeText),
             height = height,
+            instant = fields.instant,
         )
 
         private val SIZE = Regex("""(?i)^\s*([\d.,]+)\s*([KMGT]?)i?B\s*$""")
@@ -123,26 +130,17 @@ object PickerFilter {
     ): Map<FilterDimension, Map<String, Int>> {
         val byAudio = AudioKindFilter.apply(entries, audio)
         return FilterDimension.values().associateWith { d ->
-            val relevant = matchingFilters(byAudio, facets, state.with(d, emptySet()))
+            val others = state.with(d, emptySet())
+            val relevant = matchingFilters(byAudio, facets, others)
             val out = HashMap<String, Int>()
             relevant.forEach { e ->
-                e.refs.mapNotNull { facets[it]?.let { f -> valueOf(f, d) } }.toSet()
+                // only the files that pass the other filters: a card can hold several
+                e.refs.mapNotNull { facets[it]?.takeIf { f -> matches(f, others) }?.let { f -> valueOf(f, d) } }.toSet()
                     .forEach { v -> out[v] = (out[v] ?: 0) + 1 }
             }
             out
         }
     }
-
-    /** Per dimension and value: how many cards (releases) have a row with that value. */
-    fun counts(entries: List<PickerEntry>, facets: Map<RowRef, RowFacets>): Map<FilterDimension, Map<String, Int>> =
-        FilterDimension.values().associateWith { d ->
-            val out = HashMap<String, Int>()
-            entries.forEach { e ->
-                e.refs.mapNotNull { facets[it]?.let { f -> valueOf(f, d) } }.toSet()
-                    .forEach { v -> out[v] = (out[v] ?: 0) + 1 }
-            }
-            out
-        }
 
     /**
      * Release groups for the filter sheet: most releases first (ties by name), the

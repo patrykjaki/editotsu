@@ -67,15 +67,8 @@ object DiscordPresenceMapper {
         smallImageKey: String,
         smallImageText: String,
         buttons: List<DiscordPresenceButton>,
-    ): DiscordPresence = DiscordPresence(
-        name = name,
-        type = DiscordActivityType.WATCHING,
-        details = details,
-        state = state,
-        largeImageKey = largeImageKey,
-        largeImageText = largeImageText,
-        smallImageKey = smallImageKey,
-        smallImageText = smallImageText,
-        buttons = buttons,
+    ): DiscordPresence = animePresence(
+        name, details, state, largeImageKey, largeImageText, smallImageKey, smallImageText,
+        startTimestamp = null, endTimestamp = null, buttons = buttons,
     )
 }

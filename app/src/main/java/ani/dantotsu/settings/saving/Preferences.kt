@@ -136,6 +136,8 @@ enum class PrefName(val data: Pref) {
     SmallView(Pref(Location.UI, Boolean::class, true)),
     CarouselClearLogo(Pref(Location.UI, Boolean::class, true)),
     DefaultStartUpTab(Pref(Location.UI, Int::class, 1)),
+    VisibleTabs(Pref(Location.UI, Int::class, 0)), // both, anime only, manga only
+    TabOrder(Pref(Location.UI, List::class, listOf(0, 1, 2, 3))), // anime, manga, home, search
     HomeLayout(
         Pref(
             Location.UI,
@@ -208,6 +210,8 @@ enum class PrefName(val data: Pref) {
     UseInternalCast(Pref(Location.Player, Boolean::class, false)),
     Pip(Pref(Location.Player, Boolean::class, true)),
     RotationPlayer(Pref(Location.Player, Boolean::class, true)),
+    PlayerButtonBackgrounds(Pref(Location.Player, Boolean::class, false)),
+    PlayerButtons(Pref(Location.Player, Set::class, setOf("SleepTimer", "Screenshot", "AutoSkip", "Scaling"))),
     TorrentEnabled(Pref(Location.Player, Boolean::class, false)),
 
     //Reader

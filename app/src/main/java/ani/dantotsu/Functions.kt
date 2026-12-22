@@ -81,7 +81,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -167,6 +166,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 var statusBarHeight = 0
 var navBarHeight = 0
+
+/** The list runs on under the gesture bar and still ends above it. */
+fun androidx.recyclerview.widget.RecyclerView.scrollUnderNavBar() {
+    clipToPadding = false
+    setPaddingRelative(paddingStart, paddingTop, paddingEnd, paddingBottom + navBarHeight)
+}
 private const val MARKDOWN_IMAGE_MAX_SCREEN_SCALE_FACTOR = 2L
 val Int.dp: Float get() = (this / getSystem().displayMetrics.density)
 val Float.px: Int get() = (this * getSystem().displayMetrics.density).toInt()
@@ -217,6 +222,26 @@ val Int.toPx
         TypedValue.COMPLEX_UNIT_DIP, this.toFloat(), getSystem().displayMetrics
     ).toInt()
 
+/**
+ * Insets for a window that is not attached yet. The first page of the process (a link, a
+ * notification, a restore after the process was killed) lays out in onCreate, where the view
+ * has none: its top bar would end up under the status bar.
+ */
+private fun insetsBeforeAttach(a: Activity): WindowInsetsCompat? {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        return WindowInsetsCompat.toWindowInsetsCompat(a.windowManager.currentWindowMetrics.windowInsets)
+    }
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    fun barHeight(name: String): Int {
+        val id = a.resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) a.resources.getDimensionPixelSize(id) else 0
+    }
+    return WindowInsetsCompat.Builder()
+        .setInsets(WindowInsetsCompat.Type.statusBars(), androidx.core.graphics.Insets.of(0, barHeight("status_bar_height"), 0, 0))
+        .setInsets(WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, barHeight("navigation_bar_height")))
+        .build()
+}
+
 fun initActivity(a: Activity) {
     val window = a.window
     WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -256,6 +281,7 @@ fun initActivity(a: Activity) {
         if (statusBarHeight == 0) {
             val windowInsets =
                 ViewCompat.getRootWindowInsets(window.decorView.findViewById(android.R.id.content))
+                    ?: insetsBeforeAttach(a)
             if (windowInsets != null) {
                 statusBarHeight = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top
                 navBarHeight =
@@ -960,8 +986,9 @@ fun ImageView.loadImage(url: String?, size: Int = 0) {
         return
     }
     if (!url.isNullOrEmpty()) {
-        val localFile = File(url)
-        if (localFile.exists()) {
+        // most covers are web links: no disk lookup on the main thread for those
+        val localFile = if ("://" in url) null else File(url)
+        if (localFile?.exists() == true) {
             loadLocalImage(localFile, size)
         } else {
             loadImage(FileUrl(url), size)
@@ -969,26 +996,7 @@ fun ImageView.loadImage(url: String?, size: Int = 0) {
     }
 }
 
-fun ImageView.loadImage(file: FileUrl?, size: Int = 0) {
-    file?.url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { file.url }
-    if (isAnilistDefaultPersonImage(file?.url)) {
-        tryWith { Glide.with(this.context).clear(this) }
-        setImageDrawable(createPersonPlaceholderDrawable(this.context))
-        return
-    }
-    if (file?.url?.isNotEmpty() == true) {
-        tryWith {
-            if (file.url.startsWith("content://")) {
-                Glide.with(this.context).load(file.url.toUri()).transition(withCrossFade())
-                    .override(size).into(this)
-            } else {
-                val glideUrl = GlideUrl(file.url) { file.headers }
-                Glide.with(this.context).load(glideUrl).transition(withCrossFade()).override(size)
-                    .into(this)
-            }
-        }
-    }
-}
+fun ImageView.loadImage(file: FileUrl?, size: Int = 0) = loadImage(file, width = size, height = size)
 
 fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
     file?.url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { file.url }
@@ -1599,9 +1607,17 @@ open class NoPaddingArrayAdapter<T>(context: Context, layoutId: Int, items: List
     }
 }
 
+/**
+ * The title of the player and the readers, which also picks the episode or chapter. A tap
+ * opens the entries in a [ani.dantotsu.settings.rows.ChoiceSheet] titled with the spinner's
+ * `android:prompt`.
+ */
 @SuppressLint("ClickableViewAccessibility")
 class SpinnerNoSwipe : androidx.appcompat.widget.AppCompatSpinner {
     private var mGestureDetector: GestureDetector? = null
+
+    /** The sheet closed without a change (the player hides the system bars again). */
+    var onClosed: (() -> Unit)? = null
 
     constructor(context: Context) : super(context) {
         setup()
@@ -1630,6 +1646,20 @@ class SpinnerNoSwipe : androidx.appcompat.widget.AppCompatSpinner {
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         mGestureDetector!!.onTouchEvent(event)
+        return true
+    }
+
+    override fun performClick(): Boolean {
+        val entries = adapter ?: return false
+        ani.dantotsu.settings.rows.ChoiceSheet.single(
+            context = context,
+            title = prompt ?: "",
+            options = List(entries.count) {
+                ani.dantotsu.settings.rows.ChoiceOption(entries.getItem(it).toString())
+            },
+            selected = selectedItemPosition,
+            onCancel = { onClosed?.invoke() },
+        ) { setSelection(it) }
         return true
     }
 }
@@ -1902,6 +1932,9 @@ fun buildMarkwon(
             override fun configureTheme(builder: io.noties.markwon.core.MarkwonTheme.Builder) {
                 poppinsBold?.let { builder.headingTypeface(it) }
             }
+
+            override fun processMarkdown(markdown: String) =
+                ani.dantotsu.util.AniMarkdown.spaceParagraphs(markdown)
 
             override fun beforeSetText(textView: TextView, markdown: Spanned) {
                 if (poppinsRegular != null &&

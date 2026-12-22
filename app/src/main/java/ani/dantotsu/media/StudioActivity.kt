@@ -6,7 +6,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -22,13 +21,14 @@ import ani.dantotsu.initActivity
 import ani.dantotsu.loadImage
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
+import ani.dantotsu.others.showFavouriteCount
 import ani.dantotsu.others.getSerialized
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.themes.statusBarOverArtwork
+import ani.dantotsu.themes.ArtworkStatusBar
 import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -42,20 +42,17 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     private val model: OtherDetailsViewModel by viewModels()
     private var studio: Studio? = null
     private var loaded = false
-    private var isCollapsed = false
+    private val artworkStatusBar by lazy { ArtworkStatusBar(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         ThemeManager(this).applyTheme()
-        statusBarOverArtwork(true)
         binding = ActivityCharacterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         initActivity(this)
-        if (PrefManager.getVal(PrefName.ImmersiveMode)) {
-            this.window.statusBarColor = ContextCompat.getColor(this, R.color.transparent)
-        }
+        artworkStatusBar.start()
 
         val bannerAnimations: Boolean = PrefManager.getVal(PrefName.BannerAnimations)
         val banner = if (bannerAnimations) binding.characterBanner else binding.characterBannerNoKen
@@ -74,7 +71,6 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         binding.authorBioContainer.isVisible = false
         binding.AuthorCharactersText.isVisible = false
         binding.authorCharactersRecycler.isVisible = false
-        binding.characterFav.isVisible = false
 
         studio = intent.getSerialized("studio")
         binding.characterTitle.text = studio?.name
@@ -107,14 +103,14 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         val canToggleFav = !rescueMode && Anilist.token != null
         binding.characterFavCount.isClickable = canToggleFav
         binding.characterFavCount.visibility = if (canToggleFav || favCount > 0) View.VISIBLE else View.GONE
-        showFav(isFav, favCount)
+        showFavouriteCount(binding.characterFavCount, isFav, favCount)
 
         if (canToggleFav) {
             scope.launch(Dispatchers.IO) {
                 val studioId = studio?.id?.toIntOrNull() ?: return@launch
                 isFav = Anilist.query.isUserFav(AnilistMutations.FavType.STUDIO, studioId)
                 withContext(Dispatchers.Main) {
-                    showFav(isFav, favCount)
+                    showFavouriteCount(binding.characterFavCount, isFav, favCount)
                 }
             }
             binding.characterFavCount.setOnClickListener {
@@ -125,24 +121,14 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
                         if (success) {
                             isFav = !isFav
                             favCount = (favCount + if (isFav) 1 else -1).coerceAtLeast(0)
-                            showFav(isFav, favCount, animate = true)
+                            showFavouriteCount(binding.characterFavCount, isFav, favCount, animate = true)
                         }
                     }
                 }
             }
         }
 
-        val initialSort = savedInstanceState?.getString(STATE_SORT)
-            ?.let { name -> WorksSort.entries.firstOrNull { it.name == name } }
-            ?: WorksSort.POPULAR
-        worksController = WorksSectionController(
-            activity = this,
-            headerView = binding.worksHeader,
-            sortChip = binding.worksSortChip,
-            recyclerView = binding.characterRecyclerView,
-            showAllButton = binding.worksShowAll,
-            initialSort = initialSort,
-        )
+        worksController = worksSection(binding, savedInstanceState?.getString(STATE_SORT))
 
         model.getStudio().observe(this) {
             if (it != null) {
@@ -196,38 +182,13 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     override fun onOffsetChanged(appBar: AppBarLayout, i: Int) {
         val maxScrollSize = appBar.totalScrollRange
         if (maxScrollSize == 0) return
-        val percentage = abs(i) * 100 / maxScrollSize
-        val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-        if (percentage >= STUDIO_ICONS_AT && !isCollapsed) {
-            isCollapsed = true
-            statusBarOverArtwork(false)
-            if (immersiveMode) {
-                this.window.statusBarColor = ContextCompat.getColor(this, R.color.nav_bg)
-            }
-        }
-        if (percentage < STUDIO_ICONS_AT && isCollapsed) {
-            isCollapsed = false
-            statusBarOverArtwork(true)
-            if (immersiveMode) {
-                this.window.statusBarColor = ContextCompat.getColor(this, R.color.transparent)
-            }
-        }
-    }
-
-    // Filled heart = favourite, like the character page; state by shape, not colour.
-    private fun showFav(fav: Boolean, count: Int, animate: Boolean = false) {
-        ani.dantotsu.others.applyFavouriteHeart(binding.characterFavCount, fav, animate)
-        binding.characterFavCount.text = if (count > 0) compactCount(count) else ""
-        binding.characterFavCount.contentDescription =
-            getString(if (fav) R.string.theme_favourite_remove else R.string.add_fav)
+        artworkStatusBar.onScrolled(abs(i) * 100 / maxScrollSize)
     }
 
     companion object {
         private const val STATE_SORT = "studio_works_sort"
     }
 }
-
-private const val STUDIO_ICONS_AT = 90
 
 /** 950, 1.2k, 38k, 1.4M: the way like counts read. */
 internal fun compactCount(n: Int): String = when {

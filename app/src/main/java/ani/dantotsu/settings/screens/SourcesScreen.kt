@@ -8,13 +8,14 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
-import ani.dantotsu.addons.torrent.TorrentServerService
 import ani.dantotsu.copyToClipboard
+import ani.dantotsu.currContext
 import ani.dantotsu.databinding.DialogUserAgentBinding
 import ani.dantotsu.databinding.ItemRepositoryBinding
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ParserTestActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.ExtensionRowText
 import ani.dantotsu.settings.ProxyDialogFragment
 import ani.dantotsu.settings.SettingsGroupActivity
 import ani.dantotsu.settings.data.ProcessRestart
@@ -48,21 +49,26 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
 
     private val torrentsOn = { PrefManager.getVal<Boolean>(PrefName.TorrentEnabled) }
 
+    private fun ownRepositoryAdded(): Boolean {
+        val account = AddRepositoryBottomSheet.ownAccount(currContext() ?: return false)
+        return PrefManager.getVal<Set<String>>(PrefName.AnimeExtensionRepos).any { ExtensionRowText.isFromAccount(it, account) }
+    }
+
     override fun sections() = listOf(
         Section(R.string.settings_section_extensions, listOf(
-            repoRow(MediaType.ANIME, R.string.anime_add_repository, R.string.anime_add_repository_desc),
-            repoRow(MediaType.MANGA, R.string.manga_add_repository, R.string.manga_add_repository_desc),
-            repoRow(MediaType.NOVEL, R.string.novel_add_repository, R.string.novel_add_repository_desc),
+            repoRow(MediaType.ANIME, R.string.anime_add_repository),
+            repoRow(MediaType.MANGA, R.string.manga_add_repository),
+            repoRow(MediaType.NOVEL, R.string.novel_add_repository),
             switchRow(PrefName.NSFWExtension, R.string.NSFWExtention, R.string.NSFWExtention_desc, R.drawable.ic_round_nsfw_24),
             switchRow(PrefName.SkipExtensionIcons, R.string.skip_loading_extension_icons,
-                R.string.skip_loading_extension_icons_desc, R.drawable.ic_round_no_icon_24),
+                null, R.drawable.ic_round_no_icon_24),
             switchRow(PrefName.SearchSources, R.string.search_source_list, R.string.search_source_list_desc,
                 R.drawable.ic_round_search_sources_24),
             actionRow("extension_installer", R.string.extension_installer, icon = R.drawable.ic_round_new_releases_24,
                 advanced = true,
                 current = { Injekt.get<BasePreferences>().extensionInstaller().get().titleResId },
                 onClick = { host, _ -> pickInstaller(host) }),
-            actionRow("extension_test", R.string.extension_test, R.string.extension_test_desc,
+            actionRow("extension_test", R.string.extension_test, null,
                 R.drawable.ic_round_search_sources_24, opensScreen = true, advanced = true,
                 onClick = { host, _ ->
                     host.activity.startActivity(Intent(host.activity, ParserTestActivity::class.java))
@@ -72,11 +78,12 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
             switchRow(PrefName.TorrentEnabled, R.string.enable_torrent, R.string.enable_torrent_desc,
                 R.drawable.ic_round_dns_24, refresh = true,
                 onChange = { host, isChecked ->
-                    host.activity.lifecycleScope.launchIO {
-                        if (isChecked && !TorrentServerService.isRunning()) TorrentServerService.start()
-                        if (!isChecked && TorrentServerService.isRunning()) TorrentServerService.stop()
-                    }
+                    host.activity.lifecycleScope.launchIO { ani.dantotsu.torrent.TorrentSwitch.set(isChecked) }
                 }),
+            // Turning torrents on alone finds nothing, a source is needed too.
+            actionRow("own_repositories", R.string.own_repositories, R.string.torrents_need_extension,
+                R.drawable.ic_github, visible = { torrentsOn() && !ownRepositoryAdded() },
+                onClick = { host, _ -> AddRepositoryBottomSheet.openOwnRepositories(host.activity) }),
             actionRow("play_magnet", R.string.play_magnet_or_torrent, R.string.play_magnet_or_torrent_desc,
                 R.drawable.ic_round_play_arrow_24, visible = torrentsOn,
                 onClick = { host, _ ->
@@ -109,13 +116,13 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
             choiceRow(PrefName.DohProvider, R.string.selected_dns, R.drawable.lan_24,
                 labels = { DNS_PROVIDERS }, advanced = true,
                 onChange = { host, _ -> restartProcess(host) }),
-            actionRow("DefaultUserAgent", R.string.user_agent, R.string.user_agent_desc,
+            actionRow("DefaultUserAgent", R.string.user_agent, null,
                 R.drawable.ic_round_video_settings_24, advanced = true, keys = listOf(PrefName.DefaultUserAgent),
                 onClick = { host, _ -> editUserAgent(host) }),
             switchRow(PrefName.EnableSocks5Proxy, R.string.proxy, R.string.proxy_desc,
                 R.drawable.swap_horizontal_circle_24, advanced = true,
                 onChange = { host, _ -> restartProcess(host) }),
-            actionRow("proxy_setup", R.string.proxy_setup, R.string.proxy_setup_desc, R.drawable.lan_24,
+            actionRow("proxy_setup", R.string.proxy_setup, null, R.drawable.lan_24,
                 advanced = true,
                 onClick = { host, _ -> ProxyDialogFragment().show(host.activity.supportFragmentManager, "dialog") }),
         )),
@@ -147,8 +154,8 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
         list.visibility = if (list.childCount > 0) android.view.View.VISIBLE else android.view.View.GONE
     }
 
-    private fun repoRow(type: MediaType, title: Int, summary: Int): Row = actionRow(
-        id = repoPref(type).name, title = title, summary = summary, icon = R.drawable.ic_github,
+    private fun repoRow(type: MediaType, title: Int): Row = actionRow(
+        id = repoPref(type).name, title = title, icon = R.drawable.ic_github,
         keys = listOf(repoPref(type)),
         extra = { _, list -> showRepos(list, type) },
         onClick = { host, row ->

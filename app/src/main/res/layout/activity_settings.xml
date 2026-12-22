@@ -28,6 +28,7 @@
 
                 <ImageButton
                     android:id="@+id/settingsBack"
+            android:contentDescription="@string/back"
                     android:layout_width="64dp"
                     android:layout_height="64dp"
                     android:background="@color/nav_bg_inv"

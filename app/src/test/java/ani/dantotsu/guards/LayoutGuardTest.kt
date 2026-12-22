@@ -1,0 +1,53 @@
+package ani.dantotsu.guards
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+/** Fixed layout flaws that must not come back, checked over every layout file. */
+class LayoutGuardTest {
+    // Every flavour counts: the google one has screens of its own on layouts from main.
+    private val sources = File("src").listFiles().orEmpty()
+        .filter { it.isDirectory && !it.name.contains("test", ignoreCase = true) }
+    private val layouts = sources.flatMap { it.resolve("res").listFiles().orEmpty().toList() }
+        .filter { it.name.startsWith("layout") }
+        .flatMap { it.listFiles().orEmpty().toList() }
+
+    @Test
+    fun `every layout is used`() {
+        fun textOf(vararg extensions: String) = sources.flatMap { it.walkTopDown().toList() }
+            .filter { it.isFile && it.extension in extensions }.joinToString("\n") { it.readText() }
+        val code = textOf("kt", "java")
+        val xml = textOf("xml")
+        val unused = layouts.map { it.nameWithoutExtension }.distinct().filterNot { name ->
+            val binding = name.split('_').joinToString("") { it.replaceFirstChar(Char::uppercase) } + "Binding"
+            binding in code || Regex("R\\.layout\\.$name\\b").containsMatchIn(code) || "@layout/$name\"" in xml
+        }
+        assertEquals(emptyList<String>(), unused)
+    }
+
+    @Test
+    fun `profile pictures fill their circle`() {
+        val squashed = layouts.flatMap { file ->
+            Regex("<[^<>]+>").findAll(file.readText()).map { it.value }
+                .filter { Regex("""id/\w*(Avatar|devProfile)"""").containsMatchIn(it) && "fitCenter" in it }
+                .map { file.name }
+        }
+        assertEquals(emptyList<String>(), squashed)
+    }
+
+    @Test
+    fun `every pill springs`() {
+        val plain = layouts.filter { "<com.google.android.material.chip." in it.readText() }.map { it.name }
+        assertEquals(emptyList<String>(), plain)
+    }
+
+    /** A show listener runs after the first frame, so the plain dialog flashed up before its fonts and button came. */
+    @Test
+    fun `dialogs are styled before they are drawn`() {
+        val late = sources.flatMap { it.walkTopDown().toList() }.filter { it.extension == "kt" }.filter { file ->
+            Regex("""setOnShowListener\s*\{[^}]*styleExpressiveDialog""").containsMatchIn(file.readText())
+        }.map { it.name }
+        assertEquals(emptyList<String>(), late)
+    }
+}

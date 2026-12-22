@@ -20,4 +20,5 @@ data class Author(
     var bloodType: String? = null,
     var height: String? = null,
     var primaryOccupations: List<String>? = null,
+    var favourites: Int = 0,
 ) : Serializable

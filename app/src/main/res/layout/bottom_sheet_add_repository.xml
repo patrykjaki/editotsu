@@ -44,7 +44,8 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
+        android:baselineAligned="false"
+        android:gravity="top"
         android:orientation="horizontal">
 
         <com.google.android.material.textfield.TextInputLayout
@@ -84,7 +85,6 @@
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Medium"
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:layout_gravity="center_vertical"
             android:layout_marginStart="8dp"
             android:contentDescription="@string/extensions_empty_add_repository"
             android:insetLeft="0dp"
@@ -132,6 +132,10 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp"
         android:visibility="gone" />
+
+    <include
+        android:id="@+id/ownRepositoriesButton"
+        layout="@layout/view_own_repositories" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/repositoriesRecyclerView"

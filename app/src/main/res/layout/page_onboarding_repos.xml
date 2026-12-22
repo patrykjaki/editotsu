@@ -137,6 +137,10 @@
                 android:textAllCaps="false"
                 android:textSize="14sp" />
 
+            <include
+                android:id="@+id/onboardingRepoOwn"
+                layout="@layout/view_own_repositories" />
+
             <LinearLayout
                 android:id="@+id/onboardingRepoStatus"
                 android:layout_width="match_parent"

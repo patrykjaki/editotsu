@@ -27,6 +27,8 @@ import java.security.MessageDigest
 object CloudstreamRepositoryManager {
 
     private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    private const val BUILDS = "builds"
+    private val USER_REPO = Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
     // SHA-256 digests of the two legacy seeded repository URLs removed before 1.0.
     private val LEGACY_SEEDED_SHA256 = setOf(
@@ -40,10 +42,10 @@ object CloudstreamRepositoryManager {
         return stored.toList()
     }
 
-    /** True when the resolved URL of [input] is already saved. */
+    /** True when a URL [input] can stand for is already saved. */
     fun hasRepository(input: String): Boolean {
-        val url = resolveUrl(input) ?: return false
-        return repositories().contains(url)
+        val saved = repositories()
+        return candidates(input).any { it in saved }
     }
 
     /**
@@ -79,11 +81,17 @@ object CloudstreamRepositoryManager {
                 else "https://$rest"
             }
             text.startsWith("github.com/", true) -> "https://$text"
-            Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(text) ->
-                "https://raw.githubusercontent.com/$text/builds/repo.json"
+            USER_REPO.matches(text) -> "https://raw.githubusercontent.com/$text/$BUILDS/repo.json"
             else -> return null
         }
         return normalizeGithubBlob(candidate).removeSuffix("/")
+    }
+
+    /** Where to look for [input]: a `user/repo` path keeps its list on the builds branch, or else on the default one. */
+    internal fun candidates(input: String): List<String> {
+        val url = resolveUrl(input) ?: return emptyList()
+        val isPath = USER_REPO.matches(input.trim())
+        return if (isPath) listOf(url, url.replace("/$BUILDS/repo.json", "/HEAD/repo.json")) else listOf(url)
     }
 
     private fun normalizeGithubBlob(url: String): String {
@@ -103,23 +111,21 @@ object CloudstreamRepositoryManager {
      * repository manifest, or contains no plugin lists.
      */
     suspend fun addRepository(input: String): CloudstreamRepository? {
-        val url = resolveUrl(input) ?: return null
-        val repo = try {
-            parseRepository(url)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (t: Throwable) {
-            Logger.log("Cloudstream: cannot read $url: ${t.message}")
-            return null
-        }
-        if (repo.pluginLists.isEmpty()) {
-            Logger.log("Cloudstream: manifest at $url has no pluginLists")
-            return null
-        }
+        val (url, repo) = candidates(input).firstNotNullOfOrNull { url -> readRepository(url)?.let { url to it } } ?: return null
         val current = repositories().toMutableList()
         if (!current.contains(url)) current.add(url)
         PrefManager.setVal(PrefName.CloudstreamExtensionRepos, current.toSet())
         return repo
+    }
+
+    private suspend fun readRepository(url: String): CloudstreamRepository? = try {
+        parseRepository(url).takeIf { it.pluginLists.isNotEmpty() }
+            .also { if (it == null) Logger.log("Cloudstream: manifest at $url has no pluginLists") }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Logger.log("Cloudstream: cannot read $url: ${t.message}")
+        null
     }
 
     /** Removes a repository and the plugins that came from it. */

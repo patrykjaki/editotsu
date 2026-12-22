@@ -76,7 +76,6 @@ import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.manga.MangaCache
 import ani.dantotsu.media.manga.MangaChapter
-import ani.dantotsu.media.emptyMedia
 import ani.dantotsu.notifications.subscription.SubscriptionHelper
 import ani.dantotsu.others.ImageViewDialog
 import ani.dantotsu.parsers.HMangaSources
@@ -109,6 +108,7 @@ import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import ani.dantotsu.media.manga.mangareader.BaseImageAdapter.Companion.loadBitmap
+import ani.dantotsu.widgets.continue_widget.ContinueWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -179,6 +179,17 @@ class MangaReaderActivity : AppCompatActivity() {
         super.onAttachedToWindow()
     }
 
+    /** "12" or "12.5"; null when the name has no number. */
+    private fun plainNumber(chapter: MangaChapter): String? = MediaNameAdapter.findChapterNumber(chapter.number)
+        ?.let { if (it % 1 == 0f) it.toInt().toString() else it.toString() }
+
+    /** Reading right to left or upwards, the next chapter is on the other side. */
+    private fun showNeighbourTitles() {
+        val step = if (directionRLBT) -1 else 1
+        binding.mangaReaderNextChap.text = chaptersTitleArr.getOrNull(currentChapterIndex + step) ?: ""
+        binding.mangaReaderPrevChap.text = chaptersTitleArr.getOrNull(currentChapterIndex - step) ?: ""
+    }
+
     private fun checkNotch() {
         binding.mangaReaderTopLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = notchHeight ?: return@updateLayoutParams
@@ -228,6 +239,7 @@ class MangaReaderActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         DiscordRpcPublisher.clearManga(discordToken)
+        ContinueWidget.show(applicationContext)
     }
 
     override fun onDestroy() {
@@ -236,7 +248,6 @@ class MangaReaderActivity : AppCompatActivity() {
         goneHandler.removeCallbacksAndMessages(null)
         pageSliderHandler.removeCallbacksAndMessages(null)
         DiscordRpcPublisher.clearManga(discordToken)
-        ani.dantotsu.widgets.continue_widget.ContinueWidget.updateReadingState(this, null, null, null, isExiting = true)
         if (::binding.isInitialized) {
             try {
                 for (i in 0 until binding.mangaReaderRecycler.childCount) {
@@ -346,9 +357,9 @@ class MangaReaderActivity : AppCompatActivity() {
                 if (defaultSettings.layout != PAGED) {
                     val pos = imageAdapter?.findPositionForPage(chapter, value.toInt())
                     if (pos != null && pos >= 0) {
-                        binding.mangaReaderRecycler.scrollToPosition(pos)
+                        showPageFromStart(pos)
                     } else {
-                        binding.mangaReaderRecycler.scrollToPosition(
+                        showPageFromStart(
                             ((value.toInt() - 1) / (dualPage { 2 } ?: 1)).coerceAtLeast(0)
                         )
                     }
@@ -427,11 +438,7 @@ class MangaReaderActivity : AppCompatActivity() {
         chaptersArr = chapters.keys.toList()
         currentChapterIndex = chaptersArr.indexOf(media.manga!!.selectedChapter!!.uniqueNumber())
 
-        chaptersTitleArr = arrayListOf()
-        chapters.forEach {
-            val chapter = it.value
-            chaptersTitleArr.add("${if (!chapter.title.isNullOrEmpty() && chapter.title != "null") "" else "Chapter "}${chapter.number}${if (!chapter.title.isNullOrEmpty() && chapter.title != "null") " : " + chapter.title else ""}")
-        }
+        chaptersTitleArr = ArrayList(chapters.values.map { it.displayName() })
 
         showProgressDialog =
             if (PrefManager.getVal(PrefName.AskIndividualReader)) PrefManager.getCustomVal(
@@ -467,7 +474,7 @@ class MangaReaderActivity : AppCompatActivity() {
                             val selectedChap = chapters[chaptersArr.getOrNull(position)]
                             val pos = selectedChap?.let { imageAdapter?.findPositionForPage(it, 1) }
                             if (pos != null && pos >= 0) {
-                                binding.mangaReaderRecycler.scrollToPosition(pos)
+                                showPageFromStart(pos)
                                 return
                             }
                         }
@@ -586,25 +593,13 @@ class MangaReaderActivity : AppCompatActivity() {
                 chapter = chap
                 media.manga!!.selectedChapter = chapter
                 PrefManager.setCustomVal("${media.id}_current_chp", chap.number)
-                val cleanChapNum = MediaNameAdapter.findChapterNumber(chap.number)?.let {
-                    if (it % 1 == 0f) it.toInt().toString() else it.toString()
-                }
+                val cleanChapNum = plainNumber(chap)
                 cleanChapNum?.let { PrefManager.setCustomVal("${media.id}_current_chp_num", it) }
                 currentChapterIndex = chaptersArr.indexOf(chap.uniqueNumber())
                 // MAX MERGE M3 (upstream e954d9f1): smart-download hook (must run after currentChapterIndex updates).
                 checkSmartDownloadManga(chap)
                 binding.mangaReaderChapterSelect.setSelection(currentChapterIndex)
-                if (directionRLBT) {
-                    binding.mangaReaderNextChap.text =
-                        chaptersTitleArr.getOrNull(currentChapterIndex - 1) ?: ""
-                    binding.mangaReaderPrevChap.text =
-                        chaptersTitleArr.getOrNull(currentChapterIndex + 1) ?: ""
-                } else {
-                    binding.mangaReaderNextChap.text =
-                        chaptersTitleArr.getOrNull(currentChapterIndex + 1) ?: ""
-                    binding.mangaReaderPrevChap.text =
-                        chaptersTitleArr.getOrNull(currentChapterIndex - 1) ?: ""
-                }
+                showNeighbourTitles()
                 applySettings()
                 val context = this
                 val offline: Boolean = PrefManager.getVal(PrefName.OfflineMode)
@@ -753,9 +748,7 @@ class MangaReaderActivity : AppCompatActivity() {
         if (chapImages.isNotEmpty()) {
             maxChapterPage = chapImages.size.toLong()
             PrefManager.setCustomVal("${media.id}_${chapter.number}_max", maxChapterPage)
-            val cleanChapNum = MediaNameAdapter.findChapterNumber(chapter.number)?.let {
-                if (it % 1 == 0f) it.toInt().toString() else it.toString()
-            }
+            val cleanChapNum = plainNumber(chapter)
             cleanChapNum?.let { PrefManager.setCustomVal("${media.id}_${it}_max", maxChapterPage) }
 
             // Same logical neighbours in every direction; the layout manager
@@ -785,12 +778,11 @@ class MangaReaderActivity : AppCompatActivity() {
             binding.mangaReaderPageNumber.text =
                 if (defaultSettings.hidePageNumbers) "" else "${currentChapterPage}/$maxChapterPage"
 
-            ani.dantotsu.widgets.continue_widget.ContinueWidget.updateReadingState(
+            ContinueWidget.reading(
                 this,
                 media.userPreferredName,
                 media.cover,
                 getString(R.string.widget_continue_chapter, chapter.number, currentChapterPage, maxChapterPage),
-                isExiting = false,
                 mediaId = media.id
             )
 
@@ -1088,7 +1080,7 @@ class MangaReaderActivity : AppCompatActivity() {
 
                 val initialPos = imageAdapter?.findPositionForPage(chapter, anchorPage ?: currentPage)?.takeIf { it >= 0 }
                     ?: ((currentPage - 1) / (dualPage { 2 } ?: 1)).coerceAtLeast(0)
-                scrollToPosition(initialPos)
+                showPageFromStart(initialPos)
             }
         } else {
             binding.mangaReaderRecyclerContainer.visibility = View.GONE
@@ -1394,9 +1386,7 @@ class MangaReaderActivity : AppCompatActivity() {
             currentChapterPage = page
             triggerEInkFlash()
             PrefManager.setCustomVal("${media.id}_${chapter.number}", page)
-            val cleanChapNum = MediaNameAdapter.findChapterNumber(chapter.number)?.let {
-                if (it % 1 == 0f) it.toInt().toString() else it.toString()
-            }
+            val cleanChapNum = plainNumber(chapter)
             cleanChapNum?.let { PrefManager.setCustomVal("${media.id}_$it", page) }
             binding.mangaReaderPageNumber.text =
                 if (defaultSettings.hidePageNumbers) "" else "${currentChapterPage}/$maxChapterPage"
@@ -1608,7 +1598,7 @@ class MangaReaderActivity : AppCompatActivity() {
     ): Boolean {
         if (!defaultSettings.longClickImage) return false
         val title = "(Page ${pos + 1}${if (img2 != null) "-${pos + 2}" else ""}) ${
-            chaptersTitleArr.getOrNull(currentChapterIndex)?.replace(" : ", " - ") ?: ""
+            chaptersTitleArr.getOrNull(currentChapterIndex) ?: ""
         } [${media.userPreferredName}]"
 
         ImageViewDialog.newInstance(title, img1.url, true, img2?.url).apply {
@@ -1716,20 +1706,14 @@ class MangaReaderActivity : AppCompatActivity() {
         autoScrollHelper.speed = speed
     }
 
-    fun getChapterDisplayTitle(chap: MangaChapter?): String {
-        if (chap == null) return ""
-        val index = chaptersArr.indexOf(chap.uniqueNumber())
-        if (index != -1) {
-            val title = chaptersTitleArr.getOrNull(index)
-            if (!title.isNullOrEmpty()) return title
-        }
-        val t = chap.title
-        return if (!t.isNullOrEmpty() && t != "null") {
-            "Chapter ${chap.number} : $t"
-        } else {
-            "Chapter ${chap.number}"
-        }
+    /** The page begins at the screen's edge; plain scrollToPosition left half of the chapter title above it. */
+    private fun showPageFromStart(position: Int) {
+        val recycler = binding.mangaReaderRecycler
+        (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(position, 0)
+            ?: recycler.scrollToPosition(position)
     }
+
+    fun getChapterDisplayTitle(chap: MangaChapter?): String = chap?.displayName().orEmpty()
 
     fun getFinishedChapterTitle(): String {
         return getChapterDisplayTitle(if (::chapter.isInitialized) chapter else null)
@@ -1858,26 +1842,14 @@ class MangaReaderActivity : AppCompatActivity() {
             media.manga?.selectedChapter = chapter
             currentChapterIndex = chaptersArr.indexOf(chapter.uniqueNumber())
             PrefManager.setCustomVal("${media.id}_current_chp", chapter.number)
-            val cleanChapNum = MediaNameAdapter.findChapterNumber(chapter.number)?.let {
-                if (it % 1 == 0f) it.toInt().toString() else it.toString()
-            }
+            val cleanChapNum = plainNumber(chapter)
             cleanChapNum?.let { PrefManager.setCustomVal("${media.id}_current_chp_num", it) }
 
             if (binding.mangaReaderChapterSelect.selectedItemPosition != currentChapterIndex && currentChapterIndex >= 0) {
                 binding.mangaReaderChapterSelect.setSelection(currentChapterIndex)
             }
 
-            if (directionRLBT) {
-                binding.mangaReaderNextChap.text =
-                    chaptersTitleArr.getOrNull(currentChapterIndex - 1) ?: ""
-                binding.mangaReaderPrevChap.text =
-                    chaptersTitleArr.getOrNull(currentChapterIndex + 1) ?: ""
-            } else {
-                binding.mangaReaderNextChap.text =
-                    chaptersTitleArr.getOrNull(currentChapterIndex + 1) ?: ""
-                binding.mangaReaderPrevChap.text =
-                    chaptersTitleArr.getOrNull(currentChapterIndex - 1) ?: ""
-            }
+            showNeighbourTitles()
 
             maxChapterPage = totalPages.toLong()
             PrefManager.setCustomVal("${media.id}_${chapter.number}_max", maxChapterPage)

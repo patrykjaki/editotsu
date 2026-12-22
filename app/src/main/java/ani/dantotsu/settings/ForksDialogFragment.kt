@@ -1,34 +1,14 @@
 package ani.dantotsu.settings
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import androidx.core.view.isVisible
-import androidx.recyclerview.widget.LinearLayoutManager
-import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
-import ani.dantotsu.databinding.BottomSheetDevelopersBinding
 
-class ForksDialogFragment : BottomSheetDialogFragment() {
-    private var _binding: BottomSheetDevelopersBinding? = null
-    private val binding get() = _binding!!
-
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        _binding = BottomSheetDevelopersBinding.inflate(inflater, container, false)
-        return binding.root
-    }
-
+class ForksDialogFragment : DevelopersSheet() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.devsProgressBar.isVisible = false
         binding.devsTitle.setText(R.string.forks)
-        binding.devsRecyclerView.isVisible = true
-        binding.devsRecyclerView.adapter = DevelopersAdapter(
+        show(
             arrayOf(
                 Developer(
                     "Dantotsu",
@@ -50,11 +30,5 @@ class ForksDialogFragment : BottomSheetDialogFragment() {
                 )
             )
         )
-        binding.devsRecyclerView.layoutManager = LinearLayoutManager(requireContext())
-    }
-
-    override fun onDestroy() {
-        _binding = null
-        super.onDestroy()
     }
 }

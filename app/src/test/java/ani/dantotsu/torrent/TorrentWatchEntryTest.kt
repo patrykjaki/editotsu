@@ -14,18 +14,18 @@ class TorrentWatchEntryTest {
 
     @Test
     fun `button visible on API 28 plus with add-on enabled`() {
-        assertTrue(TorrentWatchEntry.isButtonVisible(28, true))
-        assertTrue(TorrentWatchEntry.isButtonVisible(35, true))
+        assertTrue(TorrentWatchEntry.isAvailable(28, true))
+        assertTrue(TorrentWatchEntry.isAvailable(35, true))
     }
 
     @Test
     fun `button hidden when add-on disabled`() {
-        assertFalse(TorrentWatchEntry.isButtonVisible(35, false))
+        assertFalse(TorrentWatchEntry.isAvailable(35, false))
     }
 
     @Test
     fun `button hidden below API 28 even when enabled`() {
-        assertFalse(TorrentWatchEntry.isButtonVisible(27, true))
+        assertFalse(TorrentWatchEntry.isAvailable(27, true))
     }
 
     // ---- clipboard prefill ----

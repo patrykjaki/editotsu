@@ -17,6 +17,7 @@ import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.notifications.TaskScheduler
 import ani.dantotsu.others.CrashProcess
 import ani.dantotsu.others.DisabledReports
+import ani.dantotsu.others.AppShortcuts
 import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.MangaSources
 import ani.dantotsu.parsers.NovelSources
@@ -27,6 +28,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.FinalExceptionHandler
 import ani.dantotsu.util.Logger
+import ani.dantotsu.widgets.WidgetKind
 import com.google.android.material.color.DynamicColors
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
@@ -41,6 +43,7 @@ import kotlinx.coroutines.launch
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
 import logcat.LogcatLogger
+import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
@@ -300,6 +303,10 @@ class App : Application() {
 
         override fun onActivityStopped(p0: Activity) {
             startedActivityCount--
+            if (startedActivityCount <= 0) launchIO {
+                WidgetKind.followApp(this@App)
+                AppShortcuts.update(this@App)
+            }
             // back in the restored player, left paused and the app closed again: same as a closed PiP
             if (startedActivityCount <= 0 && p0 is PlayerActivity && p0.isTaskRoot && !p0.isFinishing &&
                 !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && p0.isInPictureInPictureMode)

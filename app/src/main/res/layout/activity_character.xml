@@ -77,20 +77,7 @@
                 android:textSize="18sp"
                 android:transitionName="characterTitle" />
 
-            <ImageView
-                android:id="@+id/characterFav"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/add_fav"
-                android:padding="12dp"
-                android:tintMode="src_atop"
-                android:tooltipText="@string/add_fav"
-                app:srcCompat="@drawable/ic_round_favorite_border_24"
-                app:tint="?attr/colorOnSurfaceVariant"
-                tools:ignore="ImageContrastCheck,UnusedAttribute" />
-
-            <!-- Heart + compact count like button used by StudioActivity. -->
+            <!-- Heart and count. -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/characterFavCount"
                 style="@style/Widget.Editotsu.Button.Text"
@@ -181,7 +168,7 @@
                     android:layout_marginTop="4dp"
                     android:layout_marginEnd="16dp"
                     android:ellipsize="end"
-                    android:lineSpacingMultiplier="1.25"
+                    android:lineSpacingMultiplier="1.1"
                     android:maxLines="5"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp"

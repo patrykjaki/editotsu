@@ -414,4 +414,16 @@ class PickerListTest {
         val mp4 = StreamCardQualities.main(g, RowRef(2, 0))
         assertEquals(listOf("1080p · HLS", "720p"), StreamCardQualities.others(g, mp4).map { it.second })
     }
+
+    // ---- Releases nobody seeds ----------------------------------------------
+
+    @Test
+    fun releasesNobodySeedsGoLastUnlessTheyAreInstantOrRemembered() {
+        fun row(i: Int, seeders: Int?, instant: Boolean = false, exact: Boolean = false) =
+            release(i, "G$i", exact = exact).copy(facets = RowFacets(seeders = seeders, instant = instant))
+        fun order(vararg rows: PickerRow) = PickerListBuilder.build(rows.toList()).entries.map { it.refs.first().extractor }
+
+        assertEquals(listOf(0, 2, 3, 4, 1), order(row(0, 426), row(1, 0), row(2, 16), row(3, null), row(4, 0, instant = true)))
+        assertEquals(listOf(1, 0, 2), order(row(0, 5), row(1, 0, exact = true), row(2, 3)))
+    }
 }

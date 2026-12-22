@@ -1,5 +1,7 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.download.savedImage
+import ani.dantotsu.download.loadSavedMedia
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -33,8 +35,6 @@ import ani.dantotsu.databinding.ActivityDownloadQueueBinding
 import ani.dantotsu.databinding.ItemDownloadQueueBinding
 import ani.dantotsu.databinding.ItemDownloadsHeaderBinding
 import ani.dantotsu.databinding.SheetDownloadOptionsBinding
-import ani.dantotsu.download.DownloadCompat.Companion.loadMediaCompat
-import ani.dantotsu.download.DownloadedType
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.download.anime.AnimeDownloaderService
@@ -46,7 +46,6 @@ import ani.dantotsu.download.novel.NovelDownloaderService
 import ani.dantotsu.download.novel.NovelServiceDataSingleton
 import ani.dantotsu.initActivity
 import ani.dantotsu.loadImage
-import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.navBarHeight
@@ -60,21 +59,11 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.util.Logger
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
-import com.anggrayudi.storage.file.openInputStream
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.gson.GsonBuilder
-import com.google.gson.InstanceCreator
-import eu.kanade.tachiyomi.animesource.model.SAnime
-import eu.kanade.tachiyomi.animesource.model.SAnimeImpl
-import eu.kanade.tachiyomi.animesource.model.SEpisode
-import eu.kanade.tachiyomi.animesource.model.SEpisodeImpl
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SChapterImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -555,8 +544,7 @@ class DownloadQueueActivity : AppCompatActivity() {
     private fun resolveCoverPath(folder: DocumentFile?, title: String): String? {
         val coverFile = folder?.findFile("cover.jpg")
         if (coverFile != null && coverFile.exists()) return coverFile.uri.toString()
-        val cachedCover = PrefManager.getCustomVal<String>("local_cover_$title", "")
-        return cachedCover.takeIf { it.isNotEmpty() && it != "null" }
+        return savedImage("cover", title)
     }
 
     private fun getFolderSize(directory: DocumentFile?): Long {
@@ -582,7 +570,7 @@ class DownloadQueueActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val mediaModel = withContext(Dispatchers.IO) { loadDownloadedMedia(entry) }
+            val mediaModel = withContext(Dispatchers.IO) { loadSavedMedia(this@DownloadQueueActivity, entry) }
             if (mediaModel == null) {
                 snackString(getString(R.string.error_loading_data, title))
                 return@launch
@@ -594,29 +582,6 @@ class DownloadQueueActivity : AppCompatActivity() {
                     .putExtra("download", true),
                 null,
             )
-        }
-    }
-
-    private fun loadDownloadedMedia(downloadedType: DownloadedType): Media? {
-        return try {
-            val directory = DownloadsManager.findSubDirectory(
-                this,
-                downloadedType.type,
-                downloadedType.titleName,
-            )
-            val gson = GsonBuilder()
-                .registerTypeAdapter(SChapter::class.java, InstanceCreator<SChapter> { SChapterImpl() })
-                .registerTypeAdapter(SAnime::class.java, InstanceCreator<SAnime> { SAnimeImpl() })
-                .registerTypeAdapter(SEpisode::class.java, InstanceCreator<SEpisode> { SEpisodeImpl() })
-                .create()
-            val mediaFile = directory?.findFile("media.json")
-                ?: return loadMediaCompat(downloadedType)
-            val mediaJson = mediaFile.openInputStream(this)?.bufferedReader().use { it?.readText() }
-                ?: return null
-            gson.fromJson(mediaJson, Media::class.java)
-        } catch (e: Exception) {
-            Logger.log("DownloadQueueActivity: error loading media.json: ${e.message}")
-            null
         }
     }
 

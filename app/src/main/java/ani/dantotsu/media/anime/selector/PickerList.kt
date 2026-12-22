@@ -408,11 +408,12 @@ object PickerListBuilder {
     }
 
     fun order(entries: List<PickerEntry>, best: BestPick?, familyRefs: Set<RowRef>): List<PickerEntry> {
-        if (best == null && familyRefs.isEmpty()) return entries
         val bestEntries = entries.filter { e -> best != null && best.ref in e.refs }
         val familyEntries = entries.filter { e -> e !in bestEntries && e.refs.any { it in familyRefs } }
         val rest = entries.filter { it !in bestEntries && it !in familyEntries }
-        return bestEntries + familyEntries + rest
+        // the source's order, except that releases nobody seeds go last
+        val (dead, playable) = rest.partition { e -> e is PickerEntry.Release && (listOf(e.row) + e.others).all { it.facets.dead } }
+        return bestEntries + familyEntries + playable + dead
     }
 }
 

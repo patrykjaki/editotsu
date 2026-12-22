@@ -16,8 +16,10 @@ import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetBetaMigrationFinishBinding
 import ani.dantotsu.download.hasStoredDownloads
+import ani.dantotsu.others.ShapeMorphView
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import com.google.android.material.shape.MaterialShapes
 
 class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
 
@@ -59,6 +61,9 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
         ViewCompat.requestApplyInsets(binding.migrationContent)
 
         if (!refreshCards()) return
+        binding.migrationShape.springOpen(
+            ShapeMorphView.Step(MaterialShapes.SOFT_BURST, R.drawable.ic_check)
+        )
 
         binding.migrationChooseFolderButton.setOnClickListener {
             folderPicker.launch(null)
@@ -94,14 +99,14 @@ class BetaMigrationFinishSheet : BottomSheetDialogFragment() {
 
         binding.migrationFolderCard.isVisible = needsFolder
         binding.migrationUninstallCard.isVisible = betaInstalled
+        val copiedAll = PrefManager.getVal<Boolean>(PrefName.BetaMigrationFilesCopied)
         binding.migrationUninstallDesc.setText(
-            if (PrefManager.getVal(PrefName.BetaMigrationFilesCopied)) R.string.beta_migration_uninstall_desc
+            if (copiedAll) R.string.beta_migration_uninstall_desc
             else R.string.beta_migration_uninstall_desc_partial
         )
-        val count = (if (needsFolder) 1 else 0) + (if (betaInstalled) 1 else 0)
         binding.migrationSubtitle.setText(
-            if (count == 1) R.string.beta_migration_finish_subtitle_one
-            else R.string.beta_migration_finish_subtitle
+            if (copiedAll) R.string.beta_migration_finish_subtitle
+            else R.string.beta_migration_finish_subtitle_partial
         )
         return true
     }

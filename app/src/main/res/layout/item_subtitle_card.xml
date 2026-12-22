@@ -92,7 +92,7 @@
                         android:paddingBottom="1dp"
                         android:textAllCaps="true"
                         android:textColor="?attr/colorPrimary"
-                        android:textSize="10sp"
+                        android:textSize="11sp"
                         android:visibility="gone"
                         tools:text="ASS"
                         tools:visibility="visible" />
@@ -110,7 +110,7 @@
                         android:paddingBottom="1dp"
                         android:text="HI"
                         android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="10sp"
+                        android:textSize="11sp"
                         android:visibility="gone"
                         tools:visibility="visible" />
                 </LinearLayout>

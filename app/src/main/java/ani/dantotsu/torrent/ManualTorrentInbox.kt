@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
+import java.io.InputStream
 
 /**
  * MAX MERGE M7A: system-intent receipt point for manual torrents.
@@ -58,39 +59,30 @@ object ManualTorrentInbox {
      * Every failure path deletes the partial temp (exactly-once ownership:
      * on success the caller owns the path).
      */
-    fun stageContentUri(context: Context, uri: Uri): String? {
-        var owned: File? = null
-        try {
-            val resolver = context.contentResolver
-            val tmp = File.createTempFile("manual_", ".torrent", context.cacheDir)
-            owned = tmp
-            resolver.openInputStream(uri)?.use { input ->
-                tmp.outputStream().use { output ->
-                    val total = copyBounded(
-                        input, output, ManualTorrentEntry.MAX_TORRENT_FILE_BYTES.toLong()
-                    ) ?: run {
-                        // Over-cap: delete partial and report unusable.
-                        runCatching { tmp.delete() }
-                        owned = null
-                        return null
-                    }
-                    if (total == 0L) {
-                        runCatching { tmp.delete() }
-                        owned = null
-                        return null
-                    }
-                }
-            } ?: run {
-                runCatching { tmp.delete() }
-                owned = null
-                return null
+    fun stageContentUri(context: Context, uri: Uri): String? =
+        stage(context) { context.contentResolver.openInputStream(uri) }
+
+    /** The same for a `file://` document; the original is never modified or deleted. */
+    fun stageFileUri(context: Context, uri: Uri): String? = stage(context) {
+        uri.path?.let(::File)?.takeIf { it.isFile && it.canRead() }?.inputStream()
+    }
+
+    private fun stage(context: Context, open: () -> InputStream?): String? {
+        var staged: File? = null
+        var complete = false
+        return try {
+            val input = open() ?: return null
+            val tmp = File.createTempFile("manual_", ".torrent", context.cacheDir).also { staged = it }
+            val total = input.use { source ->
+                tmp.outputStream().use { copyBounded(source, it, ManualTorrentEntry.MAX_TORRENT_FILE_BYTES.toLong()) }
             }
-            owned = null // ownership transfers to the caller on success
-            return tmp.absolutePath
+            // null: over the limit
+            complete = total != null && total > 0L
+            if (complete) tmp.absolutePath else null
         } catch (_: Exception) {
-            // Mid-stream I/O failure: no temp may survive here.
-            owned?.let { runCatching { it.delete() } }
-            return null
+            null
+        } finally {
+            if (!complete) staged?.let { runCatching { it.delete() } }
         }
     }
 

@@ -21,4 +21,11 @@ class CompactCountTest {
         assertEquals("Cancelled", relationLabel("CANCELLED"))
         assertEquals("Painting Assistance (ep 3)", relationLabel("Painting Assistance (ep 3)"))
     }
+
+    @Test
+    fun scoresReadWithOneDecimal() {
+        assertEquals("8.2", oneDecimal("8.19"))
+        assertEquals("8.0", oneDecimal("8"))
+        assertEquals("N/A", oneDecimal("N/A"))
+    }
 }

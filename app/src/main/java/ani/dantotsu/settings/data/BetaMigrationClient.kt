@@ -113,6 +113,7 @@ object BetaMigrationClient {
                 bytes = export.settings,
                 name = "beta_migration.ani",
                 confirm = true,
+                fromBeta = true,
                 arrivingPackages = export.staging?.let(BetaMigrationFiles::stagedPackages).orEmpty(),
                 onBeforeRestart = {
                     PrefManager.setVal(

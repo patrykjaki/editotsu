@@ -270,7 +270,7 @@
                                     android:layout_width="24dp"
                                     android:layout_height="24dp"
                                     android:layout_gravity="center"
-                                    android:scaleType="fitCenter"
+                                    android:scaleType="centerCrop"
                                     app:srcCompat="@drawable/ic_round_notifications_none_24"
                                     app:tint="?attr/colorOnSurface"
                                     tools:ignore="ContentDescription,ImageContrastCheck" />
@@ -636,7 +636,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_anime"
-                            app:cornerRadius="16dp"
                             tools:ignore="TextContrastCheck" />
                     </LinearLayout>
 
@@ -885,7 +884,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_anime"
-                            app:cornerRadius="16dp"
                             tools:ignore="TextContrastCheck" />
                     </LinearLayout>
 
@@ -980,7 +978,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_manga"
-                            app:cornerRadius="16dp"
                             tools:ignore="TextContrastCheck" />
                     </LinearLayout>
 
@@ -1166,7 +1163,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_manga"
-                            app:cornerRadius="16dp"
                             tools:ignore="TextContrastCheck" />
                     </LinearLayout>
 

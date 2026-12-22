@@ -1,5 +1,9 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.others.animateStepperNudge
+import ani.dantotsu.InputFilterMinMax
+import android.view.HapticFeedbackConstants
+import android.text.InputFilter
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
@@ -53,6 +57,73 @@ internal fun canDecrementProgress(current: Int?): Boolean = (current ?: 0) > 0
 
 internal fun canIncrementProgress(current: Int?, max: Int?): Boolean =
     (current ?: 0) < (max ?: DEFAULT_PROGRESS_MAX)
+
+/** The row of list statuses; [index] is the chosen one. */
+internal class StatusChips(
+    group: ExpressiveChipGroup,
+    private val scroll: HorizontalScrollView,
+    private val labels: Array<String>,
+    initial: Int,
+    onPick: (Int) -> Unit = {},
+) {
+    var index = initial
+        private set
+
+    private val chips: List<Chip> = populateStatusChips(group, scroll, labels, initial) { picked ->
+        if (picked != index) {
+            index = picked
+            show(smooth = true)
+            onPick(picked)
+        }
+    }
+
+    fun select(wanted: Int, smooth: Boolean = true) {
+        index = wanted.coerceIn(0, labels.lastIndex)
+        chips.forEachIndexed { i, chip -> if (chip.isChecked != (i == index)) chip.isChecked = i == index }
+        show(smooth)
+    }
+
+    private fun show(smooth: Boolean) = scrollStatusChipIntoView(scroll, chips, index, smooth)
+}
+
+/** A number field with a minus and a plus button, from zero to [max]. */
+internal class ProgressStepper(
+    private val input: EditText,
+    private val minus: View,
+    private val plus: View,
+    private val max: Int?,
+) {
+    init {
+        if (max != null) input.filters = arrayOf(
+            InputFilterMinMax(0.0, max.toDouble()),
+            InputFilter.LengthFilter(max.toString().length),
+        )
+        minus.setOnClickListener { step(-1) }
+        plus.setOnClickListener { step(1) }
+        refresh()
+    }
+
+    val value: Int? get() = input.text.toString().toIntOrNull()
+
+    fun refresh() {
+        minus.isEnabled = canDecrementProgress(value)
+        plus.isEnabled = canIncrementProgress(value, max)
+    }
+
+    /** Moves by [delta], one up or one down; false at the end of the range. */
+    fun step(delta: Int): Boolean {
+        val current = value
+        val allowed = if (delta < 0) canDecrementProgress(current) else canIncrementProgress(current, max)
+        if (!allowed) return false
+        (if (delta < 0) minus else plus).performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        input.setText(stepProgressValue(current, delta, max).toString())
+        animateStepperNudge(input, delta)
+        return true
+    }
+}
+
+/** Episodes, or chapters, the title has in all; null when unknown. */
+internal fun Media.totalProgress(): Int? = if (anime != null) anime.totalEpisodes else manga?.totalChapters
 
 internal fun populateStatusChips(
     group: ExpressiveChipGroup,

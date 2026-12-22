@@ -58,6 +58,12 @@ class PlayerProgressManager(
         handler.post(progressRunnable)
     }
 
+    /** The question whether to track this title is still open. */
+    var askBeforeSaving = false
+
+    /** Shows the question; the given action runs on "yes". */
+    var onAskToTrack: (onYes: () -> Unit) -> Unit = {}
+
     fun resetForNewEpisode() {
         stopTracking()
         preloadJob?.cancel()
@@ -72,17 +78,16 @@ class PlayerProgressManager(
         handler.removeCallbacks(progressRunnable)
     }
 
-    fun updateWidgetState(isExiting: Boolean) {
+    fun rememberForContinue() {
         val m = media ?: return
         // M7A G2: unlinked playback never touches continue-watching.
         if (m.isUnlinkedPlayback()) return
         val currentEpTitle = episodeTitleArr.getOrNull(currentEpisodeIndex)
-        ContinueWidget.updatePlaybackState(
+        ContinueWidget.watching(
             activity,
             m.userPreferredName,
             m.cover,
             currentEpTitle,
-            isExiting = isExiting,
             mediaId = m.id
         )
     }
@@ -134,6 +139,12 @@ class PlayerProgressManager(
 
         if (!incognito && (episodeEnd || episode0) &&
             (Anilist.token != null || Anilist.userid != null || PrefManager.getVal<Boolean>(PrefName.RescueMode))) {
+            if (askBeforeSaving) {
+                // Nothing goes to the list without an answer; "yes" then saves this episode.
+                val epNum = progress.episodeKey
+                if (episodeEnd) onAskToTrack { updateProgress(m, epNum) }
+                return maybeHandleSubscriptionAfterEpisodeCompletion(episodeEnd, incognito, progress.episodeKey)
+            }
             val saveProgress = if (PrefManager.getVal(PrefName.AskIndividualPlayer)) {
                 PrefManager.getCustomVal("${m.id}_save_progress", true)
             } else true

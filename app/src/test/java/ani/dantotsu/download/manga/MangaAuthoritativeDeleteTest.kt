@@ -252,8 +252,9 @@ class MangaAuthoritativeDeleteTest {
             "app/src/main/java/ani/dantotsu/download/DownloadsManager.kt"
         ).readText()
         val bodies = mapOf(
-            "removeMangaChapterBlocking" to "runAuthoritativeDelete",
-            "removeMangaTitleBlocking" to "runAuthoritativeDelete",
+            "removeMangaChapterBlocking" to "deleteMangaTree(",
+            "removeMangaTitleBlocking" to "deleteMangaTree(",
+            "deleteMangaTree" to "runAuthoritativeDelete",
             "purgeMangaBlocking" to "runPurgeChildren",
         )
         for ((fn, seam) in bodies) {

@@ -1,20 +1,19 @@
 package ani.dantotsu.torrent
 
 /**
- * Pure decisions behind the Watch-tab torrent button (upstream-style
- * `mediaTorrentButton` in the source row). No Android, so the JVM tests
+ * Pure decisions behind "Your own torrent" in the Watch tab's options. No Android, so the JVM tests
  * cover them directly.
  */
 object TorrentWatchEntry {
 
     /**
      * Same floor as [TorrentServerManager.isAvailable] (API 28 / Android 9).
-     * Kept as a pure copy so the button rule is testable without Injekt.
+     * Kept as a pure copy so the rule is testable without Injekt.
      */
     const val MIN_SDK = 28
 
-    /** Button shows only when the Torrent add-on can actually run. */
-    fun isButtonVisible(sdkInt: Int, torrentEnabled: Boolean): Boolean =
+    /** The row shows only when the Torrent add-on can actually run. */
+    fun isAvailable(sdkInt: Int, torrentEnabled: Boolean): Boolean =
         sdkInt >= MIN_SDK && torrentEnabled
 
     /**

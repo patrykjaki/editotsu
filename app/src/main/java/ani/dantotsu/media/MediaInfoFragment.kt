@@ -198,6 +198,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 setBackgroundResource(ripple)
                 addView(TextView(context).apply {
                     text = title
+                    textAlignment = View.TEXT_ALIGNMENT_VIEW_START // Arabic titles line up with the rest
                     textSize = 14f
                     typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
                     setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
@@ -263,7 +264,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     season.label.all(Char::isDigit) -> getString(R.string.adaptation_season, season.label)
                     else -> season.label
                 }
-                addInfoRow(box, label, adaptationSpan(season))
+                adaptationSpan(season).takeIf { it.isNotEmpty() }?.let { addInfoRow(box, label, it) }
             }
             ani.dantotsu.media.mangaupdates.AdaptationSeasons.readFrom(seasons)?.let {
                 addInfoRow(box, getString(R.string.adaptation_read_from), getString(R.string.adaptation_chapter, it), accent = true)
@@ -516,11 +517,12 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
                 bindOtherTitles(media)
-                if (!media.users.isNullOrEmpty() && !offline) {
+                // signed out, AniList answers with strangers instead of the people you follow
+                if (!media.users.isNullOrEmpty() && !offline && Anilist.token != null) {
                     // a copy: adding "you" to the media's own list stacked one more row per emission
                     val users: ArrayList<User> = ArrayList(media.users ?: arrayListOf())
                     val currentUserId = Anilist.userid
-                    if (Anilist.token != null && currentUserId != null && media.userStatus != null) {
+                    if (currentUserId != null && media.userStatus != null) {
                         users.add(
                             0,
                             User(
@@ -542,9 +544,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         parent,
                         false
                     ).apply {
-                        itemTitle.visibility = View.GONE
-                        (itemTitle.parent as? View)?.visibility = View.GONE
-                        itemRecycler.updatePadding(top = 12f.px)
+                        itemTitle.setText(R.string.following)
                         itemRecycler.adapter =
                             MediaSocialAdapter(users, type, requireActivity())
                         itemRecycler.layoutManager = LinearLayoutManager(
@@ -1105,7 +1105,8 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             val adapter = GroupieAdapter()
                             media.review!!.forEach { adapter.add(ReviewAdapter(it)) }
                             itemTitle.setText(R.string.reviews)
-                            itemRecycler.updatePadding(left = 8f.px, right = 8f.px)
+                            // item_reviews.xml brings the 16dp gutter itself.
+                            itemRecycler.updatePadding(left = 0, right = 0)
                             itemRecycler.adapter = adapter
                             itemRecycler.layoutManager = LinearLayoutManager(requireContext())
                             itemMore.visibility = View.VISIBLE

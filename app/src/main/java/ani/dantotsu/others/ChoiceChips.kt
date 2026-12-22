@@ -48,6 +48,8 @@ class ExpressiveChip @JvmOverloads constructor(
     /** 1 while held: the corners tighten, the shape half of the press that [NeighbourSpring] widens. */
     private var press = 0f
     private var releaseAtPeak = false
+    /** Corner of a chip that only acts (links, tags): it has one shape, from its layout. */
+    private var ownCorner = 0f
     private val pressSpring = SpringAnimation(FloatValueHolder(0f)).apply {
         spring = SpringForce(0f).setDampingRatio(0.65f).setStiffness(800f)
         minimumVisibleChange = 0.005f
@@ -63,6 +65,7 @@ class ExpressiveChip @JvmOverloads constructor(
 
     init {
         ready = true
+        ownCorner = chipCornerRadius
         shownChecked = isChecked
         morph = if (isChecked) 1f else 0f
         applyShape()
@@ -177,9 +180,23 @@ class ExpressiveChip @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
+    /** Alone, or in a plain row, nothing makes room: the chip itself gives a little. */
+    private fun squish() {
+        val scale = if (parent is ExpressiveChipGroup || parent is ExpressiveRowLayout) 1f else 1f - 0.05f * press
+        scaleX = scale
+        scaleY = scale
+    }
+
     private fun applyShape() {
-        if (!isCheckable) return
+        squish()
         val pill = height / 2f
+        if (!isCheckable) {
+            // held, it rounds off towards a pill
+            if (pill > 0f) shapeAppearanceModel = shapeAppearanceModel.withCornerSize(
+                (ownCorner + press * (pill - ownCorner)).coerceIn(0f, pill),
+            )
+            return
+        }
         val corner = if (pill <= 0f) {
             null
         } else {

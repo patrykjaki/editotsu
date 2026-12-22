@@ -61,14 +61,11 @@ import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
-import kotlin.math.min
 
 
 class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
@@ -838,16 +835,16 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         if (isPullToRefresh) {
                             withContext(Dispatchers.Main) { showRowSkeletons() }
                         }
+                        val statusJob = if (!rescueMode) {
+                            // Upstream 5ffa682b: PTR bypasses the stories cache.
+                            async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
+                        } else null
                         val homeLoaded = withContext(Dispatchers.IO) {
                             model.initHomePage(forceRefresh = isPullToRefresh)
                         }
                         model.loaded = homeLoaded
                         // Run after initHomePage so seeded banners reuse already-fetched home data.
                         val bannerJob = async(Dispatchers.IO) { model.setListImages() }
-                        val statusJob = if (!rescueMode) {
-                            // Upstream 5ffa682b: PTR bypasses the stories cache.
-                            async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
-                        } else null
                         bannerJob.await()
                         statusJob?.await()
 

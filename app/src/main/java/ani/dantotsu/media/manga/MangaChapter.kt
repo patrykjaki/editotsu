@@ -40,6 +40,13 @@ data class MangaChapter(
     private val dualPages = mutableListOf<Pair<MangaImage, MangaImage?>>()
     fun dualPages(): List<Pair<MangaImage, MangaImage?>> = dualPages
 
+    /** "Chapter 12: The name". Many sources put the whole name in [number] and repeat it as [title]. */
+    fun displayName(): String {
+        val label = if (number.trim().toFloatOrNull() != null) "Chapter ${number.trim()}" else number
+        val name = title?.trim()?.takeIf { it.isNotEmpty() && it != "null" && it != number.trim() }
+        return if (name == null) label else "$label: $name"
+    }
+
     fun uniqueNumber(): String = "${number}-${scanlator ?: "Unknown"}"
 
 }

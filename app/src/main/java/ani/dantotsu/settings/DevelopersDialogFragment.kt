@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import androidx.core.view.isVisible
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,9 +12,10 @@ import ani.dantotsu.connections.github.Contributors
 import ani.dantotsu.databinding.BottomSheetDevelopersBinding
 import kotlinx.coroutines.launch
 
-class DevelopersDialogFragment : BottomSheetDialogFragment() {
+/** A titled sheet with a list of people or projects. */
+abstract class DevelopersSheet : BottomSheetDialogFragment() {
     private var _binding: BottomSheetDevelopersBinding? = null
-    private val binding get() = _binding!!
+    protected val binding get() = _binding!!
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -24,6 +26,20 @@ class DevelopersDialogFragment : BottomSheetDialogFragment() {
         return binding.root
     }
 
+    protected fun show(developers: Array<Developer>) {
+        binding.devsRecyclerView.adapter = DevelopersAdapter(developers)
+        binding.devsRecyclerView.layoutManager = LinearLayoutManager(requireContext())
+        binding.devsRecyclerView.isVisible = true
+        binding.devsProgressBar.isVisible = false
+    }
+
+    override fun onDestroy() {
+        _binding = null
+        super.onDestroy()
+    }
+}
+
+class DevelopersDialogFragment : DevelopersSheet() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -32,20 +48,11 @@ class DevelopersDialogFragment : BottomSheetDialogFragment() {
 
         lifecycleScope.launch {
             try {
-                val contributors = Contributors().getContributors()
-                binding.devsRecyclerView.adapter = DevelopersAdapter(contributors)
-                binding.devsRecyclerView.layoutManager = LinearLayoutManager(requireContext())
-                binding.devsRecyclerView.visibility = View.VISIBLE
-                binding.devsProgressBar.visibility = View.GONE
+                show(Contributors().getContributors())
             } catch (e: Exception) {
                 e.printStackTrace()
                 binding.devsProgressBar.visibility = View.GONE
             }
         }
-    }
-
-    override fun onDestroy() {
-        _binding = null
-        super.onDestroy()
     }
 }

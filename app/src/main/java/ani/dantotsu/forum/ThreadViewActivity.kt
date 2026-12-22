@@ -1,5 +1,6 @@
 package ani.dantotsu.forum
 
+import ani.dantotsu.media.compactCount
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -12,7 +13,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.ForumThread
-import ani.dantotsu.connections.anilist.api.typedChildren
 import ani.dantotsu.databinding.ActivityThreadViewBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.loadImage
@@ -150,8 +150,9 @@ class ThreadViewActivity : AppCompatActivity() {
     }
 
     private fun bindThread(t: ForumThread) {
-        binding.threadBarTitle.text = t.title ?: ""
-        binding.threadViewTitle.text = t.title ?: ""
+        // The title itself is right below, in full.
+        binding.threadBarTitle.setText(R.string.forum)
+        binding.threadViewTitle.text = t.title?.trim().orEmpty()
         binding.threadAuthorAvatar.loadImage(t.user?.avatar?.medium)
         binding.threadAuthorName.text = t.user?.name ?: "Unknown"
         binding.threadTime.text = t.createdAt?.let { ActivityItemBuilder.getDateTime(it) } ?: ""
@@ -162,7 +163,7 @@ class ThreadViewActivity : AppCompatActivity() {
         val likeColor = ContextCompat.getColor(this, R.color.yt_red)
         val notLikeColor = ContextCompat.getColor(this, R.color.bg_opp)
         binding.threadLikeIcon.setColorFilter(if (t.isLiked == true) likeColor else notLikeColor)
-        binding.threadLikeCount.text = (t.likeCount ?: 0).toString()
+        binding.threadLikeCount.text = compactCount(t.likeCount ?: 0)
 
         // Blocker 3: no session → no like action (count stays visible).
         binding.threadLikeButton.visibility =
@@ -176,7 +177,7 @@ class ThreadViewActivity : AppCompatActivity() {
                         t.isLiked = !(t.isLiked ?: false)
                         val count = t.likeCount ?: 0
                         t.likeCount = if (t.isLiked == true) count + 1 else (count - 1).coerceAtLeast(0)
-                        binding.threadLikeCount.text = (t.likeCount ?: 0).toString()
+                        binding.threadLikeCount.text = compactCount(t.likeCount ?: 0)
                         binding.threadLikeIcon.setColorFilter(if (t.isLiked == true) likeColor else notLikeColor)
                     }
                 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Info and page chips (synonyms, tags, rankings, links, episode ranges): 8dp corners, bold, outline in the theme colour. -->
-<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+<ani.dantotsu.others.ExpressiveChip xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
@@ -13,5 +13,5 @@
     android:textColor="?attr/colorOnSurface"
     app:chipBackgroundColor="@color/chip_background_color"
     app:chipCornerRadius="8dp"
-    app:chipStrokeColor="?attr/colorPrimaryContainer"
-    app:chipStrokeWidth="1.5dp" />
+    app:chipStrokeColor="?attr/colorOutlineVariant"
+    app:chipStrokeWidth="1dp" />

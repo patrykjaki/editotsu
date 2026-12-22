@@ -9,6 +9,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.recyclerview.widget.GridLayoutManager
 import ani.dantotsu.R
+import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.databinding.FragmentListBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
@@ -46,6 +47,7 @@ class ListFragment : Fragment() {
         val screenWidth = resources.displayMetrics.run { widthPixels / density }
         val listModel: ListViewModel by activityViewModels()
 
+        binding.listRecyclerView.scrollUnderNavBar()
         binding.listEmptyReset.setOnClickListener {
             listModel.resetFilters(keepQuery = false)
         }

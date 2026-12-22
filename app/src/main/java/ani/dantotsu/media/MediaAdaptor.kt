@@ -719,6 +719,26 @@ class MediaAdaptor(
         }
     }
 
+    /** A tap on [target] opens the card's media, with [image] flying over. */
+    private fun RecyclerView.ViewHolder.opensMedia(target: View, image: ImageView) {
+        target.setSafeOnClickListener {
+            val pos = bindingAdapterPosition
+            if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
+            val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
+            val media = currentAdapter.mediaList?.getOrNull(pos)
+            if (media == null || media.id < 0) return@setSafeOnClickListener
+            currentAdapter.clicked(pos, image, resizeBitmap(getBitmapFromImageView(image), 100))
+        }
+    }
+
+    /** Holding [target] opens the card's list editor. */
+    private fun RecyclerView.ViewHolder.editsMedia(target: View) {
+        target.setOnLongClickListener {
+            val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
+            currentAdapter.longClicked(bindingAdapterPosition)
+        }
+    }
+
     inner class MediaViewHolder(val binding: ItemMediaCompactBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
@@ -732,44 +752,16 @@ class MediaAdaptor(
                 if (!currentAdapter.showPlayButton) return@setSafeOnClickListener
                 currentAdapter.onPlayClick?.invoke(media)
             }
-            itemView.setSafeOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                val media = currentAdapter.mediaList?.getOrNull(pos)
-                if (media == null || media.id < 0) return@setSafeOnClickListener
-                currentAdapter.clicked(
-                    pos,
-                    binding.itemCompactImage,
-                    resizeBitmap(getBitmapFromImageView(binding.itemCompactImage), 100)
-                )
-            }
-            itemView.setOnLongClickListener {
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                currentAdapter.longClicked(bindingAdapterPosition)
-            }
+            opensMedia(itemView, binding.itemCompactImage)
+            editsMedia(itemView)
         }
     }
 
     inner class MediaLargeViewHolder(val binding: ItemMediaLargeBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
-            itemView.setSafeOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                val media = currentAdapter.mediaList?.getOrNull(pos)
-                if (media == null || media.id < 0) return@setSafeOnClickListener
-                currentAdapter.clicked(
-                    pos,
-                    binding.itemCompactImage,
-                    resizeBitmap(getBitmapFromImageView(binding.itemCompactImage), 100)
-                )
-            }
-            itemView.setOnLongClickListener {
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                currentAdapter.longClicked(bindingAdapterPosition)
-            }
+            opensMedia(itemView, binding.itemCompactImage)
+            editsMedia(itemView)
         }
     }
 
@@ -777,23 +769,9 @@ class MediaAdaptor(
     inner class MediaPageViewHolder(val binding: ItemMediaPageBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
-            binding.itemCompactImage.setSafeOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                val media = currentAdapter.mediaList?.getOrNull(pos)
-                if (media == null || media.id < 0) return@setSafeOnClickListener
-                currentAdapter.clicked(
-                    pos,
-                    binding.itemCompactImage,
-                    resizeBitmap(getBitmapFromImageView(binding.itemCompactImage), 100)
-                )
-            }
+            opensMedia(binding.itemCompactImage, binding.itemCompactImage)
             itemView.setOnTouchListener { _, _ -> true }
-            binding.itemCompactImage.setOnLongClickListener {
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                currentAdapter.longClicked(bindingAdapterPosition)
-            }
+            editsMedia(binding.itemCompactImage)
         }
     }
 
@@ -801,42 +779,19 @@ class MediaAdaptor(
     inner class MediaPageSmallViewHolder(val binding: ItemMediaPageSmallBinding) :
         RecyclerView.ViewHolder(binding.root) {
         init {
-            binding.itemCompactImage.setSafeOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                val media = currentAdapter.mediaList?.getOrNull(pos)
-                if (media == null || media.id < 0) return@setSafeOnClickListener
-                currentAdapter.clicked(
-                    pos,
-                    binding.itemCompactImage,
-                    resizeBitmap(getBitmapFromImageView(binding.itemCompactImage), 100)
-                )
-            }
-            binding.itemCompactTitleContainer.setSafeOnClickListener {
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setSafeOnClickListener
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                val media = currentAdapter.mediaList?.getOrNull(pos)
-                if (media == null || media.id < 0) return@setSafeOnClickListener
-                currentAdapter.clicked(
-                    pos,
-                    binding.itemCompactImage,
-                    resizeBitmap(getBitmapFromImageView(binding.itemCompactImage), 100)
-                )
-            }
+            opensMedia(binding.itemCompactImage, binding.itemCompactImage)
+            opensMedia(binding.itemCompactTitleContainer, binding.itemCompactImage)
             itemView.setOnTouchListener { _, _ -> true }
-            binding.itemCompactImage.setOnLongClickListener {
-                val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
-                currentAdapter.longClicked(bindingAdapterPosition)
-            }
+            editsMedia(binding.itemCompactImage)
         }
     }
 
     fun clicked(position: Int, itemCompactImage: ImageView?, bitmap: Bitmap? = null) {
         if ((mediaList?.size ?: 0) > position && position != -1) {
-            val media = mediaList?.get(position) ?: return
-            if (media.id < 0) return
+            val listed = mediaList?.get(position) ?: return
+            if (listed.id < 0) return
+            // another user's progress is shown on their list, never as your own
+            val media = if (isOtherUser) listed.copy().apply { clearListEntry() } else listed
             if (bitmap != null) MediaSingleton.bitmap = bitmap
             ContextCompat.startActivity(
                 activity,

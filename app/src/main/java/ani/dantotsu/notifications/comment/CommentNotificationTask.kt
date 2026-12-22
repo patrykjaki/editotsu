@@ -1,16 +1,12 @@
 package ani.dantotsu.notifications.comment
 
 import ani.dantotsu.connections.comments.CommentsOptIn
-import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -224,87 +220,37 @@ class CommentNotificationTask : Task {
             "Creating notification of type $notificationType" +
                     ", message: $message, title: $title, mediaId: $mediaId, commentId: $commentId"
         )
-        val notification = when (notificationType) {
-            CommentNotificationWorker.NotificationType.COMMENT_WARNING -> {
-                val intent = Intent(context, MainActivity::class.java).apply {
-                    putExtra("FRAGMENT_TO_LOAD", "COMMENTS")
-                    putExtra("mediaId", mediaId)
-                    putExtra("commentId", commentId)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                val pendingIntent = PendingIntent.getActivity(
-                    context,
-                    commentId,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                val builder = NotificationCompat.Builder(context, notificationType.id)
-                    .setContentTitle(title)
-                    .setContentText(message)
-                    .setSmallIcon(R.drawable.notification_icon)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setContentIntent(pendingIntent)
-                    .setAutoCancel(true)
-                builder.build()
-            }
+        val isUpdate = notificationType == CommentNotificationWorker.NotificationType.DANTOTSU_UPDATE
+        val isReply = notificationType == CommentNotificationWorker.NotificationType.COMMENT_REPLY
+        val isWarning = notificationType == CommentNotificationWorker.NotificationType.COMMENT_WARNING
+        if (!isUpdate && !isReply && !isWarning) return null
 
-            CommentNotificationWorker.NotificationType.COMMENT_REPLY -> {
-                val intent = Intent(context, MainActivity::class.java).apply {
-                    putExtra("FRAGMENT_TO_LOAD", "COMMENTS")
-                    putExtra("mediaId", mediaId)
-                    putExtra("commentId", commentId)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                val pendingIntent = PendingIntent.getActivity(
-                    context,
-                    commentId,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                val builder = NotificationCompat.Builder(context, notificationType.id)
-                    .setContentTitle(title)
-                    .setContentText(message)
-                    .setSmallIcon(R.drawable.notification_icon)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                    .setContentIntent(pendingIntent)
-                    .setAutoCancel(true)
-                if (imageUrl.isNotEmpty()) {
-                    val bitmap = getBitmapFromUrl(imageUrl)
-                    if (bitmap != null) {
-                        builder.setLargeIcon(bitmap)
-                    }
-                }
-                if (color.isNotEmpty()) {
-                    runCatching { builder.color = Color.parseColor(color) }
-                }
-                builder.build()
+        val intent = Intent(context, MainActivity::class.java).apply {
+            if (!isUpdate) {
+                putExtra("FRAGMENT_TO_LOAD", "COMMENTS")
+                putExtra("mediaId", mediaId)
+                putExtra("commentId", commentId)
             }
-
-            CommentNotificationWorker.NotificationType.DANTOTSU_UPDATE -> {
-                val intent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-                val pendingIntent = PendingIntent.getActivity(
-                    context,
-                    System.currentTimeMillis().toInt(),
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                val builder = NotificationCompat.Builder(context, notificationType.id)
-                    .setContentTitle(title)
-                    .setContentText(message)
-                    .setSmallIcon(R.drawable.notification_icon)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setContentIntent(pendingIntent)
-                    .setAutoCancel(true)
-                builder.build()
-            }
-
-            else -> {
-                null
-            }
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
-        return notification
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            if (isUpdate) System.currentTimeMillis().toInt() else commentId,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val builder = NotificationCompat.Builder(context, notificationType.id)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setSmallIcon(R.drawable.notification_icon)
+            .setPriority(if (isReply) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+        if (isReply) {
+            if (imageUrl.isNotEmpty()) getBitmapFromUrl(imageUrl)?.let { builder.setLargeIcon(it) }
+            if (color.isNotEmpty()) runCatching { builder.color = Color.parseColor(color) }
+        }
+        return builder.build()
     }
 
     @Suppress("unused")

@@ -52,18 +52,19 @@ object BackupRestore {
 
     /** Lets the user pick sections, asks for a password when logins are included. */
     fun chooseSections(activity: Activity, onChosen: (Set<BackupSection>, CharArray?) -> Unit) {
-        val options = listOf(BackupSection.Extensions, BackupSection.History, BackupSection.Logins)
-        val labels = arrayOf(
-            activity.getString(R.string.backup_section_extensions),
-            activity.getString(R.string.backup_section_history),
-            activity.getString(R.string.backup_section_logins),
+        val options = listOf(BackupSection.Settings, BackupSection.Extensions, BackupSection.History, BackupSection.Logins)
+        val rows = listOf(
+            // Always part of a backup: shown ticked, cannot be turned off.
+            ChoiceOption(activity.getString(R.string.backup_section_settings), enabled = false),
+            ChoiceOption(activity.getString(R.string.backup_section_extensions)),
+            ChoiceOption(activity.getString(R.string.backup_section_history)),
+            ChoiceOption(activity.getString(R.string.backup_section_logins)),
         )
-        val checked = booleanArrayOf(true, true, false)
+        val checked = booleanArrayOf(true, true, true, false)
         ChoiceSheet.multi(
-            activity, activity.getString(R.string.backup_now), labels.map { ChoiceOption(it) }, checked,
-            note = activity.getString(R.string.backup_choose_title),
-            confirm = ChoiceSheet.Confirm(R.string.button_backup, R.drawable.backup_restore) {
-                val sections = options.filterIndexed { i, _ -> checked[i] }.toSet() + BackupSection.Settings
+            activity, activity.getString(R.string.backup_now), rows, checked,
+            confirm = ChoiceSheet.Confirm(R.string.button_backup, R.drawable.ic_round_save_24) {
+                val sections = options.filterIndexed { i, _ -> checked[i] }.toSet()
                 if (BackupSection.Logins in sections) {
                     passwordDialog(activity, exporting = true) { password ->
                         if (password == null) return@passwordDialog
@@ -113,7 +114,8 @@ object BackupRestore {
      * Restores [bytes] read from a file called [name]; restarts the app process when done.
      * With [confirm] (files opened from other apps) nothing is written until the user
      * accepts a dialog listing what the backup replaces. [arrivingPackages] are extensions
-     * [onBeforeRestart] puts in place, so they are not listed as missing.
+     * [onBeforeRestart] puts in place, so they are not listed as missing. [fromBeta] words the
+     * dialog as a move from the beta app instead of a file.
      */
     fun restore(
         activity: Activity,
@@ -121,10 +123,11 @@ object BackupRestore {
         name: String,
         confirm: Boolean = false,
         arrivingPackages: Set<String> = emptySet(),
+        fromBeta: Boolean = false,
         onBeforeRestart: (() -> Unit)? = null,
     ) {
         val applyOrConfirm: (String) -> Unit = { json ->
-            if (confirm) confirmThenApply(activity, json, name, arrivingPackages, onBeforeRestart)
+            if (confirm) confirmThenApply(activity, json, name, arrivingPackages, fromBeta, onBeforeRestart)
             else apply(activity, json, arrivingPackages, onBeforeRestart)
         }
         when {
@@ -157,6 +160,7 @@ object BackupRestore {
         json: String,
         name: String,
         arrivingPackages: Set<String>,
+        fromBeta: Boolean,
         onBeforeRestart: (() -> Unit)?,
     ) {
         val replaced = PreferencePackager.preview(json)?.let { BackupSections.replacedBy(it) }
@@ -177,9 +181,16 @@ object BackupRestore {
             )
         }
         activity.customAlertDialog().apply {
-            setTitle(activity.getString(R.string.restore_confirm_title, name))
-            setMessage(activity.getString(R.string.restore_confirm_message) + "\n\n" + lines)
-            setPosButton(R.string.restore) { this@BackupRestore.apply(activity, json, arrivingPackages, onBeforeRestart) }
+            setTitle(
+                if (fromBeta) activity.getString(R.string.beta_move_confirm_title)
+                else activity.getString(R.string.restore_confirm_title, name)
+            )
+            setMessage(
+                activity.getString(
+                    if (fromBeta) R.string.beta_move_confirm_message else R.string.restore_confirm_message
+                ) + "\n\n" + lines
+            )
+            setPosButton(if (fromBeta) R.string.beta_move_confirm_button else R.string.restore) { this@BackupRestore.apply(activity, json, arrivingPackages, onBeforeRestart) }
             setNegButton(R.string.cancel)
             show()
         }
@@ -275,10 +286,8 @@ object BackupRestore {
             if (exporting) R.string.backup_password_hint else R.string.enter_password_to_decrypt_file
         )
         AlertDialogBuilder.prepareExpressiveWindow(activity, dialog, hasCustomView = true)
-        dialog.setOnShowListener {
-            AlertDialogBuilder.styleExpressiveDialog(activity, dialog, hasCustomView = true)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submit() }
-        }
         dialog.show()
+        AlertDialogBuilder.styleExpressiveDialog(activity, dialog, hasCustomView = true)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submit() }
     }
 }

@@ -1,15 +1,13 @@
 package ani.dantotsu.media.user
 
 import android.content.res.ColorStateList
+import ani.dantotsu.initActivity
 import ani.dantotsu.others.ChipRowTransition
-import ani.dantotsu.others.labelWithActiveCount
 import ani.dantotsu.others.labelWithCount
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -25,7 +23,6 @@ import ani.dantotsu.Refresh
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityListBinding
 import ani.dantotsu.getThemeColor
-import ani.dantotsu.hideSystemBarsExtendView
 import ani.dantotsu.media.SearchFiltersSheet
 import ani.dantotsu.others.useChoiceChips
 import ani.dantotsu.settings.saving.PrefManager
@@ -68,26 +65,21 @@ class ListActivity : AppCompatActivity() {
         window.statusBarColor = surfaceColor
         window.navigationBarColor = surfaceColor
         binding.listAppBar.setBackgroundColor(surfaceColor)
-        if (!PrefManager.getVal<Boolean>(PrefName.ImmersiveMode)) {
-            binding.root.fitsSystemWindows = true
-        } else {
-            binding.root.fitsSystemWindows = false
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            hideSystemBarsExtendView()
-            binding.settingsContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = statusBarHeight
-            }
-        }
         setContentView(binding.root)
+        initActivity(this)
+        binding.settingsContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            topMargin = statusBarHeight
+        }
         followThemeStatusBarIcons()
 
         // the lists come back from the view model; the tab the user was on has to as well
         selectedTabIdx = savedInstanceState?.getInt("listTab", 0) ?: 0
         anime = intent.getBooleanExtra("anime", true)
         val userId = intent.getIntExtra("userId", 0)
-        isOtherUser = userId != 0 && Anilist.userid != null && userId != Anilist.userid
+        isOtherUser = userId != 0 && userId != Anilist.userid
         rescue = PrefManager.getVal(PrefName.RescueMode)
 
+        binding.listBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.listTitle.text = getString(
             R.string.user_list,
             intent.getStringExtra("username"),
@@ -262,7 +254,7 @@ class ListActivity : AppCompatActivity() {
 
         val filtersChip = chip("filters", R.layout.item_search_chip)
         val filtersLabel = getString(R.string.search_filters)
-        filtersChip.text = if (activeCount > 0) labelWithActiveCount(filtersLabel, activeCount) else filtersLabel
+        filtersChip.text = if (activeCount > 0) labelWithCount(filtersLabel, activeCount) else filtersLabel
         filtersChip.contentDescription = if (activeCount > 0) "$filtersLabel $activeCount" else filtersLabel
         filtersChip.isCheckedIconVisible = false
         filtersChip.chipIcon = AppCompatResources.getDrawable(this, R.drawable.ic_round_tune_24)

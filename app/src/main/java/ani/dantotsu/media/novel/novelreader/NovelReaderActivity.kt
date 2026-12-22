@@ -1,7 +1,6 @@
 package ani.dantotsu.media.novel.novelreader
 
 import android.animation.ObjectAnimator
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.graphics.Color as AndroidColor
@@ -50,7 +49,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import org.json.JSONObject
@@ -98,8 +96,6 @@ import org.readium.r2.streamer.parser.DefaultPublicationParser
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import kotlin.math.min
@@ -377,19 +373,7 @@ class NovelReaderActivity : AppCompatActivity() {
                         // Safety timeout: if locator observer has not reset navigating flag within 1200ms, reset it
                         scope.launch {
                             kotlinx.coroutines.delay(1200)
-                            if (isNavigatingFromSlider) {
-                                isNavigatingFromSlider = false
-                                binding.progress.visibility = View.GONE
-                                if (wasAutoScrolling) {
-                                    wasAutoScrolling = false
-                                    val currentWv = findActiveWebView(binding.novelReaderFragmentContainer)
-                                    if (currentWv != null) {
-                                        attachAutoScroll(currentWv)
-                                        autoScroll.start()
-                                        binding.autoScrollPlayPause.setImageResource(R.drawable.ic_round_pause_24)
-                                    }
-                                }
-                            }
+                            endSliderNavigation()
                         }
                     }
                 }
@@ -478,7 +462,7 @@ class NovelReaderActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    snackString("Failed to open publication: ${e.message}")
+                    snackString("Couldn't open this book: ${e.message}")
                     binding.progress.visibility = View.GONE
                     loaded = true
                 }
@@ -657,49 +641,21 @@ class NovelReaderActivity : AppCompatActivity() {
 
     class ChapterSelectAdapter(
         context: Context,
-        private val items: List<String>,
+        items: List<String>,
         var selectedIndex: Int = 0
-    ) : NoPaddingArrayAdapter<String>(context, R.layout.item_dropdown, items) {
+    ) : NoPaddingArrayAdapter<String>(context, R.layout.item_dropdown, items)
 
-        override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
-            val inflater = android.view.LayoutInflater.from(parent.context)
-            val textView = (convertView as? TextView)
-                ?: inflater.inflate(R.layout.item_dropdown, parent, false) as TextView
-
-            val isSelected = (position == selectedIndex)
-            val original = items.getOrElse(position) { "" }
-
-            val primaryColor = parent.context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.colorPrimary)).let { a ->
-                try { a.getColor(0, AndroidColor.parseColor("#7C4DFF")) } finally { a.recycle() }
-            }
-            val textColor = parent.context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary)).let { a ->
-                try {
-                    val c = a.getColor(0, AndroidColor.WHITE)
-                    if (c == 0) AndroidColor.WHITE else c
-                } finally {
-                    a.recycle()
-                }
-            }
-
-            if (isSelected) {
-                textView.setTextColor(primaryColor)
-                textView.setTypeface(textView.typeface, android.graphics.Typeface.BOLD)
-                val alphaBg = android.graphics.Color.argb(
-                    40,
-                    android.graphics.Color.red(primaryColor),
-                    android.graphics.Color.green(primaryColor),
-                    android.graphics.Color.blue(primaryColor)
-                )
-                textView.setBackgroundColor(alphaBg)
-                textView.text = "✓  $original"
-            } else {
-                textView.setTextColor(textColor)
-                textView.setTypeface(android.graphics.Typeface.defaultFromStyle(android.graphics.Typeface.NORMAL))
-                textView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                textView.text = original
-            }
-            return textView
-        }
+    /** The page the slider asked for is there: hide the spinner and scroll on if it was scrolling. */
+    private fun endSliderNavigation() {
+        if (!isNavigatingFromSlider) return
+        isNavigatingFromSlider = false
+        binding.progress.visibility = View.GONE
+        if (!wasAutoScrolling) return
+        wasAutoScrolling = false
+        val webView = findActiveWebView(binding.novelReaderFragmentContainer) ?: return
+        attachAutoScroll(webView)
+        autoScroll.start()
+        binding.autoScrollPlayPause.setImageResource(R.drawable.ic_round_pause_24)
     }
 
     private fun setupChapterSelect(pub: Publication) {
@@ -799,19 +755,7 @@ class NovelReaderActivity : AppCompatActivity() {
             chapterTransitionCooldown = 45
             endOfChapterFrames = 0
 
-            if (isNavigatingFromSlider) {
-                isNavigatingFromSlider = false
-                binding.progress.visibility = View.GONE
-                if (wasAutoScrolling) {
-                    wasAutoScrolling = false
-                    val currentWv = findActiveWebView(binding.novelReaderFragmentContainer)
-                    if (currentWv != null) {
-                        attachAutoScroll(currentWv)
-                        autoScroll.start()
-                        binding.autoScrollPlayPause.setImageResource(R.drawable.ic_round_pause_24)
-                    }
-                }
-            }
+            endSliderNavigation()
 
             val currentFont = PrefManager.getCustomVal(ExtraNovelReaderPrefs.PREF_FONT_FAMILY, "Default")
             applyFontDirectlyToWebView(fontName = currentFont)
@@ -946,7 +890,7 @@ class NovelReaderActivity : AppCompatActivity() {
                     snippetTts?.language = Locale.getDefault()
                     snippetTts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "snippet_tts")
                 } else {
-                    snackString("TTS is not available")
+                    snackString("Read aloud isn't available")
                 }
             }
         } else {
@@ -970,7 +914,7 @@ class NovelReaderActivity : AppCompatActivity() {
         ttsNavigator?.close()
         val ttsFactory = AndroidTtsNavigatorFactory(application, pub)
         if (ttsFactory == null) {
-            snackString("TTS is not supported for this publication")
+            snackString("This book can't be read aloud")
             return
         }
 
@@ -988,7 +932,7 @@ class NovelReaderActivity : AppCompatActivity() {
             )
             val tts = navigatorTry.getOrNull()
             if (tts == null) {
-                snackString("Failed to start TTS")
+                snackString("Couldn't start reading aloud")
                 return@launch
             }
 
@@ -1321,7 +1265,7 @@ class NovelReaderActivity : AppCompatActivity() {
                     }
                 } else {
                     isTransitioningChapter = false
-                    snackString("Reached end of book")
+                    snackString("End of the book")
                 }
             } else {
                 (visualNavigator as? OverflowableNavigator)?.goForward(animated = false)
@@ -1367,7 +1311,7 @@ class NovelReaderActivity : AppCompatActivity() {
         if (defaultSettings.layout == CurrentNovelReaderSettings.Layouts.PAGED) {
             defaultSettings.layout = CurrentNovelReaderSettings.Layouts.SCROLLED
             applySettings()
-            snackString("Switched to Continuous mode for auto-scroll")
+            snackString("Auto-scroll uses continuous mode")
         }
         if (ttsNavigator != null) stopTts()
         val wv = findActiveWebView(binding.novelReaderFragmentContainer)

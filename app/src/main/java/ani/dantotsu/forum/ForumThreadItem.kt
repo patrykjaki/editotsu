@@ -1,5 +1,6 @@
 package ani.dantotsu.forum
 
+import ani.dantotsu.media.compactCount
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -24,7 +25,7 @@ class ForumThreadItem(
             ?: "General"
         viewBinding.threadCategory.text = categoryName
 
-        viewBinding.threadTitle.text = thread.title ?: ""
+        viewBinding.threadTitle.text = thread.title?.trim().orEmpty()
         val previewText = thread.body
             ?.replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)|img\\d*\\([^)]*\\)|youtube\\([^)]*\\)|webm\\([^)]*\\)"), "")
             ?.replace(Regex("<[^>]*>"), " ")
@@ -33,9 +34,9 @@ class ForumThreadItem(
             ?.trim() ?: ""
         viewBinding.threadBodyPreview.text = previewText
 
-        viewBinding.threadReplyCount.text = (thread.replyCount ?: 0).toString()
+        viewBinding.threadReplyCount.text = compactCount(thread.replyCount ?: 0)
         viewBinding.threadViewCount.text = (thread.viewCount ?: 0).toString()
-        viewBinding.threadLikeCount.text = (thread.likeCount ?: 0).toString()
+        viewBinding.threadLikeCount.text = compactCount(thread.likeCount ?: 0)
 
         viewBinding.threadLockedBadge.visibility = if (thread.isLocked == true) View.VISIBLE else View.GONE
         viewBinding.threadPinnedBadge.visibility = if (thread.isSticky == true) View.VISIBLE else View.GONE

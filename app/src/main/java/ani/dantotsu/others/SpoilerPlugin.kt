@@ -32,6 +32,10 @@ class SpoilerPlugin(private val anilist: Boolean = false) : AbstractMarkwonPlugi
         if (spannable is Editable) {
             applyHtmlSpoilerLabels(spannable)
         }
+        val cover = MaterialColors.getColor(
+            textView, com.google.android.material.R.attr.colorSecondaryContainer, Color.DKGRAY,
+        )
+        spannable.getSpans(0, spannable.length, RedditSpoilerSpan::class.java).forEach { it.cover = cover }
         hideImagesInsideSpoilers(textView.context, spannable)
     }
 
@@ -109,14 +113,17 @@ class SpoilerPlugin(private val anilist: Boolean = false) : AbstractMarkwonPlugi
         var revealed = false
             private set
 
+        /** Colour that hides the text, from the theme of the page it is on. */
+        internal var cover = Color.DKGRAY
+
         internal val hiddenImages = mutableListOf<HiddenImageRecord>()
 
         override fun updateDrawState(tp: TextPaint) {
             if (!revealed) {
-                tp.bgColor = Color.DKGRAY
-                tp.color = Color.DKGRAY
+                tp.bgColor = cover
+                tp.color = cover
             } else {
-                tp.bgColor = ColorUtils.applyAlpha(Color.DKGRAY, 25)
+                tp.bgColor = ColorUtils.applyAlpha(cover, 90)
             }
         }
 
