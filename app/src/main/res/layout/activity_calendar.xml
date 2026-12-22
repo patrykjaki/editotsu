@@ -76,12 +76,6 @@
             android:minHeight="72dp"
             android:orientation="horizontal"
             android:paddingHorizontal="8dp" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:background="?attr/colorOutlineVariant" />
     </LinearLayout>
 
     <FrameLayout

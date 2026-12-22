@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Openings & endings on a show's Themes tab: title row with audio-only and video settings icons, then grouped sections. -->
+<!-- Openings & endings on a show's Themes tab: title row with the video/audio switch and theme settings, then grouped sections. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -31,18 +31,12 @@
             android:textColor="?attr/colorOnSurface"
             android:textSize="16sp" />
 
-        <ani.dantotsu.others.ExpressiveChip
-            android:id="@+id/themesAudioOnly"
-            style="@style/Widget.Editotsu.Chip.Filter"
+        <include
+            android:id="@+id/themesFormat"
+            layout="@layout/view_theme_format"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:checkable="true"
-            android:text="@string/theme_audio_only"
-            android:tooltipText="@string/theme_audio_only"
-            app:checkedIconVisible="false"
-            app:chipIcon="@drawable/ic_round_audiotrack_24"
-            app:chipIconVisible="true" />
+            android:layout_marginEnd="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/themesSettings"
@@ -51,7 +45,7 @@
             android:layout_height="48dp"
             android:contentDescription="@string/theme_video_settings"
             android:tooltipText="@string/theme_video_settings"
-            app:icon="@drawable/ic_round_video_settings_24"
+            app:icon="@drawable/ic_round_tune_24"
             app:iconTint="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 

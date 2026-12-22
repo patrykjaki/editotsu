@@ -93,8 +93,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:layout_marginTop="8dp"
-            android:tag="rows"
+            android:tag="posts"
             tools:visibility="gone" />
 
         <LinearLayout
@@ -110,8 +109,10 @@
 
             <ImageView
                 android:id="@+id/feedEmptyIcon"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_empty_icon"
+                android:padding="14dp"
                 android:importantForAccessibility="no"
                 app:srcCompat="@drawable/inbox_empty"
                 app:tint="?attr/colorOnSurfaceVariant" />

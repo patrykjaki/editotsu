@@ -100,11 +100,10 @@
 
             <ani.dantotsu.others.SkeletonView
                 android:id="@+id/commentsProgressBar"
-        android:tag="rows"
+        android:tag="comments"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top"
-                android:layout_marginTop="8dp"
                 tools:visibility="gone" />
 
             <FrameLayout

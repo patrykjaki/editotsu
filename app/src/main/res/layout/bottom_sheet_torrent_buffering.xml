@@ -64,13 +64,11 @@
 
                 <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/torrentBufferingProgressBar"
+                    style="@style/Widget.Editotsu.Progress.Bar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:indeterminate="true"
-                    app:indicatorColor="?attr/colorPrimary"
-                    app:trackColor="?attr/colorSurface"
-                    app:trackCornerRadius="4dp"
-                    app:trackThickness="8dp" />
+                    app:trackThickness="6dp" />
 
                 <!-- Status description -->
                 <TextView
@@ -118,7 +116,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/poppins"
                         android:gravity="center"
-                        android:text="👥 0 peers"
+                        android:text="@string/torrent_peers_none"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 

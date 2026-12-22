@@ -2,21 +2,26 @@ package ani.dantotsu.media.calendar
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.animethemes.ThemeRowShape
 import ani.dantotsu.databinding.FragmentCalendarDayBinding
 import ani.dantotsu.databinding.ItemCalendarEntryBinding
+import ani.dantotsu.databinding.ItemDownloadsHeaderBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.OtherDetailsViewModel
+import com.google.android.material.color.MaterialColors
 import java.io.Serializable
 
 /** One day of the calendar: the episodes airing on it, in airing order, one per row. */
@@ -36,8 +41,7 @@ class CalendarDayFragment : Fragment() {
         binding.calendarDayList.layoutManager = LinearLayoutManager(requireContext())
         model.getCalendar().observe(viewLifecycleOwner) { week ->
             val day = week?.entries?.toList()?.getOrNull(position) ?: return@observe
-            val past = CalendarWeek.isPast(day.key)
-            binding.calendarDayList.adapter = Adapter(day.value.toList(), past)
+            binding.calendarDayList.adapter = Adapter(rows(day.key, day.value.toList()))
             binding.calendarDayEmpty.visibility = if (day.value.isEmpty()) View.VISIBLE else View.GONE
             binding.calendarDayEmpty.setText(
                 if (filtered) R.string.calendar_day_empty_filtered else R.string.calendar_day_empty,
@@ -51,34 +55,74 @@ class CalendarDayFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private inner class Adapter(private val items: List<Media>, private val past: Boolean) :
-        RecyclerView.Adapter<Adapter.Row>() {
-        inner class Row(val b: ItemCalendarEntryBinding) : RecyclerView.ViewHolder(b.root)
+    private sealed interface Item {
+        data class Header(val title: Int, val count: Int) : Item
+        data class Episode(val media: Media, val aired: Boolean, val today: Boolean, val first: Boolean, val last: Boolean) : Item
+    }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Row(ItemCalendarEntryBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    /** Today is split into what is still to come and what has aired; any other day is one card. */
+    private fun rows(key: String, items: List<Media>): List<Item> {
+        fun card(list: List<Media>, aired: Boolean, today: Boolean) =
+            list.mapIndexed { i, media -> Item.Episode(media, aired, today, i == 0, i == list.lastIndex) }
+        if (!CalendarWeek.isToday(key)) return card(items, CalendarWeek.isPast(key), today = false)
+        val (comingUp, aired) = CalendarWeek.splitToday(items, System.currentTimeMillis()) { CalendarWeek.slot(it.relation) }
+        return buildList {
+            if (comingUp.isNotEmpty()) {
+                add(Item.Header(R.string.calendar_coming_up, comingUp.size))
+                addAll(card(comingUp, aired = false, today = true))
+            }
+            if (aired.isNotEmpty()) {
+                add(Item.Header(R.string.calendar_aired, aired.size))
+                addAll(card(aired, aired = true, today = true))
+            }
+        }
+    }
+
+    private inner class Adapter(private val items: List<Item>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        inner class Row(val b: ItemCalendarEntryBinding) : RecyclerView.ViewHolder(b.root)
+        inner class Head(val b: ItemDownloadsHeaderBinding) : RecyclerView.ViewHolder(b.root)
+
+        override fun getItemViewType(position: Int) = if (items[position] is Item.Header) 0 else 1
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(parent.context)
+            return if (viewType == 0) Head(ItemDownloadsHeaderBinding.inflate(inflater, parent, false))
+            else Row(ItemCalendarEntryBinding.inflate(inflater, parent, false))
+        }
 
         override fun getItemCount() = items.size
 
-        override fun onBindViewHolder(holder: Row, position: Int) {
-            val media = items[position]
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val item = items[position]) {
+                is Item.Header -> (holder as Adapter.Head).b.run {
+                    headerTitle.setText(item.title)
+                    headerMeta.text = getString(R.string.calendar_day_count, item.count)
+                }
+                is Item.Episode -> bind((holder as Adapter.Row).b, item)
+            }
+        }
+
+        private fun bind(b: ItemCalendarEntryBinding, item: Item.Episode) {
+            val media = item.media
             val slot = CalendarWeek.slot(media.relation)
-            val b = holder.b
-            // "1:30 AM" goes on two lines ("1:30" over "AM") so every row's time is the same shape
-            // the day period ("AM") is a smaller, quieter second line under the time
-            val time = slot.time.replace(Regex("[\\s\u00a0\u202f]+"), "\n")
-            val cut = time.indexOf('\n')
-            b.calendarEntryTime.text = if (cut < 0) time else android.text.SpannableString(time).apply {
-                setSpan(android.text.style.RelativeSizeSpan(12f / 14f), cut + 1, length, 0)
-                setSpan(
-                    android.text.style.ForegroundColorSpan(
-                        com.google.android.material.color.MaterialColors.getColor(
-                            b.calendarEntryTime, com.google.android.material.R.attr.colorOnSurfaceVariant
-                        )
-                    ),
-                    cut + 1, length, 0,
+            ThemeRowShape.apply(b.root, item.first, item.last)
+            val distance = slot.airsAt?.takeIf { item.today }?.let {
+                DateUtils.getRelativeTimeSpanString(
+                    it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE,
                 )
             }
+            b.calendarEntryTime.text =
+                if (distance == null) slot.time else getString(R.string.calendar_time_and_distance, slot.time, distance)
+            b.calendarEntryTime.isVisible = slot.time.isNotEmpty()
+            // what has aired reads as history: a quieter time and cover, the text stays readable
+            b.calendarEntryTime.setTextColor(
+                MaterialColors.getColor(
+                    b.calendarEntryTime,
+                    if (item.aired) com.google.android.material.R.attr.colorOnSurfaceVariant
+                    else androidx.appcompat.R.attr.colorPrimary,
+                )
+            )
+            b.calendarEntryCard.alpha = if (item.aired) 0.6f else 1f
             b.calendarEntryTitle.text = media.userPreferredName
             b.calendarEntryEpisode.text = slot.episode
             b.calendarEntryCover.loadImage(media.cover)
@@ -96,8 +140,6 @@ class CalendarDayFragment : Fragment() {
                 seen != null && seen > 0 -> getString(R.string.calendar_on_list_seen, seen)
                 else -> getString(R.string.calendar_on_list)
             }
-            // a day that is over reads as history
-            b.root.alpha = if (past) 0.7f else 1f
             b.root.setOnClickListener {
                 if (media.id < 0) return@setOnClickListener
                 ContextCompat.startActivity(

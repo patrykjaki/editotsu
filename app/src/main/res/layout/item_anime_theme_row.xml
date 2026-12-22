@@ -23,7 +23,7 @@
         android:paddingEnd="4dp"
         android:paddingBottom="12dp">
 
-        <!-- Plays the theme, like a tap on the row. Filled primary: a tonal circle disappears on the tonal row card. -->
+        <!-- Plays the theme, like a tap on the row. ThemePlayButton.kt gives it its colours and the cookie shape. -->
         <ImageButton
             android:id="@+id/themePlay"
             android:layout_width="40dp"
@@ -131,13 +131,13 @@
 
             <com.google.android.material.progressindicator.CircularProgressIndicator
                 android:id="@+id/themeDownloadProgress"
+                    style="@style/Widget.Editotsu.Progress.Ring"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:visibility="gone"
-                app:indicatorSize="36dp"
-                app:trackThickness="3dp" />
+                app:indicatorSize="40dp" />
         </FrameLayout>
     </LinearLayout>
 
@@ -146,8 +146,8 @@
         android:id="@+id/themeVersionsToggle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="-6dp"
+        android:layout_marginStart="64dp"
+        android:layout_marginTop="-20dp"
         android:background="?attr/selectableItemBackground"
         android:drawablePadding="0dp"
         android:fontFamily="@font/poppins_semi_bold"

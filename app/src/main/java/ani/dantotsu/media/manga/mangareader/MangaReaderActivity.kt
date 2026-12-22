@@ -339,6 +339,7 @@ class MangaReaderActivity : AppCompatActivity() {
             pageSliderHandler.postDelayed(pageSliderRunnable, 3000)
         }
 
+        ani.dantotsu.others.DarkOverlay.tint(binding.mangaReaderSlider)
         binding.mangaReaderSlider.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 sliding = true

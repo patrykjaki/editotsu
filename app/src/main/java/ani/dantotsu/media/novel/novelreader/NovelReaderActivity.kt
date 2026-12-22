@@ -303,6 +303,7 @@ class NovelReaderActivity : AppCompatActivity() {
             snackString("${newSpeed}x")
         }
 
+        ani.dantotsu.others.DarkOverlay.tint(binding.novelReaderSlider)
         binding.novelReaderSlider.setLabelFormatter { value ->
             val total = totalPositionsCount
             if (total > 0) {

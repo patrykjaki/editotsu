@@ -2,5 +2,5 @@
 <!-- Neutral M3 drag handle shared across bottom sheets. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="2dp" />
-    <solid android:color="?attr/colorOutlineVariant" />
+    <solid android:color="?attr/colorOnSurfaceVariant" />
 </shape>

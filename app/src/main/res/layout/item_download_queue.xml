@@ -113,14 +113,10 @@
 
                 <com.google.android.material.progressindicator.LinearProgressIndicator
                     android:id="@+id/itemDownloadProgressBar"
+                    style="@style/Widget.Editotsu.Progress.Bar"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    app:indicatorColor="?attr/colorPrimary"
-                    app:trackColor="?android:attr/colorBackground"
-                    app:trackCornerRadius="2dp"
-                    app:trackStopIndicatorSize="0dp"
-                    app:trackThickness="4dp" />
+                    android:layout_weight="1" />
 
                 <TextView
                     android:id="@+id/itemDownloadProgressText"

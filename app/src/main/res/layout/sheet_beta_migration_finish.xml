@@ -19,8 +19,8 @@
         android:layout_width="32dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
-        android:background="@drawable/onboarding_story_segment"
-        android:backgroundTint="?attr/colorOutlineVariant" />
+        android:background="@drawable/shape_choice_handle"
+        android:importantForAccessibility="no" />
 
     <TextView
         android:layout_width="match_parent"

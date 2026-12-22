@@ -1,6 +1,7 @@
 package ani.dantotsu.media
 
 import ani.dantotsu.others.bindFoldingChoices
+import ani.dantotsu.others.showCookie
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -156,7 +157,7 @@ class CalendarActivity : AppCompatActivity() {
         markSelected(index)
     }
 
-    /** the chosen day is a filled circle; today, when not chosen, has its number in the accent colour */
+    /** the chosen day is a filled cookie; today, when not chosen, has its number in the accent colour */
     private fun markSelected(selected: Int) {
         val primary = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
         val onPrimary = getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
@@ -165,8 +166,7 @@ class CalendarActivity : AppCompatActivity() {
             val cell = ItemCalendarDayBinding.bind(binding.calendarWeek.getChildAt(i))
             val isSelected = i == selected
             cell.root.isSelected = isSelected
-            cell.calendarDayNumber.backgroundTintList =
-                ColorStateList.valueOf(if (isSelected) primary else android.graphics.Color.TRANSPARENT)
+            cell.calendarDayNumber.showCookie(isSelected, primary)
             cell.calendarDayNumber.setTextColor(
                 when {
                     isSelected -> onPrimary

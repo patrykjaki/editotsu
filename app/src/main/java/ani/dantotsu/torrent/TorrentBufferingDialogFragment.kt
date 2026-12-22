@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.currActivity
+import ani.dantotsu.others.showRunning
 import ani.dantotsu.databinding.BottomSheetTorrentBufferingBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Episode
@@ -139,17 +140,12 @@ class TorrentBufferingDialogFragment : BottomSheetDialogFragment() {
     private fun updateProgressUi(progress: PrebufferProgress) {
         if (_binding == null || isCancelled) return
 
-        if (progress.totalPieces > 0 && progress.piecesReady > 0) {
-            binding.torrentBufferingProgressBar.isIndeterminate = false
-            binding.torrentBufferingProgressBar.max = 100
-            binding.torrentBufferingProgressBar.progress = (progress.progressPercent * 100).toInt().coerceIn(0, 100)
-        } else {
-            binding.torrentBufferingProgressBar.isIndeterminate = true
-        }
+        val started = progress.totalPieces > 0 && progress.piecesReady > 0
+        binding.torrentBufferingProgressBar.showRunning((progress.progressPercent * 100).toInt().takeIf { started })
 
         binding.torrentBufferingStatus.text = progress.stateDescription
-        binding.torrentBufferingSpeed.text = "⬇ ${formatBytesPerSecond(progress.downloadRateBytes)}"
-        binding.torrentBufferingPeers.text = "👥 ${progress.numPeers} (${progress.numSeeds}s)"
+        binding.torrentBufferingSpeed.text = formatBytesPerSecond(progress.downloadRateBytes)
+        binding.torrentBufferingPeers.text = getString(R.string.torrent_buffering_peers, progress.numPeers, progress.numSeeds)
         binding.torrentBufferingPieces.text = "Pieces: ${progress.piecesReady}/${progress.totalPieces}"
     }
 

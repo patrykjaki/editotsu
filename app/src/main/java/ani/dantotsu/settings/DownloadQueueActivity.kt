@@ -50,6 +50,7 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.navBarHeight
+import ani.dantotsu.others.showRunning
 import ani.dantotsu.others.sharedAxisDirection
 import ani.dantotsu.others.sharedAxisX
 import ani.dantotsu.settings.data.SettingsDataActivity
@@ -956,17 +957,9 @@ class DownloadsAdapter(
                     holder.binding.itemDownloadQueuedLabel.isVisible = false
                     val progress = wrapper.progress
                     val bar = holder.binding.itemDownloadProgressBar
-                    if (progress != null) {
-                        bar.setProgressCompat(progress, true)
-                        holder.binding.itemDownloadProgressText.text = "$progress%"
-                    } else {
-                        if (!bar.isIndeterminate) {
-                            bar.visibility = View.INVISIBLE
-                            bar.isIndeterminate = true
-                            bar.visibility = View.VISIBLE
-                        }
-                        holder.binding.itemDownloadProgressText.setText(R.string.downloads_starting)
-                    }
+                    bar.showRunning(progress)
+                    if (progress != null) holder.binding.itemDownloadProgressText.text = "$progress%"
+                    else holder.binding.itemDownloadProgressText.setText(R.string.downloads_starting)
                 } else {
                     holder.binding.itemDownloadProgressLayout.isVisible = false
                     holder.binding.itemDownloadQueuedLabel.isVisible = true

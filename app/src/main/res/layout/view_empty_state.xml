@@ -15,8 +15,10 @@
 
     <ImageView
         android:id="@+id/emptyIcon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_empty_icon"
+        android:padding="14dp"
         android:importantForAccessibility="no"
         app:srcCompat="@drawable/inbox_empty"
         app:tint="?attr/colorOnSurfaceVariant" />

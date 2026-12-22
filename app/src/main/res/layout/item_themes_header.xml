@@ -44,18 +44,12 @@
             app:autoSizeStepGranularity="1sp"
             app:autoSizeTextType="uniform" />
 
-        <ani.dantotsu.others.ExpressiveChip
-            android:id="@+id/themesAudioOnly"
-            style="@style/Widget.Editotsu.Chip.Filter"
+        <include
+            android:id="@+id/themesFormat"
+            layout="@layout/view_theme_format"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
-            android:checkable="true"
-            android:text="@string/theme_audio_only"
-            android:tooltipText="@string/theme_audio_only"
-            app:checkedIconVisible="false"
-            app:chipIcon="@drawable/ic_round_audiotrack_24"
-            app:chipIconVisible="true" />
+            android:layout_marginEnd="12dp" />
     </LinearLayout>
 
     <!-- Full-width 16dp-gutter All / OP / ED segmented filter -->

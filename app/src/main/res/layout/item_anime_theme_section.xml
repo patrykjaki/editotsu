@@ -12,10 +12,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="56dp"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingEnd="4dp">
+        android:paddingEnd="12dp">
 
         <TextView
             android:id="@+id/sectionLabel"
@@ -31,11 +31,10 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sectionPlayAll"
-            style="@style/Widget.Editotsu.IconButton"
+            style="@style/Widget.Editotsu.IconButton.Tonal"
             android:layout_width="48dp"
             android:layout_height="48dp"
             app:icon="@drawable/ic_round_playlist_play_24"
-            app:iconTint="?attr/colorOnSurfaceVariant"
             tools:contentDescription="Play all openings" />
     </LinearLayout>
 

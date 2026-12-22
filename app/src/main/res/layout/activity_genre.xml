@@ -56,7 +56,7 @@
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/mediaInfoGenresProgressBar"
-        android:tag="grid"
+        android:tag="genres_big"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 

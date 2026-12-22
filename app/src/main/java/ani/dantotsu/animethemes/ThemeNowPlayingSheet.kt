@@ -3,12 +3,10 @@ package ani.dantotsu.animethemes
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.ColorStateList
-import android.graphics.drawable.Animatable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
@@ -20,6 +18,7 @@ import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetThemeNowPlayingBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.others.showCookie
 import com.bumptech.glide.Glide
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
@@ -39,7 +38,6 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
     private var lastTrack: ThemeTrack? = null
     private var lastShowTitle: String = ""
     private var lastPlaying: Boolean? = null
-    private var lastBuffering: Boolean = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -126,29 +124,16 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
                         }
                     }
 
+                    // the slider shows the position, so the ring is only for loading
                     binding.nowPlayingBuffering.isVisible = state.buffering
-                    if (state.buffering) {
-                        if (!lastBuffering) {
-                            lastBuffering = true
-                            binding.nowPlayingPlayPause.icon = null
-                        }
-                    } else if (lastBuffering || lastPlaying != state.playing) {
-                        val wasBuffering = lastBuffering
-                        val prev = lastPlaying
-                        lastBuffering = false
-                        lastPlaying = state.playing
-                        if (prev == null || wasBuffering) {
-                            binding.nowPlayingPlayPause.setIconResource(
-                                if (state.playing) R.drawable.ic_round_pause_24 else R.drawable.ic_round_play_arrow_24,
-                            )
-                        } else {
-                            val avd = AppCompatResources.getDrawable(
-                                requireContext(),
-                                if (state.playing) R.drawable.anim_play_to_pause else R.drawable.anim_pause_to_play,
-                            )
-                            binding.nowPlayingPlayPause.icon = avd
-                            (avd as? Animatable)?.start()
-                        }
+                    binding.nowPlayingShape.showCookie(
+                        on = true,
+                        active = view.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary),
+                        turns = state.showsPause && !state.buffering,
+                    )
+                    if (lastPlaying != state.showsPause) {
+                        binding.nowPlayingPlayPause.showPlayPause(state.showsPause, first = lastPlaying == null)
+                        lastPlaying = state.showsPause
                     }
                     binding.nowPlayingPrev.isEnabled = state.hasPrev || state.positionMs > 3_000L
                     binding.nowPlayingPrev.alpha = if (binding.nowPlayingPrev.isEnabled) 1f else 0.4f

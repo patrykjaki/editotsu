@@ -154,6 +154,17 @@
       Every icon-only button. The library styles pin the icon to the start padding (iconGravity=start), which only
       looks centred at exactly 48dp with no extra inset; textStart centres it at any size.
     -->
+    <!-- Progress that runs or pauses, driven by others/RunningProgress.kt: the ring goes around a button, the bar in a card. -->
+    <style name="Widget.Editotsu.Progress.Ring" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">?attr/colorOutlineVariant</item>
+        <item name="trackThickness">3dp</item>
+    </style>
+    <style name="Widget.Editotsu.Progress.Bar" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy">
+        <item name="indicatorColor">?attr/colorPrimary</item>
+        <item name="trackColor">?attr/colorOutlineVariant</item>
+        <item name="waveAmplitude">@dimen/progress_bar_wave</item>
+    </style>
     <style name="Widget.Editotsu.IconButton" parent="Widget.Material3Expressive.Button.IconButton.Standard">
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
@@ -189,18 +200,35 @@
         <item name="iconTint">@color/segment_content</item>
         <item name="backgroundTint">@color/segment_container</item>
     </style>
+    <!-- A segment with only an icon, centred: the icon's own padding would push it aside. -->
+    <style name="Widget.Editotsu.Segment.Icon">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">20dp</item>
+    </style>
 
     <!-- Every text button: M3 Expressive press morph, and labels level with their icons (no font padding). -->
     <style name="Widget.Editotsu.Button" parent="Widget.Material3Expressive.Button">
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="fontFamily">@font/poppins_semi_bold</item>
         <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Widget.Editotsu.Button.Tonal" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="fontFamily">@font/poppins_semi_bold</item>
         <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Widget.Editotsu.Button.Outlined" parent="Widget.Material3Expressive.Button.OutlinedButton">
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="fontFamily">@font/poppins_semi_bold</item>
         <item name="android:includeFontPadding">false</item>
     </style>
     <style name="Widget.Editotsu.Button.Text" parent="Widget.Material3Expressive.Button.TextButton">
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="fontFamily">@font/poppins_semi_bold</item>
         <item name="android:includeFontPadding">false</item>
     </style>
 

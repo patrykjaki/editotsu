@@ -225,17 +225,6 @@
                     app:srcCompat="@drawable/ic_github_sponsor_button" />
             </LinearLayout>
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:alpha="0.58"
-                android:ellipsize="end"
-                android:maxLines="3"
-                android:text="@string/donate_goal"
-                android:textAlignment="center"
-                tools:ignore="TextContrastCheck" />
-
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"

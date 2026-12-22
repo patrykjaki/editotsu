@@ -11,6 +11,7 @@ import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.media.MediaDetailsActivity
+import ani.dantotsu.others.showRunning
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.toast
@@ -97,10 +98,7 @@ class ThemeDownloadControls(
         val saved = savedLabel(track) != null
         val running = running(track)
         progress.isVisible = running != null
-        if (running != null) {
-            progress.isIndeterminate = running.percent == 0
-            progress.setProgressCompat(running.percent, true)
-        }
+        if (running != null) progress.showRunning(running.percent.takeIf { it > 0 })
         button.setImageResource(if (saved) R.drawable.ic_circle_check else R.drawable.ic_download_24)
         ImageViewCompat.setImageTintList(button, ColorStateList.valueOf(MaterialColors.getColor(button,
             if (saved) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)))

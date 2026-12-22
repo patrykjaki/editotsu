@@ -368,7 +368,7 @@ class OtherDetailsViewModel : ViewModel() {
                     null
                 }
                 val idList = idMap.getOrPut(dateInfo) { mutableListOf() }
-                it.relation = "Episode ${v[0]}\n$timeInfo"
+                it.relation = "Episode ${v[0]}\n$timeInfo\n${v[1]}"
                 if (!idList.contains(it.id)) {
                     idList.add(it.id)
                     list.add(it)

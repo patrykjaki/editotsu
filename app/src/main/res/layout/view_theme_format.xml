@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Play openings and endings as video or as audio only: two equal segments, bound by ThemeFormatSwitch. -->
+<ani.dantotsu.others.ExpressiveSegmentGroup xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Editotsu.SegmentGroup"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    app:selectionRequired="true"
+    app:singleSelection="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/themeFormatVideo"
+        style="@style/Widget.Editotsu.Segment.Icon"
+        android:layout_width="52dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/theme_format_video"
+        android:tooltipText="@string/theme_format_video"
+        app:icon="@drawable/format_video_24" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/themeFormatAudio"
+        style="@style/Widget.Editotsu.Segment.Icon"
+        android:layout_width="52dp"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/theme_audio_only"
+        android:tooltipText="@string/theme_audio_only"
+        app:icon="@drawable/ic_round_audiotrack_24" />
+</ani.dantotsu.others.ExpressiveSegmentGroup>

@@ -39,6 +39,7 @@ import ani.dantotsu.parsers.MangaSources
 import ani.dantotsu.parsers.OfflineMangaParser
 import ani.dantotsu.px
 import ani.dantotsu.settings.FAQActivity
+import ani.dantotsu.others.SkeletonView
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
@@ -426,6 +427,9 @@ class MangaReadAdapter(
                 binding.sourceNotFound.visibility = View.GONE
                 binding.faqbutton.visibility = View.GONE
                 clearChips()
+                binding.sourceProgressBar.setMode(
+                    SkeletonView.chapters(media.selected!!.recyclerStyle ?: PrefManager.getVal(PrefName.MangaDefaultView))
+                )
                 binding.sourceProgressBar.visibility = View.VISIBLE
             }
         }

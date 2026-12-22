@@ -7,4 +7,8 @@ http://developer.android.com/guide/topics/appwidgets/index.html#CreatingLayout
     -->
     <dimen name="widget_margin">0dp</dimen>
 
+    <!-- others/RunningProgress.kt; the speed is per second -->
+    <dimen name="progress_ring_wave">1.6dp</dimen>
+    <dimen name="progress_bar_wave">2dp</dimen>
+    <dimen name="progress_wave_speed">12dp</dimen>
 </resources>

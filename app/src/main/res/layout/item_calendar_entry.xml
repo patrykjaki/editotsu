@@ -1,29 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- One airing episode: a row of a grouped card (corners from ThemeRowShape), the time over the title. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginBottom="2dp"
     android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
     android:gravity="center_vertical"
-    android:minHeight="108dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="8dp">
-
-    <TextView
-        android:id="@+id/calendarEntryTime"
-        android:layout_width="72dp"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:fontFamily="@font/poppins_bold"
-        android:fontFeatureSettings="tnum"
-        android:maxLines="2"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="14sp" />
+    android:padding="12dp">
 
     <com.google.android.material.card.MaterialCardView
-        android:layout_width="64dp"
-        android:layout_height="92dp"
+        android:id="@+id/calendarEntryCard"
+        android:layout_width="60dp"
+        android:layout_height="84dp"
         app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
@@ -69,9 +62,22 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="16dp"
         android:layout_weight="1"
         android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/calendarEntryTime"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="2dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/poppins_bold"
+            android:fontFeatureSettings="tnum"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="12sp" />
 
         <TextView
             android:id="@+id/calendarEntryTitle"
@@ -79,6 +85,8 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:fontFamily="@font/poppins_semi_bold"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="2dp"
             android:maxLines="2"
             android:textColor="?attr/colorOnSurface"
             android:textSize="16sp" />
@@ -87,7 +95,9 @@
             android:id="@+id/calendarEntryEpisode"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:fontFamily="@font/poppins"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
@@ -96,7 +106,9 @@
             android:id="@+id/calendarEntryMine"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
             android:fontFamily="@font/poppins"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="?attr/colorPrimary"
             android:textSize="14sp"

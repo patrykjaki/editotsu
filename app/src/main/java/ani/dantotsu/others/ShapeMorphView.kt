@@ -18,8 +18,8 @@ import kotlin.math.abs
 
 /**
  * An icon on a Material shape that turns into the next step's icon and shape as [progress] moves
- * between whole steps. Following a finger is the whole animation, so it needs no timers and stays
- * still when the page does. A step without an icon shrinks the shape away.
+ * between whole steps, following the finger. The shape also turns slowly while it is on screen; the
+ * icon stays upright. A step without an icon shrinks the shape away.
  */
 class ShapeMorphView @JvmOverloads constructor(
     context: Context,
@@ -34,6 +34,18 @@ class ShapeMorphView @JvmOverloads constructor(
     private val matrix = Matrix()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+    }
+
+    private val turn = SlowTurn(turnMs = 20_000L) { invalidate() }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        turn.running = isVisible
+    }
+
+    override fun onDetachedFromWindow() {
+        turn.running = false
+        super.onDetachedFromWindow()
     }
 
     var progress = 0f
@@ -67,7 +79,7 @@ class ShapeMorphView @JvmOverloads constructor(
         morphs[index].toPath(fraction, path)
         matrix.setScale(size, size)
         matrix.postTranslate(-size / 2f, -size / 2f)
-        matrix.postRotate(at * TURN_PER_STEP)
+        matrix.postRotate(at * TURN_PER_STEP + turn.degrees)
         matrix.postScale(scale, scale)
         matrix.postTranslate(width / 2f, height / 2f)
         path.transform(matrix)

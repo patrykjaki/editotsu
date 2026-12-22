@@ -40,6 +40,8 @@ data class ThemeAudioState(
     val showTitle: String = "",
     val playing: Boolean = false,
     val buffering: Boolean = false,
+    /** False when paused, also while the track is still loading. */
+    val playWhenReady: Boolean = true,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val hasNext: Boolean = false,
@@ -48,6 +50,9 @@ data class ThemeAudioState(
     val error: String? = null,
     val artworkUrl: String? = null,
 ) {
+    /** What play/pause shows: a track that is loading and will start counts as playing. */
+    val showsPause: Boolean get() = playing || (buffering && playWhenReady)
+
     fun matches(other: ThemeTrack): Boolean =
         active && track != null && track.themeId == other.themeId && track.entryId == other.entryId
 }
@@ -485,6 +490,7 @@ object ThemeAudioSession {
             showTitle = titleForTrack,
             playing = exo.isPlaying,
             buffering = exo.playbackState == Player.STATE_BUFFERING,
+            playWhenReady = exo.playWhenReady,
             positionMs = pos,
             durationMs = duration,
             hasNext = canGoNext(index, queue.size, radio),

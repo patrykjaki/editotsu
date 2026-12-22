@@ -6,37 +6,32 @@
     style="@style/Widget.Material3.CardView.Filled"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="12dp"
+    android:layout_marginHorizontal="16dp"
     android:layout_marginBottom="8dp"
     android:clickable="true"
     android:focusable="true"
     android:visibility="gone"
     app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-    app:cardCornerRadius="20dp"
+    app:cardCornerRadius="32dp"
     app:cardElevation="3dp"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp"
     tools:visibility="visible">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="62dp"
+            android:layout_height="64dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="4dp">
+            android:paddingStart="10dp"
+            android:paddingEnd="8dp">
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.Material3.CardView.Filled"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 app:cardBackgroundColor="?attr/colorSecondaryContainer"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="22dp"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
@@ -94,29 +89,32 @@
                     tools:text="OP 1 · Oshi no Ko" />
             </LinearLayout>
 
+            <!-- The ring around play/pause is the progress: wavy while playing, flat when paused, spinning while loading. -->
             <FrameLayout
                 android:layout_width="48dp"
                 android:layout_height="48dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/themeMiniPlayPause"
-                    style="@style/Widget.Editotsu.IconButton"
+                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:contentDescription="@string/theme_play"
+                    android:insetLeft="7dp"
+                    android:insetTop="7dp"
+                    android:insetRight="7dp"
+                    android:insetBottom="7dp"
                     app:icon="@drawable/ic_round_pause_24"
-                    app:iconTint="?attr/colorOnSurface" />
+                    app:iconSize="20dp" />
 
                 <com.google.android.material.progressindicator.CircularProgressIndicator
-                    android:id="@+id/themeMiniBuffering"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:indeterminate="true"
-                    android:visibility="gone"
-                    app:indicatorColor="?attr/colorPrimary"
-                    app:indicatorSize="22dp"
-                    app:trackThickness="2dp" />
+                    android:id="@+id/themeMiniProgress"
+                    style="@style/Widget.Editotsu.Progress.Ring"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:importantForAccessibility="no"
+                    android:max="1000"
+                    app:indicatorSize="48dp" />
             </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -137,18 +135,4 @@
                 app:icon="@drawable/ic_round_close_24"
                 app:iconTint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
-
-        <com.google.android.material.progressindicator.LinearProgressIndicator
-            android:id="@+id/themeMiniProgress"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginBottom="4dp"
-            android:max="1000"
-            app:indicatorColor="?attr/colorPrimary"
-            app:trackColor="?attr/colorSecondaryContainer"
-            app:trackCornerRadius="2dp"
-            app:trackStopIndicatorSize="0dp"
-            app:trackThickness="2.5dp" />
-    </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

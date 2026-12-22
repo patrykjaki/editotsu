@@ -8,16 +8,20 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.core.view.marginBottom
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import ani.dantotsu.R
 import ani.dantotsu.databinding.FragmentMediaThemesBinding
 import ani.dantotsu.databinding.ItemTitleTextBinding
+import ani.dantotsu.databinding.ViewThemeFormatBinding
 import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
@@ -29,6 +33,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
+import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
@@ -62,14 +67,34 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val anchor = activity.binding.mediaBottomBarContainer ?: activity.binding.commentMessageContainer
         binding.themesScroll.setBaseline(anchor, includeSystemNavBar = anchor != activity.binding.mediaBottomBarContainer)
         val extraMiniPad = (84 * resources.displayMetrics.density).toInt()
-        anchor.post {
-            val b = _binding ?: return@post
-            val barSpace = (anchor.height.takeIf { it > 0 } ?: (72 * resources.displayMetrics.density).toInt()) +
-                (8 * resources.displayMetrics.density).toInt()
-            b.themeMiniBar.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = barSpace
+        // The space from the bottom up to the navigation pill. The comment box above the pill comes and
+        // goes in the same container, so the container's own height doesn't tell.
+        val placeMiniBar = {
+            // on wide screens the pill stands at the side, outside this container
+            val pillTop = activity.navBar.takeIf { it.parent === anchor }?.top ?: 0
+            val space = anchor.height - pillTop + (8 * resources.displayMetrics.density).toInt()
+            _binding?.themeMiniBar?.root?.let { bar ->
+                if (bar.marginBottom != space) {
+                    bar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = space }
+                }
             }
         }
+        val pillMoved = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> anchor.post { placeMiniBar() } }
+        anchor.addOnLayoutChangeListener(pillMoved)
+        anchor.post { placeMiniBar() }
+        // This tab reaches below the screen by as much of the header as is still open, so the bar
+        // moves up by that much: it stays above the navigation pill at every scroll position.
+        val appBar = activity.binding.mediaAppBar
+        val keepOnScreen = AppBarLayout.OnOffsetChangedListener { bar, offset ->
+            _binding?.themeMiniBar?.root?.translationY = -(bar.totalScrollRange + offset).toFloat()
+        }
+        appBar.addOnOffsetChangedListener(keepOnScreen)
+        viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) {
+                appBar.removeOnOffsetChangedListener(keepOnScreen)
+                anchor.removeOnLayoutChangeListener(pillMoved)
+            }
+        })
         ThemeMiniPlayerBar.bind(viewLifecycleOwner, binding.themeMiniBar) { visible ->
             val b = _binding ?: return@bind
             b.themesContent.updatePadding(
@@ -208,7 +233,7 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             return
         }
         // Audio only may have changed on the Themes screen.
-        _binding?.themesContent?.findViewById<com.google.android.material.chip.Chip>(R.id.themesAudioOnly)?.let(ThemeAudioToggle::show)
+        _binding?.themesContent?.findViewById<View>(R.id.themesFormat)?.let { ThemeFormatSwitch.show(ViewThemeFormatBinding.bind(it)) }
         // Downloads may have finished or been deleted on the Themes screen.
         list?.let { downloads?.refresh(it.shownTracks()) }
     }

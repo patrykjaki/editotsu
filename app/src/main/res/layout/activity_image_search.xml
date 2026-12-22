@@ -92,7 +92,7 @@
                                 android:translationX="0.5dp"
                                 android:translationY="-1.5dp"
                                 android:src="@drawable/ic_round_image_search_24"
-                                app:tint="?attr/colorOnPrimaryContainer" />
+                                app:tint="?attr/colorOnSecondaryContainer" />
                         </FrameLayout>
 
                         <TextView
@@ -124,7 +124,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="24dp"
-                            android:fontFamily="@font/poppins_family"
+                            android:fontFamily="@font/poppins_semi_bold"
                             android:text="@string/image_search_pick"
                             app:icon="@drawable/format_image_24" />
                     </LinearLayout>

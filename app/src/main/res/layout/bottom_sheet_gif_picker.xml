@@ -9,23 +9,24 @@
 
     <!-- Drag Handle -->
     <View
-        android:layout_width="36dp"
+        android:layout_width="32dp"
         android:layout_height="4dp"
-        android:layout_gravity="center"
-        android:layout_marginTop="10dp"
-        android:layout_marginBottom="6dp"
-        android:background="@drawable/rounded_top_nav"
-        android:alpha="0.4" />
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/shape_choice_handle"
+        android:importantForAccessibility="no" />
 
     <!-- Title -->
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginBottom="10dp"
-        android:fontFamily="@font/poppins_semi_bold"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="12dp"
+        android:fontFamily="@font/poppins_bold"
         android:text="GIFs"
-        android:textSize="15sp"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="20sp"
         tools:ignore="HardcodedText" />
 
     <!-- Search Field -->

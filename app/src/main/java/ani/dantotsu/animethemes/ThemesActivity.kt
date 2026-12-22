@@ -10,12 +10,11 @@ import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.core.widget.ImageViewCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -87,7 +86,7 @@ class ThemesActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ThemeAudioSession.state.collect { st ->
-                    val changed = audioState.track != st.track || audioState.playing != st.playing || audioState.active != st.active
+                    val changed = audioState.track != st.track || audioState.showsPause != st.showsPause || audioState.active != st.active
                     audioState = st
                     if (changed && visibleFavourites.isNotEmpty()) {
                         binding.themesList.post {
@@ -212,7 +211,7 @@ class ThemesActivity : AppCompatActivity() {
     private inner class Header(val b: ItemThemesHeaderBinding) : RecyclerView.ViewHolder(b.root) {
         init {
             b.themesBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-            ThemeAudioToggle.bind(b.themesAudioOnly)
+            ThemeFormatSwitch.bind(b.themesFormat)
             b.actionShuffleCompleted.setOnClickListener { shuffleCompleted() }
             b.actionPlayFavourites.setOnClickListener { playFavourites(false) }
             b.actionShuffleFavourites.setOnClickListener { playFavourites(true) }
@@ -258,7 +257,7 @@ class ThemesActivity : AppCompatActivity() {
 
         fun bind() {
             val shown = visibleFavourites
-            ThemeAudioToggle.show(b.themesAudioOnly)
+            ThemeFormatSwitch.show(b.themesFormat)
             b.themesSaved.isVisible = controls.savedBytes > 0
             b.themesSaved.text = getString(R.string.themes_saved_size, Formatter.formatShortFileSize(this@ThemesActivity, controls.savedBytes))
             b.themesStatusRow.isVisible = status != null
@@ -346,21 +345,9 @@ class ThemesActivity : AppCompatActivity() {
             b.favHeart.setOnClickListener { ThemeFavourites.remove(t.themeId) }
             b.root.contentDescription = listOf(b.favTag.text, b.favSong.text, b.favMeta.text, b.favSaved.text.takeIf { b.favSaved.isVisible })
                 .filterNotNull().joinToString(", ")
-            val isActive = audioState.matches(t)
-            b.favPlay.setImageResource(
-                if (isActive && audioState.playing) R.drawable.ic_round_pause_24
-                else R.drawable.ic_round_play_arrow_24,
-            )
-            ImageViewCompat.setImageTintList(
-                b.favPlay,
-                ColorStateList.valueOf(
-                    MaterialColors.getColor(
-                        b.favPlay,
-                        if (isActive) androidx.appcompat.R.attr.colorPrimary
-                        else com.google.android.material.R.attr.colorOnSurfaceVariant,
-                    ),
-                ),
-            )
+            // a row that is reused for another song starts in its state
+            val loaded = b.favPlay.showSong(audioState, t, animate = b.favPlay.tag == t.themeId)
+            b.favPlay.tag = t.themeId
             b.favPlay.setOnClickListener { b.root.performClick() }
             b.root.setOnClickListener {
                 ThemeRadioSession.stop()
@@ -372,7 +359,7 @@ class ThemesActivity : AppCompatActivity() {
                 )
             }
             b.root.setOnLongClickListener { controls.showMenu(b.favDownload, t, fav.mediaId); true }
-            ThemeRowShape.apply(b.root, i == 0, i == shown.lastIndex)
+            ThemeRowShape.apply(b.root, i == 0, i == shown.lastIndex, active = loaded)
         }
     }
 }

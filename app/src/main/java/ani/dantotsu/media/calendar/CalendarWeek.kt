@@ -23,15 +23,28 @@ object CalendarWeek {
     )
 
     /** what a row shows next to the title: which episode and when */
-    data class Slot(val episode: String, val time: String)
+    data class Slot(
+        val episode: String,
+        val time: String,
+        /** when it airs, in milliseconds; null when the schedule only has a day */
+        val airsAt: Long? = null,
+    )
+
+    /** Today's episodes: what is still to come in airing order, then what has aired, latest first. */
+    data class Today<T>(val comingUp: List<T>, val aired: List<T>)
+
+    fun <T> splitToday(items: List<T>, now: Long, slot: (T) -> Slot): Today<T> {
+        val (aired, comingUp) = items.partition { (slot(it).airsAt ?: Long.MAX_VALUE) <= now }
+        return Today(comingUp, aired.asReversed())
+    }
 
     /**
-     * The view model writes "Episode 7\n13:00" into a title's relation text. Either part can
+     * The view model writes "Episode 7\n13:00\n<seconds>" into a title's relation text. Either part can
      * be missing (the fallback schedule has no times for some titles).
      */
     fun slot(relation: String?): Slot {
         val lines = relation.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
-        return Slot(lines.getOrNull(0).orEmpty(), lines.getOrNull(1).orEmpty())
+        return Slot(lines.getOrNull(0).orEmpty(), lines.getOrNull(1).orEmpty(), lines.getOrNull(2)?.toLongOrNull()?.times(1000))
     }
 
     /**
@@ -59,6 +72,9 @@ object CalendarWeek {
 
     /** the day to open on: today, else the first day */
     fun startIndex(days: List<Day>): Int = days.indexOfFirst { it.today }.coerceAtLeast(0)
+
+    fun isToday(key: String, now: Date = Date(), locale: Locale = Locale.getDefault()): Boolean =
+        key == DateFormat.getDateInstance(DateFormat.FULL, locale).format(now)
 
     /** true when [key]'s date is before today (its episodes have aired) */
     fun isPast(key: String, now: Date = Date(), locale: Locale = Locale.getDefault()): Boolean {

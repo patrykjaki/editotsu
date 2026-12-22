@@ -44,9 +44,14 @@ class AnimeThemesList(
     private val rows = mutableMapOf<Int, ItemAnimeThemeRowBinding>()
     private var audioState: ThemeAudioState = ThemeAudioState()
 
+    /** A row's place in its card and whether its song is loaded. Declared before init, which fills it. */
+    private data class RowShape(val first: Boolean, val last: Boolean, val active: Boolean)
+
+    private val shapes = mutableMapOf<Int, RowShape>()
+
     init {
         binding.themesSettings.setOnClickListener { onSettings() }
-        ThemeAudioToggle.bind(binding.themesAudioOnly)
+        ThemeFormatSwitch.bind(binding.themesFormat)
         val indexed = choices.withIndex()
         section(R.string.theme_section_openings, R.string.theme_show_all_openings, indexed.filter { !it.value.isEnding }.map { it.index })
         section(R.string.theme_section_endings, R.string.theme_show_all_endings, indexed.filter { it.value.isEnding }.map { it.index })
@@ -74,7 +79,9 @@ class AnimeThemesList(
         fun apply() {
             indices.forEachIndexed { pos, i -> rows[i]!!.root.visibility = if (expanded || pos < COLLAPSED) View.VISIBLE else View.GONE }
             val visible = if (expanded) indices.size else minOf(indices.size, COLLAPSED)
-            indices.take(visible).forEachIndexed { pos, i -> shape(rows[i]!!.root, pos == 0, pos == visible - 1) }
+            indices.take(visible).forEachIndexed { pos, i ->
+                shape(i, RowShape(pos == 0, pos == visible - 1, audioState.matches(shown[i])))
+            }
             s.sectionToggle.text = if (expanded) context.getString(R.string.theme_show_less)
             else context.getString(showAll, indices.size)
             s.sectionToggle.setCompoundDrawablesRelativeWithIntrinsicBounds(
@@ -216,10 +223,10 @@ class AnimeThemesList(
     }
 
     private fun applyPlayIcon(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {
-        val playing = audioState.matches(track) && audioState.playing
-        row.themePlay.setImageResource(
-            if (playing) R.drawable.ic_round_pause_24 else R.drawable.ic_round_play_arrow_24
-        )
+        val loaded = row.themePlay.showSong(audioState, track, animate = true)
+        val i = rows.entries.firstOrNull { it.value === row }?.key ?: return
+        val shape = shapes[i] ?: return
+        if (shape.active != loaded) shape(i, shape.copy(active = loaded))
     }
 
     private fun bindFavourite(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {
@@ -245,7 +252,10 @@ class AnimeThemesList(
     private fun meta(artist: String?, episodes: String?): String =
         listOfNotNull(artist?.takeIf { it.isNotBlank() }, episodes).joinToString(" · ")
 
-    private fun shape(view: View, first: Boolean, last: Boolean) = ThemeRowShape.apply(view, first, last)
+    private fun shape(i: Int, shape: RowShape) {
+        shapes[i] = shape
+        rows[i]?.let { ThemeRowShape.apply(it.root, shape.first, shape.last, shape.active) }
+    }
 
     /** Download button per row; hidden when the list has no download controls. */
     private fun bindDownload(row: ItemAnimeThemeRowBinding, track: ThemeTrack) {

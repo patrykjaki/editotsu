@@ -40,6 +40,7 @@ import ani.dantotsu.parsers.OfflineAnimeParser
 import ani.dantotsu.parsers.WatchSources
 import ani.dantotsu.px
 import ani.dantotsu.settings.FAQActivity
+import ani.dantotsu.others.SkeletonView
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
@@ -536,6 +537,9 @@ class AnimeWatchAdapter(
                 binding.tryAnotherSourceButton.visibility = View.GONE
                 binding.faqbutton.visibility = View.GONE
                 clearChips()
+                binding.sourceProgressBar.setMode(
+                    SkeletonView.episodes(media.selected!!.recyclerStyle ?: PrefManager.getVal(PrefName.AnimeDefaultView))
+                )
                 binding.sourceProgressBar.visibility = View.VISIBLE
             }
         }

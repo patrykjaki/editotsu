@@ -262,6 +262,7 @@
 
         <androidx.cardview.widget.CardView
             android:id="@+id/mediaHome"
+            android:contentDescription="@string/home"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_gravity="start"
@@ -281,6 +282,7 @@
 
         <androidx.cardview.widget.CardView
             android:id="@+id/mediaClose"
+            android:contentDescription="@string/close"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:layout_gravity="end"

@@ -43,7 +43,16 @@ class CalendarWeekTest {
     @Test
     fun `episode and time are read from the relation text`() {
         assertEquals(CalendarWeek.Slot("Episode 7", "13:00"), CalendarWeek.slot("Episode 7\n13:00"))
+        assertEquals(CalendarWeek.Slot("Episode 7", "13:00", 1_700_000_000_000), CalendarWeek.slot("Episode 7\n13:00\n1700000000"))
         assertEquals(CalendarWeek.Slot("Episode 7", ""), CalendarWeek.slot("Episode 7"))
         assertEquals(CalendarWeek.Slot("", ""), CalendarWeek.slot(null))
+    }
+
+    @Test
+    fun `today starts with what airs next and ends with what aired first`() {
+        val times = listOf<Long?>(10, 20, 30, 40, null)
+        val today = CalendarWeek.splitToday(times, now = 20) { CalendarWeek.Slot("", "", it) }
+        assertEquals(listOf(30L, 40L, null), today.comingUp)
+        assertEquals(listOf(20L, 10L), today.aired)
     }
 }
