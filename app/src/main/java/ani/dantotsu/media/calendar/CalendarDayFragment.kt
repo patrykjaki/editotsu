@@ -125,7 +125,7 @@ class CalendarDayFragment : Fragment(), TabScrollable {
             b.calendarEntryTime.text =
                 if (distance == null) slot.time else getString(R.string.calendar_time_and_distance, slot.time, distance)
             b.calendarEntryTime.isVisible = slot.time.isNotEmpty()
-            // what has aired reads as history: a quieter time and cover, the text stays readable
+            // what has aired gets a quieter time; the cover stays full, faded covers look disabled
             b.calendarEntryTime.setTextColor(
                 MaterialColors.getColor(
                     b.calendarEntryTime,
@@ -133,7 +133,6 @@ class CalendarDayFragment : Fragment(), TabScrollable {
                     else androidx.appcompat.R.attr.colorPrimary,
                 )
             )
-            b.calendarEntryCard.alpha = if (item.aired) 0.6f else 1f
             b.calendarEntryTitle.text = media.userPreferredName
             b.calendarEntryEpisode.text = slot.episode
             b.calendarEntryCover.loadImage(media.cover)
