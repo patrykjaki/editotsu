@@ -57,7 +57,8 @@ class OfflineItemAdapter(private val context: Context, private var items: List<O
         view.findViewById<ImageView>(R.id.itemCompactImage).loadImage(item.image?.toString())
         view.findViewById<TextView>(R.id.itemCompactTitle).text = item.title
         view.findViewById<TextView>(R.id.itemCompactScore).text = item.score
-        view.findViewById<View>(R.id.itemCompactScoreBG).isVisible = item.score != "0"
+        view.findViewById<View>(R.id.itemCompactScoreBG).isVisible =
+            item.score != "0" && PrefManager.getVal(PrefName.CoverScore)
         view.findViewById<View>(R.id.itemCompactOngoing).isVisible = item.isOngoing
         return view
     }

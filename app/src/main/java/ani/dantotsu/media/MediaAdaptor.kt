@@ -210,8 +210,6 @@ class MediaAdaptor(
                             topMargin = 0
                         }
                         b.itemCompactProgressContainer.background = null
-                        // nothing to show for an unscored title (unaired, too new): no "0.0" badge
-                        b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
                         b.itemCompactImage.loadImage(media.cover)
                         bindPlayButton(b, media)
                         b.itemCompactTitle.text = media.userPreferredName
@@ -274,7 +272,6 @@ class MediaAdaptor(
                     b.itemCompactOngoing.isVisible =
                         media.status == b.root.context.getString(R.string.status_releasing)
                     b.itemCompactTitle.text = media.userPreferredName
-                    b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
                     ani.dantotsu.connections.anilist.bindScoreBadge(
                         b.itemCompactScoreBG,
                         b.itemCompactScore,
@@ -314,7 +311,6 @@ class MediaAdaptor(
                         media.status == b.root.context.getString(R.string.status_releasing)
                     b.itemCompactTitle.text = media.userPreferredName
                     bindCarouselLogo(media, b.itemCompactTitle, b.itemCompactLogo)
-                    b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
                     ani.dantotsu.connections.anilist.bindScoreBadge(
                         b.itemCompactScoreBG,
                         b.itemCompactScore,
@@ -359,7 +355,6 @@ class MediaAdaptor(
                         b.itemCompactSynopsis,
                         b.itemCompactLogoContainer
                     )
-                    b.itemCompactScoreBG.isVisible = media.userScore != 0 || (media.meanScore ?: 0) > 0
                     ani.dantotsu.connections.anilist.bindScoreBadge(
                         b.itemCompactScoreBG,
                         b.itemCompactScore,
@@ -613,7 +608,7 @@ class MediaAdaptor(
                     )
                 }
             }
-            CoverCountMode.BELOW -> pill.isVisible = false
+            CoverCountMode.BELOW, CoverCountMode.OFF -> pill.isVisible = false
         }
         // with the count on the cover the line under the title says when the next episode airs;
         // finished shows leave it out. Watch next cards carry their own one-line reason instead.

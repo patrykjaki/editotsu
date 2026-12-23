@@ -6,9 +6,6 @@ import ani.dantotsu.media.CoverSize
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.others.IconTile
 import ani.dantotsu.databinding.SheetNavTabsBinding
-import ani.dantotsu.databinding.ItemIconTileBinding
-import android.widget.GridLayout
-import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.others.NavTab
 import android.os.Build
@@ -37,11 +34,15 @@ import ani.dantotsu.util.Logger
 /** Same order as [ani.dantotsu.media.CoverCountMode]. */
 private val COVER_COUNT_LABELS = listOf(
     R.string.cover_episode_count_cover, R.string.cover_episode_count_below, R.string.cover_episode_count_new,
+    R.string.cover_episode_count_off,
 )
 private val COVER_COUNT_DETAILS = listOf(
     R.string.cover_episode_count_cover_detail, R.string.cover_episode_count_below_detail,
     R.string.cover_episode_count_new_detail,
 )
+
+/** Same order as [ani.dantotsu.media.MediaTabs.opening]. */
+private val TITLE_OPENS_ON = listOf(R.string.title_opens_on_last, R.string.info, R.string.title_opens_on_main)
 
 /** Settings > Appearance ([AppearanceScreen]). Theme changes apply in place ([ThemeSwitch]). */
 class UserInterfaceSettingsActivity : SettingsScreenActivity() {
@@ -184,8 +185,11 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             // or only what's out and unseen. One place at a time.
             choiceRow(PrefName.CoverEpisodeCount, R.string.cover_episode_count, R.drawable.ic_round_art_track_24,
                 labels = { c -> COVER_COUNT_LABELS.map { c.getString(it) } },
-                details = { c -> COVER_COUNT_DETAILS.map { c.getString(it) } },
+                details = { c -> COVER_COUNT_DETAILS.map { c.getString(it) } + "" },
                 onChange = redraw),
+            switchRow(PrefName.CoverScore, R.string.cover_score, icon = R.drawable.ic_round_star_24, onChange = redraw),
+            choiceRow(PrefName.TitleOpensOn, R.string.title_opens_on, R.drawable.ic_round_touch_app_24,
+                labels = { c -> TITLE_OPENS_ON.map { c.getString(it) } }),
             actionRow(PrefName.HiddenInfoSections.name, R.string.info_sections, icon = R.drawable.ic_round_info_24,
                 keys = listOf(PrefName.HiddenInfoSections),
                 current = { c ->
@@ -263,14 +267,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         // a new tab goes where the last one was taken out, so Home stays where it is
         var freed = NavTab.MAX
         val tiles = NavTab.OPTIONAL.associateWith { tab ->
-            val tile = ItemIconTileBinding.inflate(layoutInflater, b.navTabsTiles, false)
-            b.navTabsTiles.addView(tile.root, GridLayout.LayoutParams().apply {
-                width = 0
-                height = 72f.px
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(4f.px, 4f.px, 4f.px, 4f.px)
-            })
-            IconTile(tile, tab.icon, tab.shortLabel, tab.label)
+            IconTile.into(b.navTabsTiles, tab.icon, tab.shortLabel, tab.label)
         }
         fun show(animate: Boolean) {
             val shown = NavTab.shown()

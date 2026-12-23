@@ -43,6 +43,7 @@ class CoverCountTest {
         assertEquals(CoverCountMode.COVER, CoverCountMode.of(0))
         assertEquals(CoverCountMode.BELOW, CoverCountMode.of(1))
         assertEquals(CoverCountMode.NEW, CoverCountMode.of(2))
+        assertEquals(CoverCountMode.OFF, CoverCountMode.of(3))
         assertEquals(CoverCountMode.COVER, CoverCountMode.of(7))
     }
 

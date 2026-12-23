@@ -35,6 +35,7 @@ import ani.dantotsu.copyToClipboard
 import ani.dantotsu.currActivity
 import ani.dantotsu.databinding.FragmentMediaInfoBinding
 import ani.dantotsu.databinding.ItemChipBinding
+import ani.dantotsu.databinding.ItemEditButtonBinding
 import ani.dantotsu.databinding.ItemQuelsBinding
 import ani.dantotsu.databinding.ItemTitleChipgroupBinding
 import ani.dantotsu.databinding.ItemTitleGridBinding
@@ -359,10 +360,13 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
 
         lateinit var showMedia: (Media?) -> Unit
-        // holding a section's title chooses which ones there are
+        // from the button at the end of the page, or by holding a section's title
+        fun chooseSections() = InfoSection.edit(requireActivity()) {
+            if (_binding != null) showMedia(model.getMedia().value)
+        }
         val editSections = View.OnLongClickListener {
             it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-            InfoSection.edit(requireActivity()) { if (_binding != null) showMedia(model.getMedia().value) }
+            chooseSections()
             true
         }
         showMedia = { media ->
@@ -1058,54 +1062,39 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
 
-                if (InfoSection.WATCH_ORDER !in hiddenSections && !offline) {
-                    val isAnimeMedia = media.anime != null
-                    ItemQuelsBinding.inflate(
-                        LayoutInflater.from(context),
-                        parent,
-                        false
-                    ).apply {
-                        if (isAnimeMedia) {
-                            val watchOrderImage = media.banner ?: media.cover
-                            val newsImage = media.relations?.firstOrNull { it.cover != null && it.cover != media.cover }?.cover
-                                ?: media.characters?.firstOrNull()?.image
-                                ?: media.relations?.firstOrNull { it.banner != null && it.banner != media.banner }?.banner
-                                ?: media.cover?.takeIf { it != watchOrderImage }
-                                ?: media.banner
-                                ?: media.cover
+                val isAnimeMedia = media.anime != null
+                val showWatchOrder = isAnimeMedia && InfoSection.WATCH_ORDER !in hiddenSections
+                val showNews = InfoSection.NEWS !in hiddenSections
+                if ((showWatchOrder || showNews) && !offline) {
+                    // one alone takes the whole width
+                    ItemQuelsBinding.inflate(LayoutInflater.from(context), parent, false).apply {
+                        val watchOrderImage = media.banner ?: media.cover
+                        val newsImage = if (!showWatchOrder) watchOrderImage
+                        else media.relations?.firstOrNull { it.cover != null && it.cover != media.cover }?.cover
+                            ?: media.characters?.firstOrNull()?.image
+                            ?: media.relations?.firstOrNull { it.banner != null && it.banner != media.banner }?.banner
+                            ?: media.cover?.takeIf { it != watchOrderImage }
+                            ?: watchOrderImage
 
-                            mediaInfoPrequel.visibility = View.VISIBLE
-                            mediaInfoPrequelTitle.text = getString(R.string.watch_order)
+                        fun open(tag: String, sheet: () -> MediaContentBottomSheet) {
+                            if (isAdded && context != null && childFragmentManager.findFragmentByTag(tag) == null) {
+                                sheet().show(childFragmentManager, tag)
+                            }
+                        }
+                        mediaInfoPrequel.isVisible = showWatchOrder
+                        if (showWatchOrder) {
+                            mediaInfoPrequelTitle.setText(R.string.watch_order)
                             mediaInfoPrequelImage.loadImage(watchOrderImage)
                             mediaInfoPrequel.setSafeOnClickListener {
-                                if (!isAdded || context == null) return@setSafeOnClickListener
-                                if (childFragmentManager.findFragmentByTag("watch_order") == null) {
-                                    MediaContentBottomSheet.newWatchOrderInstance(media)
-                                        .show(childFragmentManager, "watch_order")
-                                }
+                                open("watch_order") { MediaContentBottomSheet.newWatchOrderInstance(media) }
                             }
-
-                            mediaInfoSequel.visibility = View.VISIBLE
-                            mediaInfoSequelTitle.text = getString(R.string.news)
+                        }
+                        mediaInfoSequel.isVisible = showNews
+                        if (showNews) {
+                            mediaInfoSequelTitle.setText(R.string.news)
                             mediaInfoSequelImage.loadImage(newsImage)
                             mediaInfoSequel.setSafeOnClickListener {
-                                if (!isAdded || context == null) return@setSafeOnClickListener
-                                if (childFragmentManager.findFragmentByTag("news") == null) {
-                                    MediaContentBottomSheet.newNewsInstance(media)
-                                        .show(childFragmentManager, "news")
-                                }
-                            }
-                        } else {
-                            val newsImage = media.banner ?: media.cover
-                            mediaInfoPrequel.visibility = View.VISIBLE
-                            mediaInfoPrequelTitle.text = getString(R.string.news)
-                            mediaInfoPrequelImage.loadImage(newsImage)
-                            mediaInfoPrequel.setSafeOnClickListener {
-                                if (!isAdded || context == null) return@setSafeOnClickListener
-                                if (childFragmentManager.findFragmentByTag("news") == null) {
-                                    MediaContentBottomSheet.newNewsInstance(media)
-                                        .show(childFragmentManager, "news")
-                                }
+                                open("news") { MediaContentBottomSheet.newNewsInstance(media) }
                             }
                         }
 
@@ -1172,6 +1161,12 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
                 if (InfoSection.RECOMMENDED !in hiddenSections && !media.recommendations.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.recommended, MediaAdaptor(0, media.recommendations!!, requireActivity()))
+                }
+
+                ItemEditButtonBinding.inflate(LayoutInflater.from(context), parent, false).root.run {
+                    setOnClickListener { chooseSections() }
+                    tag = "dynamic_view"
+                    parent.addView(this)
                 }
 
                 val b = binding

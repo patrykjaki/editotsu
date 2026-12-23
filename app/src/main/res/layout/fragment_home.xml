@@ -1274,6 +1274,10 @@
                     android:textSize="64sp" />
             </LinearLayout>
 
+            <include
+                android:id="@+id/homeEditRows"
+                layout="@layout/item_edit_button" />
+
             <View
                 android:id="@+id/homeSpace"
                 android:layout_width="match_parent"

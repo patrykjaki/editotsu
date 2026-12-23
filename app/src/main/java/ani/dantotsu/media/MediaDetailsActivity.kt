@@ -83,6 +83,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
     private val model: MediaDetailsViewModel by viewModels()
     /** Saved tab value ([MediaTabs]); [tabWindows] maps it to a page. */
     var selected = 0
+    private var opening = true
     private var tabWindows: List<Int> = MediaTabs.windows(anime = true, comments = false)
     lateinit var navBar: ExpressiveTabPill
     var anime = true
@@ -120,6 +121,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // saved identity covers opens that carried only the (now removed)
         // "media" extra. Intent key always wins when present.
         val intentId = intent.getIntExtra("mediaId", -1).takeIf { it != -1 }
+        opening = savedInstanceState == null
         val savedId = savedInstanceState?.getInt("saved_media_id", -1)?.takeIf { it != -1 }
         val savedMalId = savedInstanceState?.getInt("saved_media_mal_id", 0)?.takeIf { it != 0 }
         // A configuration change keeps the ViewModel, so the media already on
@@ -549,7 +551,11 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         val commentsOn = !rescueMode
         val themesOn = anime && !media.isAdult
         tabWindows = MediaTabs.windows(anime, commentsOn, themes = themesOn)
-        selected = media.selected!!.window.takeIf { it in tabWindows } ?: MediaTabs.MAIN
+        val saved = media.selected!!.window
+        // only when the title opens: turning the phone keeps the tab
+        val window = if (opening) MediaTabs.opening(PrefManager.getVal(PrefName.TitleOpensOn), saved) else saved
+        opening = false
+        selected = window.takeIf { it in tabWindows } ?: MediaTabs.MAIN
         binding.mediaTitle.translationX = -screenWidth
 
         val infoTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_info_24, getString(R.string.info))

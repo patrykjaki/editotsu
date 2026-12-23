@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -140,18 +141,34 @@ object ChoiceSheet {
     }
 
     /** The same sheet around something that isn't a list; it applies its changes itself. */
-    fun custom(context: Context, title: CharSequence, note: CharSequence, content: View, onReset: () -> Unit, onClose: () -> Unit) {
+    fun custom(
+        context: Context,
+        title: CharSequence,
+        note: CharSequence?,
+        content: View,
+        onReset: (() -> Unit)?,
+        onClose: () -> Unit,
+    ): AppCompatDialog? {
         val sheet = show(
             context, title, emptyList(), BooleanArray(0), multi = true, note = note, onCancel = onClose, hasActions = true,
-        ) { _, _ -> } ?: return
+        ) { _, _ -> } ?: return null
         val b = sheet.binding
-        b.root.addView(content, b.root.indexOfChild(b.choiceList))
+        // the weight lets long content give way to the buttons under it
+        b.root.addView(
+            content, b.root.indexOfChild(b.choiceList),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        (sheet.dialog as? BottomSheetDialog)?.behavior?.run {
+            skipCollapsed = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
         b.choiceNoteIcon.isVisible = false
         b.choiceList.isVisible = false
-        b.choiceActions.isVisible = true
+        b.choiceActions.isVisible = onReset != null
         b.choiceConfirm.isVisible = false
-        b.choiceReset.isVisible = true
-        b.choiceReset.setOnClickListener { onReset() }
+        b.choiceReset.isVisible = onReset != null
+        onReset?.let { reset -> b.choiceReset.setOnClickListener { reset() } }
+        return sheet.dialog
     }
 
     /** The button of a multi choice that applies the selection (Import, Back up, OK). */

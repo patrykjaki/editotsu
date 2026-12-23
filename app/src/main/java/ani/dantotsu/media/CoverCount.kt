@@ -1,7 +1,7 @@
 package ani.dantotsu.media
 
 /** "Episode count" in appearance; the pref stores [ordinal]. */
-internal enum class CoverCountMode { COVER, BELOW, NEW;
+internal enum class CoverCountMode { COVER, BELOW, NEW, OFF;
     companion object { fun of(v: Int) = entries.getOrElse(v) { COVER } } }
 
 /**

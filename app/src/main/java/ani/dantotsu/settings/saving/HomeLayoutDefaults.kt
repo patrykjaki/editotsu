@@ -74,6 +74,12 @@ object HomeLayoutDefaults {
         return normalizeOrder(mapped)
     }
 
+    /** [order] with the sections of [visible] in that new order; the hidden ones keep their places. */
+    fun reorderVisible(order: List<Int>, visible: List<Int>): List<Int> {
+        val next = visible.iterator()
+        return order.map { if (it in visible) next.next() else it }
+    }
+
     /**
      * Normalizes the reorderable section order: every section except [FIXED_INDEX], each once,
      * in the user's relative order. Planned Anime, missing from 0.9.0-0.9.1 orders, goes right

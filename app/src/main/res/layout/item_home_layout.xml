@@ -1,34 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- A row of Home in its editor (HomeLayoutEditor); SettingsCards gives it its shape and fill. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:gravity="center_vertical"
+    android:minHeight="56dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="12dp">
+    android:paddingStart="4dp"
+    android:paddingEnd="16dp">
 
     <ImageView
         android:id="@+id/itemHomeLayoutDragHandle"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:src="@drawable/ic_round_sort_24"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:importantForAccessibility="no"
+        android:padding="12dp"
         app:tint="?attr/colorOnSurfaceVariant"
-        tools:ignore="ContentDescription" />
+        tools:src="@drawable/ic_round_drag_handle_24" />
 
     <TextView
         android:id="@+id/itemHomeLayoutTitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
         android:layout_weight="1"
-        android:layout_marginStart="16dp"
-        android:fontFamily="@font/poppins"
-        android:textSize="16sp" />
+        android:fontFamily="@font/poppins_semi_bold"
+        android:importantForAccessibility="no"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="16sp"
+        tools:text="@string/continue_watching" />
 
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/itemHomeLayoutSwitch"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
-
 </LinearLayout>

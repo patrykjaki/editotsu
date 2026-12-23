@@ -51,6 +51,7 @@ import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.setSlideIn
 import ani.dantotsu.setSlideUp
 import ani.dantotsu.settings.SettingsDialogFragment
+import ani.dantotsu.settings.HomeLayoutEditor
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefManager.asLiveBool
@@ -70,6 +71,8 @@ import kotlinx.coroutines.withContext
 
 
 class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
+    /** Shows the entries hidden from Home; null when there are none. */
+    private var showHiddenItems: (() -> Unit)? = null
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
@@ -124,6 +127,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val choice = HomeBanner.chosen()
         val watching = model.getAnimeContinue().value
         val reading = model.getMangaContinue().value
+        HomeBanner.remember(watching.orEmpty() + reading.orEmpty())
         // the lists are still loading: better a moment without a banner than the wrong one first
         if (choice == HomeBanner.WATCHING && watching == null && reading == null) return
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
@@ -638,11 +642,10 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         LinearLayoutManager.HORIZONTAL,
                         false
                     )
-                    binding.homeContinueWatch.setOnLongClickListener {
+                    showHiddenItems = {
                         binding.homeHiddenItemsContainer.visibility = View.VISIBLE
                         binding.homeHiddenItemsRecyclerView.layoutAnimation =
                             LayoutAnimationController(setSlideIn(), 0.25f)
-                        true
                     }
                     binding.homeHiddenItemsMore.setSafeOnClickListener { _ ->
                         MediaListViewActivity.passedMedia = it
@@ -657,18 +660,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         binding.homeHiddenItemsContainer.visibility = View.GONE
                         true
                     }
-                } else {
-                    binding.homeContinueWatch.setOnLongClickListener {
-                        snackString(getString(R.string.no_hidden_items))
-                        true
-                    }
-                }
-            } else {
-                binding.homeContinueWatch.setOnLongClickListener {
-                    snackString(getString(R.string.no_hidden_items))
-                    true
-                }
-            }
+                } else showHiddenItems = null
+            } else showHiddenItems = null
         }
 
         if (playIntro) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
@@ -697,18 +690,38 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         applyOrder()
 
-        // holding a row's title opens the editor for the rows
-        val editRows = View.OnLongClickListener {
-            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            ani.dantotsu.settings.HomeLayoutEditor.show(requireActivity() as androidx.appcompat.app.AppCompatActivity) {
-                if (_binding != null) applyOrder()
-            }
-            true
+        // Holding a row's title and dragging moves the row; letting go in place opens the editor. For
+        // Continue watching that shows the entries hidden from Home, when there are some.
+        fun editRows() = HomeLayoutEditor.show(requireActivity()) { if (_binding != null) applyOrder() }
+        fun order() = HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))
+        val rowDrag = HomeRowDrag(
+            binding.homeScroll,
+            rows = { order().mapNotNull(layoutRows::getOrNull).filter { it.isVisible }.filterIsInstance<ViewGroup>() },
+            onDropped = { rows ->
+                if (_binding != null) {
+                    PrefManager.setVal(
+                        PrefName.HomeLayoutOrder,
+                        HomeLayoutDefaults.reorderVisible(order(), rows.map(layoutRows::indexOf)),
+                    )
+                    applyOrder()
+                }
+            },
+        )
+        showHiddenItems = null
+        rowDrag.attach(binding.homeContinueWatch, binding.homeContinueWatchingContainer) {
+            showHiddenItems?.invoke() ?: editRows()
         }
-        listOf(
-            binding.homeContinueWatch, binding.homeFavAnime, binding.homeWatchNext, binding.homePlannedAnime,
-            binding.homeContinueRead, binding.homeFavManga, binding.homePlannedManga, binding.homeRecommended,
-        ).forEach { it.setOnLongClickListener(editRows) }
+        mapOf(
+            binding.homeFavAnime to binding.homeFavAnimeContainer,
+            binding.homeWatchNext to binding.homeWatchNextContainer,
+            binding.homePlannedAnime to binding.homePlannedAnimeContainer,
+            binding.homeContinueRead to binding.homeContinueReadingContainer,
+            binding.homeFavManga to binding.homeFavMangaContainer,
+            binding.homePlannedManga to binding.homePlannedMangaContainer,
+            binding.homeRecommended to binding.homeRecommendedContainer,
+        ).forEach { (title, row) -> rowDrag.attach(title, row) { editRows() } }
+        binding.homeEditRows.root.setText(R.string.edit_rows)
+        binding.homeEditRows.root.setOnClickListener { editRows() }
 
         var running = false
         val live = Refresh.activity.getOrPut(1) { MutableLiveData(true) }

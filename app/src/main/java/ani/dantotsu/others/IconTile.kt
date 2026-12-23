@@ -2,8 +2,11 @@ package ani.dantotsu.others
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.Context
 import android.content.res.ColorStateList
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.GridLayout
 import android.widget.Switch
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -11,6 +14,7 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import ani.dantotsu.databinding.ItemIconTileBinding
+import ani.dantotsu.px
 import com.google.android.material.color.MaterialColors
 
 /** An on/off tile, an icon over a short word: the profile sheet's modes, the navigation bar's tabs. */
@@ -81,8 +85,29 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
         }
     }
 
-    private companion object {
-        const val OFF_CORNER_DP = 28f
-        const val ON_CORNER_DP = 16f
+    companion object {
+        private const val OFF_CORNER_DP = 28f
+        private const val ON_CORNER_DP = 16f
+
+        /** Adds a tile to [grid]. */
+        fun into(grid: GridLayout, @DrawableRes icon: Int, @StringRes label: Int, @StringRes name: Int): IconTile {
+            val tile = ItemIconTileBinding.inflate(LayoutInflater.from(grid.context), grid, false)
+            grid.addTile(tile.root)
+            return IconTile(tile, icon, label, name)
+        }
     }
 }
+
+/** The grid of tiles in a sheet. */
+fun tileGrid(context: Context, columns: Int) = GridLayout(context).apply {
+    columnCount = columns
+    setPadding(12f.px, 16f.px, 12f.px, 0)
+}
+
+/** Adds [tile] in equal columns 8dp apart; its height is the one from its layout. */
+fun GridLayout.addTile(tile: View) = addView(tile, GridLayout.LayoutParams().apply {
+    width = 0
+    height = tile.layoutParams.height
+    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+    setMargins(4f.px, 4f.px, 4f.px, 4f.px)
+})

@@ -22,7 +22,7 @@ class InfoSectionTest {
         assertEquals(
             listOf(
                 "next_chapter", "adaptation", "other_titles", "following", "trailer", "genres", "tags", "rankings",
-                "links", "watch_order", "reviews", "relations", "characters", "staff", "recommended",
+                "links", "watch_order", "news", "reviews", "relations", "characters", "staff", "recommended",
             ),
             InfoSection.entries.map { it.id },
         )

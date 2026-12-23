@@ -19,7 +19,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:paddingHorizontal="6dp">
+        android:paddingHorizontal="2dp">
 
         <ImageView
             android:id="@+id/iconTileIcon"

@@ -1,26 +1,37 @@
 package ani.dantotsu.home
 
+import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.net.Uri
+import android.view.LayoutInflater
 import androidx.activity.result.ActivityResultCaller
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.databinding.ItemBannerTileBinding
+import ani.dantotsu.getThemeColor
+import ani.dantotsu.loadImage
 import ani.dantotsu.media.Media
-import ani.dantotsu.settings.rows.ChoiceOption
+import ani.dantotsu.others.addTile
+import ani.dantotsu.others.tileGrid
+import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import com.bumptech.glide.Glide
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** What the top of Home shows. [PrefName.HomeBanner] stores the position, so only add at the end. */
 enum class HomeBanner(@param:StringRes val label: Int) {
@@ -32,6 +43,9 @@ enum class HomeBanner(@param:StringRes val label: Int) {
     companion object {
         /** Inside filesDir; also carried from the beta to 1.0. */
         const val FOLDER = "home_banner"
+
+        /** The banner [WATCHING] gives now, for the picture of that choice. Set by Home. */
+        private var lastWatching: String? = null
         private const val MAX_SIDE = 1440
 
         fun chosen(): HomeBanner = entries.getOrElse(PrefManager.getVal(PrefName.HomeBanner)) { PROFILE }
@@ -46,9 +60,16 @@ enum class HomeBanner(@param:StringRes val label: Int) {
          */
         fun source(choice: HomeBanner, profile: String?, lists: List<Media>, picture: File?): String? = when (choice) {
             PROFILE -> profile
-            WATCHING -> lists.firstNotNullOfOrNull { media -> media.banner?.takeIf { it.isNotBlank() } } ?: profile
+            WATCHING -> watching(lists) ?: profile
             PICTURE -> picture?.path ?: profile
             NONE -> null
+        }
+
+        private fun watching(lists: List<Media>) =
+            lists.firstNotNullOfOrNull { media -> media.banner?.takeIf { it.isNotBlank() } }
+
+        fun remember(lists: List<Media>) {
+            lastWatching = watching(lists)
         }
 
         /** Copies the picture at [uri] at screen size, then removes the one before. */
@@ -88,21 +109,44 @@ enum class HomeBanner(@param:StringRes val label: Int) {
             }
         }
 
+        /** Every choice as the banner it gives, so they can be compared before picking. */
         fun show() {
             val context = context()
             val current = chosen()
-            val options = entries.map { banner ->
-                ChoiceOption(
-                    context.getString(banner.label),
-                    if (banner == WATCHING) context.getString(R.string.home_banner_watching_desc) else null,
-                )
-            }.toMutableList()
-            val hasPicture = picture(context) != null
-            if (hasPicture) options += ChoiceOption(context.getString(R.string.home_banner_other_picture))
-            ChoiceSheet.single(context, context.getString(R.string.home_banner), options, current.ordinal) { index ->
-                val banner = entries.getOrNull(index)
-                if (banner == null || banner == PICTURE && !hasPicture) openGallery() else set(banner)
+            val picture = picture(context)
+            val grid = tileGrid(context, columns = 2)
+            var sheet: Dialog? = null
+            entries.forEach { banner ->
+                val tile = ItemBannerTileBinding.inflate(LayoutInflater.from(context), grid, false)
+                grid.addTile(tile.root)
+                val art = when (banner) {
+                    PROFILE -> Anilist.bg
+                    WATCHING -> lastWatching
+                    PICTURE -> picture?.path
+                    NONE -> null
+                }
+                tile.bannerTileScrim.isVisible = art != null
+                tile.bannerTileImage.loadImage(art)
+                tile.bannerTileLabel.setText(banner.label)
+                val ink = if (art != null) ContextCompat.getColor(context, R.color.bg_white)
+                else context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+                tile.bannerTileLabel.setTextColor(ink)
+                tile.bannerTileCheck.imageTintList = ColorStateList.valueOf(ink)
+                tile.bannerTileCheck.isVisible = banner == current
+                tile.root.strokeWidth = if (banner == current) 3f.px else 0
+                tile.root.isSelected = banner == current
+                tile.root.contentDescription = context.getString(banner.label)
+                tile.root.setOnClickListener {
+                    sheet?.dismiss()
+                    if (banner == PICTURE && picture == null) openGallery() else set(banner)
+                }
+                tile.bannerTileEdit.isVisible = banner == PICTURE && picture != null
+                tile.bannerTileEdit.setOnClickListener {
+                    sheet?.dismiss()
+                    openGallery()
+                }
             }
+            sheet = ChoiceSheet.custom(context, context.getString(R.string.home_banner), note = null, grid, onReset = null, onClose = {})
         }
 
         private fun openGallery() =
