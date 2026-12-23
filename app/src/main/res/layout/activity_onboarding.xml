@@ -14,8 +14,8 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="8dp"
+        android:paddingTop="11dp"
+        android:paddingBottom="5dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -23,7 +23,7 @@
         <ani.dantotsu.others.StepProgressView
             android:id="@+id/onboardingSteps"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="10dp"
             android:importantForAccessibility="yes" />
     </LinearLayout>
 
@@ -61,9 +61,8 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="4dp"
+        android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
-        android:paddingEnd="16dp"
         android:paddingBottom="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -71,20 +70,18 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/onboardingBackButton"
-            style="@style/Widget.Editotsu.Button.Text"
+            style="@style/Widget.Editotsu.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
-            android:fontFamily="@font/poppins_semi_bold"
+            android:fontFamily="@font/poppins_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:paddingHorizontal="24dp"
             android:text="@string/onboarding_back"
             android:textAllCaps="false"
             android:textColor="?attr/colorPrimary"
             android:textSize="14sp"
-            android:visibility="visible"
             app:iconGravity="textStart"
             app:iconPadding="8dp"
             app:iconSize="18dp"

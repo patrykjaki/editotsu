@@ -1,5 +1,6 @@
 package ani.dantotsu.profile
 
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.core.content.res.ResourcesCompat
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -51,6 +52,9 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
 
     protected open fun onSelected(position: Int) = Unit
 
+    /** Where the last section is kept, for a page that opens on the one you left. */
+    protected open val rememberAs: String? = null
+
     /** Whether a swipe goes to the next section. */
     protected open val swipes = false
 
@@ -72,7 +76,8 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        selected = (savedInstanceState?.getInt(STATE_SELECTED_TAB) ?: 0).coerceIn(0, sections.lastIndex)
+        val left = rememberAs?.let { PrefManager.getCustomVal(it, 0) } ?: 0
+        selected = (savedInstanceState?.getInt(STATE_SELECTED_TAB) ?: left).coerceIn(0, sections.lastIndex)
         if (onlyId != -1) selected = 0
         binding.notificationTitle.setText(title)
         bindBack(binding.notificationBack)
@@ -102,6 +107,7 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
                 selected = position
                 if (inBar) binding.notificationSegments.check(segments()[position].id)
                 else pill.setSelectedIndex(position, animate = true)
+                remember(position)
                 onSelected(position)
             }
         })
@@ -121,7 +127,12 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
                     .setInterpolator(androidx.interpolator.view.animation.FastOutSlowInInterpolator()).start()
             }
         }
+        remember(position)
         onSelected(position)
+    }
+
+    private fun remember(position: Int) {
+        if (onlyId == -1) rememberAs?.let { PrefManager.setCustomVal(it, position) }
     }
 
     private fun segments() = (0 until binding.notificationSegments.childCount)

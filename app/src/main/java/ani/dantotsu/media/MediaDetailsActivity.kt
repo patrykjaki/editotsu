@@ -1,5 +1,7 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.px
+import androidx.core.view.updatePaddingRelative
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -99,6 +101,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("home_button", homeButton)
         // Batch 2 correction (review HOLD, Blocker 2): retain ONLY lightweight
         // identity (two ints) across recreation — never the serialized Media
         // graph (Assist/binder risk). The intent "media" extra stays removed.
@@ -122,6 +125,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // "media" extra. Intent key always wins when present.
         val intentId = intent.getIntExtra("mediaId", -1).takeIf { it != -1 }
         opening = savedInstanceState == null
+        homeButton = savedInstanceState?.getBoolean("home_button")
+            ?: (isTaskRoot || openPages.any { !it.isFinishing })
+        openPages += this
         val savedId = savedInstanceState?.getInt("saved_media_id", -1)?.takeIf { it != -1 }
         val savedMalId = savedInstanceState?.getInt("saved_media_mal_id", 0)?.takeIf { it != 0 }
         // A configuration change keeps the ViewModel, so the media already on
@@ -238,6 +244,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         mMaxScrollSize = binding.mediaAppBar.totalScrollRange
         binding.mediaAppBar.addOnOffsetChangedListener(this)
 
+        binding.mediaHome?.isVisible = homeButton
+        // the title of a scrolled page ends before the buttons
+        if (homeButton) binding.mediaTitle.updatePaddingRelative(end = 104f.px)
         binding.mediaHome?.setOnClickListener {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -652,6 +661,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
     override fun onDestroy() {
         Refresh.activity.remove(this.hashCode())
+        openPages -= this
         super.onDestroy()
     }
 
@@ -670,6 +680,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             supportFragmentManager.findFragmentById(R.id.fragmentExtensionsContainer) != null
         )
     }
+
+    /** Only useful when closing the page doesn't already lead back to where the hopping between titles began. */
+    private var homeButton = false
 
     /** The home button floats above everything, so it is parked while settings show. */
     private var prefsHidHome = false
@@ -877,6 +890,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
     companion object {
         var mediaSingleton: Media? = null
+
+        /** The title pages that exist right now; a new one opened over another shows the home button. */
+        private val openPages = mutableSetOf<MediaDetailsActivity>()
         const val EXTRA_OPEN_PICKER = "openPicker"
         const val EXTRA_PICKER_EPISODE = "pickerEpisode"
         const val EXTRA_FORCE_PICKER = "forcePicker"

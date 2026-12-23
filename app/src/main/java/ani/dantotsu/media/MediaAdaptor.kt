@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.copyToClipboard
 import com.google.android.material.color.MaterialColors
 import androidx.core.graphics.ColorUtils
 import android.text.style.ForegroundColorSpan
@@ -213,6 +214,9 @@ class MediaAdaptor(
                         b.itemCompactImage.loadImage(media.cover)
                         bindPlayButton(b, media)
                         b.itemCompactTitle.text = media.userPreferredName
+                        val titles = PrefManager.getVal<Boolean>(PrefName.CoverTitles)
+                        b.itemCompactTitle.isVisible = titles
+                        b.itemCompactImage.contentDescription = if (titles) null else media.userPreferredName
                         val watchNextReason = media.watchNextReason?.takeIf { it.isNotBlank() }
                         b.itemCompactReason.isVisible = watchNextReason != null
                         if (watchNextReason != null) {
@@ -740,7 +744,7 @@ class MediaAdaptor(
         }
     }
 
-    /** Holding [target] opens the card's list editor. */
+    /** Holding [target] opens the card's list editor, or does what was chosen for it ([CoverHold]). */
     private fun RecyclerView.ViewHolder.editsMedia(target: View) {
         target.setOnLongClickListener {
             val currentAdapter = bindingAdapter as? MediaAdaptor ?: this@MediaAdaptor
@@ -824,10 +828,22 @@ class MediaAdaptor(
 
 
     fun longClicked(position: Int): Boolean {
-        if (isOtherUser) return false
         if ((mediaList?.size ?: 0) > position && position != -1) {
             val media = mediaList?.get(position) ?: return false
             if (media.id < 0) return false
+            when (CoverHold.chosen()) {
+                CoverHold.EDIT -> if (isOtherUser) return false
+                CoverHold.OPEN -> {
+                    val opened = media.copy(cameFromContinue = true).apply { if (isOtherUser) clearListEntry() }
+                    activity.startActivity(Intent(activity, MediaDetailsActivity::class.java).putExtra("media", opened as Serializable))
+                    return true
+                }
+                CoverHold.COPY -> {
+                    copyToClipboard(media.userPreferredName)
+                    return true
+                }
+                CoverHold.NOTHING -> return true
+            }
             if (activity.supportFragmentManager.findFragmentByTag("list") == null) {
                 MediaListDialogSmallFragment.newInstance(media)
                     .show(activity.supportFragmentManager, "list")

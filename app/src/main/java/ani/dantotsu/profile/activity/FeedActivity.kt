@@ -16,6 +16,8 @@ class FeedActivity : PageActivity(::FeedPage)
 
 class FeedPage : SectionsPage(R.string.activities) {
 
+    override val rememberAs = "lastFeedSection"
+
     override val sections by lazy {
         listOf(
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_person_24, getString(R.string.following)),

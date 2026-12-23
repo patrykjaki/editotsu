@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
+import android.view.DragEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -62,7 +63,10 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var moving: TabMove? = null
 
     /** A tab held and pulled along. [places] are the positions there are, [shown] who would stand there if let go now. */
-    private class TabMove(val slot: Int, val places: List<Float>, var shown: List<Int>)
+    private class TabMove(val slot: Int, val places: List<Float>, var shown: List<Int>) {
+        /** Pulled out of the bar, which takes it out when let go. */
+        var out = false
+    }
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     /** [NO_SLOT] while the page on screen has no tab. */
@@ -79,6 +83,17 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var downY = 0f
     private var scrubbing = false
     private var hoveredSlot = -1
+
+    /**
+     * For the picker in Settings: the tabs open nothing, they only move, go when pulled out of the bar and
+     * come in when dropped on it (a drag with the [NavTab] as local state). Called after each change.
+     */
+    var onArranged: (() -> Unit)? = null
+        set(value) {
+            field = value
+            setOnDragListener(if (value == null) null else OnDragListener { _, event -> onTabDragged(event) })
+        }
+    private val arranging get() = onArranged != null
 
     var onTabSelected: ((pagerIndex: Int) -> Unit)? = null
     var onTabReselected: ((pagerIndex: Int) -> Unit)? = null
@@ -114,6 +129,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
         tabs.forEachIndexed { slot, tab ->
             tab.container.setOnClickListener {
                 if (isOff(slot)) return@setOnClickListener
+                if (arranging) return@setOnClickListener popTap(tab.icon)
                 ViewCompat.performHapticFeedback(tab.container, HapticFeedbackConstantsCompat.CLOCK_TICK)
                 if (selectedSlot == slot) {
                     popTap(tab.label)
@@ -133,6 +149,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
             onProfileClicked?.invoke()
         }
         profileSlot.setOnLongClickListener {
+            if (arranging) return@setOnLongClickListener false
             ViewCompat.performHapticFeedback(profileSlot, HapticFeedbackConstantsCompat.LONG_PRESS)
             popTap(avatarView)
             onProfileLongClicked?.invoke() ?: false
@@ -155,13 +172,14 @@ class ExpressiveNavPill @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (moving != null) {
-                    updateMove(ev.x)
+                    updateMove(ev.x, ev.y)
                     return true
                 }
                 val dx = abs(ev.x - downX)
                 val dy = abs(ev.y - downY)
                 if (!scrubbing && dx > touchSlop && dx > dy) {
-                    beginScrub(ev.x)
+                    if (!arranging) beginScrub(ev.x)
+                    else tabOrder.firstOrNull { downX >= viewOf(it).left && downX < viewOf(it).right }?.let(::beginMove)
                     return true
                 }
             }
@@ -180,7 +198,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (moving != null) {
             when (event.actionMasked) {
-                MotionEvent.ACTION_MOVE -> updateMove(event.x)
+                MotionEvent.ACTION_MOVE -> updateMove(event.x, event.y)
                 MotionEvent.ACTION_UP -> endMove(commit = true)
                 MotionEvent.ACTION_CANCEL -> endMove(commit = false)
             }
@@ -282,11 +300,18 @@ class ExpressiveNavPill @JvmOverloads constructor(
         return true
     }
 
-    private fun updateMove(x: Float) {
+    private fun updateMove(x: Float, y: Float) {
         val move = moving ?: return
         val tab = tabs[move.slot].container
         val left = (tab.left + x - downX).coerceIn(move.places.min(), move.places.max())
         tab.translationX = left - tab.left
+        if (arranging && move.slot != SLOT_HOME) {
+            // it stays in the bar until the finger leaves it
+            tab.translationY = if (y < 0f) y else (y - height).coerceAtLeast(0f)
+            val out = abs(tab.translationY) > OUT_DP * resources.displayMetrics.density
+            if (out != move.out) ViewCompat.performHapticFeedback(this, HapticFeedbackConstantsCompat.CLOCK_TICK)
+            move.out = out
+        }
         if (move.slot == selectedSlot) indicatorFollowsTab()
         duckUnderHeldTab()
 
@@ -302,11 +327,13 @@ class ExpressiveNavPill @JvmOverloads constructor(
         val move = moving ?: return
         moving = null
         duckUnderHeldTab()
+        tabs[move.slot].container.translationY = 0f
         parent?.requestDisallowInterceptTouchEvent(false)
         val tab = tabs[move.slot].container
         tab.translationZ = 0f
         lift(move.slot, lifted = false)
-        if (!commit || !saveShown(move.shown)) {
+        val shown = if (move.out) move.shown - move.slot else move.shown
+        if (!commit || !saveShown(shown)) {
             tabOrder.forEachIndexed { index, slot -> slideTab(slot, move.places[index]) }
         }
     }
@@ -321,16 +348,51 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private fun saveShown(shown: List<Int>): Boolean {
         if (shown == tabOrder) return false
         NavTab.save(shown.map(NavTab.entries::get))
-        // The tabs change places in the layout and slide there from where they were seen last.
+        showOrder(shown)
+        onArranged?.invoke()
+        return true
+    }
+
+    /** The tabs change places in the layout and slide there from where they were seen last. */
+    private fun showOrder(shown: List<Int>) {
+        val added = shown - tabOrder.toSet()
         val seenAt = tabs.map { it.container.left + it.container.translationX }
-        applyTabOrder(shown)
+        if (!applyTabOrder(shown)) return
+        fitWidth()
         row.doOnNextLayout {
             shown.forEach { slot ->
                 val tab = tabs[slot].container
                 tabSprings[slot]?.cancel()
+                if (slot in added) {
+                    tab.translationX = 0f
+                    popTap(tabs[slot].icon)
+                    return@forEach
+                }
                 tab.translationX = seenAt[slot] - tab.left
                 slideTab(slot, tab.left.toFloat())
             }
+            if (selectedSlot != NO_SLOT) indicatorFollowsTab()
+        }
+    }
+
+    /** A tab from the tiles under the bar: it already stands where it would land while it is over the bar. */
+    private fun onTabDragged(event: DragEvent): Boolean {
+        val tab = event.localState as? NavTab ?: return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_LOCATION, DragEvent.ACTION_DROP -> {
+                val bounds = tabOrder.map { viewOf(it).left.toFloat() to viewOf(it).right.toFloat() }
+                val shown = NavTab.placed(NavTab.shown(), tab, slotIndexForX(event.x, bounds)).map { it.ordinal }
+                if (shown != tabOrder) {
+                    ViewCompat.performHapticFeedback(this, HapticFeedbackConstantsCompat.CLOCK_TICK)
+                    showOrder(shown)
+                }
+                if (event.action == DragEvent.ACTION_DROP) {
+                    NavTab.save(shown.map(NavTab.entries::get))
+                    onArranged?.invoke()
+                }
+            }
+            // dropped somewhere else, or on its way there; after a drop this is the saved order already
+            DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> showOrder(NavTab.shown().map { it.ordinal })
         }
         return true
     }
@@ -369,7 +431,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
         tabs.forEachIndexed { slot, (tab) ->
             val apart = if (held == null || tab === held) 1f
             else abs((tab.left + tab.translationX) - (held.left + held.translationX)) / tab.width.coerceAtLeast(1)
-            tab.alpha = restAlpha(slot) * passedAlpha(apart)
+            tab.alpha = restAlpha(slot) * if (tab === held && moving?.out == true) 0.5f else passedAlpha(apart)
         }
     }
 
@@ -607,6 +669,9 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
     companion object {
         private const val NO_SLOT = -1
+
+        /** How far below or above the bar a tab has to be to leave it. */
+        private const val OUT_DP = 12f
         private val SLOT_HOME = NavTab.HOME.ordinal
         private val SLOT_PROFILE = NavTab.entries.size
 

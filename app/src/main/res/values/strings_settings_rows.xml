@@ -10,17 +10,17 @@
     <string name="max_parallel_downloads_desc">High values can hit source rate limits</string>
     <string name="clear_app_cache_confirm">Clear temporary cache, dormant torrents, and subtitle files? Active playback streams will be preserved.</string>
     <string name="clear_app_cache_done">Cleared app cache! (%1$s freed)</string>
-    <string name="clear_torrent_cache_confirm">Purge all dormant/retained torrent downloads? Active playback streams will be preserved.</string>
+    <string name="clear_torrent_cache_confirm">Clear inactive torrents from the cache? Anything playing now stays.</string>
     <string name="torrent_cache_freed">Freed %1$s</string>
     <string name="torrent_cache_freed_skipped">Freed %1$s (%2$s active stream skipped)</string>
     <string name="torrent_cache_used">%1$s used</string>
-    <string name="torrent_quota_unlimited">No Auto-Eviction (Unlimited)</string>
+    <string name="torrent_quota_unlimited">Unlimited</string>
     <string name="backups_to_retain_count">%1$d backups</string>
     <string name="export_settings_keyword">backup, export, save settings</string>
     <string name="import_settings_keyword">backup, import, load settings</string>
-    <string name="anilist_notifications_interval">AniList notifications update frequency</string>
-    <string name="comment_notifications_interval">Comment notifications update frequency</string>
-    <string name="anilist_reconnect_now">Reconnect Now</string>
+    <string name="anilist_notifications_interval">AniList check interval</string>
+    <string name="comment_notifications_interval">Comment check interval</string>
+    <string name="anilist_reconnect_now">Reconnect now</string>
     <string name="anilist_reconnect_in">Reconnect in %1$d days</string>
     <string name="accounts_cards">AniList and MyAnimeList accounts</string>
     <string name="accounts_keywords">login, logout, account, AniList, MyAnimeList, MAL</string>
@@ -37,12 +37,12 @@
     <string name="dual_page_off">Off</string>
     <string name="dual_page_auto">Automatic</string>
     <string name="dual_page_force">Always</string>
-    <string name="default_novel_settings">Default novel settings</string>
+    <string name="default_novel_settings">Novel reader</string>
     <string name="novel_line_height">Line height</string>
     <string name="novel_margin">Margin</string>
-    <string name="novel_max_inline_size">Maximum inline size</string>
+    <string name="novel_max_inline_size">Max text width</string>
     <string name="novel_max_inline_size_desc">Column width in horizontal writing, height in vertical writing</string>
-    <string name="novel_max_block_size">Maximum block size</string>
+    <string name="novel_max_block_size">Max page height</string>
     <string name="novel_max_block_size_desc">Height in horizontal writing, width in vertical writing</string>
     <string name="percent_value">%1$d%%</string>
     <string name="player_filters">Video filters &amp; shaders</string>
@@ -62,7 +62,7 @@
     <string name="subtitle_delay">Subtitle delay</string>
     <string name="ms_value">%1$d ms</string>
     <string name="subtitle_speed">Subtitle speed</string>
-    <string name="volume_boost_cap">Volume boost cap</string>
+    <string name="volume_boost_cap">Max volume boost</string>
     <string name="plus_percent">+%1$d%%</string>
     <string name="online_subtitles">Online subtitles</string>
     <string name="online_subtitle_providers">Subtitle providers</string>
@@ -75,5 +75,4 @@
     <string name="sub_preview">Subtitle preview</string>
     <string name="seconds_value">%1$d s</string>
     <string name="anime_themes_section">Anime themes (openings &amp; endings)</string>
-    <string name="edit_bio_desc">Your AniList profile bio and About Me</string>
 </resources>

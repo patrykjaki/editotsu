@@ -14,7 +14,7 @@ class OfflinePagesTest {
     @Test
     fun `unknown or missing name uses the default tab clamped to the pages`() {
         assertEquals(1, OfflinePages.startPage(null, 1))
-        assertEquals(2, OfflinePages.startPage("ani.dantotsu.home.HomeFragment", 7))
-        assertEquals(0, OfflinePages.startPage(null, -1))
+        assertEquals(1, OfflinePages.startPage("ani.dantotsu.home.HomeFragment", 7))
+        assertEquals(1, OfflinePages.startPage(null, -1))
     }
 }

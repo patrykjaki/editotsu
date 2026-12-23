@@ -2,7 +2,9 @@ package ani.dantotsu.others
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import androidx.annotation.ColorInt
+import androidx.core.graphics.ColorUtils
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.util.ColorEditor
 import com.google.android.material.slider.Slider
@@ -19,6 +21,10 @@ object DarkOverlay {
 
     @ColorInt
     fun accent(context: Context): Int = accent(context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+
+    /** Icons on top of [accent]. */
+    @ColorInt
+    fun onAccent(context: Context): Int = if (ColorUtils.calculateLuminance(accent(context)) > 0.3) Color.BLACK else Color.WHITE
 
     fun tint(slider: Slider) {
         val color = ColorStateList.valueOf(accent(slider.context))

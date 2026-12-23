@@ -35,14 +35,4 @@
             android:textSize="12sp"
             tools:text="Crisp lines · mid-range GPU" />
     </LinearLayout>
-
-    <ImageView
-        android:id="@+id/upscalerModelCheck"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_marginStart="12dp"
-        android:importantForAccessibility="no"
-        android:visibility="gone"
-        app:srcCompat="@drawable/ic_check"
-        app:tint="?attr/colorOnSecondaryContainer" />
 </LinearLayout>

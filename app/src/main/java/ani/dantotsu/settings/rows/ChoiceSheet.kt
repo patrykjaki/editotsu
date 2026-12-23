@@ -1,5 +1,8 @@
 package ani.dantotsu.settings.rows
 
+import androidx.core.content.res.ResourcesCompat
+import ani.dantotsu.others.addTile
+import ani.dantotsu.others.tileGrid
 import ani.dantotsu.others.VideoPanel
 import android.app.Activity
 import android.content.Context
@@ -85,10 +88,10 @@ object ChoiceSheet {
             if (index != selected) onPick(index) else onCancel?.invoke()
             if (context.isLeaving()) {
                 // onPick closed the screen (e.g. search switching type): its windows go with
-                // it, so close now instead of after the radio animation.
+                // it, so close now instead of a moment later.
                 sheet.dismissIfAttached()
             } else {
-                // Let the radio animate before the sheet goes.
+                // Let the new fill show before the sheet goes.
                 sheet.list.postDelayed({ sheet.dismissIfAttached() }, PICK_DISMISS_MS)
             }
         }?.dialog
@@ -138,6 +141,32 @@ object ChoiceSheet {
                 }
             }
         }
+    }
+
+    /** Pick one of [count] pictures; a tap applies and closes. [tile] makes one, already told if it is the chosen one. */
+    fun tiles(
+        context: Context,
+        title: CharSequence,
+        count: Int,
+        columns: Int,
+        selected: Int,
+        tile: (grid: ViewGroup, index: Int, on: Boolean) -> View,
+        onPick: (Int) -> Unit,
+    ) {
+        val grid = tileGrid(context, columns)
+        var close = {}
+        repeat(count) { index ->
+            val on = index == selected
+            val view = tile(grid, index, on)
+            view.isSelected = on
+            view.setOnClickListener {
+                close()
+                if (!on) onPick(index)
+            }
+            grid.addTile(view)
+        }
+        val dialog = custom(context, title, note = null, grid, onReset = null, onClose = {})
+        close = { dialog?.dismiss() }
     }
 
     /** The same sheet around something that isn't a list; it applies its changes itself. */
@@ -351,15 +380,13 @@ object ChoiceSheet {
             o.optionLabel.text = option.label
             o.optionDetail.text = option.detail
             o.optionDetail.isVisible = !option.detail.isNullOrBlank()
-            o.optionRadio.isVisible = !multi && !useIcons
             o.optionCheck.isVisible = multi
             o.optionIconCard.isVisible = useIcons
-            o.optionSelectedMark.isVisible = useIcons && on
-            o.optionRadio.isChecked = on
             o.optionCheck.isChecked = on
 
-            // The chosen option takes the secondary container, so it reads at a glance and
-            // not only by the small radio. Corners follow the neighbours like settings rows.
+            // The chosen option takes the secondary container, bold text and round corners all
+            // around, so it doesn't depend on the colour. The others follow their neighbours.
+            val picked = on && !multi
             val selectedFill = if (on && !multi) {
                 MaterialColors.getColor(view, com.google.android.material.R.attr.colorSecondaryContainer)
             } else null
@@ -367,6 +394,9 @@ object ChoiceSheet {
                 MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSecondaryContainer)
             } else MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface)
             o.optionLabel.setTextColor(onFill)
+            o.optionLabel.typeface = ResourcesCompat.getFont(
+                view.context, if (picked) R.font.poppins_bold else R.font.poppins_semi_bold
+            )
             if (useIcons) {
                 val d = view.resources.displayMetrics.density
                 val tileBg = if (option.icon != null && !option.tintIcon) {
@@ -399,12 +429,13 @@ object ChoiceSheet {
                     if (option.icon != null) o.optionIcon.setImageDrawable(option.icon)
                     else o.optionIcon.setImageResource(R.drawable.ic_round_source_24)
                 }
-                o.optionSelectedMark.imageTintList = ColorStateList.valueOf(onFill)
             }
+            val first = items.getOrNull(position - 1) !is Item.Option
             SettingsCards.apply(
                 view,
-                first = items.getOrNull(position - 1) !is Item.Option,
-                last = items.getOrNull(position + 1) !is Item.Option,
+                first = first || picked,
+                last = picked || items.getOrNull(position + 1) !is Item.Option,
+                topMarginDp = if (first) 0 else SettingsCards.GAP_DP,
                 fillColor = selectedFill,
                 onSheet = true,
             )
@@ -413,7 +444,6 @@ object ChoiceSheet {
             val alpha = if (option.enabled) 1f else DISABLED_ALPHA
             o.optionLabel.alpha = alpha
             o.optionDetail.alpha = alpha
-            o.optionRadio.alpha = alpha
             o.optionCheck.alpha = alpha
             o.optionIconCard.alpha = alpha
             view.setOnClickListener {

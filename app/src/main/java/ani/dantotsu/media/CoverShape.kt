@@ -10,8 +10,6 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ItemCoverShapeBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.loadImage
-import ani.dantotsu.others.addTile
-import ani.dantotsu.others.tileGrid
 import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
@@ -35,30 +33,25 @@ enum class CoverShape(@param:StringRes val label: Int, @param:StyleRes val overl
 
         /** Shows the shapes on a cover from Home; [onChosen] runs for a new one. */
         fun pick(activity: ComponentActivity, onChosen: () -> Unit) {
-            val current = chosen()
-            val grid = tileGrid(activity, columns = entries.size)
-            var close = {}
-            val tiles = entries.map { shape ->
-                ItemCoverShapeBinding.inflate(LayoutInflater.from(activity), grid, false).apply {
-                    val on = shape == current
-                    grid.addTile(root)
-                    coverShapeCard.radius = shape.cornerDp.px.toFloat()
-                    coverShapeCard.strokeWidth = if (on) 3f.px else 0
-                    coverShapeLabel.setText(shape.label)
-                    if (on) coverShapeLabel.setTextColor(activity.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
-                    root.isSelected = on
-                    root.contentDescription = activity.getString(shape.label)
-                    root.setOnClickListener {
-                        close()
-                        if (!on) {
-                            PrefManager.setVal(PrefName.CoverShape, shape.ordinal)
-                            onChosen()
-                        }
+            val tiles = ArrayList<ItemCoverShapeBinding>()
+            ChoiceSheet.tiles(
+                activity, activity.getString(R.string.cover_shape), entries.size, columns = entries.size, chosen().ordinal,
+                tile = { grid, index, on ->
+                    val shape = entries[index]
+                    ItemCoverShapeBinding.inflate(LayoutInflater.from(activity), grid, false).run {
+                        tiles += this
+                        coverShapeCard.radius = shape.cornerDp.px.toFloat()
+                        coverShapeCard.strokeWidth = if (on) 3f.px else 0
+                        coverShapeLabel.setText(shape.label)
+                        if (on) coverShapeLabel.setTextColor(activity.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
+                        root.contentDescription = activity.getString(shape.label)
+                        root
                     }
-                }
+                },
+            ) { index ->
+                PrefManager.setVal(PrefName.CoverShape, index)
+                onChosen()
             }
-            val sheet = ChoiceSheet.custom(activity, activity.getString(R.string.cover_shape), note = null, grid, onReset = null, onClose = {})
-            close = { sheet?.dismiss() }
             activity.lifecycleScope.launch {
                 val cover = withContext(Dispatchers.IO) { sampleCover() } ?: return@launch
                 tiles.forEach { it.coverShapeImage.loadImage(cover) }

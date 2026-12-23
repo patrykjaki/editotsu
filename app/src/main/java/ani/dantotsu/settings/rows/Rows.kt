@@ -128,11 +128,13 @@ sealed interface Kind {
 /**
  * One button of a [Kind.Segmented] row: an icon with [label] as its description, or (no icon)
  * a short text, [label] or [labelText]. Text segments suit 2-4 options of a few characters.
+ * A [locked] one is shown dimmed and can't be picked.
  */
 class Segment(
     @DrawableRes val icon: Int?,
     @StringRes val label: Int = 0,
     private val labelText: ((Context) -> String)? = null,
+    val locked: Boolean = false,
 ) {
     fun text(context: Context): String = labelText?.invoke(context) ?: context.getString(label)
 }

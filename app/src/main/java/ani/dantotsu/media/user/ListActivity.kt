@@ -47,11 +47,13 @@ class ListActivity : AppCompatActivity() {
     private var isOtherUser = false
     private var rescue = false
     private var syncingSearchField = false
+    private val lastTabKey get() = if (anime) "lastListTabAnime" else "lastListTabManga"
 
     private val pageCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) {
             selectedTabIdx = position
             selectStatusChip(position)
+            if (!isOtherUser) statusKeys.getOrNull(position)?.let { PrefManager.setCustomVal(lastTabKey, it) }
         }
     }
 
@@ -124,6 +126,10 @@ class ListActivity : AppCompatActivity() {
             val counts = lists.values.map { it.size }
 
             if (rawKeys != statusKeys) {
+                // your own list opens on the tab you left
+                if (statusKeys.isEmpty() && savedInstanceState == null && !isOtherUser) {
+                    selectedTabIdx = rawKeys.indexOf(PrefManager.getCustomVal(lastTabKey, "")).coerceAtLeast(0)
+                }
                 statusKeys = rawKeys
                 val targetIdx = selectedTabIdx.coerceIn(0, (rawKeys.size - 1).coerceAtLeast(0))
                 selectedTabIdx = targetIdx

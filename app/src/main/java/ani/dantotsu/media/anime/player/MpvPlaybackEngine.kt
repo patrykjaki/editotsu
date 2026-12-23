@@ -796,11 +796,23 @@ class MpvPlaybackEngine(
      */
     private fun applyOutput(output: VideoOutputPolicy.Output) {
         if (output.gpuApi != null || output.gpuContext != null) {
-            mpvClient.setPropertyString("vo", "null")
+            turnOutputOff()
             output.gpuApi?.let { mpvClient.setPropertyString("gpu-api", it) }
             output.gpuContext?.let { mpvClient.setPropertyString("gpu-context", it) }
         }
         mpvClient.setPropertyString("vo", output.vo)
+        mpvClient.setPropertyString("vid", "auto")
+    }
+
+    /**
+     * Engine thread. Changing the output while a video track is on makes mpv open a new decoder at
+     * once, here for an output that shows nothing. That decoder can wait forever for a buffer, and
+     * mpv's core and every later call wait with it. So the track goes off first; [applyOutput]
+     * turns it on again when the real output is there.
+     */
+    private fun turnOutputOff() {
+        mpvClient.setPropertyString("vid", "no")
+        mpvClient.setPropertyString("vo", "null")
     }
 
     /** Engine thread. Only acts while the Vulkan output is the one being started. */
@@ -830,7 +842,7 @@ class MpvPlaybackEngine(
             } catch (_: Exception) {}
         } else {
             try {
-                mpvClient.setPropertyString("vo", "null")
+                turnOutputOff()
                 mpvClient.setPropertyString("force-window", "no")
             } catch (_: Exception) {}
             try {
@@ -1542,7 +1554,7 @@ class MpvPlaybackEngine(
                 try { mpvClient.setPropertyBoolean("pause", true) } catch (_: Throwable) {}
                 try { mpvClient.command("stop") } catch (_: Throwable) {}
                 if (surfaceAttached) {
-                    try { mpvClient.setPropertyString("vo", "null") } catch (_: Throwable) {}
+                    try { turnOutputOff() } catch (_: Throwable) {}
                     try { mpvClient.setPropertyString("force-window", "no") } catch (_: Throwable) {}
                     try { mpvClient.detachSurface() } catch (_: Throwable) {}
                     surfaceAttached = false

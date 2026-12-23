@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.others.bindBack
 import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.PageActivity
@@ -69,7 +70,7 @@ class CalendarPage : Fragment(), TabScrollable {
 
         bindBack(binding.calendarBack)
         showWeekPlaceholder()
-        filter = (savedInstanceState?.getInt(STATE_FILTER) ?: 0).coerceIn(0, 2)
+        filter = (savedInstanceState?.getInt(STATE_FILTER) ?: PrefManager.getCustomVal(LAST_FILTER, 0)).coerceIn(0, 2)
         selectedKey = savedInstanceState?.getString(STATE_DAY)
         showFilter()
         binding.calendarPager.registerOnPageChangeCallback(pageListener)
@@ -113,6 +114,7 @@ class CalendarPage : Fragment(), TabScrollable {
             defaultValue = 0,
         ) { picked ->
             filter = picked
+            PrefManager.setCustomVal(LAST_FILTER, picked)
             showFilter()
             reload()
         }
@@ -184,6 +186,7 @@ class CalendarPage : Fragment(), TabScrollable {
     }
 
     private companion object {
+        private const val LAST_FILTER = "calendarFilter"
         const val STATE_FILTER = "filter"
         const val STATE_DAY = "day"
     }

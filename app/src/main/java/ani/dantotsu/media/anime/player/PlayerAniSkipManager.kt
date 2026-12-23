@@ -171,7 +171,7 @@ class PlayerAniSkipManager(
         timeStampText.text = if (new != null) {
             fun disappearSkip() {
                 functionStarted = true
-                skipTimeButton.visibility = View.VISIBLE
+                skipTimeButton.showPlayerPill()
                 exoSkip.visibility = View.GONE
                 skipTimeText.text = new.skipType.getType()
                 skipTimeButton.setOnClickListener {
@@ -204,7 +204,7 @@ class PlayerAniSkipManager(
                 if (!functionStarted && !disappeared && PrefManager.getVal(PrefName.AutoHideTimeStamps)) {
                     disappearSkip()
                 } else if (!PrefManager.getVal<Boolean>(PrefName.AutoHideTimeStamps)) {
-                    skipTimeButton.visibility = View.VISIBLE
+                    skipTimeButton.showPlayerPill()
                     exoSkip.visibility = View.GONE
                     skipTimeText.text = new.skipType.getType()
                     skipTimeButton.setOnClickListener {

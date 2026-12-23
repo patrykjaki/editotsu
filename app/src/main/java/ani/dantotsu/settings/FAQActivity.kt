@@ -54,7 +54,7 @@ class FAQActivity : AppCompatActivity() {
         )
         binding.devsRecyclerView.adapter = when (page) {
             Page.FAQ -> FAQAdapter(InfoCards.faq(this))
-            Page.DISCLAIMER -> FAQAdapter(InfoCards.disclaimer(this), startOpen = true)
+            Page.DISCLAIMER -> FAQAdapter(InfoCards.disclaimer(this))
             Page.PRIVACY -> FAQAdapter(InfoCards.privacyPolicy(this))
         }
         binding.devsRecyclerView.layoutManager = LinearLayoutManager(this)

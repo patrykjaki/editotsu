@@ -89,6 +89,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private lateinit var binding: ActivityOnboardingBinding
     private lateinit var folderPicker: LauncherWrapper
     private var themeRows: RowAdapter? = null
+    private var styleRows: RowAdapter? = null
     private var storageRows: RowAdapter? = null
     private var welcomeBinding: PageOnboardingWelcomeBinding? = null
     private var permissionsBinding: PageOnboardingPermissionsBinding? = null
@@ -222,6 +223,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     override fun refresh() {
         themeRows?.submitList(ScreenItems.build(listOf(AppearanceScreen.onboardingThemeSection()), emptySet()))
+        styleRows?.submitList(ScreenItems.build(listOf(onboardingStyleSection()), emptySet()))
         storageRows?.submitList(
             ScreenItems.build(
                 listOf(
@@ -377,7 +379,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             val inflater = LayoutInflater.from(parent.context)
             return when (viewType) {
                 PAGE_WELCOME -> WelcomeHolder(PageOnboardingWelcomeBinding.inflate(inflater, parent, false))
-                PAGE_THEME -> ThemeHolder(PageOnboardingThemeBinding.inflate(inflater, parent, false))
+                PAGE_THEME, PAGE_STYLE -> ThemeHolder(PageOnboardingThemeBinding.inflate(inflater, parent, false))
                 PAGE_PERMISSIONS -> PermissionsHolder(PageOnboardingPermissionsBinding.inflate(inflater, parent, false))
                 PAGE_STORAGE -> StorageHolder(PageOnboardingStorageBinding.inflate(inflater, parent, false))
                 PAGE_ACCOUNT -> AccountHolder(PageOnboardingAccountBinding.inflate(inflater, parent, false))
@@ -398,7 +400,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
             when (holder) {
                 is WelcomeHolder -> bindWelcome(holder.binding)
-                is ThemeHolder -> bindTheme(holder.binding)
+                is ThemeHolder -> if (position == PAGE_THEME) bindTheme(holder.binding) else bindStyle(holder.binding)
                 is PermissionsHolder -> bindPermissions(holder.binding)
                 is StorageHolder -> bindStorage(holder.binding)
                 is AccountHolder -> bindAccount(holder.binding)
@@ -587,6 +589,12 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private fun bindTheme(b: PageOnboardingThemeBinding) {
         bindHeader(b.onboardingHeader, R.string.onboarding_theme_title, R.string.onboarding_theme_subtitle)
         themeRows = bindSettingsList(b.onboardingThemeSettingsList)
+        refresh()
+    }
+
+    private fun bindStyle(b: PageOnboardingThemeBinding) {
+        bindHeader(b.onboardingHeader, R.string.onboarding_style_title, R.string.onboarding_style_subtitle)
+        styleRows = bindSettingsList(b.onboardingThemeSettingsList)
         refresh()
     }
 
@@ -977,19 +985,21 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
         private const val STATE_REPO_INPUT = "onboarding_repo_input"
         private const val AUTH_ANILIST = "anilist"
         private const val AUTH_MAL = "mal"
-        private const val PAGE_COUNT = 7
+        private const val PAGE_COUNT = 8
         private const val PAGE_WELCOME = 0
         private const val PAGE_THEME = 1
-        private const val PAGE_PERMISSIONS = 2
-        private const val PAGE_STORAGE = 3
-        private const val PAGE_ACCOUNT = 4
-        private const val PAGE_REPOS = 5
-        private const val PAGE_DONE = 6
+        private const val PAGE_STYLE = 2
+        private const val PAGE_PERMISSIONS = 3
+        private const val PAGE_STORAGE = 4
+        private const val PAGE_ACCOUNT = 5
+        private const val PAGE_REPOS = 6
+        private const val PAGE_DONE = 7
 
         /** One per page; the welcome page shows the logo instead. */
         private val BADGES = listOf(
             ShapeMorphView.Step(MaterialShapes.CIRCLE, null),
             ShapeMorphView.Step(MaterialShapes.COOKIE_9, R.drawable.ic_palette),
+            ShapeMorphView.Step(MaterialShapes.SUNNY, R.drawable.ic_round_auto_awesome_24),
             ShapeMorphView.Step(MaterialShapes.CLOVER_4, R.drawable.ic_shield),
             ShapeMorphView.Step(MaterialShapes.COOKIE_4, R.drawable.ic_round_folder_24),
             ShapeMorphView.Step(MaterialShapes.COOKIE_6, R.drawable.ic_round_person_24),
@@ -997,4 +1007,14 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             ShapeMorphView.Step(MaterialShapes.SOFT_BURST, R.drawable.ic_check),
         )
     }
+}
+
+/** The choices of the "Make it yours" page: rows of Appearance and Player settings, in this order. */
+internal val ONBOARDING_STYLE_ROWS = listOf(
+    PrefName.CoverShape, PrefName.NavTabs, PrefName.PlayerLook, PrefName.PlayerSwipes,
+).map { it.name }
+
+internal fun onboardingStyleSection(): Section {
+    val rows = (AppearanceScreen.sections() + PlayerScreen.sections()).flatMap { it.rows }.associateBy { it.id }
+    return Section(0, ONBOARDING_STYLE_ROWS.map(rows::getValue))
 }

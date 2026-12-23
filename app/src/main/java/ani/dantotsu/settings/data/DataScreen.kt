@@ -171,10 +171,10 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             ) { host, _ -> ResolutionPriorityDialog.show(host.activity, null) { host.refresh() } },
             switchRow(PrefName.AutoSelectResolutionPriority, R.string.auto_select_resolution_priority,
                 icon = R.drawable.ic_round_high_quality_24),
-            switchRow(PrefName.SmartDownloadAnime, R.string.smart_download_anime,
-                icon = R.drawable.ic_download_24),
-            switchRow(PrefName.SmartDownloadManga, R.string.smart_download_manga,
-                icon = R.drawable.ic_download_24),
+            switchRow(PrefName.SmartDownloadAnime, R.string.smart_download_anime, R.string.smart_download_anime_desc,
+                R.drawable.ic_download_24),
+            switchRow(PrefName.SmartDownloadManga, R.string.smart_download_manga, R.string.smart_download_manga_desc,
+                R.drawable.ic_download_24),
             purgeRow("purge_anime", R.string.purge_anime_downloads, R.string.anime) { host ->
                 ContextCompat.startForegroundService(host.activity,
                     Intent(host.activity, AnimeDownloaderService::class.java).apply {

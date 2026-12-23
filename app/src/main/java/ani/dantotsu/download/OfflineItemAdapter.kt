@@ -55,7 +55,11 @@ class OfflineItemAdapter(private val context: Context, private var items: List<O
         view.findViewById<TextView>(R.id.itemCompactRelation).text = item.type
         view.findViewById<View>(R.id.itemCompactType).isVisible = true
         view.findViewById<ImageView>(R.id.itemCompactImage).loadImage(item.image?.toString())
-        view.findViewById<TextView>(R.id.itemCompactTitle).text = item.title
+        view.findViewById<TextView>(R.id.itemCompactTitle).let {
+            it.text = item.title
+            // the wide list rows are nothing without their title
+            it.isVisible = !compact || PrefManager.getVal(PrefName.CoverTitles)
+        }
         view.findViewById<TextView>(R.id.itemCompactScore).text = item.score
         view.findViewById<View>(R.id.itemCompactScoreBG).isVisible =
             item.score != "0" && PrefManager.getVal(PrefName.CoverScore)

@@ -44,54 +44,54 @@ class ExtensionTestSettingsBottomDialog : BottomSheetDialogFragment() {
         binding.searchViewText.addTextChangedListener {
             searchQuery = it.toString()
         }
-        binding.extensionTypeRadioGroup.check(
+        binding.extensionTypeSegments.check(
             when (extensionType) {
-                "anime" -> binding.animeRadioButton.id
-                "manga" -> binding.mangaRadioButton.id
-                "novel" -> binding.novelsRadioButton.id
-                else -> binding.animeRadioButton.id
+                "anime" -> binding.animeSegment.id
+                "manga" -> binding.mangaSegment.id
+                "novel" -> binding.novelsSegment.id
+                else -> binding.animeSegment.id
             }
         )
-        binding.testTypeRadioGroup.check(
+        binding.testTypeSegments.check(
             when (testType) {
-                "ping" -> binding.pingRadioButton.id
-                "basic" -> binding.basicRadioButton.id
-                "full" -> binding.fullRadioButton.id
-                else -> binding.pingRadioButton.id
+                "ping" -> binding.pingSegment.id
+                "basic" -> binding.basicSegment.id
+                "full" -> binding.fullSegment.id
+                else -> binding.pingSegment.id
             }
         )
-        binding.animeRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.animeSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 extensionType = "anime"
                 extensionsToTest.clear()
                 setupAdapter()
             }
         }
-        binding.mangaRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.mangaSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 extensionType = "manga"
                 extensionsToTest.clear()
                 setupAdapter()
             }
         }
-        binding.novelsRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.novelsSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 extensionType = "novel"
                 extensionsToTest.clear()
                 setupAdapter()
             }
         }
-        binding.pingRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.pingSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 testType = "ping"
             }
         }
-        binding.basicRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.basicSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 testType = "basic"
             }
         }
-        binding.fullRadioButton.setOnCheckedChangeListener { _, b ->
+        binding.fullSegment.addOnCheckedChangeListener { _, b ->
             if (b) {
                 testType = "full"
             }

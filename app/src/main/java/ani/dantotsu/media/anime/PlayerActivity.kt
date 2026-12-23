@@ -1,5 +1,7 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.anime.player.PlayerLook
+import ani.dantotsu.media.anime.player.ExtendedTimeBar
 import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.anime.player.PlayerButtons
 import android.annotation.SuppressLint
@@ -22,10 +24,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings.System
-import android.util.AttributeSet
 import android.util.Rational
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.OrientationEventListener
 import android.view.View
 import android.view.ViewGroup
@@ -43,7 +43,6 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withStarted
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.TimeBar
 import ani.dantotsu.Mapper
 import ani.dantotsu.defaultHeaders
@@ -324,25 +323,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         playingBeforeSettings = false
     }
 
-    class ExtendedTimeBar @JvmOverloads constructor(
-        context: Context,
-        attrs: AttributeSet? = null
-    ) : DefaultTimeBar(context, attrs) {
-        private var isForceDisabled: Boolean = false
-
-        override fun onTouchEvent(event: MotionEvent): Boolean {
-            return if (isForceDisabled) {
-                false
-            } else {
-                super.onTouchEvent(event)
-            }
-        }
-
-        fun setForceDisabled(forceDisabled: Boolean) {
-            this.isForceDisabled = forceDisabled
-        }
-    }
-
     companion object {
         var initialized = false
         lateinit var media: Media
@@ -465,11 +445,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         PlayerButtons.apply(playerView)
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
         val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
+        timeline.wavy = PlayerLook.chosen().lively
         timeline.setPlayedColor(timelineColor)
         timeline.setScrubberColor(timelineColor)
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
+        if (PlayerLook.chosen().lively) {
+            (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
+                ?.setIndicatorColor(timelineColor)
+        }
         exoPlay.visibility = if (exoBufferingIndicator.isVisible) View.INVISIBLE else View.VISIBLE
 
         exoSource.setOnClickListener { sourceClick() }
@@ -1714,7 +1699,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val audioTracks = tracks.filter { it.type == TrackType.AUDIO }
         val subTracks = tracks.filter { it.type == TrackType.SUBTITLE }
 
-        exoAudioTrack.isVisible = audioTracks.size > 1
+        exoAudioTrack.isVisible = audioTracks.size > 1 && PlayerButtons.Audio.shown
         exoAudioTrack.setOnClickListener {
             // Entry 0 turns the sound track off.
             val choices = listOf<PlayerTrack?>(null) + audioTracks
@@ -1862,6 +1847,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         ) ?: return
         exoPlay.setImageDrawable(icon)
         (icon as? Animatable)?.start()
+        timeline.playing = playing
+        PlayerButtons.showPlaying(exoPlay, playing)
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -2640,6 +2627,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         title = themeAnime
         animeTitle.text = themeAnime
         videoInfo = playerView.findViewById(R.id.exo_video_info)
+        videoInfo.isVisible = true // songs report loading and errors here
         // Episode-only controls.
         listOf<View>(
             exoSource, exoSubtitle, exoAudioTrack, exoSettings,
@@ -2678,7 +2666,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
         // Themes start at 1x (the episode default speed is not applied to them).
         var themeSpeed = speeds.indexOf(1f).coerceAtLeast(0)
-        exoSpeed.visibility = View.VISIBLE
+        exoSpeed.isVisible = PlayerButtons.Speed.shown
         exoSpeed.setOnClickListener {
             val options = speeds.map { ChoiceOption(PlayerDisplayFormat.speed(it)) }
             choose(getString(R.string.speed), options, themeSpeed, stayOpen = true) { i ->

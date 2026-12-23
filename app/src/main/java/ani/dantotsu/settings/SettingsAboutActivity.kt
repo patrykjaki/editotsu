@@ -30,7 +30,7 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
             actionRow("build", R.string.version, icon = R.drawable.ic_round_info_24,
                 current = { listOf(BuildConfig.VERSION_NAME, BuildConfig.EDITOTSU_BUILD_ID).filter { it.isNotBlank() }.joinToString(" · ") },
                 onClick = { _, _ -> }),
-            actionRow("faq", R.string.faq, R.string.faq_desc, R.drawable.ic_round_help_24, opensScreen = true,
+            actionRow("faq", R.string.faq, null, R.drawable.ic_round_help_24, opensScreen = true,
                 onClick = { host, _ -> host.activity.startActivity(Intent(host.activity, FAQActivity::class.java)) }),
             switchRow(PrefName.CheckUpdate, R.string.check_app_updates, R.string.check_app_updates_desc,
                 R.drawable.ic_round_new_releases_24, visible = googleOnly),

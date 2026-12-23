@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark pill behind short text over the video: brightness and volume percent, hold speed. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#99141416" />
+    <corners android:radius="50dp" />
+</shape>

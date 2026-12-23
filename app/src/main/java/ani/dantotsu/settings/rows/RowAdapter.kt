@@ -1,5 +1,9 @@
 package ani.dantotsu.settings.rows
 
+import ani.dantotsu.getThemeColor
+import android.text.style.ForegroundColorSpan
+import android.text.Spanned
+import android.text.SpannableString
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
@@ -174,7 +178,7 @@ class RowAdapter(
 
         val rowView = object : RowView {
             override fun setValue(text: CharSequence?) {
-                b.rowSummary.text = text
+                b.rowSummary.text = text?.let { chosenValue(b.root.context, it) }
                 b.rowSummary.isVisible = !text.isNullOrBlank()
             }
             override val extra: ViewGroup get() = b.rowExtra
@@ -303,7 +307,7 @@ class RowAdapter(
                         } else {
                             text = option.text(context)
                         }
-                        isEnabled = enabled
+                        isEnabled = enabled && !option.locked
                         isCheckable = true
                         tag = i
                     }
@@ -355,6 +359,10 @@ class RowAdapter(
         trailing?.invoke(host, b.rowTrailing)
 
         setEnabled(b, enabled)
+
+        // A reused row can keep the height it cached for its last text at this width, which cuts off a second line.
+        b.rowTitle.requestLayout()
+        b.rowSummary.requestLayout()
     }
 
     private fun setSummary(b: ItemSettingRowBinding, context: Context, row: Row) {
@@ -363,15 +371,21 @@ class RowAdapter(
             is Kind.Slider, is Kind.Stepper -> null
             else -> row.kind.value(context)
         }
-        val text = value ?: row.summaryText?.invoke() ?: row.summary?.let(context::getString)
+        val text = value?.let { chosenValue(context, it) } ?: row.summaryText?.invoke() ?: row.summary?.let(context::getString)
         b.rowSummary.text = text
         b.rowSummary.isVisible = !text.isNullOrBlank()
+    }
+
+    /** What is set now, in the accent colour, so it doesn't read like a description; a note under it stays plain. */
+    private fun chosenValue(context: Context, text: CharSequence): CharSequence = SpannableString(text).apply {
+        val end = text.indexOf('\n').let { if (it < 0) length else it }
+        val color = context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+        setSpan(ForegroundColorSpan(color), 0, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     private fun setEnabled(b: ItemSettingRowBinding, enabled: Boolean) {
         b.root.isEnabled = enabled
         b.rowSlider.isEnabled = enabled
-        for (i in 0 until b.rowSegments.childCount) b.rowSegments.getChildAt(i).isEnabled = enabled
         val alpha = if (enabled) 1f else DISABLED_ALPHA
         b.rowTitle.alpha = alpha
         b.rowIcon.alpha = alpha

@@ -79,8 +79,15 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                 R.drawable.ic_round_dns_24, refresh = true,
                 onChange = { host, isChecked ->
                     host.activity.lifecycleScope.launchIO { ani.dantotsu.torrent.TorrentSwitch.set(isChecked) }
+                    // Turning torrents on alone finds nothing, a source is needed too.
+                    if (isChecked && !ownRepositoryAdded()) host.activity.customAlertDialog().apply {
+                        setTitle(R.string.torrents_on_title)
+                        setMessage(R.string.torrents_on_message)
+                        setPosButton(R.string.open_github) { AddRepositoryBottomSheet.openOwnRepositories(host.activity) }
+                        setNegButton(R.string.not_now)
+                        show()
+                    }
                 }),
-            // Turning torrents on alone finds nothing, a source is needed too.
             actionRow("own_repositories", R.string.own_repositories, R.string.torrents_need_extension,
                 R.drawable.ic_github, visible = { torrentsOn() && !ownRepositoryAdded() },
                 onClick = { host, _ -> AddRepositoryBottomSheet.openOwnRepositories(host.activity) }),
@@ -90,7 +97,7 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                     ani.dantotsu.torrent.ManualTorrentBottomSheet.newInstance()
                         .show(host.activity.supportFragmentManager, "ManualTorrentBottomSheet")
                 }),
-            switchRow(PrefName.TorrentWifiOnly, R.string.torrent_wifi_only, R.string.torrent_wifi_only_desc,
+            switchRow(PrefName.TorrentWifiOnly, R.string.torrent_wifi_only, null,
                 R.drawable.lan_24, visible = torrentsOn),
             switchRow(PrefName.TorrentEncryption, R.string.torrent_encryption, R.string.torrent_encryption_desc,
                 R.drawable.ic_shield, visible = torrentsOn),

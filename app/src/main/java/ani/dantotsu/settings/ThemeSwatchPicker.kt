@@ -10,6 +10,7 @@ import android.os.Build
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -32,6 +33,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.DynamicColorsOptions
 import com.google.android.material.color.MaterialColors
+import kotlin.math.abs
 
 /**
  * Inline horizontal theme swatch carousel for Settings > Appearance.
@@ -200,12 +202,26 @@ object ThemeSwatchPicker {
 
         if (list.getTag(R.id.themeSwatchList) == null) {
             list.setTag(R.id.themeSwatchList, true)
-            // Keep ViewPager2 from hijacking horizontal drags across the swatch carousel.
+            // Keep ViewPager2 from hijacking horizontal drags across the swatch carousel;
+            // a drag that turns out to be vertical scrolls the page.
             list.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+                private val slop = ViewConfiguration.get(context).scaledTouchSlop
+                private var downX = 0f
+                private var downY = 0f
+
                 override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
                     when (e.actionMasked) {
-                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                        MotionEvent.ACTION_DOWN -> {
+                            downX = e.x
+                            downY = e.y
                             rv.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dy = abs(e.y - downY)
+                            if (rv.scrollState != RecyclerView.SCROLL_STATE_DRAGGING && dy > slop && dy > abs(e.x - downX)) {
+                                rv.parent?.requestDisallowInterceptTouchEvent(false)
+                            }
+                        }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
                             rv.parent?.requestDisallowInterceptTouchEvent(false)
                     }

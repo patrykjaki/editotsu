@@ -52,7 +52,8 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
     private val density = group.resources.displayMetrics.density
 
     fun onChildStateChanged(child: View) {
-        if (child.parent !== group || !child.isClickable || !child.isLaidOut) return
+        // not isLaidOut: Android clears that when the page leaves the window, and a page that comes back unchanged keeps it cleared
+        if (child.parent !== group || !child.isClickable || child.width == 0) return
         if (child.isPressed) press(child) else release(child)
     }
 
@@ -127,14 +128,28 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                 }
                 item.weight > 0f && item.width > 0 -> {
                     (v.layoutParams as LinearLayout.LayoutParams).weight = item.weight * (item.width + delta) / item.width
-                    v.requestLayout()
                 }
                 v is MaterialButton && item.width > 0 -> {
                     v.layoutParams.width = (item.width + delta).roundToInt()
-                    v.requestLayout()
                 }
             }
         }
+        layOutAgain()
+    }
+
+    /**
+     * The group keeps its size while its children trade space, so it lays itself out and the page around it
+     * isn't measured on every frame. Chips ask for their own layout: a wrapping group may need another line.
+     */
+    private fun layOutAgain() {
+        if (group is ChipGroup || group.width == 0 || group.isInLayout) return
+        items.keys.forEach { it.forceLayout() }
+        group.forceLayout()
+        group.measure(
+            View.MeasureSpec.makeMeasureSpec(group.width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(group.height, View.MeasureSpec.EXACTLY),
+        )
+        group.layout(group.left, group.top, group.right, group.bottom)
     }
 
     private val wraps get() = group is ChipGroup && !group.isSingleLine
@@ -165,12 +180,11 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                 v.chipEndPadding = item.endPadding
             } else if (item.weight > 0f) {
                 (v.layoutParams as? LinearLayout.LayoutParams)?.weight = item.weight
-                v.requestLayout()
             } else if (v is MaterialButton) {
                 v.layoutParams?.width = item.layoutWidth
-                v.requestLayout()
             }
         }
+        layOutAgain()
         items.clear()
     }
 
@@ -260,7 +274,7 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
 
     private fun fade(button: MaterialButton, checked: Boolean) {
         fades.remove(button.id)?.cancel()
-        if (!button.isLaidOut || !button.isShown) return
+        if (button.width == 0 || !button.isShown) return
         val (container, content) = custom[button.id] ?: (container to content)
         val from = state(!checked)
         val to = state(checked)

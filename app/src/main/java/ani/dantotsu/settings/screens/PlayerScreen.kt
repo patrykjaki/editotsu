@@ -1,5 +1,8 @@
 package ani.dantotsu.settings.screens
 
+import ani.dantotsu.media.anime.player.PlayerLook
+import ani.dantotsu.media.anime.player.HOLD_SPEEDS
+import ani.dantotsu.media.anime.player.PlayerSwipes
 import ani.dantotsu.media.anime.player.PlayerButtons
 import android.content.Context
 import android.util.TypedValue
@@ -332,9 +335,9 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 icon = R.drawable.ic_round_fast_forward_24, refresh = true),
             switchRow(PrefName.AutoHideTimeStamps, R.string.auto_hide_time_stamps, R.string.hide_skip_button,
                 R.drawable.ic_round_art_track_24, enabled = { PrefManager.getVal(PrefName.ShowTimeStampButton) }),
-            switchRow(PrefName.AutoSkipOPED, R.string.auto_skip_op_ed, R.string.requires_time_stamps_to_be_enabled,
+            switchRow(PrefName.AutoSkipOPED, R.string.auto_skip_op_ed, null,
                 R.drawable.ic_round_play_disabled_24, enabled = timestampsOn),
-            switchRow(PrefName.AutoSkipRecap, R.string.auto_skip_recap, R.string.requires_time_stamps_to_be_enabled,
+            switchRow(PrefName.AutoSkipRecap, R.string.auto_skip_recap, null,
                 R.drawable.ic_round_play_disabled_24, enabled = timestampsOn),
             switchRow(PrefName.AutoPlay, R.string.auto_play_next_episode, R.string.auto_play_next_episode_info,
                 R.drawable.ic_round_skip_next_24),
@@ -350,11 +353,21 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 R.drawable.ic_round_art_track_24, from = 0f, to = 1f, step = 0.01f, format = ::percent),
             switchRow(PrefName.FocusPause, R.string.pause_video_focus, icon = R.drawable.ic_round_pause_24),
             // Swipe gestures, double tap to seek, and the seek / skip button lengths.
-            switchRow(PrefName.Gestures, R.string.gestures, icon = R.drawable.ic_round_swipe_vertical_24),
-            switchRow(PrefName.FastForward, R.string.fast_forward, icon = R.drawable.ic_round_fast_forward_24),
+            switchRow(PrefName.Gestures, R.string.gestures, icon = R.drawable.ic_round_swipe_vertical_24, refresh = true),
+            actionRow(PrefName.PlayerSwipes.name, R.string.player_swipes, icon = R.drawable.ic_round_swap_horiz_24,
+                keys = listOf(PrefName.PlayerSwipes),
+                current = { c -> c.getString(PlayerSwipes.chosen().label) },
+                visible = { PrefManager.getVal(PrefName.Gestures) },
+                onClick = { host, _ -> PlayerSwipes.pick(host.activity) { host.refresh() } }),
+            switchRow(PrefName.FastForward, R.string.fast_forward, icon = R.drawable.ic_round_fast_forward_24, refresh = true),
+            segmentedRow(PrefName.HoldSpeed, R.string.hold_speed, R.drawable.ic_round_slow_motion_video_24,
+                HOLD_SPEEDS.map { speed ->
+                    textSegment { c -> c.getString(R.string.speed_multiplier, speed.toString().removeSuffix(".0")) }
+                },
+                visible = { PrefManager.getVal(PrefName.FastForward) }),
             switchRow(PrefName.DoubleTap, R.string.double_tap, R.string.double_tap_info, R.drawable.ic_round_touch_app_24),
-            sliderRow(PrefName.SeekTime, R.string.seek_time, R.string.seek_time_info, R.drawable.ic_round_fast_forward_24,
-                from = 1f, to = 50f, step = 1f, format = { c, v -> c.getString(R.string.seconds_value, v.toInt()) }),
+            stepperRow(PrefName.SeekTime, R.string.seek_time, null, R.drawable.ic_round_fast_forward_24,
+                from = 5f, to = 60f, step = 5f, format = { c, v -> c.getString(R.string.seconds_value, v.toInt()) }),
             stepperRow(PrefName.SkipTime, R.string.skip_time, R.string.skip_time_info, R.drawable.ic_round_fast_forward_24,
                 from = 0f, to = 300f, step = 5f, format = { c, v -> c.getString(R.string.seconds_value, v.toInt()) }),
         )),
@@ -367,7 +380,11 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             multiRow(PrefName.PlayerButtons, R.string.player_extra_buttons, R.drawable.ic_round_view_list_24,
                 PlayerButtons.entries.map { it.name }, { c -> PlayerButtons.entries.map { c.getString(it.label) } }),
             switchRow(PrefName.PlayerButtonBackgrounds, R.string.player_button_backgrounds,
-                icon = R.drawable.ic_round_play_circle_24),
+                R.string.player_button_backgrounds_desc, icon = R.drawable.ic_round_play_circle_24),
+            actionRow(PrefName.PlayerLook.name, R.string.player_look, icon = R.drawable.ic_round_auto_awesome_24,
+                keys = listOf(PrefName.PlayerLook),
+                current = { c -> c.getString(PlayerLook.chosen().label) },
+                onClick = { host, _ -> PlayerLook.pick(host.activity) { host.refresh() } }),
             switchRow(PrefName.UseInternalCast, R.string.internal_cast_experimental, icon = R.drawable.cast_warning,
                 advanced = true, visible = { FlavorFeatures.googleServices }),
         )),

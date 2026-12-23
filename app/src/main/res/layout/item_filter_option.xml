@@ -24,15 +24,4 @@
         android:textColor="?attr/colorOnSurface"
         android:textSize="14sp"
         tools:text="Light novel" />
-
-    <ImageView
-        android:id="@+id/filterOptionCheck"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
-        android:layout_marginStart="12dp"
-        android:importantForAccessibility="no"
-        android:visibility="gone"
-        app:srcCompat="@drawable/ic_chip_check"
-        app:tint="?attr/colorOnSecondaryContainer"
-        tools:visibility="visible" />
 </LinearLayout>

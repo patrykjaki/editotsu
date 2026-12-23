@@ -75,6 +75,16 @@ enum class NavTab(
         if (this@NavTab == SEARCH) putExtra("type", "ALL")
     }
 
+    /** Whether the account in use has it: nothing from AniList in rescue mode, some only when signed in. */
+    internal fun works(signedIn: Boolean, rescue: Boolean): Boolean =
+        !needsAnilist || !rescue && (signedIn || !needsAccount)
+
+    /** The saved login counts, so this is right before the account is loaded too. */
+    fun works(): Boolean = works(
+        signedIn = !PrefManager.getVal(PrefName.AnilistToken, null as String?).isNullOrEmpty(),
+        rescue = PrefManager.getVal(PrefName.RescueMode),
+    )
+
     /** False, with a short message, when it can't be shown right now. */
     fun available(context: Context): Boolean {
         val problem = when {
@@ -108,6 +118,15 @@ enum class NavTab(
 
         fun save(tabs: List<NavTab>) = PrefManager.setVal(PrefName.NavTabs, tabs.map { it.id })
 
+        /** What the app can open on: the tabs in the bar that work with the account in use. */
+        fun startTabs(bar: List<NavTab> = shown(), works: (NavTab) -> Boolean = { it.works() }): List<NavTab> = bar.filter(works)
+
+        /** The page the app opens on; Home while the chosen one isn't in the bar. */
+        fun startPage(): Int = startPage(PrefManager.getVal(PrefName.DefaultStartUpTab), shown())
+
+        internal fun startPage(chosen: Int, bar: List<NavTab>, works: (NavTab) -> Boolean = { it.works() }): Int =
+            (startTabs(bar, works).firstOrNull { it.page == chosen } ?: HOME).page
+
         fun ofPage(page: Int): NavTab = entries.firstOrNull { it.page == page } ?: HOME
 
         /** A pager page other than those the main and the offline screen make themselves. */
@@ -129,6 +148,17 @@ enum class NavTab(
             tab in bar -> bar - tab
             bar.size >= MAX -> bar
             else -> bar.toMutableList().apply { add(place.coerceIn(0, size), tab) }
+        }
+
+        /** [bar] with [tab] moved or added at [place]; in a full bar it replaces the tab there, or the one beside Home. */
+        internal fun placed(bar: List<NavTab>, tab: NavTab, place: Int): List<NavTab> {
+            if (tab in bar || bar.size < MAX) {
+                val others = bar - tab
+                return others.toMutableList().apply { add(place.coerceIn(0, others.size), tab) }
+            }
+            val at = place.coerceIn(bar.indices)
+            val taken = if (bar[at] != HOME) at else if (at < bar.lastIndex) at + 1 else at - 1
+            return bar.mapIndexed { index, old -> if (index == taken) tab else old }
         }
 
         /** The chosen button, or the next one that isn't in the bar already. */

@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.EpisodeOrder
 import ani.dantotsu.media.refreshed
 import ani.dantotsu.media.DownloadBroadcast
 import ani.dantotsu.media.registerDownloadReceiver
@@ -514,6 +515,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
     fun onIconPressed(viewType: Int, rev: Boolean) {
         style = viewType
+        if (reverse != rev) EpisodeOrder.choose(media.id, rev)
         reverse = rev
         media.selected!!.recyclerStyle = style
         media.selected!!.recyclerReversed = reverse

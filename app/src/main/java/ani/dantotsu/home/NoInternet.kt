@@ -91,7 +91,7 @@ class NoInternet : AppCompatActivity() {
         }
         selectedOption = savedInstanceState?.getInt(STATE_TAB) ?: OfflinePages.startPage(
             intent.getStringExtra("FRAGMENT_CLASS_NAME"),
-            PrefManager.getVal(PrefName.DefaultStartUpTab)
+            NavTab.startPage()
         )
         if (savedInstanceState == null && !ani.dantotsu.others.ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
         val navbar = binding.includedNavbar.navbar

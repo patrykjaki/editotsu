@@ -276,7 +276,7 @@ class MainActivity : AppCompatActivity() {
                     else -> 1
                 }
             } else {
-                PrefManager.getVal(PrefName.DefaultStartUpTab)
+                NavTab.startPage()
             }
             if (savedInstanceState == null && !ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
             val navbar = binding.includedNavbar.navbar

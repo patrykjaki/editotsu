@@ -107,6 +107,7 @@ class MediaDetailsViewModel : ViewModel() {
                     saveSelected(media.id, it)
                     it
                 }
+        data.recyclerReversed = EpisodeOrder.of(media.id, data.recyclerReversed)
         if (!isDownload) {
             val (names, ready) = sourceNamesFor(media)
             val savedName = PrefManager.getNullableCustomVal("${SelectedSource.KEY}${media.id}", null, String::class.java)

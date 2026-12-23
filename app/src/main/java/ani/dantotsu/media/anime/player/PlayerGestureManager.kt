@@ -1,5 +1,11 @@
 package ani.dantotsu.media.anime.player
 
+import ani.dantotsu.others.DarkOverlay
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.widget.ImageView
+import ani.dantotsu.px
+import android.view.Gravity
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -76,7 +82,7 @@ class PlayerGestureManager(
     private val temporarySpeed = TemporaryPlaybackSpeed(getEngine) { speed ->
         playerView.findViewById<TextView>(R.id.exo_fast_forward_text).apply {
             text = PlayerDisplayFormat.speed(speed)
-            visibility = View.VISIBLE
+            showPlayerPill()
         }
     }
 
@@ -109,11 +115,11 @@ class PlayerGestureManager(
                 }
             playerView.findViewById<View>(androidx.media3.ui.R.id.exo_buffering)?.translationY =
                 (if (orientation == Configuration.ORIENTATION_LANDSCAPE) 0 else (notchHeight + 8.toPx)).dp
-            exoBrightnessCont.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                marginEnd = if (orientation == Configuration.ORIENTATION_LANDSCAPE) notchHeight else 0
-            }
-            exoVolumeCont.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                marginStart = if (orientation == Configuration.ORIENTATION_LANDSCAPE) notchHeight else 0
+            // either bar can be on either side (PlayerSwipes)
+            val side = 16f.px + if (orientation == Configuration.ORIENTATION_LANDSCAPE) notchHeight else 0
+            for (bar in listOf(exoBrightnessCont, exoVolumeCont)) bar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = side
+                marginEnd = side
             }
         }
     }
@@ -351,9 +357,37 @@ class PlayerGestureManager(
                 }
             }
 
+            val brightnessPercent = playerView.findViewById<TextView>(R.id.exo_brightness_percent)
+            val volumePercent = playerView.findViewById<TextView>(R.id.exo_volume_percent)
+            for (level in listOf(exoBrightness, exoVolume)) {
+                DarkOverlay.tint(level)
+                // The slider leaves room at both ends of its track; hang that over the card's edges,
+                // so 0% is empty and 100% is full.
+                level.updateLayoutParams {
+                    height = (level.parent as View).layoutParams.height + 2 * level.trackSidePadding
+                }
+            }
+            val brightnessIcon = playerView.findViewById<ImageView>(R.id.exo_brightness_icon)
+            val volumeIcon = playerView.findViewById<ImageView>(R.id.exo_volume_icon)
+            val onFill = ColorStateList.valueOf(DarkOverlay.onAccent(activity))
+            val onVideo = ColorStateList.valueOf(Color.WHITE)
+            fun showLevel(text: TextView, icon: ImageView, value: Float) {
+                text.text = activity.getString(R.string.percent_value, (value * 10).roundToInt())
+                // the fill has reached the middle of the icon
+                icon.imageTintList = if (value >= 1.3f) onFill else onVideo
+            }
+            fun showVolume(value: Float) {
+                showLevel(volumePercent, volumeIcon, value)
+                volumeIcon.setImageResource(
+                    if (value > 0f) R.drawable.ic_round_volume_up_24 else R.drawable.ic_round_volume_off_24
+                )
+            }
+
             exoBrightness.value = (getCurrentBrightnessValue(activity) * 10f)
                 .takeIf { it.isFinite() }?.coerceIn(0f, 10f) ?: 0f
+            showLevel(brightnessPercent, brightnessIcon, exoBrightness.value)
             exoBrightness.addOnChangeListener { _, value, _ ->
+                showLevel(brightnessPercent, brightnessIcon, value)
                 val lp = activity.window.attributes
                 lp.screenBrightness = brightnessConverter((value.takeIf { !it.isNaN() } ?: 0f) / 10, false)
                 activity.window.attributes = lp
@@ -368,7 +402,9 @@ class PlayerGestureManager(
                 0f
             }
 
+            showVolume(exoVolume.value)
             exoVolume.addOnChangeListener { _, value, _ ->
+                showVolume(value)
                 val volume = ((value.takeIf { !it.isNaN() } ?: 0f) / 10 * volumeMax).roundToInt()
                 audioManager.setStreamVolume(STREAM_MUSIC, volume, 0)
                 volumeHide()
@@ -380,7 +416,7 @@ class PlayerGestureManager(
                 val engine = getEngine() ?: return
                 isFastForwarding = true
                 fastForwardStartX = event.rawX
-                fastForwardInitialSpeed = clamp(engine.playbackSpeed * 2f, minLongPressSpeed, maxLongPressSpeed)
+                fastForwardInitialSpeed = clamp(engine.playbackSpeed * holdSpeed(), minLongPressSpeed, maxLongPressSpeed)
                 temporarySpeed.start(fastForwardInitialSpeed)
                 lastFastForwardSpeed = fastForwardInitialSpeed
             }
@@ -409,10 +445,11 @@ class PlayerGestureManager(
             fun attachSideGestureArea(
                 areaId: Int,
                 forward: Boolean,
-                slider: com.google.android.material.slider.Slider,
-                container: View,
-                hideOverlay: () -> Unit,
             ) {
+                val volume = PlayerSwipes.chosen().changesVolume(right = forward)
+                val slider = if (volume) exoVolume else exoBrightness
+                val container: View = if (volume) exoVolumeCont else exoBrightnessCont
+                val hideOverlay: () -> Unit = if (volume) ::volumeHide else ::brightnessHide
                 val detector = GestureDetector(
                     activity,
                     object : GesturesListener() {
@@ -427,6 +464,10 @@ class PlayerGestureManager(
                         override fun onScrollYClick(y: Float) {
                             if (!isLocked && PrefManager.getVal(PrefName.Gestures)) {
                                 slider.value = clamp(slider.value + y / 100, 0f, 10f)
+                                // beside the other hand, where the finger doesn't cover it
+                                container.updateLayoutParams<FrameLayout.LayoutParams> {
+                                    gravity = Gravity.CENTER_VERTICAL or if (forward) Gravity.START else Gravity.END
+                                }
                                 container.alpha = 1f
                                 if (container.visibility != View.VISIBLE) {
                                     container.visibility = View.VISIBLE
@@ -458,16 +499,10 @@ class PlayerGestureManager(
             attachSideGestureArea(
                 areaId = R.id.exo_rewind_area,
                 forward = false,
-                slider = exoBrightness,
-                container = exoBrightnessCont,
-                hideOverlay = ::brightnessHide,
             )
             attachSideGestureArea(
                 areaId = R.id.exo_forward_area,
                 forward = true,
-                slider = exoVolume,
-                container = exoVolumeCont,
-                hideOverlay = ::volumeHide,
             )
         }
     }

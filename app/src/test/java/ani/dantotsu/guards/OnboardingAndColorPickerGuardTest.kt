@@ -1,5 +1,7 @@
 package ani.dantotsu.guards
 
+import ani.dantotsu.home.onboardingStyleSection
+import ani.dantotsu.home.ONBOARDING_STYLE_ROWS
 import ani.dantotsu.settings.AppearanceScreen
 import ani.dantotsu.settings.data.DataScreen
 import ani.dantotsu.settings.rows.ColorPickerSheet
@@ -31,6 +33,12 @@ class OnboardingAndColorPickerGuardTest {
         expected.forEach { id ->
             assertEquals("Row '$id' must exist in DataScreen", true, id in allDataIds)
         }
+    }
+
+    @Test
+    fun onboardingStyleRowsAreTheSettingsRows() {
+        // fails when a row is renamed or removed in Settings
+        assertEquals(ONBOARDING_STYLE_ROWS, onboardingStyleSection().rows.map { it.id })
     }
 
     @Test

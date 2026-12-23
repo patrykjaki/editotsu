@@ -5,8 +5,6 @@ import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import ani.dantotsu.BuildConfig
@@ -128,14 +126,6 @@ internal object UpscalerMenu {
         dialog.setContentView(b.root)
         dialog.setTitle(c.getString(R.string.upscaler))
 
-        val baseBottom = b.root.paddingBottom
-        b.root.updatePadding(bottom = baseBottom + ani.dantotsu.navBarHeight)
-        ViewCompat.setOnApplyWindowInsetsListener(b.root) { v, insets ->
-            val sysBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.updatePadding(bottom = baseBottom + maxOf(sysBottom, ani.dantotsu.navBarHeight))
-            insets
-        }
-
         val autoNow = autoModel(provider)?.let { modelName(c, it) } ?: c.getString(R.string.upscaler_off)
         SettingsCards.apply(b.upscalerAutoCard, first = true, last = true, topMarginDp = 12, onSheet = true)
         SettingsCards.apply(b.upscalerSharpenRow, first = true, last = true, onSheet = true)
@@ -204,7 +194,7 @@ internal object UpscalerMenu {
                 )
                 row.upscalerModelName.setTextColor(if (isSelected && onSelected != 0) onSelected else onSurface)
                 row.upscalerModelDesc.setTextColor(if (isSelected && onSelected != 0) onSelected else onSurfaceVar)
-                row.upscalerModelCheck.isVisible = isSelected
+                row.root.isSelected = isSelected
                 row.root.alpha = if (entry.enabled) 1f else DISABLED_ALPHA
                 row.root.isEnabled = entry.enabled
             }
@@ -238,17 +228,18 @@ internal object UpscalerMenu {
         b.upscalerModeAuto.isEnabled = bundleAvailable
         b.upscalerModeManual.isEnabled = bundleAvailable
 
+        val space = b.root.paddingBottom
         fun updateModeViews(checkedId: Int) {
+            // the list scrolls down to the edge, everything else keeps its distance
+            b.root.updatePadding(bottom = if (checkedId == R.id.upscalerModeManual) 0 else space)
             when (checkedId) {
                 R.id.upscalerModeOff -> {
-                    b.upscalerAutoCard.isVisible = true
-                    b.upscalerAutoActive.text = c.getString(R.string.upscaler_off)
-                    b.upscalerAutoSummary.text = "Standard playback · lowest battery use"
+                    b.upscalerAutoCard.isVisible = false
                     b.upscalerManualScroll.isVisible = false
                 }
                 R.id.upscalerModeAuto -> {
                     b.upscalerAutoCard.isVisible = true
-                    b.upscalerAutoActive.text = "Active: $autoNow"
+                    b.upscalerAutoActive.text = c.getString(R.string.upscaler_auto_now, autoNow)
                     b.upscalerAutoSummary.text = c.getString(R.string.upscaler_auto_desc)
                     b.upscalerManualScroll.isVisible = false
                 }

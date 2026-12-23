@@ -6,10 +6,9 @@ import org.junit.Test
 class StepProgressTest {
 
     @Test
-    fun currentStepIsFullAndTheNextFillsWithTheSwipe() {
-        assertEquals(1f, stepFill(0f, 0), 0f)
-        assertEquals(0f, stepFill(0f, 1), 0f)
-        assertEquals(0.25f, stepFill(2.25f, 3), 0.001f)
-        assertEquals(1f, stepFill(6f, 6), 0f)
+    fun `the first step counts as done and the last fills the bar`() {
+        assertEquals(1f / 7, stepsDone(0f, 7), 0.001f)
+        assertEquals(3.25f / 7, stepsDone(2.25f, 7), 0.001f)
+        assertEquals(1f, stepsDone(6f, 7), 0f)
     }
 }

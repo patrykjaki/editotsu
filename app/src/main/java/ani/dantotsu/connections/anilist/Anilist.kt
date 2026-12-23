@@ -321,6 +321,10 @@ object Anilist {
         if (!token.isNullOrEmpty() && userid == null) {
             userid = PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)?.toIntOrNull()
         }
+        // the last known picture, until the account is loaded
+        if (!token.isNullOrEmpty() && avatar == null) {
+            avatar = PrefManager.getVal<String>(PrefName.AnilistAvatar).ifEmpty { null }
+        }
         return !token.isNullOrEmpty()
     }
 
@@ -338,6 +342,7 @@ object Anilist {
         PrefManager.removeVal(PrefName.AnilistToken)
         PrefManager.removeVal(PrefName.AnilistUserId)
         PrefManager.removeVal(PrefName.AnilistUserName)
+        PrefManager.removeVal(PrefName.AnilistAvatar)
         // Upstream c03efc37: re-login must not reuse stale home/stories caches
         // (methods introduced via 5ffa682b subset).
         clearAllCaches()

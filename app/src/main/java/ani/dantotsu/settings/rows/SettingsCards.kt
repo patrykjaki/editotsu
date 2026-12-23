@@ -19,7 +19,7 @@ internal object SettingsCards {
     private const val OUTER_DP = 20f
     private const val INNER_DP = 4f
     private const val SIDE_DP = 16
-    private const val GAP_DP = 2
+    const val GAP_DP = 2
 
     /** Cards on a sheet are a step lighter, the sheet itself is already lifted off the page. */
     fun fill(view: View, onSheet: Boolean = false) = MaterialColors.getColor(

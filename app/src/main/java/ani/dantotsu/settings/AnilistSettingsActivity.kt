@@ -158,7 +158,7 @@ object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.dr
         }),
     )
 
-    private fun accountSwitch(id: String, title: Int, summary: Int, icon: Int, get: () -> Boolean,
+    private fun accountSwitch(id: String, title: Int, summary: Int?, icon: Int, get: () -> Boolean,
                               save: suspend (AnilistMutations, Boolean) -> Unit) = Row(
         id = id, title = title, summary = summary, icon = icon,
         kind = Kind.Switch(get = get, set = { host, checked -> saveToAccount(host) { save(it, checked) } }),
@@ -248,12 +248,12 @@ object AnilistScreen : SettingsScreen("anilist", R.string.anilist_settings, R.dr
                     }
                 }
             },
-            actionRow("anilist_edit_bio", R.string.edit_bio, R.string.edit_bio_desc, R.drawable.ic_round_edit_note_24) { host, _ ->
+            actionRow("anilist_edit_bio", R.string.edit_bio, null, R.drawable.ic_round_edit_note_24) { host, _ ->
                 host.activity.startActivity(
                     Intent(host.activity, ani.dantotsu.util.ActivityMarkdownCreator::class.java).putExtra("type", "bio")
                 )
             },
-            accountSwitch("anilist_restrict_messages", R.string.restrict_messages, R.string.restrict_messages_desc,
+            accountSwitch("anilist_restrict_messages", R.string.restrict_messages, null,
                 R.drawable.ic_round_lock_open_24, { Anilist.restrictMessagesToFollowing }) { m, on ->
                 m.updateSettings(restrictMessagesToFollowing = on)
                 Anilist.restrictMessagesToFollowing = on

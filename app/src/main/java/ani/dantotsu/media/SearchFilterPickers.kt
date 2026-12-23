@@ -252,7 +252,6 @@ object SearchFilterPickers {
             b.filterOptionRoot.background = roundedBackground(b.root, OPTION_CORNER_DP, fill)
             b.filterOptionLabel.text = option.label
             b.filterOptionLabel.setTextColor(textColor)
-            b.filterOptionCheck.isVisible = selected
             b.filterOptionRoot.setOnClickListener {
                 b.filterOptionRoot.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED)
                 onPick(option.key)

@@ -205,6 +205,8 @@ enum class PrefName(val data: Pref) {
     Gestures(Pref(Location.Player, Boolean::class, true)),
     DoubleTap(Pref(Location.Player, Boolean::class, true)),
     FastForward(Pref(Location.Player, Boolean::class, true)),
+    HoldSpeed(Pref(Location.Player, Int::class, 1)), // position in HOLD_SPEEDS
+    PlayerSwipes(Pref(Location.Player, Int::class, 0)), // ani.dantotsu.media.anime.player.PlayerSwipes
     SeekTime(Pref(Location.Player, Int::class, 10)),
     SkipTime(Pref(Location.Player, Int::class, 85)),
     Cast(Pref(Location.Player, Boolean::class, true)),
@@ -212,7 +214,8 @@ enum class PrefName(val data: Pref) {
     Pip(Pref(Location.Player, Boolean::class, true)),
     RotationPlayer(Pref(Location.Player, Boolean::class, true)),
     PlayerButtonBackgrounds(Pref(Location.Player, Boolean::class, false)),
-    PlayerButtons(Pref(Location.Player, Set::class, setOf("SleepTimer", "Screenshot", "AutoSkip", "Scaling"))),
+    PlayerLook(Pref(Location.Player, Int::class, 0)), // ani.dantotsu.media.anime.player.PlayerLook
+    PlayerButtons(Pref(Location.Player, Set::class, setOf("EpisodeList", "Speed", "Lock", "VideoInfo", "Audio", "SleepTimer", "Screenshot", "AutoSkip", "Scaling"))),
     TorrentEnabled(Pref(Location.Player, Boolean::class, false)),
 
     //Reader
@@ -327,6 +330,7 @@ enum class PrefName(val data: Pref) {
     AnilistToken(Pref(Location.Protected, String::class, "")),
     AnilistUserName(Pref(Location.Protected, String::class, "")),
     AnilistUserId(Pref(Location.Protected, String::class, "")),
+    AnilistAvatar(Pref(Location.Protected, String::class, "")),
     MALUserName(Pref(Location.Protected, String::class, "")),
     MALAvatar(Pref(Location.Protected, String::class, "")),
     MALCodeChallenge(Pref(Location.Protected, String::class, "")),
@@ -382,6 +386,9 @@ enum class PrefName(val data: Pref) {
     CoverScore(Pref(Location.UI, Boolean::class, true)),
     TitleOpensOn(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.media.MediaTabs.opening
     CoverShape(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverShape
+    CoverTitles(Pref(Location.UI, Boolean::class, true)),
+    CoverHold(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.media.CoverHold
+    NewestFirst(Pref(Location.UI, Boolean::class, false)), // ani.dantotsu.media.EpisodeOrder
     CoverSize(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverSize
     /** Show a one-tap play button on anime continue-watching cards on Home. */
     ContinueWatchingPlayButton(Pref(Location.UI, Boolean::class, true)),

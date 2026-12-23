@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A small player with the real seekbar and play button (PlayerLook). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/lookPhone"
+        style="@style/PlayerTilePhone"
+        app:cardBackgroundColor="#141416">
+
+        <ImageView
+            android:id="@+id/lookPlay"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
+            android:importantForAccessibility="no"
+            android:padding="8dp"
+            app:srcCompat="@drawable/ic_round_pause_24" />
+
+        <ani.dantotsu.media.anime.player.ExtendedTimeBar
+            android:id="@+id/lookSeekbar"
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
+            android:layout_gravity="bottom"
+            android:layout_marginHorizontal="6dp"
+            android:layout_marginBottom="8dp"
+            android:importantForAccessibility="no"
+            app:bar_height="2dp"
+            app:unplayed_color="#33FFFFFF" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <TextView
+        android:id="@+id/lookLabel"
+        style="@style/PlayerTileLabel"
+        tools:text="@string/player_look_modern" />
+</LinearLayout>

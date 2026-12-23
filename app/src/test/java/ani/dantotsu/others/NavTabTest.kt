@@ -44,6 +44,16 @@ class NavTabTest {
     }
 
     @Test
+    fun `a dropped tab lands where it is let go`() {
+        assertEquals(listOf(MANGA, ANIME, HOME, SEARCH), NavTab.placed(NavTab.DEFAULT, ANIME, place = 1))
+        assertEquals(listOf(HOME, CALENDAR), NavTab.placed(listOf(HOME), CALENDAR, place = 5))
+        assertEquals("a full bar swaps", listOf(ANIME, CALENDAR, HOME, SEARCH), NavTab.placed(NavTab.DEFAULT, CALENDAR, place = 1))
+        assertEquals("but never Home", listOf(ANIME, MANGA, HOME, CALENDAR), NavTab.placed(NavTab.DEFAULT, CALENDAR, place = 2))
+        assertEquals(listOf(CALENDAR, HOME), NavTab.placed(listOf(HOME), CALENDAR, place = 0))
+        assertEquals(listOf(ANIME, MANGA, CALENDAR, HOME), NavTab.placed(listOf(ANIME, MANGA, SEARCH, HOME), CALENDAR, place = 3))
+    }
+
+    @Test
     fun `every tab is one page of the main screen`() {
         assertEquals((0 until NavTab.PAGES).toList(), NavTab.entries.map { it.page }.sorted())
         assertTrue(NavTab.entries.filter { it.page > 3 }.all { it.newPage != null })

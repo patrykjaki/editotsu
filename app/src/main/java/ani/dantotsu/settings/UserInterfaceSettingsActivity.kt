@@ -1,5 +1,7 @@
 package ani.dantotsu.settings
 
+import android.view.View
+import ani.dantotsu.media.CoverHold
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.home.HomeBanner
 import ani.dantotsu.media.CoverShape
@@ -110,6 +112,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                     initActivity(host.activity)
                 }
             }),
+        switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
+            R.drawable.ic_round_brightness_4_24,
+            enabled = ::isDarkModeActive,
+            onChange = { host, _ -> reloadTheme(host) }),
         Row(
             id = PrefName.Theme.name, title = R.string.theme, icon = R.drawable.ic_palette,
             keys = listOf(PrefName.Theme, PrefName.UseMaterialYou, PrefName.UseCustomTheme),
@@ -122,16 +128,12 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         ),
         Row(
             id = PrefName.CustomThemeInt.name, title = R.string.color_picker,
-            summary = R.string.color_picker_desc, icon = R.drawable.ic_palette,
+            icon = R.drawable.ic_palette,
             visible = { sdkS() && PrefManager.getVal<Boolean>(PrefName.UseCustomTheme) },
             keys = listOf(PrefName.CustomThemeInt),
             trailing = { _, slot -> ThemeSwatchPicker.bindColorDot(slot, PrefManager.getVal(PrefName.CustomThemeInt)) },
             kind = Kind.Action(onClick = { host, _ -> pickColor(host) }),
         ),
-        switchRow(PrefName.UseOLED, R.string.oled_theme_variant, R.string.oled_theme_variant_desc,
-            R.drawable.ic_round_brightness_4_24,
-            enabled = ::isDarkModeActive,
-            onChange = { host, _ -> reloadTheme(host) }),
     )
 
     /** Shared Appearance theme section for Onboarding Page 2. */
@@ -151,46 +153,56 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             switchRow(PrefName.UseSourceTheme, R.string.use_unique_theme_for_each_item,
                 R.string.use_unique_theme_for_each_item_desc, R.drawable.ic_palette, visible = sdkS),
         )),
-        Section(R.string.general, listOf(
-            segmentedRow(PrefName.DefaultStartUpTab, R.string.startUpTab, R.drawable.ic_round_home_24,
-                listOf(textSegment(R.string.anime), textSegment(R.string.home), textSegment(R.string.manga)),
-                onChange = { host, _ -> initActivity(host.activity) }),
+        Section(R.string.settings_section_navigation, listOf(
+            startTabRow(),
             actionRow(PrefName.NavTabs.name, R.string.nav_tabs, icon = R.drawable.ic_round_view_list_24,
                 keys = listOf(PrefName.NavTabs),
                 current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.label) } },
                 onClick = { host, _ -> editNavTabs(host) }),
-            choiceRow(PrefName.HomeTopButton, R.string.home_top_button, R.drawable.ic_round_home_24,
-                labels = { c -> NavTab.TOP_BUTTONS.map { c.getString(it.label) } },
-                note = { c -> c.getString(R.string.home_top_button_note) }),
+            homeTopButtonRow(),
+            switchRow(PrefName.ImmersiveMode, R.string.immersive_mode, R.string.immersive_mode_info,
+                R.drawable.ic_round_fullscreen_24, onChange = { host, _ -> reloadTheme(host) }),
+        )),
+        Section(R.string.home, listOf(
             actionRow(PrefName.HomeBanner.name, R.string.home_banner, icon = R.drawable.ic_round_photo_size_select_actual_24,
                 keys = listOf(PrefName.HomeBanner),
                 current = { c -> c.getString(HomeBanner.chosen().label) },
                 onClick = { host, _ -> (host.activity as? UserInterfaceSettingsActivity)?.pickBanner(host::refresh) }),
-            switchRow(PrefName.ContinueMedia, R.string.always_continue_content, R.string.always_continue_content_desc,
-                R.drawable.ic_round_play_arrow_24),
-            switchRow(PrefName.RecentlyListOnly, R.string.recentlyListOnly, R.string.recentlyListOnly_desc,
-                R.drawable.ic_round_new_releases_24),
-        )),
-        Section(R.string.tab_display, listOf(
-            switchRow(PrefName.HideSpoilerTags, R.string.hide_spoiler_tags, icon = R.drawable.format_spoiler_24),
-            switchRow(PrefName.HideEpisodeSpoilers, R.string.hide_episode_spoilers, icon = R.drawable.format_spoiler_24),
-            switchRow(PrefName.ImmersiveMode, R.string.immersive_mode, R.string.immersive_mode_info,
-                R.drawable.ic_round_fullscreen_24, onChange = { host, _ -> reloadTheme(host) }),
             actionRow(PrefName.HomeLayout.name, R.string.home_layout_show, icon = R.drawable.ic_round_playlist_add_24,
                 keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder),
                 onClick = { host, _ -> HomeLayoutEditor.show(host.activity) { ThemeSwitch.applyBelow(host.activity) } }),
             switchRow(PrefName.ContinueWatchingPlayButton, R.string.continue_watching_play_button,
                 R.string.continue_watching_play_button_desc, R.drawable.ic_round_play_arrow_24),
             switchRow(PrefName.SmallView, R.string.small_view, icon = R.drawable.ic_round_art_track_24, onChange = redraw),
+            switchRow(PrefName.CarouselClearLogo, R.string.carousel_clearlogo, icon = R.drawable.ic_round_auto_awesome_24,
+                onChange = redraw),
+            switchRow(PrefName.RecentlyListOnly, R.string.recentlyListOnly,
+                icon = R.drawable.ic_round_new_releases_24),
+        )),
+        Section(R.string.settings_section_covers, listOf(
+            actionRow(PrefName.CoverShape.name, R.string.cover_shape, icon = R.drawable.ic_tri_box_blank,
+                keys = listOf(PrefName.CoverShape),
+                current = { c -> c.getString(CoverShape.chosen().label) },
+                onClick = { host, _ -> CoverShape.pick(host.activity) { reloadTheme(host) } }),
+            choiceRow(PrefName.CoverSize, R.string.cover_size, R.drawable.ic_round_grid_view_24,
+                labels = { c -> CoverSize.entries.map { c.getString(it.label) } }),
+            switchRow(PrefName.CoverTitles, R.string.cover_titles, icon = R.drawable.format_title_24, onChange = redraw),
+            switchRow(PrefName.CoverScore, R.string.cover_score, icon = R.drawable.ic_round_star_24, onChange = redraw),
             // Where covers show the episode count: progress pill on the cover, the line below it,
             // or only what's out and unseen. One place at a time.
             choiceRow(PrefName.CoverEpisodeCount, R.string.cover_episode_count, R.drawable.ic_round_art_track_24,
                 labels = { c -> COVER_COUNT_LABELS.map { c.getString(it) } },
                 details = { c -> COVER_COUNT_DETAILS.map { c.getString(it) } + "" },
                 onChange = redraw),
-            switchRow(PrefName.CoverScore, R.string.cover_score, icon = R.drawable.ic_round_star_24, onChange = redraw),
+            choiceRow(PrefName.CoverHold, R.string.cover_hold, R.drawable.ic_round_touch_app_24,
+                labels = { c -> CoverHold.entries.map { c.getString(it.label) } }),
+        )),
+        Section(R.string.settings_section_title_pages, listOf(
             choiceRow(PrefName.TitleOpensOn, R.string.title_opens_on, R.drawable.ic_round_touch_app_24,
                 labels = { c -> TITLE_OPENS_ON.map { c.getString(it) } }),
+            switchRow(PrefName.ContinueMedia, R.string.always_continue_content, R.string.always_continue_content_desc,
+                R.drawable.ic_round_play_arrow_24),
+            switchRow(PrefName.NewestFirst, R.string.newest_first, R.string.newest_first_desc, R.drawable.ic_round_swipe_down_alt_24),
             actionRow(PrefName.HiddenInfoSections.name, R.string.info_sections, icon = R.drawable.ic_round_info_24,
                 keys = listOf(PrefName.HiddenInfoSections),
                 current = { c ->
@@ -198,14 +210,8 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                         ?.let { hidden -> c.getString(R.string.info_sections_hidden, hidden.joinToString(", ") { c.getString(it.label) }) }
                 },
                 onClick = { host, _ -> InfoSection.edit(host.activity, host::refresh) }),
-            actionRow(PrefName.CoverShape.name, R.string.cover_shape, icon = R.drawable.ic_tri_box_blank,
-                keys = listOf(PrefName.CoverShape),
-                current = { c -> c.getString(CoverShape.chosen().label) },
-                onClick = { host, _ -> CoverShape.pick(host.activity) { reloadTheme(host) } }),
-            choiceRow(PrefName.CoverSize, R.string.cover_size, R.drawable.ic_round_grid_view_24,
-                labels = { c -> CoverSize.entries.map { c.getString(it.label) } }),
-            switchRow(PrefName.CarouselClearLogo, R.string.carousel_clearlogo, icon = R.drawable.ic_round_auto_awesome_24,
-                onChange = redraw),
+            switchRow(PrefName.HideSpoilerTags, R.string.hide_spoiler_tags, icon = R.drawable.format_spoiler_24),
+            switchRow(PrefName.HideEpisodeSpoilers, R.string.hide_episode_spoilers, R.string.hide_episode_spoilers_desc, R.drawable.format_spoiler_24),
         )),
         Section(R.string.animations, listOf(
             switchRow(PrefName.BannerAnimations, R.string.banner_animations,
@@ -263,8 +269,41 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         }
     }
 
-    /** Home sections: show/hide each, drag to reorder; the first one stays first. */
-    /** Pick the tabs with the bar itself above them; it is the real one, so tabs can be moved in it too. */
+    /** The tabs in the navigation bar; one that was taken out can't be started on. */
+    private fun startTabRow(): Row {
+        // the whole bar; the tabs the app can't open on are locked
+        val tabs = NavTab.shown()
+        val startable = NavTab.startTabs()
+        return Row(
+            id = PrefName.DefaultStartUpTab.name, title = R.string.startUpTab, icon = R.drawable.ic_round_home_24,
+            keys = listOf(PrefName.DefaultStartUpTab),
+            kind = Kind.Segmented(
+                options = tabs.map { Segment(it.icon, it.label, locked = it !in startable) }, // four words don't fit
+                get = { tabs.indexOf(NavTab.ofPage(NavTab.startPage())) },
+                set = { host, index ->
+                    PrefManager.setVal(PrefName.DefaultStartUpTab, tabs[index].page)
+                    initActivity(host.activity)
+                },
+            ),
+        )
+    }
+
+    /** The button beside the avatar on Home; those in the navigation bar already, or without an account, are locked. */
+    private fun homeTopButtonRow(): Row {
+        val buttons = NavTab.TOP_BUTTONS
+        val bar = NavTab.shown()
+        return Row(
+            id = PrefName.HomeTopButton.name, title = R.string.home_top_button, icon = R.drawable.ic_round_smart_button_24,
+            keys = listOf(PrefName.HomeTopButton),
+            kind = Kind.Segmented(
+                options = buttons.map { Segment(it.icon, it.label, locked = it in bar || !it.works()) },
+                get = { buttons.indexOf(NavTab.topButton()?.takeIf { it.works() }) },
+                set = { _, index -> PrefManager.setVal(PrefName.HomeTopButton, index) },
+            ),
+        )
+    }
+
+    /** Pick the tabs with the bar itself above them; it is the real one, so tabs are moved and dropped right in it. */
     private fun editNavTabs(host: SettingsHost) = with(host.activity) {
         val b = SheetNavTabsBinding.inflate(layoutInflater)
         val bar = b.navTabsPreview
@@ -279,7 +318,12 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             tiles.forEach { (tab, tile) -> if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate) }
             bar.applyTabs()
         }
+        bar.onArranged = { show(animate = true) }
         tiles.forEach { (tab, tile) ->
+            // held, a tile can be dropped where it should stand in the bar
+            tile.card.setOnLongClickListener { card ->
+                card.startDragAndDrop(null, View.DragShadowBuilder(card), tab, 0)
+            }
             tile.card.setOnClickListener {
                 val shown = NavTab.shown()
                 val next = NavTab.toggled(shown, tab, freed)

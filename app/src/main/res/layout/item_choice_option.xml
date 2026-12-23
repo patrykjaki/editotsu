@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One option in ChoiceSheet. The row is the click target; the radio / checkbox / trailing check
-     only shows the state (TalkBack reads the row as a radio button or checkbox). -->
+<!-- One option in ChoiceSheet. The row is the click target; the fill or the checkbox shows
+     the state (TalkBack reads the row as a radio button or checkbox). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -15,16 +15,6 @@
     android:paddingTop="8dp"
     android:paddingEnd="16dp"
     android:paddingBottom="8dp">
-
-    <com.google.android.material.radiobutton.MaterialRadioButton
-        android:id="@+id/optionRadio"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:clickable="false"
-        android:focusable="false"
-        android:importantForAccessibility="no"
-        android:minWidth="40dp"
-        android:minHeight="40dp" />
 
     <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/optionCheck"
@@ -86,14 +76,4 @@
             android:visibility="gone"
             tools:text="Light. Runs on most phones." />
     </LinearLayout>
-
-    <ImageView
-        android:id="@+id/optionSelectedMark"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:layout_marginStart="12dp"
-        android:importantForAccessibility="no"
-        android:visibility="gone"
-        app:srcCompat="@drawable/ic_check"
-        app:tint="?attr/colorOnSecondaryContainer" />
 </LinearLayout>

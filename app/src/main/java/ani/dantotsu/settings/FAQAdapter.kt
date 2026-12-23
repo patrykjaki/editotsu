@@ -15,7 +15,7 @@ import ani.dantotsu.others.showCookie
 import ani.dantotsu.settings.rows.SettingsCards
 
 /** Titles in grouped cards; a tap opens the text in place and its icon turns into a cookie. */
-internal class FAQAdapter(groups: List<InfoCards.Group>, startOpen: Boolean = false) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+internal class FAQAdapter(groups: List<InfoCards.Group>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private sealed interface Item {
         data class Header(val title: String) : Item
         data class Row(val card: InfoCards.Card, val first: Boolean, val last: Boolean) : Item
@@ -26,7 +26,7 @@ internal class FAQAdapter(groups: List<InfoCards.Group>, startOpen: Boolean = fa
             Item.Row(card, i == 0, i == group.cards.lastIndex)
         }
     }
-    private val open = if (startOpen) groups.flatMap { it.cards }.toMutableSet() else mutableSetOf()
+    private val open = mutableSetOf<InfoCards.Card>()
 
     private class Head(val b: ItemDownloadsHeaderBinding) : RecyclerView.ViewHolder(b.root)
     private class Question(val b: ItemQuestionBinding) : RecyclerView.ViewHolder(b.root)

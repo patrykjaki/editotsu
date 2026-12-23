@@ -950,7 +950,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
     /** What the button at the top opens; null = settings, when there are no notifications to show. */
     private fun topButton(): NavTab? = NavTab.topButton()?.takeUnless {
-        it == NavTab.NOTIFICATIONS && (PrefManager.getVal(PrefName.RescueMode) || Anilist.token == null)
+        !it.works()
     }
 
     private fun updateTopButton(b: FragmentHomeBinding) {
