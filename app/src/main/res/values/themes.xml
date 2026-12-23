@@ -1,6 +1,10 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
 
     <style name="Theme.Base" parent="Theme.Material3.DayNight">
+        <item name="coverCorner">16dp</item>
+        <item name="coverCornerSmall">12dp</item>
+        <item name="coverCountInset">8dp</item>
+        <item name="coverScoreInset">6dp</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">?android:colorBackground</item>
@@ -437,6 +441,27 @@
     </style>
 
     <!-- MAX MERGE M3 (upstream 3dbce385): device-font overlay. -->
+    <style name="ThemeOverlay.Dantotsu.CoverRound" parent="">
+        <item name="coverCorner">24dp</item>
+        <item name="coverCornerSmall">20dp</item>
+        <item name="coverCountInset">14dp</item>
+        <item name="coverScoreInset">13dp</item>
+    </style>
+
+    <style name="ThemeOverlay.Dantotsu.CoverSoft" parent="">
+        <item name="coverCorner">16dp</item>
+        <item name="coverCornerSmall">12dp</item>
+        <item name="coverCountInset">8dp</item>
+        <item name="coverScoreInset">6dp</item>
+    </style>
+
+    <style name="ThemeOverlay.Dantotsu.CoverSquare" parent="">
+        <item name="coverCorner">4dp</item>
+        <item name="coverCornerSmall">4dp</item>
+        <item name="coverCountInset">8dp</item>
+        <item name="coverScoreInset">6dp</item>
+    </style>
+
     <style name="ThemeOverlay.Dantotsu.SystemFont" parent="">
         <item name="android:fontFamily">sans-serif</item>
         <item name="fontFamily">sans-serif</item>

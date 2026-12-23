@@ -90,6 +90,10 @@ object HomeLayoutDefaults {
         return normalizeOrder(mapped)
     }
 
+    /** [order] as the row editor shows it: the rows on Home, then the hidden ones. */
+    fun shownAndHidden(order: List<Int>, visibility: List<Boolean>): Pair<List<Int>, List<Int>> =
+        order.partition { visibility.getOrElse(it) { false } }
+
     /** [order] with the sections of [visible] in that new order; the hidden ones keep their places. */
     fun reorderVisible(order: List<Int>, visible: List<Int>): List<Int> {
         val next = visible.iterator()

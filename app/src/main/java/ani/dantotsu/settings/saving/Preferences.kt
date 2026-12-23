@@ -381,6 +381,7 @@ enum class PrefName(val data: Pref) {
     HiddenInfoSections(Pref(Location.UI, List::class, emptyList<String>())), // InfoSection ids
     CoverScore(Pref(Location.UI, Boolean::class, true)),
     TitleOpensOn(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.media.MediaTabs.opening
+    CoverShape(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverShape
     CoverSize(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverSize
     /** Show a one-tap play button on anime continue-watching cards on Home. */
     ContinueWatchingPlayButton(Pref(Location.UI, Boolean::class, true)),

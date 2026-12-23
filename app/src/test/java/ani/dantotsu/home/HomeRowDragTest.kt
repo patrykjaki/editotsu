@@ -37,6 +37,13 @@ class HomeRowDragTest {
     }
 
     @Test
+    fun `the editor lists the rows on Home first`() {
+        val (shown, hidden) = HomeLayoutDefaults.shownAndHidden(HomeLayoutDefaults.DEFAULT_ORDER, HomeLayoutDefaults.DEFAULT_VISIBILITY)
+        assertEquals(listOf(0, 2, 3, 6), shown)
+        assertEquals(listOf(1, 8, 4, 5), hidden)
+    }
+
+    @Test
     fun `hidden rows keep their places when the visible ones move`() {
         assertEquals(
             listOf(6, 1, 0, 8, 2, 4, 5, 3),

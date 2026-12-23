@@ -310,7 +310,7 @@
         android:layout_gravity="center_horizontal"
         android:translationY="-32dp"
         android:translationZ="4dp"
-        app:cardCornerRadius="16dp"
+        app:cardCornerRadius="?attr/coverCorner"
         app:cardElevation="16dp"
         app:layout_anchor="@id/characterAccessContainer"
         app:layout_anchorGravity="center_horizontal">
@@ -321,7 +321,7 @@
             android:layout_height="256dp"
             android:scaleType="centerCrop"
             android:transitionName="characterCover"
-            app:shapeAppearanceOverlay="@style/roundedImageView"
+            app:shapeAppearanceOverlay="@style/coverImageView"
             tools:ignore="ContentDescription,ImageContrastCheck"
             tools:srcCompat="@tools:sample/backgrounds/scenic[2]" />
     </androidx.cardview.widget.CardView>

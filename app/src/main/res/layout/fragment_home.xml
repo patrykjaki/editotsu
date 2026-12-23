@@ -601,7 +601,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/homeWatchingBrowseButton"
                             style="@style/Widget.Editotsu.Button.Tonal"
-                            android:layout_width="128dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_anime"
@@ -844,12 +844,12 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:alpha="0.58"
-                            android:text="@string/empty" />
+                            android:text="@string/nothing_planned" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/homePlannedAnimeBrowseButton"
                             style="@style/Widget.Editotsu.Button.Tonal"
-                            android:layout_width="128dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_anime"
@@ -943,7 +943,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/homeReadingBrowseButton"
                             style="@style/Widget.Editotsu.Button.Tonal"
-                            android:layout_width="128dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_manga"
@@ -1123,12 +1123,12 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:alpha="0.58"
-                            android:text="@string/empty" />
+                            android:text="@string/nothing_planned" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/homePlannedMangaBrowseButton"
                             style="@style/Widget.Editotsu.Button.Tonal"
-                            android:layout_width="128dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
                             android:text="@string/browse_manga"

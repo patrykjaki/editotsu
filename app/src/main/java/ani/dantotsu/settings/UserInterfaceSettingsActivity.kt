@@ -2,6 +2,7 @@ package ani.dantotsu.settings
 
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.home.HomeBanner
+import ani.dantotsu.media.CoverShape
 import ani.dantotsu.media.CoverSize
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.others.IconTile
@@ -197,6 +198,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                         ?.let { hidden -> c.getString(R.string.info_sections_hidden, hidden.joinToString(", ") { c.getString(it.label) }) }
                 },
                 onClick = { host, _ -> InfoSection.edit(host.activity, host::refresh) }),
+            actionRow(PrefName.CoverShape.name, R.string.cover_shape, icon = R.drawable.ic_tri_box_blank,
+                keys = listOf(PrefName.CoverShape),
+                current = { c -> c.getString(CoverShape.chosen().label) },
+                onClick = { host, _ -> CoverShape.pick(host.activity) { reloadTheme(host) } }),
             choiceRow(PrefName.CoverSize, R.string.cover_size, R.drawable.ic_round_grid_view_24,
                 labels = { c -> CoverSize.entries.map { c.getString(it.label) } }),
             switchRow(PrefName.CarouselClearLogo, R.string.carousel_clearlogo, icon = R.drawable.ic_round_auto_awesome_24,

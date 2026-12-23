@@ -44,6 +44,11 @@
         <item name="cornerSize">16dp</item>
     </style>
 
+    <style name="coverImageView" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/coverCorner</item>
+    </style>
+
     <style name="roundedImageViewSmall" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">8dp</item>

@@ -8,4 +8,11 @@
     <declare-styleable name="Xpandable">
         <attr name="isExpanded" format="boolean" />
     </declare-styleable>
+
+    <!-- Corners of covers, set by the theme (ani.dantotsu.media.CoverShape). -->
+    <attr name="coverCorner" format="dimension" />
+    <attr name="coverCornerSmall" format="dimension" />
+    <!-- Space between the text of a corner badge and the side of the cover; more on round corners. -->
+    <attr name="coverCountInset" format="dimension" />
+    <attr name="coverScoreInset" format="dimension" />
 </resources>

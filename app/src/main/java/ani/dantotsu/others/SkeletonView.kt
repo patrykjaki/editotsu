@@ -1,5 +1,7 @@
 package ani.dantotsu.others
 
+import ani.dantotsu.R
+import android.util.TypedValue
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -73,6 +75,14 @@ class SkeletonView @JvmOverloads constructor(
     private val shineColor
         get() = if (onCard) ColorUtils.blendARGB(cardColor, surface, 0.7f)
         else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, if (darkSurface) 18 else 8), surface)
+
+    private val coverCorner = corner(R.attr.coverCorner, 16)
+    private val coverCornerSmall = corner(R.attr.coverCornerSmall, 12)
+
+    private fun corner(attr: Int, fallbackDp: Int): Float {
+        val value = TypedValue()
+        return if (context.theme.resolveAttribute(attr, value, true)) value.getDimension(resources.displayMetrics) else fallbackDp * dp
+    }
 
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -281,7 +291,7 @@ class SkeletonView @JvmOverloads constructor(
         val top = cellTop + 6 * dp
         val right = left + COVER_W_DP * scale * dp
         val bottom = top + COVER_H_DP * scale * dp
-        canvas.drawRoundRect(left, top, right, bottom, 16 * dp, 16 * dp, blockPaint)
+        canvas.drawRoundRect(left, top, right, bottom, coverCorner, coverCorner, blockPaint)
         pill(canvas, left, bottom + 13 * dp, right - 6 * dp, 11 * dp)
         pill(canvas, left, bottom + 31 * dp, left + COVER_W_DP * scale * 0.55f * dp, 11 * dp)
     }
@@ -606,7 +616,7 @@ class SkeletonView @JvmOverloads constructor(
             cardPaint.alpha = fade
             blockPaint.alpha = fade
             canvas.drawRoundRect(side, top, end, top + cardH, 16 * dp, 16 * dp, cardPaint)
-            canvas.drawRoundRect(side + pad, top + pad, side + pad + coverW, top + pad + coverH, 12 * dp, 12 * dp, blockPaint)
+            canvas.drawRoundRect(side + pad, top + pad, side + pad + coverW, top + pad + coverH, coverCornerSmall, coverCornerSmall, blockPaint)
             val bottom = top + cardH - pad - 4 * dp
             pill(canvas, textStart, bottom - 12 * dp, textStart + textWidth * 0.38f, 12 * dp)
             pill(canvas, textStart, bottom - 34 * dp, textStart + textWidth * 0.65f, 14 * dp)

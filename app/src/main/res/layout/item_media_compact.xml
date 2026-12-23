@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:translationZ="8dp"
-            app:cardCornerRadius="16dp"
+            app:cardCornerRadius="?attr/coverCorner"
             app:cardElevation="4dp">
 
             <com.google.android.material.imageview.ShapeableImageView
@@ -32,7 +32,7 @@
                 android:layout_height="154dp"
                 android:scaleType="centerCrop"
                 android:transitionName="mediaCover"
-                app:shapeAppearanceOverlay="@style/roundedImageView"
+                app:shapeAppearanceOverlay="@style/coverImageView"
                 tools:ignore="ContentDescription,ImageContrastCheck"
                 tools:srcCompat="@tools:sample/backgrounds/scenic" />
 
@@ -46,7 +46,7 @@
                 android:backgroundTintMode="multiply"
                 android:orientation="horizontal"
                 android:paddingStart="8dp"
-                android:paddingEnd="6dp">
+                android:paddingEnd="?attr/coverScoreInset">
 
                 <TextView
                     android:id="@+id/itemCompactScore"
@@ -83,7 +83,7 @@
                 android:includeFontPadding="false"
                 android:minWidth="28dp"
                 android:maxLines="1"
-                android:paddingStart="8dp"
+                android:paddingStart="?attr/coverCountInset"
                 android:paddingEnd="12dp"
                 android:textColor="?attr/colorOnPrimary"
                 android:textSize="12sp"

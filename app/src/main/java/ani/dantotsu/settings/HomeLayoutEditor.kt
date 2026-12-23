@@ -7,11 +7,14 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isInvisible
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
+import ani.dantotsu.databinding.ItemChoiceGroupBinding
 import ani.dantotsu.databinding.ItemHomeLayoutBinding
 import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
@@ -26,7 +29,7 @@ object HomeLayoutEditor {
     /** Every change is stored at once; [onChanged] runs when the sheet closes, if there was one. */
     fun show(activity: Activity, onChanged: () -> Unit) {
         val shownBefore = visibility()
-        val rowsBefore = rows()
+        val orderBefore = order()
         val adapter = Adapter(activity.resources.getStringArray(R.array.home_layouts))
         val list = RecyclerView(activity).apply {
             layoutManager = LinearLayoutManager(activity)
@@ -46,33 +49,56 @@ object HomeLayoutEditor {
                 val shownChanged = visibility() != shownBefore
                 // a row turned on has not been loaded yet
                 if (shownChanged) Refresh.activity[1]?.value = true
-                if (shownChanged || rows() != rowsBefore) onChanged()
+                if (shownChanged || order() != orderBefore) onChanged()
             },
         )
     }
 
     private fun visibility() = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
 
-    /** The fixed row first, then the ones that can be moved. */
-    private fun rows() = listOf(HomeLayoutDefaults.FIXED_INDEX) +
-        HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))
+    private fun order() = HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))
 
-    private class Adapter(private val names: Array<String>) : RecyclerView.Adapter<Adapter.Holder>() {
+    /**
+     * The rows on Home as they are there, which can be moved, and under a header the hidden ones. A
+     * row that is switched on goes to the end of Home.
+     */
+    private class Adapter(private val names: Array<String>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         class Holder(val b: ItemHomeLayoutBinding) : RecyclerView.ViewHolder(b.root)
+        class HeaderHolder(b: ItemChoiceGroupBinding) : RecyclerView.ViewHolder(b.root)
 
-        private val rows = rows().toMutableList()
-        private val shown = visibility().toMutableList()
+        private val visible = visibility().toMutableList()
+        private val shown = mutableListOf<Int>()
+        private val hidden = mutableListOf<Int>()
+        private var items = emptyList<Int>()
+
+        init {
+            load()
+            items = layout()
+        }
+
+        private fun load() {
+            val (on, off) = HomeLayoutDefaults.shownAndHidden(order(), visible)
+            shown.clear()
+            shown += on
+            hidden.clear()
+            hidden += off
+        }
+
+        private fun layout() = listOf(HomeLayoutDefaults.FIXED_INDEX) + shown + (if (hidden.isEmpty()) emptyList() else listOf(HEADER) + hidden)
+
+        private fun movable(position: Int) = position in 1..shown.size
 
         val touch = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun getDragDirs(list: RecyclerView, holder: RecyclerView.ViewHolder) =
-                if (holder.bindingAdapterPosition == 0) 0 else super.getDragDirs(list, holder)
+                if (movable(holder.bindingAdapterPosition)) super.getDragDirs(list, holder) else 0
 
             override fun onMove(list: RecyclerView, holder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
                 val from = holder.bindingAdapterPosition
                 val to = target.bindingAdapterPosition
-                if (from < 1 || to < 1) return false
-                rows.add(to, rows.removeAt(from))
+                if (!movable(from) || !movable(to)) return false
+                shown.add(to - 1, shown.removeAt(from - 1))
+                items = layout()
                 notifyItemMoved(from, to)
                 holder.itemView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 return true
@@ -90,45 +116,82 @@ object HomeLayoutEditor {
 
             override fun clearView(list: RecyclerView, holder: RecyclerView.ViewHolder) {
                 super.clearView(list, holder)
-                PrefManager.setVal(PrefName.HomeLayoutOrder, rows.drop(1))
+                saveOrder()
                 // the corners follow the new places
-                list.post { notifyItemRangeChanged(0, rows.size) }
+                list.post { notifyItemRangeChanged(0, items.size, REBIND) }
             }
         })
 
-        @SuppressLint("NotifyDataSetChanged")
-        fun reload() {
-            rows.clear()
-            rows += rows()
-            shown.clear()
-            shown += visibility()
-            notifyDataSetChanged()
+        private fun saveOrder() = PrefManager.setVal(PrefName.HomeLayoutOrder, shown + hidden)
+
+        private fun set(row: Int, on: Boolean) {
+            visible[row] = on
+            PrefManager.setVal(PrefName.HomeLayout, visible.toList())
+            if (row == HomeLayoutDefaults.FIXED_INDEX) return
+            shown -= row
+            hidden -= row
+            if (on) shown += row else hidden.add(0, row)
+            saveOrder()
+            show()
         }
 
-        override fun getItemCount() = rows.size
+        fun reload() {
+            visible.clear()
+            visible += visibility()
+            load()
+            show()
+        }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            Holder(ItemHomeLayoutBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+        private fun show() {
+            val old = items
+            val new = layout()
+            items = new
+            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize() = old.size
+                override fun getNewListSize() = new.size
+                override fun areItemsTheSame(from: Int, to: Int) = old[from] == new[to]
+                override fun areContentsTheSame(from: Int, to: Int) = true
+            }).dispatchUpdatesTo(this)
+            notifyItemRangeChanged(0, new.size, REBIND)
+        }
+
+        override fun getItemCount() = items.size
+
+        override fun getItemViewType(position: Int) = if (items[position] == HEADER) 1 else 0
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(parent.context)
+            if (viewType == 0) return Holder(ItemHomeLayoutBinding.inflate(inflater, parent, false))
+            return HeaderHolder(ItemChoiceGroupBinding.inflate(inflater, parent, false).apply { groupTitle.setText(R.string.home_rows_hidden) })
+        }
 
         @SuppressLint("ClickableViewAccessibility")
-        override fun onBindViewHolder(holder: Holder, position: Int) = with(holder.b) {
-            val row = rows[position]
-            SettingsCards.apply(root, first = position == 0, last = position == rows.lastIndex, onSheet = true)
-            itemHomeLayoutTitle.text = names[row]
-            itemHomeLayoutSwitch.contentDescription = names[row]
-            itemHomeLayoutSwitch.setOnCheckedChangeListener(null)
-            itemHomeLayoutSwitch.isChecked = shown[row]
-            itemHomeLayoutSwitch.setOnCheckedChangeListener { _, on ->
-                shown[row] = on
-                PrefManager.setVal(PrefName.HomeLayout, shown.toList())
-            }
-            root.setOnClickListener { itemHomeLayoutSwitch.toggle() }
-            val fixed = position == 0
-            itemHomeLayoutDragHandle.setImageResource(if (fixed) R.drawable.ic_pin else R.drawable.ic_round_drag_handle_24)
-            itemHomeLayoutDragHandle.setOnTouchListener(if (fixed) null else View.OnTouchListener { _, event ->
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val b = (holder as? Holder)?.b ?: return
+            val row = items[position]
+            SettingsCards.apply(
+                b.root, onSheet = true,
+                first = position == 0 || items[position - 1] == HEADER,
+                last = position == items.lastIndex || items[position + 1] == HEADER,
+            )
+            b.itemHomeLayoutTitle.text = names[row]
+            b.itemHomeLayoutSwitch.contentDescription = names[row]
+            b.itemHomeLayoutSwitch.setOnCheckedChangeListener(null)
+            b.itemHomeLayoutSwitch.isChecked = visible[row]
+            b.itemHomeLayoutSwitch.setOnCheckedChangeListener { _, on -> set(row, on) }
+            b.root.setOnClickListener { b.itemHomeLayoutSwitch.toggle() }
+            val movable = movable(position)
+            b.itemHomeLayoutDragHandle.isInvisible = !movable && position != 0
+            b.itemHomeLayoutDragHandle.setImageResource(if (position == 0) R.drawable.ic_pin else R.drawable.ic_round_drag_handle_24)
+            b.itemHomeLayoutDragHandle.setOnTouchListener(if (!movable) null else View.OnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) touch.startDrag(holder)
                 false
             })
         }
     }
+
+    private const val HEADER = -1
+
+    /** A payload: the row on the screen is bound again in place, without a cross-fade. */
+    private val REBIND = Any()
 }

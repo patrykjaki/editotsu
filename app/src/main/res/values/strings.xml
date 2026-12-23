@@ -1496,6 +1496,12 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="cover_episode_count_below">Under the title</string>
     <string name="cover_episode_count_new">New on the cover</string>
     <string name="cover_episode_count_off">Off</string>
+    <string name="cover_shape">Cover shape</string>
+    <string name="cover_shape_round">Round</string>
+    <string name="cover_shape_soft">Soft</string>
+    <string name="cover_shape_square">Square</string>
+    <string name="home_rows_hidden">Hidden</string>
+    <string name="nothing_planned">Nothing planned yet</string>
     <string name="cover_score">Scores on covers</string>
     <string name="title_opens_on">Anime and manga open on</string>
     <string name="title_opens_on_last">The tab you left</string>

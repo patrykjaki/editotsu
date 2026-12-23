@@ -45,7 +45,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerHighest"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="?attr/coverCornerSmall"
                 app:cardElevation="0dp"
                 app:strokeWidth="0dp">
 
@@ -68,7 +68,7 @@
                     android:backgroundTintMode="multiply"
                     android:orientation="horizontal"
                     android:paddingStart="8dp"
-                    android:paddingEnd="6dp">
+                    android:paddingEnd="?attr/coverScoreInset">
 
                     <TextView
                         android:id="@+id/itemCompactScore"

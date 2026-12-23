@@ -11,6 +11,7 @@ import android.view.Window
 import android.view.WindowManager
 import ani.dantotsu.R
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.media.CoverShape
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.color.DynamicColors
@@ -53,6 +54,8 @@ class ThemeManager(private val context: Activity) {
             val theme: String = PrefManager.getVal(PrefName.Theme)
             context.setTheme(styleResFor(theme, useOLED))
         }
+        // after the theme, which has the default corners
+        context.theme.applyStyle(CoverShape.chosen().overlay, true)
         window.decorView.layoutDirection = View.LAYOUT_DIRECTION_LTR
         // one place for every screen: dark icons on light backgrounds, light on dark. Screens with
         // artwork under the status bar (home banners, media page, character banner, player,
