@@ -1,12 +1,5 @@
 package ani.dantotsu.media
 
-import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.others.bindBack
-import ani.dantotsu.others.TabScrollable
-import ani.dantotsu.others.PageActivity
-import androidx.fragment.app.activityViewModels
-import ani.dantotsu.others.bindFoldingChoices
-import ani.dantotsu.others.showCookie
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -14,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -25,6 +19,14 @@ import ani.dantotsu.databinding.ItemCalendarDayBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.media.calendar.CalendarDayFragment
 import ani.dantotsu.media.calendar.CalendarWeek
+import ani.dantotsu.others.PageActivity
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.bindBack
+import ani.dantotsu.others.bindFoldingChoices
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.showCookie
+import ani.dantotsu.others.showError
+import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.statusBarHeight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -78,7 +80,11 @@ class CalendarPage : Fragment(), TabScrollable {
         model.getCalendar().observe(viewLifecycleOwner) { week ->
             if (week == null) return@observe
             binding.calendarLoading.visibility = View.GONE
-            binding.calendarFailed.visibility = if (week.isEmpty()) View.VISIBLE else View.GONE
+            if (week.isEmpty()) binding.calendarFailed.showError(R.string.calendar_failed) {
+                binding.calendarFailed.hide()
+                binding.calendarLoading.visibility = View.VISIBLE
+                reload()
+            } else binding.calendarFailed.hide()
             show(week)
         }
 

@@ -89,6 +89,8 @@
     </string-array>
 
     <string name="nothing_here">Nothing here</string>
+    <string name="forum_load_failed">Couldn\'t load the forum</string>
+    <string name="title_load_failed">Couldn\'t load this title. Check your connection.</string>
     <string name="feed_load_failed">Couldn\'t load the feed</string>
     <string name="retry">Retry</string>
     <string name="total">Total</string>
@@ -2145,7 +2147,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="calendar_dubbed">Dubbed</string>
     <string name="calendar_day_empty">Nothing airs this day.</string>
     <string name="calendar_day_empty_filtered">Nothing from this filter airs this day.</string>
-    <string name="calendar_failed">Couldn\'t load the calendar. Check your connection and open it again.</string>
+    <string name="calendar_failed">Couldn\'t load the calendar. Check your connection.</string>
     <string name="calendar_coming_up">Coming up</string>
     <string name="calendar_aired">Aired</string>
     <!-- time of day, then how far away it is: "13:25 · In 35 min." -->
@@ -2189,7 +2191,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="search_empty_title">No results</string>
     <string name="search_empty_query">Try a different spelling or another search type.</string>
     <string name="search_empty_filtered">Try different keywords or reset your filters.</string>
-    <string name="search_failed">Couldn\'t load results. Check your connection and try again.</string>
+    <string name="search_failed">Couldn\'t load results</string>
     <string name="search_idle_subtitle">Type a name to start searching.</string>
     <string name="watch_order_role_coming">%1$s, %2$s</string>
     <string name="watch_order_finished_cd">%1$s, completed</string>
@@ -2331,7 +2333,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="stats_switch_to_manga">View manga stats</string>
     <string name="stats_switch_to_anime">View anime stats</string>
     <string name="stats_error_title">Couldn\'t load stats</string>
-    <string name="stats_error_body">Check your connection and try again.</string>
+    <string name="check_connection">Check your connection and try again.</string>
     <string name="stats_retry">Try again</string>
     <string name="stats_format_title">Format</string>
     <string name="stats_status_title">Status</string>

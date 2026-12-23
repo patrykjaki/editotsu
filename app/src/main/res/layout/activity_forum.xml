@@ -197,15 +197,9 @@
                 android:overScrollMode="always"
                 android:paddingBottom="80dp" />
 
-            <TextView
-                android:id="@+id/forumEmptyText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:text="@string/nothing_here"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:visibility="gone" />
+            <include
+                android:id="@+id/forumEmpty"
+                layout="@layout/view_empty_state" />
         </FrameLayout>
     </ani.dantotsu.others.OverscrollRefreshLayout>
 

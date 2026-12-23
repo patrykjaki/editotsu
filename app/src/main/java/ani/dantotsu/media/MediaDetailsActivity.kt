@@ -64,9 +64,13 @@ import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.util.LauncherWrapper
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import ani.dantotsu.databinding.ViewEmptyStateBinding
 import ani.dantotsu.others.ExpressiveTabPill
 import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.animatorsEnabled
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.showError
+import ani.dantotsu.tryWithSuspend
 import com.flaviofaria.kenburnsview.RandomTransitionGenerator
 import com.google.android.material.appbar.AppBarLayout
 import kotlinx.coroutines.CoroutineScope
@@ -154,24 +158,34 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         }
         pendingId = id
         pendingMalId = savedMalId ?: 0
-        setContentView(FrameLayout(this).apply {
-            addView(
-                ProgressBar(this@MediaDetailsActivity),
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER
-                )
+        val page = FrameLayout(this)
+        val progress = ProgressBar(this)
+        page.addView(
+            progress,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
             )
-        })
-        lifecycleScope.launch {
-            val fetched = withContext(Dispatchers.IO) {
-                fetchMedia(id, intentId, savedMalId)
+        )
+        val failed = ViewEmptyStateBinding.inflate(layoutInflater, page, true)
+        setContentView(page)
+        fun load() {
+            progress.isVisible = true
+            failed.hide()
+            lifecycleScope.launch {
+                val fetched = withContext(Dispatchers.IO) {
+                    tryWithSuspend(snackbar = false) { fetchMedia(id, intentId, savedMalId) }
+                }
+                if (isFinishing || isDestroyed) return@launch
+                // A failed fetch falls back to the media the screen was opened with.
+                val shown = fetched ?: intentMedia
+                if (shown != null) return@launch setUp(shown)
+                progress.isVisible = false
+                failed.showError(R.string.title_load_failed, ::load)
             }
-            if (isFinishing || isDestroyed) return@launch
-            // A failed fetch falls back to the media the screen was opened with.
-            setUp(fetched ?: intentMedia ?: emptyMedia())
         }
+        load()
     }
 
     private suspend fun fetchMedia(id: Int, intentId: Int?, savedMalId: Int?): Media? {

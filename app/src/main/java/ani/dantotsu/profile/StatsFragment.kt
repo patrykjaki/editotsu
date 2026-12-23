@@ -301,7 +301,7 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val b = binding
         b.statisticList.isVisible = false
         b.statsEmptyTitle.setText(R.string.stats_error_title)
-        b.statsEmptyBody.setText(R.string.stats_error_body)
+        b.statsEmptyBody.setText(R.string.check_connection)
         b.statsEmptyAction.setText(R.string.stats_retry)
         b.statsEmptyAction.isVisible = true
         b.statsEmptyAction.setOnClickListener { fetchStatistics(forceRefresh = true) }

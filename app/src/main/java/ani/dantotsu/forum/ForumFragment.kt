@@ -21,6 +21,9 @@ import ani.dantotsu.connections.anilist.api.ForumThread
 import ani.dantotsu.databinding.ActivityForumBinding
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.hide
+import ani.dantotsu.others.showEmpty
+import ani.dantotsu.others.showError
 import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.others.useChoiceChips
 import ani.dantotsu.px
@@ -181,7 +184,7 @@ class ForumFragment : Fragment(), TabScrollable {
             adapter.clear()
             adapter.addAll(list.threads.map { ForumThreadItem(it, requireActivity()) })
             binding.forumProgressBar.isVisible = false
-            binding.forumEmptyText.isVisible = adapter.itemCount == 0
+            showEmptyOrHide()
         } else if (embedded && !isResumed) {
             loadDeferred = true
         } else {
@@ -210,6 +213,10 @@ class ForumFragment : Fragment(), TabScrollable {
         super.onDestroyView()
     }
 
+    private fun showEmptyOrHide() {
+        if (adapter.itemCount == 0) binding.forumEmpty.showEmpty() else binding.forumEmpty.hide()
+    }
+
     private fun loadThreads(refresh: Boolean) {
         if (_binding == null) return
         val generation: Int
@@ -221,7 +228,7 @@ class ForumFragment : Fragment(), TabScrollable {
             page = 1
             binding.forumProgressBar.isVisible = true
             binding.forumRecyclerView.visibility = View.INVISIBLE
-            binding.forumEmptyText.isVisible = false
+            binding.forumEmpty.hide()
         } else {
             val next = gate.requestNext() ?: return
             generation = next.generation
@@ -231,19 +238,25 @@ class ForumFragment : Fragment(), TabScrollable {
         val search = currentSearch
 
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            val res = try {
+            val loaded = try {
                 Anilist.query.getThreads(
                     categoryId = category,
                     search = search,
                     page = page
-                )
+                )?.data?.page
             } catch (_: Exception) {
+                null
+            }
+            if (loaded == null) {
                 withContext(Dispatchers.Main) {
                     gate.fail(generation)
                     _binding?.let { b ->
                         b.forumProgressBar.isVisible = false
                         b.forumRecyclerView.isVisible = true
                         b.forumSwipeRefresh.isRefreshing = false
+                        if (adapter.itemCount == 0) {
+                            b.forumEmpty.showError(R.string.forum_load_failed) { loadThreads(refresh = true) }
+                        }
                     }
                 }
                 return@launch
@@ -256,8 +269,8 @@ class ForumFragment : Fragment(), TabScrollable {
                 b.forumRecyclerView.isVisible = true
                 b.forumSwipeRefresh.isRefreshing = false
 
-                val threads = res?.data?.page?.threads ?: emptyList()
-                val hasNext = res?.data?.page?.pageInfo?.hasNextPage ?: false
+                val threads = loaded.threads ?: emptyList()
+                val hasNext = loaded.pageInfo?.hasNextPage ?: false
                 if (!gate.finish(generation, page, hasNext)) return@withContext
 
                 if (refresh) {
@@ -272,7 +285,7 @@ class ForumFragment : Fragment(), TabScrollable {
                     list.threads.addAll(threads)
                 }
 
-                b.forumEmptyText.isVisible = adapter.itemCount == 0
+                showEmptyOrHide()
             }
         }
     }

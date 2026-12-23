@@ -676,8 +676,8 @@ class SearchFragment : Fragment(), SearchHost {
 
             UiState.ERROR -> {
                 updateTopBarSurface(false)
-                binding.searchEmptyTitle.setText(R.string.search_empty_title)
-                binding.searchEmptyMessage.setText(R.string.search_failed)
+                binding.searchEmptyTitle.setText(R.string.search_failed)
+                binding.searchEmptyMessage.setText(R.string.check_connection)
                 binding.searchEmptyAction.isVisible = true
                 binding.searchEmptyAction.setText(R.string.picker_retry)
                 binding.searchEmptyAction.setOnClickListener { search(debounceMs = 0L) }
