@@ -1,5 +1,6 @@
 package ani.dantotsu.parsers
 
+import ani.dantotsu.torrent.BatchEpisode
 import me.xdrop.fuzzywuzzy.FuzzySearch
 
 /** Synonym searches autoSearch tries at most, after the main and romaji titles. */
@@ -39,4 +40,26 @@ private fun isOtherWord(a: String, b: String): Boolean {
     fun word(s: String) = s.filter { it.isLetterOrDigit() || it.isWhitespace() }.trim()
     val (short, long) = listOf(word(a), word(b)).sortedBy { it.length }
     return short.isNotEmpty() && ' ' !in long && long.startsWith(short) && long.length - short.length >= 2
+}
+
+/** Below this two names are different works, whatever their season words say. */
+private const val RELATED_SCORE = 50
+
+/**
+ * The [closest] result, unless only its season looks like the show ("RIN-NE 3rd Season" for
+ * "[Oshi no Ko] 3rd Season"). A source that knows the show by a name we don't ("My Star Season 3")
+ * lists it first when asked for the main title, so its first result of the same season is taken then.
+ */
+internal fun sameShowOrFirst(closest: String, listed: List<String>, titles: List<String>): String {
+    if (titles.any { isRelated(closest, it) }) return closest
+    val season = titles.firstNotNullOfOrNull(BatchEpisode::seasonIn) ?: 1
+    return listed.firstOrNull()?.takeIf { (BatchEpisode.seasonIn(it) ?: 1) == season } ?: closest
+}
+
+private fun isRelated(candidate: String, title: String): Boolean {
+    fun name(s: String) = BatchEpisode.withoutSeason(s).lowercase()
+        .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").trim().replace(Regex(" +"), " ")
+    val a = name(candidate)
+    val b = name(title)
+    return " $a " in " $b " || " $b " in " $a " || titleMatchScore(a, b) >= RELATED_SCORE
 }

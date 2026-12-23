@@ -138,6 +138,8 @@ class OneTapPlayCoordinator(
             val episodeKey: String?,
             val forcePicker: Boolean,
             val message: String? = null,
+            /** The source gave its videos and none is the remembered one: asking again changes nothing. */
+            val noMatch: Boolean = false,
         ) : ResolveOutcome
     }
 
@@ -239,7 +241,7 @@ class OneTapPlayCoordinator(
                     targetKey = cachedTarget.key,
                 )
                 if (cachedOutcome is ResolveOutcome.Ready) return cachedOutcome
-                if (cachedOutcome is ResolveOutcome.Fallback && cachedOutcome.message != null) {
+                if (cachedOutcome is ResolveOutcome.Fallback && (cachedOutcome.message != null || cachedOutcome.noMatch)) {
                     return cachedOutcome
                 }
             }
@@ -287,6 +289,7 @@ class OneTapPlayCoordinator(
         var chosenVideoIndex = 0
         var resolvedExactKey: String? = null
         var resolvedViaRecovery = false
+        var noMatch = false
 
         if (plan.isDownloadedSource) {
             val all = loadAllExtractors(parser, link, ep.extra, sEpisode)
@@ -323,6 +326,7 @@ class OneTapPlayCoordinator(
         if (chosenExtractor == null && (plan.hasExactKey || plan.hasFamily)) {
             val all = loadAllExtractors(parser, link, ep.extra, sEpisode)
             if (all.isNotEmpty()) {
+                noMatch = true
                 val recovery = RecoveryCoordinator.resolve(
                     storedExactKey = storedExactKey,
                     storedFamily = storedFamily,
@@ -348,7 +352,7 @@ class OneTapPlayCoordinator(
         }
 
         val extractor = chosenExtractor
-            ?: return ResolveOutcome.Fallback(targetKey, forcePicker = true)
+            ?: return ResolveOutcome.Fallback(targetKey, forcePicker = true, noMatch = noMatch)
         var picked = extractor.videos.getOrNull(chosenVideoIndex)
             ?: return ResolveOutcome.Fallback(targetKey, forcePicker = true)
 

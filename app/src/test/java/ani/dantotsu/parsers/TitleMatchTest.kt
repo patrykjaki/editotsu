@@ -61,6 +61,27 @@ class TitleMatchTest {
     }
 
     @Test
+    fun `a shared season alone is not the same show`() {
+        val titles = listOf("OSHI NO KO Season 3", "[Oshi no Ko] 3rd Season", "[MOJA GWIAZDA] Sezon 3")
+        val listed = listOf("My Star Season 3", "Kirby 3D", "Stitch: Season 3", "My Star: Season 2")
+        assertEquals("My Star Season 3", sameShowOrFirst("RIN-NE 3rd Season", listed, titles))
+        assertEquals("another season is no better", "RIN-NE 3rd Season", sameShowOrFirst("RIN-NE 3rd Season", listed.reversed(), titles))
+        assertEquals("[Oshi no Ko] 3rd Season", sameShowOrFirst("[Oshi no Ko] 3rd Season", listed, titles))
+    }
+
+    @Test
+    fun `short, translated and longer names of the same show are kept`() {
+        mapOf(
+            "Bleach" to "Bleach: Thousand-Year Blood War",
+            "Ataque a los Titanes" to "Attack on Titan",
+            "Haikyuu!! 3rd Season" to "Haikyu!! 3rd Season",
+            "Re:ZERO -Starting Life in Another World- Season 3" to "Re:Zero Season 3",
+        ).forEach { (closest, title) ->
+            assertEquals(closest, sameShowOrFirst(closest, listOf("Something Else"), listOf(title)))
+        }
+    }
+
+    @Test
     fun `a short name alone still sends the search on to the other titles`() {
         assertTrue(titleMatchScore("Bleach", "Bleach: Thousand-Year Blood War") < 80)
     }

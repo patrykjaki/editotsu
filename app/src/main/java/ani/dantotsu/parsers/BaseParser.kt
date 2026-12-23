@@ -154,6 +154,11 @@ abstract class BaseParser {
                     }
                 }
             }
+            response = response?.let { closest ->
+                val titles = listOf(mainName, romaji) + mediaObj.synonyms
+                val name = sameShowOrFirst(closest.name, results.map { it.name }, titles.filter { it.isNotBlank() })
+                if (name == closest.name) closest else results.first()
+            }
             if (response == null) setUserText(currContext()?.getString(R.string.source_nothing_found, mainName) ?: "")
             saveShowResponse(mediaObj.id, response)
         }

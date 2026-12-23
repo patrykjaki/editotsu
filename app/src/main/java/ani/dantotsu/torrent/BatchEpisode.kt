@@ -45,7 +45,9 @@ object BatchEpisode {
     private fun words(text: String): List<String> =
         text.lowercase().split(Regex("""[^\p{L}]+""")).filter { it.length > 1 && it != "season" }
 
-    private fun seasonIn(text: String): Int? =
+    internal fun withoutSeason(text: String) = text.replace(SEASON, " ")
+
+    internal fun seasonIn(text: String): Int? =
         (SEASON_EPISODE.find(text) ?: SEASON.findAll(text).lastOrNull())
             ?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toInt()
 
