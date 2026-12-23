@@ -3,6 +3,7 @@ package ani.dantotsu.settings
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.home.HomeBanner
 import ani.dantotsu.media.CoverSize
+import ani.dantotsu.media.InfoSection
 import ani.dantotsu.others.IconTile
 import ani.dantotsu.databinding.SheetNavTabsBinding
 import ani.dantotsu.databinding.ItemIconTileBinding
@@ -185,6 +186,13 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 labels = { c -> COVER_COUNT_LABELS.map { c.getString(it) } },
                 details = { c -> COVER_COUNT_DETAILS.map { c.getString(it) } },
                 onChange = redraw),
+            actionRow(PrefName.HiddenInfoSections.name, R.string.info_sections, icon = R.drawable.ic_round_info_24,
+                keys = listOf(PrefName.HiddenInfoSections),
+                current = { c ->
+                    InfoSection.hidden().takeIf { it.isNotEmpty() }
+                        ?.let { hidden -> c.getString(R.string.info_sections_hidden, hidden.joinToString(", ") { c.getString(it.label) }) }
+                },
+                onClick = { host, _ -> InfoSection.edit(host.activity, host::refresh) }),
             choiceRow(PrefName.CoverSize, R.string.cover_size, R.drawable.ic_round_grid_view_24,
                 labels = { c -> CoverSize.entries.map { c.getString(it.label) } }),
             switchRow(PrefName.CarouselClearLogo, R.string.carousel_clearlogo, icon = R.drawable.ic_round_auto_awesome_24,

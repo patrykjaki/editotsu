@@ -18,6 +18,7 @@ import android.widget.Toast
 import android.content.res.ColorStateList
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
+import androidx.core.view.children
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -168,9 +169,12 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
      * title first in bold, then the synonyms. Plain text, not chips: tapping a title copies it.
      * Long lists collapse after three, with the same toggle as the synopsis.
      */
+    private var hiddenSections = emptySet<InfoSection>()
+
     private fun bindOtherTitles(media: Media) {
         val shown = media.userPreferredName
-        val titles = (listOf(media.name, media.nameRomaji) + media.synonyms)
+        val names = if (InfoSection.OTHER_TITLES in hiddenSections) emptyList() else listOf(media.name, media.nameRomaji) + media.synonyms
+        val titles = names
             .mapNotNull { it?.trim()?.takeIf { t -> t.isNotEmpty() && t != "null" } }
             .distinctBy { it.lowercase() }
             .filterNot { it.equals(shown, ignoreCase = true) }
@@ -247,7 +251,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private fun displayAnimeAdaptation(adaptation: MangaAnimeUtil.AnimeAdaptation) {
         val box = binding.mediaAnimeAdaptation
         val card = binding.mediaAnimeAdaptationCard
-        if (!adaptation.hasAdaptation) {
+        if (!adaptation.hasAdaptation || InfoSection.ADAPTATION in hiddenSections) {
             binding.mediaAnimeAdaptationText.fadeOut()
             card.fadeOut()
             return
@@ -277,7 +281,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private fun displayNextChapterPrediction(prediction: MangaAnimeUtil.NextRelease) {
         val box = binding.mediaNextChapterPrediction
         val card = binding.mediaNextChapterPredictionCard
-        if (prediction.error == null && prediction.nextReleaseDate != null) {
+        if (prediction.error == null && prediction.nextReleaseDate != null && InfoSection.NEXT_CHAPTER !in hiddenSections) {
             box.removeAllViews()
             fun chapter(raw: String?) = raw?.let { Regex("""[\d.]+""").find(it)?.value }
                 ?.let { getString(R.string.adaptation_chapter, it) } ?: raw
@@ -354,9 +358,17 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             b.mediaInfoFactsCard.isVisible = b.mediaInfoFactsList.childCount > 0
         }
 
-        model.getMedia().observe(viewLifecycleOwner) { media ->
+        lateinit var showMedia: (Media?) -> Unit
+        // holding a section's title chooses which ones there are
+        val editSections = View.OnLongClickListener {
+            it.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            InfoSection.edit(requireActivity()) { if (_binding != null) showMedia(model.getMedia().value) }
+            true
+        }
+        showMedia = { media ->
             if (media != null) {
                 loaded = true
+                hiddenSections = InfoSection.hidden()
 
                 binding.mediaInfoProgressBar.visibility = View.GONE
                 binding.mediaInfoContainer.visibility = View.VISIBLE
@@ -502,8 +514,14 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
                 val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
+                val mangaExtras = setOf(InfoSection.ADAPTATION, InfoSection.NEXT_CHAPTER)
                 if (media.manga != null && !offline) {
-                    model.loadMangaExtras(media)
+                    if (!hiddenSections.containsAll(mangaExtras)) model.loadMangaExtras(media)
+                    // the page is shown again after the choice of sections changed
+                    if (extrasObserved) {
+                        model.adaptation.value?.let { displayAnimeAdaptation(it) }
+                        model.nextRelease.value?.let { displayNextChapterPrediction(it) }
+                    }
 
                     if (!extrasObserved) {
                         extrasObserved = true
@@ -518,7 +536,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
                 bindOtherTitles(media)
                 // signed out, AniList answers with strangers instead of the people you follow
-                if (!media.users.isNullOrEmpty() && !offline && Anilist.token != null) {
+                if (InfoSection.FOLLOWING !in hiddenSections && !media.users.isNullOrEmpty() && !offline && Anilist.token != null) {
                     // a copy: adding "you" to the media's own list stacked one more row per emission
                     val users: ArrayList<User> = ArrayList(media.users ?: arrayListOf())
                     val currentUserId = Anilist.userid
@@ -556,7 +574,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         parent.addView(root)
                     }
                 }
-                if (media.trailer != null && !offline) {
+                if (InfoSection.TRAILER !in hiddenSections && media.trailer != null && !offline) {
                     @Suppress("DEPRECATION")
                     class MyChrome : WebChromeClient() {
                         private var mCustomView: View? = null
@@ -741,7 +759,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
                 // Openings & endings are on the Themes tab (MediaThemesFragment).
 
-                if (media.genres.isNotEmpty()) {
+                if (InfoSection.GENRES !in hiddenSections && media.genres.isNotEmpty()) {
                     val bind = ItemTitleGridBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
@@ -782,7 +800,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
-                if (media.tags.isNotEmpty() && !offline) {
+                if (InfoSection.TAGS !in hiddenSections && media.tags.isNotEmpty() && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
@@ -903,7 +921,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
-                if (!media.rankings.isNullOrEmpty() && !offline) {
+                if (InfoSection.RANKINGS !in hiddenSections && !media.rankings.isNullOrEmpty() && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
@@ -965,7 +983,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
-                if (media.externalLinks?.any { it.url != null } == true && !offline) {
+                if (InfoSection.LINKS !in hiddenSections && media.externalLinks?.any { it.url != null } == true && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
                         parent,
@@ -990,7 +1008,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
-                if ((!media.relations.isNullOrEmpty() || media.sequel != null || media.prequel != null) && !offline) {
+                if (InfoSection.RELATIONS !in hiddenSections && !offline) {
                     if (media.sequel != null || media.prequel != null) {
                         ItemQuelsBinding.inflate(
                             LayoutInflater.from(context),
@@ -1040,7 +1058,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
 
-                if (!offline) {
+                if (InfoSection.WATCH_ORDER !in hiddenSections && !offline) {
                     val isAnimeMedia = media.anime != null
                     ItemQuelsBinding.inflate(
                         LayoutInflater.from(context),
@@ -1096,7 +1114,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
 
-                if (!media.review.isNullOrEmpty()) {
+                if (InfoSection.REVIEWS !in hiddenSections && !media.review.isNullOrEmpty()) {
                         ItemTitleRecyclerBinding.inflate(
                             LayoutInflater.from(context),
                             parent,
@@ -1143,20 +1161,28 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
 
-                if (!media.relations.isNullOrEmpty() && !offline) {
+                if (InfoSection.RELATIONS !in hiddenSections && !media.relations.isNullOrEmpty() && !offline) {
                     addHorizontalSection(null, MediaAdaptor(0, media.relations!!, requireActivity()))
                 }
-                if (!media.characters.isNullOrEmpty() && !offline) {
+                if (InfoSection.CHARACTERS !in hiddenSections && !media.characters.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.characters, CharacterAdapter(media.characters!!))
                 }
-                if (!media.staff.isNullOrEmpty() && !offline) {
+                if (InfoSection.STAFF !in hiddenSections && !media.staff.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.staff, AuthorAdapter(media.staff!!))
                 }
-                if (!media.recommendations.isNullOrEmpty() && !offline) {
+                if (InfoSection.RECOMMENDED !in hiddenSections && !media.recommendations.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.recommended, MediaAdaptor(0, media.recommendations!!, requireActivity()))
                 }
+
+                val b = binding
+                val titles = listOf(b.mediaNextChapterPredictionText, b.mediaAnimeAdaptationText, b.mediaInfoOtherTitlesTitle) +
+                    parent.children.filter { it.tag == "dynamic_view" }.mapNotNull {
+                        it.findViewById<View>(R.id.itemTitle) ?: it.findViewById(R.id.mediaInfoTrailerText)
+                    }
+                titles.forEach { it.setOnLongClickListener(editSections) }
             }
         }
+        model.getMedia().observe(viewLifecycleOwner) { showMedia(it) }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val cornerTop = ObjectAnimator.ofFloat(binding.root, "radius", 0f, 32f).setDuration(200)
