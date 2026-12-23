@@ -24,6 +24,7 @@ class JikanFallbackTest {
     @After
     fun tearDown() {
         JikanQueries.testHttpHandler = null
+        JikanQueries.forgetDownServers()
         requestedUrls.clear()
     }
 
@@ -76,5 +77,26 @@ class JikanFallbackTest {
         assertTrue(res != null)
         assertEquals(1, requestedUrls.size)
         assertTrue(requestedUrls[0].startsWith("https://api.jikan.moe/v4"))
+    }
+
+    @Test
+    fun `a server that is down is asked last next time`() = runBlocking {
+        scriptedHandler(500, 200, 200)
+
+        JikanQueries().search("naruto")
+        JikanQueries().search("bleach")
+
+        assertEquals(3, requestedUrls.size)
+        assertTrue(requestedUrls[2].startsWith(JikanQueries.apiUrls[1]))
+        assertEquals(JikanQueries.apiUrls, JikanQueries.serverOrder(System.currentTimeMillis() + 6 * 60_000L))
+    }
+
+    @Test
+    fun `a missing title does not count as a server that is down`() = runBlocking {
+        scriptedHandler(404, 404, 404)
+
+        JikanQueries().search("naruto")
+
+        assertEquals(JikanQueries.apiUrls, JikanQueries.serverOrder())
     }
 }

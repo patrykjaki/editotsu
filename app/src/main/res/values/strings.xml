@@ -763,6 +763,7 @@
     <string name="error_message">Error: %1$s</string>
     <string name="install_step">Step: %1$s</string>
     <string name="review">Review</string>
+    <string name="view">View</string>
     <string name="reviews">Reviews</string>
     <string name="discord_rich_presence">Discord Rich Presence</string>
     <string name="view_profile_in_dantotsu">Editotsu profile</string>
@@ -850,7 +851,7 @@
     <string name="mal_login_cancelled">MAL login cancelled</string>
     <string name="mal_login_failed">MAL login failed</string>
     <string name="mal_login_unavailable">MyAnimeList login is unavailable in this build</string>
-    <string name="mal_login_session_invalid">Invalid or expired MAL login session</string>
+    <string name="mal_login_session_invalid">That sign-in page was open too long. Please sign in again.</string>
     <string name="refresh_token_load_failed">Refresh token: Failed to load saved token</string>
     <string name="refreshing_token_failed">Refreshing token failed</string>
     <string name="episode_release_countdown">Episode %1$d will be released in</string>
@@ -2141,7 +2142,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="list_sync_dropped">Dropped</string>
     <string name="list_sync_rewatching">Rewatching</string>
     <string name="list_sync_rereading">Rereading</string>
-    <string name="calendar_everything">Everything</string>
     <string name="calendar_filter_title">Show</string>
     <string name="calendar_my_list">My list</string>
     <string name="calendar_dubbed">Dubbed</string>
@@ -2544,6 +2544,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_paste">Paste URL</string>
     <string name="torrents_need_extension">Torrents need an extension that finds them</string>
     <string name="own_repositories">Our torrent extension on GitHub</string>
+    <string name="onboarding_torrents_title">Editotsu Torrents</string>
+    <string name="onboarding_torrents_desc">Built for our picker: audio, subtitles, codec, size and seeders.</string>
+    <string name="onboarding_torrents_added">Already in your repositories.</string>
     <string name="onboarding_repo_add">Add repository</string>
     <string name="onboarding_repo_added">Repository added</string>
     <string name="onboarding_repo_already_added">Already added</string>

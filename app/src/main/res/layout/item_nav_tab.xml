@@ -25,6 +25,7 @@
         android:layout_marginHorizontal="4dp"
         android:gravity="center"
         android:alpha="0"
+        android:textColor="?attr/colorOnSurface"
         android:fontFamily="@font/poppins_semi_bold"
         android:importantForAccessibility="no"
         android:includeFontPadding="false"

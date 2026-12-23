@@ -15,7 +15,6 @@ import ani.dantotsu.databinding.ItemRepositoryBinding
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ParserTestActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
-import ani.dantotsu.settings.ExtensionRowText
 import ani.dantotsu.settings.ProxyDialogFragment
 import ani.dantotsu.settings.SettingsGroupActivity
 import ani.dantotsu.settings.data.ProcessRestart
@@ -49,10 +48,8 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
 
     private val torrentsOn = { PrefManager.getVal<Boolean>(PrefName.TorrentEnabled) }
 
-    private fun ownRepositoryAdded(): Boolean {
-        val account = AddRepositoryBottomSheet.ownAccount(currContext() ?: return false)
-        return PrefManager.getVal<Set<String>>(PrefName.AnimeExtensionRepos).any { ExtensionRowText.isFromAccount(it, account) }
-    }
+    private fun ownRepositoryAdded(): Boolean =
+        currContext()?.let { AddRepositoryBottomSheet.ownRepositoryAdded(it) } ?: false
 
     override fun sections() = listOf(
         Section(R.string.settings_section_extensions, listOf(

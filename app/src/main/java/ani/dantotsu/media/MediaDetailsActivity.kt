@@ -53,6 +53,7 @@ import ani.dantotsu.notifications.comment.MediaNameFetch
 import ani.dantotsu.media.novel.NovelReadFragment
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
+import ani.dantotsu.others.IdMappers
 import ani.dantotsu.others.AndroidBug5497Workaround
 import ani.dantotsu.others.ImageViewDialog
 import ani.dantotsu.others.getSerialized
@@ -195,6 +196,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             // intent opens use the intent id; saved-state opens use the saved MAL id.
             val malId = intentId ?: savedMalId ?: id
             MAL.query.getAnimeDetails(malId)?.let { Media(it, true) }
+                // Notifications, widgets and links carry AniList ids, which MAL doesn't know.
+                ?: intentId?.let { IdMappers.getMalId(it) }?.let { MAL.query.getAnimeDetails(it) }?.let { Media(it, true) }
                 ?: MAL.query.getMangaDetails(malId)?.let { Media(it, false) }
         } else {
             Anilist.query.getMedia(id, false)

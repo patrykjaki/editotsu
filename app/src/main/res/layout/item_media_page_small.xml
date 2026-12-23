@@ -151,6 +151,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
+                        android:textColor="?attr/colorOnSurface"
                         android:fontFamily="@font/poppins_bold"
                         android:maxLines="2"
                         android:textSize="17sp"

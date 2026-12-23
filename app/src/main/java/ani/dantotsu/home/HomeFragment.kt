@@ -821,6 +821,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                                 Anilist.userid =
                                     PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)
                                         ?.toIntOrNull()
+                                if (Anilist.token != null) model.showSavedHome()
                                 getUserId(ctx) {
                                     load()
                                 }

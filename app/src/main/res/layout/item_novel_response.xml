@@ -49,6 +49,7 @@
                 android:id="@+id/itemEpisodeFiller"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:textColor="?attr/colorOnSurface"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:textSize="12sp"
                 tools:text="Downloaded" />

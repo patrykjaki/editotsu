@@ -82,6 +82,7 @@
         android:layout_gravity="center"
         android:layout_marginTop="4dp"
         android:alpha="0.5"
+        android:textColor="?attr/colorOnSurface"
         android:fontFamily="@font/poppins_semi_bold"
         android:text="Powered by KLIPY"
         android:textSize="10sp"

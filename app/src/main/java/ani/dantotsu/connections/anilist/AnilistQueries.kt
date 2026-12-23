@@ -101,6 +101,15 @@ class AnilistQueries {
     fun loadHomePageCacheStale(): Map<String, ArrayList<Media>>? =
         PrefManager.getNullableCustomVal("home_page_cache", null, HomePageCache::class.java)?.data
 
+    /**
+     * After an edit to the list: the saved home is out of date, but still better than empty rows
+     * on the next start. [loadHomePageCacheStale] shows it until AniList has answered.
+     */
+    fun markHomePageCacheOld() {
+        loadHomePageCacheStale()?.let { PrefManager.setCustomVal("home_page_cache", HomePageCache(it, 0L)) }
+        Anilist.responseCache.invalidateCategory(AnilistCacheCategory.HOME)
+    }
+
     fun saveHomePageCache(data: Map<String, ArrayList<Media>>) {
         PrefManager.setCustomVal(
             "home_page_cache",
@@ -108,8 +117,8 @@ class AnilistQueries {
         )
     }
 
-    // Upstream 5ffa682b (+ c03efc37 re-login): drop stale home/user caches on
-    // mutations and logout. setCustomVal(key, null) removes the entry.
+    // Upstream c03efc37: signing out, and hiding adult titles, must not leave the old home behind.
+    // setCustomVal(key, null) removes the entry.
     fun invalidateHomePageCache() {
         PrefManager.setCustomVal("home_page_cache", null)
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.HOME)
@@ -140,6 +149,8 @@ class AnilistQueries {
         PrefManager.setVal(PrefName.AnilistAvatar, user.avatar?.medium.orEmpty())
         Anilist.episodesWatched = user.statistics?.anime?.episodesWatched
         Anilist.chapterRead = user.statistics?.manga?.chaptersRead
+        PrefManager.setVal(PrefName.AnilistEpisodesWatched, Anilist.episodesWatched ?: -1)
+        PrefManager.setVal(PrefName.AnilistChaptersRead, Anilist.chapterRead ?: -1)
         Anilist.adult = user.options?.displayAdultContent ?: false
         val anilistCount = user.unreadNotificationCount ?: 0
         val userCount = PrefManager.getVal<Int>(PrefName.UnreadUserNotifications)
@@ -1249,8 +1260,9 @@ class AnilistQueries {
                 PrefManager.setCustomVal("banner_${type}_time", System.currentTimeMillis())
             }
         }
-        trySeed("ANIME", listOf("currentAnime", "favoriteAnime", "watchNext", "recommendations"))
-        trySeed("MANGA", listOf("currentManga", "favoriteManga", "currentMangaPlanned", "recommendations"))
+        // Only rows made of the user's own list and favourites; recommendations are strangers here.
+        trySeed("ANIME", listOf("currentAnime", "favoriteAnime", "currentAnimePlanned"))
+        trySeed("MANGA", listOf("currentManga", "favoriteManga", "currentMangaPlanned"))
     }
 
     private suspend fun rescueBannerImage(type: String): String? {

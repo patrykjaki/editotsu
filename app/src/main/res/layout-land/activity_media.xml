@@ -160,6 +160,7 @@
                         android:ellipsize="marquee"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
+                        android:textColor="?attr/colorOnSurface"
                         android:fontFamily="@font/poppins_bold"
                         android:gravity="center_vertical"
                         android:marqueeRepeatLimit="marquee_forever"

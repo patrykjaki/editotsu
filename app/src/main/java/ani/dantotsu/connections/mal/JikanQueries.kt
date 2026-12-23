@@ -5,6 +5,7 @@ import ani.dantotsu.tryWithSuspend
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.URLEncoder
 
 class JikanQueries {
@@ -20,6 +21,16 @@ class JikanQueries {
         private val rateMutex = Mutex()
         private var lastRequestTime = 0L
         private const val MIN_INTERVAL_MS = 350L
+        private const val ANSWER_TIMEOUT_MS = 8_000L
+        private const val DOWN_MS = 5 * 60_000L
+
+        /** When each server last failed to answer. One that is down goes last for a while. */
+        private val downSince = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        internal fun serverOrder(now: Long = System.currentTimeMillis()): List<String> =
+            apiUrls.sortedBy { url -> downSince[url]?.let { now - it < DOWN_MS } ?: false }
+
+        internal fun forgetDownServers() = downSince.clear()
     }
 
     private suspend fun rateLimitedGet(url: String): com.lagradost.nicehttp.NiceResponse {
@@ -38,7 +49,8 @@ class JikanQueries {
             }
             lastRequestTime = System.currentTimeMillis()
         }
-        return client.get(url)
+        return withTimeoutOrNull(ANSWER_TIMEOUT_MS) { client.get(url) }
+            ?: throw java.io.IOException("No answer from ${url.substringBefore("/v")}")
     }
 
     // Upstream 5ffa682b: try each mirror in order; rate limiting inside
@@ -46,11 +58,13 @@ class JikanQueries {
     private suspend inline fun <reified T : Any> fetchWithFallback(path: String): T? {
         val cleanPath = if (path.startsWith("/")) path else "/$path"
 
-        for (baseUrl in apiUrls) {
+        for (baseUrl in serverOrder()) {
             val url = "$baseUrl$cleanPath"
             try {
                 val response = rateLimitedGet(url)
+                if (response.code == 429 || response.code >= 500) downSince[baseUrl] = System.currentTimeMillis()
                 if (response.code in 200..299) {
+                    downSince.remove(baseUrl)
                     val parsed = response.parsed<T>()
                     if (parsed != null) {
                         return parsed
@@ -58,6 +72,8 @@ class JikanQueries {
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (_: java.io.IOException) {
+                downSince[baseUrl] = System.currentTimeMillis()
             } catch (_: Exception) {
                 // Try next fallback URL in chain
             }

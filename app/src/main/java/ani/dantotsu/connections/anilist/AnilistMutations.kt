@@ -121,7 +121,7 @@ class AnilistMutations {
             if (type == FavType.ANIME || type == FavType.MANGA) {
                 Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_LIST)
                 Anilist.responseCache.invalidateMedia(id)
-                Anilist.query.invalidateHomePageCache()
+                Anilist.query.markHomePageCacheOld()
             }
         }
         return ok
@@ -279,7 +279,7 @@ class AnilistMutations {
         val result = executeQuery<JsonObject>(query, variables, show = true)
         // Upstream 5ffa682b: list edits must drop stale home/stories/media/list caches.
         Anilist.query.invalidateUserStatusCache()
-        Anilist.query.invalidateHomePageCache()
+        Anilist.query.markHomePageCacheOld()
         Anilist.responseCache.invalidateMedia(mediaID)
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_LIST)
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_PROFILE)
@@ -301,7 +301,7 @@ class AnilistMutations {
         if (ok) {
             // Upstream 5ffa682b: deletions must drop stale home/stories/media/list caches.
             Anilist.query.invalidateUserStatusCache()
-            Anilist.query.invalidateHomePageCache()
+            Anilist.query.markHomePageCacheOld()
             Anilist.responseCache.invalidateCategory(AnilistCacheCategory.MEDIA_DETAILS)
             Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_LIST)
             Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_PROFILE)

@@ -484,18 +484,60 @@
                         android:prompt="@string/episode_plural"
                         tools:ignore="SpeakableTextPresentCheck" />
 
-                    <TextView
-                        android:id="@+id/exo_anime_title"
+                    <!-- The name gives way, so the quality (songs: what is loading) is never pushed out. -->
+                    <androidx.constraintlayout.widget.ConstraintLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="48dp"
-                        android:alpha="0.75"
-                        android:fontFamily="@font/poppins"
-                        android:singleLine="false"
-                        android:textColor="@color/bg_white"
-                        android:textSize="12sp"
-                        tools:ignore="TextContrastCheck"
-                        tools:text="@string/popular_anime" />
+                        android:alpha="0.75">
+
+                        <TextView
+                            android:id="@+id/exo_anime_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins"
+                            android:singleLine="false"
+                            android:textColor="@color/bg_white"
+                            android:textSize="12sp"
+                            app:layout_constrainedWidth="true"
+                            app:layout_constraintEnd_toStartOf="@id/exo_video_info_sep"
+                            app:layout_constraintHorizontal_bias="0"
+                            app:layout_constraintHorizontal_chainStyle="packed"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent"
+                            tools:ignore="TextContrastCheck"
+                            tools:text="@string/popular_anime" />
+
+                        <TextView
+                            android:id="@+id/exo_video_info_sep"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/poppins"
+                            android:text=" · "
+                            android:textColor="@color/bg_white"
+                            android:textSize="12sp"
+                            android:visibility="gone"
+                            app:layout_constraintBaseline_toBaselineOf="@id/exo_anime_title"
+                            app:layout_constraintEnd_toStartOf="@id/exo_video_info"
+                            app:layout_constraintStart_toEndOf="@id/exo_anime_title"
+                            tools:ignore="HardcodedText,TextContrastCheck" />
+
+                        <TextView
+                            android:id="@+id/exo_video_info"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/poppins_semi_bold"
+                            android:maxWidth="260dp"
+                            android:maxLines="1"
+                            android:textColor="@color/bg_white"
+                            android:textSize="12sp"
+                            app:layout_constraintBaseline_toBaselineOf="@id/exo_anime_title"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toEndOf="@id/exo_video_info_sep"
+                            tools:ignore="TextContrastCheck"
+                            tools:text="1080p" />
+                    </androidx.constraintlayout.widget.ConstraintLayout>
 
                     <!-- Episodes: the opening/ending playing now. Inside the controls, so it hides with them. -->
                     <TextView
@@ -523,8 +565,6 @@
 
                 </LinearLayout>
 
-                <!-- As wide as the icon row only: the status line wraps inside it, so a long status
-                     ("AnimeThemes error 503, try 3 of 3") can't push the source picker's icon around. -->
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content">
@@ -580,23 +620,6 @@
                             app:tint="@color/bg_white"
                             tools:ignore="ContentDescription,SpeakableTextPresentCheck" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/exo_video_info"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="16dp"
-                        android:maxWidth="200dp"
-                        android:alpha="0.75"
-                        android:ellipsize="end"
-                        android:maxLines="2"
-                        android:textAlignment="textEnd"
-                        android:textColor="@color/bg_white"
-                        android:textSize="12sp"
-                        app:layout_constraintEnd_toEndOf="@id/exo_top_actions"
-                        app:layout_constraintTop_toBottomOf="@id/exo_top_actions"
-                        tools:ignore="TextContrastCheck"
-                        tools:text="720x1080" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
             </LinearLayout>
         </FrameLayout>

@@ -137,10 +137,6 @@
                 android:textAllCaps="false"
                 android:textSize="14sp" />
 
-            <include
-                android:id="@+id/onboardingRepoOwn"
-                layout="@layout/view_own_repositories" />
-
             <LinearLayout
                 android:id="@+id/onboardingRepoStatus"
                 android:layout_width="match_parent"
@@ -169,5 +165,13 @@
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="16dp" />
+
+        <include
+            android:id="@+id/onboardingRepoOwn"
+            layout="@layout/item_onboarding_row" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

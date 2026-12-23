@@ -35,7 +35,7 @@ object ThemeSwitch {
     const val SETTLE_MS = 80L
     /** Wait for a bottom sheet (150ms radio settle + ~230ms slide-out) to clear before capturing. */
     const val SHEET_SETTLE_MS = 350L
-    private const val FADE_MS = 220L
+    private const val FADE_MS = 300L
     private const val NIGHT_RECREATE_GUARD_MS = 120L
 
     private val handler = Handler(Looper.getMainLooper())
@@ -218,8 +218,10 @@ object ThemeSwitch {
         val cover = BitmapDrawable(activity.resources, old)
         cover.setBounds(0, 0, old.width, old.height)
         decor.overlay.add(cover)
+        // The new page's first frame is the slow one. Starting the fade before it is out makes the
+        // fade skip most of its way, so it waits for the frame after.
         decor.doOnPreDraw {
-            it.post {
+            it.postOnAnimation { it.postOnAnimation {
                 activeFade?.cancel()
                 val fade = ValueAnimator.ofInt(255, 0).apply {
                     duration = FADE_MS
@@ -232,7 +234,7 @@ object ThemeSwitch {
                     start()
                 }
                 activeFade = fade
-            }
+            } }
         }
     }
 }

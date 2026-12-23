@@ -331,6 +331,8 @@ enum class PrefName(val data: Pref) {
     AnilistUserName(Pref(Location.Protected, String::class, "")),
     AnilistUserId(Pref(Location.Protected, String::class, "")),
     AnilistAvatar(Pref(Location.Protected, String::class, "")),
+    AnilistEpisodesWatched(Pref(Location.Protected, Int::class, -1)),
+    AnilistChaptersRead(Pref(Location.Protected, Int::class, -1)),
     MALUserName(Pref(Location.Protected, String::class, "")),
     MALAvatar(Pref(Location.Protected, String::class, "")),
     MALCodeChallenge(Pref(Location.Protected, String::class, "")),

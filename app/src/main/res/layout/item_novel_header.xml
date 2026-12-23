@@ -28,6 +28,7 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
             android:ellipsize="marquee"
+            android:textColor="?attr/colorOnSurface"
             android:fontFamily="@font/poppins_bold"
             android:marqueeRepeatLimit="marquee_forever"
             android:singleLine="true"
@@ -166,6 +167,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:textColor="?attr/colorOnSurface"
                 android:fontFamily="@font/poppins_bold"
                 android:text="@string/chaps"
                 android:textSize="16sp" />
@@ -339,6 +341,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:textColor="?attr/colorOnSurface"
             android:fontFamily="@font/poppins_bold"
             android:text="Volumes"
             android:textSize="16sp" />
@@ -365,6 +368,7 @@
             android:id="@+id/sourceNotFound"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textColor="?attr/colorOnSurface"
             android:fontFamily="@font/poppins_bold"
             android:padding="32dp"
             android:text="@string/source_not_found"

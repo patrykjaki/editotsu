@@ -141,7 +141,7 @@ fun updateProgress(media: Media, number: String) {
                 }
                 // Upstream 5ffa682b: progress updates must drop stale home/stories
                 // caches (editList also invalidates them itself).
-                Anilist.query.invalidateHomePageCache()
+                Anilist.query.markHomePageCacheOld()
                 Anilist.query.invalidateUserStatusCache()
                 Refresh.all()
             }

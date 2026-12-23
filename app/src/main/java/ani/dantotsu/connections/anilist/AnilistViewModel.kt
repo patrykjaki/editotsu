@@ -224,6 +224,13 @@ class AnilistHomeViewModel : ViewModel() {
         return animeContinue.value != null || recommendation.value != null || mangaContinue.value != null
     }
 
+    /** The rows saved last time, without waiting for AniList. Only while nothing is shown yet. */
+    fun showSavedHome() {
+        if (animeContinue.value != null || mangaContinue.value != null || recommendation.value != null) return
+        val saved = Anilist.query.loadHomePageCacheStale()?.takeIf { it.isNotEmpty() } ?: return
+        postHomePageData(saved)
+    }
+
     private fun postHomePageData(res: Map<String, ArrayList<Media>>) {
         res["currentAnime"]?.let { animeContinue.postValue(it) }
         res["favoriteAnime"]?.let { animeFav.postValue(it) }

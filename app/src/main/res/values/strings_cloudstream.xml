@@ -5,7 +5,7 @@
     <string name="install_anime_extensions_privately_desc">No install prompts. Other apps can\'t use them, and they go when Editotsu is uninstalled.</string>
     <string name="install_manga_extensions_privately">Keep manga extensions inside Editotsu</string>
     <string name="install_manga_extensions_privately_desc">No install prompts. Other apps can\'t use them, and they go when Editotsu is uninstalled.</string>
-    <string name="extensions_platform_switch">Switch extension platform</string>
+    <string name="extensions_platform_switch">Extension type</string>
     <string name="extensions_platform_aniyomi">Aniyomi</string>
     <string name="extensions_platform_cloudstream">Cloudstream</string>
     <string name="cloudstream_search">Search Cloudstream extensions</string>

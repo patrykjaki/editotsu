@@ -321,12 +321,20 @@ object Anilist {
         if (!token.isNullOrEmpty() && userid == null) {
             userid = PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)?.toIntOrNull()
         }
-        // the last known name and picture, until the account is loaded
+        // the last known name, picture and counts, until the account is loaded
         if (!token.isNullOrEmpty() && username == null) {
             username = PrefManager.getNullableVal<String>(PrefName.AnilistUserName, null)?.ifEmpty { null }
         }
         if (!token.isNullOrEmpty() && avatar == null) {
             avatar = PrefManager.getVal<String>(PrefName.AnilistAvatar).ifEmpty { null }
+        }
+        if (!token.isNullOrEmpty()) {
+            if (episodesWatched == null) {
+                episodesWatched = PrefManager.getVal<Int>(PrefName.AnilistEpisodesWatched).takeIf { it >= 0 }
+            }
+            if (chapterRead == null) {
+                chapterRead = PrefManager.getVal<Int>(PrefName.AnilistChaptersRead).takeIf { it >= 0 }
+            }
         }
         return !token.isNullOrEmpty()
     }
@@ -346,6 +354,8 @@ object Anilist {
         PrefManager.removeVal(PrefName.AnilistUserId)
         PrefManager.removeVal(PrefName.AnilistUserName)
         PrefManager.removeVal(PrefName.AnilistAvatar)
+        PrefManager.removeVal(PrefName.AnilistEpisodesWatched)
+        PrefManager.removeVal(PrefName.AnilistChaptersRead)
         // Upstream c03efc37: re-login must not reuse stale home/stories caches
         // (methods introduced via 5ffa682b subset).
         clearAllCaches()

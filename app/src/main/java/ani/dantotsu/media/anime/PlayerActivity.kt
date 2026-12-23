@@ -751,6 +751,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
         episodes = eps.toMutableMap()
         videoInfo = playerView.findViewById(R.id.exo_video_info)
+        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
         model.watchSources = if (media.isAdult) HAnimeSources else AnimeSources
 
         model.epChanged.observe(this) {
@@ -1633,6 +1634,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 delay(1_000L)
             }
         }
+    }
+
+    /** Shows [dot] only while this has something to say. */
+    private fun TextView.dotBefore(dot: View) {
+        doAfterTextChanged { dot.isVisible = isVisible && !it.isNullOrEmpty() && animeTitle.text.isNotEmpty() }
     }
 
     /** Looks up the show's themes (cache first) for the now-playing chip; no lookup offline. */
@@ -2637,6 +2643,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         title = themeAnime
         animeTitle.text = themeAnime
         videoInfo = playerView.findViewById(R.id.exo_video_info)
+        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
         videoInfo.isVisible = true // songs report loading and errors here
         // Episode-only controls.
         listOf<View>(
@@ -2765,6 +2772,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             view = themeFavourite,
             fav = fav,
             animate = animate,
+            activeColor = ani.dantotsu.others.DarkOverlay.accent(this),
             inactiveColor = android.graphics.Color.WHITE,
         )
         getString(if (fav) R.string.theme_favourite_remove else R.string.theme_favourite_add).let {

@@ -475,8 +475,6 @@ class OtherDetailsViewModel : ViewModel() {
                         }
                     }
                     hasNext = resp.pagination?.hasNextPage == true
-
-                    kotlinx.coroutines.delay(350)
                     page++
                 }
 

@@ -318,6 +318,12 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         /** The GitHub account Editotsu is published from. */
         fun ownAccount(context: Context): String = context.getString(R.string.repo).substringBefore('/')
 
+        fun ownRepositoryAdded(context: Context): Boolean {
+            val account = ownAccount(context)
+            return PrefManager.getVal<Set<String>>(PrefName.AnimeExtensionRepos)
+                .any { ExtensionRowText.isFromAccount(it, account) }
+        }
+
         fun openOwnRepositories(context: Context) =
             context.openInBrowser("https://github.com/${ownAccount(context)}?tab=repositories")
 

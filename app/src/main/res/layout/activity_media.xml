@@ -160,6 +160,7 @@
                     android:ellipsize="end"
                     android:focusable="true"
                     android:focusableInTouchMode="true"
+                    android:textColor="?attr/colorOnSurface"
                     android:fontFamily="@font/poppins_bold"
                     android:gravity="center_vertical"
                     android:paddingStart="16dp"

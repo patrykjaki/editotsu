@@ -333,8 +333,10 @@ class ExtensionsActivity : AppCompatActivity() {
                 // an update is not an error: the accent, not the library's red
                 backgroundColor = MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
                 badgeTextColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary)
-                // Default anchoring puts the badge over the label's last letters; move it past the text.
-                horizontalOffsetWithText = -(8 * resources.displayMetrics.density).toInt()
+                // Default anchoring puts the badge over the label's last letters; move it past the
+                // text and down onto its line.
+                horizontalOffsetWithText = -(5 * resources.displayMetrics.density).toInt()
+                verticalOffsetWithText = (7 * resources.displayMetrics.density).toInt()
             }
         } else {
             tab.removeBadge()

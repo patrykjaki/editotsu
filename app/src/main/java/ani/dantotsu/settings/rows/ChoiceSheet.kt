@@ -386,14 +386,14 @@ object ChoiceSheet {
 
             // The chosen option takes the secondary container, bold text and round corners all
             // around, so it doesn't depend on the colour. The others follow their neighbours.
+            // Two rows stay one card: a full pill on top of a half square one looks like a mistake.
             val picked = on && !multi
+            val round = picked && items.size > 2
             val selectedFill = if (on && !multi) {
                 MaterialColors.getColor(view, com.google.android.material.R.attr.colorSecondaryContainer)
             } else null
-            val onFill = if (on && !multi) {
-                MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSecondaryContainer)
-            } else MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface)
-            o.optionLabel.setTextColor(onFill)
+            // onSecondaryContainer is dimmer than onSurface in the dark themes: the chosen row looked disabled.
+            o.optionLabel.setTextColor(MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurface))
             o.optionLabel.typeface = ResourcesCompat.getFont(
                 view.context, if (picked) R.font.poppins_bold else R.font.poppins_semi_bold
             )
@@ -433,8 +433,8 @@ object ChoiceSheet {
             val first = items.getOrNull(position - 1) !is Item.Option
             SettingsCards.apply(
                 view,
-                first = first || picked,
-                last = picked || items.getOrNull(position + 1) !is Item.Option,
+                first = first || round,
+                last = round || items.getOrNull(position + 1) !is Item.Option,
                 topMarginDp = if (first) 0 else SettingsCards.GAP_DP,
                 fillColor = selectedFill,
                 onSheet = true,

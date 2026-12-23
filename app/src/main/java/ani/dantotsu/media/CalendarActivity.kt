@@ -47,7 +47,7 @@ class CalendarPage : Fragment(), TabScrollable {
     private val showOnlyLibrary get() = filter == 1
     private val showOnlyDubbed get() = filter == 2
     private val filterLabels by lazy {
-        listOf(R.string.calendar_everything, R.string.calendar_my_list, R.string.calendar_dubbed).map(::getString)
+        listOf(R.string.all, R.string.calendar_my_list, R.string.calendar_dubbed).map(::getString)
     }
 
     /** the date the user is on, kept across reloads; null until the first load picks today */

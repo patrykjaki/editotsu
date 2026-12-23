@@ -108,6 +108,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:alpha="0.7"
+                android:textColor="?attr/colorOnSurface"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:textSize="12sp"
                 tools:text="24" />
@@ -127,6 +128,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:alpha="0.7"
+                android:textColor="?attr/colorOnSurface"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:textSize="12sp"
                 tools:text="1.2k" />
@@ -146,6 +148,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:alpha="0.7"
+                android:textColor="?attr/colorOnSurface"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:textSize="12sp"
                 tools:text="15" />
