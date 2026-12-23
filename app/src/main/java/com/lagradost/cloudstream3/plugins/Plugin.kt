@@ -12,6 +12,12 @@ import android.content.res.Resources
  */
 abstract class Plugin : BasePlugin() {
 
+    companion object {
+        /** Plugins built with Compose read this field of the class they extend. */
+        @JvmField
+        val `$stable` = 0
+    }
+
     /** Called when the plugin is loaded. */
     @Throws(Throwable::class)
     open fun load(context: Context) {

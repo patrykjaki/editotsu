@@ -473,6 +473,8 @@ dependencies {
     // Official Cloudstream plugin API (library module). Cloudstream .cs3 plugins link against
     // these classes, so the same classes must be on our runtime classpath.
     implementation("com.github.recloudstream.cloudstream:library-android:4.9.1")
+    // The version that library brings along; our copies of its app classes use it directly.
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.13.1")
 
     // Shizuku
     implementation(libs.bundles.shizuku)

@@ -225,7 +225,14 @@ class CloudstreamAnimeParser(
 
     override suspend fun getVideoExtractor(server: VideoServer): VideoExtractor? {
         val (link, subtitles) = linksByUrl[server.embed.url] ?: return null
-        return CloudstreamVideoExtractor(server, listOf(link), subtitles)
+        return CloudstreamVideoExtractor(server, link.toVideo(relayed(link)), subtitles)
+    }
+
+    /** Some plugins unscramble their videos while they load; those play through [CloudstreamRelay]. */
+    private fun relayed(link: ExtractorLink): FileUrl {
+        val interceptor = runCatching { api.getVideoInterceptor(link) }.getOrNull()
+            ?: return FileUrl(link.url, link.getAllHeaders())
+        return FileUrl(CloudstreamRelay.open(link.url, link.type == ExtractorLinkType.M3U8, link.getAllHeaders(), interceptor))
     }
 
     private companion object {
@@ -236,11 +243,11 @@ class CloudstreamAnimeParser(
 
     private class CloudstreamVideoExtractor(
         override val server: VideoServer,
-        private val links: List<ExtractorLink>,
+        private val video: Video,
         private val subtitleFiles: List<SubtitleFile>,
     ) : VideoExtractor() {
         override suspend fun extract(): VideoContainer = VideoContainer(
-            videos = links.map { it.toVideo() },
+            videos = listOf(video),
             subtitles = subtitleFiles.mapNotNull { subtitle ->
                 subtitle.url?.takeIf { it.isNotBlank() }?.let {
                     Subtitle(language = subtitle.lang.ifBlank { "Unknown" }, url = it)
@@ -250,7 +257,7 @@ class CloudstreamAnimeParser(
     }
 }
 
-private fun ExtractorLink.toVideo(): Video = Video(
+private fun ExtractorLink.toVideo(file: FileUrl): Video = Video(
     // "Unknown" is a number too.
     quality = quality.takeIf { it > 0 && it != Qualities.Unknown.value },
     format = when (type) {
@@ -258,6 +265,6 @@ private fun ExtractorLink.toVideo(): Video = Video(
         ExtractorLinkType.DASH -> VideoType.DASH
         else -> VideoType.CONTAINER
     },
-    file = FileUrl(url, getAllHeaders()),
+    file = file,
     size = null,
 )

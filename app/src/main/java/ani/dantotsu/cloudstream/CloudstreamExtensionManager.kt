@@ -8,6 +8,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
@@ -67,6 +68,7 @@ object CloudstreamExtensionManager {
             CloudstreamNetwork.prepare()
             CloudstreamRepositoryManager.removeSeededDefaults()
             _installed.value = readInstalled()
+            MainActivity.afterPluginsLoadedEvent += { publishProviders() }
             initialized = true
         }
         // Loading reads dex files; keep it off the main thread. The source list follows the flow.
@@ -225,6 +227,12 @@ object CloudstreamExtensionManager {
             loadError = t
             false
         }
+    }
+
+    /** For plugins that turn another one off. */
+    internal fun unload(filePath: String) {
+        unloadPlugin(filePath)
+        publishProviders()
     }
 
     private fun unloadPlugin(filePath: String) {

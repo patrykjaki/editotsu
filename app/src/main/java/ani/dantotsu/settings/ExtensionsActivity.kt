@@ -122,6 +122,18 @@ class ExtensionsActivity : AppCompatActivity() {
         }
 
         var lastDisplayedPage = startPage
+        var lastCloudstreamPage = viewPager.currentItem
+
+        fun clearSearch(previousPage: Int) {
+            if (searchView.text.isNotEmpty()) {
+                // During a swipe ViewPager2 has already moved to the new page, so reset
+                // the outgoing page's filter too before clearing the search box.
+                (supportFragmentManager.findFragmentByTag("f$previousPage") as? SearchQueryHandler)
+                    ?.updateContentBasedOnQuery("")
+                searchView.setText("")
+            }
+            searchView.clearFocus()
+        }
 
         fun applyPageChrome(type: MediaType, installed: Boolean) {
             searchView.hint = getString(searchHint(type))
@@ -153,14 +165,7 @@ class ExtensionsActivity : AppCompatActivity() {
 
             if (page != previousPage) {
                 lastDisplayedPage = page
-                if (searchView.text.isNotEmpty()) {
-                    // During a swipe ViewPager2 has already moved to the new page, so reset
-                    // the outgoing page's filter too before clearing the search box.
-                    (supportFragmentManager.findFragmentByTag("f$previousPage") as? SearchQueryHandler)
-                        ?.updateContentBasedOnQuery("")
-                    searchView.setText("")
-                }
-                searchView.clearFocus()
+                clearSearch(previousPage)
             }
 
             if (typeChanged) {
@@ -177,6 +182,8 @@ class ExtensionsActivity : AppCompatActivity() {
         viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
             override fun onPageSelected(position: Int) {
                 if (platform == ExtensionPlatform.CLOUDSTREAM) {
+                    if (position != lastCloudstreamPage) clearSearch(CloudstreamPagerAdapter.ID_BASE + lastCloudstreamPage)
+                    lastCloudstreamPage = position
                     val installed = position == 0
                     val targetButton = if (installed) {
                         R.id.extensionsStatusInstalled

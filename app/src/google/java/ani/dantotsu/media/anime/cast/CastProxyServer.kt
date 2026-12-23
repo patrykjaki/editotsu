@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import androidx.core.net.toUri
+import ani.dantotsu.media.anime.player.HlsPlaylist
 import ani.dantotsu.util.Logger
 import fi.iki.elonen.NanoHTTPD
 import okhttp3.OkHttpClient
@@ -16,7 +17,6 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.net.URI
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
@@ -224,43 +224,8 @@ class CastProxyServer(
         return path?.endsWith(".m3u8") == true || path?.endsWith(".m3u") == true
     }
 
-    private fun proxyM3U8(playlist: String, baseUrl: String, headers: Map<String, String>): String {
-        return buildString {
-            playlist.lines().forEach { line ->
-                val trimmed = line.trim()
-                when {
-                    trimmed.isEmpty() -> appendLine(line)
-                    HLS_TAGS.any { trimmed.startsWith(it) } -> appendLine(
-                        proxyAttrUris(line, baseUrl, headers)
-                    )
-                    trimmed.startsWith('#') -> appendLine(line)
-                    else -> {
-                        val full = resolveUrl(baseUrl, trimmed)
-                        appendLine(derivedProxyUrl(full, headers))
-                    }
-                }
-            }
-        }
-    }
-
-    private fun proxyAttrUris(line: String, baseUrl: String, headers: Map<String, String>): String {
-        return ATTRIBUTE_REGEX.replace(line) { m ->
-            val uri = m.groupValues[1]
-            val full = resolveUrl(baseUrl, uri)
-            val proxied = derivedProxyUrl(full, headers)
-            "URI=\"$proxied\""
-        }
-    }
-
-    private fun resolveUrl(base: String, relative: String): String {
-        if (relative.startsWith("http://") || relative.startsWith("https://")) return relative
-        if (relative.startsWith("//")) return "https:$relative"
-        return try {
-            URI(base).resolve(relative).toString()
-        } catch (_: Exception) {
-            relative
-        }
-    }
+    private fun proxyM3U8(playlist: String, baseUrl: String, headers: Map<String, String>): String =
+        HlsPlaylist.rewrite(playlist, baseUrl) { url, _ -> derivedProxyUrl(url, headers) }
 
     private fun okhttp3.Response.isDash(): Boolean {
         val contentType = header("Content-Type") ?: ""
@@ -280,7 +245,7 @@ class CastProxyServer(
         DASH_ATTRS.forEach { attr ->
             document.select("[$attr]").forEach { element ->
                 val value = element.attr(attr)
-                val full = resolveUrl(baseUrl, value)
+                val full = HlsPlaylist.resolve(baseUrl, value)
                 element.attr(attr, getDashProxyUrl(full, headers))
             }
         }
@@ -337,11 +302,6 @@ class CastProxyServer(
 
     companion object {
         const val DEFAULT_PORT = 19876
-        private val ATTRIBUTE_REGEX = Regex("""URI="([^"]+)"""")
-        private val HLS_TAGS = listOf(
-            "#EXT-X-KEY", "#EXT-X-SESSION-KEY", "#EXT-X-MEDIA", "#EXT-X-I-FRAME-STREAM-INF",
-            "#EXT-X-MAP", "#EXT-X-PART", "#EXT-X-PRELOAD-HINT",
-        )
         private val DASH_ATTRS = listOf("initialization", "media", "index")
 
         fun getLocalIpAddress(): String {
