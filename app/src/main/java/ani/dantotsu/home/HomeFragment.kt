@@ -690,8 +690,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         applyOrder()
 
-        // Holding a row's title and dragging moves the row; letting go in place opens the editor. For
-        // Continue watching that shows the entries hidden from Home, when there are some.
+        // Holding a row's title and dragging moves the row. Continue watching held and let go in place
+        // shows the entries hidden from Home, when there are some.
         fun editRows() = HomeLayoutEditor.show(requireActivity()) { if (_binding != null) applyOrder() }
         fun order() = HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))
         val rowDrag = HomeRowDrag(
@@ -708,8 +708,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             },
         )
         showHiddenItems = null
-        rowDrag.attach(binding.homeContinueWatch, binding.homeContinueWatchingContainer) {
-            showHiddenItems?.invoke() ?: editRows()
+        rowDrag.attach(binding.homeContinueWatch, binding.homeContinueWatchingContainer, edit = ::editRows) {
+            showHiddenItems?.invoke()
         }
         mapOf(
             binding.homeFavAnime to binding.homeFavAnimeContainer,
@@ -719,7 +719,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.homeFavManga to binding.homeFavMangaContainer,
             binding.homePlannedManga to binding.homePlannedMangaContainer,
             binding.homeRecommended to binding.homeRecommendedContainer,
-        ).forEach { (title, row) -> rowDrag.attach(title, row) { editRows() } }
+        ).forEach { (title, row) -> rowDrag.attach(title, row, edit = ::editRows) }
         binding.homeEditRows.root.setText(R.string.edit_rows)
         binding.homeEditRows.root.setOnClickListener { editRows() }
 
@@ -801,7 +801,10 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             }
         }
 
+        // asked for while it was still loading, for example by the row editor
+        var again = false
         live.observe(viewLifecycleOwner) { shouldRefresh ->
+            if (running && shouldRefresh) again = true
             if (!running && shouldRefresh) {
                 running = true
                 scope.launch {
@@ -853,10 +856,16 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             PrefManager.getVal(PrefName.HomeLayout)
                         )
 
+                        val selfShown = setOf(HomeLayoutDefaults.WATCH_NEXT, HomeLayoutDefaults.SOCIAL_FEEDS) +
+                            // rescue mode has no favourites
+                            if (PrefManager.getVal(PrefName.RescueMode)) setOf(HomeLayoutDefaults.FAV_ANIME, HomeLayoutDefaults.FAV_MANGA)
+                            else emptySet()
                         withContext(Dispatchers.Main) {
                             layoutRows.indices.forEach { i ->
                                 if (homeLayoutShow.getOrElse(i) { true }) {
                                     empty = false
+                                    // one just turned on; the rows left out here decide for themselves
+                                    if (i !in selfShown) layoutRows[i].visibility = View.VISIBLE
                                 } else {
                                     layoutRows[i].visibility = View.GONE
                                 }
@@ -908,7 +917,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             }
                         }
                     } finally {
-                        live.postValue(false)
+                        live.postValue(again)
+                        again = false
                         _binding?.homeRefresh?.isRefreshing = false
                         running = false
                     }

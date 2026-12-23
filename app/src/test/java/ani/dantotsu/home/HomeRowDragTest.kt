@@ -26,6 +26,17 @@ class HomeRowDragTest {
     }
 
     @Test
+    fun `a page saved before a row was turned on is loaded again`() {
+        val saved = setOf("currentAnime", "watchNext", "currentManga", "recommendations", "hidden")
+        val shown = HomeLayoutDefaults.DEFAULT_VISIBILITY
+        assertEquals(true, HomeLayoutDefaults.hasEveryRow(saved, shown))
+        (shown.indices - HomeLayoutDefaults.SOCIAL_FEEDS).filterNot { shown[it] }.forEach { row ->
+            val withRow = shown.toMutableList().also { it[row] = true }
+            assertEquals("row $row", false, HomeLayoutDefaults.hasEveryRow(saved, withRow))
+        }
+    }
+
+    @Test
     fun `hidden rows keep their places when the visible ones move`() {
         assertEquals(
             listOf(6, 1, 0, 8, 2, 4, 5, 3),

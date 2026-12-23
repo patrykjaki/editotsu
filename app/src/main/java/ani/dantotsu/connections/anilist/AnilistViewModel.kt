@@ -16,6 +16,7 @@ import ani.dantotsu.media.Studio
 import ani.dantotsu.media.Author
 import ani.dantotsu.others.AppUpdater
 import ani.dantotsu.profile.User
+import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
@@ -188,7 +189,8 @@ class AnilistHomeViewModel : ViewModel() {
                 val (cachedRes, ageMs) = cachedWithAge
                 Anilist.query.seedBannerImagesFromHome(cachedRes)
                 postHomePageData(cachedRes)
-                if (ageMs >= HOME_FRESH_TTL_MS) {
+                val rows = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
+                if (ageMs >= HOME_FRESH_TTL_MS || !HomeLayoutDefaults.hasEveryRow(cachedRes.keys, rows)) {
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
                             val freshRes = Anilist.query.initHomePage()

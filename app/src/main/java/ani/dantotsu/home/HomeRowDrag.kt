@@ -42,8 +42,12 @@ class HomeRowDrag(
         fun height(of: ViewGroup) = heights[all.indexOf(of)]
     }
 
-    /** [onHold] runs when the title is held and let go in place, and for a long click without a touch (TalkBack). */
-    fun attach(title: View, row: ViewGroup, onHold: () -> Unit) {
+    /**
+     * [onLetGo] runs when the title is held and let go in place; for most rows nothing, a hold that
+     * didn't become a drag is easily an accident. [edit] stands in for the drag for a long click
+     * without a touch (TalkBack).
+     */
+    fun attach(title: View, row: ViewGroup, edit: () -> Unit, onLetGo: () -> Unit = {}) {
         var touching = false
         var held = false
         var last = 0f
@@ -52,7 +56,7 @@ class HomeRowDrag(
             if (touching) {
                 held = true
                 it.parent.requestDisallowInterceptTouchEvent(true)
-            } else onHold()
+            } else edit()
             true
         }
         @Suppress("ClickableViewAccessibility") // the long click above is the accessible way
@@ -78,7 +82,7 @@ class HomeRowDrag(
                     if (wasHeld) {
                         view.isPressed = false
                         if (drag != null) scroll.post { finish(keep = dropped) }
-                        else if (dropped) onHold()
+                        else if (dropped) onLetGo()
                     }
                     wasHeld
                 }

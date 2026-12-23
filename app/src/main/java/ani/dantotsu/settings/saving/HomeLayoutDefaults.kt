@@ -30,6 +30,22 @@ object HomeLayoutDefaults {
         false, // 8 Planned Anime (off by default, like upstream)
     )
 
+    /** What each row reads from the loaded or saved home page; Social feeds load on their own. */
+    private val DATA_KEYS = mapOf(
+        CONTINUE_WATCHING to "currentAnime",
+        FAV_ANIME to "favoriteAnime",
+        WATCH_NEXT to "watchNext",
+        CONTINUE_READING to "currentManga",
+        FAV_MANGA to "favoriteManga",
+        PLANNED_MANGA to "currentMangaPlanned",
+        RECOMMENDED to "recommendations",
+        PLANNED_ANIME to "currentAnimePlanned",
+    )
+
+    /** Whether a home page saved with [keys] has every row of [visibility]: one saved before a row was turned on doesn't. */
+    fun hasEveryRow(keys: Set<String>, visibility: List<Boolean>): Boolean =
+        DATA_KEYS.all { (row, key) -> visibility.getOrNull(row) != true || key in keys }
+
     val DEFAULT_ORDER: List<Int> = listOf(0, 1, 2, 8, 3, 4, 5, 6)
 
     /**
