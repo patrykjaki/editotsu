@@ -6,18 +6,11 @@ import org.junit.Test
 class ExpressiveNavPillTest {
 
     @Test
-    fun `home is centered at slot 2 with anime and manga left and search right`() {
-        assertEquals(ExpressiveNavPill.SLOT_ANIME, ExpressiveNavPill.slotForPager(0))
-        assertEquals(ExpressiveNavPill.SLOT_HOME, ExpressiveNavPill.slotForPager(1))
-        assertEquals(ExpressiveNavPill.SLOT_MANGA, ExpressiveNavPill.slotForPager(2))
-        assertEquals(ExpressiveNavPill.SLOT_SEARCH, ExpressiveNavPill.slotForPager(3))
-    }
-
-    @Test
-    fun `slot to pager mapping round-trips cleanly across all four tabs`() {
-        for (pager in 0..3) {
+    fun `every page of the main screen has one tab that leads back to it`() {
+        for (pager in 0 until NavTab.PAGES) {
             assertEquals(pager, ExpressiveNavPill.pagerForSlot(ExpressiveNavPill.slotForPager(pager)))
         }
+        assertEquals(listOf(0, 2, 1, 3), NavTab.DEFAULT.map { it.page })
     }
 
     @Test
@@ -32,30 +25,10 @@ class ExpressiveNavPillTest {
     }
 
     @Test
-    fun `only the anime or the manga tab can be hidden`() {
-        fun shown(setting: Int) = (0..3).filter { ExpressiveNavPill.isTabShown(it, setting) }
-        assertEquals(listOf(0, 1, 2, 3), shown(0))
-        assertEquals(listOf(0, 1, 3), shown(1))
-        assertEquals(listOf(1, 2, 3), shown(2))
-    }
-
-    @Test
-    fun `a saved tab order always has every tab once`() {
-        assertEquals(listOf(0, 1, 2, 3), ExpressiveNavPill.tabOrderOf(emptyList()))
-        assertEquals(listOf(2, 0, 1, 3), ExpressiveNavPill.tabOrderOf(listOf(2, 0, 1, 3)))
-        assertEquals(listOf(3, 2, 0, 1), ExpressiveNavPill.tabOrderOf(listOf(3, 3, 9, 2, -1)))
-    }
-
-    @Test
     fun `a moved tab takes the place, the others make room`() {
         assertEquals(listOf(2, 0, 1, 3), ExpressiveNavPill.moved(listOf(0, 1, 2, 3), slot = 2, place = 0))
         assertEquals(listOf(1, 2, 3, 0), ExpressiveNavPill.moved(listOf(0, 1, 2, 3), slot = 0, place = 3))
         assertEquals(listOf(0, 1, 2, 3), ExpressiveNavPill.moved(listOf(0, 1, 2, 3), slot = 1, place = 1))
-    }
-
-    @Test
-    fun `a hidden tab keeps its place when the others are moved`() {
-        assertEquals(listOf(3, 1, 0, 2), ExpressiveNavPill.withShown(listOf(0, 1, 2, 3), shown = listOf(3, 0, 2)))
     }
 
     @Test

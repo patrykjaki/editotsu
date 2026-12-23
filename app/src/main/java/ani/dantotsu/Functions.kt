@@ -428,8 +428,23 @@ fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, overlayView: View) {
 open class BottomSheetDialogFragment :
     BottomSheetDialogFragment() {
 
+    /** Opened from the player: in landscape it is a panel beside the video instead of a sheet over it. */
+    protected open val overVideo: Boolean get() = false
+    protected var isPanel = false
+        private set
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): android.app.Dialog {
+        isPanel = overVideo && ani.dantotsu.others.VideoPanel.fits(requireContext())
+        return if (isPanel) ani.dantotsu.others.VideoPanel.create(requireContext()) else super.onCreateDialog(savedInstanceState)
+    }
+
     override fun onStart() {
         super.onStart()
+        if (isPanel) {
+            ani.dantotsu.others.VideoPanel.fit(requireDialog(), requireView(), widthDp = 380)
+            ani.dantotsu.others.VideoPanel.clearEdge(requireView())
+            return
+        }
 
         dialog?.window?.let { window ->
             WindowCompat.setDecorFitsSystemWindows(window, false)

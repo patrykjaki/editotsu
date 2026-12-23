@@ -82,6 +82,18 @@
             </LinearLayout>
         </FrameLayout>
 
+        <!-- the sections while this is a tab of the main screen; the pill below otherwise -->
+        <ani.dantotsu.others.ExpressiveSegmentGroup
+            android:id="@+id/notificationSegments"
+            style="@style/Widget.Editotsu.SegmentGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginBottom="4dp"
+            android:visibility="gone"
+            app:selectionRequired="true"
+            app:singleSelection="true" />
+
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/notificationViewPager"
             android:layout_width="match_parent"

@@ -1,143 +1,60 @@
 package ani.dantotsu.profile.activity
 
-import ani.dantotsu.profile.notification.fitSystemBars
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
+import android.view.View
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import androidx.lifecycle.Lifecycle
-import androidx.viewpager2.adapter.FragmentStateAdapter
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
-import ani.dantotsu.databinding.ActivityNotificationBinding
 import ani.dantotsu.forum.ForumFragment
-import ani.dantotsu.initActivity
 import ani.dantotsu.others.ExpressiveTabPill
-import ani.dantotsu.others.TabScrollable
-import ani.dantotsu.others.animatorsEnabled
+import ani.dantotsu.others.PageActivity
+import ani.dantotsu.profile.SectionsPage
 import ani.dantotsu.profile.activity.ActivityFragment.Companion.ActivityType
-import ani.dantotsu.themes.ThemeManager
 
-class FeedActivity : AppCompatActivity() {
-    lateinit var binding: ActivityNotificationBinding
-    private var singleActivityId: Int = -1
-    private var selected: Int = 0
-    lateinit var navBar: ExpressiveTabPill
+class FeedActivity : PageActivity(::FeedPage)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ThemeManager(this).applyTheme()
-        initActivity(this)
-        if (Anilist.token == null) Anilist.getSavedToken()
-        selected = savedInstanceState?.getInt(STATE_SELECTED_TAB) ?: 0
-        binding = ActivityNotificationBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        binding.notificationTitle.text = getString(R.string.activities)
-        navBar = binding.notificationNavBar
+class FeedPage : SectionsPage(R.string.activities) {
 
-        binding.fitSystemBars()
-
-        val tabs = listOf(
+    override val sections by lazy {
+        listOf(
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_person_24, getString(R.string.following)),
             ExpressiveTabPill.TabSpec(R.drawable.ic_globe_24, getString(R.string.global)),
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_comment_24, getString(R.string.forum)),
         )
-        selected = selected.coerceIn(0, tabs.lastIndex)
-        navBar.setTabs(tabs, initialIndex = selected)
-
-        binding.notificationBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        val getOne = intent.getIntExtra("activityId", -1)
-        singleActivityId = getOne
-        if (getOne != -1) {
-            binding.notificationNavBarContainer.isVisible = false
-            selected = 0
-        }
-        binding.notificationActionSecondary.setOnClickListener {
-            (supportFragmentManager.findFragmentByTag("f2") as? ForumFragment)?.openSearch()
-        }
-        binding.notificationActionPrimary.setOnClickListener {
-            if (selected == 2) {
-                (supportFragmentManager.findFragmentByTag("f2") as? ForumFragment)?.openCreateThread()
-            } else {
-                (supportFragmentManager.findFragmentByTag("f$selected") as? ActivityFragment)
-                    ?.openCreateActivity()
-            }
-        }
-        syncTopBarActions()
-
-        val pager = binding.notificationViewPager
-        pager.isUserInputEnabled = false
-        pager.adapter = ViewPagerAdapter(supportFragmentManager, lifecycle, getOne)
-        pager.offscreenPageLimit = 2
-        pager.setCurrentItem(selected, false)
-
-        navBar.onTabSelected = { newIndex ->
-            selected = newIndex
-            syncTopBarActions()
-            pager.setCurrentItem(selected, false)
-            if (animatorsEnabled(this)) {
-                pager.animate().cancel()
-                pager.alpha = 0.86f
-                pager.translationY = 6f * resources.displayMetrics.density
-                pager.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setDuration(160L)
-                    .setInterpolator(FastOutSlowInInterpolator())
-                    .start()
-            }
-        }
-        navBar.onTabReselected = { index ->
-            (supportFragmentManager.findFragmentByTag("f$index") as? TabScrollable)?.scrollToTop()
-        }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putInt(STATE_SELECTED_TAB, selected)
+    override fun newSection(position: Int): Fragment = when {
+        onlyId != -1 -> ActivityFragment.newInstance(ActivityType.ONE, userId = null, activityId = onlyId)
+        position == 0 -> ActivityFragment.newInstance(ActivityType.USER, userId = Anilist.userid, activityId = -1)
+        position == 1 -> ActivityFragment.newInstance(ActivityType.GLOBAL, userId = Anilist.userid)
+        else -> ForumFragment.newInstance(embedded = true)
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        if (Anilist.token == null) Anilist.getSavedToken()
+        super.onViewCreated(view, savedInstanceState)
+        binding.notificationViewPager.offscreenPageLimit = 2
+        binding.notificationActionSecondary.setOnClickListener { (section() as? ForumFragment)?.openSearch() }
+        binding.notificationActionPrimary.setOnClickListener {
+            when (val shown = section()) {
+                is ForumFragment -> shown.openCreateThread()
+                is ActivityFragment -> shown.openCreateActivity()
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        navBar.setSelectedIndex(selected, animate = false)
-        syncTopBarActions()
+        onSelected(selected)
     }
 
-    private fun syncTopBarActions() {
-        val allowActions = singleActivityId == -1
-        binding.notificationActionSecondary.isVisible = allowActions && selected == 2
-        binding.notificationActionPrimary.isVisible = allowActions && Anilist.token != null
-        val primaryLabel = getString(
-            if (selected == 2) R.string.create_thread else R.string.create_new_activity
-        )
-        binding.notificationActionPrimary.contentDescription = primaryLabel
-        binding.notificationActionPrimary.tooltipText = primaryLabel
-    }
-
-    private companion object {
-        const val STATE_SELECTED_TAB = "selectedTab"
-    }
-
-    private class ViewPagerAdapter(
-        fragmentManager: FragmentManager,
-        lifecycle: Lifecycle,
-        private val activityId: Int
-    ) : FragmentStateAdapter(fragmentManager, lifecycle) {
-        override fun getItemCount(): Int = if (activityId != -1) 1 else 3
-
-        override fun createFragment(position: Int): Fragment {
-            return when (position) {
-                0 -> ActivityFragment.newInstance(
-                    if (activityId != -1) ActivityType.ONE else ActivityType.USER,
-                    userId = if (activityId != -1) null else Anilist.userid,
-                    activityId = activityId
-                )
-
-                1 -> ActivityFragment.newInstance(ActivityType.GLOBAL, userId = Anilist.userid)
-                else -> ForumFragment.newInstance(embedded = true)
-            }
-        }
+    override fun onSelected(position: Int) {
+        val forum = position == 2
+        binding.notificationActionSecondary.isVisible = onlyId == -1 && forum
+        binding.notificationActionPrimary.isVisible = onlyId == -1 && Anilist.token != null
+        val label = getString(if (forum) R.string.create_thread else R.string.create_new_activity)
+        binding.notificationActionPrimary.contentDescription = label
+        binding.notificationActionPrimary.tooltipText = label
     }
 }

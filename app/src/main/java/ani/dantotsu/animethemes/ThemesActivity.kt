@@ -1,5 +1,13 @@
 package ani.dantotsu.animethemes
 
+import ani.dantotsu.others.smoothScrollToTop
+import ani.dantotsu.others.inBar
+import ani.dantotsu.others.bindBack
+import ani.dantotsu.others.barSpace
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.PageActivity
+import androidx.fragment.app.Fragment
+import android.view.View
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -25,7 +33,6 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityThemesBinding
 import ani.dantotsu.databinding.ItemThemeFavouriteBinding
 import ani.dantotsu.databinding.ItemThemesHeaderBinding
-import ani.dantotsu.initActivity
 import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.others.sharedAxisDirection
@@ -34,7 +41,6 @@ import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
-import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.toast
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
@@ -43,12 +49,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
+class ThemesActivity : PageActivity(::ThemesPage)
+
 /**
  * Openings & endings screen (opened from the profile menu): shuffle openings/endings from
  * completed shows, filter favourites by All / OP / ED so what is shown is what plays,
  * play or shuffle favourites, and save favourites to Downloads/Editotsu/AnimeThemes.
  */
-class ThemesActivity : AppCompatActivity() {
+class ThemesPage : Fragment(), TabScrollable {
     private lateinit var binding: ActivityThemesBinding
     private lateinit var controls: ThemeDownloadControls
     private val adapter = Adapter()
@@ -62,32 +70,34 @@ class ThemesActivity : AppCompatActivity() {
     private val visibleFavourites: List<FavouriteTheme>
         get() = ThemeRadio.filterFavourites(favourites, kinds)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ThemeManager(this).applyTheme()
-        binding = ActivityThemesBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        initActivity(this)
-        controls = ThemeDownloadControls(this) { adapter.notifyDataSetChanged() }
-        baseBottomPadding = navBarHeight + binding.themesList.paddingBottom
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        binding = ActivityThemesBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        controls = ThemeDownloadControls(requireActivity() as AppCompatActivity) { adapter.notifyDataSetChanged() }
+        baseBottomPadding = navBarHeight + barSpace + binding.themesList.paddingBottom
         binding.themesList.updatePadding(top = statusBarHeight, bottom = baseBottomPadding)
-        binding.themesList.layoutManager = ani.dantotsu.settings.SafeLinearLayoutManager(this)
+        binding.themesList.layoutManager = ani.dantotsu.settings.SafeLinearLayoutManager(requireContext())
         binding.themesList.itemAnimator = null
         binding.themesList.adapter = adapter
         val extraMiniPad = (84 * resources.displayMetrics.density).toInt()
         binding.themeMiniBar.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight + (8 * resources.displayMetrics.density).toInt()
         }
-        ThemeMiniPlayerBar.bind(this, binding.themeMiniBar) { visible ->
-            binding.themesList.updatePadding(
-                bottom = baseBottomPadding + if (visible) extraMiniPad else 0,
-            )
+        val leaveRoom = { visible: Boolean ->
+            binding.themesList.updatePadding(bottom = baseBottomPadding + if (visible) extraMiniPad else 0)
         }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+        // the main screen has a mini player of its own, above the navigation bar
+        binding.themeMiniBar.root.isVisible = false
+        if (!inBar) ThemeMiniPlayerBar.bind(viewLifecycleOwner, binding.themeMiniBar, leaveRoom)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ThemeAudioSession.state.collect { st ->
                     val changed = audioState.track != st.track || audioState.showsPause != st.showsPause || audioState.active != st.active
                     audioState = st
+                    if (inBar) leaveRoom(st.active && st.track != null)
                     if (changed && visibleFavourites.isNotEmpty()) {
                         binding.themesList.post {
                             if (visibleFavourites.isNotEmpty()) {
@@ -98,7 +108,7 @@ class ThemesActivity : AppCompatActivity() {
                 }
             }
         }
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             ThemeFavourites.flow.collect { list ->
                 favourites = list.orEmpty()
                 binding.themesList.post { adapter.notifyDataSetChanged() }
@@ -116,6 +126,8 @@ class ThemesActivity : AppCompatActivity() {
         controls.stop()
         super.onPause()
     }
+
+    override fun scrollToTop() = binding.themesList.smoothScrollToTop()
 
     private fun refreshStates() = controls.refresh(favourites.map { it.track })
 
@@ -136,12 +148,12 @@ class ThemesActivity : AppCompatActivity() {
 
     private fun openThemesQueue(queue: List<ThemeTrack>, startIndex: Int, title: String, radio: Boolean = false) {
         ThemeAudioSession.openQueue(
-            context = this,
+            context = requireContext(),
             tracks = queue,
             startIndex = startIndex,
             title = title,
             radioMode = radio,
-            sessionActivityIntent = Intent(this, ThemesActivity::class.java),
+            sessionActivityIntent = Intent(requireContext(), ThemesActivity::class.java),
         )
     }
 
@@ -158,7 +170,7 @@ class ThemesActivity : AppCompatActivity() {
         if (Anilist.token == null || userId == null) return setStatus(getString(R.string.themes_login_needed))
         shuffleJob?.cancel()
         setStatus(getString(R.string.themes_finding), loading = true)
-        shuffleJob = lifecycleScope.launch {
+        shuffleJob = viewLifecycleOwner.lifecycleScope.launch {
             // null = AniList didn't return the list (rate limit, timeout): say so instead of
             // claiming there are no completed shows
             val lists = runCatching {
@@ -210,7 +222,7 @@ class ThemesActivity : AppCompatActivity() {
 
     private inner class Header(val b: ItemThemesHeaderBinding) : RecyclerView.ViewHolder(b.root) {
         init {
-            b.themesBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            bindBack(b.themesBack)
             ThemeFormatSwitch.bind(b.themesFormat)
             b.actionShuffleCompleted.setOnClickListener { shuffleCompleted() }
             b.actionPlayFavourites.setOnClickListener { playFavourites(false) }
@@ -259,7 +271,7 @@ class ThemesActivity : AppCompatActivity() {
             val shown = visibleFavourites
             ThemeFormatSwitch.show(b.themesFormat)
             b.themesSaved.isVisible = controls.savedBytes > 0
-            b.themesSaved.text = getString(R.string.themes_saved_size, Formatter.formatShortFileSize(this@ThemesActivity, controls.savedBytes))
+            b.themesSaved.text = getString(R.string.themes_saved_size, Formatter.formatShortFileSize(requireContext(), controls.savedBytes))
             b.themesStatusRow.isVisible = status != null
             b.themesStatusProgress.isVisible = shuffleLoading
             b.themesStatus.text = status

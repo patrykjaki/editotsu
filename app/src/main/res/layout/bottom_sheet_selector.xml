@@ -86,12 +86,11 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:baselineAligned="true"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
             android:orientation="horizontal"
             android:paddingStart="16dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="4dp">
+            android:paddingEnd="4dp">
 
             <TextView
                 android:id="@+id/selectorHeaderTitle"
@@ -106,6 +105,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:layout_weight="1"
                 android:alpha="0.75"
                 android:ellipsize="end"
@@ -114,6 +114,18 @@
                 android:singleLine="true"
                 android:textSize="13sp"
                 tools:text="Source · 23 releases" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/selectorFilterButton"
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/picker_filter_title"
+                android:visibility="gone"
+                app:icon="@drawable/ic_round_filter_list_24"
+                app:iconSize="24dp"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <!-- one scrollable row: a single-line ChipGroup alone clips chips past the edge -->

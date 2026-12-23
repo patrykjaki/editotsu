@@ -1,5 +1,11 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.others.smoothScrollToTop
+import ani.dantotsu.others.bindBack
+import ani.dantotsu.others.barSpace
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.PageActivity
+import androidx.fragment.app.Fragment
 import ani.dantotsu.download.savedImage
 import ani.dantotsu.download.loadSavedMedia
 import android.content.BroadcastReceiver
@@ -15,7 +21,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
@@ -44,7 +49,6 @@ import ani.dantotsu.download.manga.MangaQueueCancel
 import ani.dantotsu.download.manga.MangaServiceDataSingleton
 import ani.dantotsu.download.novel.NovelDownloaderService
 import ani.dantotsu.download.novel.NovelServiceDataSingleton
-import ani.dantotsu.initActivity
 import ani.dantotsu.loadImage
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaType
@@ -58,7 +62,6 @@ import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
-import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -73,7 +76,9 @@ import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class DownloadQueueActivity : AppCompatActivity() {
+class DownloadQueueActivity : PageActivity(::DownloadsPage)
+
+class DownloadsPage : Fragment(), TabScrollable {
 
     private lateinit var binding: ActivityDownloadQueueBinding
     private lateinit var adapter: DownloadsAdapter
@@ -103,20 +108,19 @@ class DownloadQueueActivity : AppCompatActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ThemeManager(this).applyTheme()
-        binding = ActivityDownloadQueueBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        initActivity(this)
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        binding = ActivityDownloadQueueBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         selectedType = when (savedInstanceState?.getInt(STATE_SELECTED_TYPE, 0) ?: 0) {
             1 -> MediaType.MANGA
             2 -> MediaType.NOVEL
             else -> MediaType.ANIME
         }
 
-        val listBottomBase = binding.downloadQueueRecyclerView.paddingBottom
+        val listBottomBase = binding.downloadQueueRecyclerView.paddingBottom + barSpace
         binding.downloadQueueContainer.updatePadding(top = statusBarHeight)
         binding.downloadQueueRecyclerView.updatePadding(bottom = listBottomBase + navBarHeight)
         ViewCompat.setOnApplyWindowInsetsListener(binding.downloadQueueContainer) { v, insets ->
@@ -129,9 +133,7 @@ class DownloadQueueActivity : AppCompatActivity() {
             insets
         }
 
-        binding.downloadQueueBack.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
-        }
+        bindBack(binding.downloadQueueBack)
 
         binding.downloadQueueClear.setOnClickListener {
             confirmClearQueue()
@@ -147,14 +149,14 @@ class DownloadQueueActivity : AppCompatActivity() {
             onOpenMediaClick = { title, type -> openDownloadedMedia(title, type) },
         )
 
-        binding.downloadQueueRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.downloadQueueRecyclerView.layoutManager = LinearLayoutManager(requireContext())
         (binding.downloadQueueRecyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         binding.downloadQueueRecyclerView.adapter = adapter
 
         setupTypeToggle()
 
         ContextCompat.registerReceiver(
-            this,
+            requireContext(),
             mangaScopeDeleteReceiver,
             IntentFilter(MangaDownloaderService.ACTION_MANGA_SCOPE_DELETED),
             ContextCompat.RECEIVER_NOT_EXPORTED,
@@ -186,11 +188,13 @@ class DownloadQueueActivity : AppCompatActivity() {
         stopUpdating()
     }
 
-    override fun onDestroy() {
+    override fun onDestroyView() {
         measureJob?.cancel()
-        runCatching { unregisterReceiver(mangaScopeDeleteReceiver) }
-        super.onDestroy()
+        runCatching { requireContext().unregisterReceiver(mangaScopeDeleteReceiver) }
+        super.onDestroyView()
     }
+
+    override fun scrollToTop() = binding.downloadQueueRecyclerView.smoothScrollToTop()
 
     private fun setupTypeToggle() {
         val checkedId = when (selectedType) {
@@ -268,7 +272,7 @@ class DownloadQueueActivity : AppCompatActivity() {
             getString(
                 R.string.downloads_storage_line,
                 lastDownloadsLabel,
-                Formatter.formatShortFileSize(this, deviceAvailableBytes),
+                Formatter.formatShortFileSize(requireContext(), deviceAvailableBytes),
             )
         } else {
             getString(R.string.downloads_storage_only, lastDownloadsLabel)
@@ -495,6 +499,7 @@ class DownloadQueueActivity : AppCompatActivity() {
 
     private fun measureAllDownloadedMedia() {
         measureJob?.cancel()
+        val context = requireContext()
         measureJob = lifecycleScope.launch(Dispatchers.IO) {
             val downloadsManager = Injekt.get<DownloadsManager>()
             // Measure the currently visible type first so its sizes and covers land immediately.
@@ -514,7 +519,7 @@ class DownloadQueueActivity : AppCompatActivity() {
                 for (title in titles) {
                     if (!isActive) return@launch
                     val key = DownloadsSummary.mediaCacheKey(type, title)
-                    val folder = DownloadsManager.findSubDirectory(this@DownloadQueueActivity, type, title, null)
+                    val folder = DownloadsManager.findSubDirectory(context, type, title, null)
                     batchSizes[key] = getFolderSize(folder)
                     batchCovers[key] = resolveCoverPath(folder, title)
                 }
@@ -523,7 +528,7 @@ class DownloadQueueActivity : AppCompatActivity() {
                     val key = DownloadsSummary.mediaCacheKey(item.mediaType, item.title)
                     if (!batchCovers.containsKey(key)) {
                         val folder = DownloadsManager.findSubDirectory(
-                            this@DownloadQueueActivity,
+                            context,
                             item.mediaType,
                             item.title,
                             null,
@@ -570,15 +575,15 @@ class DownloadQueueActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            val mediaModel = withContext(Dispatchers.IO) { loadSavedMedia(this@DownloadQueueActivity, entry) }
+            val mediaModel = withContext(Dispatchers.IO) { loadSavedMedia(requireContext(), entry) }
             if (mediaModel == null) {
                 snackString(getString(R.string.error_loading_data, title))
                 return@launch
             }
             MediaDetailsActivity.mediaSingleton = mediaModel
             ContextCompat.startActivity(
-                this@DownloadQueueActivity,
-                Intent(this@DownloadQueueActivity, MediaDetailsActivity::class.java)
+                requireContext(),
+                Intent(requireContext(), MediaDetailsActivity::class.java)
                     .putExtra("download", true),
                 null,
             )
@@ -586,7 +591,7 @@ class DownloadQueueActivity : AppCompatActivity() {
     }
 
     private fun showOptionsSheet() {
-        val dialog = BottomSheetDialog(this)
+        val dialog = BottomSheetDialog(requireContext())
         val b = SheetDownloadOptionsBinding.inflate(layoutInflater)
 
         val animeQueue = getActiveQueueTasks(MediaType.ANIME)
@@ -616,7 +621,7 @@ class DownloadQueueActivity : AppCompatActivity() {
 
         b.optionStorageSettingsRow.setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, SettingsDataActivity::class.java))
+            startActivity(Intent(requireContext(), SettingsDataActivity::class.java))
         }
 
         b.optionClearQueueRow.isVisible = hasQueue
@@ -650,7 +655,7 @@ class DownloadQueueActivity : AppCompatActivity() {
     }
 
     private fun confirmClearQueue() {
-        customAlertDialog().apply {
+        requireContext().customAlertDialog().apply {
             setTitle(R.string.clear_queue)
             setMessage(R.string.clear_queue_confirm)
             setPosButton(R.string.yes) {
@@ -667,7 +672,7 @@ class DownloadQueueActivity : AppCompatActivity() {
                 val intent = Intent(AnimeDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                     putExtra(AnimeDownloaderService.EXTRA_TASK_NAME, item.uniqueId)
                 }
-                sendBroadcast(intent.setPackage(packageName))
+                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
             }
             is QueueItem.Manga -> {
                 // Exact physical-key contract: the service receiver requires BOTH
@@ -678,31 +683,31 @@ class DownloadQueueActivity : AppCompatActivity() {
                     putExtra(MangaDownloaderService.EXTRA_CHAPTER, command.chapter)
                     putExtra(MangaDownloaderService.EXTRA_TITLE, command.title)
                 }
-                sendBroadcast(intent.setPackage(packageName))
+                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
             }
             is QueueItem.Novel -> {
                 val intent = Intent(NovelDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                     putExtra(NovelDownloaderService.EXTRA_TASK_KEY, item.uniqueId)
                 }
-                sendBroadcast(intent.setPackage(packageName))
+                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
             }
         }
         startUpdating()
     }
 
     private fun showDeleteMediaDialog(title: String, type: MediaType) {
-        customAlertDialog().apply {
+        requireContext().customAlertDialog().apply {
             setTitle(R.string.downloads_delete_title)
             setMessage(getString(R.string.clear_media_confirm, title))
             setPosButton(R.string.yes) {
                 if (type == MediaType.MANGA) {
                     // Authoritative title delete via the service scope barrier
                     // (live owners cancelled+joined before physical deletion).
-                    val intent = Intent(this@DownloadQueueActivity, MangaDownloaderService::class.java).apply {
+                    val intent = Intent(requireContext(), MangaDownloaderService::class.java).apply {
                         action = MangaDownloaderService.ACTION_DELETE_TITLE
                         putExtra(MangaDownloaderService.EXTRA_TITLE, title)
                     }
-                    ContextCompat.startForegroundService(this@DownloadQueueActivity, intent)
+                    ContextCompat.startForegroundService(requireContext(), intent)
                     folderSizeCache.remove(DownloadsSummary.mediaCacheKey(type, title))
                     updateDeviceStorage()
                     measureAllDownloadedMedia()
@@ -712,7 +717,7 @@ class DownloadQueueActivity : AppCompatActivity() {
                     lifecycleScope.launch(Dispatchers.IO) {
                         downloadsManager.removeMedia(title, type)
                         withContext(Dispatchers.Main) {
-                            if (isFinishing || isDestroyed) return@withContext
+                            if (view == null) return@withContext
                             folderSizeCache.remove(DownloadsSummary.mediaCacheKey(type, title))
                             updateDeviceStorage()
                             measureAllDownloadedMedia()
@@ -733,8 +738,8 @@ class DownloadQueueActivity : AppCompatActivity() {
         AnimeServiceDataSingleton.downloadQueue.clear()
         NovelServiceDataSingleton.downloadQueue.clear()
         ContextCompat.startForegroundService(
-            this,
-            Intent(this, MangaDownloaderService::class.java).apply {
+            requireContext(),
+            Intent(requireContext(), MangaDownloaderService::class.java).apply {
                 action = MangaDownloaderService.ACTION_CLEAR_MANGA
             },
         )
@@ -747,7 +752,7 @@ class DownloadQueueActivity : AppCompatActivity() {
             val intent = Intent(AnimeDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                 putExtra(AnimeDownloaderService.EXTRA_TASK_NAME, task.getTaskName())
             }
-            sendBroadcast(intent.setPackage(packageName))
+            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
         }
 
         val novelActive = synchronized(NovelServiceDataSingleton.currentTasks) {
@@ -760,7 +765,7 @@ class DownloadQueueActivity : AppCompatActivity() {
                     ani.dantotsu.download.novel.novelTaskKey(task.title, task.chapter),
                 )
             }
-            sendBroadcast(intent.setPackage(packageName))
+            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
         }
 
         startUpdating()

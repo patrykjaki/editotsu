@@ -1,5 +1,7 @@
 package ani.dantotsu.home
 
+import ani.dantotsu.others.keepPages
+import ani.dantotsu.others.NavTab
 import android.app.Activity
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -68,6 +70,10 @@ class NoInternet : AppCompatActivity() {
         // First back shows "back again to exit" and turns this off for 2 s; the second
         // back is the system's, so it gets the predictive back-to-home preview.
         onBackPressedDispatcher.addCallback(this) {
+            if (selectedOption > 3 || !ani.dantotsu.others.ExpressiveNavPill.isTabShown(selectedOption)) {
+                binding.includedNavbar.navbar.selectTabAt(1)
+                return@addCallback
+            }
             isEnabled = false
             val callback = this
             snackString(this@NoInternet.getString(R.string.back_to_exit))
@@ -87,7 +93,7 @@ class NoInternet : AppCompatActivity() {
             intent.getStringExtra("FRAGMENT_CLASS_NAME"),
             PrefManager.getVal(PrefName.DefaultStartUpTab)
         )
-        if (!ani.dantotsu.others.ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
+        if (savedInstanceState == null && !ani.dantotsu.others.ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
         val navbar = binding.includedNavbar.navbar
         ani.dantotsu.bottomBar = navbar
         navbar.visibility = View.VISIBLE
@@ -97,6 +103,7 @@ class NoInternet : AppCompatActivity() {
         mainViewPager.isUserInputEnabled = false
         mainViewPager.adapter = ViewPagerAdapter(supportFragmentManager, lifecycle)
         mainViewPager.setPageTransformer(null)
+        mainViewPager.keepPages()
         navbar.onTabSelected = { newIndex ->
             navbar.animate().translationZ(12f).setDuration(200).start()
             selectedOption = newIndex
@@ -130,6 +137,7 @@ class NoInternet : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        binding.includedNavbar.navbar.applyTabs()
         watchNetwork()
         updateOfflineBanner()
     }
@@ -219,13 +227,14 @@ class NoInternet : AppCompatActivity() {
     private class ViewPagerAdapter(fragmentManager: FragmentManager, lifecycle: Lifecycle) :
         FragmentStateAdapter(fragmentManager, lifecycle) {
 
-        override fun getItemCount(): Int = 3
+        override fun getItemCount(): Int = NavTab.PAGES
 
         override fun createFragment(position: Int): Fragment {
             return when (position) {
                 0 -> OfflineAnimeFragment()
                 1 -> LocalFragment()
-                else -> OfflineMangaFragment()
+                2 -> OfflineMangaFragment()
+                else -> NavTab.newPage(position, offline = true)
             }
         }
     }

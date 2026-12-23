@@ -1,6 +1,9 @@
 package ani.dantotsu.media
 
-import ani.dantotsu.initActivity
+import ani.dantotsu.others.bindBack
+import ani.dantotsu.others.TabScrollable
+import ani.dantotsu.others.PageActivity
+import androidx.fragment.app.activityViewModels
 import ani.dantotsu.others.bindFoldingChoices
 import ani.dantotsu.others.showCookie
 import android.content.res.ColorStateList
@@ -8,8 +11,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.MutableLiveData
@@ -24,19 +25,20 @@ import ani.dantotsu.getThemeColor
 import ani.dantotsu.media.calendar.CalendarDayFragment
 import ani.dantotsu.media.calendar.CalendarWeek
 import ani.dantotsu.statusBarHeight
-import ani.dantotsu.themes.ThemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+class CalendarActivity : PageActivity(::CalendarPage)
 
 /**
  * The release calendar: a strip with the days of the week on top, and under it the episodes
  * of the chosen day in airing order. One filter narrows it to the user's list or to dubbed
  * shows; a day it empties stays in the strip.
  */
-class CalendarActivity : AppCompatActivity() {
+class CalendarPage : Fragment(), TabScrollable {
     private lateinit var binding: ActivityCalendarBinding
-    private val model: OtherDetailsViewModel by viewModels()
+    private val model: OtherDetailsViewModel by activityViewModels()
     /** index into [filterLabels]: everything, the user's list, dubbed */
     private var filter = 0
     private val showOnlyLibrary get() = filter == 1
@@ -55,28 +57,24 @@ class CalendarActivity : AppCompatActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        ThemeManager(this).applyTheme()
-        binding = ActivityCalendarBinding.inflate(layoutInflater)
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        binding = ActivityCalendarBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
-        val surface = getThemeColor(com.google.android.material.R.attr.colorSurface)
-        window.statusBarColor = surface
-        window.navigationBarColor = surface
-        setContentView(binding.root)
-        initActivity(this)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.calendarHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = statusBarHeight
         }
 
-        binding.calendarBack.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        bindBack(binding.calendarBack)
         showWeekPlaceholder()
         filter = (savedInstanceState?.getInt(STATE_FILTER) ?: 0).coerceIn(0, 2)
         selectedKey = savedInstanceState?.getString(STATE_DAY)
         showFilter()
         binding.calendarPager.registerOnPageChangeCallback(pageListener)
 
-        model.getCalendar().observe(this) { week ->
+        model.getCalendar().observe(viewLifecycleOwner) { week ->
             if (week == null) return@observe
             binding.calendarLoading.visibility = View.GONE
             binding.calendarFailed.visibility = if (week.isEmpty()) View.VISIBLE else View.GONE
@@ -84,7 +82,7 @@ class CalendarActivity : AppCompatActivity() {
         }
 
         val live = Refresh.activity.getOrPut(this.hashCode()) { MutableLiveData(model.getCalendar().value == null) }
-        live.observe(this) {
+        live.observe(viewLifecycleOwner) {
             if (it) {
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) { model.loadCalendar(showOnlyLibrary, showOnlyDubbed) }
@@ -96,9 +94,9 @@ class CalendarActivity : AppCompatActivity() {
 
     /** seven empty day cells while the week loads, so the strip has its final height from the start */
     private fun showWeekPlaceholder() {
-        val block = ColorStateList.valueOf(getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant))
+        val block = ColorStateList.valueOf(requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant))
         repeat(7) {
-            val cell = ItemCalendarDayBinding.inflate(LayoutInflater.from(this), binding.calendarWeek, true)
+            val cell = ItemCalendarDayBinding.inflate(layoutInflater, binding.calendarWeek, true)
             cell.calendarDayNumber.backgroundTintList = block
             cell.root.isClickable = false
             cell.root.isFocusable = false
@@ -132,7 +130,7 @@ class CalendarActivity : AppCompatActivity() {
 
         binding.calendarWeek.removeAllViews()
         days.forEachIndexed { i, day ->
-            val cell = ItemCalendarDayBinding.inflate(LayoutInflater.from(this), binding.calendarWeek, true)
+            val cell = ItemCalendarDayBinding.inflate(layoutInflater, binding.calendarWeek, true)
             cell.calendarDayWeekday.text = day.weekday
             cell.calendarDayNumber.text = day.number
             cell.calendarDayCount.text = if (day.count > 0) getString(R.string.calendar_day_count, day.count) else ""
@@ -150,9 +148,9 @@ class CalendarActivity : AppCompatActivity() {
 
     /** the chosen day is a filled cookie; today, when not chosen, has its number in the accent colour */
     private fun markSelected(selected: Int) {
-        val primary = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
-        val onPrimary = getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
-        val onSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+        val primary = requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+        val onPrimary = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
+        val onSurface = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurface)
         for (i in 0 until binding.calendarWeek.childCount) {
             val cell = ItemCalendarDayBinding.bind(binding.calendarWeek.getChildAt(i))
             val isSelected = i == selected
@@ -174,13 +172,15 @@ class CalendarActivity : AppCompatActivity() {
         outState.putString(STATE_DAY, selectedKey)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
+    override fun onDestroyView() {
+        super.onDestroyView()
         Refresh.activity.remove(this.hashCode())
-        if (::binding.isInitialized) {
-            binding.calendarPager.unregisterOnPageChangeCallback(pageListener)
-            binding.calendarPager.adapter = null
-        }
+        binding.calendarPager.unregisterOnPageChangeCallback(pageListener)
+        binding.calendarPager.adapter = null
+    }
+
+    override fun scrollToTop() {
+        (childFragmentManager.findFragmentByTag("f${binding.calendarPager.currentItem}") as? TabScrollable)?.scrollToTop()
     }
 
     private companion object {

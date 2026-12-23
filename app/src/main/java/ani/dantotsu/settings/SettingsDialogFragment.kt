@@ -1,10 +1,12 @@
 package ani.dantotsu.settings
 
-import android.animation.ArgbEvaluator
-import android.animation.ValueAnimator
+import ani.dantotsu.others.IconTile
+import com.google.android.material.button.MaterialButton
+import ani.dantotsu.others.NavTab
+import ani.dantotsu.databinding.ItemSheetRowBinding
+import ani.dantotsu.bottomBarOrNull
 import android.content.DialogInterface
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -12,10 +14,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Switch
-import android.widget.TextView
-import androidx.core.view.AccessibilityDelegateCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.MainActivity
@@ -34,19 +32,13 @@ import ani.dantotsu.incognitoNotification
 import ani.dantotsu.loadImage
 import ani.dantotsu.offline.LocalFragment
 import ani.dantotsu.openLinkInCustomTab
-import ani.dantotsu.others.SpringInterpolator
 import ani.dantotsu.profile.ProfileActivity
-import ani.dantotsu.profile.activity.FeedActivity
-import ani.dantotsu.profile.notification.NotificationActivity
 import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.startMainActivity
-import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.color.MaterialColors
 import eu.kanade.tachiyomi.util.system.getSerializableCompat
 
 class SettingsDialogFragment : BottomSheetDialogFragment() {
@@ -58,14 +50,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
     private var shownRescue = false
     private var shownOffline = false
     private var leaving = false
-    private val tileAnimators = HashMap<View, ValueAnimator>()
-
-    private class ModeTile(
-        val card: MaterialCardView,
-        val icon: ImageView,
-        val label: TextView,
-        var checked: Boolean = false,
-    )
+    private var modeTiles: List<IconTile> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,13 +74,18 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         shownRescue = savedInstanceState?.getBoolean(STATE_RESCUE) ?: isRescueMode
         shownOffline = savedInstanceState?.getBoolean(STATE_OFFLINE) ?: isOfflineMode
 
-        listOf(
+        // what is in the navigation bar right below isn't listed here again
+        val bar = if (onMainScreen) NavTab.shown() else emptyList()
+        binding.settingsActivity.isVisible = NavTab.FEED !in bar
+        binding.settingsThemes.isVisible = NavTab.THEMES !in bar
+        binding.settingsDownloadQueue.isVisible = NavTab.DOWNLOADS !in bar
+        (removedTabRows() + listOf(
             binding.settingsActivity,
             binding.settingsExtensionSettings,
             binding.settingsThemes,
             binding.settingsDownloadQueue,
             binding.settingsSettings,
-        ).let { rows ->
+        )).filter { it.isVisible }.let { rows ->
             rows.forEachIndexed { i, row ->
                 SettingsCards.applyToButton(row, i == 0, i == rows.lastIndex, topMarginDp = 12)
             }
@@ -153,25 +143,14 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             else open(Intent(requireContext(), ProfileActivity::class.java).putExtra("userId", Anilist.userid))
         }
 
-        val incognitoTile = ModeTile(
-            binding.settingsIncognito,
-            binding.settingsIncognitoIcon,
-            binding.settingsIncognitoLabel,
-        )
-        val rescueTile = ModeTile(
-            binding.settingsRescueMode,
-            binding.settingsRescueIcon,
-            binding.settingsRescueLabel,
-        )
-        val offlineTile = ModeTile(
-            binding.settingsDownloads,
-            binding.settingsOfflineIcon,
-            binding.settingsOfflineLabel,
-        )
+        val incognitoTile = IconTile(binding.settingsIncognito, R.drawable.ic_incognito_24, R.string.tile_incognito, R.string.incognito_mode)
+        val rescueTile = IconTile(binding.settingsRescueMode, R.drawable.ic_myanimelist, R.string.tile_rescue, R.string.rescue_mode)
+        val offlineTile = IconTile(binding.settingsDownloads, R.drawable.ic_download_24, R.string.tile_offline, R.string.offline_mode)
+        modeTiles = listOf(incognitoTile, rescueTile, offlineTile)
 
-        applyTileState(incognitoTile, PrefManager.getVal(PrefName.Incognito), animate = false)
-        applyTileState(rescueTile, isRescueMode, animate = false)
-        applyTileState(offlineTile, isOfflineMode, animate = false)
+        incognitoTile.show(PrefManager.getVal(PrefName.Incognito), animate = false)
+        rescueTile.show(isRescueMode, animate = false)
+        offlineTile.show(isOfflineMode, animate = false)
 
         fun applyModeToggle(toggled: Mode, clickedView: View) {
             clickedView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -182,16 +161,16 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             )
             val next = nextModeState(prev, toggled)
             if (next.incognito != prev.incognito) {
-                applyTileState(incognitoTile, next.incognito, animate = true)
+                incognitoTile.show(next.incognito, animate = true)
                 PrefManager.setVal(PrefName.Incognito, next.incognito)
                 if (isAdded) incognitoNotification(requireContext())
             }
             if (next.rescue != prev.rescue) {
-                applyTileState(rescueTile, next.rescue, animate = true)
+                rescueTile.show(next.rescue, animate = true)
                 PrefManager.setVal(PrefName.RescueMode, next.rescue)
             }
             if (next.offline != prev.offline) {
-                applyTileState(offlineTile, next.offline, animate = true)
+                offlineTile.show(next.offline, animate = true)
                 PrefManager.setVal(PrefName.OfflineMode, next.offline)
             }
             bindService(next.rescue, next.offline)
@@ -204,16 +183,16 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        binding.settingsIncognito.setOnClickListener { v ->
+        binding.settingsIncognito.root.setOnClickListener { v ->
             applyModeToggle(Mode.INCOGNITO, v)
         }
 
         // Works signed out: browsing uses public MAL data, a MAL account only adds lists and tracking.
-        binding.settingsRescueMode.setOnClickListener { v ->
+        binding.settingsRescueMode.root.setOnClickListener { v ->
             applyModeToggle(Mode.RESCUE, v)
         }
 
-        binding.settingsDownloads.setOnClickListener { v ->
+        binding.settingsDownloads.root.setOnClickListener { v ->
             applyModeToggle(Mode.OFFLINE, v)
         }
 
@@ -222,11 +201,11 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.settingsThemes.setSafeOnClickListener {
-            open(Intent(activity, ani.dantotsu.animethemes.ThemesActivity::class.java))
+            open(NavTab.THEMES)
         }
 
         binding.settingsDownloadQueue.setSafeOnClickListener {
-            open(Intent(activity, DownloadQueueActivity::class.java))
+            open(NavTab.DOWNLOADS)
         }
 
         binding.settingsSettings.setSafeOnClickListener {
@@ -234,15 +213,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.settingsActivity.setSafeOnClickListener {
-            if (PrefManager.getVal<Boolean>(PrefName.OfflineMode)) {
-                snackString(getString(R.string.offline_mode))
-                return@setSafeOnClickListener
-            }
-            if (PrefManager.getVal<Boolean>(PrefName.RescueMode)) {
-                snackString(getString(R.string.rescue_mode_active))
-                return@setSafeOnClickListener
-            }
-            open(Intent(activity, FeedActivity::class.java))
+            open(NavTab.FEED)
         }
     }
 
@@ -264,6 +235,33 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
             binding.settingsUserAvatar.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             binding.settingsUserAvatar.loadImage(avatar)
         }
+    }
+
+    /** Whether the navigation bar and its pages are right behind this sheet. */
+    private val onMainScreen get() = bottomBarOrNull?.context?.let { it === activity } == true
+
+    /** The tabs taken out of the navigation bar that nothing else leads to. */
+    private fun removedTabRows(): List<MaterialButton> {
+        if (!onMainScreen) return emptyList()
+        val rows = binding.settingsActivity.parent as ViewGroup
+        return NavTab.homeless(NavTab.shown(), NavTab.topButton()).map { tab ->
+            val row = ItemSheetRowBinding.inflate(layoutInflater, rows, false).root
+            row.setText(tab.label)
+            row.setIconResource(tab.icon)
+            row.setSafeOnClickListener {
+                if (!tab.available(requireContext())) return@setSafeOnClickListener
+                dismiss()
+                bottomBarOrNull?.selectTabAt(tab.page)
+            }
+            rows.addView(row, rows.indexOfChild(binding.settingsActivity))
+            row
+        }
+    }
+
+    private fun open(tab: NavTab) {
+        if (!tab.open(requireContext())) return
+        leaving = true
+        dismiss()
     }
 
     private fun open(intent: Intent) {
@@ -302,74 +300,13 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
         outState.putBoolean(STATE_OFFLINE, shownOffline)
     }
 
-    private fun applyTileState(tile: ModeTile, checked: Boolean, animate: Boolean) {
-        tile.checked = checked
-        ViewCompat.setAccessibilityDelegate(tile.card, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(
-                host: View,
-                info: AccessibilityNodeInfoCompat
-            ) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Switch::class.java.name
-                info.isCheckable = true
-                info.isChecked = tile.checked
-            }
-        })
-
-        val d = resources.displayMetrics.density
-        val targetRadius = (if (checked) TILE_ON_CORNER_DP else TILE_OFF_CORNER_DP) * d
-        val targetBg = MaterialColors.getColor(
-            tile.card,
-            if (checked) com.google.android.material.R.attr.colorSecondaryContainer
-            else com.google.android.material.R.attr.colorSurfaceContainerHighest
-        )
-        val targetFg = MaterialColors.getColor(
-            tile.card,
-            if (checked) com.google.android.material.R.attr.colorOnSecondaryContainer
-            else com.google.android.material.R.attr.colorOnSurfaceVariant
-        )
-
-        tileAnimators.remove(tile.card)?.cancel()
-        if (!animate || !tile.card.isLaidOut || !tile.card.isShown) {
-            tile.card.radius = targetRadius
-            tile.card.setCardBackgroundColor(targetBg)
-            tile.icon.imageTintList = ColorStateList.valueOf(targetFg)
-            tile.label.setTextColor(targetFg)
-            return
-        }
-
-        val startRadius = tile.card.radius
-        val startBg = tile.card.cardBackgroundColor.defaultColor
-        val startFg = tile.label.currentTextColor
-        val blend = ArgbEvaluator()
-        val spring = SpringInterpolator(damping = 0.6f, stiffness = 800f)
-        tileAnimators[tile.card] = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = spring.durationMs
-            interpolator = spring
-            addUpdateListener { anim ->
-                val f = anim.animatedValue as Float
-                val cf = f.coerceIn(0f, 1f)
-                tile.card.radius = (startRadius + (targetRadius - startRadius) * f).coerceAtLeast(0f)
-                tile.card.setCardBackgroundColor(blend.evaluate(cf, startBg, targetBg) as Int)
-                val fg = blend.evaluate(cf, startFg, targetFg) as Int
-                tile.icon.imageTintList = ColorStateList.valueOf(fg)
-                tile.label.setTextColor(fg)
-            }
-            start()
-        }
-    }
-
     override fun onDestroyView() {
-        tileAnimators.values.forEach { it.cancel() }
-        tileAnimators.clear()
+        modeTiles.forEach { it.cancelAnimation() }
         super.onDestroyView()
         _binding = null
     }
 
     companion object {
-        private const val TILE_OFF_CORNER_DP = 28f
-        private const val TILE_ON_CORNER_DP = 16f
-        private const val TILE_ANIM_MS = 240L
         private const val DISABLED_ALPHA = .38f
         private const val STATE_RESCUE = "shownRescue"
         private const val STATE_OFFLINE = "shownOffline"

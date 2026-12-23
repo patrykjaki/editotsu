@@ -1,5 +1,9 @@
 package ani.dantotsu.media.calendar
 
+import ani.dantotsu.others.smoothScrollToTop
+import ani.dantotsu.others.barSpace
+import ani.dantotsu.others.TabScrollable
+import androidx.core.view.updatePaddingRelative
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -26,7 +30,7 @@ import com.google.android.material.color.MaterialColors
 import java.io.Serializable
 
 /** One day of the calendar: the episodes airing on it, in airing order, one per row. */
-class CalendarDayFragment : Fragment() {
+class CalendarDayFragment : Fragment(), TabScrollable {
     private var _binding: FragmentCalendarDayBinding? = null
     private val binding get() = _binding!!
     private val model: OtherDetailsViewModel by activityViewModels()
@@ -39,6 +43,7 @@ class CalendarDayFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val position = requireArguments().getInt(ARG_POSITION)
         val filtered = requireArguments().getBoolean(ARG_FILTERED)
+        binding.calendarDayList.updatePaddingRelative(bottom = binding.calendarDayList.paddingBottom + barSpace)
         binding.calendarDayList.scrollUnderNavBar()
         binding.calendarDayList.layoutManager = LinearLayoutManager(requireContext())
         model.getCalendar().observe(viewLifecycleOwner) { week ->
@@ -49,6 +54,10 @@ class CalendarDayFragment : Fragment() {
                 if (filtered) R.string.calendar_day_empty_filtered else R.string.calendar_day_empty,
             )
         }
+    }
+
+    override fun scrollToTop() {
+        _binding?.calendarDayList?.smoothScrollToTop()
     }
 
     override fun onDestroyView() {

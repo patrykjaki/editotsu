@@ -1,5 +1,12 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.others.IconTile
+import ani.dantotsu.databinding.SheetNavTabsBinding
+import ani.dantotsu.databinding.ItemIconTileBinding
+import android.widget.GridLayout
+import ani.dantotsu.px
+import ani.dantotsu.settings.rows.ChoiceSheet
+import ani.dantotsu.others.NavTab
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -143,9 +150,13 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             segmentedRow(PrefName.DefaultStartUpTab, R.string.startUpTab, R.drawable.ic_round_home_24,
                 listOf(textSegment(R.string.anime), textSegment(R.string.home), textSegment(R.string.manga)),
                 onChange = { host, _ -> initActivity(host.activity) }),
-            segmentedRow(PrefName.VisibleTabs, R.string.visible_tabs, R.drawable.ic_round_view_list_24,
-                listOf(textSegment(R.string.tabs_both), textSegment(R.string.anime), textSegment(R.string.manga)),
-                summary = R.string.visible_tabs_hint),
+            actionRow(PrefName.NavTabs.name, R.string.nav_tabs, icon = R.drawable.ic_round_view_list_24,
+                keys = listOf(PrefName.NavTabs),
+                current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.label) } },
+                onClick = { host, _ -> editNavTabs(host) }),
+            choiceRow(PrefName.HomeTopButton, R.string.home_top_button, R.drawable.ic_round_home_24,
+                labels = { c -> NavTab.TOP_BUTTONS.map { c.getString(it.label) } },
+                note = { c -> c.getString(R.string.home_top_button_note) }),
             switchRow(PrefName.ContinueMedia, R.string.always_continue_content, R.string.always_continue_content_desc,
                 R.drawable.ic_round_play_arrow_24),
             switchRow(PrefName.RecentlyListOnly, R.string.recentlyListOnly, R.string.recentlyListOnly_desc,
@@ -228,6 +239,54 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
     }
 
     /** Home sections: show/hide each, drag to reorder; the first one stays first. */
+    /** Pick the tabs with the bar itself above them; it is the real one, so tabs can be moved in it too. */
+    private fun editNavTabs(host: SettingsHost) = with(host.activity) {
+        val b = SheetNavTabsBinding.inflate(layoutInflater)
+        val bar = b.navTabsPreview
+        val note = getString(R.string.nav_tabs_note, NavTab.MAX - 1)
+        // a new tab goes where the last one was taken out, so Home stays where it is
+        var freed = NavTab.MAX
+        val tiles = NavTab.OPTIONAL.associateWith { tab ->
+            val tile = ItemIconTileBinding.inflate(layoutInflater, b.navTabsTiles, false)
+            b.navTabsTiles.addView(tile.root, GridLayout.LayoutParams().apply {
+                width = 0
+                height = 72f.px
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(4f.px, 4f.px, 4f.px, 4f.px)
+            })
+            IconTile(tile, tab.icon, tab.shortLabel, tab.label)
+        }
+        fun show(animate: Boolean) {
+            val shown = NavTab.shown()
+            tiles.forEach { (tab, tile) -> if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate) }
+            bar.applyTabs()
+        }
+        tiles.forEach { (tab, tile) ->
+            tile.card.setOnClickListener {
+                val shown = NavTab.shown()
+                val next = NavTab.toggled(shown, tab, freed)
+                if (next == shown) {
+                    bar.refuse()
+                    tile.card.announceForAccessibility(note)
+                    return@setOnClickListener
+                }
+                freed = if (tab in shown) shown.indexOf(tab) else NavTab.MAX
+                NavTab.save(next)
+                show(animate = true)
+            }
+        }
+        show(animate = false)
+        bar.refreshAccount()
+        ChoiceSheet.custom(
+            this, getString(R.string.nav_tabs), note, b.root,
+            onReset = {
+                NavTab.save(NavTab.DEFAULT)
+                show(animate = true)
+            },
+            onClose = { host.refresh() },
+        )
+    }
+
     private fun editHomeLayout(host: SettingsHost) = with(host.activity) {
         val views = resources.getStringArray(R.array.home_layouts)
         val fixedIndex = HomeLayoutDefaults.FIXED_INDEX

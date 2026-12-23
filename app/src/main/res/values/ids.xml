@@ -20,4 +20,6 @@
     <item name="searchFragmentContainer" type="id" />
     <!-- ForumActivity: fragment host container -->
     <item name="forumFragmentContainer" type="id" />
+    <!-- PageActivity, TabPage: fragment host container -->
+    <item name="pageContainer" type="id" />
 </resources>

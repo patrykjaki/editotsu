@@ -58,6 +58,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
     data class EmbeddedSubtitleTrack(val track: ani.dantotsu.media.anime.player.PlayerTrack, val language: String?, val label: String?)
     enum class TabType { SERVER, ONLINE, LOCAL }
 
+    override val overVideo get() = activity is PlayerActivity
+
     private var _binding: BottomSheetSubtitlesBinding? = null
     private val binding get() = _binding!!
     val model: MediaDetailsViewModel by activityViewModels()
@@ -166,6 +168,10 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (isPanel) {
+            view.background = null
+            binding.subtitlesHandle.visibility = View.INVISIBLE
+        }
 
         setupRecyclerViews()
         setupTabNavigation()
@@ -180,7 +186,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         }
 
         binding.quickSearchOnlineBtn.setOnClickListener {
-            switchTab(1)
+            binding.tabContainer.check(binding.tabOnlineBtn.id)
         }
 
         model.getMedia().observe(viewLifecycleOwner) { media ->
@@ -213,7 +219,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                 filterAndDisplayOnlineResults()
             }
             // After the episode and cached results, so the online tab does not search blind.
-            restoredTab?.let { switchTab(it) }
+            restoredTab?.let { binding.tabContainer.check(tabButtons[it].id) }
             restoredTab = null
 
             // Background metadata & IMDB mapping
@@ -243,18 +249,17 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         binding.localSubtitlesRecycler.layoutManager = LinearLayoutManager(requireContext())
     }
 
+    private val tabButtons
+        get() = listOf(binding.tabSubtitlesBtn, binding.tabOnlineBtn, binding.tabLocalBtn, binding.tabSyncBtn)
+
     private fun setupTabNavigation() {
-        binding.tabSubtitlesBtn.setOnClickListener { switchTab(0) }
-        binding.tabOnlineBtn.setOnClickListener { switchTab(1) }
-        binding.tabLocalBtn.setOnClickListener { switchTab(2) }
-        binding.tabSyncBtn.setOnClickListener { switchTab(3) }
-        updateTabStyles()
+        binding.tabContainer.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) showTab(tabButtons.indexOfFirst { it.id == id })
+        }
     }
 
-    private fun switchTab(tabIndex: Int) {
+    private fun showTab(tabIndex: Int) {
         currentTab = tabIndex
-        updateTabStyles()
-
         binding.tabSubtitlesLayout.isVisible = currentTab == 0
         binding.tabOnlineLayout.isVisible = currentTab == 1
         binding.tabLocalLayout.isVisible = currentTab == 2
@@ -262,38 +267,6 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
         if (currentTab == 1 && currentOnlineResults.isEmpty()) {
             performOnlineSearch()
-        }
-    }
-
-    private fun updateTabStyles() {
-        val selectedBgColor = com.google.android.material.color.MaterialColors.getColor(
-            binding.tabContainer,
-            com.google.android.material.R.attr.colorSecondaryContainer
-        )
-        val selectedTextColor = com.google.android.material.color.MaterialColors.getColor(
-            binding.tabContainer,
-            com.google.android.material.R.attr.colorOnSecondaryContainer
-        )
-        val unselectedTextColor = com.google.android.material.color.MaterialColors.getColor(
-            binding.tabContainer,
-            com.google.android.material.R.attr.colorOnSurfaceVariant
-        )
-
-        listOf(
-            binding.tabSubtitlesBtn,
-            binding.tabOnlineBtn,
-            binding.tabLocalBtn,
-            binding.tabSyncBtn,
-        ).forEachIndexed { index, button ->
-            if (currentTab == index) {
-                button.setBackgroundResource(R.drawable.badge_bg_rounded)
-                button.backgroundTintList = ColorStateList.valueOf(selectedBgColor)
-                button.setTextColor(selectedTextColor)
-            } else {
-                button.setBackgroundResource(android.R.color.transparent)
-                button.backgroundTintList = null
-                button.setTextColor(unselectedTextColor)
-            }
         }
     }
 
@@ -385,46 +358,32 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         }
     }
 
-    private fun updateActiveSubtitleBadge() {
-        val exoActivity = activity as? PlayerActivity
-        val subManager = exoActivity?.subtitleManager
-        val isOnlineActive = subManager?.activeSubtitleId != null &&
-            subManager.activeSubtitleDisplayName?.contains("[Server]") != true &&
-            subManager.activeSubtitleDisplayName?.startsWith("[Local]") != true
-        val activeOnlineName = if (isOnlineActive) subManager?.activeSubtitleDisplayName else null
-
-        val media = model.getMedia().value ?: return
-        val savedEpSub = EpisodeSubtitleStore.getSavedSubtitle(media.id, episode.number)
-        val onlineName = activeOnlineName ?: savedEpSub?.let { "${it.displayName} (${it.provider})" }
-        val savedLang: String? = PrefManager.getNullableCustomVal(legacySubLangKey(media.id, episode.number), null, String::class.java)
-
-        // What the player really shows: also right when it picked the track by itself.
-        val playing = exoActivity?.playerManager?.playbackEngine?.availableTracks
-            ?.firstOrNull { it.type == ani.dantotsu.media.anime.player.TrackType.SUBTITLE && it.selected }
-            ?.let { track -> track.language?.let { mapLanguageCode(it) } ?: track.name }
-
-        val badgeText = when {
-            onlineName != null -> {
-                getString(R.string.active_sub_prefix, onlineName)
-            }
-            savedLang == "None" -> getString(R.string.status_sub_off)
-            savedLang == null -> playing?.let { getString(R.string.active_sub_prefix, it) }
-                ?: getString(R.string.status_sub_off)
-            savedLang.startsWith("[Local]") -> {
-                val clean = savedLang.removePrefix("[Local]").trim()
-                getString(R.string.active_sub_prefix, "Local: $clean")
-            }
-            savedLang.startsWith("Embedded:") -> {
-                getString(R.string.active_sub_prefix, playing ?: SubtitleLanguageMatch.embeddedLabel(savedLang))
-            }
-            savedLang.startsWith("Online:") -> {
-                PrefManager.setCustomVal(legacySubLangKey(media.id, episode.number), null)
-                getString(R.string.status_sub_off)
-            }
-            else -> getString(R.string.active_sub_prefix, "${mapLanguageCode(savedLang)} [Server]")
+    /** A subtitle found online is on, not one from the server or a file. */
+    private val onlineActive: Boolean
+        get() {
+            val manager = (activity as? PlayerActivity)?.subtitleManager ?: return false
+            val name = manager.activeSubtitleDisplayName
+            return manager.activeSubtitleId != null &&
+                name?.contains("[Server]") != true && name?.startsWith("[Local]") != true
         }
 
-        binding.activeSubBadge.text = badgeText
+    /** The marked row says what is on; only a track the player picked by itself needs its name here. */
+    private fun updateActiveSubtitleBadge() {
+        val exoActivity = activity as? PlayerActivity
+        val media = model.getMedia().value ?: return
+        val key = legacySubLangKey(media.id, episode.number)
+        val savedLang: String? = PrefManager.getNullableCustomVal(key, null, String::class.java)
+        val onlineChosen = onlineActive ||
+            EpisodeSubtitleStore.getSavedSubtitle(media.id, episode.number) != null
+        // online choices live in the per-episode store now
+        if (!onlineChosen && savedLang?.startsWith("Online:") == true) PrefManager.setCustomVal(key, null)
+
+        val playing = if (onlineChosen || savedLang != null) null
+        else exoActivity?.playerManager?.playbackEngine?.availableTracks
+            ?.firstOrNull { it.type == ani.dantotsu.media.anime.player.TrackType.SUBTITLE && it.selected }
+            ?.let { track -> track.language?.let { mapLanguageCode(it) } ?: track.name }
+        binding.activeSubBadge.isVisible = playing != null
+        binding.activeSubBadge.text = playing
     }
 
     private fun loadSubtitlesTab(episodeId: String) {
@@ -438,12 +397,9 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         // 2. Active External Subtitle (Online or Local) in Tab 0
         val exoActivity = activity as? PlayerActivity
         val subManager = exoActivity?.subtitleManager
-        val isOnlineActive = subManager?.activeSubtitleId != null &&
-            subManager.activeSubtitleDisplayName?.contains("[Server]") != true &&
-            subManager.activeSubtitleDisplayName?.startsWith("[Local]") != true
         val savedEpSub = EpisodeSubtitleStore.getSavedSubtitle(media.id, episode.number)
 
-        if (isOnlineActive) {
+        if (onlineActive) {
             val displayName = subManager!!.activeSubtitleDisplayName ?: "Online Subtitle"
             val title = displayName.substringBefore(" (")
             val provider = displayName.substringAfter(" (", "Online").removeSuffix(")")
@@ -841,6 +797,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
             itemBinding.hiBadge.isVisible = false
             itemBinding.deleteButton.isVisible = false
             itemBinding.selectedCheckmark.isVisible = false
+            itemBinding.subtitleDetails.isVisible = true
             itemBinding.subtitleCardRoot.setCardBackgroundColor(Color.TRANSPARENT)
             itemBinding.subtitleCardRoot.strokeColor = normalBorderColor
 
@@ -849,7 +806,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                 is NoneSubtitleOption -> {
                     itemBinding.subtitleIcon.setImageResource(R.drawable.ic_round_subtitles_off_24)
                     itemBinding.subtitleTitle.text = getString(R.string.subtitles_off)
-                    itemBinding.subtitleDetails.text = getString(R.string.subtitles_off_desc)
+                    itemBinding.subtitleDetails.isVisible = false
 
                     // HOLD1 item 4: Off highlights only with no online
                     // presence and no legacy selection (previous
@@ -951,7 +908,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                         val langName = mapLanguageCode(item.language)
                         itemBinding.subtitleIcon.setImageResource(R.drawable.ic_round_subtitles_24)
                         itemBinding.subtitleTitle.text = langName
-                        itemBinding.subtitleDetails.text = "${getString(R.string.current_server_subs)} • ${item.language}"
+                        itemBinding.subtitleDetails.isVisible = false
 
                        // Format Tag
                         val formatTag = when (item.type) {
@@ -1028,7 +985,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
                     itemBinding.subtitleIcon.setImageResource(R.drawable.ic_round_subtitles_24)
                     itemBinding.subtitleTitle.text = langName
-                    itemBinding.subtitleDetails.text = "${getString(R.string.embedded_stream_subs)} • $label"
+                    itemBinding.subtitleDetails.text =
+                        listOfNotNull(getString(R.string.embedded_stream_subs), label.takeIf { it != langName }).joinToString(" • ")
 
                     // Saved by id, language and title: mkv releases often carry two tracks
                     // with the same language (Signs & Songs, Full).

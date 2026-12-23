@@ -14,6 +14,7 @@ import ani.dantotsu.parsers.WatchSources
 import com.google.android.material.chip.Chip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -73,11 +74,10 @@ class SourcePickerScreenshotTest : ScreenshotTest() {
     }
 
     private fun openFilterSheet(): View {
-        val filters = picker.requireView().findViewById<ViewGroup>(R.id.selectorFilters)
-        val title = picker.getString(R.string.picker_filter_title)
-        val button = chips(filters).firstOrNull { it.contentDescription?.toString()?.let { cd -> cd == title || cd.any(Char::isDigit) } == true }
-        assertNotNull("no filter chip in ${chips(filters).map { it.text }}", button)
-        button!!.performClick()
+        val button = picker.requireView().findViewById<View>(R.id.selectorFilterButton)
+        assertTrue("filter button hidden", button.isShown)
+        assertNotEquals("source settings instead of filters", picker.getString(R.string.picker_source_filters), button.contentDescription)
+        button.performClick()
         idle()
         return ShadowDialog.getLatestDialog().window!!.decorView
     }

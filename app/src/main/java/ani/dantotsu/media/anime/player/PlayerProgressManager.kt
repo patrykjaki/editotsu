@@ -118,7 +118,7 @@ class PlayerProgressManager(
                         if (selected.server != null) {
                             model.loadEpisodeSingleVideo(ep, selected, false)
                         } else {
-                            model.loadEpisodeVideos(ep, selected.sourceIndex, false)
+                            model.loadEpisodeVideos(ep, selected.sourceIndex, preload = true)
                         }
                     }
                 }

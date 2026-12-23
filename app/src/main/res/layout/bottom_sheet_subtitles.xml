@@ -10,6 +10,7 @@
 
     <!-- Top Drag Handle -->
     <View
+        android:id="@+id/subtitlesHandle"
         android:layout_width="32dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
@@ -75,7 +76,8 @@
                 android:maxLines="1"
                 android:textColor="?attr/colorPrimary"
                 android:textSize="12sp"
-                tools:text="Active: English [ASS]" />
+                android:visibility="gone"
+                tools:text="English" />
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
@@ -90,86 +92,65 @@
             tools:ignore="UnusedAttribute" />
     </LinearLayout>
 
-    <!-- Segmented Tab Navigation -->
-    <com.google.android.material.card.MaterialCardView
-        style="@style/Widget.Material3.CardView.Filled"
+    <ani.dantotsu.others.ExpressiveSegmentGroup
+        android:id="@+id/tabContainer"
+        style="@style/Widget.Editotsu.SegmentGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="10dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="0dp">
+        android:layout_marginBottom="8dp"
+        app:checkedButton="@+id/tabSubtitlesBtn"
+        app:selectionRequired="true"
+        app:singleSelection="true">
 
-        <LinearLayout
-            android:id="@+id/tabContainer"
-            android:layout_width="match_parent"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabSubtitlesBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:padding="4dp">
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_subtitles" />
 
-            <TextView
-                android:id="@+id/tabSubtitlesBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/badge_bg_rounded"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:minHeight="48dp"
-                android:text="@string/tab_subtitles"
-                android:textColor="?attr/colorOnSecondaryContainer"
-                android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabOnlineBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_online" />
 
-            <TextView
-                android:id="@+id/tabOnlineBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/badge_bg_rounded"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:minHeight="48dp"
-                android:text="@string/tab_online"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="13sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabLocalBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_local" />
 
-            <TextView
-                android:id="@+id/tabLocalBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/badge_bg_rounded"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:minHeight="48dp"
-                android:text="@string/tab_local"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tabSyncBtn"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/badge_bg_rounded"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:minHeight="48dp"
-                android:text="@string/tab_sync"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="13sp" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabSyncBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_sync" />
+    </ani.dantotsu.others.ExpressiveSegmentGroup>
 
     <!-- Nested Scrollable Content Area -->
     <androidx.core.widget.NestedScrollView
@@ -1034,18 +1015,6 @@
                                 android:text="@string/sync_helper_title"
                                 android:textColor="?android:attr/textColorPrimary"
                                 android:textSize="13sp" />
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:ellipsize="end"
-                                android:fontFamily="@font/poppins"
-                                android:maxLines="1"
-                                android:text="@string/sync_helper_desc"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <!-- Action Buttons side-by-side -->
@@ -1105,7 +1074,7 @@
                             android:paddingTop="3dp"
                             android:paddingEnd="8dp"
                             android:paddingBottom="3dp"
-                            android:text="Ready: tap buttons when events occur."
+                            android:text="@string/sync_helper_desc"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="11sp" />
                     </LinearLayout>

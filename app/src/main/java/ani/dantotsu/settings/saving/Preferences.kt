@@ -136,8 +136,8 @@ enum class PrefName(val data: Pref) {
     SmallView(Pref(Location.UI, Boolean::class, true)),
     CarouselClearLogo(Pref(Location.UI, Boolean::class, true)),
     DefaultStartUpTab(Pref(Location.UI, Int::class, 1)),
-    VisibleTabs(Pref(Location.UI, Int::class, 0)), // both, anime only, manga only
-    TabOrder(Pref(Location.UI, List::class, listOf(0, 1, 2, 3))), // anime, manga, home, search
+    NavTabs(Pref(Location.UI, List::class, listOf("anime", "manga", "home", "search"))), // NavTab ids in order
+    HomeTopButton(Pref(Location.UI, Int::class, 0)), // NavTab.TOP_BUTTONS
     HomeLayout(
         Pref(
             Location.UI,

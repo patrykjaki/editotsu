@@ -62,7 +62,7 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private var hasNextPage: Boolean
         get() = pages.hasNextPage
         set(value) { pages.hasNextPage = value }
-    private var countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
+    private val page get() = parentFragment as? NotificationsPage
 
     private var isLoadingMore = false
 
@@ -156,11 +156,10 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun applyFloatingPillClearance() {
-        (activity as? NotificationActivity)?.let { host ->
-            binding.notificationRecyclerView.setBaseline(host.binding.notificationNavBarContainer)
-            binding.notificationRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = navBarHeight + if (host.binding.notificationNavBarContainer.isVisible) 104.toPx else 16.toPx
-            }
+        val bar = page?.floatingBar ?: return
+        binding.notificationRecyclerView.setBaseline(bar)
+        binding.notificationRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = navBarHeight + if (bar.isVisible) 104.toPx else 16.toPx
         }
     }
 
@@ -200,7 +199,7 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             ONE -> {}
         }
 
-        countResetCallback?.invoke(type, true)
+        page?.onSeen()
     }
 
     private suspend fun getList() {
@@ -363,10 +362,8 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         fun newInstance(
             type: NotificationType,
             id: Int = -1,
-            countResetCallback: ((NotificationType, Boolean) -> Unit)? = null
         ): NotificationFragment {
             return NotificationFragment().apply {
-                this.countResetCallback = countResetCallback
                 arguments = Bundle().apply {
                     putSerializable("type", type)
                     putInt("id", id)

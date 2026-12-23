@@ -860,7 +860,12 @@ class MediaDetailsViewModel : ViewModel() {
     private var episode = MutableLiveData<Episode?>(null)
     fun getEpisode(): LiveData<Episode?> = episode
 
-    suspend fun loadEpisodeVideos(ep: Episode, i: Int, post: Boolean = true) {
+    /**
+     * Fills [ep] with its servers. It tells nobody: the player starts an episode again on
+     * [setEpisode], and looking at the list is not choosing from it.
+     * [preload]: loaded ahead without the user asking, which some sources don't allow.
+     */
+    suspend fun loadEpisodeVideos(ep: Episode, i: Int, preload: Boolean = false) {
         val link = ep.link ?: return
         if (!ep.allStreams || ep.extractors.isNullOrEmpty()) {
             val existingExtractors = ep.extractors?.toMutableList() ?: mutableListOf()
@@ -869,7 +874,7 @@ class MediaDetailsViewModel : ViewModel() {
             val list = mutableListOf<VideoExtractor>()
             ep.extractors = list.toMutableList()
             watchSources?.get(i)?.apply {
-                if (!post && !allowsPreloading) return@apply
+                if (preload && !allowsPreloading) return@apply
                 ep.sEpisode?.let {
                     loadByVideoServers(link, ep.extra, it) { extractor ->
                         if (extractor.videos.isNotEmpty()) {
@@ -887,14 +892,6 @@ class MediaDetailsViewModel : ViewModel() {
                     ep.allStreams = true
                 else if (existingExtractors.isNotEmpty())
                     ep.extractors = existingExtractors
-            }
-        }
-
-
-        if (post) {
-            episode.postValue(ep)
-            MainScope().launch(Dispatchers.Main) {
-                episode.value = null
             }
         }
     }

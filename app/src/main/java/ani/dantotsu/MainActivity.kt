@@ -1,5 +1,7 @@
 package ani.dantotsu
 
+import ani.dantotsu.others.keepPages
+import ani.dantotsu.others.NavTab
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -181,6 +183,10 @@ class MainActivity : AppCompatActivity() {
                 if (::binding.isInitialized) binding.includedNavbar.navbar.selectTabAt(1)
                 return@addCallback
             }
+            if (::binding.isInitialized && (selectedOption > 3 || !ExpressiveNavPill.isTabShown(selectedOption))) {
+                binding.includedNavbar.navbar.selectTabAt(1)
+                return@addCallback
+            }
             isEnabled = false
             val callback = this
             val snack = snackString(this@MainActivity.getString(R.string.back_to_exit))
@@ -272,7 +278,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 PrefManager.getVal(PrefName.DefaultStartUpTab)
             }
-            if (!ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
+            if (savedInstanceState == null && !ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
             val navbar = binding.includedNavbar.navbar
             bottomBar = navbar
             navbar.visibility = View.VISIBLE
@@ -282,9 +288,10 @@ class MainActivity : AppCompatActivity() {
             mainViewPager.adapter =
                 ViewPagerAdapter(supportFragmentManager, lifecycle)
             mainViewPager.setPageTransformer(null)
+            mainViewPager.keepPages()
             if (seenAccountVersion != accountVersion) whenShown(::reloadTabs)
             val offlineNow: Boolean = PrefManager.getVal(PrefName.OfflineMode)
-            if (offlineNow && selectedOption == 3) selectedOption = 1
+            if (offlineNow && NavTab.ofPage(selectedOption).needsInternet) selectedOption = 1
             // Warm up sibling tabs after startup so switching tabs is instant.
             mainViewPager.postDelayed({
                 mainViewPager.offscreenPageLimit = if (PrefManager.getVal(PrefName.OfflineMode)) 2 else 3
@@ -451,7 +458,7 @@ class MainActivity : AppCompatActivity() {
         // After super: fragments can only be swapped once the activity has started again.
         super.onStart()
         if (::binding.isInitialized) {
-            binding.includedNavbar.navbar.applyVisibleTabs()
+            binding.includedNavbar.navbar.applyTabs()
             binding.includedNavbar.navbar.setOffline(PrefManager.getVal(PrefName.OfflineMode))
             binding.includedNavbar.navbar.setIncognito(PrefManager.getVal(PrefName.Incognito))
             binding.includedNavbar.navbar.refreshAccount()
@@ -617,7 +624,7 @@ class MainActivity : AppCompatActivity() {
         // The tabs keep their lists in activity-scoped models; drop them so the new tabs load again.
         viewModelStore.clear()
         val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
-        val target = if (offline && current == 3) 1 else current
+        val target = if (offline && NavTab.ofPage(current).needsInternet) 1 else current
         selectedOption = target
         binding.includedNavbar.navbar.setOffline(offline)
         binding.includedNavbar.navbar.setSelectedPagerIndex(target, animate = false)
@@ -873,14 +880,15 @@ class MainActivity : AppCompatActivity() {
 
         private val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
 
-        override fun getItemCount(): Int = if (offline) 3 else 4
+        override fun getItemCount(): Int = NavTab.PAGES
 
         override fun createFragment(position: Int): Fragment {
             if (offline) {
                 return when (position) {
                     0 -> OfflineAnimeFragment()
                     1 -> LocalFragment()
-                    else -> OfflineMangaFragment()
+                    2 -> OfflineMangaFragment()
+                    else -> NavTab.newPage(position, offline = true)
                 }
             }
             val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
@@ -894,7 +902,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 2 -> MangaFragment()
                 3 -> SearchFragment.newInstance(embedded = true)
-                else -> LoginFragment()
+                else -> NavTab.newPage(position, offline = false)
             }
         }
     }

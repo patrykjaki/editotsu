@@ -640,6 +640,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         aniSkipManager.init(track = !themeMode)
 
         // Play/Pause
+        ani.dantotsu.others.ExpressivePillHelper.squishOnPress(exoPlay)
         exoPlay.setOnClickListener {
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 // Flip the icon on the tap itself; the engine answers a few frames later
@@ -762,7 +763,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         videoInfo = playerView.findViewById(R.id.exo_video_info)
         model.watchSources = if (media.isAdult) HAnimeSources else AnimeSources
 
-        model.epChanged.observe(this) { epChanging = !it }
+        model.epChanged.observe(this) {
+            epChanging = !it
+            if (it) playerView.post { onSourcePickerClosed() }
+        }
         animeTitle.text = media.userPreferredName
 
         episodeArr = episodes.keys.toList()
@@ -1426,8 +1430,21 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         playerManager.releasePlayer()
     }
 
+    /** Whether the video was running when the server list opened. */
+    private var resumeAfterPicker = false
+
+    /** Closed without a choice (a choice has already restarted the player): the video goes on. */
+    private fun onSourcePickerClosed() {
+        if (!changingServer) return
+        changingServer = false
+        if (resumeAfterPicker && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            playerManager.playbackEngine?.play()
+        }
+    }
+
     private fun sourceClick() {
         changingServer = true
+        resumeAfterPicker = playerManager.playbackEngine?.isPlaying == true
 
         // The list is forced for this dialog only; the remembered release stays for the
         // next episodes (it used to be saved as null here, which turned auto-play off).
@@ -2126,7 +2143,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     nextEpisode.extractors?.find { it.server.name == serverName }
                         ?: nextEpisode.extractors?.firstOrNull { it.isPreferred && it.videos.isNotEmpty() }
                 } else {
-                    model.loadEpisodeVideos(nextEpisode, sourceIndex, false)
+                    model.loadEpisodeVideos(nextEpisode, sourceIndex, preload = true)
                     preferredPlayableFallback(nextEpisode.extractors)
                 } ?: return@launch
 
@@ -2368,6 +2385,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         sentPipState = null
         if (isInPictureInPictureMode) {
             closeChoice()
+            // subtitles or servers
+            (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)
+                ?.dismissAllowingStateLoss()
             closeProgressQuestion()
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 playerManager.playbackCoordinator?.setLifecycleSuppressed(false)

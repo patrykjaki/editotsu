@@ -1,5 +1,6 @@
 package ani.dantotsu.home
 
+import ani.dantotsu.others.NavTab
 import android.animation.ObjectAnimator
 import android.content.Intent
 import android.graphics.drawable.Animatable
@@ -132,7 +133,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
                 binding.homeUserName.text = displayName
                 binding.homeUserProfileArrow.isVisible = !displayName.isNullOrBlank() && !rescueMode && Anilist.userid != null
-                updateHeaderNotificationBadge(binding, rescueMode)
+                updateTopButton(binding)
                 bottomBarOrNull?.refreshAccount()
 
                 if (!rescueMode) {
@@ -222,34 +223,13 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         binding.homeUserDataContainer.setSafeOnClickListener(onSafeClick = openProfile)
         binding.homeUserAvatarContainer.setSafeOnClickListener {
-            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-            if (!rescueMode && Anilist.token != null) {
-                ContextCompat.startActivity(
-                    requireContext(),
-                    Intent(requireContext(), ani.dantotsu.profile.notification.NotificationActivity::class.java),
-                    null,
-                )
-            } else {
-                ContextCompat.startActivity(
-                    requireContext(),
-                    Intent(requireContext(), ani.dantotsu.settings.SettingsActivity::class.java),
-                    null,
-                )
-            }
+            topButton()?.open(requireContext())
+                ?: startActivity(Intent(requireContext(), ani.dantotsu.settings.SettingsActivity::class.java))
         }
         binding.homeIncognito.setSafeOnClickListener(onSafeClick = openAccount)
         binding.homeRescueBadge.setSafeOnClickListener(onSafeClick = openAccount)
         PrefManager.getLiveVal(PrefName.Incognito, false).asLiveBool()
             .observe(viewLifecycleOwner) { binding.homeIncognito.isVisible = it }
-        // home opens straight to mixed "All" search (anime, manga, characters, staff, studios, users)
-        binding.searchImageContainer.setSafeOnClickListener { view ->
-            val ctx = view.context
-            ContextCompat.startActivity(
-                ctx,
-                Intent(ctx, ani.dantotsu.media.SearchActivity::class.java).putExtra("type", "ALL"),
-                null,
-            )
-        }
         binding.homeUserAvatarContainer.setOnLongClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             ContextCompat.startActivity(
@@ -902,21 +882,19 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         HomeRowViews(b.homePlannedAnimeContainer, b.homePlannedAnimeRecyclerView, b.homePlannedAnimeProgressBar, b.homePlannedAnimeEmpty) { model.getAnimePlanned().value },
     )
 
-    private fun updateHeaderNotificationBadge(b: FragmentHomeBinding, rescueMode: Boolean) {
-        val canOpenNotifications = !rescueMode && Anilist.token != null
+    /** What the button at the top opens; null = settings, when there are no notifications to show. */
+    private fun topButton(): NavTab? = NavTab.topButton()?.takeUnless {
+        it == NavTab.NOTIFICATIONS && (PrefManager.getVal(PrefName.RescueMode) || Anilist.token == null)
+    }
+
+    private fun updateTopButton(b: FragmentHomeBinding) {
+        val button = topButton()
+        val unread = button == NavTab.NOTIFICATIONS && Anilist.unreadNotificationCount > 0
         b.homeUserAvatar.setImageResource(
-            when {
-                !canOpenNotifications -> R.drawable.ic_round_settings_24
-                Anilist.unreadNotificationCount > 0 -> R.drawable.ic_round_notifications_active_24
-                else -> R.drawable.ic_round_notifications_none_24
-            }
+            if (unread) R.drawable.ic_round_notifications_active_24 else button?.icon ?: R.drawable.ic_round_settings_24
         )
-        b.homeUserAvatarContainer.contentDescription = getString(
-            if (canOpenNotifications) R.string.notifications else R.string.settings
-        )
-        b.homeNotificationCount.isVisible = canOpenNotifications &&
-            Anilist.unreadNotificationCount > 0 &&
-            PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
+        b.homeUserAvatarContainer.contentDescription = getString(button?.label ?: R.string.settings)
+        b.homeNotificationCount.isVisible = unread && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
         b.homeNotificationCount.text = Anilist.unreadNotificationCount.toString()
     }
 
@@ -934,7 +912,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     override fun onResume() {
         if (!model.loaded) Refresh.activity[1]!!.postValue(true)
         _binding?.let { b ->
-            updateHeaderNotificationBadge(b, PrefManager.getVal(PrefName.RescueMode))
+            updateTopButton(b)
             (b.homeWatchingRecyclerView.adapter as? MediaAdaptor)
                 ?.setShowPlayButton(PrefManager.getVal(PrefName.ContinueWatchingPlayButton))
         }

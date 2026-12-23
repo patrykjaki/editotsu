@@ -1,5 +1,6 @@
 package ani.dantotsu.settings.rows
 
+import ani.dantotsu.others.VideoPanel
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -10,16 +11,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
-import android.view.WindowManager
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
@@ -32,7 +29,6 @@ import ani.dantotsu.databinding.SheetChoiceBinding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.sidesheet.SideSheetDialog
 
 /**
  * One option of a [ChoiceSheet]. [detail] is a short second line that says what the option
@@ -143,6 +139,21 @@ object ChoiceSheet {
         }
     }
 
+    /** The same sheet around something that isn't a list; it applies its changes itself. */
+    fun custom(context: Context, title: CharSequence, note: CharSequence, content: View, onReset: () -> Unit, onClose: () -> Unit) {
+        val sheet = show(
+            context, title, emptyList(), BooleanArray(0), multi = true, note = note, onCancel = onClose, hasActions = true,
+        ) { _, _ -> } ?: return
+        val b = sheet.binding
+        b.root.addView(content, b.root.indexOfChild(b.choiceList))
+        b.choiceNoteIcon.isVisible = false
+        b.choiceList.isVisible = false
+        b.choiceActions.isVisible = true
+        b.choiceConfirm.isVisible = false
+        b.choiceReset.isVisible = true
+        b.choiceReset.setOnClickListener { onReset() }
+    }
+
     /** The button of a multi choice that applies the selection (Import, Back up, OK). */
     class Confirm(@StringRes val label: Int, @DrawableRes val icon: Int = R.drawable.ic_check, val onConfirm: (BooleanArray) -> Unit)
 
@@ -186,7 +197,7 @@ object ChoiceSheet {
         val landscape = context.resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val aside = overVideo && landscape
-        val dialog = if (aside) SideSheetDialog(context).apply { setFitsSystemWindows(false) } else BottomSheetDialog(context)
+        val dialog = if (aside) VideoPanel.create(context) else BottomSheetDialog(context)
         val b = SheetChoiceBinding.inflate(LayoutInflater.from(context))
         val sheet = Sheet(dialog, b)
         b.choiceTitle.text = title
@@ -250,26 +261,9 @@ object ChoiceSheet {
             (b.choiceList.layoutManager as LinearLayoutManager)
                 .scrollToPositionWithOffset(position, (metrics.heightPixels * 0.15f).toInt())
         }
-        if (aside) {
-            b.choiceHandle.isVisible = false
-            // the video and its subtitles stay as bright as they are
-            dialog.window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            // no system bars sliding in over the player
-            dialog.window?.let { window ->
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
-                }
-            }
-        }
+        b.choiceHandle.isVisible = !aside
         dialog.show()
-        dialog.findViewById<View>(com.google.android.material.R.id.m3_side_sheet)?.apply {
-            updateLayoutParams { width = (SIDE_WIDTH_DP * metrics.density).toInt() }
-            backgroundTintList = ColorStateList.valueOf(
-                MaterialColors.getColor(b.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
-            )
-        }
+        if (aside) VideoPanel.fit(dialog, b.root, SIDE_WIDTH_DP)
         // The default sheet surface is a tinted container; use the theme's surface so OLED and
         // custom themes match the screen behind it.
         dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.backgroundTintList =

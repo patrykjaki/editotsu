@@ -101,7 +101,7 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         binding.titleImage.setIconResource(if (writesMessage) R.drawable.ic_round_mail_24 else R.drawable.ic_add)
         binding.titleImage.contentDescription = postLabel
         binding.titleImage.tooltipText = postLabel
-        val topBarHostsCompose = activity is FeedActivity || activity is ProfileActivity
+        val topBarHostsCompose = parentFragment is FeedPage || activity is ProfileActivity
         binding.titleImage.visibility = when {
             topBarHostsCompose -> View.GONE
             type == ActivityType.OTHER_USER -> View.VISIBLE
@@ -125,9 +125,7 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         (activity as? ProfileActivity)?.let { profileActivity ->
             binding.listRecyclerView.setBaseline(profileActivity.binding.profileNavBarContainer)
         }
-        (activity as? FeedActivity)?.let { feedActivity ->
-            binding.listRecyclerView.setBaseline(feedActivity.binding.notificationNavBarContainer)
-        }
+        (parentFragment as? FeedPage)?.floatingBar?.let { binding.listRecyclerView.setBaseline(it) }
         binding.feedRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
         }

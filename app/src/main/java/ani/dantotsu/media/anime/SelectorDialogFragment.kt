@@ -126,6 +126,8 @@ import uy.kohesive.injekt.api.get
 class SelectorDialogFragment : BottomSheetDialogFragment() {
     /** Loads this episode's sources again (set when the list is built; used after source settings change). */
     private var reloadSources: (() -> Unit)? = null
+    override val overVideo get() = activity is PlayerActivity
+
     private var _binding: BottomSheetSelectorBinding? = null
     private val binding get() = _binding!!
     val model: MediaDetailsViewModel by activityViewModels()
@@ -177,6 +179,10 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = BottomSheetSelectorBinding.inflate(inflater, container, false)
+        if (isPanel) {
+            binding.root.background = null
+            binding.selectorHandle.visibility = View.INVISIBLE
+        }
         val window = dialog?.window
         window?.statusBarColor = Color.TRANSPARENT
         window?.navigationBarColor =
@@ -308,10 +314,13 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         }
     }
 
+    /** The page the source settings were opened from; back returns there. */
+    private var sourceFiltersFrom = SheetPage.FILTER
+
     private fun closeSourceFilters() {
         if (_binding == null) return
         activeAdapter?.onSourcePrefsClosed()
-        showPage(SheetPage.FILTER, forward = false)
+        showPage(sourceFiltersFrom, forward = false)
         childFragmentManager.findFragmentByTag(TAG_SOURCE_FILTERS)?.let { frag ->
             if (!childFragmentManager.isStateSaved) {
                 childFragmentManager.beginTransaction().remove(frag).commitAllowingStateLoss()
@@ -404,6 +413,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         binding.selectorProgressBar.visibility = View.GONE
                         binding.selectorRecyclerView.visibility = View.GONE
                         binding.selectorFilters.visibility = View.GONE
+                        binding.selectorFilterButton.visibility = View.GONE
                         binding.selectorNotice.visibility = View.GONE
                         binding.selectorEmpty.visibility = View.VISIBLE
                         binding.selectorHeaderMeta.text = resources.getQuantityString(R.plurals.picker_meta_servers, 0, sourceName, 0)
@@ -1365,16 +1375,18 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         private fun bindFilters(show: Boolean) {
             val group = binding.selectorFilters
             val sourceSettings = configurableSource()
-            val showFilterChip = list.entries.isNotEmpty() &&
-                (PickerFilter.showButton(shownRows, effectiveFilter()) || sourceSettings != null)
             val filteredForAudio = PickerFilter.matchingFilters(list.entries, shownFacets, effectiveFilter())
             val audioCounts = if (show) (listOf<AudioKind?>(null) + AudioKindFilter.kinds(list.entries))
                 .map { it to AudioKindFilter.count(filteredForAudio, it) } else emptyList()
             val activeFilters = effectiveFilter().let { f -> FilterDimension.values().sumOf { f.values(it).size } }
             val hasReleases = list.entries.any { it is PickerEntry.Release }
             val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
+            val hasEntries = list.entries.isNotEmpty()
+            // releases can always be sorted
+            val canFilter = hasEntries && (hasReleases || PickerFilter.showButton(shownRows, effectiveFilter()))
+            bindFilterButton(canFilter, sourceSettings.takeIf { hasEntries }, activeFilters, activeSort)
             // Exclude `filter` selection so tapping an audio chip springs in place instead of rebuilding.
-            val state = listOf(show, audioCounts, showFilterChip, activeFilters, activeSort, sourcePrefsOpened)
+            val state = listOf(show, audioCounts, sourcePrefsOpened)
             if (state == boundFilters && group.childCount > 0) {
                 for (i in 0 until group.childCount) {
                     val chip = group.getChildAt(i) as? com.google.android.material.chip.Chip ?: continue
@@ -1388,9 +1400,8 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
             boundFilters = state
             group.setOnCheckedStateChangeListener(null)
             group.removeAllViews()
-            group.isVisible = show || showFilterChip || sourcePrefsOpened
+            group.isVisible = show || sourcePrefsOpened
             if (show) bindAudioChips(group)
-            if (showFilterChip) group.addView(filterChip(group))
             if (sourcePrefsOpened) {
                 group.addView(actionChip(group, getString(R.string.picker_reload_sources)) {
                     sourcePrefsOpened = false
@@ -1400,40 +1411,31 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         }
 
         /**
-         * Filter and sort: an icon chip (filter-list icon) at the end of the audio chips,
-         * showing how many filters are on, if any. Swaps the sheet to the filter page.
+         * Beside the title: filter and sort, highlighted while something is on. With nothing to
+         * filter it is the source's own settings, or gone.
          */
-        private fun filterChip(group: ViewGroup): com.google.android.material.chip.Chip {
-            val n = effectiveFilter().let { f -> FilterDimension.values().sumOf { f.values(it).size } }
-            val hasReleases = list.entries.any { it is PickerEntry.Release }
-            val activeSort = if (hasReleases || filterState.sort == PickerSort.QUALITY) filterState.sort else PickerSort.DEFAULT
-            val active = n > 0 || activeSort != PickerSort.DEFAULT
-            return actionChip(group, if (n > 0) group.context.labelWithCount("", n) else "") { openFilterPanel() }.apply {
-                chipIcon = ContextCompat.getDrawable(context, R.drawable.ic_round_filter_list_24)
-                isChipIconVisible = true
-                if (active) {
-                    chipBackgroundColor = android.content.res.ColorStateList.valueOf(
-                        context.getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer)
-                    )
-                    chipStrokeWidth = 0f
-                    val onSecondary = android.content.res.ColorStateList.valueOf(
-                        context.getThemeColor(com.google.android.material.R.attr.colorOnSecondaryContainer)
-                    )
-                    setTextColor(onSecondary)
-                    chipIconTint = onSecondary
-                } else {
-                    chipIconTint = textColors
-                }
-                if (n == 0) {
-                    textStartPadding = 0f
-                    textEndPadding = 0f
-                    // 48dp wide, a full touch target: a narrower chip gets invisible insets that widen the gap before it
-                    chipStartPadding = (48f * resources.displayMetrics.density - chipIconSize) / 2
-                    chipEndPadding = chipStartPadding
-                }
-                contentDescription = if (n > 0) getString(R.string.picker_filter_active_cd, n)
-                else getString(R.string.picker_filter_title)
-                tooltipText = contentDescription
+        private fun bindFilterButton(canFilter: Boolean, sourceSettings: Long?, activeFilters: Int, activeSort: PickerSort) {
+            val button = binding.selectorFilterButton
+            button.isVisible = canFilter || sourceSettings != null
+            if (!button.isVisible) return
+            val active = canFilter && (activeFilters > 0 || activeSort != PickerSort.DEFAULT)
+            button.setIconResource(if (canFilter) R.drawable.ic_round_filter_list_24 else R.drawable.ic_round_settings_24)
+            button.contentDescription = when {
+                !canFilter -> getString(R.string.picker_source_filters)
+                activeFilters > 0 -> getString(R.string.picker_filter_active_cd, activeFilters)
+                else -> getString(R.string.picker_filter_title)
+            }
+            button.tooltipText = button.contentDescription
+            fun color(attr: Int) = android.content.res.ColorStateList.valueOf(button.context.getThemeColor(attr))
+            button.backgroundTintList =
+                if (active) color(com.google.android.material.R.attr.colorSecondaryContainer)
+                else android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
+            button.iconTint = color(
+                if (active) com.google.android.material.R.attr.colorOnSecondaryContainer
+                else com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
+            button.setOnClickListener {
+                if (canFilter) openFilterPanel() else sourceSettings?.let { id -> openSourceFilters(id) }
             }
         }
 
@@ -1685,6 +1687,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     .replace(R.id.selectorSourceFiltersHost, fragment, TAG_SOURCE_FILTERS)
                     .commitNow()
                 adaptSourceFiltersForSheet(fragment)
+                sourceFiltersFrom = currentPage
                 showPage(SheetPage.SOURCE_FILTERS, forward = true)
             } catch (e: Exception) {
                 Logger.log(e)
@@ -1774,12 +1777,6 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     makePillTextView(b.root.context, SourceRowPill(main.label, SourcePillKind.QUALITY)),
                     flexParams(b.root.context, endDp = 4, bottomDp = 0),
                 )
-                main.transport?.takeIf { it.isNotBlank() && it != main.label }?.let { transport ->
-                    b.streamQualities.addView(
-                        makePillTextView(b.root.context, SourceRowPill(transport, SourcePillKind.CODEC)),
-                        flexParams(b.root.context, endDp = 4, bottomDp = 0),
-                    )
-                }
             }
             val others = StreamCardQualities.others(entry, main)
             b.streamAlternates.removeAllViews()

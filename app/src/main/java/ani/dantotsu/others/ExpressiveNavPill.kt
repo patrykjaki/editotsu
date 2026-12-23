@@ -34,10 +34,9 @@ import com.google.android.material.imageview.ShapeableImageView
 import kotlin.math.abs
 
 /**
- * 5-slot M3 Expressive floating navigation pill with Saikou's icon-to-text spring morph
- * and horizontal thumb-scrubbing across all 5 slots:
- *   [ Anime | Manga | Home (center) | Search | Profile avatar ]
- * Holding a tab lifts it to another place; the profile always stays last.
+ * M3 Expressive floating navigation pill with Saikou's icon-to-text spring morph and horizontal
+ * thumb-scrubbing. It holds the [NavTab]s the user picked, in their order, and the profile, always last.
+ * Holding a tab lifts it to another place. A slot is the tab's ordinal, wherever it stands.
  *
  * ViewPager2 keeps the legacy 0=Anime, 1=Home, 2=Manga order (matching [PrefName.DefaultStartUpTab])
  * and adds 3=Search so Search runs embedded with the pill visible underneath.
@@ -48,7 +47,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
-    private data class TabSlot(val container: View, val icon: ImageView, val label: TextView)
+    private data class TabSlot(val container: View, val icon: ImageView, val label: TextView, val dot: View)
 
     private val indicator: View
     private val tabs: List<TabSlot>
@@ -56,17 +55,17 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private val avatarView: ShapeableImageView
     private val notifDot: View
     private val incognitoBadge: ImageView
-    private val allSlots: List<View>
     private val row: LinearLayout
 
-    /** The tabs without the profile from start to end, by slot; a hidden one keeps its place. */
-    private var tabOrder: List<Int> = TABS
+    /** The slots in the bar from start to end, without the profile. */
+    private var tabOrder: List<Int> = emptyList()
     private var moving: TabMove? = null
 
     /** A tab held and pulled along. [places] are the positions there are, [shown] who would stand there if let go now. */
     private class TabMove(val slot: Int, val places: List<Float>, var shown: List<Int>)
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    /** [NO_SLOT] while the page on screen has no tab. */
     private var selectedSlot: Int = SLOT_HOME
     private var displayedSlot: Int = SLOT_HOME
     private var offlineMode: Boolean = false
@@ -74,7 +73,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var hasAvatarPhoto: Boolean = false
     private var loadedAvatarUrl: String? = null
     private var indicatorSpring: SpringAnimation? = null
-    private val tabSprings = arrayOfNulls<SpringAnimation>(4)
+    private val tabSprings = arrayOfNulls<SpringAnimation>(NavTab.entries.size)
 
     private var downX = 0f
     private var downY = 0f
@@ -95,30 +94,26 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
         indicator = findViewById(R.id.navPillIndicator)
         row = findViewById(R.id.navPillRow)
-        tabs = listOf(
-            TabSlot(findViewById(R.id.navTabAnimeSlot), findViewById(R.id.navTabAnime), findViewById(R.id.navTabAnimeLabel)),
-            TabSlot(findViewById(R.id.navTabMangaSlot), findViewById(R.id.navTabManga), findViewById(R.id.navTabMangaLabel)),
-            TabSlot(findViewById(R.id.navTabHomeSlot), findViewById(R.id.navTabHome), findViewById(R.id.navTabHomeLabel)),
-            TabSlot(findViewById(R.id.navTabSearchSlot), findViewById(R.id.navTabSearch), findViewById(R.id.navTabSearchLabel)),
-        )
+        tabs = NavTab.entries.map { tab ->
+            val view = LayoutInflater.from(context).inflate(R.layout.item_nav_tab, row, false)
+            val name = context.getString(tab.label)
+            view.contentDescription = name
+            TabSlot(view, view.findViewById(R.id.navTabIcon), view.findViewById(R.id.navTabLabel), view.findViewById(R.id.navTabDot)).apply {
+                icon.setImageResource(tab.icon)
+                label.setText(tab.shortLabel)
+            }
+        }
         profileSlot = findViewById(R.id.navActionProfile)
         avatarView = findViewById(R.id.navProfileAvatar)
         notifDot = findViewById(R.id.navProfileNotifDot)
         incognitoBadge = findViewById(R.id.navProfileIncognitoBadge)
-        allSlots = listOf(
-            tabs[0].container,
-            tabs[1].container,
-            tabs[2].container,
-            tabs[3].container,
-            profileSlot,
-        )
 
         applyThemeSurface(d)
-        allSlots.forEach(ExpressivePillHelper::squishOnPress)
+        (tabs.map { it.container } + profileSlot).forEach(ExpressivePillHelper::squishOnPress)
 
         tabs.forEachIndexed { slot, tab ->
             tab.container.setOnClickListener {
-                if (slot == SLOT_SEARCH && offlineMode) return@setOnClickListener
+                if (isOff(slot)) return@setOnClickListener
                 ViewCompat.performHapticFeedback(tab.container, HapticFeedbackConstantsCompat.CLOCK_TICK)
                 if (selectedSlot == slot) {
                     popTap(tab.label)
@@ -143,7 +138,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
             onProfileLongClicked?.invoke() ?: false
         }
 
-        applyVisibleTabs()
+        applyTabs()
         applyColors()
         applyTabStates(activeSlot = selectedSlot, animate = false)
         applyAvatarAppearance()
@@ -203,7 +198,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private fun beginScrub(x: Float) {
         scrubbing = true
         parent?.requestDisallowInterceptTouchEvent(true)
-        allSlots.forEach { slot ->
+        indicator.alpha = 1f
+        barSlots().map(::viewOf).forEach { slot ->
             slot.isPressed = false
             slot.jumpDrawablesToCurrentState()
         }
@@ -213,20 +209,19 @@ class ExpressiveNavPill @JvmOverloads constructor(
     }
 
     private fun updateScrub(x: Float) {
-        val centers = allSlots.filter { it.isVisible }.map { (it.left + it.right) * 0.5f }
+        val inBar = barSlots()
+        val bounds = inBar.map { viewOf(it).left.toFloat() to viewOf(it).right.toFloat() }
+        val centers = bounds.map { (left, right) -> (left + right) * 0.5f }
         val clampedCenter = x.coerceIn(centers.min(), centers.max())
         val indicatorCenterAtRest = indicator.left + indicator.width * 0.5f
         indicator.translationX = clampedCenter - indicatorCenterAtRest
 
-        val slot = allSlots.indices.filter { allSlots[it].isVisible }.let { shown ->
-            shown[slotIndexForX(x, shown.map { allSlots[it].left.toFloat() to allSlots[it].right.toFloat() })]
-        }
+        val slot = inBar[slotIndexForX(x, bounds)]
         if (slot != hoveredSlot) {
             hoveredSlot = slot
             ViewCompat.performHapticFeedback(this, HapticFeedbackConstantsCompat.CLOCK_TICK)
             val anim = animatorsEnabled(context)
-            val activeTab = if (slot in 0..tabs.lastIndex && !(slot == SLOT_SEARCH && offlineMode)) slot else -1
-            applyTabStates(activeSlot = activeTab, animate = anim)
+            applyTabStates(activeSlot = if (slot in tabs.indices && !isOff(slot)) slot else NO_SLOT, animate = anim)
             setActionHover(avatarView, hovered = slot == SLOT_PROFILE, animate = anim)
         }
     }
@@ -247,7 +242,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
             return
         }
         when {
-            target in 0..tabs.lastIndex && !(target == SLOT_SEARCH && offlineMode) -> {
+            target in tabs.indices && !isOff(target) && NavTab.entries[target].available(context) -> {
                 val changed = selectedSlot != target
                 selectedSlot = target
                 applyTabStates(activeSlot = target, animate = anim)
@@ -266,11 +261,15 @@ class ExpressiveNavPill @JvmOverloads constructor(
         }
     }
 
-    private fun shownTabs() = tabOrder.filter { tabs[it].container.isVisible }
+    private fun barSlots() = tabOrder + SLOT_PROFILE
+
+    private fun viewOf(slot: Int) = if (slot == SLOT_PROFILE) profileSlot else tabs[slot].container
+
+    private fun isOff(slot: Int) = offlineMode && NavTab.entries[slot].needsInternet
 
     /** Runs when a tab was held without sliding; sliding right away scrubs instead. The view gives the haptics. */
     private fun beginMove(slot: Int): Boolean {
-        val shown = shownTabs()
+        val shown = tabOrder
         if (scrubbing || shown.size < 2) return false
         moving = TabMove(slot, shown.map { tabs[it].container.left.toFloat() }, shown)
         parent?.requestDisallowInterceptTouchEvent(true)
@@ -308,25 +307,23 @@ class ExpressiveNavPill @JvmOverloads constructor(
         tab.translationZ = 0f
         lift(move.slot, lifted = false)
         if (!commit || !saveShown(move.shown)) {
-            shownTabs().forEachIndexed { index, slot -> slideTab(slot, move.places[index]) }
+            tabOrder.forEachIndexed { index, slot -> slideTab(slot, move.places[index]) }
         }
     }
 
     /** For screen readers, which can't pull a tab along. */
     private fun moveTab(slot: Int, by: Int): Boolean {
-        val shown = shownTabs()
-        val place = shown.indexOf(slot) + by
-        return place in shown.indices && saveShown(moved(shown, slot, place))
+        val place = tabOrder.indexOf(slot) + by
+        return place in tabOrder.indices && saveShown(moved(tabOrder, slot, place))
     }
 
     /** False when [shown] is the order there already is. */
     private fun saveShown(shown: List<Int>): Boolean {
-        val order = withShown(tabOrder, shown)
-        if (order == tabOrder) return false
-        PrefManager.setVal(PrefName.TabOrder, order)
+        if (shown == tabOrder) return false
+        NavTab.save(shown.map(NavTab.entries::get))
         // The tabs change places in the layout and slide there from where they were seen last.
         val seenAt = tabs.map { it.container.left + it.container.translationX }
-        applyTabOrder(order)
+        applyTabOrder(shown)
         row.doOnNextLayout {
             shown.forEach { slot ->
                 val tab = tabs[slot].container
@@ -382,9 +379,10 @@ class ExpressiveNavPill @JvmOverloads constructor(
         indicator.translationX = tab.left + tab.translationX - indicator.left
     }
 
-    /** Puts the tabs in [order]; false when they already are. */
-    private fun applyTabOrder(order: List<Int> = tabOrderOf(PrefManager.getVal(PrefName.TabOrder))): Boolean {
+    /** Fills the bar with the tabs of [order]; false when they already stand like that. */
+    private fun applyTabOrder(order: List<Int> = NavTab.shown().map { it.ordinal }): Boolean {
         if (order == tabOrder) return false
+        (tabOrder - order.toSet()).forEach { row.removeView(tabs[it].container) }
         tabOrder = order
         val gap = (2 * resources.displayMetrics.density).toInt()
         order.forEachIndexed { place, slot ->
@@ -432,19 +430,21 @@ class ExpressiveNavPill @JvmOverloads constructor(
         val errorColor = MaterialColors.getColor(
             this, androidx.appcompat.R.attr.colorError
         )
-        notifDot.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(errorColor)
-            setStroke((1.5f * d).toInt().coerceAtLeast(1), pillBg)
+        listOf(notifDot, tabs[NavTab.NOTIFICATIONS.ordinal].dot).forEach { dot ->
+            dot.background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(errorColor)
+                setStroke((1.5f * d).toInt().coerceAtLeast(1), pillBg)
+            }
         }
     }
 
-    /** Selects the tab matching ViewPager2 index (0 = Anime, 1 = Home, 2 = Manga, 3 = Search). */
+    /** Opens a page (0 = Anime, 1 = Home, 2 = Manga, 3 = Search), also one without a tab ("Browse manga"). */
     fun selectTabAt(pagerIndex: Int, animate: Boolean = true) {
-        // A page whose tab is hidden can still be asked for ("Browse manga"): search finds both kinds.
-        val hidden = !isTabShown(pagerIndex)
-        val slot = if (!hidden) slotForPager(pagerIndex) else if (offlineMode) SLOT_HOME else SLOT_SEARCH
-        selectSlot(slot, animate = animate, notify = true)
+        val slot = slotForPager(pagerIndex)
+        if (isOff(slot)) return
+        selectSlot(slot, animate = animate, notify = false)
+        onTabSelected?.invoke(pagerIndex)
     }
 
     /** Updates the highlighted slot without re-firing [onTabSelected]. */
@@ -452,19 +452,29 @@ class ExpressiveNavPill @JvmOverloads constructor(
         selectSlot(slotForPager(pagerIndex), animate = animate, notify = false)
     }
 
-    /** Orders the tabs and hides the anime or manga one as set; goes home when the page on screen just lost its tab. */
-    fun applyVisibleTabs() {
-        if (applyTabOrder()) post { moveIndicatorToSlot(selectedSlot, animate = false) }
-        val hidden = listOf(0, 2).filterNot(::isTabShown)
-        if (tabs.indices.none { tabs[it].container.isVisible == (pagerForSlot(it) in hidden) }) return
-        tabs.forEachIndexed { slot, tab -> tab.container.isVisible = pagerForSlot(slot) !in hidden }
+    /** Shows the tabs as saved; goes home when the page on screen just lost its tab. */
+    fun applyTabs() {
+        if (!applyTabOrder()) return
         fitWidth()
-        if (pagerForSlot(selectedSlot) in hidden) selectSlot(SLOT_HOME, animate = false, notify = true)
+        refreshAccount()
+        if (selectedSlot != NO_SLOT && selectedSlot !in tabOrder) selectSlot(SLOT_HOME, animate = false, notify = true)
         else post { moveIndicatorToSlot(selectedSlot, animate = false) }
     }
 
+    /** A small shake: no room for another tab. */
+    fun refuse() {
+        ViewCompat.performHapticFeedback(this, HapticFeedbackConstantsCompat.REJECT)
+        if (!animatorsEnabled(context)) return
+        SpringAnimation(this, DynamicAnimation.TRANSLATION_X, 0f).apply {
+            spring.dampingRatio = 0.3f
+            spring.stiffness = 800f
+            setStartVelocity(600f * resources.displayMetrics.density)
+            start()
+        }
+    }
+
     private fun fitWidth() {
-        val width = (20 + 58 * allSlots.count { it.isVisible }) * resources.displayMetrics.density
+        val width = (20 + 58 * barSlots().size) * resources.displayMetrics.density
         layoutParams = (layoutParams ?: return).apply { this.width = width.toInt() }
     }
 
@@ -474,21 +484,23 @@ class ExpressiveNavPill @JvmOverloads constructor(
     }
 
     private fun selectSlot(slot: Int, animate: Boolean, notify: Boolean) {
-        val clamped = slot.coerceIn(0, tabs.lastIndex)
-        val changed = selectedSlot != clamped
-        selectedSlot = clamped
-        val shouldAnimate = animate && changed && isLaidOut && animatorsEnabled(context)
-        applyTabStates(activeSlot = clamped, animate = shouldAnimate)
-        if (isLaidOut) moveIndicatorToSlot(clamped, shouldAnimate)
-        else doOnLayout { moveIndicatorToSlot(clamped, animate = false) }
-        if (notify) onTabSelected?.invoke(pagerForSlot(clamped))
+        if (notify && !NavTab.entries[slot].available(context)) return
+        val target = if (slot in tabOrder) slot else NO_SLOT
+        val shouldAnimate = animate && selectedSlot != target && isLaidOut && animatorsEnabled(context)
+        selectedSlot = target
+        applyTabStates(activeSlot = target, animate = shouldAnimate)
+        if (isLaidOut) moveIndicatorToSlot(target, shouldAnimate)
+        else doOnLayout { moveIndicatorToSlot(selectedSlot, animate = false) }
+        if (notify) onTabSelected?.invoke(pagerForSlot(slot))
     }
 
     private fun moveIndicatorToSlot(slot: Int, animate: Boolean) {
-        val targetView = tabs[slot].container
-        val targetX = (targetView.left - indicator.left).toFloat()
         indicatorSpring?.cancel()
-        if (!animate) {
+        val hidden = indicator.alpha == 0f
+        indicator.alpha = if (slot == NO_SLOT) 0f else 1f
+        if (slot == NO_SLOT) return
+        val targetX = (tabs[slot].container.left - indicator.left).toFloat()
+        if (!animate || hidden) {
             indicator.translationX = targetX
             return
         }
@@ -531,13 +543,14 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
     private fun popTap(target: View) = ExpressivePillHelper.popTap(target, startScale = 0.84f, durationMs = 220L)
 
-    private fun restAlpha(slot: Int) = if (offlineMode && slot == SLOT_SEARCH) 0.38f else 1f
+    private fun restAlpha(slot: Int) = if (isOff(slot)) 0.38f else 1f
 
     fun setOffline(offline: Boolean) {
         offlineMode = offline
-        val searchSlot = tabs[SLOT_SEARCH].container
-        searchSlot.alpha = restAlpha(SLOT_SEARCH)
-        searchSlot.isEnabled = !offline
+        tabs.forEachIndexed { slot, tab ->
+            tab.container.alpha = restAlpha(slot)
+            tab.container.isEnabled = !isOff(slot)
+        }
         refreshAccount()
     }
 
@@ -561,9 +574,12 @@ class ExpressiveNavPill @JvmOverloads constructor(
         } else {
             loadedAvatarUrl = null
         }
-        notifDot.isVisible = !offlineMode && !rescue && Anilist.token != null &&
+        val unread = !offlineMode && !rescue && Anilist.token != null &&
             Anilist.unreadNotificationCount > 0 &&
             PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
+        val bell = NavTab.NOTIFICATIONS.ordinal
+        tabs[bell].dot.isVisible = unread
+        notifDot.isVisible = unread && bell !in tabOrder
         applyAvatarAppearance()
     }
 
@@ -590,15 +606,9 @@ class ExpressiveNavPill @JvmOverloads constructor(
     }
 
     companion object {
-        const val SLOT_ANIME = 0
-        const val SLOT_MANGA = 1
-        const val SLOT_HOME = 2
-        const val SLOT_SEARCH = 3
-        const val SLOT_PROFILE = 4
-        private val TABS = listOf(SLOT_ANIME, SLOT_MANGA, SLOT_HOME, SLOT_SEARCH)
-
-        /** Every tab exactly once, whatever was saved. */
-        internal fun tabOrderOf(saved: List<Int>): List<Int> = (saved.filter { it in TABS } + TABS).distinct()
+        private const val NO_SLOT = -1
+        private val SLOT_HOME = NavTab.HOME.ordinal
+        private val SLOT_PROFILE = NavTab.entries.size
 
         /** How visible a tab is with the held one [apart] tab widths away: gone when they would overlap. */
         internal fun passedAlpha(apart: Float): Float = ((apart - 0.5f) / 0.4f).coerceIn(0f, 1f)
@@ -606,35 +616,12 @@ class ExpressiveNavPill @JvmOverloads constructor(
         internal fun moved(order: List<Int>, slot: Int, place: Int): List<Int> =
             (order - slot).toMutableList().apply { add(place, slot) }
 
-        /** [order] with its shown tabs rearranged like [shown]; the hidden ones stay where they are. */
-        internal fun withShown(order: List<Int>, shown: List<Int>): List<Int> {
-            val next = shown.iterator()
-            return order.map { if (it in shown) next.next() else it }
-        }
+        /** Whether a page of the main screen (0 = Anime, 1 = Home, 2 = Manga, 3 = Search) has its tab. */
+        fun isTabShown(pagerIndex: Int): Boolean = NavTab.ofPage(pagerIndex) in NavTab.shown()
 
-        /** Whether the anime (0) or manga (2) page has its tab; the other pages always do. */
-        fun isTabShown(pagerIndex: Int, visibleTabs: Int = PrefManager.getVal(PrefName.VisibleTabs)): Boolean =
-            when (pagerIndex) {
-                0 -> visibleTabs != 2
-                2 -> visibleTabs != 1
-                else -> true
-            }
+        fun slotForPager(pagerIndex: Int): Int = NavTab.ofPage(pagerIndex).ordinal
 
-        /** Maps ViewPager2 page index (0=Anime, 1=Home, 2=Manga, 3=Search) to pill slot. */
-        fun slotForPager(pagerIndex: Int): Int = when (pagerIndex) {
-            0 -> SLOT_ANIME
-            2 -> SLOT_MANGA
-            3 -> SLOT_SEARCH
-            else -> SLOT_HOME
-        }
-
-        /** Maps pill slot (0=Anime, 1=Manga, 2=Home, 3=Search) back to ViewPager2 page index. */
-        fun pagerForSlot(slot: Int): Int = when (slot) {
-            SLOT_ANIME -> 0
-            SLOT_MANGA -> 2
-            SLOT_SEARCH -> 3
-            else -> 1
-        }
+        fun pagerForSlot(slot: Int): Int = NavTab.entries.getOrNull(slot)?.page ?: 1
 
         /** Nearest slot index for a horizontal touch position across [slotBounds] (left to right). */
         internal fun slotIndexForX(x: Float, slotBounds: List<Pair<Float, Float>>): Int {

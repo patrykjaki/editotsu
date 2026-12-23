@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Now-playing chip in the player's top bar: translucent pill over the controls scrim. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#33FFFFFF" />
-    <corners android:radius="16dp" />
-</shape>
+<!-- Now-playing chip in the player's top bar: a 32dp translucent pill in a 48dp touch target. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="8dp"
+    android:insetBottom="8dp">
+    <shape android:shape="rectangle">
+        <solid android:color="#33FFFFFF" />
+        <corners android:radius="16dp" />
+    </shape>
+</inset>

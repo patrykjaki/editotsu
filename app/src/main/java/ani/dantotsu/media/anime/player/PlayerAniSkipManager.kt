@@ -85,10 +85,10 @@ class PlayerAniSkipManager(
         }
     }
 
-    // Dimmed icon = off; the label lets screen readers say the same thing.
+    // Crossed out = off; the label lets screen readers say the same thing.
     private fun updateSkipOpEdLook() {
         val on = PrefManager.getVal<Boolean>(PrefName.AutoSkipOPED)
-        exoSkipOpEd.alpha = if (on) 1f else 0.3f
+        exoSkipOpEd.setImageResource(if (on) R.drawable.ic_round_fast_forward_24 else R.drawable.ic_auto_skip_off_24)
         exoSkipOpEd.contentDescription = activity.getString(
             if (on) R.string.player_cd_auto_skip_on else R.string.player_cd_auto_skip_off
         )
