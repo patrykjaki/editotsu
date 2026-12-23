@@ -16,6 +16,8 @@
 **Editotsu** is a fork of [Dantotsu](https://github.com/rebelonion/Dantotsu), "the best of the best",
 with a few edits of its own. Hence the name.
 
+This repository is the original Editotsu, and the only place its releases are published.
+
 > [!IMPORTANT]
 > **Editotsu is a client and tracking app.** It does not host, provide, distribute
 > or index any media, and it ships with no content sources.
@@ -60,6 +62,7 @@ Pre-releases install as `ani.editotsu.beta` (Editotsu β / α), next to the stab
 - **Material 3 Expressive UI**: floating navigation pills, spring-animated filter chips, theme swatch picker (light, dark, OLED, Material You), grouped settings, and redesigned info, character, staff, studio, profile, stats, feed/forum, notifications, calendar, stories, comments, and reader screens
 - **Unified search & smarter home**: search anime, manga, characters, staff, studios, and users from one tab with in-place filter pickers and grouped genres/tags; Watch Next recommendations, next-episode airing countdowns on covers, and one-tap continue watching
 - **mpv player**: Vulkan rendering, hardware decoding, GPU upscaling (CuNNy shaders), picture-in-picture seek controls, and cleaner source, track, speed, and sleep timer sheets
+- **Make it yours**: arrange the navigation bar and the rows on Home, and choose cover shapes, anime page sections, player look, buttons and swipes, and home screen widgets in your theme's colors
 - **AnimeThemes**: openings and endings on every anime page and in a dedicated screen, with favourites, completed-list radio, a spoiler shield, and offline downloads
 - **AniList and MyAnimeList together**: dual progress tracking, Rescue mode when AniList is down, and Discord Rich Presence
 - **Full backup and restore**: settings and app data in one file
