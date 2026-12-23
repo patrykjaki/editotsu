@@ -28,7 +28,10 @@ data class ThemeTrack(
     val mediaId: Int = 0,
     val showTitle: String = "",
     val coverUrl: String? = null,
-)
+) {
+    /** "OP 1", or "OP 1 v2" for a later version; the first one needs no number. */
+    val shownTag: String get() = if (version > 1) "$tag v$version" else tag
+}
 
 /** One theme on the details strip: its playable versions and the one the selector prefers. */
 data class ThemeChoice(
@@ -161,9 +164,9 @@ object ThemeQueue {
     fun playQueue(all: List<ThemeTrack>, tapped: ThemeTrack, isShielded: (ThemeTrack) -> Boolean): List<ThemeTrack> =
         all.mapNotNull { if (it.themeId == tapped.themeId) tapped else it.takeUnless(isShielded) }
 
-    /** Player spinner / notification label: "OP 1 · Song", "OP 1 v2 · Song" when the theme has several versions. */
+    /** Player spinner / notification label: "OP 1 · Song", "OP 1 v2 · Song" for a later version. */
     fun label(track: ThemeTrack): String {
-        val tag = if (track.versionCount > 1) "${track.tag} v${track.version}" else track.tag
+        val tag = track.shownTag
         return if (track.songTitle.isBlank() || track.songTitle == track.tag) tag else "$tag · ${track.songTitle}"
     }
 

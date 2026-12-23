@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material's switch thumb without its "with icon" state: that one keeps the thumb large while off,
+     so nothing grew when a switch was turned on. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:width="@dimen/mtrl_switch_thumb_size"
+  android:height="@dimen/mtrl_switch_thumb_size"
+  tools:ignore="NewApi">
+
+  <item
+    android:id="@+id/switch_pressed"
+    android:drawable="@drawable/mtrl_switch_thumb_pressed"
+    android:state_pressed="true" />
+
+  <item
+    android:id="@+id/switch_checked"
+    android:drawable="@drawable/mtrl_switch_thumb_checked"
+    android:state_checked="true" />
+
+  <item
+    android:id="@+id/switch_unchecked"
+    android:drawable="@drawable/mtrl_switch_thumb_unchecked" />
+
+  <transition
+    android:fromId="@+id/switch_pressed"
+    android:toId="@+id/switch_checked"
+    android:drawable="@drawable/mtrl_switch_thumb_pressed_checked" />
+
+  <transition
+    android:fromId="@+id/switch_pressed"
+    android:toId="@+id/switch_unchecked"
+    android:drawable="@drawable/mtrl_switch_thumb_pressed_unchecked" />
+
+  <transition
+    android:fromId="@+id/switch_checked"
+    android:toId="@+id/switch_pressed"
+    android:drawable="@drawable/mtrl_switch_thumb_checked_pressed" />
+
+  <transition
+    android:fromId="@+id/switch_checked"
+    android:toId="@+id/switch_unchecked"
+    android:drawable="@drawable/mtrl_switch_thumb_checked_unchecked" />
+
+  <transition
+    android:fromId="@+id/switch_unchecked"
+    android:toId="@+id/switch_pressed"
+    android:drawable="@drawable/mtrl_switch_thumb_unchecked_pressed" />
+
+  <transition
+    android:fromId="@+id/switch_unchecked"
+    android:toId="@+id/switch_checked"
+    android:drawable="@drawable/mtrl_switch_thumb_unchecked_checked" />
+
+</animated-selector>

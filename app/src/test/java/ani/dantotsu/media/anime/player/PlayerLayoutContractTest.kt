@@ -64,4 +64,14 @@ class PlayerLayoutContractTest {
             assertTrue("Required view ID '$id' must be defined in player layouts", hasId)
         }
     }
+
+    /** Otherwise the bare icon flashes until playback starts. */
+    @Test
+    fun playButtonIsDressedBeforeItIsShown() {
+        val path = "src/main/java/ani/dantotsu/media/anime/PlayerActivity.kt"
+        val source = (File(path).takeIf { it.exists() } ?: File("app/$path")).readText()
+        val dressed = source.indexOf("PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)")
+        val shown = source.indexOf("exoPlay.visibility =")
+        assertTrue(dressed in 0 until shown)
+    }
 }

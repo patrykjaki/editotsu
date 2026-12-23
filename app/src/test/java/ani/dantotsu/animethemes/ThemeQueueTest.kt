@@ -184,6 +184,7 @@ class ThemeQueueTest {
     fun playerLabelNamesTheVersion() {
         val choice = ThemeQueue.choice(multiVersion())!!
         assertEquals("OP 1 v2 · song", ThemeQueue.label(choice.versions[1]))
+        assertEquals("OP 1 · song", ThemeQueue.label(choice.versions[0]))
     }
 
     @Test

@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A switch that is on carries a check; off, its thumb stays empty. -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_check" android:state_checked="true" />
-    <item android:drawable="@android:color/transparent" />
-</selector>
+<!-- A switch that is on carries a check, which grows in and shrinks out with the thumb. -->
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/switch_checked"
+        android:drawable="@drawable/switch_check_on"
+        android:state_checked="true" />
+    <item
+        android:id="@+id/switch_unchecked"
+        android:drawable="@drawable/switch_check_off" />
+    <transition
+        android:drawable="@drawable/switch_check_grow"
+        android:fromId="@id/switch_unchecked"
+        android:toId="@id/switch_checked" />
+    <transition
+        android:drawable="@drawable/switch_check_shrink"
+        android:fromId="@id/switch_checked"
+        android:toId="@id/switch_unchecked" />
+</animated-selector>

@@ -458,6 +458,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
                 ?.setIndicatorColor(timelineColor)
         }
+        // Dressed before the first frame, or the bare icon flashes until playback starts.
+        PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)
         exoPlay.visibility = if (exoBufferingIndicator.isVisible) View.INVISIBLE else View.VISIBLE
 
         exoSource.setOnClickListener { sourceClick() }

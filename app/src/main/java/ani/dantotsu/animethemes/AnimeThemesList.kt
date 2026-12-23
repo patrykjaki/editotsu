@@ -132,7 +132,7 @@ class AnimeThemesList(
         }
         row.themeMeta.visibility = if (row.themeMeta.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 
-        val tag = if (choice.versions.size > 1) "${track.tag} v${track.version}" else track.tag
+        val tag = track.shownTag
         row.themeMain.contentDescription = if (hidden) {
             listOfNotNull(tag, hiddenLabel, flag).joinToString(", ")
         } else {

@@ -163,7 +163,8 @@ class RowAdapter(
         setSummary(b, context, row)
 
         // Reset every optional part; each kind turns on what it uses.
-        b.rowSwitch.isVisible = false
+        // Hiding a switch, even for a moment, ends its animation; the row it was tapped in can refresh meanwhile.
+        b.rowSwitch.isVisible = kind is Kind.Switch
         b.rowChevron.isVisible = false
         b.rowValue.isVisible = false
         b.rowMinus.isVisible = false
@@ -186,8 +187,7 @@ class RowAdapter(
 
         when (kind) {
             is Kind.Switch -> {
-                b.rowSwitch.isVisible = true
-                b.rowSwitch.isChecked = kind.get()
+                kind.get().let { if (b.rowSwitch.isChecked != it) b.rowSwitch.isChecked = it }
                 b.root.setOnClickListener {
                     val now = !b.rowSwitch.isChecked
                     b.rowSwitch.isChecked = now

@@ -329,7 +329,7 @@ class ThemesPage : Fragment(), TabScrollable {
             val shown = visibleFavourites
             val fav = shown[i]
             val t = fav.track
-            b.favTag.text = if (t.versionCount > 1) "${t.tag} v${t.version}" else t.tag
+            b.favTag.text = t.shownTag
             b.favSong.text = t.songTitle.ifBlank { t.tag }
             b.favMeta.text = listOf(fav.animeTitle, t.artist).filter { it.isNotBlank() }.joinToString(" · ")
 
