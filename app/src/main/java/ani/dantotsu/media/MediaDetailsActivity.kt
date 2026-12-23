@@ -613,7 +613,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             intent.removeExtra(EXTRA_FORCE_PICKER)
         } else if (model.continueMedia == null && media.cameFromContinue) {
             // a cover with its own play button only opens the page
-            model.continueMedia = !intent.getBooleanExtra(EXTRA_PAGE_ONLY, false) && PrefManager.getVal(PrefName.ContinueMedia)
+            model.resumeAsked = intent.getBooleanExtra(EXTRA_RESUME, false)
+            model.continueMedia = model.resumeAsked ||
+                !intent.getBooleanExtra(EXTRA_PAGE_ONLY, false) && PrefManager.getVal(PrefName.ContinueMedia)
             selected = MediaTabs.MAIN
         }
         if (intent.getStringExtra("FRAGMENT_TO_LOAD") != null && commentsOn) selected = MediaTabs.COMMENTS
@@ -913,6 +915,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         private val openPages = mutableSetOf<MediaDetailsActivity>()
         const val EXTRA_OPEN_PICKER = "openPicker"
         const val EXTRA_PAGE_ONLY = "pageOnly"
+
+        /** A play button outside the app was pressed: something has to open, whatever the settings and progress say. */
+        const val EXTRA_RESUME = "resume"
         const val EXTRA_PICKER_EPISODE = "pickerEpisode"
         const val EXTRA_FORCE_PICKER = "forcePicker"
     }

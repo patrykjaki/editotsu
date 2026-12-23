@@ -130,6 +130,8 @@ class MediaDetailsViewModel : ViewModel() {
     }
 
     var continueMedia: Boolean? = null
+    /** Asked for with a play button: with nothing left to continue, what was opened last opens again. */
+    var resumeAsked: Boolean = false
     /** One-tap play fallback: open the episode's source picker as soon as the episode list loads. */
     var pendingPickerOpen: Boolean = false
     var pendingPickerEpisode: String? = null

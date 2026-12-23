@@ -16,6 +16,7 @@ import androidx.annotation.StringRes
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
 import ani.dantotsu.others.AppShortcuts
+import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.BitmapUtil
@@ -61,6 +62,7 @@ class ContinueWidget : AppWidgetProvider() {
             .putExtra("mediaId", mediaId)
             .putExtra("mediaType", if (anime) TYPE_ANIME else TYPE_MANGA)
             .putExtra("continue", resume)
+            .putExtra(MediaDetailsActivity.EXTRA_RESUME, resume)
     }
 
     companion object {

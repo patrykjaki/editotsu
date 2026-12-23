@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import ani.dantotsu.R
 import ani.dantotsu.media.CalendarActivity
 import ani.dantotsu.others.AppShortcuts
+import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
@@ -131,7 +132,10 @@ class WidgetTest {
             })
             val view = ContinueWidget.views(context, id, last, cover).apply(context, FrameLayout(context))
             view.findViewById<View>(target).performClick()
-            return shadowOf(context).nextStartedActivity.getBooleanExtra("continue", false)
+            val opened = shadowOf(context).nextStartedActivity
+            val resume = opened.getBooleanExtra(MediaDetailsActivity.EXTRA_RESUME, false)
+            assertEquals(opened.getBooleanExtra("continue", false), resume)
+            return resume
         }
         SizeF(300f, 90f).let {
             assertTrue(resumes(it, R.id.widgetButton))

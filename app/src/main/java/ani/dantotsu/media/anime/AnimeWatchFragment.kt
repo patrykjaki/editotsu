@@ -88,6 +88,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
     private var progress = View.VISIBLE
 
     var continueEp: Boolean = false
+    val resumeAsked: Boolean get() = model.resumeAsked
     var loaded = false
 
     override fun onCreateView(

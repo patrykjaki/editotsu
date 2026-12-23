@@ -79,6 +79,14 @@ object MediaNameAdapter {
     private val BASIC_EP_REGEX = Regex("""(?i)(?<=\be\.|\be|episode|\bep)[\s:.\-]*([0-9]+(?:\.[0-9]+)?)""")
     private val NUMBER_REGEX = Regex("""\b([0-9]+(?:\.[0-9]+)?)\b""")
 
+    /** What was opened last: the one with the [saved] name, or else with its number. */
+    fun <T> findSaved(saved: String?, items: Collection<T>, name: (T) -> String, number: (String) -> Float?): T? {
+        if (saved.isNullOrBlank()) return null
+        items.find { name(it) == saved }?.let { return it }
+        val wanted = number(saved) ?: return null
+        return items.find { number(name(it)) == wanted }
+    }
+
     fun findEpisodeNumber(text: String): Float? {
         if (text.isBlank()) return null
 

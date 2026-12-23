@@ -803,6 +803,10 @@ class MainActivity : AppCompatActivity() {
                 startActivity(
                     Intent(this@MainActivity, MediaDetailsActivity::class.java)
                         .putExtra("media", media as Serializable)
+                        .putExtra(
+                            MediaDetailsActivity.EXTRA_RESUME,
+                            targetIntent.getBooleanExtra(MediaDetailsActivity.EXTRA_RESUME, false),
+                        )
                 )
             } else {
                 snackString(this@MainActivity.getString(R.string.anilist_not_found))

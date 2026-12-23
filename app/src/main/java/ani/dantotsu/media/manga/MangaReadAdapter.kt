@@ -232,6 +232,14 @@ class MangaReadAdapter(
         _binding?.mediaSourceChipGroup?.removeAllViews()
     }
 
+    private fun replayLast(chapters: Collection<MangaChapter>) {
+        if (!fragment.continueEp || !fragment.resumeAsked) return
+        val saved = PrefManager.getNullableCustomVal("${media.id}_current_chp", null, String::class.java)
+        val last = MediaNameAdapter.findSaved(saved, chapters, { it.number }, MediaNameAdapter::findChapterNumber) ?: return
+        fragment.continueEp = false
+        fragment.onMangaChapterClick(last)
+    }
+
     fun handleChapters() {
 
         val binding = _binding
@@ -261,6 +269,7 @@ class MangaReadAdapter(
                 if (media.userProgress != null && media.userProgress!!.toFloat() >= maxAvailableChapter && (media.userProgress ?: 0) >= appEp) {
                     binding.sourceContinue.visibility = View.GONE
                     binding.sourceProgressBar.visibility = View.GONE
+                    replayLast(filteredChapters.values)
                     return
                 }
 
@@ -318,9 +327,11 @@ class MangaReadAdapter(
                         }
                     } else {
                         binding.sourceContinue.visibility = View.GONE
+                        replayLast(filteredChapters.values)
                     }
                 } else {
                     binding.sourceContinue.visibility = View.GONE
+                    replayLast(filteredChapters.values)
                 }
 
                 binding.sourceProgressBar.visibility = View.GONE

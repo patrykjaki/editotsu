@@ -312,6 +312,14 @@ class AnimeWatchAdapter(
         _binding?.mediaSourceChipGroup?.removeAllViews()
     }
 
+    private fun replayLast(episodes: Array<String>) {
+        if (!fragment.continueEp || !fragment.resumeAsked) return
+        val saved = PrefManager.getCustomVal<String?>("${media.id}_current_ep", "")
+        val last = MediaNameAdapter.findSaved(saved, episodes.asList(), { it }, MediaNameAdapter::findEpisodeNumber) ?: return
+        fragment.continueEp = false
+        fragment.onEpisodeClick(last)
+    }
+
     fun handleEpisodes() {
         val binding = _binding
         continueEpisodeKey = null
@@ -332,6 +340,7 @@ class AnimeWatchAdapter(
                 if (media.userProgress != null && media.userProgress!!.toFloat() >= maxAvailableEp && (media.userProgress ?: 0) >= appEp) {
                     binding.sourceContinue.visibility = View.GONE
                     binding.sourceProgressBar.visibility = View.GONE
+                    replayLast(episodes)
                     return
                 }
 
@@ -411,9 +420,11 @@ class AnimeWatchAdapter(
                         }
                     } else {
                         binding.sourceContinue.visibility = View.GONE
+                        replayLast(episodes)
                     }
                 } else {
                     binding.sourceContinue.visibility = View.GONE
+                    replayLast(episodes)
                 }
 
                 binding.sourceProgressBar.visibility = View.GONE
