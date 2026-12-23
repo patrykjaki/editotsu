@@ -1,7 +1,6 @@
 package ani.dantotsu.others
 
 import ani.dantotsu.R
-import android.util.TypedValue
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -14,6 +13,7 @@ import android.view.View
 import androidx.core.graphics.ColorUtils
 import ani.dantotsu.media.CoverSize
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.getThemeDimension
 import kotlin.math.ceil
 
 /**
@@ -76,13 +76,8 @@ class SkeletonView @JvmOverloads constructor(
         get() = if (onCard) ColorUtils.blendARGB(cardColor, surface, 0.7f)
         else ColorUtils.compositeColors(ColorUtils.setAlphaComponent(ink, if (darkSurface) 18 else 8), surface)
 
-    private val coverCorner = corner(R.attr.coverCorner, 16)
-    private val coverCornerSmall = corner(R.attr.coverCornerSmall, 12)
-
-    private fun corner(attr: Int, fallbackDp: Int): Float {
-        val value = TypedValue()
-        return if (context.theme.resolveAttribute(attr, value, true)) value.getDimension(resources.displayMetrics) else fallbackDp * dp
-    }
+    private val coverCorner = context.getThemeDimension(R.attr.coverCorner, 16)
+    private val coverCornerSmall = context.getThemeDimension(R.attr.coverCornerSmall, 12)
 
     private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val blockPaint = Paint(Paint.ANTI_ALIAS_FLAG)

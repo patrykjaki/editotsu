@@ -2,6 +2,7 @@ package ani.dantotsu.media
 
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import ani.dantotsu.R
 import ani.dantotsu.settings.saving.PrefName
@@ -44,6 +45,18 @@ class CoverShapeTest {
     @Test
     fun `the preview has the corners the screens get`() {
         CoverShape.entries.forEach { assertEquals(it.name, it.cornerDp, corner(R.style.Theme_Dantotsu, it.overlay)) }
+    }
+
+    @Test
+    fun `the count badge drawn on a round cover keeps clear of the corner`() {
+        fun start(shape: CoverShape): Float {
+            val context = ContextThemeWrapper(ApplicationProvider.getApplicationContext(), R.style.Theme_Dantotsu)
+            context.theme.applyStyle(shape.overlay, true)
+            val badge = TextView(context).also { styleCoverCount(it, floating = false) }
+            return badge.paddingStart / context.resources.displayMetrics.density
+        }
+        assertEquals(8f, start(CoverShape.SOFT))
+        assertEquals(14f, start(CoverShape.ROUND))
     }
 
     @Test

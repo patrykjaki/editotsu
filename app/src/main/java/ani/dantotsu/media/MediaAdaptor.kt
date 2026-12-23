@@ -553,8 +553,7 @@ class MediaAdaptor(
         // corner tab for the long count, a floating rounded square for the unseen number
         val floating = mode == CoverCountMode.NEW
         val dp = pill.resources.displayMetrics.density
-        pill.setBackgroundResource(if (floating) R.drawable.cover_new_bg else R.drawable.cover_count_bg)
-        pill.setPaddingRelative(((if (floating) 6 else 8) * dp).toInt(), 0, ((if (floating) 6 else 12) * dp).toInt(), 0)
+        styleCoverCount(pill, floating)
         // the new count is a square for one digit and grows wider for more
         pill.minWidth = ((if (floating) 22 else 28) * dp).toInt()
         pill.minimumWidth = pill.minWidth

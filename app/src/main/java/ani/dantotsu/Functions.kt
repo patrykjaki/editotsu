@@ -1869,6 +1869,13 @@ fun Context.getThemeColor(@AttrRes attribute: Int): Int {
     return typedValue.data
 }
 
+/** A dimension of the theme in pixels, or [fallbackDp] where the theme doesn't have it. */
+fun Context.getThemeDimension(@AttrRes attribute: Int, fallbackDp: Int): Float {
+    val metrics = resources.displayMetrics
+    val value = TypedValue()
+    return if (theme.resolveAttribute(attribute, value, true)) value.getDimension(metrics) else fallbackDp * metrics.density
+}
+
 fun ImageView.openImage(title: String, image: String) {
     setOnLongClickListener {
         ImageViewDialog.newInstance(
