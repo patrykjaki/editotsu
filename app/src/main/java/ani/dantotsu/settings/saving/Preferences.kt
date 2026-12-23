@@ -138,6 +138,7 @@ enum class PrefName(val data: Pref) {
     DefaultStartUpTab(Pref(Location.UI, Int::class, 1)),
     NavTabs(Pref(Location.UI, List::class, listOf("anime", "manga", "home", "search"))), // NavTab ids in order
     HomeTopButton(Pref(Location.UI, Int::class, 0)), // NavTab.TOP_BUTTONS
+    HomeBanner(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.home.HomeBanner
     HomeLayout(
         Pref(
             Location.UI,

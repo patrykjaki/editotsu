@@ -1858,6 +1858,7 @@ fun blurImage(imageView: ImageView, banner: String?) {
             }
         }
     } else {
+        tryWith { Glide.with(imageView.context).clear(imageView) } // or a late load covers it
         imageView.setImageResource(R.drawable.linear_gradient_bg)
     }
 }

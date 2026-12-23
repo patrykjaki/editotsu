@@ -50,6 +50,7 @@
                     android:id="@+id/homeTopContainer"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
                     android:orientation="vertical">
 
                     <LinearLayout

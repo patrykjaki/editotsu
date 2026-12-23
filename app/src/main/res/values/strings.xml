@@ -2005,6 +2005,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="nav_feed">Feed</string>
     <string name="nav_notifications">Alerts</string>
     <string name="home_top_button">Button at the top of Home</string>
+    <string name="home_banner">Banner on Home</string>
+    <string name="home_banner_profile">AniList banner</string>
+    <string name="home_banner_watching">What you\'re watching</string>
+    <string name="home_banner_watching_desc">From the first show in Continue watching</string>
+    <string name="home_banner_picture">Your own picture</string>
+    <string name="home_banner_other_picture">Choose another picture</string>
+    <string name="home_banner_none">No banner</string>
     <string name="home_top_button_note">If it\'s in the navigation bar already, the next one is shown.</string>
     <string name="move_left">Move left</string>
     <string name="move_right">Move right</string>

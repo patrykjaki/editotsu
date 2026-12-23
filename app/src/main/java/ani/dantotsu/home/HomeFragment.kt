@@ -102,12 +102,41 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         super.onDestroyView()
         _binding = null
+        bannerReady = false
+        shownBanner = null
     }
 
     val model: AnilistHomeViewModel by activityViewModels()
 
     // the user's banner sits under the status bar until the page scrolls past it
     private var hasBanner = false
+    // set once the account is loaded, so nothing flashes before it
+    private var bannerReady = false
+    private var shownBanner: String? = null
+    private val bannerPicker = HomeBanner.Picker(
+        this, scope = { lifecycleScope }, context = { requireContext() }, onChange = { updateBanner() },
+    )
+
+    /** Loads the banner the user chose. [reload] also when it is the one already there. */
+    private fun updateBanner(reload: Boolean = false) {
+        val b = _binding ?: return
+        if (!bannerReady) return
+        val choice = HomeBanner.chosen()
+        val watching = model.getAnimeContinue().value
+        val reading = model.getMangaContinue().value
+        // the lists are still loading: better a moment without a banner than the wrong one first
+        if (choice == HomeBanner.WATCHING && watching == null && reading == null) return
+        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+        val url = HomeBanner.source(
+            choice, if (rescueMode) null else Anilist.bg, watching.orEmpty() + reading.orEmpty(),
+            if (choice == HomeBanner.PICTURE) HomeBanner.picture(requireContext()) else null,
+        )
+        if (!reload && url == shownBanner) return
+        shownBanner = url
+        blurImage(if (PrefManager.getVal(PrefName.BannerAnimations)) b.homeUserBg else b.homeUserBgNoKen, url)
+        hasBanner = url != null
+        updateStatusBar()
+    }
 
     private fun updateStatusBar() {
         val b = _binding ?: return
@@ -144,14 +173,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     binding.homeUserChaptersRead.text = MAL.chaptersRead?.toString() ?: "—"
                 }
 
-                val bannerAnimations: Boolean = PrefManager.getVal(PrefName.BannerAnimations)
-                val bannerUrl = if (rescueMode) null else Anilist.bg
-                blurImage(
-                    if (bannerAnimations) binding.homeUserBg else binding.homeUserBgNoKen,
-                    bannerUrl
-                )
-                hasBanner = bannerUrl != null
-                updateStatusBar()
+                bannerReady = true
+                updateBanner(reload = true)
                 binding.homeUserDataProgressBar.visibility = View.GONE
 
                 val listUserId = Anilist.userid ?: 0
@@ -246,6 +269,13 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         binding.homeUserBg.updateLayoutParams { height += statusBarHeight }
         binding.homeUserBgNoKen.updateLayoutParams { height += statusBarHeight }
         binding.homeTopContainer.updatePadding(top = statusBarHeight)
+        binding.homeTopContainer.setOnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            bannerPicker.show()
+            true
+        }
+        model.getAnimeContinue().observe(viewLifecycleOwner) { updateBanner() }
+        model.getMangaContinue().observe(viewLifecycleOwner) { updateBanner() }
 
         var reached = false
         val duration = ((PrefManager.getVal(PrefName.AnimationSpeed) as Float) * 200).toLong()
@@ -667,6 +697,19 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         applyOrder()
 
+        // holding a row's title opens the editor for the rows
+        val editRows = View.OnLongClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            ani.dantotsu.settings.HomeLayoutEditor.show(requireActivity() as androidx.appcompat.app.AppCompatActivity) {
+                if (_binding != null) applyOrder()
+            }
+            true
+        }
+        listOf(
+            binding.homeContinueWatch, binding.homeFavAnime, binding.homeWatchNext, binding.homePlannedAnime,
+            binding.homeContinueRead, binding.homeFavManga, binding.homePlannedManga, binding.homeRecommended,
+        ).forEach { it.setOnLongClickListener(editRows) }
+
         var running = false
         val live = Refresh.activity.getOrPut(1) { MutableLiveData(true) }
 
@@ -913,6 +956,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         if (!model.loaded) Refresh.activity[1]!!.postValue(true)
         _binding?.let { b ->
             updateTopButton(b)
+            updateBanner()
             (b.homeWatchingRecyclerView.adapter as? MediaAdaptor)
                 ?.setShowPlayButton(PrefManager.getVal(PrefName.ContinueWatchingPlayButton))
         }

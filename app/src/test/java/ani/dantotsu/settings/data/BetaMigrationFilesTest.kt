@@ -40,6 +40,17 @@ class BetaMigrationFilesTest {
     }
 
     @Test
+    fun theHomePictureMovesAlong() {
+        val beta = tmp.newFolder("beta-picture")
+        val stable = tmp.newFolder("stable-picture")
+        write(beta, "home_banner/1766450000000.jpg", "picture")
+        write(beta, "home_banner/new.part", "half a picture")
+        move(beta, stable, "[]")
+        assertEquals("picture", File(stable, "home_banner/1766450000000.jpg").readText())
+        assertFalse(File(stable, "home_banner/new.part").exists())
+    }
+
+    @Test
     fun privateExtensionsAndPluginsArriveWithTheirRecordsPointingAtTheNewInstall() {
         val beta = tmp.newFolder("beta")
         val stable = tmp.newFolder("stable")

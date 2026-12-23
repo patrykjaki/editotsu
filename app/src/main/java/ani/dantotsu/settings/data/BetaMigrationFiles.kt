@@ -1,5 +1,6 @@
 package ani.dantotsu.settings.data
 
+import ani.dantotsu.home.HomeBanner
 import ani.dantotsu.Mapper
 import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
 import kotlinx.serialization.builtins.ListSerializer
@@ -27,6 +28,7 @@ internal object BetaMigrationFiles {
         Regex("$PRIVATE_EXTENSIONS/[^/]+\\.ext"),
         Regex("$CLOUDSTREAM_PLUGINS/[^/]+/[^/]+\\.cs3"),
         Regex("$NOVEL_PLUGINS/[^/]+/[^/]+"),
+        Regex("${HomeBanner.FOLDER}/\\d+\\.jpg"),
     )
     private val records = ListSerializer(CloudstreamInstalledPlugin.serializer())
 
@@ -40,7 +42,7 @@ internal object BetaMigrationFiles {
             zip.putNextEntry(ZipEntry(CLOUDSTREAM_RECORDS))
             zip.write(cloudstreamRecords.toByteArray())
             zip.closeEntry()
-            listOf(PRIVATE_EXTENSIONS, CLOUDSTREAM_PLUGINS, NOVEL_PLUGINS)
+            listOf(PRIVATE_EXTENSIONS, CLOUDSTREAM_PLUGINS, NOVEL_PLUGINS, HomeBanner.FOLDER)
                 .flatMap { File(filesDir, it).walkTopDown().filter(File::isFile) }
                 .forEach { file ->
                     val path = file.relativeTo(filesDir).invariantSeparatorsPath
