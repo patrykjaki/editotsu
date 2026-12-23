@@ -17,7 +17,7 @@ import ani.dantotsu.settings.saving.PrefName
 /** How the player looks. [PrefName.PlayerLook] stores the position. */
 enum class PlayerLook(
     @param:StringRes val label: Int,
-    /** A wavy seekbar, a play button on a changing shape and springy pills. */
+    /** A wavy seekbar, a play button on a changing shape, pills behind the icons and springs ([LivelyControls]). */
     val lively: Boolean,
 ) {
     MODERN(R.string.player_look_modern, lively = true),

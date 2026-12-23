@@ -321,7 +321,10 @@ object Anilist {
         if (!token.isNullOrEmpty() && userid == null) {
             userid = PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)?.toIntOrNull()
         }
-        // the last known picture, until the account is loaded
+        // the last known name and picture, until the account is loaded
+        if (!token.isNullOrEmpty() && username == null) {
+            username = PrefManager.getNullableVal<String>(PrefName.AnilistUserName, null)?.ifEmpty { null }
+        }
         if (!token.isNullOrEmpty() && avatar == null) {
             avatar = PrefManager.getVal<String>(PrefName.AnilistAvatar).ifEmpty { null }
         }

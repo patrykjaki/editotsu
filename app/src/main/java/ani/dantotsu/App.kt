@@ -11,9 +11,11 @@ import ani.dantotsu.addons.download.DownloadAddonManager
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.aniyomi.anime.custom.AppModule
 import ani.dantotsu.aniyomi.anime.custom.PreferenceModule
+import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsAPI
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
+import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.notifications.TaskScheduler
 import ani.dantotsu.others.CrashProcess
 import ani.dantotsu.others.DisabledReports
@@ -110,6 +112,10 @@ class App : Application() {
         crashlytics.setCustomKey("device Info", SettingsActivity.getDeviceInfo())
 
         initializeNetwork()
+
+        // Any page can be the first of a new process, so the sign-ins are known from the start.
+        Anilist.getSavedToken()
+        launchIO { MAL.getSavedToken() }
 
         // Restores the Cloudstream plugins and their sources on every start.
         ani.dantotsu.cloudstream.CloudstreamExtensionManager.init(this)

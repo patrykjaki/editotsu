@@ -34,6 +34,7 @@ internal object FaqContent {
                 Question(R.drawable.ic_round_help_24, R.string.question_16, R.string.answer_16),
                 Question(R.drawable.ic_round_sync_24, R.string.question_13, R.string.answer_13),
                 Question(R.drawable.ic_round_search_24, R.string.question_12, R.string.answer_12),
+                Question(R.drawable.ic_round_dns_24, R.string.question_25, R.string.answer_25),
                 Question(R.drawable.ic_round_movie_filter_24, R.string.question_7, R.string.answer_7),
                 Question(R.drawable.ic_round_high_quality_24, R.string.question_24, R.string.answer_24),
                 Question(R.drawable.ic_round_video_settings_24, R.string.question_15, R.string.answer_15),

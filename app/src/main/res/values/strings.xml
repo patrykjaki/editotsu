@@ -1035,6 +1035,8 @@
 
     <string name="question_24">What does the upscaler do?</string>
     <string name="answer_24">It redraws the video sharper on your phone\'s graphics chip while you watch. The upscaling models only run when the video is smaller than your screen, like 480p or 720p.\n\nFind it under `Settings &gt; Player`. **Auto** picks a model that suits your phone. If playback stutters or the phone gets hot, pick a lighter one or turn it off.</string>
+    <string name="question_25">How do I stream torrents?</string>
+    <string name="answer_25">1. Turn on **Torrents** in `Settings &gt; Sources`.\n2. Add an extension that searches for torrents. Ours is on GitHub, and the same settings page has a button for it.\n3. Pick that extension as the source on the Watch tab, then choose a release.\n\nAlready have a magnet link or a .torrent file? Open it with **Play torrent/magnet** on the same settings page.\n\nWhile a torrent plays, the people sharing it can see your IP address. Releases with more seeders start faster.</string>
 
     <string name="faq_section_start">Getting started</string>
     <string name="faq_section_move">Moving and backups</string>

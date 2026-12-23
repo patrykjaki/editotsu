@@ -37,6 +37,7 @@
                 android:orientation="vertical">
 
                 <LinearLayout
+                    android:id="@+id/exo_skip_cont"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_gravity="end"
@@ -100,12 +101,19 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/exo_bottom_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:gravity="bottom"
                     android:orientation="horizontal"
                     app:layout_constraintBottom_toBottomOf="parent">
+
+                    <LinearLayout
+                        android:id="@+id/exo_bottom_start"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
 
                     <ImageButton
                         android:id="@+id/exo_settings"
@@ -153,10 +161,18 @@
                         app:tint="#fff"
                         tools:ignore="ContentDescription,SpeakableTextPresentCheck" />
 
+                    </LinearLayout>
+
                     <View
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1" />
+
+                    <LinearLayout
+                        android:id="@+id/exo_bottom_end"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
 
                     <ImageButton
                         android:id="@+id/exo_rotate"
@@ -238,6 +254,7 @@
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"
                         tools:ignore="ContentDescription,SpeakableTextPresentCheck" />
+                    </LinearLayout>
 
                 </LinearLayout>
             </LinearLayout>
@@ -529,6 +546,17 @@
                             android:backgroundTint="#00FFFFFF"
                             android:contentDescription="@string/theme_favourite_add"
                             android:src="@drawable/ic_round_favorite_border_24"
+                            android:visibility="gone"
+                            app:tint="#fff" />
+
+                        <!-- Shown by LivelyControls; otherwise the icon is part of the title. -->
+                        <ImageButton
+                            android:id="@+id/exo_episodes"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:backgroundTint="#00FFFFFF"
+                            android:contentDescription="@string/player_episode_list"
+                            android:src="@drawable/ic_round_video_library_24"
                             android:visibility="gone"
                             app:tint="#fff" />
 

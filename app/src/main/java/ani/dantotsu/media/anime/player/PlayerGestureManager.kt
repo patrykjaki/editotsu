@@ -29,6 +29,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.GesturesListener
 import ani.dantotsu.R
+import ani.dantotsu.others.ExpressivePillHelper
 import ani.dantotsu.brightnessConverter
 import ani.dantotsu.circularReveal
 import ani.dantotsu.dp
@@ -121,8 +122,15 @@ class PlayerGestureManager(
                 marginStart = side
                 marginEnd = side
             }
+            // in line with the +time button it stands in for, and clear of the camera
+            playerView.findViewById<View>(R.id.exo_skip_timestamp)
+                ?.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = side }
         }
     }
+
+    /** The bars on their way in or out. */
+    private val slides = mutableListOf<ObjectAnimator>()
+    private var entering = emptyList<androidx.dynamicanimation.animation.SpringAnimation>()
 
     fun handleController() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInPictureInPictureMode) {
@@ -131,51 +139,36 @@ class PlayerGestureManager(
         val overshoot = AnimationUtils.loadInterpolator(activity, R.anim.over_shoot)
         val controllerDuration = (300 * PrefManager.getVal<Float>(PrefName.AnimationSpeed)).toLong()
 
+        val lively = PlayerLook.chosen().lively && controllerDuration > 0
+        // Everything goes where it belongs first, so leaving can start while the controls still come in.
+        entering.forEach { if (it.isRunning) it.skipToEnd() }
+        entering = emptyList()
+        slides.removeAll { !it.isRunning }
+
+        fun animate(id: Int, property: String, from: Float, to: Float) =
+            ObjectAnimator.ofFloat(playerView.findViewById(id), property, from, to).apply {
+                setAutoCancel(true)
+                if (property == "translationY") interpolator = overshoot
+                duration = controllerDuration
+                start()
+            }.also { slides += it }
+
         // A tap during the fade-out brings the controls back instead of fading them out again.
         if (playerView.isControllerFullyVisible && !playerView.isControllerHiding) {
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_controller), "alpha", 1f, 0f)
-                .setDuration(controllerDuration).apply { setAutoCancel(true) }.start()
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_bottom_cont), "translationY", 0f, 128f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
-            }
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_timeline_cont), "translationY", 0f, 128f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
-            }
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_top_cont), "translationY", 0f, -128f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
-            }
+            animate(R.id.exo_controller, "alpha", 1f, 0f)
+            animate(R.id.exo_bottom_cont, "translationY", 0f, 128f)
+            animate(R.id.exo_timeline_cont, "translationY", 0f, 128f)
+            animate(R.id.exo_top_cont, "translationY", 0f, -128f)
             playerView.hideControllerAfter(controllerDuration)
         } else {
             checkNotch()
+            slides.forEach { it.cancel() }
             playerView.showController()
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_controller), "alpha", 0f, 1f)
-                .setDuration(controllerDuration).apply { setAutoCancel(true) }.start()
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_bottom_cont), "translationY", 128f, 0f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
-            }
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_timeline_cont), "translationY", 128f, 0f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
-            }
-            ObjectAnimator.ofFloat(playerView.findViewById(R.id.exo_top_cont), "translationY", -128f, 0f).apply {
-                setAutoCancel(true)
-                interpolator = overshoot
-                duration = controllerDuration
-                start()
+            animate(R.id.exo_controller, "alpha", 0f, 1f)
+            if (lively) entering = LivelyControls.enter(playerView) else {
+                animate(R.id.exo_bottom_cont, "translationY", 128f, 0f)
+                animate(R.id.exo_timeline_cont, "translationY", 128f, 0f)
+                animate(R.id.exo_top_cont, "translationY", -128f, 0f)
             }
         }
     }
@@ -211,8 +204,10 @@ class PlayerGestureManager(
         val showTextAnim = ObjectAnimator.ofFloat(text, "alpha", 0f, 1f).setDuration(150)
 
         fun startAnim() {
-            showTextAnim.start()
-            (text.compoundDrawables[1] as? Animatable)?.apply {
+            // The pill is already there on the next taps: it bumps with every step.
+            if (isSeeking && PlayerLook.chosen().lively) ExpressivePillHelper.popTap(text, startScale = 0.85f)
+            else showTextAnim.start()
+            (text.compoundDrawables.firstNotNullOfOrNull { it } as? Animatable)?.apply {
                 if (!isRunning) start()
             }
             if (!isSeeking && event != null) {

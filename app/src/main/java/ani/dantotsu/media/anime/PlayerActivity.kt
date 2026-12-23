@@ -1,6 +1,8 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.anime.player.LivelyControls
 import ani.dantotsu.media.anime.player.PlayerLook
+import ani.dantotsu.media.anime.player.showActive
 import ani.dantotsu.media.anime.player.ExtendedTimeBar
 import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.anime.player.PlayerButtons
@@ -194,7 +196,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 engine.pause()
             }
             toast(getString(R.string.sleep_timer_paused))
-            exoSleepTimer.alpha = 1f
+            showSleepTimer(on = false)
         }
     }
     private lateinit var exoBrightness: Slider
@@ -452,6 +454,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         if (PlayerLook.chosen().lively) {
+            LivelyControls.dress(playerView)
             (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
                 ?.setIndicatorColor(timelineColor)
         }
@@ -901,12 +904,14 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val savedIndex = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
         var curSpeed = savedIndex.coerceIn(0, speeds.size - 1)
 
+        exoSpeed.showActive(speeds.getOrNull(curSpeed) != 1f)
         exoSpeed.setOnClickListener {
             choose(getString(R.string.speed), speedsName.map { ChoiceOption(it) }, curSpeed, stayOpen = true) { i ->
                 PrefManager.setCustomVal("${media.id}_speed", i)
                 val speed = speeds.getOrNull(i) ?: 1f
                 curSpeed = i
                 playerManager.playbackEngine?.setPlaybackSpeed(speed)
+                exoSpeed.showActive(speed != 1f)
                 discordThrottle.onPlaybackSpeedChanged()
             }
         }
@@ -1728,6 +1733,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun setBufferingState(buffering: Boolean) {
+        if (isBuffering && !buffering && PlayerLook.chosen().lively) LivelyControls.growFromLoader(exoPlay)
         isBuffering = buffering
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
@@ -1769,7 +1775,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     progressManager.updateAniProgress(forceComplete = true)
                 }
                 if (nearPhysicalEnd && sleepTimer.onEpisodeEnded()) {
-                    exoSleepTimer.alpha = 1f
+                    showSleepTimer(on = false)
                     toast(getString(R.string.sleep_timer_stopped))
                     return
                 }
@@ -2525,6 +2531,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         autoplayIdleHandler.postDelayed(autoplayIdleReset, AutoplayPolicy.IDLE_TIMEOUT_MS)
     }
 
+    private fun showSleepTimer(on: Boolean) {
+        if (PlayerLook.chosen().lively) exoSleepTimer.showActive(on) else exoSleepTimer.alpha = if (on) 0.6f else 1f
+    }
+
     private fun showSleepTimerDialog() {
         val now = java.lang.System.currentTimeMillis()
         val choices = SleepTimer.CHOICES_MINUTES
@@ -2559,7 +2569,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     toast(getString(R.string.sleep_timer_set_minutes, minutes))
                 }
             }
-            exoSleepTimer.alpha = if (sleepTimer.mode == SleepTimer.Mode.Off) 1f else 0.6f
+            showSleepTimer(on = sleepTimer.mode != SleepTimer.Mode.Off)
             hideSystemBars()
         }
     }
@@ -2645,6 +2655,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     else R.drawable.ic_round_repeat_24
                 )
                 alpha = if (themeRepeat == ThemeRepeat.OFF) 0.6f else 1f
+                showActive(themeRepeat != ThemeRepeat.OFF)
                 contentDescription = getString(
                     when (themeRepeat) {
                         ThemeRepeat.OFF -> R.string.theme_repeat_off
@@ -2672,6 +2683,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             choose(getString(R.string.speed), options, themeSpeed, stayOpen = true) { i ->
                 themeSpeed = i
                 playerManager.playbackEngine?.setPlaybackSpeed(speeds.getOrNull(i) ?: 1f)
+                exoSpeed.showActive(speeds.getOrNull(i) != 1f)
             }
         }
 
@@ -2938,7 +2950,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     if (ThemeQueue.endedEarly(pos, dur)) onThemeFailed("ended at $pos of $dur ms")
                     // Sleep timer "end of episode" means end of the current theme here.
                     else if (sleepTimer.onEpisodeEnded()) {
-                        exoSleepTimer.alpha = 1f
+                        showSleepTimer(on = false)
                         toast(getString(R.string.sleep_timer_stopped))
                     }
                     else playTheme(nextThemeIndex())

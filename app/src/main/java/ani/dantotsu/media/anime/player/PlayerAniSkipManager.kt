@@ -89,6 +89,7 @@ class PlayerAniSkipManager(
     private fun updateSkipOpEdLook() {
         val on = PrefManager.getVal<Boolean>(PrefName.AutoSkipOPED)
         exoSkipOpEd.setImageResource(if (on) R.drawable.ic_round_fast_forward_24 else R.drawable.ic_auto_skip_off_24)
+        exoSkipOpEd.showActive(on)
         exoSkipOpEd.contentDescription = activity.getString(
             if (on) R.string.player_cd_auto_skip_on else R.string.player_cd_auto_skip_off
         )
@@ -173,7 +174,7 @@ class PlayerAniSkipManager(
                 functionStarted = true
                 skipTimeButton.showPlayerPill()
                 exoSkip.visibility = View.GONE
-                skipTimeText.text = new.skipType.getType()
+                skipTimeText.text = new.skipType.getType().lowercase()
                 skipTimeButton.setOnClickListener {
                     engine.seekTo((new.interval.endTime * 1000).toLong())
                 }
@@ -206,7 +207,7 @@ class PlayerAniSkipManager(
                 } else if (!PrefManager.getVal<Boolean>(PrefName.AutoHideTimeStamps)) {
                     skipTimeButton.showPlayerPill()
                     exoSkip.visibility = View.GONE
-                    skipTimeText.text = new.skipType.getType()
+                    skipTimeText.text = new.skipType.getType().lowercase()
                     skipTimeButton.setOnClickListener {
                         engine.seekTo((new.interval.endTime * 1000).toLong())
                     }

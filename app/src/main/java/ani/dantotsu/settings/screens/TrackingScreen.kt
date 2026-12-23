@@ -31,7 +31,9 @@ import ani.dantotsu.snackString
 import ani.dantotsu.util.customAlertDialog
 import io.noties.markwon.Markwon
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Settings > Accounts & tracking: accounts, services, progress updates. */
 object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R.drawable.ic_round_person_24, R.string.settings_tracking_desc) {
@@ -124,19 +126,22 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
         if (Anilist.token == null) {
             b.settingsAnilistAvatar.setImageResource(R.drawable.ic_round_person_24)
             b.settingsAnilistAvatar.setOnClickListener(null)
-            b.settingsAnilistUsername.visibility = View.GONE
+            b.settingsAnilistUsername.visibility = View.VISIBLE
+            b.settingsAnilistUsername.setText(R.string.anilist)
             b.settingsAnilistTokenExpiry.visibility = View.GONE
             b.settingsAnilistBanner.visibility = View.GONE
             b.settingsAnilistScrim.visibility = View.GONE
-            b.settingsAnilistLogin.setText(R.string.login_with_anilist)
+            b.settingsAnilistLogin.setText(R.string.account_login)
             b.settingsAnilistLogin.setOnClickListener { Anilist.loginIntent(activity) }
             b.settingsAnilistLogin.visibility = View.VISIBLE
             b.settingsAnilistLogout.visibility = View.GONE
             b.settingsMALLogout.visibility = View.GONE
             // MAL needs an AniList login first: same card, dimmed, nothing to tap but help.
             b.settingsMALLoginRequired.visibility = View.VISIBLE
+            b.settingsMALLoginRequired.setText(R.string.login_to_anilist_first)
             b.settingsMALLogin.visibility = View.GONE
-            b.settingsMALUsername.visibility = View.GONE
+            b.settingsMALUsername.visibility = View.VISIBLE
+            b.settingsMALUsername.setText(R.string.myanimelist)
             b.settingsMALAvatar.setImageResource(R.drawable.ic_round_person_24)
             b.settingsMALAvatar.setOnClickListener(null)
             b.settingsMalLogo.alpha = 0.5f
@@ -185,7 +190,6 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
         b.settingsMALLogin.visibility = View.VISIBLE
         b.settingsMALLogout.visibility = View.GONE
         b.settingsMALUsername.visibility = View.VISIBLE
-        b.settingsMALLogin.isEnabled = true
         when {
             MAL.isLoggedIn() -> {
                 b.settingsMALLogin.visibility = View.GONE
@@ -212,19 +216,22 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
                 // No-credential build: say it is unavailable, never offer a login that can only fail.
                 b.settingsMALAvatar.setImageResource(R.drawable.ic_round_person_24)
                 b.settingsMALAvatar.setOnClickListener(null)
-                b.settingsMALUsername.visibility = View.GONE
-                b.settingsMALLogout.visibility = View.GONE
-                b.settingsMALLogin.setText(R.string.mal_login_unavailable)
-                b.settingsMALLogin.isEnabled = false
-                b.settingsMALLogin.setOnClickListener(null)
+                b.settingsMALUsername.setText(R.string.myanimelist)
+                b.settingsMALLogin.visibility = View.GONE
+                b.settingsMALLoginRequired.visibility = View.VISIBLE
+                b.settingsMALLoginRequired.setText(R.string.mal_login_unavailable)
             }
             else -> {
                 b.settingsMALAvatar.setImageResource(R.drawable.ic_round_person_24)
                 b.settingsMALAvatar.setOnClickListener { MAL.loginIntent(activity) }
-                b.settingsMALUsername.visibility = View.GONE
-                b.settingsMALLogout.visibility = View.GONE
-                b.settingsMALLogin.setText(R.string.onboarding_sign_in_mal)
+                b.settingsMALUsername.setText(R.string.myanimelist)
+                b.settingsMALLogin.setText(R.string.account_login)
                 b.settingsMALLogin.setOnClickListener { MAL.loginIntent(activity) }
+                // Opened first in a new process, the saved sign-in may still be loading.
+                activity.lifecycleScope.launch {
+                    withContext(Dispatchers.IO) { MAL.getSavedToken() }
+                    if (MAL.isLoggedIn()) host.refresh()
+                }
             }
         }
     }

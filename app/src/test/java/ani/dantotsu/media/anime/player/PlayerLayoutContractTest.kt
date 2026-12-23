@@ -49,7 +49,13 @@ class PlayerLayoutContractTest {
             "exo_controller_cont",
             "exo_content_frame",
             "exo_shutter",
-            "exo_controller_placeholder"
+            "exo_controller_placeholder",
+            // LivelyControls puts the pills on these
+            "exo_top_actions",
+            "exo_bottom_row",
+            "exo_bottom_start",
+            "exo_bottom_end",
+            "exo_skip_cont"
         )
 
         for (id in requiredIds) {

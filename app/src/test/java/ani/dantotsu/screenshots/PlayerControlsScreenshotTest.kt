@@ -9,6 +9,8 @@ import android.widget.Spinner
 import android.widget.TextView
 import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
+import ani.dantotsu.media.anime.player.LivelyControls
+import ani.dantotsu.media.anime.player.showActive
 import org.junit.Test
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
@@ -72,6 +74,25 @@ class PlayerControlsScreenshotTest : ScreenshotTest() {
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_round_favorite_border_24, 0, 0, 0)
         }
     }, "player/episode_now_playing")
+
+    @Test fun episode_lively() = shot(controls { v ->
+        episodeMode(v)
+        LivelyControls.dress(v)
+        v.findViewById<ImageButton>(R.id.exo_skip_op_ed).showActive(true)
+    }, "player/episode_lively")
+
+    @Test fun lively_groupWithoutButtonsHasNoPill() {
+        val frame = controls { v ->
+            themeMode(v)
+            LivelyControls.dress(v)
+        }
+        frame.measure(
+            View.MeasureSpec.makeMeasureSpec(2392, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+        )
+        org.junit.Assert.assertEquals(0, frame.findViewById<View>(R.id.exo_bottom_start).measuredWidth)
+        org.junit.Assert.assertTrue(frame.findViewById<View>(R.id.exo_bottom_end).measuredWidth > 0)
+    }
 
     @Test fun theme() = shot(controls(::themeMode), "player/theme")
 
