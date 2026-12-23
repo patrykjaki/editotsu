@@ -22,6 +22,8 @@ import java.util.Locale
 import java.util.TimeZone
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.media.manga.Manga
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 class OtherDetailsViewModel : ViewModel() {
     companion object {
@@ -297,15 +299,17 @@ class OtherDetailsViewModel : ViewModel() {
         var fresh: Pair<Map<String, MutableList<Media>>, Map<String, MutableList<Media>>>? = null
         if (cachedAllCalendarData == null || cachedLibraryCalendarData == null) {
             val curr = System.currentTimeMillis() / 1000
-            val res = Anilist.query.recentlyUpdated(curr - 86400, curr + (86400 * 6))
+            val (res, userLibrary) = coroutineScope {
+                val week = async { Anilist.query.recentlyUpdated(curr - 86400, curr + (86400 * 6)) }
+                val lists = async { Anilist.query.getMediaLists(true, Anilist.userid ?: 0) }
+                week.await() to lists.await()
+            }
             val df = DateFormat.getDateInstance(DateFormat.FULL)
             val tf = calendarTimeFormat()
             val allMap = mutableMapOf<String, MutableList<Media>>()
             val libraryMap = mutableMapOf<String, MutableList<Media>>()
             val idMap = mutableMapOf<String, MutableList<Int>>()
 
-            val userId = Anilist.userid ?: 0
-            val userLibrary = Anilist.query.getMediaLists(true, userId)
             val libraryMediaIds = userLibrary.flatMap { it.value }.map { it.id }
 
             res.forEach {
