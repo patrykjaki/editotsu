@@ -263,7 +263,8 @@ class SearchFragment : Fragment(), SearchHost {
                         style,
                         model.aniMangaSearchResults.results,
                         requireActivity(),
-                        matchParent = true
+                        matchParent = true,
+                        resizable = true,
                     )
             }
 
@@ -358,14 +359,18 @@ class SearchFragment : Fragment(), SearchHost {
         }
         val top = if (searchType == SearchType.USER) 2f.px else 4f.px
         binding.searchRecyclerView.updatePaddingRelative(start = side, top = top, end = side)
+        // people, studios and users have cards of one size
+        val size = if (grid) CoverSize.chosen() else CoverSize.NORMAL
+        (binding.searchRecyclerView.layoutManager as? GridLayoutManager)?.spanCount = size.columns(screenWidth)
+        binding.searchLoading.coverSize = size
     }
 
     private fun setUpRecycler() {
-        val gridSize = (screenWidth / 120f).toInt().coerceAtLeast(2)
-        val gridLayoutManager = GridLayoutManager(requireContext(), gridSize)
+        val gridLayoutManager = GridLayoutManager(requireContext(), CoverSize.NORMAL.columns(screenWidth))
         gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int): Int {
                 val hasHeader = resultsHeaderAdapter != null
+                val gridSize = gridLayoutManager.spanCount
                 return when {
                     searchType == SearchType.ALL -> gridSize
                     hasHeader && position == 0 -> gridSize
@@ -379,6 +384,13 @@ class SearchFragment : Fragment(), SearchHost {
         }
 
         binding.searchRecyclerView.layoutManager = gridLayoutManager
+        CoverSize.attach(
+            binding.searchRecyclerView, viewLifecycleOwner,
+            isGrid = { style == 0 && (searchType == SearchType.ANIME || searchType == SearchType.MANGA) },
+        ) {
+            applyKeyline()
+            binding.searchRecyclerView.adapter?.notifyDataSetChanged()
+        }
 
         binding.searchIdleScroll.setOnScrollChangeListener(
             androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->

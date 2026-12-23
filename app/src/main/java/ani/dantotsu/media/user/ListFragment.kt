@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import ani.dantotsu.R
 import ani.dantotsu.scrollUnderNavBar
 import ani.dantotsu.databinding.FragmentListBinding
+import ani.dantotsu.media.CoverSize
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.OtherDetailsViewModel
@@ -79,12 +80,20 @@ class ListFragment : Fragment() {
                 activity = requireActivity(),
                 matchParent = true,
                 isOtherUser = isOtherUser,
+                resizable = true,
             )
             binding.listRecyclerView.layoutManager = GridLayoutManager(
                 requireContext(),
-                if (g) (screenWidth / 120f).toInt().coerceAtLeast(2) else 1,
+                if (g) CoverSize.chosen().columns(screenWidth) else 1,
             )
             binding.listRecyclerView.adapter = adapter
+        }
+
+        CoverSize.attach(binding.listRecyclerView, viewLifecycleOwner, isGrid = { grid == true }) {
+            (binding.listRecyclerView.layoutManager as? GridLayoutManager)?.let {
+                if (grid == true) it.spanCount = CoverSize.chosen().columns(screenWidth)
+            }
+            binding.listRecyclerView.adapter?.notifyDataSetChanged()
         }
 
         if (calendar) {

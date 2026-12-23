@@ -75,11 +75,18 @@ class MediaListViewActivity : AppCompatActivity() {
             binding.mediaListSkeleton.setMode(if (currentMode == 1) "media_list" else "grid")
             PrefManager.setCustomVal("mediaView", currentMode)
             applyRecyclerPadding()
-            binding.mediaRecyclerView.adapter = MediaAdaptor(currentMode, mediaList, this)
+            binding.mediaRecyclerView.adapter = MediaAdaptor(currentMode, mediaList, this, resizable = true)
             binding.mediaRecyclerView.layoutManager = GridLayoutManager(
                 this,
-                if (currentMode == 1) 1 else (screenWidth / 120f).toInt().coerceAtLeast(2)
+                if (currentMode == 1) 1 else CoverSize.chosen().columns(screenWidth)
             )
+        }
+
+        CoverSize.attach(binding.mediaRecyclerView, this, isGrid = { currentMode == 0 }) {
+            if (currentMode == 0) {
+                (binding.mediaRecyclerView.layoutManager as? GridLayoutManager)?.spanCount = CoverSize.chosen().columns(screenWidth)
+            }
+            binding.mediaRecyclerView.adapter?.notifyDataSetChanged()
         }
 
         var page = intent.getIntExtra("page", 1)

@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.graphics.ColorUtils
+import ani.dantotsu.media.CoverSize
 import ani.dantotsu.getThemeColor
 import kotlin.math.ceil
 
@@ -276,13 +277,13 @@ class SkeletonView @JvmOverloads constructor(
     }
 
     /** item_media_compact: the cover 6dp down, a title of up to two lines under it. */
-    private fun drawCover(canvas: Canvas, left: Float, cellTop: Float) {
+    private fun drawCover(canvas: Canvas, left: Float, cellTop: Float, scale: Float = 1f) {
         val top = cellTop + 6 * dp
-        val right = left + COVER_W_DP * dp
-        val bottom = top + COVER_H_DP * dp
+        val right = left + COVER_W_DP * scale * dp
+        val bottom = top + COVER_H_DP * scale * dp
         canvas.drawRoundRect(left, top, right, bottom, 16 * dp, 16 * dp, blockPaint)
         pill(canvas, left, bottom + 13 * dp, right - 6 * dp, 11 * dp)
-        pill(canvas, left, bottom + 31 * dp, left + COVER_W_DP * 0.55f * dp, 11 * dp)
+        pill(canvas, left, bottom + 31 * dp, left + COVER_W_DP * scale * 0.55f * dp, 11 * dp)
     }
 
     /** item_user_status: a 64dp avatar inside a 76dp ring, the name under it. */
@@ -297,16 +298,26 @@ class SkeletonView @JvmOverloads constructor(
         }
     }
 
-    // follows the list screens: a column for every 120dp, item_media_compact centred in each
+    /** The "grid" follows the size the user chose, like the grids it stands for. */
+    var coverSize = if (isInEditMode) CoverSize.NORMAL else CoverSize.chosen()
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    // follows the list screens: the same columns, item_media_compact centred in each
     private fun drawGrid(canvas: Canvas) {
-        val columns = (width / dp / 120).toInt().coerceAtLeast(2)
+        val columns = coverSize.columns(width / dp)
+        val scale = coverSize.scale(width / dp)
         val cell = width / columns.toFloat()
-        val pitch = COVER_ROW_DP * dp
+        val pitch = (COVER_ROW_DP + COVER_H_DP * (scale - 1)) * dp
         val rows = ceil(height / pitch).toInt().coerceAtLeast(1)
         for (row in 0 until rows) {
             blockPaint.alpha = (255 - row * (255 / (rows + 1))).coerceAtLeast(40)
             for (column in 0 until columns) {
-                drawCover(canvas, column * cell + (cell - COVER_W_DP * dp) / 2, row * pitch)
+                drawCover(canvas, column * cell + (cell - COVER_W_DP * scale * dp) / 2, row * pitch, scale)
             }
         }
     }
@@ -717,8 +728,8 @@ class SkeletonView @JvmOverloads constructor(
         private const val SIDE_DP = 16
         private const val THUMB_W_DP = 150
         private const val THUMB_H_DP = 100
-        private const val COVER_W_DP = 102
-        private const val COVER_H_DP = 154
+        private const val COVER_W_DP = CoverSize.COVER_DP
+        private const val COVER_H_DP = CoverSize.COVER_HEIGHT_DP
         private const val COVER_PITCH_DP = 114
         private const val COVER_ROW_DP = 240
         private const val ROW_DP = 72

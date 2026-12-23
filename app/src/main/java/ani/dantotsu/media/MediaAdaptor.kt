@@ -54,6 +54,8 @@ class MediaAdaptor(
     private val isOtherUser: Boolean = false,
     private val onPlayClick: ((Media) -> Unit)? = null,
     showPlayButton: Boolean = onPlayClick != null,
+    /** In a grid that follows [CoverSize]; everywhere else covers have their one size. */
+    private val resizable: Boolean = false,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var showPlayButton: Boolean = showPlayButton && onPlayClick != null
@@ -65,6 +67,18 @@ class MediaAdaptor(
     private fun animateOnce(view: View, position: Int, media: Media?) {
         val key = if (media != null && media.id >= 0) media.id else -(position + 2)
         if (animatedKeys.add(key)) setAnimation(activity, view)
+    }
+
+    private fun sizeCover(b: ItemMediaCompactBinding) {
+        val metrics = activity.resources.displayMetrics
+        val dp = metrics.density * CoverSize.chosen().scale(metrics.widthPixels / metrics.density)
+        val coverWidth = (CoverSize.COVER_DP * dp).toInt()
+        if (b.itemCompactImage.layoutParams.width == coverWidth) return
+        b.itemCompactImage.updateLayoutParams {
+            width = coverWidth
+            height = (CoverSize.COVER_HEIGHT_DP * dp).toInt()
+        }
+        b.itemCompactReason.updateLayoutParams { width = coverWidth }
     }
 
     fun setShowPlayButton(enabled: Boolean) {
@@ -155,6 +169,7 @@ class MediaAdaptor(
                 animateOnce(b.root, position, media)
                 if (media != null) {
                     val density = activity.resources.displayMetrics.density
+                    if (resizable) sizeCover(b)
                     if (media.id < 0) {
                         b.itemCompactTitle.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                             width = (102 * density).toInt()
@@ -182,7 +197,7 @@ class MediaAdaptor(
                         b.itemCompactImage.setImageResource(R.drawable.skeleton_cover_placeholder)
                     } else {
                         b.itemCompactTitle.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                            width = (102 * density).toInt()
+                            width = b.itemCompactImage.layoutParams.width
                             height = ViewGroup.LayoutParams.WRAP_CONTENT
                             bottomMargin = 0
                             topMargin = 0
