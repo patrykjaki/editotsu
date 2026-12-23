@@ -49,6 +49,8 @@ object ThemeSwitch {
         picture = null
     }
     private val madeWith = WeakHashMap<Activity, Int>()
+    private var fading = false
+    private var onFaded: (() -> Unit)? = null
 
     private var picture: Bitmap? = null
     private var pictured: Class<*>? = null
@@ -69,6 +71,11 @@ object ThemeSwitch {
             if (settings && made == before || page === activity) madeWith[page] = theme
         }
         pages { it !is SettingsScreenActivity && it !is SettingsActivity }.forEach { it.recreate() }
+    }
+
+    /** Runs [action] once the old look has faded out, or now when nothing fades. */
+    fun afterFade(action: () -> Unit) {
+        if (fading) onFaded = action else action()
     }
 
     private fun capture(activity: Activity) {
@@ -218,6 +225,8 @@ object ThemeSwitch {
         val cover = BitmapDrawable(activity.resources, old)
         cover.setBounds(0, 0, old.width, old.height)
         decor.overlay.add(cover)
+        fading = true
+        onFaded = null
         // The new page's first frame is the slow one. Starting the fade before it is out makes the
         // fade skip most of its way, so it waits for the frame after.
         decor.doOnPreDraw {
@@ -230,6 +239,9 @@ object ThemeSwitch {
                     doOnEnd {
                         decor.overlay.remove(cover)
                         if (activeFade === this) activeFade = null
+                        fading = false
+                        onFaded?.invoke()
+                        onFaded = null
                     }
                     start()
                 }

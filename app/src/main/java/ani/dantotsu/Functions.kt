@@ -122,6 +122,7 @@ import com.bumptech.glide.request.target.Target
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.internal.ViewUtils
 import com.google.android.material.snackbar.Snackbar
@@ -435,7 +436,9 @@ open class BottomSheetDialogFragment :
 
     override fun onCreateDialog(savedInstanceState: Bundle?): android.app.Dialog {
         isPanel = overVideo && ani.dantotsu.others.VideoPanel.fits(requireContext())
-        return if (isPanel) ani.dantotsu.others.VideoPanel.create(requireContext()) else super.onCreateDialog(savedInstanceState)
+        return if (isPanel) ani.dantotsu.others.VideoPanel.create(requireContext()) else super.onCreateDialog(savedInstanceState).also {
+            (it as? BottomSheetDialog)?.redrawWhileSliding()
+        }
     }
 
     override fun onStart() {
@@ -491,6 +494,20 @@ open class BottomSheetDialogFragment :
             .add(this, tag)
             .commitAllowingStateLoss()
     }
+}
+
+/** A bottom sheet for content that isn't a [BottomSheetDialogFragment]. */
+fun bottomSheetDialog(context: Context) = BottomSheetDialog(context).apply { redrawWhileSliding() }
+
+/**
+ * Some phones leave a trail of copies where a sheet slid away: they redraw the sheet, but not the place it
+ * came from. Redrawing the whole window clears it.
+ */
+private fun BottomSheetDialog.redrawWhileSliding() {
+    behavior.addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+        override fun onStateChanged(bottomSheet: View, newState: Int) = Unit
+        override fun onSlide(bottomSheet: View, slideOffset: Float) = bottomSheet.rootView.invalidate()
+    })
 }
 
 fun isOnline(context: Context): Boolean {

@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.others.bindBack
 import ani.dantotsu.others.barSpace
@@ -64,7 +65,6 @@ import ani.dantotsu.snackString
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
@@ -591,7 +591,7 @@ class DownloadsPage : Fragment(), TabScrollable {
     }
 
     private fun showOptionsSheet() {
-        val dialog = BottomSheetDialog(requireContext())
+        val dialog = bottomSheetDialog(requireContext())
         val b = SheetDownloadOptionsBinding.inflate(layoutInflater)
 
         val animeQueue = getActiveQueueTasks(MediaType.ANIME)

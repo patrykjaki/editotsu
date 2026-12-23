@@ -296,8 +296,11 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             id = PrefName.HomeTopButton.name, title = R.string.home_top_button, icon = R.drawable.ic_round_smart_button_24,
             keys = listOf(PrefName.HomeTopButton),
             kind = Kind.Segmented(
-                options = buttons.map { Segment(it.icon, it.label, locked = it in bar || !it.works()) },
-                get = { buttons.indexOf(NavTab.topButton()?.takeIf { it.works() }) },
+                options = buttons.map {
+                    if (it == null) Segment(R.drawable.ic_round_settings_24, R.string.settings)
+                    else Segment(it.icon, it.label, locked = it in bar || !it.works())
+                },
+                get = { buttons.indexOf(NavTab.topButton()) },
                 set = { _, index -> PrefManager.setVal(PrefName.HomeTopButton, index) },
             ),
         )
@@ -315,7 +318,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         }
         fun show(animate: Boolean) {
             val shown = NavTab.shown()
-            tiles.forEach { (tab, tile) -> if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate) }
+            tiles.forEach { (tab, tile) ->
+                if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate)
+                tile.locked = tab !in shown && !tab.works()
+            }
             bar.applyTabs()
         }
         bar.onArranged = { show(animate = true) }

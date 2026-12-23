@@ -250,7 +250,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
         binding.homeUserDataContainer.setSafeOnClickListener(onSafeClick = openProfile)
         binding.homeUserAvatarContainer.setSafeOnClickListener {
-            topButton()?.open(requireContext())
+            NavTab.topButton()?.open(requireContext())
                 ?: startActivity(Intent(requireContext(), ani.dantotsu.settings.SettingsActivity::class.java))
         }
         binding.homeIncognito.setSafeOnClickListener(onSafeClick = openAccount)
@@ -949,13 +949,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         HomeRowViews(b.homePlannedAnimeContainer, b.homePlannedAnimeRecyclerView, b.homePlannedAnimeProgressBar, b.homePlannedAnimeEmpty) { model.getAnimePlanned().value },
     )
 
-    /** What the button at the top opens; null = settings, when there are no notifications to show. */
-    private fun topButton(): NavTab? = NavTab.topButton()?.takeUnless {
-        !it.works()
-    }
-
     private fun updateTopButton(b: FragmentHomeBinding) {
-        val button = topButton()
+        val button = NavTab.topButton() // null = settings
         val unread = button == NavTab.NOTIFICATIONS && Anilist.unreadNotificationCount > 0
         b.homeUserAvatar.setImageResource(
             if (unread) R.drawable.ic_round_notifications_active_24 else button?.icon ?: R.drawable.ic_round_settings_24

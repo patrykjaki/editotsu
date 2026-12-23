@@ -14,6 +14,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
@@ -87,7 +88,7 @@ object SearchFiltersSheet {
         val initialSnapshot = SearchFilterPolicy.FilterSnapshot.from(filters)
         var committed = false
 
-        val dialog = BottomSheetDialog(context)
+        val dialog = bottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetSearchFiltersBinding.inflate(inflater)
         val container = SmoothHeightLayout(context).apply { addView(b.root) }
@@ -345,7 +346,7 @@ object SearchFiltersSheet {
     ): BottomSheetDialog? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
         val adultEnabled = Anilist.adult
-        val dialog = BottomSheetDialog(context)
+        val dialog = bottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetSearchFiltersBinding.inflate(inflater)
         val container = SmoothHeightLayout(context).apply { addView(b.root) }

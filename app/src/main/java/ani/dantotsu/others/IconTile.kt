@@ -22,6 +22,13 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
     val card get() = b.root
     var checked = false
         private set
+    /** Dimmed, and neither tapped nor held: what it stands for doesn't work now. */
+    var locked = false
+        set(value) {
+            field = value
+            card.isEnabled = !value
+            card.alpha = if (value) 0.38f else 1f
+        }
     private var animator: ValueAnimator? = null
 
     init {

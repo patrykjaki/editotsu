@@ -84,6 +84,7 @@ object ThemeSwatchPicker {
 
     private var savedScrollPosition = -1
     private var savedScrollOffset = 0
+    private var revealPicked = false
 
     /** Saves the current horizontal swatch scroll before an external recreate (DarkMode, OLED, Custom). */
     fun preserveScroll(activity: Activity) {
@@ -178,12 +179,14 @@ object ThemeSwatchPicker {
                     presetName = PrefManager.getVal(PrefName.Theme),
                 )
                 val itemView = clickedView.parent as? View ?: clickedView
-                saveScroll(lm, list, revealEdgeChild = itemView)
-                if (option == Option.Custom && current == Option.Custom) {
-                    onPickColor()
+                if (option == current) {
+                    reveal(list, itemView)
+                    if (option == Option.Custom) onPickColor()
                     return@SwatchAdapter
                 }
-                if (option == current) return@SwatchAdapter
+                // the strip stands still while the look fades, then the picked one comes into view
+                saveScroll(lm, list)
+                revealPicked = true
                 val next = selectionPrefs(option)
                 PrefManager.setVal(PrefName.UseMaterialYou, next.useMaterialYou)
                 PrefManager.setVal(PrefName.UseCustomTheme, next.useCustomTheme)
@@ -233,6 +236,10 @@ object ThemeSwatchPicker {
             if (savedScrollPosition >= 0) {
                 lm.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset)
                 savedScrollPosition = -1
+                if (revealPicked) list.post {
+                    ThemeSwitch.afterFade { lm.findViewByPosition(options.indexOf(active))?.let { reveal(list, it) } }
+                }
+                revealPicked = false
             } else {
                 val idx = options.indexOf(active).coerceAtLeast(0)
                 if (idx > 2) lm.scrollToPositionWithOffset(idx, (48 * context.resources.displayMetrics.density).toInt())
@@ -240,30 +247,23 @@ object ThemeSwatchPicker {
         }
     }
 
-    private fun saveScroll(lm: LinearLayoutManager, list: RecyclerView, revealEdgeChild: View? = null) {
+    private fun saveScroll(lm: LinearLayoutManager, list: RecyclerView) {
         val first = lm.findFirstVisibleItemPosition()
-        if (first != RecyclerView.NO_POSITION) {
-            savedScrollPosition = first
-            val child = lm.findViewByPosition(first)
-            var offset = (child?.left ?: 0) - list.paddingLeft
-            if (revealEdgeChild != null && list.width > 0) {
-                val edgePad = (12 * list.resources.displayMetrics.density).toInt()
-                val visibleLeft = list.paddingLeft
-                val visibleRight = list.width - list.paddingRight
-                val dx = edgeScrollDelta(
-                    childLeft = revealEdgeChild.left,
-                    childRight = revealEdgeChild.right,
-                    visibleLeft = visibleLeft,
-                    visibleRight = visibleRight,
-                    edgePadding = edgePad,
-                )
-                if (dx != 0) {
-                    list.smoothScrollBy(dx, 0)
-                    offset -= dx
-                }
-            }
-            savedScrollOffset = offset
-        }
+        if (first == RecyclerView.NO_POSITION) return
+        savedScrollPosition = first
+        savedScrollOffset = (lm.findViewByPosition(first)?.left ?: 0) - list.paddingLeft
+    }
+
+    /** Slides a swatch cut off by the edge into view. */
+    private fun reveal(list: RecyclerView, swatch: View) {
+        val dx = edgeScrollDelta(
+            childLeft = swatch.left,
+            childRight = swatch.right,
+            visibleLeft = list.paddingLeft,
+            visibleRight = list.width - list.paddingRight,
+            edgePadding = (12 * list.resources.displayMetrics.density).toInt(),
+        )
+        if (dx != 0) list.smoothScrollBy(dx, 0)
     }
 
     internal fun edgeScrollDelta(

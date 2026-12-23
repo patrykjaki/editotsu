@@ -19,6 +19,7 @@ import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemFilterOptionBinding
 import ani.dantotsu.databinding.ItemYearCellBinding
@@ -62,7 +63,7 @@ object SearchFilterPickers {
         onPick: (String?) -> Unit,
     ): BottomSheetDialog? {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
-        val dialog = if (host == null) BottomSheetDialog(context) else null
+        val dialog = if (host == null) bottomSheetDialog(context) else null
         val b = SheetFilterPickerBinding.inflate(LayoutInflater.from(context))
         val close: () -> Unit = { if (host != null) host.close() else dialog?.dismiss() }
 
@@ -119,7 +120,7 @@ object SearchFilterPickers {
         if (context is Activity && (context.isFinishing || context.isDestroyed)) return null
         val years = SearchFilterPolicy.yearsDescending(maxYear)
         val decades = SearchFilterPolicy.decades(years)
-        val dialog = if (host == null) BottomSheetDialog(context) else null
+        val dialog = if (host == null) bottomSheetDialog(context) else null
         val close: () -> Unit = { if (host != null) host.close() else dialog?.dismiss() }
         val inflater = LayoutInflater.from(context)
         val b = SheetYearPickerBinding.inflate(inflater)

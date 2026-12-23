@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemUpscalerModelBinding
@@ -28,7 +29,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.color.MaterialColors
 
 /**
@@ -121,7 +121,7 @@ internal object UpscalerMenu {
         }
         var sharpenOn = currentEntry.kind == Kind.SHARPEN
 
-        val dialog = BottomSheetDialog(c)
+        val dialog = bottomSheetDialog(c)
         val b = SheetUpscalerBinding.inflate(LayoutInflater.from(c))
         dialog.setContentView(b.root)
         dialog.setTitle(c.getString(R.string.upscaler))

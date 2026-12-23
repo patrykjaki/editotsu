@@ -1,6 +1,7 @@
 package ani.dantotsu.settings.rows
 
 import androidx.core.content.res.ResourcesCompat
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.others.addTile
 import ani.dantotsu.others.tileGrid
 import ani.dantotsu.others.VideoPanel
@@ -243,7 +244,7 @@ object ChoiceSheet {
         val landscape = context.resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val aside = overVideo && landscape
-        val dialog = if (aside) VideoPanel.create(context) else BottomSheetDialog(context)
+        val dialog = if (aside) VideoPanel.create(context) else bottomSheetDialog(context)
         val b = SheetChoiceBinding.inflate(LayoutInflater.from(context))
         val sheet = Sheet(dialog, b)
         b.choiceTitle.text = title

@@ -360,6 +360,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
         if (!applyTabOrder(shown)) return
         fitWidth()
         row.doOnNextLayout {
+            if (tabOrder != shown) return@doOnNextLayout // changed again since
             shown.forEach { slot ->
                 val tab = tabs[slot].container
                 tabSprings[slot]?.cancel()
@@ -425,6 +426,13 @@ class ExpressiveNavPill @JvmOverloads constructor(
         spring.animateToFinalPosition(target)
     }
 
+    /** Back on its own place at once: one taken out halfway through a slide would come back beside it. */
+    private fun settle(slot: Int) {
+        tabSprings[slot]?.cancel()
+        tabs[slot].container.translationX = 0f
+        tabs[slot].container.translationY = 0f
+    }
+
     /** Tabs fade while the held one passes over them, so two icons never show through each other. */
     private fun duckUnderHeldTab() {
         val held = moving?.let { tabs[it.slot].container }
@@ -444,7 +452,10 @@ class ExpressiveNavPill @JvmOverloads constructor(
     /** Fills the bar with the tabs of [order]; false when they already stand like that. */
     private fun applyTabOrder(order: List<Int> = NavTab.shown().map { it.ordinal }): Boolean {
         if (order == tabOrder) return false
-        (tabOrder - order.toSet()).forEach { row.removeView(tabs[it].container) }
+        (tabOrder - order.toSet()).forEach { slot ->
+            row.removeView(tabs[slot].container)
+            settle(slot)
+        }
         tabOrder = order
         val gap = (2 * resources.displayMetrics.density).toInt()
         order.forEachIndexed { place, slot ->
@@ -517,6 +528,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     /** Shows the tabs as saved; goes home when the page on screen just lost its tab. */
     fun applyTabs() {
         if (!applyTabOrder()) return
+        tabOrder.forEach(::settle)
         fitWidth()
         refreshAccount()
         if (selectedSlot != NO_SLOT && selectedSlot !in tabOrder) selectSlot(SLOT_HOME, animate = false, notify = true)

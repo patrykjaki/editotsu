@@ -111,8 +111,8 @@ enum class NavTab(
         /** What can be put in or taken out; home always stays. */
         val OPTIONAL = entries - HOME
 
-        /** What the button at the top of Home can be, by the saved number. */
-        val TOP_BUTTONS = listOf(NOTIFICATIONS, SEARCH, CALENDAR)
+        /** What the button at the top of Home can be, by the saved number; null opens the settings. */
+        val TOP_BUTTONS = listOf(NOTIFICATIONS, SEARCH, CALENDAR, null)
 
         fun shown(): List<NavTab> = read(PrefManager.getVal(PrefName.NavTabs))
 
@@ -161,14 +161,16 @@ enum class NavTab(
             return bar.mapIndexed { index, old -> if (index == taken) tab else old }
         }
 
-        /** The chosen button, or the next one that isn't in the bar already. */
-        internal fun topButton(choice: Int, bar: List<NavTab>): NavTab? =
-            (listOfNotNull(TOP_BUTTONS.getOrNull(choice)) + TOP_BUTTONS).firstOrNull { it !in bar }
+        /** The chosen button, or the next one that isn't in the bar already; null (settings) when it doesn't work now. */
+        internal fun topButton(choice: Int, bar: List<NavTab>, works: (NavTab) -> Boolean = { it.works() }): NavTab? {
+            val chosen = TOP_BUTTONS.getOrElse(choice) { NOTIFICATIONS } ?: return null
+            return (listOf(chosen) + TOP_BUTTONS.filterNotNull()).firstOrNull { it !in bar }?.takeIf(works)
+        }
 
         fun topButton(): NavTab? = topButton(PrefManager.getVal(PrefName.HomeTopButton), shown())
 
         /** What has no other way in while it isn't in the bar; the profile sheet lists it. */
-        internal fun homeless(bar: List<NavTab>, top: NavTab?): List<NavTab> =
-            listOf(ANIME, MANGA, SEARCH, NOTIFICATIONS).filter { it !in bar && it != top }
+        internal fun homeless(bar: List<NavTab>, top: NavTab?, works: (NavTab) -> Boolean = { it.works() }): List<NavTab> =
+            listOf(ANIME, MANGA, SEARCH, NOTIFICATIONS).filter { it !in bar && it != top && works(it) }
     }
 }

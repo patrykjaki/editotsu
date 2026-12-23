@@ -657,8 +657,11 @@ class MediaAdaptor(
         }
     }
 
+    private fun hasPlayButton(media: Media) =
+        showPlayButton && onPlayClick != null && media.id >= 0 && media.anime != null
+
     private fun bindPlayButton(b: ItemMediaCompactBinding, media: Media) {
-        val canShow = showPlayButton && onPlayClick != null && media.id >= 0 && media.anime != null
+        val canShow = hasPlayButton(media)
         b.itemCompactPlayContainer.isVisible = canShow
         // Hide the bottom-left releasing dot when the play button occupies that corner.
         b.itemCompactOngoing.isVisible = !canShow && media.id >= 0 &&
@@ -812,7 +815,7 @@ class MediaAdaptor(
                 Intent(activity, MediaDetailsActivity::class.java).putExtra(
                     "media",
                     media as Serializable
-                ),
+                ).putExtra(MediaDetailsActivity.EXTRA_PAGE_ONLY, hasPlayButton(media)),
                 if (itemCompactImage != null) {
                     ActivityOptionsCompat.makeSceneTransitionAnimation(
                         activity,

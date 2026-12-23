@@ -307,11 +307,12 @@ class RowAdapter(
                         } else {
                             text = option.text(context)
                         }
-                        isEnabled = enabled && !option.locked
                         isCheckable = true
                         tag = i
                     }
                     b.rowSegments.addView(button)
+                    // the group enables every button it's given
+                    button.isEnabled = enabled && !option.locked
                     if (i == kind.get()) b.rowSegments.check(button.id)
                     markSegment(button, option.icon)
                 }

@@ -20,12 +20,12 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetColorPickerBinding
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.DynamicColorsOptions
 import com.google.android.material.color.MaterialColors
@@ -54,7 +54,7 @@ object ColorPickerSheet {
         onCancel: (() -> Unit)? = null,
         onPick: (Int) -> Unit,
     ) {
-        val dialog = BottomSheetDialog(context)
+        val dialog = bottomSheetDialog(context)
         val b = SheetColorPickerBinding.inflate(LayoutInflater.from(context))
         dialog.setContentView(b.root)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED

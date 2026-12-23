@@ -24,6 +24,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
@@ -81,7 +82,7 @@ object GenreTagSheet {
         val excTags = filters.excludedTags.orEmpty().toMutableList()
         var mode = Mark.INCLUDE
 
-        val dialog = BottomSheetDialog(context)
+        val dialog = bottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetGenreTagBinding.inflate(inflater)
         if (rescue) {

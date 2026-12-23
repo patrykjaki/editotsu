@@ -612,7 +612,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             intent.removeExtra(EXTRA_PICKER_EPISODE)
             intent.removeExtra(EXTRA_FORCE_PICKER)
         } else if (model.continueMedia == null && media.cameFromContinue) {
-            model.continueMedia = PrefManager.getVal(PrefName.ContinueMedia)
+            // a cover with its own play button only opens the page
+            model.continueMedia = !intent.getBooleanExtra(EXTRA_PAGE_ONLY, false) && PrefManager.getVal(PrefName.ContinueMedia)
             selected = MediaTabs.MAIN
         }
         if (intent.getStringExtra("FRAGMENT_TO_LOAD") != null && commentsOn) selected = MediaTabs.COMMENTS
@@ -911,6 +912,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         /** The title pages that exist right now; a new one opened over another shows the home button. */
         private val openPages = mutableSetOf<MediaDetailsActivity>()
         const val EXTRA_OPEN_PICKER = "openPicker"
+        const val EXTRA_PAGE_ONLY = "pageOnly"
         const val EXTRA_PICKER_EPISODE = "pickerEpisode"
         const val EXTRA_FORCE_PICKER = "forcePicker"
     }

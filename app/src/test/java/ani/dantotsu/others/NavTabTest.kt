@@ -13,12 +13,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavTabTest {
+    private val all = { _: NavTab -> true }
 
     @Test
     fun `the default bar is the one there always was`() {
         assertEquals(listOf(ANIME, MANGA, HOME, SEARCH), NavTab.DEFAULT)
         assertEquals(NavTab.DEFAULT.map { it.id }, PrefName.NavTabs.data.default)
-        assertEquals(NOTIFICATIONS, NavTab.topButton(PrefName.HomeTopButton.data.default as Int, NavTab.DEFAULT))
+        assertEquals(NOTIFICATIONS, NavTab.topButton(PrefName.HomeTopButton.data.default as Int, NavTab.DEFAULT, all))
     }
 
     @Test
@@ -61,19 +62,29 @@ class NavTabTest {
 
     @Test
     fun `the button at the top never repeats the bar`() {
-        assertEquals(CALENDAR, NavTab.topButton(2, NavTab.DEFAULT))
-        assertEquals(CALENDAR, NavTab.topButton(0, listOf(HOME, NOTIFICATIONS, SEARCH)))
-        assertEquals(SEARCH, NavTab.topButton(0, listOf(HOME, NOTIFICATIONS)))
-        assertEquals(null, NavTab.topButton(1, listOf(HOME, NOTIFICATIONS, SEARCH, CALENDAR)))
+        assertEquals(CALENDAR, NavTab.topButton(2, NavTab.DEFAULT, all))
+        assertEquals(CALENDAR, NavTab.topButton(0, listOf(HOME, NOTIFICATIONS, SEARCH), all))
+        assertEquals(SEARCH, NavTab.topButton(0, listOf(HOME, NOTIFICATIONS), all))
+        assertEquals(null, NavTab.topButton(1, listOf(HOME, NOTIFICATIONS, SEARCH, CALENDAR), all))
+    }
+
+    @Test
+    fun `the top button is the settings when chosen, or when the chosen one doesn't work`() {
+        val rescue = { tab: NavTab -> tab.works(signedIn = true, rescue = true) }
+        assertEquals(null, NavTab.topButton(NavTab.TOP_BUTTONS.indexOf(null), NavTab.DEFAULT, all))
+        assertEquals(null, NavTab.topButton(0, NavTab.DEFAULT, rescue))
+        assertEquals(CALENDAR, NavTab.topButton(2, NavTab.DEFAULT, rescue))
+        assertEquals("nothing that doesn't work is offered", emptyList<NavTab>(), NavTab.homeless(NavTab.DEFAULT, null, rescue))
+        assertEquals("saved numbers never change", listOf(NOTIFICATIONS, SEARCH, CALENDAR, null), NavTab.TOP_BUTTONS)
     }
 
     @Test
     fun `everything taken out has another way in`() {
-        assertEquals(emptyList<NavTab>(), NavTab.homeless(NavTab.DEFAULT, NOTIFICATIONS))
+        assertEquals(emptyList<NavTab>(), NavTab.homeless(NavTab.DEFAULT, NOTIFICATIONS, all))
         val bars = listOf(listOf(HOME), listOf(HOME, NOTIFICATIONS), listOf(HOME, SEARCH, CALENDAR, DOWNLOADS))
         for (bar in bars) for (choice in NavTab.TOP_BUTTONS.indices) {
-            val top = NavTab.topButton(choice, bar)
-            val reachable = bar + listOfNotNull(top) + NavTab.homeless(bar, top)
+            val top = NavTab.topButton(choice, bar, all)
+            val reachable = bar + listOfNotNull(top) + NavTab.homeless(bar, top, all)
             assertTrue("$bar $top", reachable.containsAll(listOf(ANIME, MANGA, SEARCH, NOTIFICATIONS)))
         }
     }
