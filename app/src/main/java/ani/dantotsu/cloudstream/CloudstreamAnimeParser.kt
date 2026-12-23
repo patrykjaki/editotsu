@@ -173,6 +173,7 @@ class CloudstreamAnimeParser(
             Logger.log("Cloudstream: ${api.name} returned no video servers for $episodeLink (started=$started)")
             return emptyList()
         }
+        Logger.log("Cloudstream: ${api.name} returned ${links.size} video servers and ${subtitles.size} subtitles")
         return links.mapNotNull { link ->
             val url = link.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             linksByUrl[url] = link to subtitles
