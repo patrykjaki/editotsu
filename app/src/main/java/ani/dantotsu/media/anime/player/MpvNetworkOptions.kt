@@ -67,6 +67,12 @@ object MpvNetworkOptions {
         }
     }
 
+    /**
+     * [value] as mpv reads it inside an option list, `%bytes%value`. The "quoted" form ends at the first
+     * quote and knows no escapes: a header with a quote in it made mpv refuse the whole loadfile.
+     */
+    internal fun optionValue(value: String): String = "%${value.toByteArray().size}%$value"
+
     fun formatHeaderFields(headers: Map<String, String>): String {
         val filtered = headers.entries.filterNot {
             it.key.equals("user-agent", ignoreCase = true) ||
@@ -79,9 +85,8 @@ object MpvNetworkOptions {
             try {
                 val key = validateHeaderKey(entry.key)
                 val value = validateHeaderValue(entry.value)
-                // Escape backslashes and commas for MPV string list
-                val escapedValue = value.replace("\\", "\\\\").replace(",", "\\,")
-                "$key: $escapedValue"
+                // In mpv's string lists only a comma is escaped; other backslashes stay as they are.
+                "$key: ${value.replace(",", "\\,")}"
             } catch (_: Exception) {
                 null
             }
@@ -101,20 +106,17 @@ object MpvNetworkOptions {
 
         val ua = extractUserAgent(headers)
         if (!ua.isNullOrBlank()) {
-            val escapedUa = ua.replace("\\", "\\\\").replace("\"", "\\\"").replace(",", "\\,")
-            optionsList.add("user-agent=\"$escapedUa\"")
+            optionsList.add("user-agent=${optionValue(ua)}")
         }
 
         val ref = extractReferrer(headers)
         if (!ref.isNullOrBlank()) {
-            val escapedRef = ref.replace("\\", "\\\\").replace("\"", "\\\"").replace(",", "\\,")
-            optionsList.add("referrer=\"$escapedRef\"")
+            optionsList.add("referrer=${optionValue(ref)}")
         }
 
         val headerFields = formatHeaderFields(headers)
         if (headerFields.isNotBlank()) {
-            val escapedFields = headerFields.replace("\"", "\\\"")
-            optionsList.add("http-header-fields=\"$escapedFields\"")
+            optionsList.add("http-header-fields=${optionValue(headerFields)}")
         }
 
         // Torrents too: opening at the position skips the 0:00 frame that a seek after

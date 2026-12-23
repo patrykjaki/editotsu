@@ -1067,6 +1067,7 @@ class MpvPlaybackEngine(
             }
 
             cacheEndMs = 0L
+            val previousId = getLatestPlaylistEntryId()
             if (combinedOptions.isNotBlank()) {
                 mpvClient.command("loadfile", loadUri, "replace", "-1", combinedOptions)
             } else {
@@ -1081,6 +1082,10 @@ class MpvPlaybackEngine(
 
             // Immediately bind playlist entry ID if available from MPV playlist
             val insertedId = getLatestPlaylistEntryId()
+            // mpv only logs a loadfile it refuses. Without a new entry no event would ever end the loading.
+            if (insertedId == previousId && mpvClient.getPropertyNode("playlist") != null) {
+                throw MpvOperationException("loadfile was refused")
+            }
             if (insertedId != null) {
                 operation.playlistEntryId = insertedId
                 operation.state = LoadOperationState.BOUND

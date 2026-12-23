@@ -2,6 +2,7 @@ package ani.dantotsu.media.anime.player
 
 import android.content.Context
 import android.content.ContextWrapper
+import `is`.xyz.mpv.MPVNode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -54,8 +55,8 @@ class MpvPlaybackEngineTest {
 
         // Per-file options formatting
         val perFileOptions = MpvNetworkOptions.buildPerFileOptions(headers, startPositionMs = 15000L)
-        assertTrue(perFileOptions.contains("user-agent=\"Dantotsu/3.2\""))
-        assertTrue(perFileOptions.contains("referrer=\"https://anime.stream/watch\""))
+        assertTrue(perFileOptions.contains("user-agent=%12%Dantotsu/3.2"))
+        assertTrue(perFileOptions.contains("referrer=%26%https://anime.stream/watch"))
         assertTrue(perFileOptions.contains("Authorization: Bearer secret_token_123"))
         assertTrue(perFileOptions.contains("Custom-Key: Custom\\,Value"))
         assertTrue(perFileOptions.contains("start=15"))
@@ -516,6 +517,48 @@ class MpvPlaybackEngineTest {
         assertEquals(2000000L, engine.durationMs)
     }
 
+    /** An option list read by mpv's own rules: `%bytes%value`, `"up to the next quote"`, or up to the next comma. */
+    private fun readAsMpv(options: String): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        var rest = options.toByteArray().toString(Charsets.ISO_8859_1)
+        while (rest.isNotEmpty()) {
+            val key = rest.substringBefore('=')
+            rest = rest.substringAfter('=')
+            val value = when (rest.firstOrNull()) {
+                '%' -> {
+                    val length = rest.drop(1).substringBefore('%').toInt()
+                    rest = rest.drop(1).substringAfter('%')
+                    rest.take(length).also { rest = rest.drop(length) }
+                }
+                '"' -> rest.drop(1).substringBefore('"').also { rest = rest.drop(it.length + 2) }
+                else -> rest.substringBefore(',').also { rest = rest.drop(it.length) }
+            }
+            assertTrue("garbage after $key: $rest", rest.isEmpty() || rest.startsWith(","))
+            rest = rest.drop(1)
+            result[key] = value.toByteArray(Charsets.ISO_8859_1).toString(Charsets.UTF_8)
+        }
+        return result
+    }
+
+    @Test
+    fun `browser headers with quotes and commas reach mpv whole`() {
+        val brands = "\"Chromium\";v=\"131\", \"Not_A Brand\";v=\"24\""
+        val options = readAsMpv(
+            MpvNetworkOptions.buildPerFileOptions(mapOf("sec-ch-ua" to brands, "X-Name" to "żółć", "User-Agent" to "a, b"), 5000L)
+        )
+        assertEquals("sec-ch-ua: ${brands.replace(",", "\\,")},X-Name: żółć", options["http-header-fields"])
+        assertEquals("a, b", options["user-agent"])
+        assertTrue(options.getValue("start").startsWith("5"))
+    }
+
+    @Test
+    fun `a file mpv refuses is an error, not endless loading`() {
+        fakeClient.nodeProperties["playlist"] = MPVNode.ArrayNode(emptyArray<MPVNode>())
+        engine.loadMedia(PlaybackRequest(uri = "https://cdn.anime.com/ep1.m3u8"))
+        Thread.sleep(50)
+        assertTrue(engine.playbackState is PlaybackState.Error)
+    }
+
     @Test
     fun testOptionEscapingWithQuotesAndSpecialChars() {
         val headers = mapOf(
@@ -525,7 +568,12 @@ class MpvPlaybackEngineTest {
         )
 
         val options = MpvNetworkOptions.buildPerFileOptions(headers, startPositionMs = 12000L)
-        assertTrue(options.contains("user-agent=\"Dantotsu \\\"Custom\\\" Agent\\, v3.2\"") || options.contains("user-agent="))
+        assertEquals("Dantotsu \"Custom\" Agent, v3.2", readAsMpv(options)["user-agent"])
+        assertEquals("https://anime.net/path?key=1,2&val=3", readAsMpv(options)["referrer"])
+        assertEquals(
+            "Authorization: Bearer token_with_\"quotes\"_and_\\backslashes\\",
+            readAsMpv(options)["http-header-fields"],
+        )
         assertTrue(options.contains("start=12"))
 
         val redacted = MpvNetworkOptions.redactHeadersForLogging(headers)
