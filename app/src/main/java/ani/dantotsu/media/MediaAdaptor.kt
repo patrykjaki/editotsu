@@ -750,6 +750,7 @@ class MediaAdaptor(
                 val media = currentAdapter.mediaList?.getOrNull(pos)
                 if (media == null || media.id < 0 || media.anime == null) return@setSafeOnClickListener
                 if (!currentAdapter.showPlayButton) return@setSafeOnClickListener
+                MediaSingleton.keepCover(media.id, getBitmapFromImageView(binding.itemCompactImage))
                 currentAdapter.onPlayClick?.invoke(media)
             }
             opensMedia(itemView, binding.itemCompactImage)

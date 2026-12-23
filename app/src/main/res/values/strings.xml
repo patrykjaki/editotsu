@@ -1406,7 +1406,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="use_alarm_manager_reliable_desc">Gets around the phone\'s battery optimizer</string>
     <string name="oled_theme_variant_desc">As dark as it gets</string>
     <string name="use_material_you_desc">Use the same color as your wallpaper</string>
-    <string name="use_unique_theme_for_each_item_desc">Use color from media\'s banner</string>
+    <string name="use_unique_theme_for_each_item_desc">Pages and the player take their colors from the cover</string>
     <string name="use_custom_theme_desc">Use your own color for the theme</string>
     <string name="color_picker_desc">Choose a color</string>
     <string name="hide_private">Hide private media from home screen</string>

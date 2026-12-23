@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.anime.player.PlayerButtons
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -422,7 +423,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             return
         }
 
-        ThemeManager(this).applyTheme()
+        // openings can come from any show, so they keep the app's colors
+        ThemeManager(this).applyTheme(if (themeMode) null else MediaSingleton.coverOf(Companion.media.id))
         statusBarOverArtwork(true, scrim = false)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)

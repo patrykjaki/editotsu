@@ -1008,6 +1008,28 @@ internal fun continueListWith(current: List<Int>, mediaId: Int): List<Int> {
 object MediaSingleton {
     var media: Media? = null
     var bitmap: Bitmap? = null
+
+    private var cover: Pair<Int, Bitmap>? = null
+
+    /**
+     * Keeps a small copy of the cover for "Theme as anime/manga": the page after a rotation and the
+     * player use the same colors. A copy, because the image loader reuses its own bitmaps.
+     */
+    fun keepCover(mediaId: Int, bitmap: Bitmap?) {
+        if (bitmap == null || !PrefManager.getVal<Boolean>(PrefName.UseSourceTheme)) return
+        cover = try {
+            val readable = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            val small = Bitmap.createBitmap(64, 96, Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(small).drawBitmap(
+                readable, null, android.graphics.Rect(0, 0, 64, 96), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+            )
+            mediaId to small
+        } catch (e: Exception) {
+            null // already recycled: the app's own colors are fine
+        }
+    }
+
+    fun coverOf(mediaId: Int?): Bitmap? = cover?.takeIf { it.first == mediaId }?.second
 }
 
 /** MAL recommendations as cards that can be opened. */

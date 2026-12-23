@@ -132,7 +132,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         super.onCreate(if (needsFetch) null else savedInstanceState)
         // This page can be the first one of a new process; without the account every title looks unlisted.
         if (Anilist.token == null) Anilist.getSavedToken()
-        ThemeManager(this).applyTheme(MediaSingleton.bitmap)
+        val pageId = intentMedia?.id ?: intentId ?: savedId
+        if (pageId != null) MediaSingleton.keepCover(pageId, MediaSingleton.bitmap)
+        ThemeManager(this).applyTheme(MediaSingleton.coverOf(pageId))
         statusBarOverArtwork(true)
         // Activity-result launchers must be registered before the activity starts,
         // so this cannot wait for an async load.
