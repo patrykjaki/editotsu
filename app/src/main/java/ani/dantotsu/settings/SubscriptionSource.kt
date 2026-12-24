@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewGroup
+import ani.dantotsu.others.showCount
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemExtensionBinding
 import ani.dantotsu.notifications.subscription.SubscriptionHelper
@@ -23,7 +24,6 @@ class SubscriptionSource(
 
     override fun bind(viewBinding: ItemExtensionBinding, position: Int) {
         binding = viewBinding
-        binding.extensionNameTextView.text = parserName
         updateSubscriptionCount()
         binding.extensionSubscriptions.visibility = View.VISIBLE
         binding.root.setOnClickListener {
@@ -56,9 +56,7 @@ class SubscriptionSource(
     }
 
     private fun updateSubscriptionCount() {
-        binding.subscriptionCount.text = subscriptions.size.toString()
-        binding.subscriptionCount.visibility =
-            if (subscriptions.isEmpty()) View.GONE else View.VISIBLE
+        binding.extensionNameTextView.showCount(parserName, subscriptions.size)
     }
 
     private fun showRemoveAllSubscriptionsDialog(context: Context) {

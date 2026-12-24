@@ -1,5 +1,6 @@
 package ani.dantotsu.animethemes
 
+import ani.dantotsu.others.showCount
 import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.others.inBar
 import ani.dantotsu.others.bindBack
@@ -11,10 +12,7 @@ import android.view.View
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.format.Formatter
-import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
@@ -300,18 +298,7 @@ class ThemesPage : Fragment(), TabScrollable {
                 button.isVisible = hasShown
             }
 
-            // The count trails the heading in the quieter colour, not glued on with a dot.
-            b.themesFavouritesLabel.text = if (shown.isEmpty()) getString(R.string.themes_favourites)
-            else getString(R.string.themes_favourites).let { name ->
-                SpannableString("$name  ${shown.size}").apply {
-                    setSpan(
-                        ForegroundColorSpan(
-                            MaterialColors.getColor(b.themesFavouritesLabel, com.google.android.material.R.attr.colorOnSurfaceVariant)
-                        ),
-                        name.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                    )
-                }
-            }
+            b.themesFavouritesLabel.showCount(getString(R.string.themes_favourites), shown.size)
         }
     }
 

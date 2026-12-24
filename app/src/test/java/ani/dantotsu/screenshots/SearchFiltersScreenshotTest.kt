@@ -116,15 +116,15 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         val isekai = sectionChips(fantasy).single()
         isekai.performClick()
         idle()
-        val count = section(fantasy).findViewById<TextView>(R.id.genreTagSectionCount)!!
-        assertEquals("1", count.text.toString())
+        val title = section(fantasy).findViewById<TextView>(R.id.genreTagSectionTitle)!!
+        assertEquals("Theme / Fantasy 1", title.text.toString())
         chips(picked).single().performClick()
         idle()
         settle(list)
         assertEquals(emptyList<String>(), activity.aniMangaResult.tags)
         assertFalse(isekai.isChecked)
         assertEquals(View.GONE, strip.visibility)
-        assertEquals(View.GONE, count.visibility)
+        assertEquals("Theme / Fantasy", title.text.toString())
 
         // search: one group of matches
         dialog.findViewById<EditText>(R.id.genreTagSearchText)!!.setText("isekai")
@@ -155,9 +155,8 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         }!!
         idle()
 
-        val countBadge = sheet.findViewById<TextView>(R.id.searchFiltersCount)!!
-        assertEquals(View.VISIBLE, countBadge.visibility)
-        assertEquals("3", countBadge.text.toString())
+        val title = sheet.findViewById<TextView>(R.id.searchFiltersTitle)!!
+        assertEquals("Filters 3", title.text.toString())
 
         fun groupChips(group: ChipGroup) = (0 until group.childCount).map { group.getChildAt(it) as Chip }
         val pickers = sheet.findViewById<ChipGroup>(R.id.searchFiltersPickers)!!
@@ -181,7 +180,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         statusChips.first { it.text.toString() == "Finished" }.performClick()
         idle()
         assertEquals("FINISHED", activity.aniMangaResult.status)
-        assertEquals("4", countBadge.text.toString())
+        assertEquals("Filters 4", title.text.toString())
         assertTrue(statusChips.first { it.text.toString() == "Finished" }.isChecked)
         assertFalse(statusChips.first { it.text.toString() == "Finished" }.isCheckedIconVisible)
 
@@ -189,13 +188,13 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         statusChips.first { it.text.toString() == "Finished" }.performClick()
         idle()
         assertEquals(null, activity.aniMangaResult.status)
-        assertEquals("3", countBadge.text.toString())
+        assertEquals("Filters 3", title.text.toString())
 
         // Long-pressing an active dropdown chip clears just that filter.
         groupChips(pickers).first { it.contentDescription.toString() == "Format: TV" }.performLongClick()
         idle()
         assertEquals(null, activity.aniMangaResult.format)
-        assertEquals("2", countBadge.text.toString())
+        assertEquals("Filters 2", title.text.toString())
         assertEquals("Format", groupChips(pickers)[1].contentDescription.toString())
         assertFalse(groupChips(pickers)[1].isChecked)
 
@@ -205,7 +204,7 @@ class SearchFiltersScreenshotTest : ScreenshotTest() {
         reset.performClick()
         idle()
         assertEquals(View.GONE, reset.visibility)
-        assertEquals(View.GONE, countBadge.visibility)
+        assertEquals("Filters", title.text.toString())
         assertTrue(groupChips(pickers).none { it.isChecked })
 
         // Primary CTA ("Show results", no check icon) commits once and dismisses.

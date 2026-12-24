@@ -14,6 +14,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import ani.dantotsu.others.showCount
 import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
@@ -262,15 +263,10 @@ object SearchFiltersSheet {
                 signedIn = signedIn,
                 adultEnabled = adultEnabled,
             )
-            b.searchFiltersCount.isVisible = activeCount > 0
-            if (activeCount > 0) {
-                b.searchFiltersCount.text = activeCount.toString()
-                b.searchFiltersCount.contentDescription = context.resources.getQuantityString(
-                    R.plurals.search_filters_active_count_cd,
-                    activeCount,
-                    activeCount,
-                )
-            }
+            b.searchFiltersTitle.showCount(
+                context.getString(R.string.search_filters), activeCount,
+                context.resources.getQuantityString(R.plurals.search_filters_active_count_cd, activeCount, activeCount),
+            )
             b.searchFiltersReset.isVisible = activeCount > 0 || SearchStatePolicy.activeFilterCount(filters) > 0
 
             b.searchFiltersPickers.removeAllViews()
@@ -315,7 +311,7 @@ object SearchFiltersSheet {
             v.updatePadding(bottom = basePadding + nav)
             insets
         }
-        setTitle(b.searchFiltersTitle.text)
+        setTitle(R.string.search_filters)
         behavior.apply {
             skipCollapsed = true
             state = BottomSheetBehavior.STATE_EXPANDED
@@ -389,15 +385,10 @@ object SearchFiltersSheet {
         sync = sync@{
             if (context is Activity && (context.isFinishing || context.isDestroyed)) return@sync
             val activeCount = UserListFilterPolicy.activeCount(filter, rescue, adultEnabled)
-            b.searchFiltersCount.isVisible = activeCount > 0
-            if (activeCount > 0) {
-                b.searchFiltersCount.text = activeCount.toString()
-                b.searchFiltersCount.contentDescription = context.resources.getQuantityString(
-                    R.plurals.search_filters_active_count_cd,
-                    activeCount,
-                    activeCount,
-                )
-            }
+            b.searchFiltersTitle.showCount(
+                context.getString(R.string.search_filters), activeCount,
+                context.resources.getQuantityString(R.plurals.search_filters_active_count_cd, activeCount, activeCount),
+            )
             b.searchFiltersReset.isVisible = activeCount > 0
 
             b.searchFiltersPickers.removeAllViews()

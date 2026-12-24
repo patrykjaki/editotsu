@@ -11,6 +11,7 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.others.showCount
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.connections.mal.ListSyncWorker
@@ -43,7 +44,7 @@ class ListSyncSheet : BottomSheetDialogFragment() {
 
     private sealed class ListItem {
         data object Controls : ListItem()
-        data class Header(val key: String, val title: String) : ListItem()
+        data class Header(val key: String, val title: String, val count: Int) : ListItem()
         data class Entry(
             val change: MalListSync.Change,
             val first: Boolean,
@@ -208,7 +209,7 @@ class ListSyncSheet : BottomSheetDialogFragment() {
             val missing = list.filter { it.target == null }
             val different = list.filter { it.target != null }
             if (missing.isNotEmpty()) {
-                rows.add(ListItem.Header("missing", getString(R.string.list_sync_group_missing, name(other), missing.size)))
+                rows.add(ListItem.Header("missing", getString(R.string.list_sync_group_missing, name(other)), missing.size))
                 if ("missing" !in collapsedSections) {
                     missing.forEachIndexed { idx, c ->
                         rows.add(ListItem.Entry(c, first = idx == 0, last = idx == missing.lastIndex))
@@ -216,7 +217,7 @@ class ListSyncSheet : BottomSheetDialogFragment() {
                 }
             }
             if (different.isNotEmpty()) {
-                rows.add(ListItem.Header("changed", getString(R.string.list_sync_group_changed, different.size)))
+                rows.add(ListItem.Header("changed", getString(R.string.list_sync_group_changed), different.size))
                 if ("changed" !in collapsedSections) {
                     different.forEachIndexed { idx, c ->
                         rows.add(ListItem.Entry(c, first = idx == 0, last = idx == different.lastIndex))
@@ -288,14 +289,14 @@ class ListSyncSheet : BottomSheetDialogFragment() {
         val changedCount = changes.size - missingCount
 
         val options = buildList {
-            add(Filter.ALL to "${getString(R.string.all)} ${changes.size}")
+            add(Filter.ALL to (getString(R.string.all) to changes.size))
             if (animeCount > 0 && mangaCount > 0) {
-                add(Filter.ANIME to "${getString(R.string.anime)} $animeCount")
-                add(Filter.MANGA to "${getString(R.string.manga)} $mangaCount")
+                add(Filter.ANIME to (getString(R.string.anime) to animeCount))
+                add(Filter.MANGA to (getString(R.string.manga) to mangaCount))
             }
             if (missingCount > 0 && changedCount > 0) {
-                add(Filter.MISSING to "Missing $missingCount")
-                add(Filter.CHANGED to "Out of sync $changedCount")
+                add(Filter.MISSING to (getString(R.string.list_sync_filter_missing) to missingCount))
+                add(Filter.CHANGED to (getString(R.string.list_sync_group_changed) to changedCount))
             }
         }
         if (options.size <= 1) {
@@ -318,7 +319,7 @@ class ListSyncSheet : BottomSheetDialogFragment() {
             val chip = (inflater.inflate(R.layout.item_picker_filter_chip, group, false) as ExpressiveChip).apply {
                 id = View.generateViewId()
                 tag = filter
-                text = label
+                showCount(label.first, label.second)
                 isChecked = filter == activeFilter
                 setOnClickListener {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -401,7 +402,7 @@ class ListSyncSheet : BottomSheetDialogFragment() {
                 is ListItem.Header -> {
                     val b = (holder as HeaderHolder).b
                     val collapsed = item.key in collapsedSections
-                    b.listSyncHeaderTitle.text = item.title
+                    b.listSyncHeaderTitle.showCount(item.title, item.count)
                     b.listSyncHeaderChevron.rotation = if (collapsed) -90f else 0f
                     b.root.setOnClickListener {
                         it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

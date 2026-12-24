@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ReplacementSpan
+import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import ani.dantotsu.R
@@ -32,6 +33,12 @@ fun Context.labelWithCount(label: CharSequence, count: Int): CharSequence {
         CountSpan(number, ResourcesCompat.getFont(this, R.font.poppins_semi_bold), gap, 0.68f),
         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
     )
+}
+
+/** [label], with its [count] when there is one; [spoken] is what a screen reader says instead of the bare number. */
+fun TextView.showCount(label: CharSequence, count: Int, spoken: CharSequence? = null) {
+    text = if (count > 0) context.labelWithCount(label, count) else label
+    contentDescription = if (count > 0 && spoken != null) "$label, $spoken" else null
 }
 
 private fun ReplacementSpan.keepLine(paint: Paint, fm: Paint.FontMetricsInt?) {

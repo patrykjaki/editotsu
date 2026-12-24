@@ -24,6 +24,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.others.showCount
 import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
@@ -85,10 +86,9 @@ object GenreTagSheet {
         val dialog = bottomSheetDialog(context)
         val inflater = LayoutInflater.from(context)
         val b = SheetGenreTagBinding.inflate(inflater)
+        val sheetTitle = context.getString(if (rescue) R.string.genres else R.string.genres_and_tags)
         if (rescue) {
-            val genresWord = context.getString(R.string.genres)
-            b.genreTagTitle.text = genresWord
-            b.genreTagSearchText.hint = context.getString(R.string.search_hint, genresWord.lowercase())
+            b.genreTagSearchText.hint = context.getString(R.string.search_hint, sheetTitle.lowercase())
         }
 
         fun markOf(entry: Entry): Mark = when (entry.kind) {
@@ -129,14 +129,11 @@ object GenreTagSheet {
                 }
             }
             row.commit()
-            b.genreTagCount.isVisible = selected.isNotEmpty()
+            b.genreTagTitle.showCount(
+                sheetTitle, selected.size,
+                context.resources.getQuantityString(R.plurals.search_filters_active_count_cd, selected.size, selected.size),
+            )
             b.genreTagReset.isEnabled = selected.isNotEmpty()
-            if (selected.isNotEmpty()) {
-                b.genreTagCount.text = selected.size.toString()
-                b.genreTagCount.contentDescription = context.resources.getQuantityString(
-                    R.plurals.search_filters_active_count_cd, selected.size, selected.size,
-                )
-            }
         }
 
         changed = {
@@ -257,7 +254,7 @@ object GenreTagSheet {
             b.genreTagDock.isVisible = !insets.isVisible(WindowInsetsCompat.Type.ime())
             insets
         }
-        dialog.setTitle(b.genreTagTitle.text)
+        dialog.setTitle(sheetTitle)
         dialog.behavior.skipCollapsed = true
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
@@ -343,7 +340,6 @@ object GenreTagSheet {
             val group = shown[position]
             b.genreTagSectionHeader.isVisible = group.title.isNotEmpty()
             b.genreTagChipGroup.removeAllViews()
-            b.genreTagSectionTitle.text = group.title
             count(b, group)
             val visible = if (query.isNotEmpty() || group.title in open) group.entries else GenreTagGroups.preview(group) { markOf(it) != Mark.NONE }
             visible.forEach { add(b, it, group) }
@@ -354,8 +350,7 @@ object GenreTagSheet {
             val n = countOf(group)
             // Avoid duplicating the sheet header's total count directly below it on the top Genres section.
             val redundant = groups.size == 1 || (group === groups.firstOrNull() && n == totalSelected())
-            b.genreTagSectionCount.isVisible = n > 0 && !redundant
-            b.genreTagSectionCount.text = n.toString()
+            b.genreTagSectionTitle.showCount(group.title, if (redundant) 0 else n)
             b.genreTagSectionHeader.contentDescription =
                 if (n > 0) b.root.context.getString(R.string.genre_tag_category_selected, group.title, n) else group.title
         }
