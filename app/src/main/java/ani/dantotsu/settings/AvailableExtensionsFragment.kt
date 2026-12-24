@@ -73,6 +73,7 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
             viewModel.pagerFlow.collectLatest { adapter.submitData(it) }
         }
         viewModel.invalidatePager()
+        ExtensionRefresh.loadIfMissing(type)
         ExtensionRefresh.bind(binding.extensionsSwipeRefresh, viewLifecycleOwner, type)
         adapter.addLoadStateListener(loadStateListener)
         return binding.root

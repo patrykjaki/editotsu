@@ -199,11 +199,11 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/source"
+                        android:contentDescription="@string/title_search_map_heading"
                         android:padding="12dp"
-                        android:tooltipText="@string/source"
+                        android:tooltipText="@string/title_search_map_heading"
                         android:visibility="gone"
-                        app:srcCompat="@drawable/ic_round_search_sources_24"
+                        app:srcCompat="@drawable/format_link_24"
                         app:tint="?attr/colorOnSurfaceVariant"
                         app:tintMode="src_atop"
                         tools:ignore="ImageContrastCheck,UnusedAttribute" />
@@ -450,7 +450,7 @@
         android:layout_marginEnd="60dp"
         android:contentDescription="@string/home"
         android:tooltipText="@string/home"
-        android:translationZ="7dp"
+        android:translationZ="12dp"
         app:icon="@drawable/ic_round_home_24"
         tools:ignore="UnusedAttribute" />
 
@@ -464,7 +464,7 @@
         android:layout_marginEnd="12dp"
         android:contentDescription="@string/close"
         android:tooltipText="@string/close"
-        android:translationZ="7dp"
+        android:translationZ="12dp"
         app:icon="@drawable/ic_round_close_24"
         tools:ignore="UnusedAttribute" />
 
@@ -475,6 +475,7 @@
         android:layout_gravity="start|top"
         android:translationZ="5dp"
         app:cardCornerRadius="?attr/coverCorner"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
         app:cardElevation="16dp"
         app:layout_anchor="@id/mediaTitleCollapseContainer"
         app:layout_anchorGravity="bottom">

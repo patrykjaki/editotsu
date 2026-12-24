@@ -22,6 +22,13 @@
         tools:ignore="ContentDescription,ImageContrastCheck"
         tools:srcCompat="@tools:sample/backgrounds/scenic[1]" />
 
+    <!-- keeps the text readable on pictures as bright or as dark as itself -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.3"
+        android:background="?android:attr/colorBackground" />
+
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -174,7 +181,6 @@
                         android:layout_height="0dp"
                         android:layout_marginTop="4dp"
                         android:layout_weight="1"
-                        android:alpha="0.72"
                         android:ellipsize="end"
                         android:fontFamily="@font/poppins_family"
                         android:maxLines="3"
@@ -190,7 +196,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:alpha="0.66"
                     android:ellipsize="marquee"
                     android:fontFamily="@font/poppins_bold"
                     android:marqueeRepeatLimit="marquee_forever"
@@ -231,7 +236,6 @@
                     android:id="@+id/itemTotal"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:alpha="0.66"
                     android:ellipsize="end"
                     android:singleLine="true"
                     android:text="@string/eps"
@@ -247,7 +251,6 @@
                 android:layout_gravity="center_vertical"
                 android:layout_marginStart="16dp"
                 android:layout_weight="1"
-                android:alpha="0.66"
                 android:ellipsize="end"
                 android:gravity="end|center_vertical"
                 android:maxLines="1"

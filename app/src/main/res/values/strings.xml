@@ -177,10 +177,9 @@
     <string name="chaps">Chapters</string>
     <string name="chap">Chapter</string>
     <string name="wrong">Wrong title?</string>
-    <string name="source_not_found">
-        Nothing came up from this source.\n
-        Let\'s look elsewhere.
-    </string>
+    <string name="source_not_found">Nothing found on this source.</string>
+    <string name="no_extensions_yet">No extensions installed yet.\nAdd one to start watching or reading.</string>
+    <string name="open_extensions">Open Extensions</string>
     <string name="download_not_found">No downloads yet.\nTry downloading something.</string>
     <string name="not_supported">%1$s is not supported!</string>
     <string name="server_selector">Select server</string>
@@ -647,8 +646,8 @@
     <string name="over_scroll">Pull past the end to change chapters</string>
     <string name="volume_buttons">Volume buttons turn pages</string>
     <string name="list_private">Private</string>
-    <string name="wrap_images">No gap between pages</string>
-    <string name="wrap_images_info">Mostly useful on large screens</string>
+    <string name="wrap_images">Fit page to image</string>
+    <string name="wrap_images_info">Avoids empty bars around small pages on large screens</string>
     <string name="reload">Reload</string>
     <string name="share">Share</string>
     <string name="skip">Skip</string>
@@ -777,13 +776,13 @@
     <string name="back_to_exit">Press BACK again to exit</string>
     <string name="no_internet_connection">No internet connection</string>
     <string name="anilist_not_found">Not found on AniList</string>
-    <string name="disabled_auto_skip">Disabled auto skipping OP &amp; ED</string>
-    <string name="auto_skip">Auto skipping OP &amp; ED</string>
+    <string name="disabled_auto_skip">Auto-skip OP/ED off</string>
+    <string name="auto_skip">Auto-skip OP/ED on</string>
     <string name="show_skip_time_stamp_button">Show skip button</string>
     <string name="always_load_time_stamps">Load skip times</string>
     <string name="auto_hide_time_stamps">Auto-hide skip button</string>
     <string name="timestamps">Skip segments</string>
-    <string name="auto_skip_op_ed">Auto-skip OP / ED</string>
+    <string name="auto_skip_op_ed">Auto-skip OP/ED</string>
     <string name="hide_skip_button">After 5 seconds</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="first_episode">This is the 1st episode!</string>
@@ -940,11 +939,15 @@
     <string name="chapters_total_of">"Total of "</string>
     <string name="no_description_available">"No description available"</string>
 
+    <string name="direction_top_to_bottom">Top to bottom</string>
+    <string name="direction_right_to_left">Right to left</string>
+    <string name="direction_bottom_to_top">Bottom to top</string>
+    <string name="direction_left_to_right">Left to right</string>
     <string-array name="manga_directions">
-        <item>Top to bottom</item>
-        <item>Right to left</item>
-        <item>Bottom to top</item>
-        <item>Left to right</item>
+        <item>@string/direction_top_to_bottom</item>
+        <item>@string/direction_right_to_left</item>
+        <item>@string/direction_bottom_to_top</item>
+        <item>@string/direction_left_to_right</item>
     </string-array>
 
     <string-array name="manga_layouts">
@@ -1225,7 +1228,6 @@
     <string name="manga_queue">Manga queue (WIP)</string>
     <string name="anime_queue">Anime queue (WIP)</string>
     <string name="no_offline_manga_found">No offline manga found</string>
-    <string name="sort">Sort</string>
     <string name="download">Download</string>
     <string name="scanlator">Scanlator</string>
     <string name="download_chapters">Download chapters</string>
@@ -1237,9 +1239,12 @@
     <string name="options">Options</string>
     <string name="clear_local_progress">Clear progress?</string>
     <string name="clear_local_progress_message">Clears where you stopped in %1$s on this device. Your AniList and MAL lists stay untouched.</string>
-    <string name="set_cookies">Solve a source\'s browser check</string>
-    <string name="open_website">Open website</string>
-    <string name="metadata_source">Metadata source</string>
+    <string name="set_cookies">Browser check</string>
+    <string name="open_website">Open source website</string>
+    <string name="episode_info">Episode info</string>
+    <string name="order">Order</string>
+    <string name="next_episodes">Next episodes</string>
+    <string name="next_chapters">Next chapters</string>
     <string name="comments_offline">You need an internet connection to view comments.</string>
 
     <string name="lorem_ipsum" translatable="false">
@@ -1564,7 +1569,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="rotation_free">Free</string>
     <string name="rotation_portrait">Portrait</string>
     <string name="rotation_landscape">Landscape</string>
-    <string name="continuous_side_padding">Continuous side padding</string>
+    <string name="continuous_side_padding">Side margins</string>
     <string name="e_ink_flash">E-ink screen flash</string>
     <string name="e_ink_flash_info">Briefly flash screen on page change to eliminate e-ink ghosting</string>
     <string name="image_quality">Image quality</string>
@@ -1655,8 +1660,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="proxy">SOCKS5 proxy</string>
     <string name="proxy_desc">Routes all app traffic through this proxy</string>
     <string name="proxy_setup">Proxy setup</string>
-    <string name="clear_stored_episode">Clear stored episode data</string>
-    <string name="clear_stored_chapter">Clear stored chapter data</string>
+    <string name="clear_stored_episode">Clear watch positions</string>
+    <string name="clear_stored_chapter">Clear reading positions</string>
     <string name="use_source_sub_styling">Use source subtitle styling</string>
     <string name="use_source_sub_styling_desc">Preserve rich ASS subtitle typesetting, positions, and embedded fonts</string>
     <string name="textview_sub_stroke">Subtitle outline thickness</string>
@@ -2357,7 +2362,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="list_remove_message">Your progress, score, dates and notes for %1$s are deleted.</string>
     <string name="info_stat_runtime">Runtime</string>
     <string name="title_search_heading">Pick the right title</string>
-    <string name="title_search_map_heading">Map to AniList</string>
+    <string name="title_search_map_heading">Link to AniList</string>
     <string name="title_search_none">No titles found</string>
     <string name="title_search_failed">The search didn\'t work</string>
     <string name="title_search_other">Try another title</string>

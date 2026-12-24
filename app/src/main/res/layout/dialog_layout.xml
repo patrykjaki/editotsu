@@ -161,34 +161,39 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:includeFontPadding="false"
-                        android:text="@string/sort"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/sortText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
                         android:fontFamily="@font/poppins_semi_bold"
-                        android:maxLines="1"
+                        android:includeFontPadding="false"
+                        android:text="@string/order"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
-                        tools:text="Up to down" />
+                        android:textSize="15sp" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/mediaSourceTop"
-                    style="@style/Widget.Editotsu.IconButton.Tonal"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/sort"
-                    android:rotation="90"
-                    android:tooltipText="@string/sort"
-                    app:icon="@drawable/ic_round_arrow_back_ios_new_24"
-                    tools:ignore="UnusedAttribute" />
+                <ani.dantotsu.others.ExpressiveSegmentGroup
+                    android:id="@+id/orderToggle"
+                    style="@style/Widget.Editotsu.SegmentGroup"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/orderOldest"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="@string/oldest" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/orderNewest"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="@string/newest" />
+                </ani.dantotsu.others.ExpressiveSegmentGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -199,6 +204,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
+            android:clickable="true"
+            android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
@@ -231,32 +238,24 @@
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
 
-                    <EditText
+                    <TextView
                         android:id="@+id/downloadNo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@null"
                         android:fontFamily="@font/poppins_semi_bold"
-                        android:importantForAutofill="no"
-                        android:inputType="number"
-                        android:minHeight="28dp"
-                        android:textColorHint="?attr/colorOnSurface"
-                        android:padding="0dp"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="15sp"
-                        tools:ignore="LabelFor,TouchTargetSizeCheck"
-                        tools:text="0" />
+                        tools:text="@string/next_episodes" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
+                <ImageView
                     android:id="@+id/mediaDownloadTop"
-                    style="@style/Widget.Editotsu.IconButton.Tonal"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:contentDescription="@string/download"
-                    android:tooltipText="@string/download"
-                    app:icon="@drawable/ic_download_24"
-                    tools:ignore="UnusedAttribute" />
+                    android:importantForAccessibility="no"
+                    android:padding="12dp"
+                    app:srcCompat="@drawable/ic_download_24"
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -420,34 +419,39 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/poppins"
-                        android:includeFontPadding="false"
-                        android:text="@string/metadata_source"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:id="@+id/metadataApiText"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:ellipsize="end"
                         android:fontFamily="@font/poppins_semi_bold"
-                        android:maxLines="1"
-                        android:text="Kitsu"
+                        android:includeFontPadding="false"
+                        android:text="@string/episode_info"
                         android:textColor="?attr/colorOnSurface"
-                        android:textSize="15sp"
-                        tools:ignore="HardcodedText" />
+                        android:textSize="15sp" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/metadataApiTop"
-                    style="@style/Widget.Editotsu.IconButton.Tonal"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:contentDescription="@string/metadata_source"
-                    android:tooltipText="@string/metadata_source"
-                    app:icon="@drawable/ic_round_edit_note_24"
-                    tools:ignore="UnusedAttribute" />
+                <ani.dantotsu.others.ExpressiveSegmentGroup
+                    android:id="@+id/metadataToggle"
+                    style="@style/Widget.Editotsu.SegmentGroup"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/metadataKitsu"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="Kitsu" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/metadataAniZip"
+                        style="@style/Widget.Editotsu.Segment"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="16dp"
+                        android:text="AniZip" />
+                </ani.dantotsu.others.ExpressiveSegmentGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -457,6 +461,8 @@
             style="@style/Widget.Material3.CardView.Filled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
             app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp"
@@ -500,16 +506,14 @@
                         tools:text="Clear stored episode data" />
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
+                <ImageView
                     android:id="@+id/resetProgress"
-                    style="@style/Widget.Editotsu.IconButton"
                     android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:contentDescription="@string/reset"
-                    android:tooltipText="@string/reset"
-                    app:icon="@drawable/ic_delete"
-                    app:iconTint="?attr/colorError"
-                    tools:ignore="UnusedAttribute" />
+                    android:importantForAccessibility="no"
+                    android:padding="12dp"
+                    app:srcCompat="@drawable/ic_delete"
+                    app:tint="?attr/colorError" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

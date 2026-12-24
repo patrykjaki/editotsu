@@ -88,7 +88,7 @@ class ExtensionsActivity : AppCompatActivity() {
             if (!hasPrefFragment) showSourcePreferences(false, null)
         }
 
-        val startPage = savedInstanceState?.getInt(KEY_PAGE) ?: 0
+        val startPage = savedInstanceState?.getInt(KEY_PAGE) ?: intent.getIntExtra(KEY_PAGE, 0)
         currentType = ExtensionPages.typeOf(startPage)
         val startInstalled = ExtensionPages.isInstalled(startPage)
         val startStatus = ExtensionPages.statusIndexOf(startInstalled)
@@ -701,12 +701,13 @@ class ExtensionsActivity : AppCompatActivity() {
             }
     }
 
-    private companion object {
+    companion object {
+        /** Int extra: the [ExtensionPages] page to open on. */
         const val KEY_PAGE = "extensions_page"
-        const val KEY_TITLE = "extensions_title"
-        const val MENU_REFRESH = 1
-        const val MENU_LANGUAGE = 2
-        const val MENU_TEST = 3
+        private const val KEY_TITLE = "extensions_title"
+        private const val MENU_REFRESH = 1
+        private const val MENU_LANGUAGE = 2
+        private const val MENU_TEST = 3
     }
 }
 

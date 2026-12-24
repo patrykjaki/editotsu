@@ -135,6 +135,7 @@ class CalendarDayFragment : Fragment(), TabScrollable {
             )
             b.calendarEntryTitle.text = media.userPreferredName
             b.calendarEntryEpisode.text = slot.episode
+            b.calendarEntryEpisode.isVisible = slot.episode.isNotEmpty()
             b.calendarEntryCover.loadImage(media.cover)
             ani.dantotsu.connections.anilist.bindScoreBadge(
                 b.calendarEntryScoreBG,

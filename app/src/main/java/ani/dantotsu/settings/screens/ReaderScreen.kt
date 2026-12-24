@@ -6,7 +6,6 @@ import ani.dantotsu.settings.ReaderSettingsActivity
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.Segment
 import ani.dantotsu.settings.rows.SettingsScreen
-import ani.dantotsu.settings.rows.choiceRow
 import ani.dantotsu.settings.rows.segmentedRow
 import ani.dantotsu.settings.rows.sliderRow
 import ani.dantotsu.settings.rows.stepperRow
@@ -34,13 +33,17 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
                 Segment(R.drawable.ic_round_view_array_24, R.string.reader_layout_continuous_paged),
                 Segment(R.drawable.ic_round_view_column_24, R.string.reader_layout_continuous),
             )),
-            choiceRow(PrefName.Direction, R.string.direction, R.drawable.ic_round_swipe_up_alt_24,
-                labels = { it.resources.getStringArray(R.array.manga_directions).toList() }),
+            segmentedRow(PrefName.Direction, R.string.direction, R.drawable.ic_round_swipe_up_alt_24, listOf(
+                Segment(R.drawable.ic_round_arrow_downward_24, R.string.direction_top_to_bottom),
+                Segment(R.drawable.ic_round_arrow_left_24, R.string.direction_right_to_left),
+                Segment(R.drawable.ic_round_arrow_upward_24, R.string.direction_bottom_to_top),
+                Segment(R.drawable.ic_round_arrow_right_24, R.string.direction_left_to_right),
+            )),
             segmentedRow(PrefName.DualPageModeReader, R.string.dual_page, R.drawable.ic_round_menu_book_24, dualPage),
             switchRow(PrefName.AutoDetectWebtoon, R.string.auto_detect_webtoon, R.string.auto_detect_webtoon_info,
                 R.drawable.ic_round_auto_awesome_24),
             switchRow(PrefName.TrueColors, R.string.true_colors, R.string.true_colors_info, R.drawable.ic_round_high_quality_24),
-            switchRow(PrefName.CropBorders, R.string.crop_borders, icon = R.drawable.ic_round_auto_awesome_24),
+            switchRow(PrefName.CropBorders, R.string.crop_borders, icon = R.drawable.ic_round_crop_24),
             switchRow(PrefName.Padding, R.string.spaced_pages, icon = R.drawable.ic_round_space_bar_24),
             switchRow(PrefName.WrapImages, R.string.wrap_images, R.string.wrap_images_info, R.drawable.ic_round_fullscreen_24),
             switchRow(PrefName.KeepScreenOn, R.string.keep_screen_on, icon = R.drawable.ic_baseline_screen_lock_portrait_24),

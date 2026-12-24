@@ -180,7 +180,7 @@
                         android:layout_gravity="end"
                         android:gravity="center_horizontal|center_vertical"
                         android:paddingStart="32dp"
-                        android:paddingEnd="32dp">
+                        android:paddingEnd="20dp">
 
                         <TextView
                             android:id="@+id/mediaTotal"
@@ -197,27 +197,45 @@
                             tools:text="Watched 10 out of 10" />
 
                         <ImageView
+                            android:id="@+id/mediaMapping"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/title_search_map_heading"
+                            android:padding="12dp"
+                            android:tooltipText="@string/title_search_map_heading"
+                            android:visibility="gone"
+                            app:srcCompat="@drawable/format_link_24"
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            app:tintMode="src_atop"
+                            tools:ignore="ImageContrastCheck,UnusedAttribute" />
+
+                        <ImageView
                             android:id="@+id/mediaFav"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:layout_margin="8dp"
-                            android:padding="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/add_fav"
+                            android:padding="12dp"
                             android:tintMode="src_atop"
+                            android:tooltipText="@string/add_fav"
                             android:visibility="invisible"
                             app:srcCompat="@drawable/ic_round_favorite_border_24"
-                            app:tint="@color/bg_opp"
-                            tools:ignore="ContentDescription,ImageContrastCheck" />
+                            app:tint="?attr/colorOnSurfaceVariant"
+                            tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
                         <ImageView
                             android:id="@+id/mediaNotify"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
-                            android:layout_marginStart="-8dp"
-                            android:padding="8dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/share"
+                            android:padding="12dp"
+                            android:tooltipText="@string/share"
                             app:srcCompat="@drawable/ic_round_share_24"
-                            app:tint="@color/bg_opp"
+                            app:tint="?attr/colorOnSurfaceVariant"
                             app:tintMode="src_atop"
-                            tools:ignore="ContentDescription,ImageContrastCheck" />
+                            tools:ignore="ImageContrastCheck,UnusedAttribute" />
 
                     </LinearLayout>
                 </FrameLayout>
@@ -246,6 +264,7 @@
             android:layout_gravity="start|top"
             android:translationZ="5dp"
             app:cardCornerRadius="16dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
             app:cardElevation="16dp"
             app:layout_anchor="@id/mediaTitleCollapseContainer"
             app:layout_anchorGravity="bottom">
@@ -261,26 +280,19 @@
                 tools:srcCompat="@tools:sample/backgrounds/scenic[2]" />
         </androidx.cardview.widget.CardView>
 
-        <androidx.cardview.widget.CardView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/mediaHome"
-            android:contentDescription="@string/home"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            style="@style/Widget.Editotsu.IconButton.OverArt"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_gravity="end"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="56dp"
-            android:translationZ="7dp"
-            app:cardBackgroundColor="?android:colorBackground"
-            app:cardCornerRadius="16dp">
-
-            <androidx.constraintlayout.utils.widget.ImageFilterView
-                android:id="@+id/mediaHomeImage"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_gravity="center"
-                android:src="@drawable/ic_round_home_24"
-                tools:ignore="ContentDescription" />
-        </androidx.cardview.widget.CardView>
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="60dp"
+            android:contentDescription="@string/home"
+            android:tooltipText="@string/home"
+            android:translationZ="12dp"
+            app:icon="@drawable/ic_round_home_24"
+            tools:ignore="UnusedAttribute" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/mediaClose"
@@ -292,7 +304,7 @@
             android:layout_marginEnd="12dp"
             android:contentDescription="@string/close"
             android:tooltipText="@string/close"
-            android:translationZ="7dp"
+            android:translationZ="12dp"
             app:icon="@drawable/ic_round_close_24"
             tools:ignore="UnusedAttribute" />
 

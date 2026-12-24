@@ -1,8 +1,11 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.MediaType
+import ani.dantotsu.media.hideNothingFound
+import ani.dantotsu.media.showNothingFound
 import ani.dantotsu.media.attachSourceSheets
 import ani.dantotsu.media.bindLanguages
-import ani.dantotsu.media.showTextIn
+import ani.dantotsu.media.showIn
 import ani.dantotsu.media.subscribeBell
 import ani.dantotsu.media.webViewTarget
 import ani.dantotsu.media.clearStoredProgress
@@ -94,20 +97,10 @@ class AnimeWatchAdapter(
                 fragment.requireContext().startActivity(intent)
             }
         }
-        binding.animeSourceDubbed.isChecked = media.selected!!.preferDub
-        binding.animeSourceDubbedText.text =
-            if (media.selected!!.preferDub) binding.root.context.getString(R.string.dubbed) else binding.root.context.getString(
-                R.string.subbed
-            )
-
-        // PreferDub
-        var changing = false
-        binding.animeSourceDubbed.setOnCheckedChangeListener { _, isChecked ->
-            binding.animeSourceDubbedText.text =
-                if (isChecked) binding.root.context.getString(R.string.dubbed) else binding.root.context.getString(
-                    R.string.subbed
-                )
-            if (!changing) fragment.onDubClicked(isChecked)
+        binding.showSubDub(media.selected!!.preferDub)
+        binding.animeSourceSubDub.addOnButtonCheckedListener { _, id, checked ->
+            val dub = id == R.id.animeSourceDub
+            if (checked && !showingSubDub) fragment.onDubClicked(dub)
         }
 
         // Wrong Title
@@ -120,7 +113,6 @@ class AnimeWatchAdapter(
         val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
 
         binding.mediaSourceNameContainer.isGone = offline
-        binding.mediaSourceSettings.isGone = offline
         binding.mediaSourceSearch.isGone = offline
         binding.mediaSourceTitle.isGone = offline
 
@@ -133,8 +125,8 @@ class AnimeWatchAdapter(
             binding.mediaSource.setText(watchSources.names[source])
             watchSources[source].apply {
                 this.selectDub = media.selected!!.preferDub
-                showTextIn { _binding }
-                binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
+                showIn { _binding }
+                binding.animeSourceSubDub.isVisible = isDubAvailableSeparately()
             }
         }
 
@@ -171,11 +163,9 @@ class AnimeWatchAdapter(
             val actualIndex = watchSources.names.indexOf(displayNames[i])
             val isOffline = watchSources.isDownloadedSource(actualIndex)
             fragment.onSourceChange(actualIndex).apply {
-                showTextIn { _binding }
-                changing = true
-                binding.animeSourceDubbed.isChecked = selectDub
-                changing = false
-                binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
+                showIn { _binding }
+                binding.showSubDub(selectDub)
+                binding.animeSourceSubDub.isVisible = isDubAvailableSeparately()
                 source = actualIndex
                 setLanguageList(media.selected!!.langIndex, actualIndex)
             }
@@ -190,11 +180,9 @@ class AnimeWatchAdapter(
                 ext.sourceLanguage = i
                 fragment.onLangChange(i)
                 fragment.onSourceChange(media.selected!!.sourceIndex).apply {
-                    showTextIn { _binding }
-                    changing = true
-                    binding.animeSourceDubbed.isChecked = selectDub
-                    changing = false
-                    binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
+                    showIn { _binding }
+                    binding.showSubDub(selectDub)
+                    binding.animeSourceSubDub.isVisible = isDubAvailableSeparately()
                     setLanguageList(i, source)
                 }
                 subscribeButton(false)
@@ -219,7 +207,6 @@ class AnimeWatchAdapter(
         // Nested Button
         binding.mediaNestedButton.setOnClickListener {
             val ctx = fragment.requireContext()
-            var metadataApi = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource)
             ani.dantotsu.media.SourcePicker.showSourceOptionsDialog(
                 context = ctx,
                 inflater = fragment.layoutInflater,
@@ -227,10 +214,11 @@ class AnimeWatchAdapter(
                 initialReversed = media.selected!!.recyclerReversed,
                 supportsGrid = true,
                 isLocal = media.format == "LOCAL",
+                multiDownloadLabel = fragment.getString(R.string.next_episodes),
                 multiDownloadTitle = fragment.getString(R.string.download_episodes),
                 multiDownloadMessage = fragment.getString(R.string.how_many_episodes),
                 resetProgressLabel = getString(ctx, R.string.clear_stored_episode),
-                metadataApiLabel = { if (metadataApi == 0) "Kitsu" else "AniZip" },
+                metadataApi = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource),
                 onPlayOwnTorrent = {
                     // anchored to the episode the Continue card shows
                     fragment.openManualTorrent(continueEpisodeKey)
@@ -240,11 +228,9 @@ class AnimeWatchAdapter(
                         PrefManager.getVal(PrefName.TorrentEnabled)
                     )
                 },
-                onToggleMetadataApi = {
-                    metadataApi = if (metadataApi == 0) 1 else 0
-                    PrefManager.setVal(PrefName.EpisodeMetadataSource, metadataApi)
-                    if (metadataApi == 0) fragment.loadKitsuEpisodesAsync()
-                    if (metadataApi == 0) "Kitsu" else "AniZip"
+                onMetadataApi = {
+                    PrefManager.setVal(PrefName.EpisodeMetadataSource, it)
+                    if (it == 0) fragment.loadKitsuEpisodesAsync()
                 },
                 webViewTarget = {
                     if (watchSources.names.isNotEmpty() && source in 0 until watchSources.names.size) {
@@ -267,6 +253,15 @@ class AnimeWatchAdapter(
             confirmClearEpisodeProgress()
             true
         }
+    }
+
+    /** True while the app itself sets the choice, so that only a tap reloads the episodes. */
+    private var showingSubDub = false
+
+    private fun ItemMediaSourceBinding.showSubDub(dub: Boolean) {
+        showingSubDub = true
+        animeSourceSubDub.check(if (dub) R.id.animeSourceDub else R.id.animeSourceSub)
+        showingSubDub = false
     }
 
     private fun confirmClearEpisodeProgress() {
@@ -431,30 +426,15 @@ class AnimeWatchAdapter(
 
                 // Some sources know only now whether this title has both.
                 watchSources[media.selected!!.sourceIndex].let {
-                    binding.animeSourceDubbedCont.isVisible = it.isDubAvailableSeparately()
+                    binding.animeSourceSubDub.isVisible = it.isDubAvailableSeparately()
                 }
 
                 val sourceFound = media.anime.episodes!!.isNotEmpty()
                 val isDownloadedSource =
                     watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser
 
-                if (isDownloadedSource) {
-                    binding.sourceNotFound.text = if (sourceFound) {
-                        binding.root.context.getString(R.string.source_not_found)
-                    } else {
-                        binding.root.context.getString(R.string.download_not_found)
-                    }
-                } else {
-                    binding.sourceNotFound.text =
-                        binding.root.context.getString(R.string.source_not_found)
-                }
-
-                binding.sourceNotFound.isGone = sourceFound
-                binding.tryAnotherSourceButton.isVisible = !sourceFound && watchSources.names.count { it != "Local" } > 1
-                binding.tryAnotherSourceButton.setOnClickListener {
-                    binding.mediaSourceNameContainer.performClick()
-                }
-                binding.faqbutton.isGone = sourceFound
+                if (sourceFound) binding.hideNothingFound()
+                else binding.showNothingFound(MediaType.ANIME, watchSources.names, isDownloadedSource)
 
                 if (!sourceFound && PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     // indexes into watchSources.names; the dropdown list leaves out "Local"
@@ -463,9 +443,9 @@ class AnimeWatchAdapter(
                     if (nextIndex != null) {
                         binding.mediaSource.setText(watchSources.names[nextIndex], false)
                         fragment.onSourceChange(nextIndex).apply {
-                            showTextIn { _binding }
-                            binding.animeSourceDubbed.isChecked = selectDub
-                            binding.animeSourceDubbedCont.isVisible = isDubAvailableSeparately()
+                            showIn { _binding }
+                            binding.showSubDub(selectDub)
+                            binding.animeSourceSubDub.isVisible = isDubAvailableSeparately()
                             setLanguageList(0, nextIndex)
                         }
                         subscribeButton(false)
@@ -477,20 +457,14 @@ class AnimeWatchAdapter(
                 binding.sourceContinue.visibility = View.GONE
                 clearChips()
                 binding.sourceProgressBar.visibility = View.GONE
-                binding.sourceNotFound.setText(
-                    if (watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser) R.string.download_not_found else R.string.source_not_found
+                binding.showNothingFound(
+                    MediaType.ANIME,
+                    watchSources.names,
+                    watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser,
                 )
-                binding.sourceNotFound.visibility = View.VISIBLE
-                binding.tryAnotherSourceButton.isVisible = watchSources.names.count { it != "Local" } > 1
-                binding.tryAnotherSourceButton.setOnClickListener {
-                    binding.mediaSourceNameContainer.performClick()
-                }
-                binding.faqbutton.visibility = View.VISIBLE
             } else {
                 binding.sourceContinue.visibility = View.GONE
-                binding.sourceNotFound.visibility = View.GONE
-                binding.tryAnotherSourceButton.visibility = View.GONE
-                binding.faqbutton.visibility = View.GONE
+                binding.hideNothingFound()
                 clearChips()
                 binding.sourceProgressBar.setMode(
                     SkeletonView.episodes(media.selected!!.recyclerStyle ?: PrefManager.getVal(PrefName.AnimeDefaultView))

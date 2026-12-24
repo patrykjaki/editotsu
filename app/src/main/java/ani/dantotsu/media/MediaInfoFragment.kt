@@ -968,19 +968,18 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         }
 
                         chip.text = "#${rank.rank} $rankingText"
-                        chip.isClickable = false
-                        chip.isFocusable = false
-                        chip.chipStrokeWidth = 0f
-                        chip.chipBackgroundColor = android.content.res.ColorStateList.valueOf(
-                            MaterialColors.getColor(chip, com.google.android.material.R.attr.colorSecondaryContainer)
-                        )
-                        val onTonal = MaterialColors.getColor(chip, com.google.android.material.R.attr.colorOnSecondaryContainer)
-                        chip.setTextColor(onTonal)
+                        chip.setSafeOnClickListener {
+                            val intent = Intent(chip.context, SearchActivity::class.java).putExtra("search", true)
+                            RankingSearch.extras(rank, type).forEach { (key, value) -> intent.putExtra(key, value) }
+                            startActivity(intent)
+                        }
                         chip.setChipIconResource(
                             if (rank.type == "POPULAR") R.drawable.ic_round_favorite_24 else R.drawable.ic_round_star_24
                         )
                         chip.chipIconSize = 16f.px.toFloat()
-                        chip.chipIconTint = android.content.res.ColorStateList.valueOf(onTonal)
+                        chip.chipIconTint = android.content.res.ColorStateList.valueOf(
+                            MaterialColors.getColor(chip, androidx.appcompat.R.attr.colorPrimary)
+                        )
                         chip.isChipIconVisible = true
                         bind.itemChipGroup.addView(chip)
                     }

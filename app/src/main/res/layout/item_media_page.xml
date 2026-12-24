@@ -187,7 +187,6 @@
                         android:id="@+id/itemTotal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:alpha="0.66"
                         android:text="@string/eps"
                         android:textSize="14dp"
                         tools:ignore="SpUsage" />

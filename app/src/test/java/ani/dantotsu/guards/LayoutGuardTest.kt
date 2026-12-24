@@ -58,4 +58,40 @@ class LayoutGuardTest {
             .filter { Regex("<ProgressBar\\b").containsMatchIn(it.readText()) }.map { it.name }.toList()
         assertEquals(emptyList<String>(), old)
     }
+
+    /** What looks like a button has to do something when it is tapped. */
+    @Test
+    fun `no button is wired to nothing`() {
+        val fake = sources.flatMap { it.walkTopDown().toList() }.filter { it.extension == "kt" }.filter { file ->
+            val code = file.readText()
+            Regex("""(onClick = |setOnClickListener |setSafeOnClickListener )\{\s*(_, _ ->)?\s*\}""").containsMatchIn(code) ||
+                "chip.isClickable = false" in code
+        }.map { it.name }
+        assertEquals(emptyList<String>(), fake)
+    }
+
+    /** An ImageButton draws its icon at full size: a 32dp gear beside 24dp icons looks bigger than its neighbours. */
+    @Test
+    fun `icons fit their buttons`() {
+        fun dp(value: String?) = value?.removeSuffix("dp")?.toFloatOrNull()
+        fun String.attribute(name: String) = Regex("\\b$name=\"([^\"]+)").find(this)?.groupValues?.get(1)
+        val iconWidth = sources.flatMap { it.resolve("res").listFiles().orEmpty().toList() }
+            .filter { it.name.startsWith("drawable") }
+            .flatMap { it.listFiles().orEmpty().toList() }
+            .filter { it.extension == "xml" }
+            .mapNotNull { file ->
+                val vector = file.readText().substringAfter("<vector", "").substringBefore(">")
+                dp(vector.attribute("android:width"))?.let { file.nameWithoutExtension to it }
+            }.toMap()
+        val tooBig = layouts.flatMap { file ->
+            Regex("<ImageButton\\b[^>]*>").findAll(file.readText()).map { it.value }.filter { button ->
+                val icon = iconWidth[(button.attribute("android:src") ?: button.attribute("app:srcCompat"))?.substringAfter('/')]
+                val width = dp(button.attribute("android:layout_width"))
+                val padding = dp(button.attribute("android:padding")) ?: 0f
+                val fullSize = button.attribute("android:scaleType").let { it == null || it == "center" }
+                icon != null && width != null && fullSize && icon > width - 2 * padding
+            }.map { "${file.name} ${it.attribute("android:id")}" }.toList()
+        }
+        assertEquals(emptyList<String>(), tooBig)
+    }
 }

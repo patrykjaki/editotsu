@@ -98,4 +98,18 @@ class NavPillOrderTest {
         touch(MotionEvent.ACTION_CANCEL, start)
         assertEquals(0f, passed.alpha)
     }
+
+    /** Nothing is open in the picker of Settings: every tab is an icon, none stands out as chosen. */
+    @Test
+    fun `no tab looks chosen while arranging`() {
+        NavTab.save(listOf(ANIME, SEARCH, HOME))
+        val pill = ExpressiveNavPill(ContextThemeWrapper(app, R.style.Theme_Dantotsu_Ocean))
+        val row = pill.findViewById<ViewGroup>(R.id.navPillRow)
+        fun names() = (0 until row.childCount).map(row::getChildAt)
+            .mapNotNull { it.findViewById<View>(R.id.navTabLabel) }.count { it.visibility == View.VISIBLE && it.alpha > 0f }
+
+        assertEquals(1, names())
+        pill.onArranged = {}
+        assertEquals(0, names())
+    }
 }

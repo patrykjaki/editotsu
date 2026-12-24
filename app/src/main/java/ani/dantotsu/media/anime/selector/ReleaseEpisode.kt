@@ -22,4 +22,17 @@ object ReleaseEpisode {
         val named = number(name) ?: return true
         return named.toDouble() == wanted
     }
+
+    private val DASH_EPISODE = Regex("""\s[-–]\s(\d{1,4})(?:v\d)?(?=[\s.\[(]|$)(?!\s?[-~]\s?\d)""")
+
+    /**
+     * Whether [name] can be shown as what plays for [episode]. Stricter than [fits]: a name ending
+     * in "- 03" reads as episode 3 to people, whichever way its group counts.
+     */
+    fun readsAs(name: String, episode: String?): Boolean {
+        if (!fits(name, episode)) return false
+        val wanted = episode?.trim()?.toDoubleOrNull() ?: return true
+        val dash = DASH_EPISODE.find(name.lineSequence().firstOrNull().orEmpty()) ?: return true
+        return dash.groupValues[1].toDouble() == wanted
+    }
 }

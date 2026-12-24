@@ -98,6 +98,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
         set(value) {
             field = value
             setOnDragListener(if (value == null) null else OnDragListener { _, event -> onTabDragged(event) })
+            // nothing is open in the picker, so no tab may look chosen
+            if (value != null) selectSlot(NO_SLOT, animate = false, notify = false)
         }
     private val arranging get() = onArranged != null
 

@@ -66,6 +66,20 @@ object ExtensionRefresh {
         }
     }
 
+    /**
+     * The lists are fetched when the app starts. An app started without internet has none, so the page
+     * asks again when it opens instead of claiming the repositories are empty.
+     */
+    fun loadIfMissing(type: MediaType) {
+        val (offered, repos) = when (type) {
+            MediaType.ANIME -> Injekt.get<AnimeExtensionManager>().availableExtensionsFlow.value to PrefName.AnimeExtensionRepos
+            MediaType.MANGA -> Injekt.get<MangaExtensionManager>().availableExtensionsFlow.value to PrefName.MangaExtensionRepos
+            MediaType.NOVEL -> return // its page fetches every time
+        }
+        if (offered.isNotEmpty() || PrefManager.getVal<Set<String>>(repos).isEmpty()) return
+        if (refreshes.running(type) == null) refreshes.start(type) { checkRepos(type) }
+    }
+
     /** Triggers the same deduplicated repository refresh from a menu action. */
     fun refresh(context: Context, owner: LifecycleOwner, type: MediaType) {
         val job = refreshes.start(type) { checkRepos(type) }

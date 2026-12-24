@@ -32,4 +32,15 @@ class ReleaseEpisodeTest {
         assertTrue(ReleaseEpisode.fits("[ASW] The Apothecary Diaries - 51 [1080p]", "3"))
         assertTrue(ReleaseEpisode.fits(ep2, null))
     }
+
+    @Test
+    fun namesThatReadAsAnotherEpisodeAreNotShown() {
+        val ep3 = "[Group] 3-gatsu no Lion - 03 [720p].mkv"
+        assertTrue(ReleaseEpisode.readsAs(ep3, "3"))
+        assertFalse(ReleaseEpisode.readsAs(ep3, "1"))
+        assertFalse(ReleaseEpisode.readsAs("[Group] Show S03E02 1080p", "3"))
+        // batches and plain servers say nothing about an episode
+        assertTrue(ReleaseEpisode.readsAs("[Group] Show - 01-12 [1080p]", "3"))
+        assertTrue(ReleaseEpisode.readsAs("Server 1", "3"))
+    }
 }

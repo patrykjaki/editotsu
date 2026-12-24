@@ -343,14 +343,8 @@ class MediaDetailsViewModel : ViewModel() {
                         if (media.anime?.nextAiringEpisodeTime == null && anime.nextAiringEpisodeTime != null) {
                             media.anime?.nextAiringEpisodeTime = anime.nextAiringEpisodeTime
                         }
-                        val estimated = anime.nextAiringEpisode ?: 0
-                        val watched = media.userProgress ?: 0
-                        val nextAiring = if (watched > 0) {
-                            if (watched >= (estimated + 1)) watched else estimated
-                        } else {
-                            estimated
-                        }
-                        media.anime?.nextAiringEpisode = nextAiring
+                        // only a running show has an aired count; the estimate can't be behind what was watched
+                        anime.nextAiringEpisode?.let { media.anime?.nextAiringEpisode = maxOf(it, media.userProgress ?: 0) }
                     }
                 } else {
                     fullMapped.manga?.author?.let { media.manga?.author = it }

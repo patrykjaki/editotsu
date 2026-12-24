@@ -291,6 +291,28 @@ internal object SourcePicker {
         }
     }
 
+    /** Which end of the list comes first. */
+    fun DialogLayoutBinding.bindOrder(newestFirst: Boolean, onPick: (newestFirst: Boolean) -> Unit) {
+        orderToggle.check(if (newestFirst) R.id.orderNewest else R.id.orderOldest)
+        orderToggle.addOnButtonCheckedListener { _, id, checked -> if (checked) onPick(id == R.id.orderNewest) }
+    }
+
+    /** The row that asks how many of the next ones to download; it shows the picked number until OK starts them. */
+    fun DialogLayoutBinding.bindDownload(label: String, title: String, message: String, onPick: (count: Int) -> Unit) {
+        downloadNo.text = label
+        animeDownloadContainer.setOnClickListener {
+            showCountPickerDialog(root.context, title, message, maxCount = 20) { picked ->
+                downloadNo.text = "$label: $picked"
+                onPick(picked)
+            }
+        }
+    }
+
+    fun DialogLayoutBinding.bindReset(label: String, onReset: () -> Unit) {
+        resetProgressDef.text = label
+        mediaProgressResetContainer.setOnClickListener { onReset() }
+    }
+
     /**
      * Shared Source Options dialog for anime watch and manga read tabs:
      * layout toggle (List / optional Grid / Compact), sort order, optional metadata API switcher,
@@ -303,11 +325,12 @@ internal object SourcePicker {
         initialReversed: Boolean,
         supportsGrid: Boolean,
         isLocal: Boolean,
+        multiDownloadLabel: String,
         multiDownloadTitle: String,
         multiDownloadMessage: String,
         resetProgressLabel: String,
-        metadataApiLabel: (() -> String)? = null,
-        onToggleMetadataApi: (() -> String)? = null,
+        metadataApi: Int? = null,
+        onMetadataApi: ((Int) -> Unit)? = null,
         onPlayOwnTorrent: (() -> Unit)? = null,
         webViewTarget: () -> Pair<String, Map<String, String>>?,
         onResetProgress: () -> Unit,
@@ -320,26 +343,20 @@ internal object SourcePicker {
         var run = false
         var reversed = initialReversed
         var style = initialStyle
+        var count = 0
 
         dialogBinding.apply {
-            mediaSourceTop.rotation = if (reversed) -90f else 90f
-            sortText.text = if (reversed) "Down to up" else "Up to down"
-            mediaSourceTop.setOnClickListener {
-                reversed = !reversed
-                mediaSourceTop.rotation = if (reversed) -90f else 90f
-                sortText.text = if (reversed) "Down to up" else "Up to down"
+            bindOrder(reversed) {
+                reversed = it
                 run = true
             }
 
-            if (metadataApiLabel != null && onToggleMetadataApi != null) {
-                metadataApiContainer.visibility = View.VISIBLE
-                metadataApiText.text = metadataApiLabel()
-                metadataApiTop.setOnClickListener {
-                    metadataApiText.text = onToggleMetadataApi()
-                    refresh = true
-                }
-            } else {
-                metadataApiContainer.visibility = View.GONE
+            metadataApiContainer.isVisible = metadataApi != null
+            metadataToggle.check(if (metadataApi == 1) R.id.metadataAniZip else R.id.metadataKitsu)
+            metadataToggle.addOnButtonCheckedListener { _, id, checked ->
+                if (!checked) return@addOnButtonCheckedListener
+                onMetadataApi?.invoke(if (id == R.id.metadataAniZip) 1 else 0)
+                refresh = true
             }
 
             if (supportsGrid) {
@@ -394,11 +411,14 @@ internal object SourcePicker {
                 }
             }
 
+            // some sources have no page to open
+            val website = if (isLocal) null else webViewTarget()
+            mediaWebviewContainer.isVisible = website != null
             mediaWebviewContainer.setOnClickListener {
                 if (!WebViewUtil.supportsWebView(context)) {
                     toast(R.string.webview_not_installed)
                 }
-                webViewTarget()?.let { (url, headers) ->
+                website?.let { (url, headers) ->
                     refresh = true
                     val intent = Intent(context, CookieCatcher::class.java)
                         .putExtra("url", url)
@@ -416,26 +436,9 @@ internal object SourcePicker {
                 onPlayOwnTorrent?.invoke()
             }
 
-            downloadNo.hint = multiDownloadMessage
-            if (isLocal) {
-                animeDownloadContainer.visibility = View.GONE
-                mediaWebviewContainer.visibility = View.GONE
-            } else {
-                mediaDownloadTop.visibility = View.VISIBLE
-                mediaDownloadTop.setOnClickListener {
-                    showCountPickerDialog(
-                        context = context,
-                        title = multiDownloadTitle,
-                        message = multiDownloadMessage,
-                        maxCount = 20,
-                    ) { picked ->
-                        downloadNo.setText(picked.toString(), TextView.BufferType.EDITABLE)
-                    }
-                }
-            }
-
-            resetProgress.setOnClickListener { onResetProgress() }
-            resetProgressDef.text = resetProgressLabel
+            animeDownloadContainer.isVisible = !isLocal
+            bindDownload(multiDownloadLabel, multiDownloadTitle, multiDownloadMessage) { count = it }
+            bindReset(resetProgressLabel, onResetProgress)
 
             context.customAlertDialog().apply {
                 setTitle(R.string.options)
@@ -443,10 +446,7 @@ internal object SourcePicker {
                 attach { dialog = it }
                 setPosButton(R.string.ok) {
                     if (run) onApplyLayout(style, reversed)
-                    val count = downloadNo.text.toString().toIntOrNull()
-                    if (count != null && count > 0) {
-                        onMultiDownload(count)
-                    }
+                    if (count > 0) onMultiDownload(count)
                     if (refresh) onRefresh()
                 }
                 setNegButton(R.string.cancel) {

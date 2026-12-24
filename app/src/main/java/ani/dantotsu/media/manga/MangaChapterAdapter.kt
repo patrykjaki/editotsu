@@ -363,15 +363,16 @@ class MangaChapterAdapter(
                     binding.itemChapterDateLayout.visibility = View.VISIBLE
                     binding.itemChapterDate.text = formatDate(ep.date)
                 }
-                if (ep.scanlator != null) {
+                val group = ep.scanlator?.takeIf { it.isNotBlank() && it != UNKNOWN_GROUP }
+                if (group != null) {
                     binding.itemChapterDateLayout.visibility = View.VISIBLE
-                    binding.itemChapterScan.text = ep.scanlator.replaceFirstChar {
+                    binding.itemChapterScan.text = group.replaceFirstChar {
                         if (it.isLowerCase()) it.titlecase(
                             Locale.ROOT
                         ) else it.toString()
                     }
                 }
-                if (formatDate(ep.date) == "" || ep.scanlator == null) {
+                if (formatDate(ep.date) == "" || group == null) {
                     binding.itemChapterDateDivider.visibility = View.GONE
                 } else binding.itemChapterDateDivider.visibility = View.VISIBLE
 
@@ -450,3 +451,6 @@ private fun ItemChapterListBinding.showRead(read: Boolean) {
     itemEpisodeViewed.visibility = if (read) View.VISIBLE else View.GONE
     itemChapterNumber.quietWhenSeen(read)
 }
+
+/** What parsers fill in when a chapter names no group. */
+private const val UNKNOWN_GROUP = "Unknown"

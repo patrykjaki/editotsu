@@ -701,7 +701,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         if (decision.entry != RememberedSelectionPolicy.AutoplayEntry.PICKER) {
                             showPage(SheetPage.AUTO, forward = false, animate = false)
                             // last episode's release title reads as the wrong episode; show the group then
-                            binding.selectorAutoText.text = selected?.takeIf { ReleaseEpisode.fits(it, ep.number) }
+                            binding.selectorAutoText.text = selected?.takeIf { ReleaseEpisode.readsAs(it, ep.number) }
                                 ?.lineSequence()?.firstOrNull { it.isNotBlank() }
                                 ?: entryFamily?.groupKey?.let { getString(R.string.picker_auto_group, it) } ?: ""
                             // Same rule as the player: a saved position resumes unless the

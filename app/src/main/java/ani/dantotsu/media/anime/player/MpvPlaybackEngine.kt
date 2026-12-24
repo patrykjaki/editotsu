@@ -657,7 +657,11 @@ class MpvPlaybackEngine(
         }
     }
 
-    override fun seekTo(positionMs: Long) {
+    override fun seekTo(positionMs: Long) = seekTo(positionMs, "absolute+keyframes")
+
+    override fun seekToExact(positionMs: Long) = seekTo(positionMs, "absolute+exact")
+
+    private fun seekTo(positionMs: Long, mode: String) {
         engineDispatcher.post {
             if (releaseRequested.get()) return@post
             if (!isInitialized) {
@@ -676,7 +680,7 @@ class MpvPlaybackEngine(
                 try {
                     val uncachedTorrentUri = uncachedTorrentSeekUri(op, positionMs / 1000.0)
                     seekIssuedAtMs = android.os.SystemClock.elapsedRealtime().coerceAtLeast(1L)
-                    mpvClient.command("seek", sec.toString(), "absolute+keyframes")
+                    mpvClient.command("seek", sec.toString(), mode)
                     if (uncachedTorrentUri != null) {
                         ani.dantotsu.torrent.TorrentSeekSignal.uncachedSeek(uncachedTorrentUri)
                     }

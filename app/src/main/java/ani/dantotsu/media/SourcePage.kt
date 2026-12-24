@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -20,11 +21,14 @@ import ani.dantotsu.notifications.subscription.SubscriptionHelper
 import ani.dantotsu.openSettings
 import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.parsers.BaseParser
+import ani.dantotsu.parsers.DynamicAnimeParser
+import ani.dantotsu.parsers.DynamicMangaParser
 import ani.dantotsu.requestNotificationPermission
 import ani.dantotsu.setBaseline
 import ani.dantotsu.settings.SourceSettings
 import ani.dantotsu.settings.openSourceSettings
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.settings
 import ani.dantotsu.snackString
 import ani.dantotsu.toPx
 import ani.dantotsu.util.StoragePermissions.Companion.accessAlertDialog
@@ -139,11 +143,22 @@ fun Fragment.openExtensionSettings(name: String, sources: List<SourceSettings>, 
     )
 }
 
-/** Shows what the source says ("Found: ...") now and whenever it changes, for as long as there is a page. */
-internal fun BaseParser.showTextIn(page: () -> ItemMediaSourceBinding?) {
-    page()?.mediaSourceTitle?.text = showUserText
+/** Shows what the source says ("Found: ...") now and whenever it changes, for as long as there is a page, and its gear. */
+internal fun BaseParser.showIn(page: () -> ItemMediaSourceBinding?) {
+    page()?.let {
+        it.mediaSourceTitle.text = showUserText
+        it.mediaSourceSettings.isVisible = hasSettings && it.mediaSourceNameContainer.isVisible
+    }
     showUserTextListener = { text -> page()?.root?.post { page()?.mediaSourceTitle?.text = text } }
 }
+
+/** Without any, the page has no gear that would open nothing. */
+private val BaseParser.hasSettings: Boolean
+    get() = when (this) {
+        is DynamicAnimeParser -> extension.settings().isNotEmpty()
+        is DynamicMangaParser -> extension.settings().isNotEmpty()
+        else -> false
+    }
 
 /** The language and the season/scanlator field open as sheets. */
 internal fun ItemMediaSourceBinding.attachSourceSheets() {

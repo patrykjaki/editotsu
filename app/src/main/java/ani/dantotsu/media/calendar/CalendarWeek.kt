@@ -38,12 +38,12 @@ object CalendarWeek {
         return Today(comingUp, aired.asReversed())
     }
 
-    /**
-     * The view model writes "Episode 7\n13:00\n<seconds>" into a title's relation text. Either part can
-     * be missing (the fallback schedule has no times for some titles).
-     */
+    /** The three lines a title carries to its row: "Episode 7", "13:00" and the seconds; any may be empty. */
+    fun relation(episode: String, time: String, airsAt: Long?): String =
+        listOf(episode, time, airsAt?.div(1000)?.toString().orEmpty()).joinToString("\n")
+
     fun slot(relation: String?): Slot {
-        val lines = relation.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = relation.orEmpty().lines().map { it.trim() }
         return Slot(lines.getOrNull(0).orEmpty(), lines.getOrNull(1).orEmpty(), lines.getOrNull(2)?.toLongOrNull()?.times(1000))
     }
 

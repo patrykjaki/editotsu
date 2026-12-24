@@ -1,8 +1,11 @@
 package ani.dantotsu.media.manga
 
+import ani.dantotsu.media.MediaType
+import ani.dantotsu.media.hideNothingFound
+import ani.dantotsu.media.showNothingFound
 import ani.dantotsu.media.attachSourceSheets
 import ani.dantotsu.media.bindLanguages
-import ani.dantotsu.media.showTextIn
+import ani.dantotsu.media.showIn
 import ani.dantotsu.media.subscribeBell
 import ani.dantotsu.media.webViewTarget
 import android.content.Intent
@@ -97,7 +100,6 @@ class MangaReadAdapter(
         }
 
         binding.mediaSourceNameContainer.isGone = offline
-        binding.mediaSourceSettings.isGone = offline
         binding.mediaSourceSearch.isGone = offline
         binding.mediaSourceTitle.isGone = offline
         // Source Selection
@@ -108,7 +110,7 @@ class MangaReadAdapter(
         if (mangaReadSources.names.isNotEmpty() && source in 0 until mangaReadSources.names.size) {
             binding.mediaSource.setText(mangaReadSources.names[source])
             mangaReadSources[source].apply {
-                showTextIn { _binding }
+                showIn { _binding }
             }
         }
         hiddenScanlators.clear()
@@ -137,7 +139,7 @@ class MangaReadAdapter(
         binding.mediaSource.setOnItemClickListener { _, _, i, _ ->
             val actualIndex = mangaReadSources.names.indexOf(displayNames[i])
             fragment.onSourceChange(actualIndex).apply {
-                showTextIn { _binding }
+                showIn { _binding }
                 source = actualIndex
                 setLanguageList(media.selected!!.langIndex, actualIndex)
             }
@@ -154,7 +156,7 @@ class MangaReadAdapter(
                 ext.sourceLanguage = i
                 fragment.onLangChange(i, ext.saveName)
                 fragment.onSourceChange(media.selected!!.sourceIndex).apply {
-                    showTextIn { _binding }
+                    showIn { _binding }
                     setLanguageList(i, source)
                 }
                 subscribeButton(false)
@@ -186,6 +188,7 @@ class MangaReadAdapter(
                 initialReversed = media.selected!!.recyclerReversed,
                 supportsGrid = false,
                 isLocal = media.format == "LOCAL",
+                multiDownloadLabel = fragment.getString(R.string.next_chapters),
                 multiDownloadTitle = fragment.getString(R.string.download_chapters),
                 multiDownloadMessage = fragment.getString(R.string.how_many_chapters),
                 resetProgressLabel = getString(ctx, R.string.clear_stored_chapter),
@@ -340,30 +343,17 @@ class MangaReadAdapter(
                 val isDownloadedSource =
                     mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser
 
-                if (isDownloadedSource) {
-                    binding.sourceNotFound.text = if (sourceFound) {
-                        binding.root.context.getString(R.string.source_not_found)
-                    } else {
-                        binding.root.context.getString(R.string.download_not_found)
-                    }
-                } else {
-                    binding.sourceNotFound.text =
-                        binding.root.context.getString(R.string.source_not_found)
-                }
-
-                binding.sourceNotFound.isGone = sourceFound
-                binding.faqbutton.isGone = sourceFound
-
+                if (sourceFound) binding.hideNothingFound()
+                else binding.showNothingFound(MediaType.MANGA, mangaReadSources.names, isDownloadedSource)
 
                 if (!sourceFound && PrefManager.getVal(PrefName.SearchSources)) {
-                    if (binding.mediaSource.adapter.count > media.selected!!.sourceIndex + 1) {
-                        val nextIndex = media.selected!!.sourceIndex + 1
-                        binding.mediaSource.setText(
-                            binding.mediaSource.adapter
-                                .getItem(nextIndex).toString(), false
-                        )
+                    // indexes into mangaReadSources.names; the dropdown list leaves out "Local"
+                    val nextIndex = ani.dantotsu.media.anime.selector.SourceSearchOrder
+                        .next(mangaReadSources.names, media.selected!!.sourceIndex)
+                    if (nextIndex != null) {
+                        binding.mediaSource.setText(mangaReadSources.names[nextIndex], false)
                         fragment.onSourceChange(nextIndex).apply {
-                            showTextIn { _binding }
+                            showIn { _binding }
                             setLanguageList(0, nextIndex)
                         }
                         subscribeButton(false)
@@ -377,15 +367,14 @@ class MangaReadAdapter(
                 binding.sourceContinue.visibility = View.GONE
                 clearChips()
                 binding.sourceProgressBar.visibility = View.GONE
-                binding.sourceNotFound.setText(
-                    if (mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser) R.string.download_not_found else R.string.source_not_found
+                binding.showNothingFound(
+                    MediaType.MANGA,
+                    mangaReadSources.names,
+                    mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser,
                 )
-                binding.sourceNotFound.visibility = View.VISIBLE
-                binding.faqbutton.visibility = View.VISIBLE
             } else {
                 binding.sourceContinue.visibility = View.GONE
-                binding.sourceNotFound.visibility = View.GONE
-                binding.faqbutton.visibility = View.GONE
+                binding.hideNothingFound()
                 clearChips()
                 binding.sourceProgressBar.setMode(
                     SkeletonView.chapters(media.selected!!.recyclerStyle ?: PrefManager.getVal(PrefName.MangaDefaultView))

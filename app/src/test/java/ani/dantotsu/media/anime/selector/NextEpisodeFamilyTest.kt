@@ -110,4 +110,23 @@ class NextEpisodeFamilyTest {
         val ep2 = listOf(row("[SubsPlume] Oshi no Ko - 02 (1080p) [22222222].mkv", 900, h2))
         assertEquals(RecoveryResult.NoMatch, resolve(stored, ep2))
     }
+
+    /** the remembered quality was dead while the same group's other quality had seeds */
+    @Test
+    fun releases_nobody_shares_are_not_started() {
+        val ep1 = row("[GRW] Oshi no Ko - 01 [1080p HEVC][11111111].mkv", 40, h1)
+        val stored = remember(ep1)
+        val dead = row("[GRW] Oshi no Ko - 02 [1080p HEVC][44444444].mkv", 0, h2)
+        val alive = row("[GRW] Oshi no Ko - 02 [720p HEVC][55555555].mkv", 5, "e".repeat(40))
+        val other = row("[SubsPlume] Oshi no Ko - 02 (1080p) [22222222].mkv", 900, "f".repeat(40))
+
+        assertEquals(alive.name, (resolve(stored, listOf(dead, alive, other)) as RecoveryResult.Resolved).server.name)
+        // only other groups left: the user picks
+        assertTrue(resolve(stored, listOf(dead, other)) is RecoveryResult.NoMatch)
+        // the played release itself died
+        val deadEp1 = row("[GRW] Oshi no Ko - 01 [1080p HEVC][11111111].mkv", 0, h1)
+        assertTrue(resolve(stored, listOf(deadEp1, other)) is RecoveryResult.NoMatch)
+        // every row says 0: not believable, the usual pick stands
+        assertEquals(dead.name, (resolve(stored, listOf(dead)) as RecoveryResult.Resolved).server.name)
+    }
 }

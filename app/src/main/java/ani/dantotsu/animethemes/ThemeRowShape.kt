@@ -25,7 +25,7 @@ object ThemeRowShape {
         val fill = MaterialColors.getColor(
             view,
             if (active) com.google.android.material.R.attr.colorSecondaryContainer
-            else com.google.android.material.R.attr.colorSurfaceVariant,
+            else com.google.android.material.R.attr.colorSurfaceContainerHigh,
         )
         view.background = TouchTintBackground.of(view, model, fill)
         view.clipToOutline = true

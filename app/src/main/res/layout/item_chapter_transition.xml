@@ -5,7 +5,7 @@
     android:id="@+id/transitionContainer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#000000"
+    android:background="?android:attr/colorBackground"
     android:minHeight="380dp"
     android:paddingStart="24dp"
     android:paddingTop="48dp"
@@ -25,7 +25,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/poppins_bold"
             android:text="@string/transition_finished"
-            android:textColor="#B3FFFFFF"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="@font/poppins_semi_bold"
-            android:textColor="#FFFFFFFF"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="18sp"
             tools:text="Chapter 67 - SUN-HYE's seduction" />
 
@@ -43,8 +43,7 @@
             android:layout_height="1dp"
             android:layout_marginTop="24dp"
             android:layout_marginBottom="24dp"
-            android:alpha="0.15"
-            android:background="#FFFFFF" />
+            android:background="?attr/colorOutlineVariant" />
 
         <!-- Next Section -->
         <TextView
@@ -53,7 +52,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/poppins_bold"
             android:text="@string/transition_next"
-            android:textColor="#B3FFFFFF"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="14sp" />
 
         <TextView
@@ -62,7 +61,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="@font/poppins_semi_bold"
-            android:textColor="#FFFFFFFF"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="18sp"
             tools:text="Chapter 68 - The professor's irresistible charm" />
 
@@ -82,7 +81,7 @@
                 style="@style/Widget.Material3.LoadingIndicator"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                app:indicatorColor="#B3FFFFFF"
+                app:indicatorColor="?attr/colorOnSurfaceVariant"
                 app:containerHeight="20dp"
                 app:containerWidth="20dp"
                 app:indicatorSize="16dp" />
@@ -94,7 +93,7 @@
                 android:layout_marginStart="8dp"
                 android:fontFamily="@font/poppins"
                 android:text="@string/transition_loading_next"
-                android:textColor="#B3FFFFFF"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp" />
         </LinearLayout>
 

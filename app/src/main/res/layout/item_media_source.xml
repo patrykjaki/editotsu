@@ -31,9 +31,9 @@
             android:textColor="?attr/colorOnSurface"
             android:visibility="gone"
             app:cornerRadius="16dp"
-            app:icon="@drawable/ic_round_play_circle_24"
+            app:icon="@drawable/ic_youtube_24"
             app:iconGravity="textStart"
-            app:iconTint="@color/yt_red"
+            app:iconTint="@null"
             app:strokeColor="?attr/colorOutlineVariant"
             app:strokeWidth="1dp"
             tools:ignore="TextContrastCheck"
@@ -327,41 +327,35 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp">
 
-            <LinearLayout
-                android:id="@+id/animeSourceDubbedCont"
+            <ani.dantotsu.others.ExpressiveSegmentGroup
+                android:id="@+id/animeSourceSubDub"
+                style="@style/Widget.Editotsu.SegmentGroup"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:gravity="center_vertical"
-                android:minHeight="48dp"
-                android:orientation="horizontal"
                 android:visibility="gone"
+                app:selectionRequired="true"
+                app:singleSelection="true"
                 tools:visibility="visible">
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/animeSourceDubbed"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/animeSourceSub"
+                    style="@style/Widget.Editotsu.Segment"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:checked="false"
-                    android:minHeight="48dp"
-                    app:showText="false"
-                    app:thumbTint="@color/button_switch_track"
-                    app:useMaterialThemeColors="true" />
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="@string/subbed" />
 
-                <TextView
-                    android:id="@+id/animeSourceDubbedText"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/animeSourceDub"
+                    style="@style/Widget.Editotsu.Segment"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:ellipsize="marquee"
-                    android:fontFamily="@font/poppins_semi_bold"
-                    android:marqueeRepeatLimit="marquee_forever"
-                    android:singleLine="true"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp"
-                    tools:text="Dubbed" />
-
-            </LinearLayout>
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="@string/dubbed" />
+            </ani.dantotsu.others.ExpressiveSegmentGroup>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/mediaSourceSearch"
@@ -434,8 +428,8 @@
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
             android:visibility="gone"
+            app:cardBackgroundColor="?attr/colorPrimary"
             app:cardCornerRadius="16dp"
-            app:cornerRadius="12dp"
             tools:visibility="visible">
 
             <ImageView
@@ -480,6 +474,7 @@
                 android:id="@+id/mediaSourceContinueText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
                 android:layout_margin="16dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/poppins_bold"

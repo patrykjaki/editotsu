@@ -244,6 +244,7 @@ class SearchFragment : Fragment(), SearchHost {
                         source = currentArgs.getString("source"),
                         countryOfOrigin = currentArgs.getString("country"),
                         season = currentArgs.getString("season"),
+                        format = currentArgs.getString("format"),
                         seasonYear = if (currentArgs.getString("type") == "ANIME") currentArgs.getString(
                             "seasonYear"
                         )
@@ -676,6 +677,8 @@ class SearchFragment : Fragment(), SearchHost {
 
             UiState.ERROR -> {
                 updateTopBarSurface(false)
+                // the keyboard would cover the retry button
+                headerAdaptor.hideKeyboard(this)
                 binding.searchEmptyTitle.setText(R.string.search_failed)
                 binding.searchEmptyMessage.setText(R.string.check_connection)
                 binding.searchEmptyAction.isVisible = true

@@ -1,0 +1,50 @@
+package ani.dantotsu.media
+
+import android.content.Intent
+import androidx.core.view.isVisible
+import ani.dantotsu.R
+import ani.dantotsu.databinding.ItemMediaSourceBinding
+import ani.dantotsu.settings.ExtensionsActivity
+
+/** What the Watch and Read tabs offer when the picked source has nothing for the title. */
+enum class NothingFound(val message: Int, val action: Int? = null, val icon: Int? = null) {
+    NO_DOWNLOADS(R.string.download_not_found),
+    NO_EXTENSIONS(R.string.no_extensions_yet, R.string.open_extensions, R.drawable.ic_extension),
+    TRY_ANOTHER(R.string.source_not_found, R.string.try_another_source, R.drawable.ic_round_source_24);
+
+    companion object {
+        private val BUILT_IN = setOf("Local", "Downloaded")
+
+        fun of(sources: List<String>, downloads: Boolean): NothingFound = when {
+            downloads -> NO_DOWNLOADS
+            sources.all { it in BUILT_IN } -> NO_EXTENSIONS
+            else -> TRY_ANOTHER
+        }
+    }
+}
+
+fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<String>, downloads: Boolean) {
+    val state = NothingFound.of(sources, downloads)
+    sourceNotFound.setText(state.message)
+    sourceNotFound.isVisible = true
+    faqbutton.isVisible = true
+    tryAnotherSourceButton.isVisible = state.action != null
+    state.action?.let { tryAnotherSourceButton.setText(it) }
+    state.icon?.let { tryAnotherSourceButton.setIconResource(it) }
+    tryAnotherSourceButton.setOnClickListener {
+        if (state == NothingFound.NO_EXTENSIONS) {
+            it.context.startActivity(
+                Intent(it.context, ExtensionsActivity::class.java)
+                    .putExtra(ExtensionsActivity.KEY_PAGE, ani.dantotsu.settings.ExtensionPages.pageOf(type, installed = false)),
+            )
+        } else {
+            mediaSourceNameContainer.performClick()
+        }
+    }
+}
+
+fun ItemMediaSourceBinding.hideNothingFound() {
+    sourceNotFound.isVisible = false
+    faqbutton.isVisible = false
+    tryAnotherSourceButton.isVisible = false
+}

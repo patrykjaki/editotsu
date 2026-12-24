@@ -185,6 +185,18 @@ class MpvPlaybackEngineTest {
         assertEquals("relative+keyframes", seekCmd[2])
     }
 
+    /** The last keyframe before an opening's end can be seconds earlier: skipping has to land on the end itself. */
+    @Test
+    fun testSkippingLandsExactlyWhileSeekingStaysFast() {
+        engine.seekTo(90000L)
+        engine.seekToExact(90000L)
+        Thread.sleep(50)
+
+        val seeks = fakeClient.executedCommands.filter { it.firstOrNull() == "seek" }
+        assertEquals(listOf("absolute+keyframes", "absolute+exact"), seeks.map { it[2] })
+        assertEquals(listOf("90.0", "90.0"), seeks.map { it[1] })
+    }
+
     @Test
     fun testNormalAToBTransitionDropsStaleEof() {
         val reqA = PlaybackRequest(uri = "https://cdn.anime.com/ep1.m3u8")

@@ -47,9 +47,13 @@ object RecoveryCoordinator {
             }
         }
 
+        // From here on the app picks by itself, so releases nobody shares are out, unless all
+        // of them say so: then the numbers are more likely wrong than every release dead.
+        val shared = servers.filterNot { isDead(it) }.ifEmpty { servers }
+
         // 2. Stable exact-key match.
         if (!storedExactKey.isNullOrBlank()) {
-            val matches = servers.filter {
+            val matches = shared.filter {
                 StableCandidateBuilder.exactKey(
                     StableCandidateBuilder.providerOf(it), it,
                 ) == storedExactKey
@@ -67,7 +71,7 @@ object RecoveryCoordinator {
 
         // 3. Family continuity.
         if (storedFamily != null) {
-            val candidates = servers.mapNotNull { s ->
+            val candidates = shared.mapNotNull { s ->
                 val cand = StableCandidateBuilder.familyCandidate(s) ?: return@mapNotNull null
                 cand
             }
@@ -78,7 +82,7 @@ object RecoveryCoordinator {
                     // representative with the SAME deterministic
                     // policy as stored exact-key recovery, so input
                     // arrival order cannot change the outcome.
-                    val sameKey = servers.filter {
+                    val sameKey = shared.filter {
                         StableCandidateBuilder.exactKey(
                             StableCandidateBuilder.providerOf(it), it,
                         ) == fr.exactKey
@@ -114,6 +118,9 @@ object RecoveryCoordinator {
         // 5. Manual picker.
         return RecoveryResult.NoMatch
     }
+
+    private fun isDead(server: VideoServer): Boolean =
+        EditotsuInternalData.of(server.video)?.let { it.seeders == 0 && !it.instant } ?: false
 
     /**
      * Choose a deterministic runtime representative from a list of

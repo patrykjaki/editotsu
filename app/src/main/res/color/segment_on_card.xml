@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- segments on a filled card: the unselected ones are cut into it -->
+<!-- a choice that is switched off keeps the quiet fill; only its icon or label fades -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:alpha="0.12" android:color="?attr/colorOnSurface" android:state_enabled="false" />
     <item android:color="?attr/colorSecondaryContainer" android:state_checked="true" />
     <item android:color="?attr/colorSurface" />
 </selector>

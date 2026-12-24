@@ -256,56 +256,32 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerPaged"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/layout"
                                     app:icon="@drawable/ic_round_amp_stories_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerContinuousPaged"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/layout"
                                     app:icon="@drawable/ic_round_view_array_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerContinuous"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/layout"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/layout"
                                     app:icon="@drawable/ic_round_view_column_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
                             </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
@@ -347,15 +323,41 @@
                                     tools:text="Top to Bottom" />
                             </LinearLayout>
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/readerDirection"
-                                style="@style/Widget.Editotsu.IconButton.Tonal"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:contentDescription="@string/direction"
-                                android:tooltipText="@string/direction"
-                                app:icon="@drawable/ic_round_swipe_up_alt_24"
-                                tools:ignore="UnusedAttribute" />
+                            <ani.dantotsu.others.ExpressiveSegmentGroup style="@style/Widget.Editotsu.SegmentGroup"
+                                android:id="@+id/readerDirectionToggle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:selectionRequired="true"
+                                app:singleSelection="true">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/readerTopToBottom"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    app:icon="@drawable/ic_round_arrow_downward_24" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/readerRightToLeft"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    app:icon="@drawable/ic_round_arrow_left_24" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/readerBottomToTop"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    app:icon="@drawable/ic_round_arrow_upward_24" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/readerLeftToRight"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
+                                    android:layout_width="48dp"
+                                    android:layout_height="wrap_content"
+                                    app:icon="@drawable/ic_round_arrow_right_24" />
+                            </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
 
                         <!-- Dual Page Row (icon-only segmented toggle, keeps icon when selected) -->
@@ -404,56 +406,32 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualNo"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/disabled"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/disabled"
                                     app:icon="@drawable/ic_round_close_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualAuto"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/screen_rotation"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/screen_rotation"
                                     app:icon="@drawable/ic_round_screen_rotation_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/readerDualForce"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/dual_page"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/dual_page"
                                     app:icon="@drawable/ic_round_menu_book_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
                             </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>
@@ -541,7 +519,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:checked="false"
-                            android:drawableStart="@drawable/ic_round_auto_awesome_24"
+                            android:drawableStart="@drawable/ic_round_crop_24"
                             android:drawablePadding="14dp"
                             android:fontFamily="@font/poppins_semi_bold"
                             android:minHeight="52dp"
@@ -1216,56 +1194,32 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverNone"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/disabled"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/disabled"
                                     app:icon="@drawable/ic_round_close_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverBandwidthHero"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/bandwidth_hero"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/bandwidth_hero"
                                     app:icon="@drawable/ic_round_refresh_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/dataSaverWsrvNl"
-                                    style="@style/Widget.Editotsu.Segment"
+                                    style="@style/Widget.Editotsu.Segment.Icon"
                                     android:layout_width="52dp"
                                     android:layout_height="wrap_content"
                                     android:contentDescription="@string/wsrv_nl"
-                                    android:insetTop="4dp"
-                                    android:insetBottom="4dp"
-                                    android:minWidth="0dp"
-                                    android:minHeight="48dp"
-                                    android:paddingHorizontal="12dp"
                                     android:tooltipText="@string/wsrv_nl"
                                     app:icon="@drawable/ic_round_photo_size_select_actual_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="20dp"
                                     tools:ignore="UnusedAttribute" />
                             </ani.dantotsu.others.ExpressiveSegmentGroup>
                         </LinearLayout>

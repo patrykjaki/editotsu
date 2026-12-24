@@ -1,8 +1,10 @@
 package ani.dantotsu.settings
 
 import android.content.Intent
+import android.os.Build
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
+import ani.dantotsu.copyToClipboard
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.rows.SettingsScreen
@@ -25,11 +27,18 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
 
     private val googleOnly = { !BuildConfig.FLAVOR.contains("fdroid") }
 
+    /** Test builds already carry their id in the version name. */
+    private fun versionText() = listOf(BuildConfig.VERSION_NAME, BuildConfig.EDITOTSU_BUILD_ID)
+        .filter { it.isNotBlank() }
+        .reduce { name, id -> if (id in name) name else "$name · $id" }
+
     override fun sections() = listOf(
         Section(R.string.info, listOf(
             actionRow("build", R.string.version, icon = R.drawable.ic_round_info_24,
-                current = { listOf(BuildConfig.VERSION_NAME, BuildConfig.EDITOTSU_BUILD_ID).filter { it.isNotBlank() }.joinToString(" · ") },
-                onClick = { _, _ -> }),
+                current = { versionText() },
+                onClick = { _, _ -> // for bug reports
+                    copyToClipboard("Editotsu ${versionText()}, Android ${Build.VERSION.RELEASE}, ${Build.MODEL}")
+                }),
             actionRow("faq", R.string.faq, null, R.drawable.ic_round_help_24, opensScreen = true,
                 onClick = { host, _ -> host.activity.startActivity(Intent(host.activity, FAQActivity::class.java)) }),
             switchRow(PrefName.CheckUpdate, R.string.check_app_updates, R.string.check_app_updates_desc,

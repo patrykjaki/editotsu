@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.widget.TooltipCompat
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.BottomSheetCurrentReaderSettingsBinding
@@ -143,15 +144,22 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             paddingAvailable(settings.layout.ordinal != 0)
         }
 
-        binding.readerDirectionText.text =
-            resources.getStringArray(R.array.manga_directions)[settings.direction.ordinal]
-        binding.readerDirection.rotation = 90f * (settings.direction.ordinal)
-        binding.readerDirection.setOnClickListener {
-            settings.direction =
-                Directions[settings.direction.ordinal + 1] ?: Directions.TOP_TO_BOTTOM
-            binding.readerDirectionText.text =
-                resources.getStringArray(R.array.manga_directions)[settings.direction.ordinal]
-            binding.readerDirection.rotation = 90f * (settings.direction.ordinal)
+        // In the order of Directions; each arrow points where the pages go on, as its name says.
+        val directionNames = resources.getStringArray(R.array.manga_directions)
+        val directionButtons = listOf(
+            binding.readerTopToBottom, binding.readerRightToLeft, binding.readerBottomToTop, binding.readerLeftToRight
+        )
+        directionButtons.forEachIndexed { index, button ->
+            button.contentDescription = directionNames[index]
+            TooltipCompat.setTooltipText(button, directionNames[index])
+        }
+        binding.readerDirectionText.text = directionNames[settings.direction.ordinal]
+        binding.readerDirectionToggle.check(directionButtons[settings.direction.ordinal].id)
+        binding.readerDirectionToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            val index = directionButtons.indexOfFirst { it.id == checkedId }
+            if (!isChecked || index == settings.direction.ordinal) return@addOnButtonCheckedListener
+            settings.direction = Directions[index] ?: Directions.TOP_TO_BOTTOM
+            binding.readerDirectionText.text = directionNames[index]
             activity.applySettings()
         }
 

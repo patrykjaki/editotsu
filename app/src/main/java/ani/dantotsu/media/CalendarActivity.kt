@@ -101,7 +101,7 @@ class CalendarPage : Fragment(), TabScrollable {
 
     /** seven empty day cells while the week loads, so the strip has its final height from the start */
     private fun showWeekPlaceholder() {
-        val block = ColorStateList.valueOf(requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceVariant))
+        val block = ColorStateList.valueOf(requireContext().getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh))
         repeat(7) {
             val cell = ItemCalendarDayBinding.inflate(layoutInflater, binding.calendarWeek, true)
             cell.calendarDayNumber.backgroundTintList = block

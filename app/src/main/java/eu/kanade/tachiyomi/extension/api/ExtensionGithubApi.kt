@@ -108,6 +108,15 @@ internal class ExtensionGithubApi {
         }
     }
 
+    /** A list that only says "switch to another app": the repository moved and offers nothing here. */
+    private fun List<ExtensionJsonObject>.isMovedStub(mediaType: MediaType): Boolean =
+        (mediaType == MediaType.MANGA || mediaType == MediaType.ANIME) && any {
+            MOVED_REPO_NAMES.occursIn(it.pkg) ||
+                it.name.contains("Outdated App", ignoreCase = true) ||
+                it.name.contains("Update to Mihon", ignoreCase = true) ||
+                (it.name.contains("switch to", ignoreCase = true) && MOVED_REPO_NAMES.occursIn(it.name))
+        }
+
     private fun ByteArray.decompressIfGzipped(): ByteArray {
         if (this.size < 2) return this
         val isGzip = (this[0].toInt() and 0xFF == 0x1F) && (this[1].toInt() and 0xFF == 0x8B)
@@ -173,13 +182,7 @@ internal class ExtensionGithubApi {
                 // Upstream 14b05593: Anime repos that moved to index.pb keep a
                 // dummy index.min.json ("Outdated App, switch to <app>"), recognised by
                 // the stub's name or by one of two hashed package/app names.
-                val hasDeprecation = (mediaType == MediaType.MANGA || mediaType == MediaType.ANIME) && list.any {
-                    MOVED_REPO_NAMES.occursIn(it.pkg) ||
-                    it.name.contains("Outdated App", ignoreCase = true) ||
-                    it.name.contains("Update to Mihon", ignoreCase = true) ||
-                    (it.name.contains("switch to", ignoreCase = true) && MOVED_REPO_NAMES.occursIn(it.name))
-                }
-                if (hasDeprecation && !targetUrl.endsWith("index.pb")) {
+                if (list.isMovedStub(mediaType) && !targetUrl.endsWith("index.pb")) {
                     val pbUrl = "${cleanRepoUrl(targetUrl)}/index.pb"
                     return runCatching { fetchExtensions(pbUrl, mediaType, originalUrl) }.getOrElse { list }
                 }
@@ -284,6 +287,13 @@ internal class ExtensionGithubApi {
                             updateStoreUrl(originalUrl, nextUrl, mediaType)
                             return fetchExtensions(nextUrl, mediaType, originalUrl)
                         }
+                    }
+                    // a plain old repository: repo.json only names it, the extensions are in the list next to it
+                    if (bodyString.contains("\"meta\"")) {
+                        val list = networkService.client.newCall(GET("${cleanRepoUrl(targetUrl)}/index.min.json")).awaitSuccess()
+                            .body.bytes().decompressIfGzipped().toString(Charsets.UTF_8)
+                            .let { json.decodeFromString<List<ExtensionJsonObject>>(it) }
+                        return if (list.isMovedStub(mediaType)) emptyList() else list
                     }
                     json.decodeFromString<NetworkExtensionStore>(bodyString)
                 } else { // Protobuf

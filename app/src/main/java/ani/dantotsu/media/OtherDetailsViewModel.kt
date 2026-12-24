@@ -16,11 +16,14 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import java.text.DateFormat
 import java.text.SimpleDateFormat
-import java.util.Calendar
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import ani.dantotsu.media.anime.Anime
+import ani.dantotsu.media.calendar.CalendarWeek
+import ani.dantotsu.media.calendar.WeeklyBroadcast
 import ani.dantotsu.media.manga.Manga
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -323,7 +326,7 @@ class OtherDetailsViewModel : ViewModel() {
                     null
                 }
                 val idList = idMap.getOrPut(dateInfo) { mutableListOf() }
-                it.relation = "Episode ${v[0]}\n$timeInfo\n${v[1]}"
+                it.relation = CalendarWeek.relation("Episode ${v[0]}", timeInfo, v[1] * 1000)
                 if (!idList.contains(it.id)) {
                     idList.add(it.id)
                     list.add(it)
@@ -358,10 +361,6 @@ class OtherDetailsViewModel : ViewModel() {
             val df = DateFormat.getDateInstance(DateFormat.FULL)
 
             val tf = calendarTimeFormat()
-            val dayNames = arrayOf(
-                "sunday", "monday", "tuesday", "wednesday",
-                "thursday", "friday", "saturday"
-            )
 
             val allMap = mutableMapOf<String, MutableList<Media>>()
             val libraryMap = mutableMapOf<String, MutableList<Media>>()
@@ -385,105 +384,50 @@ class OtherDetailsViewModel : ViewModel() {
                 }
             }
 
-            for (offsetDay in -1..6) {
-                val cal = Calendar.getInstance()
-                cal.add(Calendar.DAY_OF_YEAR, offsetDay)
-                val dayName = dayNames[cal.get(Calendar.DAY_OF_WEEK) - 1]
-                val dateStr = df.format(cal.time)
+            val viewer = ZoneId.systemDefault()
+            val today = LocalDate.now(viewer)
+            val week = (-1L..6L).map(today::plusDays)
+            val airingsByDate = week.associateWith { mutableListOf<Pair<Long, Media>>() }
 
-                val allMedia = mutableListOf<Media>()
+            for (day in DayOfWeek.entries) {
                 val seenIds = mutableSetOf<Int>()
                 var page = 1
                 var hasNext = true
                 while (hasNext) {
                     val resp = jikan.getSchedules(
-                        filter = dayName, page = page, limit = 25
+                        filter = day.name.lowercase(Locale.ROOT), page = page, limit = 25
                     ) ?: break
                     resp.data.forEach { jikanData ->
-                        if (!seenIds.contains(jikanData.malId)) {
-                            seenIds.add(jikanData.malId)
+                        if (!seenIds.add(jikanData.malId)) return@forEach
+                        val broadcast = jikanData.broadcast
+                        val startedAt = jikanData.aired?.from?.let { from ->
+                            runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(from.take(19))?.time }.getOrNull()
+                        }
+                        val watched = watchedEpisodesMap[jikanData.malId]
+                        WeeklyBroadcast.airings(day, broadcast?.time, broadcast?.timezone, week.first(), week.last(), viewer).forEach { airing ->
+                            val moment = airing.airsAt ?: airing.date.atTime(12, 0).atZone(viewer).toInstant().toEpochMilli()
+                            val episode = startedAt?.let { WeeklyBroadcast.episodeAt(moment, it, jikanData.episodes) }
                             val media = Media(jikanData, isAnime = true)
-                            media.userProgress = watchedEpisodesMap[jikanData.malId]
-
-                            val fromDateStr = jikanData.aired?.from
-                            var airedEps: Int? = null
-                            if (fromDateStr != null) {
-                                try {
-                                    val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-                                    val startDate = isoFormat.parse(fromDateStr.take(19))
-                                    if (startDate != null) {
-                                        val targetTime = cal.time.time
-                                        val diff = targetTime - startDate.time
-                                        if (diff >= 0) {
-                                            val weeks = (diff / (7L * 24 * 60 * 60 * 1000)).toInt()
-                                            var estimated = weeks + 1
-                                            if (jikanData.episodes != null && estimated > jikanData.episodes) {
-                                                estimated = jikanData.episodes
-                                            }
-
-                                            val watched = watchedEpisodesMap[jikanData.malId] ?: 0
-                                            if (watched > estimated) {
-                                                estimated = watched
-                                            }
-                                            airedEps = estimated
-                                        }
-                                    }
-                                } catch (_: Exception) {}
-                            }
-                            media.anime?.nextAiringEpisode = airedEps
-
-                            val nextEp = watchedEpisodesMap[jikanData.malId]?.let { it + 1 }
-                            
-                            var timeStr = ""
-                            var sortTime = Int.MAX_VALUE
-                            val bTime = jikanData.broadcast?.time
-                            val bTz = jikanData.broadcast?.timezone
-                            if (!bTime.isNullOrBlank() && !bTz.isNullOrBlank()) {
-                                try {
-                                    val parser = SimpleDateFormat("HH:mm", Locale.US)
-                                    parser.timeZone = TimeZone.getTimeZone(bTz)
-                                    val parsedTime = parser.parse(bTime)
-                                    if (parsedTime != null) {
-                                        val targetCal = Calendar.getInstance(TimeZone.getTimeZone(bTz))
-                                        targetCal.time = cal.time
-                                        val timeCal = Calendar.getInstance(TimeZone.getTimeZone(bTz))
-                                        timeCal.time = parsedTime
-                                        targetCal.set(Calendar.HOUR_OF_DAY, timeCal.get(Calendar.HOUR_OF_DAY))
-                                        targetCal.set(Calendar.MINUTE, timeCal.get(Calendar.MINUTE))
-                                        
-                                        tf.timeZone = TimeZone.getDefault()
-                                        timeStr = tf.format(targetCal.time)
-                                        
-                                        val localCal = Calendar.getInstance()
-                                        localCal.time = targetCal.time
-                                        sortTime = localCal.get(Calendar.HOUR_OF_DAY) * 60 + localCal.get(Calendar.MINUTE)
-                                    }
-                                } catch (_: Exception) {
-                                    timeStr = "$bTime $bTz"
-                                }
-                            } else if (!bTime.isNullOrBlank()) {
-                                timeStr = bTime
-                            }
-
-                            media.relation = if (nextEp != null) {
-                                "Episode $nextEp" + (if (timeStr.isNotBlank()) "\n$timeStr" else "")
-                            } else {
-                                timeStr.ifBlank { null }
-                            }
-                            media.userUpdatedAt = sortTime.toLong()
-                            allMedia.add(media)
+                            media.userProgress = watched
+                            media.anime?.nextAiringEpisode = episode?.coerceAtLeast(watched ?: 0)
+                            // the number is counted, not announced: name it only when the user's own progress agrees
+                            val label = if (watched != null && episode == watched + 1) "Episode $episode" else ""
+                            media.relation = CalendarWeek.relation(label, airing.airsAt?.let { tf.format(Date(it)) }.orEmpty(), airing.airsAt)
+                            airingsByDate.getValue(airing.date).add((airing.airsAt ?: Long.MAX_VALUE) to media)
                         }
                     }
                     hasNext = resp.pagination?.hasNextPage == true
                     page++
                 }
+            }
 
-                allMedia.sortBy { it.userUpdatedAt ?: Long.MAX_VALUE }
-
-                allMap[dateStr] = allMedia
-                val libList = allMedia.filter { watchingMalIds.contains(it.id) }.toMutableList()
-                if (libList.isNotEmpty()) {
-                    libraryMap[dateStr] = libList
+            if (airingsByDate.values.any { it.isNotEmpty() }) {
+                airingsByDate.forEach { (date, airings) ->
+                    val key = df.format(Date.from(date.atStartOfDay(viewer).toInstant()))
+                    val media = airings.sortedBy { it.first }.mapTo(mutableListOf()) { it.second }
+                    allMap[key] = media
+                    media.filterTo(mutableListOf()) { it.id in watchingMalIds }
+                        .takeIf { it.isNotEmpty() }?.let { libraryMap[key] = it }
                 }
             }
 

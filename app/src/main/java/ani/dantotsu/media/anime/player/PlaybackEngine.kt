@@ -38,6 +38,9 @@ interface PlaybackEngine {
     fun pause()
     fun togglePlayPause()
     fun seekTo(positionMs: Long)
+
+    /** Lands on [positionMs] itself; [seekTo] may stop seconds earlier, where the video can start at once. */
+    fun seekToExact(positionMs: Long) = seekTo(positionMs)
     fun seekRelative(offsetMs: Long)
     fun setPlaybackSpeed(speed: Float)
 

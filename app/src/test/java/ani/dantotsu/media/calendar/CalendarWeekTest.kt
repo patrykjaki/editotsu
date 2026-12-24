@@ -46,6 +46,11 @@ class CalendarWeekTest {
         assertEquals(CalendarWeek.Slot("Episode 7", "13:00", 1_700_000_000_000), CalendarWeek.slot("Episode 7\n13:00\n1700000000"))
         assertEquals(CalendarWeek.Slot("Episode 7", ""), CalendarWeek.slot("Episode 7"))
         assertEquals(CalendarWeek.Slot("", ""), CalendarWeek.slot(null))
+        // a schedule without episode numbers still knows when: the time must not slip into the number's place
+        assertEquals(
+            CalendarWeek.Slot("", "13:00", 1_700_000_000_000),
+            CalendarWeek.slot(CalendarWeek.relation("", "13:00", 1_700_000_000_123)),
+        )
     }
 
     @Test

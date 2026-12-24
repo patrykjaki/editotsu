@@ -150,7 +150,7 @@ class PlayerAniSkipManager(
     fun skipCurrentInterval() {
         val new = currentTimeStamp ?: return
         val engine = getEngine() ?: return
-        engine.seekTo((new.interval.endTime * 1000).toLong())
+        engine.skipPast(new)
     }
 
     private fun cancelTimer() {
@@ -176,7 +176,7 @@ class PlayerAniSkipManager(
                 exoSkip.visibility = View.GONE
                 skipTimeText.text = new.skipType.getType().lowercase()
                 skipTimeButton.setOnClickListener {
-                    engine.seekTo((new.interval.endTime * 1000).toLong())
+                    engine.skipPast(new)
                 }
 
                 cancelTimer()
@@ -209,7 +209,7 @@ class PlayerAniSkipManager(
                     exoSkip.visibility = View.GONE
                     skipTimeText.text = new.skipType.getType().lowercase()
                     skipTimeButton.setOnClickListener {
-                        engine.seekTo((new.interval.endTime * 1000).toLong())
+                        engine.skipPast(new)
                     }
                 }
             }
@@ -218,7 +218,7 @@ class PlayerAniSkipManager(
                 (new.skipType == "op" || new.skipType == "ed") &&
                 !skippedTimeStamps.contains(new)
             ) {
-                engine.seekTo((new.interval.endTime * 1000).toLong())
+                engine.skipPast(new)
                 skippedTimeStamps.add(new)
             }
 
@@ -226,7 +226,7 @@ class PlayerAniSkipManager(
                 new.skipType == "recap" &&
                 !skippedTimeStamps.contains(new)
             ) {
-                engine.seekTo((new.interval.endTime * 1000).toLong())
+                engine.skipPast(new)
                 skippedTimeStamps.add(new)
             }
 
@@ -239,4 +239,6 @@ class PlayerAniSkipManager(
             ""
         }
     }
+
+    private fun PlaybackEngine.skipPast(stamp: AniSkip.Stamp) = seekToExact((stamp.interval.endTime * 1000).toLong())
 }

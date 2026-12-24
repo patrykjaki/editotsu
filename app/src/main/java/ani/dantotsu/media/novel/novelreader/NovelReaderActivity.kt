@@ -483,8 +483,8 @@ class NovelReaderActivity : AppCompatActivity() {
         val illegalCharsRegex = Regex("[^a-zA-Z0-9._-]")
         sanitizedBookId = bookId.replace(illegalCharsRegex, "_")
 
-        binding.novelReaderTitle.text = pub.metadata.title
-        binding.novelReaderSource.text = pub.metadata.authors.joinToString(", ") { it.name }
+        val authors = pub.metadata.authors.joinToString(", ") { it.name }.ifBlank { null }
+        binding.novelReaderTitle.text = listOfNotNull(pub.metadata.title, authors).joinToString(" · ")
 
         isTransitioningChapter = false
         chapterTransitionCooldown = 180

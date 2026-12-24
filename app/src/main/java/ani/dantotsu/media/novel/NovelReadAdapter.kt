@@ -10,9 +10,13 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.databinding.DialogLayoutBinding
+import ani.dantotsu.media.SourcePicker.bindDownload
+import ani.dantotsu.media.SourcePicker.bindOrder
+import ani.dantotsu.media.SourcePicker.bindReset
 import ani.dantotsu.databinding.ItemNovelHeaderBinding
 import ani.dantotsu.media.clearStoredProgress
 import ani.dantotsu.media.Media
@@ -187,16 +191,13 @@ class NovelReadAdapter(
         var run = false
         var reversed = fragment.reverse
         var style = fragment.style
+        var count = 0
 
         dialogBinding.apply {
             metadataApiContainer.visibility = View.GONE
 
-            mediaSourceTop.rotation = if (reversed) -90f else 90f
-            sortText.text = if (reversed) "Down to up" else "Up to down"
-            mediaSourceTop.setOnClickListener {
-                reversed = !reversed
-                mediaSourceTop.rotation = if (reversed) -90f else 90f
-                sortText.text = if (reversed) "Down to up" else "Up to down"
+            bindOrder(reversed) {
+                reversed = it
                 run = true
             }
 
@@ -233,51 +234,32 @@ class NovelReadAdapter(
             }
 
 
-            downloadNo.setText("0")
-            if (fragment.media.format == "LOCAL") {
-                animeDownloadContainer.visibility = View.GONE
-            } else {
-                animeDownloadContainer.visibility = View.VISIBLE
-                mediaDownloadTop.visibility = View.VISIBLE
-                mediaDownloadTop.setOnClickListener {
-                    ani.dantotsu.media.SourcePicker.showCountPickerDialog(
-                        context = fragment.requireContext(),
-                        title = fragment.getString(R.string.download_chapters),
-                        message = fragment.getString(R.string.how_many_chapters),
-                        maxCount = 20,
-                    ) { picked ->
-                        downloadNo.setText(picked.toString(), android.widget.TextView.BufferType.EDITABLE)
-                    }
-                }
-            }
+            animeDownloadContainer.isVisible = fragment.media.format != "LOCAL"
+            bindDownload(
+                fragment.getString(R.string.next_chapters),
+                fragment.getString(R.string.download_chapters),
+                fragment.getString(R.string.how_many_chapters),
+            ) { count = it }
             val currentSource = fragment.source
-            val isLocal = currentSource in 0 until novelReadSources.names.size && (novelReadSources.names[currentSource] == "Local" || novelReadSources.names[currentSource] == "Downloaded")
-            if (isLocal) {
-                mediaWebviewContainer.visibility = View.GONE
-            } else {
-                mediaWebviewContainer.visibility = View.VISIBLE
-                mediaWebviewContainer.setOnClickListener {
-                    if (!WebViewUtil.supportsWebView(fragment.requireContext())) {
-                        ani.dantotsu.toast(R.string.webview_not_installed)
-                        return@setOnClickListener
-                    }
-                    val src = fragment.source
-                    if (novelReadSources.names.isNotEmpty() && src in 0 until novelReadSources.names.size) {
-                        val currentParser = novelReadSources[src]
-                        val url = currentParser?.hostUrl?.takeIf { it.isNotBlank() && it != "Empty" && it != "Offline" }
-                        url?.let {
-                            val intent = Intent(fragment.requireContext(), CookieCatcher::class.java)
-                                .putExtra("url", it)
-                                .putExtra("headers", hashMapOf<String, String>())
-                            fragment.requireContext().startActivity(intent)
-                        }
-                    }
+            // some sources have no page to open
+            val website = novelReadSources.names.getOrNull(currentSource)
+                ?.takeUnless { it == "Local" || it == "Downloaded" }
+                ?.let { novelReadSources[currentSource]?.hostUrl }
+                ?.takeIf { it.isNotBlank() && it != "Empty" && it != "Offline" }
+            mediaWebviewContainer.isVisible = website != null
+            mediaWebviewContainer.setOnClickListener {
+                if (!WebViewUtil.supportsWebView(fragment.requireContext())) {
+                    ani.dantotsu.toast(R.string.webview_not_installed)
+                    return@setOnClickListener
                 }
+                fragment.requireContext().startActivity(
+                    Intent(fragment.requireContext(), CookieCatcher::class.java)
+                        .putExtra("url", website)
+                        .putExtra("headers", hashMapOf<String, String>())
+                )
             }
 
-
-            resetProgressDef.text = fragment.getString(R.string.clear_stored_chapter)
-            resetProgress.setOnClickListener {
+            bindReset(fragment.getString(R.string.clear_stored_chapter)) {
                 ani.dantotsu.media.SourcePicker.confirmClearLocalProgress(
                     context = fragment.requireContext(),
                     name = fragment.media.userPreferredName,
@@ -295,10 +277,7 @@ class NovelReadAdapter(
                 if (run) {
                     fragment.onLayoutChanged(style, reversed)
                 }
-                val count = dialogBinding.downloadNo.text.toString().toIntOrNull()
-                if (count != null && count > 0) {
-                    fragment.multiDownload(count)
-                }
+                if (count > 0) fragment.multiDownload(count)
             }
             setNegButton(R.string.cancel)
             show()

@@ -408,7 +408,6 @@ class MangaReaderActivity : AppCompatActivity() {
         chapter = chapters[media.manga!!.selectedChapter!!.uniqueNumber()] ?: return
 
         model.mangaReadSources = if (media.isAdult) HMangaSources else MangaSources
-        binding.mangaReaderSource.isVisible = PrefManager.getVal(PrefName.ShowSource)
         if (model.mangaReadSources!!.names.isEmpty()) {
             //try to reload sources
             try {
@@ -430,10 +429,9 @@ class MangaReaderActivity : AppCompatActivity() {
         if (media.selected!!.sourceIndex >= sourceNames.size) {
             media.selected!!.sourceIndex = 0
         }
-        binding.mangaReaderSource.text =
-            sourceNames.getOrNull(media.selected!!.sourceIndex).orEmpty()
-
-        binding.mangaReaderTitle.text = media.userPreferredName
+        val source = sourceNames.getOrNull(media.selected!!.sourceIndex)
+            ?.takeIf { it.isNotBlank() && PrefManager.getVal(PrefName.ShowSource) }
+        binding.mangaReaderTitle.text = listOfNotNull(media.userPreferredName, source).joinToString(" · ")
 
         chaptersArr = chapters.keys.toList()
         currentChapterIndex = chaptersArr.indexOf(media.manga!!.selectedChapter!!.uniqueNumber())
@@ -981,10 +979,8 @@ class MangaReaderActivity : AppCompatActivity() {
                         }
 
                         // Adapter positions grow in reading order in every
-                        // direction (reverse layout handles RTL/BTT), so the
-                        // last visible position is the furthest-read page.
-                        val visiblePos = manager.findLastVisibleItemPosition()
-                            .takeIf { it != RecyclerView.NO_POSITION } ?: manager.findFirstVisibleItemPosition()
+                        // direction (reverse layout handles RTL/BTT).
+                        val visiblePos = positionBeingRead(manager, v)
 
                         if (visiblePos != RecyclerView.NO_POSITION) {
                             val item = imageAdapter?.getItem(visiblePos)
@@ -1374,6 +1370,19 @@ class MangaReaderActivity : AppCompatActivity() {
     }
 
     private var loading = false
+    private fun positionBeingRead(manager: LinearLayoutManager, list: RecyclerView): Int {
+        val first = manager.findFirstVisibleItemPosition()
+        val last = manager.findLastVisibleItemPosition()
+        if (first == RecyclerView.NO_POSITION || last == RecyclerView.NO_POSITION) return first
+        val vertical = manager.orientation == RecyclerView.VERTICAL
+        val spans = (first..last).map { position ->
+            manager.findViewByPosition(position)?.let {
+                if (vertical) PageOnScreen.Span(it.top, it.bottom) else PageOnScreen.Span(it.left, it.right)
+            } ?: PageOnScreen.Span(0, 0)
+        }
+        return first + PageOnScreen.pick(spans, if (vertical) list.height else list.width).coerceAtLeast(0)
+    }
+
     fun updatePageNumber(pageNumber: Long) {
         var page = pageNumber
         if (directionPagedBT) {

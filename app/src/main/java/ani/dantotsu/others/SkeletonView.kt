@@ -55,8 +55,7 @@ class SkeletonView @JvmOverloads constructor(
             when (tag) {
                 COMMENTS, POSTS -> com.google.android.material.R.attr.colorSurfaceContainerLow
                 NOTIFICATIONS -> com.google.android.material.R.attr.colorSurfaceContainer
-                PEOPLE, EXTENSIONS, MEDIA_LIST -> com.google.android.material.R.attr.colorSurfaceContainerHigh
-                else -> com.google.android.material.R.attr.colorSurfaceVariant
+                else -> com.google.android.material.R.attr.colorSurfaceContainerHigh
             }
         )
     private val surface = context.getThemeColor(com.google.android.material.R.attr.colorSurface)
@@ -256,21 +255,21 @@ class SkeletonView @JvmOverloads constructor(
         cardPaint.alpha = 255
     }
 
-    /** item_chapter_list: 65dp cards with 12dp corners, the chapter's name and the download icon. */
+    /** item_chapter_list: 64dp cards with 16dp corners, the chapter's name and the download icon. */
     private fun drawChapters(canvas: Canvas) {
         val left = 8 * dp
         val right = width - 8 * dp
         val pitch = CHAPTER_ROW_DP * dp
         val rows = ceil(height / pitch).toInt().coerceAtLeast(1)
         for (row in 0 until rows) {
-            val top = row * pitch + 8 * dp
-            val middle = top + 65 * dp / 2
+            val top = row * pitch + 6 * dp
+            val middle = top + 64 * dp / 2
             val fade = (255 - row * (255 / rows)).coerceAtLeast(40)
             cardPaint.alpha = fade
             blockPaint.alpha = fade
-            canvas.drawRoundRect(left, top, right, top + 65 * dp, 12 * dp, 12 * dp, cardPaint)
-            pill(canvas, left + 10 * dp, middle - 7 * dp, left + (right - left) * 0.5f, 14 * dp)
-            canvas.drawCircle(right - 24 * dp, middle, 10 * dp, blockPaint)
+            canvas.drawRoundRect(left, top, right, top + 64 * dp, 16 * dp, 16 * dp, cardPaint)
+            pill(canvas, left + 12 * dp, middle - 7 * dp, left + (right - left) * 0.5f, 14 * dp)
+            canvas.drawCircle(right - 28 * dp, middle, 10 * dp, blockPaint)
         }
         cardPaint.alpha = 255
     }
@@ -684,7 +683,7 @@ class SkeletonView @JvmOverloads constructor(
         private const val EPISODE_COMPACT = "episode_compact"
         private const val EPISODE_COMPACT_ROW_DP = 80
         private const val CHAPTERS = "chapters"
-        private const val CHAPTER_ROW_DP = 81
+        private const val CHAPTER_ROW_DP = 76
         private const val EXTENSIONS = "extensions"
         private const val EXTENSION_TOP_DP = 8
         private const val COMMENTS = "comments"
