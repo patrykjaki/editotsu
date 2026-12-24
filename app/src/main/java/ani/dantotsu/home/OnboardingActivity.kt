@@ -970,7 +970,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             R.string.onboarding_torrents_title,
             getString(if (added) R.string.onboarding_torrents_added else R.string.onboarding_torrents_desc),
             done = added,
-            action = R.string.open_github,
+            action = R.string.onboarding_torrents_get,
         ) { AddRepositoryBottomSheet.openOwnRepositories(this) }
         applyCards(listOf(b.onboardingRepoOwn))
     }

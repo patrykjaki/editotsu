@@ -2537,7 +2537,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="torrents_need_extension">Torrents need an extension that finds them</string>
     <string name="own_repositories">Our torrent extension on GitHub</string>
     <string name="onboarding_torrents_title">Editotsu Torrents</string>
-    <string name="onboarding_torrents_desc">Built for our picker: audio, subtitles, codec, size and seeders.</string>
+    <string name="onboarding_torrents_desc">Audio, subs, size and seeders. Tap \"Add to Editotsu\" on our GitHub page.</string>
+    <string name="onboarding_torrents_get">Get repo</string>
     <string name="onboarding_torrents_added">Already in your repositories.</string>
     <string name="onboarding_repo_add">Add repository</string>
     <string name="onboarding_repo_added">Repository added</string>

@@ -6,9 +6,7 @@ import androidx.core.graphics.get
 import com.google.android.material.badge.BadgeDrawable
 import ani.dantotsu.others.showBadge
 import ani.dantotsu.others.ExpressiveTabPill
-import ani.dantotsu.databinding.LayoutTrendingBinding
 import ani.dantotsu.databinding.FragmentHomeBinding
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.text.Layout
 import android.view.View
@@ -99,7 +97,7 @@ class NotificationsScreenshotTest : ScreenshotTest() {
         shot("notifications/badges_dark_large")
     }
 
-    /** The bell on Home and the floating pill share one badge; the search has its row for itself. */
+    /** The bell on Home and the floating pill share one badge. */
     @Test fun every_badge_looks_the_same() = drawBadges("notifications/badge_places")
 
     @Test @Config(qualifiers = "+night")
@@ -117,10 +115,6 @@ class NotificationsScreenshotTest : ScreenshotTest() {
             bells.addView(home, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 60 })
             home.showBadge(count, iconDp = 24)
         }
-        val header = FrameLayout(activity)
-        val trending = LayoutTrendingBinding.inflate(activity.layoutInflater, header)
-        trending.titleContainer.visibility = View.VISIBLE
-        column.addView(header, LinearLayout.LayoutParams(-1, 700))
         val pill = ExpressiveTabPill(activity)
         column.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 60 })
         pill.setTabs(

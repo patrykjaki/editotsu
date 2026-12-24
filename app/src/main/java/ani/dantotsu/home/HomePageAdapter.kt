@@ -61,10 +61,7 @@ abstract class HomePageAdapter<B : ViewBinding>(
     override fun onBindViewHolder(holder: PageViewHolder<B>, position: Int) {
         val binding = holder.binding
         bindingOrNull = binding
-        trendingViewPager = chrome.bindHeader(
-            root = binding.root,
-            searchType = type,
-        )
+        trendingViewPager = chrome.bindHeader(binding.root)
         onBind(binding)
         binding.includeList().apply {
             isVisible = if (PrefManager.getVal(PrefName.RescueMode)) MAL.token != null else Anilist.token != null

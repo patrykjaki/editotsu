@@ -9,12 +9,12 @@ import com.google.android.material.badge.BadgeUtils
 import com.google.android.material.badge.ExperimentalBadgeUtils
 
 /**
- * How many wait behind an icon: Material's own badge on the icon's top right corner, "99+" at most.
+ * How many wait behind an icon: Material's own badge on the icon's top right corner, "9+" at most.
  * A count after a word is not a badge, see [labelWithCount].
  *
  * [iconDp] is the size of the icon when it is drawn in the middle of a larger view (a button, a
  * round container); null when the view is the icon itself. Not for a single-line text button: that
- * one scrolls its label sideways, and the badge with it. Not for a clipped card: it cuts "99+".
+ * one scrolls its label sideways, and the badge with it. Not for a clipped card: it cuts the badge.
  */
 @OptIn(ExperimentalBadgeUtils::class)
 fun View.showBadge(count: Int, iconDp: Int? = null) {

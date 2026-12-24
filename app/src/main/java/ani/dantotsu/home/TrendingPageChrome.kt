@@ -8,25 +8,20 @@ import android.view.ViewGroup
 import android.view.animation.LayoutAnimationController
 import androidx.core.content.ContextCompat
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.MediaPageTransformer
-import ani.dantotsu.R
 import ani.dantotsu.databinding.LayoutTrendingBinding
-import ani.dantotsu.getThemeColor
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.MediaListViewActivity
-import ani.dantotsu.media.SearchActivity
 import ani.dantotsu.px
 import ani.dantotsu.setSlideIn
 import ani.dantotsu.setSlideUp
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
-import com.google.android.material.R as MaterialR
 
 /**
  * Shared header, trending ViewPager2 auto-scroller and horizontal rail
@@ -40,17 +35,9 @@ internal class TrendingPageChrome {
     private var trendCallback: ViewPager2.OnPageChangeCallback? = null
     private var entranceAnimated = false
 
-    fun bindHeader(
-        root: View,
-        searchType: String,
-    ): ViewPager2 {
+    fun bindHeader(root: View): ViewPager2 {
         val tb = LayoutTrendingBinding.bind(root)
         trendingBinding = tb
-
-        val surfaceHigh = root.context.getThemeColor(MaterialR.attr.colorSurfaceContainerHigh)
-        val pillBg = (surfaceHigh and 0x00FFFFFF) or 0xE0000000.toInt()
-        tb.searchBar.setCardBackgroundColor(pillBg)
-        tb.titleContainer.updatePadding(top = statusBarHeight)
 
         val smallView: Boolean = PrefManager.getVal(PrefName.SmallView)
         if (smallView) {
@@ -61,16 +48,6 @@ internal class TrendingPageChrome {
         tb.trendingProgressBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = statusBarHeight / 2
             bottomMargin = if (smallView) (108f).px / 2 else 0
-        }
-
-        tb.searchBarText.text = root.context.getString(R.string.search)
-        tb.searchBar.setOnClickListener {
-            val context = root.context
-            ContextCompat.startActivity(
-                context,
-                Intent(context, SearchActivity::class.java).putExtra("type", searchType),
-                null,
-            )
         }
 
         return tb.trendingViewPager

@@ -258,10 +258,11 @@
     <!-- A number on an icon (others/NumberBadge.kt). -->
     <style name="Widget.Editotsu.Badge" parent="Widget.Material3.Badge">
         <item name="badgeTextAppearance">@style/TextAppearance.Editotsu.Badge</item>
-        <item name="maxNumber">99</item>
+        <!-- "9+", so every badge is about as wide and a row of icons stays even -->
+        <item name="maxNumber">9</item>
         <!-- further out than the library's 12dp, so the icon under it stays readable -->
-        <item name="horizontalOffsetWithText">7dp</item>
-        <item name="verticalOffsetWithText">9dp</item>
+        <item name="horizontalOffsetWithText">9dp</item>
+        <item name="verticalOffsetWithText">11dp</item>
     </style>
     <style name="TextAppearance.Editotsu.Badge" parent="TextAppearance.Material3.LabelSmall">
         <item name="android:fontFamily">@font/poppins_semi_bold</item>
