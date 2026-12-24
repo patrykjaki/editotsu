@@ -37,7 +37,7 @@ import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
-import ani.dantotsu.others.showBadge
+import ani.dantotsu.others.showDot
 import com.google.android.material.R as MaterialR
 
 /**
@@ -185,7 +185,8 @@ internal class TrendingPageChrome {
         val tb = trendingBinding ?: return
         val isRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
         val shown = !isRescueMode && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
-        tb.userAvatarFrame.showBadge(if (shown) Anilist.unreadNotificationCount else 0, iconDp = 24)
+        // your picture, so a dot like the one in the navigation bar
+        tb.userAvatarFrame.showDot(shown && Anilist.unreadNotificationCount > 0, iconDp = 38)
     }
 
     companion object {

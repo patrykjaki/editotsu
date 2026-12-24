@@ -956,8 +956,9 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         b.homeUserAvatar.setImageResource(
             if (unread) R.drawable.ic_round_notifications_active_24 else button?.icon ?: R.drawable.ic_round_settings_24
         )
-        b.homeUserAvatarContainer.contentDescription = getString(button?.label ?: R.string.settings)
         val counted = unread && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
+        val name = getString(button?.label ?: R.string.settings)
+        b.homeUserAvatarContainer.contentDescription = if (counted) "$name, ${Anilist.unreadNotificationCount}" else name
         b.homeUserAvatarFrame.showBadge(if (counted) Anilist.unreadNotificationCount else 0, iconDp = 24)
     }
 

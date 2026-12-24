@@ -8,7 +8,10 @@ import ani.dantotsu.others.showBadge
 import ani.dantotsu.others.ExpressiveTabPill
 import ani.dantotsu.databinding.LayoutTrendingBinding
 import ani.dantotsu.databinding.FragmentHomeBinding
+import android.graphics.drawable.ColorDrawable
 import android.widget.FrameLayout
+import android.widget.ImageView
+import ani.dantotsu.others.showDot
 import android.widget.LinearLayout
 import android.text.Layout
 import android.view.View
@@ -120,7 +123,10 @@ class NotificationsScreenshotTest : ScreenshotTest() {
         val header = FrameLayout(activity)
         val trending = LayoutTrendingBinding.inflate(activity.layoutInflater, header)
         trending.titleContainer.visibility = View.VISIBLE
-        trending.userAvatarFrame.showBadge(12, iconDp = 24)
+        trending.userAvatar.imageTintList = null
+        trending.userAvatar.setImageDrawable(ColorDrawable(0xFFB08968.toInt()))
+        trending.userAvatar.scaleType = ImageView.ScaleType.FIT_XY
+        trending.userAvatarFrame.showDot(true, iconDp = 38)
         column.addView(header, LinearLayout.LayoutParams(-1, 700))
         val pill = ExpressiveTabPill(activity)
         column.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 60 })
