@@ -11,6 +11,7 @@ import ani.dantotsu.others.NavTab.ANIME
 import ani.dantotsu.others.NavTab.HOME
 import ani.dantotsu.others.NavTab.SEARCH
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +47,27 @@ class NavPillOrderTest {
         assertEquals(tab, search())
         assertEquals(0f, tab.translationX)
         assertEquals(0f, tab.translationY)
+    }
+
+    @Test
+    fun `a tab the account doesn't have is dimmed and does nothing until it works again`() {
+        PrefManager.setVal(PrefName.RescueMode, true)
+        NavTab.save(listOf(NavTab.HOME, NavTab.FEED))
+        val pill = ExpressiveNavPill(ContextThemeWrapper(app, R.style.Theme_Dantotsu_Ocean))
+        val opened = mutableListOf<Int>()
+        pill.onTabSelected = { opened += it }
+        pill.refreshAccount()
+        val row = pill.findViewById<ViewGroup>(R.id.navPillRow)
+        val feed = (0 until row.childCount).map(row::getChildAt).first { it.contentDescription == app.getString(NavTab.FEED.label) }
+        assertEquals(0.38f, feed.alpha, 0.01f)
+        feed.performClick()
+        assertEquals(emptyList<Int>(), opened)
+
+        PrefManager.setVal(PrefName.RescueMode, false)
+        pill.refreshAccount()
+        assertEquals(1f, feed.alpha, 0.01f)
+        feed.performClick()
+        assertEquals(listOf(NavTab.FEED.page), opened)
     }
 
     /** They were fully visible at once, through the icon that was still on top of them. */

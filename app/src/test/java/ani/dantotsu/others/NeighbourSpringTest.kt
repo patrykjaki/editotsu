@@ -68,4 +68,26 @@ class NeighbourSpringTest {
         idle(100)
         assertSprings()
     }
+
+    @Test
+    fun `a pressed tile takes space from those beside it, not from the row under it`() {
+        val grid = tileGrid(header.context, columns = 4)
+        repeat(8) { IconTile.into(grid, R.drawable.ic_incognito_24, R.string.tile_incognito, R.string.tile_incognito) }
+        list.addView(grid)
+        idle(100)
+        fun bounds() = (0 until grid.childCount).map { grid.getChildAt(it).run { left to right } }
+        val before = bounds()
+
+        grid.getChildAt(1).isPressed = true
+        idle(600)
+        val held = bounds()
+        assertTrue("$before -> $held", held[1].first < before[1].first && held[1].second > before[1].second)
+        assertTrue("$before -> $held", held[0].second < before[0].second && held[2].first > before[2].first)
+        assertEquals("the far edges stay", before[0].first to before[2].second, held[0].first to held[2].second)
+        assertEquals(before.drop(3), held.drop(3))
+
+        grid.getChildAt(1).isPressed = false
+        idle(2_000)
+        assertEquals(before, bounds())
+    }
 }

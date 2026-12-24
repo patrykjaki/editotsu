@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemChartBinding
 import ani.dantotsu.databinding.ItemStatsSummaryBinding
@@ -222,7 +223,7 @@ class StatsAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 b.chartExpandButton.text = if (isExpanded) {
                     context.getString(R.string.stats_show_fewer)
                 } else {
-                    context.getString(R.string.stats_show_all, section.entries.size)
+                    context.labelWithCount(context.getString(R.string.stats_show_all), section.entries.size)
                 }
                 b.chartExpandButton.setIconResource(
                     if (isExpanded) R.drawable.ic_round_arrow_drop_up_24

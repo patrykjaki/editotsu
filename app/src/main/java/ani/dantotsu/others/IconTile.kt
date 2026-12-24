@@ -27,6 +27,12 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
         set(value) {
             field = value
             card.isEnabled = !value
+            dimmed = value
+        }
+    /** What it stands for doesn't work now, but it can still be switched off. */
+    var dimmed = false
+        set(value) {
+            field = value
             card.alpha = if (value) 0.38f else 1f
         }
     private var animator: ValueAnimator? = null
@@ -35,7 +41,6 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
         b.iconTileIcon.setImageResource(icon)
         b.iconTileLabel.setText(label)
         card.contentDescription = card.context.getString(name)
-        ExpressivePillHelper.squishOnPress(card)
         ViewCompat.setAccessibilityDelegate(card, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
@@ -107,7 +112,7 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
 }
 
 /** The grid of tiles in a sheet. */
-fun tileGrid(context: Context, columns: Int) = GridLayout(context).apply {
+fun tileGrid(context: Context, columns: Int): GridLayout = ExpressiveGridLayout(context).apply {
     columnCount = columns
     setPadding(12f.px, 16f.px, 12f.px, 0)
 }

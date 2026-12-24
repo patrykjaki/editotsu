@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import androidx.core.animation.doOnEnd
 import androidx.core.view.children
@@ -25,13 +26,15 @@ import kotlin.math.roundToInt
  * A quick tap still plays the whole bounce, because the tile only lets go once it got there.
  *
  * Chips change through their own side padding, so the label stays centred; children sharing a
- * [LinearLayout] by weight change through the weight, and everything else through its width.
+ * [LinearLayout] by weight change through the weight, buttons through their width, and tiles of a
+ * [GridLayout] are placed directly: there a width belongs to the whole column, not to one tile.
  */
 class NeighbourSpring(private val group: ViewGroup, private val damping: Float = DAMPING, private val stiffness: Float = STIFFNESS) {
     private inner class Item(val child: View) {
         var startPadding = 0f
         var endPadding = 0f
         var weight = 0f
+        var left = 0
         var width = 0
         var layoutWidth = 0
         val anim = SpringAnimation(FloatValueHolder(0f)).apply {
@@ -65,6 +68,7 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         Item(child).also { item ->
             (child as? Chip)?.let { item.startPadding = it.chipStartPadding; item.endPadding = it.chipEndPadding }
             (child.layoutParams as? LinearLayout.LayoutParams)?.let { item.weight = it.weight }
+            item.left = child.left
             item.width = child.width
             item.layoutWidth = child.layoutParams.width
             item.anim.addUpdateListener { _, value, _ ->
@@ -134,7 +138,19 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                 }
             }
         }
-        layOutAgain()
+        if (group is GridLayout) placeInGrid(row, start, end) else layOutAgain()
+    }
+
+    private fun placeInGrid(row: List<View>, start: FloatArray, end: FloatArray) = row.forEachIndexed { i, v ->
+        val item = items[v] ?: return@forEachIndexed
+        val left = (item.left - start[i]).roundToInt()
+        val right = (item.left + item.width + end[i]).roundToInt()
+        if (left == v.left && right == v.right) return@forEachIndexed
+        v.measure(
+            View.MeasureSpec.makeMeasureSpec(right - left, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(v.height, View.MeasureSpec.EXACTLY),
+        )
+        v.layout(left, v.top, right, v.bottom)
     }
 
     /**
@@ -173,6 +189,12 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
 
     /** Back to the exact resting values, so rounding never drifts. */
     private fun settle() {
+        if (group is GridLayout) {
+            val row = items.keys.toList()
+            placeInGrid(row, FloatArray(row.size), FloatArray(row.size))
+            items.clear()
+            return
+        }
         items.values.forEach { item ->
             val v = item.child
             if (v is Chip) {
@@ -208,6 +230,19 @@ class ExpressiveRowLayout @JvmOverloads constructor(context: Context, attrs: Att
     var growDp: Float?
         get() = neighbours.growDp
         set(value) { neighbours.growDp = value }
+    override fun childDrawableStateChanged(child: View) {
+        super.childDrawableStateChanged(child)
+        neighbours.onChildStateChanged(child)
+    }
+    override fun onViewRemoved(child: View) {
+        super.onViewRemoved(child)
+        neighbours.onChildRemoved(child)
+    }
+}
+
+/** A [GridLayout] whose tiles react to the press of one beside them ([NeighbourSpring]). */
+class ExpressiveGridLayout @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : GridLayout(context, attrs) {
+    private val neighbours by lazy(LazyThreadSafetyMode.NONE) { NeighbourSpring(this) }
     override fun childDrawableStateChanged(child: View) {
         super.childDrawableStateChanged(child)
         neighbours.onChildStateChanged(child)

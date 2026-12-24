@@ -75,6 +75,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var selectedSlot: Int = SLOT_HOME
     private var displayedSlot: Int = SLOT_HOME
     private var offlineMode: Boolean = false
+    /** Tabs that can't be opened now: without internet, or without the account they need (the feed in rescue mode). */
+    private var off: Set<NavTab> = emptySet()
     private var incognitoOn: Boolean = false
     private var hasAvatarPhoto: Boolean = false
     private var loadedAvatarUrl: String? = null
@@ -285,7 +287,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
     private fun viewOf(slot: Int) = if (slot == SLOT_PROFILE) profileSlot else tabs[slot].container
 
-    private fun isOff(slot: Int) = offlineMode && NavTab.entries[slot].needsInternet
+    private fun isOff(slot: Int) = NavTab.entries[slot] in off
 
     /** Runs when a tab was held without sliding; sliding right away scrubs instead. The view gives the haptics. */
     private fun beginMove(slot: Int): Boolean {
@@ -630,10 +632,6 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
     fun setOffline(offline: Boolean) {
         offlineMode = offline
-        tabs.forEachIndexed { slot, tab ->
-            tab.container.alpha = restAlpha(slot)
-            tab.container.isEnabled = !isOff(slot)
-        }
         refreshAccount()
     }
 
@@ -644,6 +642,12 @@ class ExpressiveNavPill @JvmOverloads constructor(
     }
 
     fun refreshAccount() {
+        off = NavTab.entries.filterNot { it.opens(offlineMode) }.toSet()
+        tabs.forEachIndexed { slot, tab ->
+            tab.container.alpha = restAlpha(slot)
+            // one that is off can still be taken out of the bar
+            tab.container.isEnabled = arranging || !isOff(slot)
+        }
         val rescue = PrefManager.getVal<Boolean>(PrefName.RescueMode)
         val signedIn = if (rescue) MAL.token != null else Anilist.token != null
         val avatarUrl = (if (rescue) MAL.avatar else Anilist.avatar).takeIf { signedIn }

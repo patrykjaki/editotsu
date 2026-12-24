@@ -5,7 +5,7 @@ import ani.dantotsu.media.MediaType
 /**
  * Pure presentation helpers for the Downloads screen ([DownloadQueueActivity]):
  * progress-key alignment with the three download services, aggregate storage/count
- * overview across Anime/Manga/Novel, and segment labels.
+ * overview across Anime/Manga/Novel.
  */
 object DownloadsSummary {
 
@@ -17,10 +17,6 @@ object DownloadsSummary {
      * `MangaServiceDataSingleton.progress["${task.title}_${task.chapter}"]`.
      */
     fun mangaProgressKey(title: String, chapter: String): String = "${title}_${chapter}"
-
-    /** Segment label: plain name when idle, `Name (N)` when that category has active or queued work. */
-    fun segmentLabel(baseLabel: String, queueCount: Int): String =
-        if (queueCount > 0) "$baseLabel ($queueCount)" else baseLabel
 
     /** Percentage [0..100] of device storage currently used; 0 when capacity is unknown. */
     fun storageUsedPercent(totalBytes: Long, availableBytes: Long): Int {

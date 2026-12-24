@@ -1,5 +1,6 @@
 package ani.dantotsu.profile
 
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.settings.saving.PrefManager
 import androidx.core.content.res.ResourcesCompat
 import android.os.Bundle
@@ -25,7 +26,6 @@ import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.bindBack
 import ani.dantotsu.others.inBar
 import ani.dantotsu.px
-import ani.dantotsu.settings.DownloadsSummary
 import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.statusBarHeight
 import com.google.android.material.button.MaterialButton
@@ -62,7 +62,8 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
 
     protected fun setBadge(position: Int, count: Int) {
         val spec = sections.getOrNull(position) ?: return
-        if (inBar) segments().getOrNull(position)?.text = DownloadsSummary.segmentLabel(spec.label.toString(), count)
+        if (inBar) segments().getOrNull(position)?.text =
+            if (count > 0) requireContext().labelWithCount(spec.label, count) else spec.label
         else binding.notificationNavBar.setBadge(position, count)
     }
 

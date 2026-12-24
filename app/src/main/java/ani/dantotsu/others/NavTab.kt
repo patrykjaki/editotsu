@@ -85,6 +85,9 @@ enum class NavTab(
         rescue = PrefManager.getVal(PrefName.RescueMode),
     )
 
+    /** Whether its page has anything to show right now. */
+    fun opens(offline: Boolean): Boolean = !(offline && needsInternet) && works()
+
     /** False, with a short message, when it can't be shown right now. */
     fun available(context: Context): Boolean {
         val problem = when {

@@ -28,13 +28,6 @@ class DownloadsSummaryTest {
     }
 
     @Test
-    fun `segment label appends count only when active or queued work exists`() {
-        assertEquals("Anime", DownloadsSummary.segmentLabel("Anime", 0))
-        assertEquals("Anime", DownloadsSummary.segmentLabel("Anime", -1))
-        assertEquals("Anime (3)", DownloadsSummary.segmentLabel("Anime", 3))
-    }
-
-    @Test
     fun `storage used percent handles zero and out-of-range values safely`() {
         assertEquals(0, DownloadsSummary.storageUsedPercent(0L, 0L))
         assertEquals(0, DownloadsSummary.storageUsedPercent(-10L, 5L))

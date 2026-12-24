@@ -322,6 +322,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             tiles.forEach { (tab, tile) ->
                 if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate)
                 tile.locked = tab !in shown && !tab.works()
+                tile.dimmed = !tab.works()
             }
             bar.applyTabs()
         }

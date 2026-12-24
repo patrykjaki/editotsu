@@ -291,7 +291,7 @@ class MainActivity : AppCompatActivity() {
             mainViewPager.keepPages()
             if (seenAccountVersion != accountVersion) whenShown(::reloadTabs)
             val offlineNow: Boolean = PrefManager.getVal(PrefName.OfflineMode)
-            if (offlineNow && NavTab.ofPage(selectedOption).needsInternet) selectedOption = 1
+            if (!NavTab.ofPage(selectedOption).opens(offlineNow)) selectedOption = 1
             // Warm up sibling tabs after startup so switching tabs is instant.
             mainViewPager.postDelayed({
                 mainViewPager.offscreenPageLimit = if (PrefManager.getVal(PrefName.OfflineMode)) 2 else 3
@@ -624,7 +624,7 @@ class MainActivity : AppCompatActivity() {
         // The tabs keep their lists in activity-scoped models; drop them so the new tabs load again.
         viewModelStore.clear()
         val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
-        val target = if (offline && NavTab.ofPage(current).needsInternet) 1 else current
+        val target = if (NavTab.ofPage(current).opens(offline)) current else 1
         selectedOption = target
         binding.includedNavbar.navbar.setOffline(offline)
         binding.includedNavbar.navbar.setSelectedPagerIndex(target, animate = false)

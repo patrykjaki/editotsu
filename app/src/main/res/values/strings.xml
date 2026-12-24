@@ -241,7 +241,6 @@
     <string name="picker_play_quality">Play %1$s %2$s</string>
     <!-- Source Picker v3 fixes: filter and sort (feature/picker-v3-fixes) -->
     <string name="picker_filter">Filter</string>
-    <string name="picker_filter_active">Filter (%1$d)</string>
     <string name="picker_filter_title">Filter and sort</string>
     <string name="picker_filter_active_cd">Filter and sort, %1$d on</string>
     <string name="picker_filter_resolution">Resolution</string>
@@ -258,7 +257,6 @@
     <string name="picker_filter_clear">Clear filters</string>
     <string name="picker_filter_results">%1$d of %2$d releases</string>
     <string name="picker_filter_results_servers">%1$d of %2$d servers</string>
-    <string name="picker_filter_value_count">%1$s (%2$d)</string>
     <string name="picker_filter_more">+%1$d more</string>
     <string name="picker_source_filters">Source filters</string>
     <string name="picker_source_filters_failed">Could not open the source settings</string>
@@ -2323,7 +2321,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="stats_compare_you">You</string>
     <string name="stats_compare_vs">vs %1$s</string>
     <string name="stats_compare_failed">Couldn\'t load your stats</string>
-    <string name="stats_show_all">Show all (%1$d)</string>
+    <string name="stats_show_all">Show all</string>
     <string name="stats_show_fewer">Show fewer</string>
     <string name="stats_top_of">Top %1$d of %2$d</string>
     <string name="stats_peak">Peak %1$s</string>

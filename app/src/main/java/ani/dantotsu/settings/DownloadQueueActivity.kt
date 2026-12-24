@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.others.smoothScrollToTop
 import ani.dantotsu.others.bindBack
@@ -339,8 +340,8 @@ class DownloadsPage : Fragment(), TabScrollable {
     }
 
     private fun updateSegmentLabel(button: MaterialButton, baseLabel: String, count: Int) {
-        val next = DownloadsSummary.segmentLabel(baseLabel, count)
-        if (button.text.toString() != next) {
+        val next = if (count > 0) button.context.labelWithCount(baseLabel, count) else baseLabel
+        if (button.text.toString() != next.toString()) {
             button.text = next
             if (button.isChecked) markSegment(button, null)
         }

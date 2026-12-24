@@ -1,5 +1,6 @@
 package ani.dantotsu.media
 
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.databinding.ActivityCharacterBinding
 import android.view.View
 import android.widget.TextView
@@ -87,7 +88,8 @@ internal class WorksSectionController(
                 val shown = if (showAll) popular else popular.take(POPULAR_FIRST)
                 recyclerView.adapter = MediaAdaptor(0, shown.toMutableList(), activity, matchParent = true)
                 showAllButton.isVisible = shown.size < popular.size
-                (showAllButton as? TextView)?.text = activity.getString(R.string.stats_show_all, popular.size)
+                (showAllButton as? TextView)?.text =
+                    activity.labelWithCount(activity.getString(R.string.stats_show_all), popular.size)
                 showAllButton.setOnClickListener {
                     showAll = true
                     render()
