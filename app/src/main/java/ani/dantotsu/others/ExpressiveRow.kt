@@ -60,6 +60,15 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         if (child.isPressed) press(child) else release(child)
     }
 
+    /** A new resting weight, also while the group is still bouncing: it settles on this one. */
+    fun setRestingWeight(child: View, weight: Float) {
+        items[child]?.takeIf { it.weight > 0f }?.let {
+            it.width = (it.width * weight / it.weight).roundToInt()
+            it.weight = weight
+        }
+        (child.layoutParams as? LinearLayout.LayoutParams)?.weight = weight
+    }
+
     fun onChildRemoved(child: View) {
         items.remove(child)?.anim?.cancel()
     }
@@ -288,6 +297,30 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
         button.iconTint = content
     }
 
+    private var widths: ValueAnimator? = null
+
+    /** Shares the row by [weights], one for each segment; [animate] springs there from what they have. */
+    fun shareBy(weights: List<Float>, animate: Boolean) {
+        widths?.cancel()
+        val segments = children.toList()
+        val from = resting ?: weights
+        fun at(f: Float) {
+            segments.forEachIndexed { i, v -> neighbours.setRestingWeight(v, from[i] + (weights[i] - from[i]) * f) }
+            resting = segments.indices.map { from[it] + (weights[it] - from[it]) * f }
+            requestLayout()
+        }
+        if (!animate || !isShown || !animatorsEnabled(context)) return at(1f)
+        widths = ValueAnimator.ofFloat(0f, 1f).apply {
+            val spring = SpringInterpolator(0.8f, 380f)
+            interpolator = spring
+            duration = spring.durationMs
+            addUpdateListener { at(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    private var resting: List<Float>? = null
+
     private val fadeListener = OnButtonCheckedListener { _, id, checked ->
         findViewById<MaterialButton>(id)?.let { fade(it, checked) }
     }
@@ -304,6 +337,7 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         fades.values.forEach { it.cancel() }
         fades.clear()
+        widths?.end()
         super.onDetachedFromWindow()
     }
 

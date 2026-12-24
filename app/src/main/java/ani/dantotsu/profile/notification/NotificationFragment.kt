@@ -189,7 +189,8 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             } ?: return
             type = argType
         }
-        if (type == ONE) return
+        // a jump to a far section loads the ones on the way too: those weren't seen
+        if (type == ONE || page?.isOpen(this) == false) return
 
         when (type) {
             USER -> PrefManager.setVal(PrefName.UnreadUserNotifications, 0)

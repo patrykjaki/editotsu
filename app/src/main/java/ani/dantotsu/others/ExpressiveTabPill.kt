@@ -50,7 +50,6 @@ class ExpressiveTabPill @JvmOverloads constructor(
         val container: FrameLayout,
         val icon: ImageView,
         val label: TextView,
-        val badge: TextView,
     )
 
     private val vertical = tag == "vertical"
@@ -138,8 +137,6 @@ class ExpressiveTabPill @JvmOverloads constructor(
         val idleIcon = MaterialColors.getColor(
             this, com.google.android.material.R.attr.colorOnSurfaceVariant
         )
-        val badgeBgColor = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError)
-        val badgeFgColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnError)
         val font = ResourcesCompat.getFont(context, R.font.poppins_semi_bold)
 
         specs.forEachIndexed { idx, spec ->
@@ -165,23 +162,6 @@ class ExpressiveTabPill @JvmOverloads constructor(
                 alpha = 0f
                 gravity = Gravity.CENTER
             }
-            val badge = TextView(context).apply {
-                textSize = 10f
-                typeface = font
-                includeFontPadding = false
-                setTextColor(badgeFgColor)
-                gravity = Gravity.CENTER
-                minWidth = (16f * d).toInt()
-                val hPad = (4f * d).toInt()
-                setPadding(hPad, 0, hPad, 0)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 8f * d
-                    setColor(badgeBgColor)
-                }
-                importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-                visibility = GONE
-            }
 
             slot.addView(icon, LayoutParams((24f * d).toInt(), (24f * d).toInt(), Gravity.CENTER))
             slot.addView(
@@ -189,13 +169,6 @@ class ExpressiveTabPill @JvmOverloads constructor(
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply {
                     marginStart = (4f * d).toInt()
                     marginEnd = (4f * d).toInt()
-                },
-            )
-            slot.addView(
-                badge,
-                LayoutParams(LayoutParams.WRAP_CONTENT, (16f * d).toInt(), Gravity.TOP or Gravity.END).apply {
-                    topMargin = (2f * d).toInt()
-                    marginEnd = (6f * d).toInt()
                 },
             )
 
@@ -216,7 +189,7 @@ class ExpressiveTabPill @JvmOverloads constructor(
                     selectSlot(idx, animate = true, notify = true)
                 }
             }
-            tabs += TabSlot(slot, icon, label, badge)
+            tabs += TabSlot(slot, icon, label)
         }
 
         selectedIndex = initialIndex.coerceIn(0, tabs.lastIndex)
@@ -236,15 +209,11 @@ class ExpressiveTabPill @JvmOverloads constructor(
         selectSlot(index, animate = animate, notify = false)
     }
 
-    /** Shows a compact numeric badge on tab [index] when [count] > 0; hides it when <= 0. */
+    /** How many wait in the section at [index]. */
     fun setBadge(index: Int, count: Int) {
         val tab = tabs.getOrNull(index) ?: return
-        if (count > 0) {
-            tab.badge.text = if (count > 99) "99+" else count.toString()
-            tab.badge.isVisible = true
-        } else {
-            tab.badge.isVisible = false
-        }
+        tab.icon.showBadge(count)
+        tab.container.contentDescription = if (count > 0) "${tab.label.text}, $count" else tab.label.text
     }
 
     private fun selectSlot(index: Int, animate: Boolean, notify: Boolean) {

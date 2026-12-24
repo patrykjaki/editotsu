@@ -1,5 +1,15 @@
 package ani.dantotsu.screenshots
 
+import com.google.android.material.color.MaterialColors
+import androidx.core.view.drawToBitmap
+import androidx.core.graphics.get
+import com.google.android.material.badge.BadgeDrawable
+import ani.dantotsu.others.showBadge
+import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.databinding.LayoutTrendingBinding
+import ani.dantotsu.databinding.FragmentHomeBinding
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.text.Layout
 import android.view.View
 import android.view.ViewGroup
@@ -37,39 +47,91 @@ import org.robolectric.annotation.Config
 /** Notifications as a tab of the navigation bar: its sections are segments under the title. */
 class NotificationsScreenshotTest : ScreenshotTest() {
 
-    @Test fun unread_counts_stand_after_the_names() {
-        PrefManager.setVal(PrefName.UnreadMediaNotifications, 3)
-        PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 12)
-        val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
-        val page = NotificationsPage()
-        activity.supportFragmentManager.beginTransaction().add(android.R.id.content, page).commitNow()
-        idle(1000)
-        val labels = page.requireView().findViewById<ViewGroup>(R.id.notificationSegments).children
-            .map { (it as MaterialButton).text.toString() }.toList()
-        assertEquals("${activity.getString(R.string.media)} 3", labels[1])
-        assertEquals("${activity.getString(R.string.notif_tab_subs)} 12", labels[2])
-        shot("notifications/unread")
-    }
-
-    /** "Comments" filled its quarter of the row from edge to edge while "User" had room to spare. */
-    @Test fun four_sections_have_the_same_room_around_their_names() {
+    private fun openPage(): Pair<ScreenHostActivity, List<MaterialButton>> {
         PrefManager.setVal(PrefName.CommentsOptInReset, true)
         PrefManager.setVal(PrefName.CommentsEnabled, CommentsOptIn.ON)
-        listOf(PrefName.UnreadUserNotifications, PrefName.UnreadMediaNotifications, PrefName.UnreadCommentNotifications)
-            .forEach { PrefManager.setVal(it, 3) }
+        PrefManager.setVal(PrefName.UnreadMediaNotifications, 3)
         PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 12)
+        PrefManager.setVal(PrefName.UnreadCommentNotifications, 128)
         val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
         val page = NotificationsPage()
         activity.supportFragmentManager.beginTransaction().add(android.R.id.content, page).commitNow()
         idle(1000)
-        val segments = page.requireView().findViewById<ViewGroup>(R.id.notificationSegments).children
+        return activity to page.requireView().findViewById<ViewGroup>(R.id.notificationSegments).children
             .map { it as MaterialButton }.toList()
-        assertEquals(4, segments.size)
-        val density = activity.resources.displayMetrics.density
-        val room = segments.map { (it.width - Layout.getDesiredWidth(it.text, it.paint)) / density }
-        assertEquals("one text size", 1, segments.map { it.textSize }.distinct().size)
-        assertTrue("$room", room.max() - room.min() < 2f && room.min() >= 12f)
-        shot("notifications/four")
+    }
+
+    private fun badge(view: View) = (view.getTag(R.id.number_badge) as? BadgeDrawable)?.takeIf { it.isVisible }
+
+    /** How many pixels of the view's top right quarter have the badge's colour. */
+    private fun redRightOfMiddle(view: View): Int {
+        val picture = view.drawToBitmap()
+        val red = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorError)
+        return (view.width / 2 until view.width).sumOf { x -> (0 until view.height / 2).count { y -> picture[x, y] == red } }
+    }
+
+    /** Like in the floating pill: icons with what waits there, and the word of the open section. */
+    @Test fun sections_are_icons_with_badges_and_the_open_one_is_a_word() {
+        val (activity, segments) = openPage()
+        assertEquals(listOf(activity.getString(R.string.notif_tab_user), "", "", ""), segments.map { it.text.toString() })
+        assertEquals(listOf(null, 3, 12, 128), segments.map { badge(it)?.number })
+        segments.drop(1).forEach { assertTrue("the badge is drawn right of the middle", redRightOfMiddle(it) > 50) }
+        assertTrue("the open one is the widest", segments.drop(1).all { it.width < segments[0].width && it.width >= 48 * activity.resources.displayMetrics.density })
+        shot("notifications/badges")
+        segments[3].performClick()
+        idle(1500)
+        assertEquals(activity.getString(R.string.comments), segments[3].text.toString())
+        assertEquals("opened, so nothing waits there", null, badge(segments[3]))
+        assertEquals("only slid past, so still unread", listOf(3, 12), segments.slice(1..2).map { badge(it)?.number })
+        assertTrue("the room moves along", segments[3].width > segments[0].width)
+        val word = Layout.getDesiredWidth(segments[3].text, segments[3].paint)
+        assertTrue("the word fits", word <= segments[3].width)
+        shot("notifications/badges_comments")
+    }
+
+    @Test @Config(qualifiers = "+night", fontScale = LARGE_FONT)
+    fun badges_in_the_dark_with_large_text() {
+        val (_, segments) = openPage()
+        segments[3].performClick()
+        idle(1500)
+        val word = Layout.getDesiredWidth(segments[3].text, segments[3].paint)
+        assertTrue("the word fits", word <= segments[3].width)
+        shot("notifications/badges_dark_large")
+    }
+
+    /** The bell on Home, the button beside the search and the floating pill share one badge. */
+    @Test fun every_badge_looks_the_same() = drawBadges("notifications/badge_places")
+
+    @Test @Config(qualifiers = "+night")
+    fun every_badge_looks_the_same_in_the_dark() = drawBadges("notifications/badge_places_dark")
+
+    private fun drawBadges(name: String) {
+        val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 160, 40, 0) }
+        activity.setContentView(column)
+        val bells = LinearLayout(activity)
+        column.addView(bells)
+        for (count in listOf(3, 12, 128)) {
+            val home = FragmentHomeBinding.inflate(activity.layoutInflater).homeUserAvatarFrame
+            (home.parent as ViewGroup).removeView(home)
+            bells.addView(home, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = 60 })
+            home.showBadge(count, iconDp = 24)
+        }
+        val header = FrameLayout(activity)
+        val trending = LayoutTrendingBinding.inflate(activity.layoutInflater, header)
+        trending.titleContainer.visibility = View.VISIBLE
+        trending.userAvatarFrame.showBadge(12, iconDp = 24)
+        column.addView(header, LinearLayout.LayoutParams(-1, 700))
+        val pill = ExpressiveTabPill(activity)
+        column.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 60 })
+        pill.setTabs(
+            listOf(R.drawable.ic_round_person_24, R.drawable.ic_round_movie_filter_24, R.drawable.ic_round_notifications_active_24, R.drawable.ic_round_comment_24)
+                .map { ExpressiveTabPill.TabSpec(it, "User") },
+            initialIndex = 0,
+        )
+        listOf(0, 3, 12, 128).forEachIndexed { i, count -> pill.setBadge(i, count) }
+        idle(1000)
+        shot(name)
     }
 
     @OptIn(ExperimentalSerializationApi::class)

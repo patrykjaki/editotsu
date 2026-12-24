@@ -1,16 +1,16 @@
 package ani.dantotsu.profile
 
-import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.settings.saving.PrefManager
 import androidx.core.content.res.ResourcesCompat
 import android.os.Bundle
 import android.text.Layout
 import android.text.TextPaint
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import androidx.annotation.StringRes
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -28,6 +28,7 @@ import ani.dantotsu.others.ExpressiveTabPill
 import ani.dantotsu.others.TabScrollable
 import ani.dantotsu.others.bindBack
 import ani.dantotsu.others.inBar
+import ani.dantotsu.others.showBadge
 import ani.dantotsu.px
 import ani.dantotsu.settings.rows.markSegment
 import ani.dantotsu.statusBarHeight
@@ -61,15 +62,18 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
     /** Whether a swipe goes to the next section. */
     protected open val swipes = false
 
+    /** As segments: icons, and only the open section shows its word. For a page whose sections have counts. */
+    protected open val iconSegments = false
+
+    private val counts by lazy { IntArray(sections.size) }
+
     protected fun section(position: Int = selected): Fragment? = childFragmentManager.findFragmentByTag("f$position")
 
     protected fun setBadge(position: Int, count: Int) {
-        val spec = sections.getOrNull(position) ?: return
-        if (inBar) {
-            segments().getOrNull(position)?.text =
-                if (count > 0) requireContext().labelWithCount(spec.label, count) else spec.label
-            shareWidth()
-        } else binding.notificationNavBar.setBadge(position, count)
+        if (position !in sections.indices) return
+        if (!inBar) return binding.notificationNavBar.setBadge(position, count)
+        counts[position] = count
+        markSections()
     }
 
     override fun scrollToTop() {
@@ -144,19 +148,34 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
     private fun segments() = (0 until binding.notificationSegments.childCount)
         .map { binding.notificationSegments.getChildAt(it) as MaterialButton }
 
-    /** Four words don't fit in equal parts: each gets its own width, and what is left is the same around all. */
-    private fun shareWidth() {
-        if (sections.size <= 3) return
-        val group = binding.notificationSegments
-        val paint = TextPaint(segments().first().paint).apply { textSize = LABEL_SP * resources.displayMetrics.scaledDensity }
-        val words = segments().map { Layout.getDesiredWidth(it.text, paint) }
-        val room = resources.displayMetrics.widthPixels - 32f.px - 2f.px * words.lastIndex
-        val around = ((room - words.sum()) / words.size).coerceAtLeast(8f.px.toFloat())
+    /** The open section shows its word, the others their icon with what waits there, like in the pill. */
+    private fun markSections() {
+        if (!iconSegments) return
         segments().forEachIndexed { i, segment ->
-            segment.updateLayoutParams<LinearLayout.LayoutParams> { weight = words[i] + around }
+            val spec = sections[i]
+            val open = i == selected
+            segment.text = if (open) spec.label else ""
+            if (open) segment.icon = null else segment.setIconResource(spec.iconRes)
+            segment.showBadge(if (open) 0 else counts[i], iconDp = SEGMENT_ICON_DP)
+            segment.contentDescription = if (counts[i] > 0) "${spec.label}, ${counts[i]}" else spec.label
         }
-        group.requestLayout()
     }
+
+    /** The open section's word needs more room than an icon; one width for all of them, so the row only trades places. */
+    private fun shareRow(animate: Boolean) {
+        if (!iconSegments) return
+        val room = resources.displayMetrics.widthPixels - 32f.px - 2f.px * sections.lastIndex
+        val paint = TextPaint(segments().first().paint).apply { textSize = labelPx }
+        val word = sections.maxOf { Layout.getDesiredWidth(it.label, paint) } + 32f.px
+        val widest = room - 48f.px * sections.lastIndex
+        val openWidth = word.coerceAtLeast(room * 1.2f / sections.size).coerceAtMost(widest.toFloat())
+        val fits = (labelPx * (openWidth - 16f.px) / (word - 32f.px)).coerceAtMost(labelPx)
+        segments().forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, fits) }
+        val idle = (room - openWidth) / sections.lastIndex
+        binding.notificationSegments.shareBy(sections.indices.map { if (it == selected) openWidth else idle }, animate)
+    }
+
+    private val labelPx get() = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LABEL_SP.toFloat(), resources.displayMetrics)
 
     private fun addSegments() {
         val group = binding.notificationSegments
@@ -167,15 +186,25 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
             segment.text = spec.label
             segment.maxLines = 1
             segment.typeface = ResourcesCompat.getFont(requireContext(), R.font.poppins_semi_bold)
-            if (sections.size > 3) segment.updatePadding(left = 4f.px, right = 4f.px)
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(segment, 10, LABEL_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             markSegment(segment, null)
+            if (iconSegments) {
+                segment.iconPadding = 0
+                segment.iconSize = SEGMENT_ICON_DP.toFloat().px
+                segment.updatePadding(left = 0, right = 0)
+                TooltipCompat.setTooltipText(segment, spec.label)
+            } else TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(segment, 10, LABEL_SP, 1, TypedValue.COMPLEX_UNIT_SP)
             group.addView(segment)
         }
-        shareWidth()
         val ids = segments().map { it.id }
         group.check(ids[selected])
-        group.addOnButtonCheckedListener { _, id, checked -> if (checked) select(ids.indexOf(id)) }
+        markSections()
+        shareRow(animate = false)
+        group.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            select(ids.indexOf(id))
+            markSections()
+            shareRow(animate = true)
+        }
     }
 
     override fun onResume() {
@@ -209,5 +238,6 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
     private companion object {
         const val STATE_SELECTED_TAB = "selectedTab"
         const val LABEL_SP = 14
+        const val SEGMENT_ICON_DP = 20
     }
 }

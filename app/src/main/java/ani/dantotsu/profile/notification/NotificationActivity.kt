@@ -36,6 +36,7 @@ class NotificationsPage : SectionsPage(R.string.notifications) {
         else NotificationFragment.newInstance(kinds[position].type)
 
     override val swipes = true
+    override val iconSegments = true
 
     override fun onSelected(position: Int) {
         (section(position) as? NotificationFragment)?.onVisible()
@@ -49,6 +50,8 @@ class NotificationsPage : SectionsPage(R.string.notifications) {
     private fun showCounts() {
         if (onlyId == -1) kinds.forEachIndexed { i, kind -> setBadge(i, PrefManager.getVal(kind.unread, 0)) }
     }
+
+    fun isOpen(section: Fragment) = section === section()
 
     /** A section was opened, so it has nothing unread any more. */
     fun onSeen() {

@@ -32,6 +32,7 @@
         <!-- a focused scroll container must not veil the whole page (keyboard, d-pad, back key) -->
         <item name="nestedScrollViewStyle">@style/Widget.Editotsu.ScrollContainer</item>
         <item name="recyclerViewStyle">@style/Widget.Editotsu.ScrollContainer</item>
+        <item name="badgeStyle">@style/Widget.Editotsu.Badge</item>
         <item name="sliderStyle">@style/Widget.Editotsu.Slider</item>
         <item name="materialSwitchStyle">@style/Widget.Editotsu.Switch</item>
         <item name="motionSpringFastSpatial">@style/Motion.Material3.Spring.Expressive.Fast.Spatial</item>

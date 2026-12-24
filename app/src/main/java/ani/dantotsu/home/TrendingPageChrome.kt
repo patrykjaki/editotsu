@@ -37,6 +37,7 @@ import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
+import ani.dantotsu.others.showBadge
 import com.google.android.material.R as MaterialR
 
 /**
@@ -183,9 +184,8 @@ internal class TrendingPageChrome {
     fun updateNotificationCount() {
         val tb = trendingBinding ?: return
         val isRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        tb.notificationCount.isVisible = !isRescueMode && Anilist.unreadNotificationCount > 0 &&
-            PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
-        tb.notificationCount.text = Anilist.unreadNotificationCount.toString()
+        val shown = !isRescueMode && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
+        tb.userAvatarFrame.showBadge(if (shown) Anilist.unreadNotificationCount else 0, iconDp = 24)
     }
 
     companion object {

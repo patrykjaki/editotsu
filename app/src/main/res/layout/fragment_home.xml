@@ -218,15 +218,16 @@
                         </FrameLayout>
 
                         <FrameLayout
+                            android:id="@+id/homeUserAvatarFrame"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content">
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp">
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/homeUserAvatarContainer"
                                 style="@style/Widget.Material3.CardView.Filled"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
-                                android:layout_marginTop="4dp"
                                 android:clickable="true"
                                 android:contentDescription="@string/notifications"
                                 android:focusable="true"
@@ -246,22 +247,6 @@
                                     tools:ignore="ContentDescription,ImageContrastCheck" />
 
                             </com.google.android.material.card.MaterialCardView>
-
-                            <TextView
-                                android:id="@+id/homeNotificationCount"
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
-                                android:layout_gravity="end|top"
-                                android:layout_marginTop="2dp"
-                                android:background="@drawable/notification_circle"
-                                android:fontFamily="@font/poppins_semi_bold"
-                                android:gravity="center"
-                                android:textColor="#F3F3F3"
-                                android:textSize="11sp"
-                                android:visibility="gone"
-                                tools:ignore="SmallSp"
-                                tools:text="1"
-                                tools:visibility="visible" />
                         </FrameLayout>
 
                     </LinearLayout>

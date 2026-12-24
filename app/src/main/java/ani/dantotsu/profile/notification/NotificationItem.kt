@@ -284,12 +284,13 @@ class NotificationItem(
         val notificationType = NotificationType.entries.find {
             it.value == notification.notificationType
         }
-        val primaryColor = MaterialColors.getColor(
+        val highlight = MaterialColors.getColor(
             binding.root,
-            androidx.appcompat.R.attr.colorPrimary,
+            if (notificationType == NotificationType.COMMENT_WARNING) androidx.appcompat.R.attr.colorError
+            else androidx.appcompat.R.attr.colorPrimary,
         )
         binding.notificationText.text =
-            ActivityItemBuilder.getStyledContent(context, notification, primaryColor)
+            ActivityItemBuilder.getStyledContent(context, notification, highlight)
         binding.notificationDate.text =
             ActivityItemBuilder.getDateTime(context, notification.createdAt)
         binding.notificationTypeIcon.setImageResource(getNotificationTypeIcon(notificationType))

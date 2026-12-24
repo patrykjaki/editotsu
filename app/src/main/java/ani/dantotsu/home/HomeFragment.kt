@@ -61,6 +61,7 @@ import ani.dantotsu.statusBarHeight
 import ani.dantotsu.tryWithSuspend
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.others.showBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -956,8 +957,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             if (unread) R.drawable.ic_round_notifications_active_24 else button?.icon ?: R.drawable.ic_round_settings_24
         )
         b.homeUserAvatarContainer.contentDescription = getString(button?.label ?: R.string.settings)
-        b.homeNotificationCount.isVisible = unread && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot) == true
-        b.homeNotificationCount.text = Anilist.unreadNotificationCount.toString()
+        val counted = unread && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
+        b.homeUserAvatarFrame.showBadge(if (counted) Anilist.unreadNotificationCount else 0, iconDp = 24)
     }
 
     private fun applyStoriesVisibility(
