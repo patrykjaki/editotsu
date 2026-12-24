@@ -34,7 +34,7 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
                 onClick = { host, _ -> host.activity.startActivity(Intent(host.activity, FAQActivity::class.java)) }),
             switchRow(PrefName.CheckUpdate, R.string.check_app_updates, R.string.check_app_updates_desc,
                 R.drawable.ic_round_new_releases_24, visible = googleOnly),
-            actionRow("devs", R.string.devs, R.string.devs_desc, R.drawable.ic_round_accessible_forward_24, opensScreen = true,
+            actionRow("devs", R.string.devs, R.string.devs_desc, R.drawable.ic_round_person_24, opensScreen = true,
                 onClick = { host, _ -> DevelopersDialogFragment().show(host.activity.supportFragmentManager, "dialog") }),
             actionRow("forks", R.string.forks, R.string.forks_desc, R.drawable.ic_round_restaurant_24, opensScreen = true,
                 onClick = { host, _ -> ForksDialogFragment().show(host.activity.supportFragmentManager, "dialog") }),

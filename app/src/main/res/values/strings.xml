@@ -1394,7 +1394,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="purge_novel_downloads_desc">Delete all downloaded novels</string>
     <string name="comment_notification_checking_time_desc">Set the frequency you want the app to check for Comment notifications</string>
     <string name="use_alarm_manager_reliable_desc">Gets around the phone\'s battery optimizer</string>
-    <string name="oled_theme_variant_desc">As dark as it gets</string>
+    <string name="oled_theme_variant_desc">Uses pitch-black backgrounds in dark mode</string>
     <string name="use_material_you_desc">Use the same color as your wallpaper</string>
     <string name="use_unique_theme_for_each_item_desc">Pages and the player take their colors from the cover</string>
     <string name="use_custom_theme_desc">Use your own color for the theme</string>
@@ -1467,12 +1467,11 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="no_news_found">No news found</string>
     <string name="watch_order">Watch order</string>
     <string name="watch_order_here">You are here</string>
+    <string name="watch_order_here_completed" translatable="false">%1$s · %2$s</string>
     <string name="watch_order_optional">Optional</string>
     <string name="watch_order_coming_soon">Coming soon</string>
     <string name="watch_order_completed">Completed</string>
     <string name="watch_order_coming">Coming %1$s</string>
-    <string name="watch_order_hide_optional">Hide optional entries</string>
-    <string name="watch_order_show_optional">Show optional entries</string>
     <string name="no_watch_order_found">No watch order found</string>
     <string name="watch_order_failed">Couldn\'t load the watch order. Try again in a while.</string>
     <string name="watch_order_pick">Watch order</string>
@@ -1822,6 +1821,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="torrent_buffering_cancelled">Buffering cancelled</string>
     <string name="torrent_buffering_speed">Speed: %1$s</string>
     <string name="torrent_buffering_peers">%1$d peers (%2$d seeds)</string>
+    <string name="torrent_nobody_sharing">No one is sharing this release. Pick another one.</string>
     <string name="torrent_buffering_failed">Failed to buffer torrent: not enough seeders</string>
 
     <!-- MAX MERGE M7A: manual torrent/magnet entry -->

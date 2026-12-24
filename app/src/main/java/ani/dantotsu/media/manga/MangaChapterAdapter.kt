@@ -12,6 +12,7 @@ import ani.dantotsu.databinding.ItemChapterListBinding
 import ani.dantotsu.databinding.ItemEpisodeCompactBinding
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaNameAdapter
+import ani.dantotsu.media.anime.quietWhenSeen
 import ani.dantotsu.EnterAnimationOnce
 import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
@@ -382,20 +383,17 @@ class MangaChapterAdapter(
                     if ((MediaNameAdapter.findChapterNumber(ep.number)
                             ?: 9999f) <= media.userProgress!!.toFloat()
                     ) {
-                        binding.itemEpisodeViewedCover.visibility = View.VISIBLE
-                        binding.itemEpisodeViewed.visibility = View.VISIBLE
+                        binding.showRead(true)
                         binding.root.setOnLongClickListener(null)
                     } else {
-                        binding.itemEpisodeViewedCover.visibility = View.GONE
-                        binding.itemEpisodeViewed.visibility = View.GONE
+                        binding.showRead(false)
                         binding.root.setOnLongClickListener { v ->
                             confirmProgress(v, MediaNameAdapter.findChapterNumber(ep.number).toString())
                             true
                         }
                     }
                 } else {
-                    binding.itemEpisodeViewedCover.visibility = View.GONE
-                    binding.itemEpisodeViewed.visibility = View.GONE
+                    binding.showRead(false)
                     binding.root.setOnLongClickListener(null)
                 }
             }
@@ -445,4 +443,10 @@ class MangaChapterAdapter(
         }
     }
 
+}
+
+/** A read chapter: the eye and a quieter title, still readable. */
+private fun ItemChapterListBinding.showRead(read: Boolean) {
+    itemEpisodeViewed.visibility = if (read) View.VISIBLE else View.GONE
+    itemChapterNumber.quietWhenSeen(read)
 }

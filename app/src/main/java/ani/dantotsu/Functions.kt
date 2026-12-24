@@ -1651,6 +1651,9 @@ class SpinnerNoSwipe : androidx.appcompat.widget.AppCompatSpinner {
     /** The sheet closed without a change (the player hides the system bars again). */
     var onClosed: (() -> Unit)? = null
 
+    /** In the player: in landscape the list opens beside the video, like its other menus. */
+    var overVideo = false
+
     constructor(context: Context) : super(context) {
         setup()
     }
@@ -1691,6 +1694,7 @@ class SpinnerNoSwipe : androidx.appcompat.widget.AppCompatSpinner {
             },
             selected = selectedItemPosition,
             onCancel = { onClosed?.invoke() },
+            overVideo = overVideo,
         ) { setSelection(it) }
         return true
     }

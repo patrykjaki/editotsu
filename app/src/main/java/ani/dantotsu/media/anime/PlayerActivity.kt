@@ -443,6 +443,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         animeTitle = playerView.findViewById(R.id.exo_anime_title)
         episodeTitle = playerView.findViewById(R.id.exo_ep_sel)
         episodeTitle.onClosed = { hideSystemBars() }
+        episodeTitle.overVideo = true
         customCastButton = playerView.findViewById(R.id.exo_cast)
         PlayerButtons.apply(playerView)
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
@@ -1602,13 +1603,27 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         lastTorrentBandPosMs = 0L
     }
 
+    private var deadTorrentWatch: Pair<String, ani.dantotsu.torrent.DeadTorrentWatch>? = null
+
     private fun startTorrentBandPolling(link: TorrentRelayLink?) {
         stopTorrentBandPolling()
         activeTorrentLink = link
         if (link == null) return
         val torrentManager = Injekt.get<ani.dantotsu.torrent.TorrentServerManager>()
+        // the player's own retry starts this again for the same torrent: the clock goes on
+        if (deadTorrentWatch?.first != link.hash) deadTorrentWatch = link.hash to ani.dantotsu.torrent.DeadTorrentWatch()
+        val watch = deadTorrentWatch!!.second
         torrentBandJob = lifecycleScope.launch {
             while (isActive) {
+                val started = (playerManager.playbackEngine?.durationMs ?: 0L) > 0L
+                val life = if (started) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash) }
+                // unreadable is not the same as nobody
+                val hasData = started || life == null || life.hasData
+                if (watch.check(android.os.SystemClock.elapsedRealtime(), hasData, (life?.peers ?: 0) > 0)) {
+                    Logger.log("Torrent given up: no data, peers=${life?.peers}")
+                    onNobodySharing()
+                    break
+                }
                 if (playerView.isControllerFullyVisible &&
                     lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
                 ) {
@@ -2207,14 +2222,35 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         } else {
             playerErrorRetryCount = 0
             toast("Playback Error: ${error.message}")
-            // The picker is a dialog fragment; after onSaveInstanceState (player in the
-            // background) showing it throws. Open it when the player is back instead.
-            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
-                sourceClick()
-            } else {
-                sourcePickerPending = true
-            }
+            openSourcePickerWhenResumed()
         }
+    }
+
+    /**
+     * The picker is a dialog fragment; after onSaveInstanceState (player in the background)
+     * showing it throws. It opens when the player is back instead.
+     */
+    private fun openSourcePickerWhenResumed() {
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            sourceClick()
+        } else {
+            sourcePickerPending = true
+        }
+    }
+
+    /** The release can't start: nobody has it. Say so and show the others. */
+    private fun onNobodySharing() {
+        playerErrorRetryCount = 0
+        playerManager.playbackEngine?.stop()
+        val source = model.watchSources?.get(media.selected?.sourceIndex ?: 0)?.name.orEmpty()
+        val id = media.id
+        val key = media.anime?.selectedEpisode
+        if (key != null) lifecycleScope.launch(Dispatchers.IO) {
+            ani.dantotsu.media.anime.selector.LastReleaseStore.default.forget(source, id, key)
+        }
+        deadTorrentWatch = null // picked again, it gets a new chance
+        toast(getString(R.string.torrent_nobody_sharing))
+        openSourcePickerWhenResumed()
     }
 
     /** A playback error asked for the source picker while the player was not resumed. */

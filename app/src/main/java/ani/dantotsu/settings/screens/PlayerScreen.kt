@@ -198,7 +198,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             // Speed new episodes start at; the player's speed button overrides it per show.
             speedRow(),
             // 50x playback, for the brave. Both lists have 1x at a different index.
-            switchRow(PrefName.CursedSpeeds, R.string.cursed_speeds, icon = R.drawable.ic_round_accessible_forward_24,
+            switchRow(PrefName.CursedSpeeds, R.string.cursed_speeds, icon = R.drawable.ic_round_slow_motion_video_24,
                 refresh = true) { _, cursed -> PrefManager.setVal(PrefName.DefaultSpeed, if (cursed) 0 else 5) },
             // How the video fills the screen when playback starts (original, zoom, stretch).
             segmentedRow(PrefName.Resize, R.string.default_resize_mode, R.drawable.ic_round_fullscreen_24, listOf(

@@ -496,6 +496,23 @@ class TorrentServerManager(private val context: Context) {
         }
     }
 
+    /** How a torrent that should be playing is doing; null when it can't be read. */
+    data class Life(val hasData: Boolean, val peers: Int)
+
+    fun life(hash: String): Life? {
+        val normalized = hash.uppercase()
+        return try {
+            val handle = sessionManager.find(Sha1Hash.parseHex(normalized)) ?: return Life(false, 0)
+            synchronized(getHandleLock(normalized)) {
+                if (!handle.isValid) return null
+                val status = handle.status()
+                Life(status.totalDone() > 0 || status.totalPayloadDownload() > 0, status.numPeers())
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /**
      * Read-only snapshot of how far the contiguous downloaded run extends in [fileIndex]
      * starting from [fromFileOffsetBytes] (bytes from the start of the file).

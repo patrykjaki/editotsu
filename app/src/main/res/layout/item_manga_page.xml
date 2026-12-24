@@ -25,6 +25,7 @@
             android:layout_height="72dp"
             android:layout_weight="1"
             android:layout_margin="8dp"
+            app:cardBackgroundColor="?attr/colorPrimary"
             app:cardCornerRadius="16dp">
 
             <ImageView
@@ -71,6 +72,7 @@
             android:layout_height="72dp"
             android:layout_weight="1"
             android:layout_margin="8dp"
+            app:cardBackgroundColor="?attr/colorPrimary"
             app:cardCornerRadius="16dp">
 
             <ImageView

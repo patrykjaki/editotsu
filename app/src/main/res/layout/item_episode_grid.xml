@@ -26,6 +26,15 @@
         android:alpha="0.6"
         android:background="@color/bg_black" />
 
+    <!-- under the words, and dark, so white text keeps its contrast -->
+    <View
+        android:id="@+id/itemEpisodeViewedCover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0.33"
+        android:background="@color/bg_black"
+        android:visibility="gone" />
+
     <View
         android:id="@+id/itemEpisodeFillerView"
         android:layout_width="0dp"
@@ -95,7 +104,7 @@
                 android:id="@+id/itemEpisodeDate"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:alpha="0.65"
+                android:alpha="0.85"
                 android:fontFamily="@font/poppins_semi_bold"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -130,14 +139,6 @@
 
     </LinearLayout>
 
-    <View
-        android:id="@+id/itemEpisodeViewedCover"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0.33"
-        android:background="@color/bg"
-        android:visibility="gone" />
-
     <ImageView
         android:id="@+id/itemEpisodeViewed"
         android:layout_width="wrap_content"
@@ -146,7 +147,7 @@
         android:layout_margin="8dp"
         android:visibility="gone"
         app:srcCompat="@drawable/ic_round_remove_red_eye_24"
-        app:tint="?attr/colorOnBackground"
+        app:tint="@color/bg_white"
         tools:ignore="ContentDescription" />
 
     <TextView

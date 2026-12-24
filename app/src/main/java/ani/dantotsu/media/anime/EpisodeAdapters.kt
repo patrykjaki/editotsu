@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.annotation.OptIn
 import androidx.core.view.isVisible
 import ani.dantotsu.settings.saving.PrefName
@@ -12,6 +13,7 @@ import androidx.lifecycle.coroutineScope
 import androidx.media3.common.util.UnstableApi
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.getThemeColor
 import ani.dantotsu.connections.updateProgress
 import ani.dantotsu.databinding.ItemEpisodeCompactBinding
 import ani.dantotsu.databinding.ItemEpisodeGridBinding
@@ -51,6 +53,14 @@ fun handleProgress(cont: LinearLayout, bar: View, empty: View, mediaId: Int, ep:
         cont.visibility = View.GONE
     }
 }
+
+/** The title of a watched episode or read chapter: a step quieter, still easy to read. */
+fun TextView.quietWhenSeen(seen: Boolean) = setTextColor(
+    context.getThemeColor(
+        if (seen) com.google.android.material.R.attr.colorOnSurfaceVariant
+        else com.google.android.material.R.attr.colorOnSurface,
+    ),
+)
 
 @OptIn(UnstableApi::class)
 class EpisodeAdapter(
@@ -176,6 +186,7 @@ class EpisodeAdapter(
                     viewedBadge = binding.itemEpisodeViewed,
                     epNumber = ep.number,
                 )
+                binding.itemEpisodeTitle.quietWhenSeen(binding.itemEpisodeViewedCover.isVisible)
                 handleProgress(
                     binding.itemMediaProgressCont,
                     binding.itemMediaProgress,

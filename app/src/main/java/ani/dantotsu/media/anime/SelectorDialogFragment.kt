@@ -57,6 +57,8 @@ import ani.dantotsu.parsers.Video
 import ani.dantotsu.parsers.VideoExtractor
 import ani.dantotsu.parsers.hasExplicitServer
 import ani.dantotsu.parsers.preferredPlayableFallback
+import ani.dantotsu.media.anime.selector.LastRelease
+import ani.dantotsu.media.anime.selector.LastReleaseStore
 import ani.dantotsu.media.anime.selector.SourceMetaIcon
 import ani.dantotsu.media.anime.selector.SourcePillKind
 import ani.dantotsu.media.anime.selector.SourceRowPill
@@ -898,9 +900,26 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                             if (decision.entry == RememberedSelectionPolicy.AutoplayEntry.RECOVER) {
                                 failToList()
                             } else if (!hasExplicit && selected != null && rememberedRelease) {
-                                // all rows are needed to pick the family; failToList
-                                // loads them and resolves exact key, then family
-                                failToList()
+                                scope.launch {
+                                    // the same episode as last time: its release is known already
+                                    val known = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            LastReleaseStore.default
+                                                .find(sourceName(), media!!.id, resumeKey, selected)?.toExtractor()?.load()
+                                        }.getOrNull()
+                                    }
+                                    if (_binding == null || !isAdded) return@launch
+                                    if (known != null) {
+                                        // allStreams stays false, so the source button still loads the full list
+                                        ep.extractors = (ep.extractors.orEmpty() + known).toMutableList()
+                                        autoplayLog("ep=$actualKey stored release")
+                                        load()
+                                    } else {
+                                        // all rows are needed to pick the family; failToList
+                                        // loads them and resolves exact key, then family
+                                        failToList()
+                                    }
+                                }
                             } else if (!hasExplicit && selected != null) {
                                 scope.launch{
                                     val success = withContext(Dispatchers.IO){
@@ -1043,6 +1062,20 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
 
     private var askingSourceLink = false
 
+    private fun sourceName(): String =
+        model.watchSources?.get(media?.selected?.sourceIndex ?: 0)?.name.orEmpty()
+
+    /** Continuing this episode can then start its release without asking the source for its list. */
+    private fun rememberRelease(media: Media, server: ani.dantotsu.parsers.VideoServer, url: String) {
+        val episode = media.anime?.selectedEpisode
+        val release = LastRelease.of(server, url)
+        autoplayLog("ep=$episode release kept=${release != null && episode != null}")
+        if (release == null || episode == null) return
+        val source = sourceName()
+        // not the sheet's scope: the sheet closes right now
+        CoroutineScope(Dispatchers.IO).launch { LastReleaseStore.default.remember(source, media.id, episode, release) }
+    }
+
     @OptIn(DelicateCoroutinesApi::class)
     @SuppressLint("UnsafeOptInUsageError")
     private fun startPlayerNow(media: Media) {
@@ -1059,13 +1092,13 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
         if (listed != null) episode = listed
 
         episode?.let { ep ->
-            val video = ep.extractors?.find {
-                it.server.name == ep.selectedExtractor
-            }?.videos?.getOrNull(ep.selectedVideo)
+            val extractor = ep.extractors?.find { it.server.name == ep.selectedExtractor }
+            val video = extractor?.videos?.getOrNull(ep.selectedVideo)
             video?.file?.url?.let { url ->
                 if (ani.dantotsu.torrent.TorrentLinks.isTorrentSource(url)) {
                     val torrentManager = Injekt.get<TorrentServerManager>()
                     if (torrentManager.isAvailable()) {
+                        rememberRelease(media, extractor.server, url)
                         val act = activity ?: currActivity()
                         dismissAllowingStateLoss()
                         if (launch == true) {

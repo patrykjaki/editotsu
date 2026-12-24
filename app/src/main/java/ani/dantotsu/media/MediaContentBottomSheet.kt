@@ -8,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -147,29 +148,11 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             .map { WatchOrderRow(items[it], optional[it], numbers[it], items[it].alternativeTo?.let(numberById::get)) }
         binding.repliesRecyclerView.adapter = WatchOrderAdapter(rows, media)
 
-        // header toggle: the icon shows what a tap does
-        binding.subscribeButton.visibility = if (optional.any { it }) View.VISIBLE else View.GONE
-        binding.subscribeButton.setBackgroundResource(R.drawable.icon_button_ripple)
-        binding.subscribeButton.imageTintList = android.content.res.ColorStateList.valueOf(
-            requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant),
-        )
-        // a standard 48dp icon button, 16dp from the edge (the shared header's 36dp one sat too close)
-        val dp = resources.displayMetrics.density
-        binding.subscribeButton.setPadding((12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt(), (12 * dp).toInt())
-        binding.subscribeButton.layoutParams = (binding.subscribeButton.layoutParams as ViewGroup.MarginLayoutParams)
-            .apply {
-                width = (48 * dp).toInt()
-                height = (48 * dp).toInt()
-                marginEnd = (4 * dp).toInt()
-            }
-        binding.subscribeButton.setImageResource(
-            if (hide) R.drawable.ic_round_remove_red_eye_24 else R.drawable.ic_round_visibility_off_24,
-        )
-        binding.subscribeButton.contentDescription = getString(
-            if (hide) R.string.watch_order_show_optional else R.string.watch_order_hide_optional,
-        )
-        binding.subscribeButton.setOnClickListener {
-            PrefManager.setVal(PrefName.WatchOrderHideOptional, !hide)
+        binding.optionalChip.isVisible = optional.any { it }
+        binding.optionalChip.setOnCheckedChangeListener(null)
+        binding.optionalChip.isChecked = !hide
+        binding.optionalChip.setOnCheckedChangeListener { _, show ->
+            PrefManager.setVal(PrefName.WatchOrderHideOptional, !show)
             displayWatchOrder(items, media)
         }
 
@@ -278,9 +261,9 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             val secondaryContainer = context.getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer)
             val place = watchOrderPlace(position, currentIndex)
 
-            // the stop on the line: filled up to the open title, plain after it; a dot takes the line's own colour
+            // the line only joins the stops: colour marks where you are, never what is watched
             val (stop, onStop) = if (isOptional) {
-                (if (place == WatchOrderPlace.EARLIER) primary else line) to line
+                line to line
             } else when (place) {
                 WatchOrderPlace.CURRENT -> primary to context.getThemeColor(com.google.android.material.R.attr.colorOnPrimary)
                 WatchOrderPlace.EARLIER -> secondaryContainer to
@@ -290,8 +273,8 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             }
             holder.binding.watchOrderNumber.backgroundTintList = android.content.res.ColorStateList.valueOf(stop)
             holder.binding.watchOrderNumber.setTextColor(onStop)
-            holder.binding.watchOrderLineAbove.setBackgroundColor(if (place == WatchOrderPlace.LATER) line else primary)
-            holder.binding.watchOrderLineBelow.setBackgroundColor(if (place == WatchOrderPlace.EARLIER) primary else line)
+            holder.binding.watchOrderLineAbove.setBackgroundColor(line)
+            holder.binding.watchOrderLineBelow.setBackgroundColor(line)
             holder.binding.watchOrderLineAbove.visibility = if (position == 0) View.INVISIBLE else View.VISIBLE
             holder.binding.watchOrderLineBelow.visibility = if (position == rows.lastIndex) View.INVISIBLE else View.VISIBLE
 
@@ -299,7 +282,11 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             // finished: a check leads the label line; a row with no other label says "Completed"
             val finished = watchOrderCompleted(item.listStatus)
             if (item.isCurrent) {
-                holder.binding.watchOrderRelation.text = context.getString(R.string.watch_order_here)
+                val here = context.getString(R.string.watch_order_here)
+                // a check alone next to "You are here" doesn't say what is checked
+                holder.binding.watchOrderRelation.text = if (finished) {
+                    context.getString(R.string.watch_order_here_completed, here, context.getString(R.string.watch_order_completed))
+                } else here
                 holder.binding.watchOrderRelation.visibility = View.VISIBLE
                 holder.binding.watchOrderChevron.visibility = View.INVISIBLE
                 holder.binding.watchOrderCard.setCardBackgroundColor(secondaryContainer)

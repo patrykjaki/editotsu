@@ -41,13 +41,14 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
                 tools:ignore="UseCompoundDrawables">
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_margin="32dp"
+                    android:layout_marginHorizontal="32dp"
                     android:layout_weight="1"
                     android:textColor="?attr/colorOnSurface"
                     android:fontFamily="@font/poppins_bold"
@@ -58,9 +59,8 @@
                     android:id="@+id/settingsLogo"
                     android:layout_width="96dp"
                     android:layout_height="96dp"
-                    android:layout_gravity="bottom"
                     android:layout_marginEnd="20dp"
-                    android:layout_marginBottom="20dp"
+                    android:layout_marginBottom="12dp"
                     app:srcCompat="@drawable/anim_splash"
                     tools:ignore="ContentDescription" />
 

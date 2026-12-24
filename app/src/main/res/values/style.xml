@@ -182,6 +182,14 @@
         <item name="iconGravity">textStart</item>
         <item name="iconPadding">0dp</item>
     </style>
+    <!-- close and home over a page's banner: the theme's quiet surface with a hairline, readable on any picture -->
+    <style name="Widget.Editotsu.IconButton.OverArt" parent="Widget.Editotsu.IconButton.Tonal">
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:outlineProvider">none</item>
+    </style>
 
     <!--
       M3 Expressive connected button group (2-5 choices, one page): small inner corners, the pressed segment's corners

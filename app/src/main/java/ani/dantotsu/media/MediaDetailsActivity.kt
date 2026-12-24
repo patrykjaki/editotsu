@@ -263,7 +263,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
         binding.mediaHome?.isVisible = homeButton
         // the title of a scrolled page ends before the buttons
-        if (homeButton) binding.mediaTitle.updatePaddingRelative(end = 104f.px)
+        if (homeButton) binding.mediaTitle.updatePaddingRelative(end = 108f.px)
         binding.mediaHome?.setOnClickListener {
             val intent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -642,6 +642,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             }
             val sel = model.loadSelected(media, isDownload)
             sel.window = selected
+            // the player saves this copy again later; it must not bring the old tab back
+            media.selected?.window = selected
             model.saveSelected(media.id, sel)
         }
         navBar.onTabReselected = { index ->

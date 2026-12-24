@@ -69,7 +69,7 @@ object NotificationsScreen : SettingsScreen(
                 labels = { intervalNames(it, SubscriptionNotificationWorker.checkIntervals.map { m -> m.toInt() }) },
                 onChange = { host, _ -> reschedule(host) }).withLongClick { reschedule(it) },
             actionRow("view_subscriptions", R.string.view_subscriptions, null,
-                R.drawable.ic_round_search_24,
+                R.drawable.ic_round_subscriptions_24,
                 onClick = { host, _ ->
                     SubscriptionsBottomDialog.newInstance(SubscriptionHelper.getSubscriptions())
                         .show(host.activity.supportFragmentManager, "subscriptions")

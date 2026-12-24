@@ -19,22 +19,23 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/animeSourceYT"
-            style="@style/Widget.Editotsu.Button"
+            style="@style/Widget.Editotsu.Button.Outlined"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:layout_marginBottom="12dp"
-            android:backgroundTint="@color/yt_red"
             android:fontFamily="@font/poppins_semi_bold"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:text="@string/play_yt"
             android:textAllCaps="false"
-            android:textColor="@color/bg_white"
+            android:textColor="?attr/colorOnSurface"
             android:visibility="gone"
             app:cornerRadius="16dp"
             app:icon="@drawable/ic_round_play_circle_24"
             app:iconGravity="textStart"
-            app:iconTint="@color/bg_white"
+            app:iconTint="@color/yt_red"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp"
             tools:ignore="TextContrastCheck"
             tools:visibility="visible" />
 

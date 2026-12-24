@@ -63,13 +63,29 @@
     </LinearLayout>
 
     <!-- which of a franchise's orders is shown; only when there is more than one. Same chip as the calendar filter -->
-    <ani.dantotsu.others.ExpressiveChip
-        android:id="@+id/orderChip"
-        style="@style/Widget.Editotsu.Chip.Dropdown"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="20dp"
-        android:visibility="gone" />
+        android:orientation="horizontal"
+        android:paddingHorizontal="20dp">
+
+        <ani.dantotsu.others.ExpressiveChip
+            android:id="@+id/orderChip"
+            style="@style/Widget.Editotsu.Chip.Dropdown"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:visibility="gone" />
+
+        <!-- music videos, shorts and recaps between the main entries -->
+        <ani.dantotsu.others.ExpressiveChip
+            android:id="@+id/optionalChip"
+            style="@style/Widget.Editotsu.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/watch_order_optional"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <ani.dantotsu.others.SkeletonView
         android:id="@+id/repliesRefresh"

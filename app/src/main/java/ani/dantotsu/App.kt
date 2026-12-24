@@ -61,6 +61,8 @@ class App : Application() {
 
     init {
         instance = this
+        // caches ask for it from anywhere; without it nothing is stored or shown from them
+        context = this
     }
 
     val mFTActivityLifecycleCallbacks = FTActivityLifecycleCallbacks()

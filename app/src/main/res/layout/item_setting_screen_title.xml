@@ -37,7 +37,7 @@
             android:id="@+id/screenTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_margin="32dp"
+            android:layout_marginHorizontal="32dp"
             android:layout_weight="1"
             android:accessibilityHeading="true"
             android:textColor="?attr/colorOnSurface"

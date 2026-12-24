@@ -21,7 +21,8 @@ class DantotsuGlideApp : AppGlideModule() {
         super.applyOptions(context, builder)
         val diskCacheSizeBytes = 1024 * 1024 * 100 // 100 MiB
         builder.apply {
-            setDiskCache(InternalCacheDiskCacheFactory(context, "img", diskCacheSizeBytes.toLong()))
+            val files = InternalCacheDiskCacheFactory(context, "img", diskCacheSizeBytes.toLong())
+            setDiskCache { files.build()?.let(::NonEmptyDiskCache) }
         }
     }
 

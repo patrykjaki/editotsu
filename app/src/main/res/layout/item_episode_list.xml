@@ -61,6 +61,15 @@
                     android:scaleType="centerCrop"
                     tools:ignore="ContentDescription" />
 
+                <!-- a watched episode: only its picture steps back, the words stay readable -->
+                <View
+                    android:id="@+id/itemEpisodeViewedCover"
+                    android:layout_width="150dp"
+                    android:layout_height="100dp"
+                    android:alpha="0.5"
+                    android:background="?android:colorBackground"
+                    android:visibility="gone" />
+
                 <androidx.cardview.widget.CardView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -186,7 +195,7 @@
                         android:id="@+id/itemEpisodeDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:alpha="0.65"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:ellipsize="end"
                         android:fontFamily="@font/poppins"
                         android:includeFontPadding="false"
@@ -261,7 +270,7 @@
             android:id="@+id/itemEpisodeDesc"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.72"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:ellipsize="end"
             android:maxLines="3"
             android:paddingHorizontal="12dp"
@@ -272,14 +281,6 @@
             tools:text="@tools:sample/lorem/random" />
 
     </LinearLayout>
-
-    <View
-        android:id="@+id/itemEpisodeViewedCover"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0.33"
-        android:background="?android:colorBackground"
-        android:visibility="gone" />
 
 
 </com.google.android.material.card.MaterialCardView>

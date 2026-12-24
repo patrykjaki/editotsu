@@ -42,6 +42,10 @@ class ListCache<T : Serializable>(private val dir: () -> File?) {
         }
     }
 
+    fun clear(source: String, mediaId: Int) {
+        file(source, mediaId)?.delete()
+    }
+
     private fun file(source: String, mediaId: Int): File? {
         val base = dir() ?: return null
         val digest = MessageDigest.getInstance("SHA-1").digest("$source\u0000$mediaId".toByteArray())
