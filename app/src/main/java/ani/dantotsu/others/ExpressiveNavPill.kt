@@ -61,6 +61,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
     /** The slots in the bar from start to end, without the profile. */
     private var tabOrder: List<Int> = emptyList()
     private var moving: TabMove? = null
+    /** The tab let go last: the others stay faded under it until it has slid away from them. */
+    private var landing = NO_SLOT
 
     /** A tab held and pulled along. [places] are the positions there are, [shown] who would stand there if let go now. */
     private class TabMove(val slot: Int, val places: List<Float>, var shown: List<Int>) {
@@ -326,6 +328,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private fun endMove(commit: Boolean) {
         val move = moving ?: return
         moving = null
+        landing = if (move.out) NO_SLOT else move.slot
         duckUnderHeldTab()
         tabs[move.slot].container.translationY = 0f
         parent?.requestDisallowInterceptTouchEvent(false)
@@ -356,11 +359,15 @@ class ExpressiveNavPill @JvmOverloads constructor(
     /** The tabs change places in the layout and slide there from where they were seen last. */
     private fun showOrder(shown: List<Int>) {
         val added = shown - tabOrder.toSet()
-        val seenAt = tabs.map { it.container.left + it.container.translationX }
+        // on the screen: the bar gets narrower or wider around its middle
+        val seenAt = tabs.map { left + it.container.left + it.container.translationX }
         if (!applyTabOrder(shown)) return
         fitWidth()
         row.doOnNextLayout {
             if (tabOrder != shown) return@doOnNextLayout // changed again since
+            // the bar itself changes its width at once, so nothing may start outside of it
+            val first = tabs[shown.first()].container.left
+            val last = tabs[shown.last()].container.left
             shown.forEach { slot ->
                 val tab = tabs[slot].container
                 tabSprings[slot]?.cancel()
@@ -369,10 +376,11 @@ class ExpressiveNavPill @JvmOverloads constructor(
                     popTap(tabs[slot].icon)
                     return@forEach
                 }
-                tab.translationX = seenAt[slot] - tab.left
+                tab.translationX = (seenAt[slot] - left).coerceIn(first.toFloat(), last.toFloat()) - tab.left
                 slideTab(slot, tab.left.toFloat())
             }
             if (selectedSlot != NO_SLOT) indicatorFollowsTab()
+            duckUnderHeldTab()
         }
     }
 
@@ -413,6 +421,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
             tabSprings[slot]?.cancel()
             tab.translationX = target
             if (slot == selectedSlot) indicatorFollowsTab()
+            duckUnderHeldTab()
             return
         }
         val spring = tabSprings[slot] ?: SpringAnimation(tab, DynamicAnimation.TRANSLATION_X).apply {
@@ -435,7 +444,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
 
     /** Tabs fade while the held one passes over them, so two icons never show through each other. */
     private fun duckUnderHeldTab() {
-        val held = moving?.let { tabs[it.slot].container }
+        val held = (moving?.slot ?: landing.takeIf { it in tabOrder })?.let { tabs[it].container }
         tabs.forEachIndexed { slot, (tab) ->
             val apart = if (held == null || tab === held) 1f
             else abs((tab.left + tab.translationX) - (held.left + held.translationX)) / tab.width.coerceAtLeast(1)

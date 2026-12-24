@@ -2,6 +2,7 @@ package ani.dantotsu.others
 
 import android.app.Application
 import android.view.ContextThemeWrapper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,7 @@ import ani.dantotsu.others.NavTab.HOME
 import ani.dantotsu.others.NavTab.SEARCH
 import ani.dantotsu.settings.saving.PrefManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,5 +46,31 @@ class NavPillOrderTest {
         assertEquals(tab, search())
         assertEquals(0f, tab.translationX)
         assertEquals(0f, tab.translationY)
+    }
+
+    /** They were fully visible at once, through the icon that was still on top of them. */
+    @Test
+    fun `tabs under the one let go stay faded until it has left them`() {
+        NavTab.save(listOf(ANIME, SEARCH, HOME))
+        val pill = ExpressiveNavPill(ContextThemeWrapper(app, R.style.Theme_Dantotsu_Ocean))
+        pill.onArranged = {}
+        pill.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY))
+        pill.layout(0, 0, 800, 200)
+        val row = pill.findViewById<ViewGroup>(R.id.navPillRow)
+        fun tab(of: NavTab) = (0 until row.childCount).map(row::getChildAt).first { it.contentDescription == app.getString(of.label) }
+        val held = tab(ANIME)
+        val passed = tab(SEARCH)
+        val start = row.left + held.left + held.width / 2f
+        val middle = row.top + held.top + held.height / 2f
+        fun touch(action: Int, x: Float) = MotionEvent.obtain(0, 0, action, x, middle, 0).let { pill.dispatchTouchEvent(it); it.recycle() }
+
+        touch(MotionEvent.ACTION_DOWN, start)
+        touch(MotionEvent.ACTION_MOVE, start + 30f)
+        touch(MotionEvent.ACTION_MOVE, start + (passed.left - held.left) * 0.45f)
+        assertTrue("the drag has not started", held.translationX > 0f)
+        // where the neighbour stands when the held one is right over it
+        held.translationX = (passed.left - held.left).toFloat()
+        touch(MotionEvent.ACTION_CANCEL, start)
+        assertEquals(0f, passed.alpha)
     }
 }

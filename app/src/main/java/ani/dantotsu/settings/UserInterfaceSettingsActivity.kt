@@ -1,6 +1,7 @@
 package ani.dantotsu.settings
 
 import android.view.View
+import android.view.ViewGroup
 import ani.dantotsu.media.CoverHold
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.home.HomeBanner
@@ -353,5 +354,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             },
             onClose = { host.refresh() },
         )
+        // a tab pulled out of the bar stays whole
+        (b.root.parent as? ViewGroup)?.clipChildren = false
     }
 }

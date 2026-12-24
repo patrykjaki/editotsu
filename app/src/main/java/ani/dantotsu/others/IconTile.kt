@@ -35,6 +35,7 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
         b.iconTileIcon.setImageResource(icon)
         b.iconTileLabel.setText(label)
         card.contentDescription = card.context.getString(name)
+        ExpressivePillHelper.squishOnPress(card)
         ViewCompat.setAccessibilityDelegate(card, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
