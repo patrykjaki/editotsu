@@ -333,31 +333,15 @@ class NotificationItem(
 
             NotificationType.THREAD_COMMENT_MENTION,
             NotificationType.THREAD_SUBSCRIBED,
-            NotificationType.THREAD_COMMENT_REPLY -> {
-                bindArtwork(user = true)
-                bindUserAvatarClick()
-                binding.notificationCard.setOnClickListener {
-                    clickCallback(notification.user?.id ?: 0, null, NotificationClickType.USER)
-                }
-            }
-
-            NotificationType.THREAD_LIKE -> {
-                bindArtwork(user = true)
-                bindUserAvatarClick()
-                binding.notificationCard.setOnClickListener {
-                    clickCallback(notification.thread?.id ?: 0, null, NotificationClickType.THREAD)
-                }
-            }
-
+            NotificationType.THREAD_COMMENT_REPLY,
+            NotificationType.THREAD_LIKE,
             NotificationType.THREAD_COMMENT_LIKE -> {
                 bindArtwork(user = true)
                 bindUserAvatarClick()
                 binding.notificationCard.setOnClickListener {
-                    clickCallback(
-                        notification.thread?.id ?: 0,
-                        notification.commentId,
-                        NotificationClickType.THREAD,
-                    )
+                    val thread = notification.thread?.id
+                    if (thread != null) clickCallback(thread, notification.commentId, NotificationClickType.THREAD)
+                    else clickCallback(notification.user?.id ?: 0, null, NotificationClickType.USER)
                 }
             }
 

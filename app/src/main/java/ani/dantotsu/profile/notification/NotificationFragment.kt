@@ -257,7 +257,7 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     commentId = it.mediaId,
                     mediaId = it.mediaId,
                     notificationType = it.type,
-                    context = it.title + ": " + it.content,
+                    context = it.title + "\n" + it.content,
                     createdAt = (it.time / 1000L).toInt(),
                     image = it.image,
                     banner = it.banner ?: it.image

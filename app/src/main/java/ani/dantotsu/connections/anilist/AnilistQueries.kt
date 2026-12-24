@@ -2547,9 +2547,7 @@ Page(page:$page,perPage:50) {
             force = true
         )
         if (res != null && resetNotification) {
-            val commentNotifications = PrefManager.getVal(PrefName.UnreadCommentNotifications, 0)
-            res.data.user.unreadNotificationCount += commentNotifications
-            PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
+            // only AniList's own are read now; the comments' count goes when their section is opened
             Anilist.unreadNotificationCount = 0
         }
         return res

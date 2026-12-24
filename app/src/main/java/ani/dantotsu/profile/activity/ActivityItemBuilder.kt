@@ -152,17 +152,17 @@ class ActivityItemBuilder {
                     )
                 }
 
-                NotificationType.COMMENT_REPLY,
-                NotificationType.COMMENT_WARNING -> {
-                    val raw = notification.context.orEmpty()
-                    val title = raw.substringBefore("\n").takeIf { raw.contains("\n") && it.isNotBlank() }
-                    NotificationContent(raw, title)
+                // saved as title, new line, text. "Name replied to your comment in Title" says it all
+                // by itself, so a reply drops its title and looks like every other alert from a person
+                NotificationType.COMMENT_REPLY -> {
+                    val text = notification.context.orEmpty().substringAfter("\n")
+                    NotificationContent(text, text.substringBefore(" replied to ", "").takeIf { it.isNotBlank() })
                 }
 
+                NotificationType.COMMENT_WARNING,
                 NotificationType.SUBSCRIPTION -> {
                     val raw = notification.context.orEmpty()
-                    val title = raw.substringBefore(": ").takeIf { raw.contains(": ") && it.isNotBlank() }
-                    NotificationContent(raw, title)
+                    NotificationContent(raw, raw.substringBefore("\n", "").takeIf { it.isNotBlank() })
                 }
 
                 NotificationType.DANTOTSU_UPDATE -> NotificationContent(notification.context.orEmpty())
