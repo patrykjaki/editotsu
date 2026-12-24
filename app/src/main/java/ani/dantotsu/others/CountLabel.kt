@@ -23,14 +23,17 @@ import kotlin.math.ceil
  * (the app's Poppins files have different metrics, so a font change inside a line lifts the label).
  */
 
-/** "Watching 73": the number at 68% of the label's current colour, so it follows the selected state. */
+/** Light enough to step back, still 4.5:1 on every theme (EveryThemeTest). */
+internal const val COUNT_ALPHA = 0.85f
+
+/** "Watching 73": the number in regular weight and the label's own colour, a step lighter, so it follows the selected state. */
 fun Context.labelWithCount(label: CharSequence, count: Int): CharSequence {
     val number = NumberFormat.getIntegerInstance().format(count)
     // an icon-only chip has no label to keep away from
     val gap = if (label.isEmpty()) 0f else 6f * resources.displayMetrics.density
     return SpannableStringBuilder(label).append(
         " $number",
-        CountSpan(number, ResourcesCompat.getFont(this, R.font.poppins_semi_bold), gap, 0.68f),
+        CountSpan(number, ResourcesCompat.getFont(this, R.font.poppins), gap, COUNT_ALPHA),
         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
     )
 }

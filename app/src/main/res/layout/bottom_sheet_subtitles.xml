@@ -447,10 +447,13 @@
                     android:visibility="gone"
                     tools:visibility="visible">
 
-                    <ProgressBar
+                    <com.google.android.material.loadingindicator.LoadingIndicator
+                        style="@style/Widget.Material3.LoadingIndicator"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:indeterminate="true" />
+                        app:containerHeight="24dp"
+                        app:containerWidth="24dp"
+                        app:indicatorSize="19dp" />
 
                     <TextView
                         android:layout_width="wrap_content"

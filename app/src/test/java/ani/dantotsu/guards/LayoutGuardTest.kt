@@ -50,4 +50,12 @@ class LayoutGuardTest {
         }.map { it.name }
         assertEquals(emptyList<String>(), late)
     }
+
+    /** Waiting is shown by the Material loading shape everywhere, never by the platform's old ring. */
+    @Test
+    fun `no layout uses the platform spinner`() {
+        val old = File("src/main/res").walk().filter { it.parentFile.name.startsWith("layout") && it.extension == "xml" }
+            .filter { Regex("<ProgressBar\\b").containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), old)
+    }
 }

@@ -44,12 +44,14 @@
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp">
 
-                <ProgressBar
-                    style="?android:attr/progressBarStyle"
+                <com.google.android.material.loadingindicator.LoadingIndicator
+                    style="@style/Widget.Material3.LoadingIndicator"
                     android:layout_width="32dp"
                     android:layout_height="32dp"
                     android:layout_gravity="center"
-                    android:indeterminate="true" />
+                    app:containerHeight="32dp"
+                    app:containerWidth="32dp"
+                    app:indicatorSize="26dp" />
 
                 <ImageView
                     android:id="@+id/itemMediaImage"

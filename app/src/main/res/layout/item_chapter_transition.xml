@@ -78,11 +78,14 @@
             android:visibility="gone"
             tools:visibility="visible">
 
-            <ProgressBar
+            <com.google.android.material.loadingindicator.LoadingIndicator
+                style="@style/Widget.Material3.LoadingIndicator"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:indeterminate="true"
-                android:indeterminateTint="#B3FFFFFF" />
+                app:indicatorColor="#B3FFFFFF"
+                app:containerHeight="20dp"
+                app:containerWidth="20dp"
+                app:indicatorSize="16dp" />
 
             <TextView
                 android:id="@+id/transitionLoadingText"

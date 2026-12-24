@@ -6,7 +6,6 @@ import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
-import android.widget.ProgressBar
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.MutableLiveData
 import androidx.recyclerview.widget.RecyclerView
@@ -15,11 +14,12 @@ import ani.dantotsu.R
 import ani.dantotsu.currContext
 import ani.dantotsu.databinding.ItemProgressbarBinding
 import ani.dantotsu.snackString
+import com.google.android.material.loadingindicator.LoadingIndicator
 
 class ProgressAdapter(private val horizontal: Boolean = true, searched: Boolean) :
     RecyclerView.Adapter<ProgressAdapter.ProgressViewHolder>() {
     val ready = MutableLiveData(searched)
-    var bar: ProgressBar? = null
+    var bar: LoadingIndicator? = null
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ProgressViewHolder {
         val binding =

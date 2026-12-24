@@ -121,9 +121,9 @@
                     tools:listitem="@layout/item_comments"
                     tools:visibility="visible" />
 
-                <ProgressBar
+                <com.google.android.material.loadingindicator.LoadingIndicator
                     android:id="@+id/commentBottomRefresh"
-                    style="?android:attr/progressBarStyle"
+                    style="@style/Widget.Material3.LoadingIndicator"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|center_horizontal"

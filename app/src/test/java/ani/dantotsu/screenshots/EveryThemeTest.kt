@@ -9,6 +9,7 @@ import androidx.core.graphics.ColorUtils
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ViewThemeMiniPlayerBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.others.COUNT_ALPHA
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager.Companion.Theme
@@ -67,6 +68,27 @@ class EveryThemeTest : ScreenshotTest() {
                 val contrast = ColorUtils.calculateContrast(a, b)
                 if (contrast < needed) bad += "$name ${activity.resources.getResourceEntryName(front)} on " +
                     "${activity.resources.getResourceEntryName(back)}: %.2f, needs $needed".format(contrast)
+            }
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
+    /** "Subs 12": the number is drawn lighter than its word and still has to be readable. */
+    @Test fun countsAreReadable() {
+        val pairs = listOf(
+            M3.attr.colorOnSurface to M3.attr.colorSurface,
+            M3.attr.colorOnSurfaceVariant to M3.attr.colorSurface,
+            M3.attr.colorOnSurfaceVariant to M3.attr.colorSurfaceContainerHigh,
+            M3.attr.colorOnSecondaryContainer to M3.attr.colorSecondaryContainer,
+        )
+        val bad = mutableListOf<String>()
+        inEach { name, activity ->
+            for ((front, back) in pairs) {
+                val under = ColorUtils.setAlphaComponent(activity.getThemeColor(back), 255)
+                val number = ColorUtils.setAlphaComponent(activity.getThemeColor(front), (255 * COUNT_ALPHA).toInt())
+                val contrast = ColorUtils.calculateContrast(number, under)
+                if (contrast < 4.5) bad += "$name ${activity.resources.getResourceEntryName(front)} on " +
+                    "${activity.resources.getResourceEntryName(back)}: %.2f".format(contrast)
             }
         }
         assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
