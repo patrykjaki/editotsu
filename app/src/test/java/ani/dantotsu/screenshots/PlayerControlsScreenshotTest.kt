@@ -1,6 +1,7 @@
 package ani.dantotsu.screenshots
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
@@ -11,6 +12,7 @@ import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
 import ani.dantotsu.media.anime.player.LivelyControls
 import ani.dantotsu.media.anime.player.showActive
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
@@ -92,6 +94,31 @@ class PlayerControlsScreenshotTest : ScreenshotTest() {
         )
         org.junit.Assert.assertEquals(0, frame.findViewById<View>(R.id.exo_bottom_start).measuredWidth)
         org.junit.Assert.assertTrue(frame.findViewById<View>(R.id.exo_bottom_end).measuredWidth > 0)
+    }
+
+    /** The arrow used to hang between the title and the lines below it, and slid down with the song. */
+    @Test fun backStaysOnTheTitlesLine_andPreviousAndNextAreEquallyFarFromPlay() {
+        for (lively in listOf(true, false)) for (song in listOf(true, false)) {
+            val frame = controls { v ->
+                episodeMode(v)
+                v.findViewById<View>(R.id.exo_now_playing).visibility = if (song) View.VISIBLE else View.GONE
+                if (lively) LivelyControls.dress(v)
+            }
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(2392, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            )
+            frame.layout(0, 0, 2392, 1080)
+            fun middle(id: Int) = Rect().also { frame.findViewById<View>(id).run { it.set(0, 0, width, height); (frame as FrameLayout).offsetDescendantRectToMyCoords(this, it) } }
+            val where = "lively=$lively song=$song"
+            assertEquals(where, middle(R.id.exo_ep_sel).centerY(), middle(R.id.exo_back).centerY())
+            assertEquals(where, middle(R.id.exo_lock).centerY(), middle(R.id.exo_back).centerY())
+            if (lively) for (id in listOf(R.id.exo_skip, R.id.exo_bottom_end)) {
+                assertEquals(where, middle(R.id.exo_top_actions).right, middle(id).right)
+            }
+            val play = middle(androidx.media3.ui.R.id.exo_play).centerX()
+            assertEquals(where, (play - middle(R.id.exo_prev_ep).centerX()).toFloat(), (middle(R.id.exo_next_ep).centerX() - play).toFloat(), 1f)
+        }
     }
 
     @Test fun theme() = shot(controls(::themeMode), "player/theme")

@@ -58,12 +58,13 @@
                         app:strokeColor="#38FFFFFF"
                         app:strokeWidth="1dp">
 
+                        <!-- 14 and 12 look equal: the icon brings 2 of its own. The digits sit high in their line, so they move down 1. -->
                         <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="match_parent"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingStart="16dp"
+                            android:paddingStart="14dp"
                             android:paddingEnd="12dp"
                             tools:ignore="UseCompoundDrawables">
 
@@ -75,6 +76,7 @@
                                 android:text="+"
                                 android:textColor="#FFFFFF"
                                 android:textSize="13sp"
+                                android:translationY="1dp"
                                 tools:ignore="HardcodedText" />
 
                             <TextView
@@ -86,6 +88,7 @@
                                 android:text="85"
                                 android:textColor="#FFFFFF"
                                 android:textSize="13sp"
+                                android:translationY="1dp"
                                 tools:ignore="HardcodedText" />
 
                             <ImageView
@@ -457,7 +460,7 @@
                     android:id="@+id/exo_back"
             android:contentDescription="@string/player_cd_back"
                     android:layout_width="48dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="48dp"
                     android:backgroundTint="#00FFFFFF"
                     android:src="@drawable/ic_round_arrow_back_ios_new_24"
                     app:layout_constraintBottom_toBottomOf="parent"

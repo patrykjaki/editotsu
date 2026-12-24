@@ -106,12 +106,12 @@ object LivelyControls {
                 children.forEach(ExpressivePillHelper::squishOnPress)
             }
         }
-        // The pills need air: off the screen edge, and clear of the seekbar and its handle.
+        // The pills need air: off the screen edge, and clear of the seekbar and its handle. All of them end on one line at the right.
         player.margins(R.id.exo_top_actions) { bottomMargin = 0 }
         player.margins(R.id.exo_bottom_row) { bottomMargin = 4f.px; marginEnd = 8f.px }
-        player.margins(R.id.exo_timeline_cont) { bottomMargin = 50f.px }
-        player.margins(R.id.exo_skip_cont) { bottomMargin = 30f.px }
-        player.margins(R.id.exo_skip_timestamp) { bottomMargin = 82f.px }
+        player.margins(R.id.exo_timeline_cont) { bottomMargin = 54f.px }
+        player.margins(R.id.exo_skip_cont) { bottomMargin = 34f.px; marginEnd = 8f.px }
+        player.margins(R.id.exo_skip_timestamp) { bottomMargin = 86f.px; marginEnd = 8f.px }
     }
 
     /** Previous and next stay bare; under the finger a soft shape shows and the icon leans the way it goes. */
