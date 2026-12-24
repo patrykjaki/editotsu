@@ -1,5 +1,6 @@
 package ani.dantotsu.connections.anilist
 
+import ani.dantotsu.profile.User
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -17,6 +18,16 @@ import java.net.UnknownHostException
  * their lenient behavior; only host/connect failures signal AniList-down.
  */
 class StoriesFetchCancellationTest {
+
+    @Test
+    fun `saved stories stay when loading fails, and the same ones don't blink`() {
+        val saved = listOf(User(1, "me", null, null))
+        val newer = listOf(User(1, "me", null, null), User(2, "a friend", null, null))
+        assertTrue("new ones replace them", showFetchedStories(saved, newer))
+        assertFalse("a failed load doesn't", showFetchedStories(saved, emptyList()))
+        assertFalse("the same again changes nothing", showFetchedStories(saved, saved.map { it.copy() }))
+        assertTrue("with nothing saved, a failed load still ends the loading", showFetchedStories(null, emptyList()))
+    }
 
     @Test
     fun `cancelled stories fetch propagates and posts no resolved result`() = runBlocking {

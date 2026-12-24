@@ -69,6 +69,21 @@ class NavTabTest {
     }
 
     @Test
+    fun `changing the bar never changes the button at the top`() {
+        for (saved in listOf(NavTab.DEFAULT, listOf(HOME, NOTIFICATIONS), listOf(HOME, SEARCH, CALENDAR), listOf(HOME)))
+            for (choice in NavTab.TOP_BUTTONS.indices) {
+                val before = NavTab.topButton(choice, saved, all)
+                val settled = NavTab.settledTop(choice, saved)
+                assertEquals("settling changes nothing on Home", before, NavTab.topButton(settled, saved, all))
+                // every tab but the locked one, taken out or put in
+                (NavTab.OPTIONAL - listOfNotNull(before).toSet()).forEach { tab ->
+                    assertEquals("$saved $tab", before, NavTab.topButton(settled, NavTab.toggled(saved, tab), all))
+                }
+            }
+        assertEquals("a reset bar has the search, so it leaves the top", 0, NavTab.settledTop(1, NavTab.DEFAULT))
+    }
+
+    @Test
     fun `the top button is the settings when chosen, or when the chosen one doesn't work`() {
         val rescue = { tab: NavTab -> tab.works(signedIn = true, rescue = true) }
         assertEquals(null, NavTab.topButton(NavTab.TOP_BUTTONS.indexOf(null), NavTab.DEFAULT, all))

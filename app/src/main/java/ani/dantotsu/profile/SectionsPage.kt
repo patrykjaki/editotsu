@@ -4,9 +4,12 @@ import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.settings.saving.PrefManager
 import androidx.core.content.res.ResourcesCompat
 import android.os.Bundle
+import android.text.Layout
+import android.text.TextPaint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -62,9 +65,11 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
 
     protected fun setBadge(position: Int, count: Int) {
         val spec = sections.getOrNull(position) ?: return
-        if (inBar) segments().getOrNull(position)?.text =
-            if (count > 0) requireContext().labelWithCount(spec.label, count) else spec.label
-        else binding.notificationNavBar.setBadge(position, count)
+        if (inBar) {
+            segments().getOrNull(position)?.text =
+                if (count > 0) requireContext().labelWithCount(spec.label, count) else spec.label
+            shareWidth()
+        } else binding.notificationNavBar.setBadge(position, count)
     }
 
     override fun scrollToTop() {
@@ -139,6 +144,20 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
     private fun segments() = (0 until binding.notificationSegments.childCount)
         .map { binding.notificationSegments.getChildAt(it) as MaterialButton }
 
+    /** Four words don't fit in equal parts: each gets its own width, and what is left is the same around all. */
+    private fun shareWidth() {
+        if (sections.size <= 3) return
+        val group = binding.notificationSegments
+        val paint = TextPaint(segments().first().paint).apply { textSize = LABEL_SP * resources.displayMetrics.scaledDensity }
+        val words = segments().map { Layout.getDesiredWidth(it.text, paint) }
+        val room = resources.displayMetrics.widthPixels - 32f.px - 2f.px * words.lastIndex
+        val around = ((room - words.sum()) / words.size).coerceAtLeast(8f.px.toFloat())
+        segments().forEachIndexed { i, segment ->
+            segment.updateLayoutParams<LinearLayout.LayoutParams> { weight = words[i] + around }
+        }
+        group.requestLayout()
+    }
+
     private fun addSegments() {
         val group = binding.notificationSegments
         sections.forEach { spec ->
@@ -149,10 +168,11 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
             segment.maxLines = 1
             segment.typeface = ResourcesCompat.getFont(requireContext(), R.font.poppins_semi_bold)
             if (sections.size > 3) segment.updatePadding(left = 4f.px, right = 4f.px)
-            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(segment, 10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(segment, 10, LABEL_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
             markSegment(segment, null)
             group.addView(segment)
         }
+        shareWidth()
         val ids = segments().map { it.id }
         group.check(ids[selected])
         group.addOnButtonCheckedListener { _, id, checked -> if (checked) select(ids.indexOf(id)) }
@@ -188,5 +208,6 @@ abstract class SectionsPage(@param:StringRes private val title: Int) : Fragment(
 
     private companion object {
         const val STATE_SELECTED_TAB = "selectedTab"
+        const val LABEL_SP = 14
     }
 }

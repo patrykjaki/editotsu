@@ -15,10 +15,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.HapticFeedbackConstantsCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import androidx.dynamicanimation.animation.DynamicAnimation
@@ -143,6 +145,13 @@ class ExpressiveNavPill @JvmOverloads constructor(
                 }
             }
             tab.container.setOnLongClickListener { beginMove(slot) }
+            // one that is off opens nothing but can still be moved, so only screen readers hear "disabled"
+            ViewCompat.setAccessibilityDelegate(tab.container, object : AccessibilityDelegateCompat() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.isEnabled = !isOff(slot)
+                }
+            })
             listOf(R.string.move_left to -1, R.string.move_right to 1).forEach { (label, by) ->
                 ViewCompat.addAccessibilityAction(tab.container, context.getString(label)) { _, _ -> moveTab(slot, by) }
             }
@@ -645,8 +654,6 @@ class ExpressiveNavPill @JvmOverloads constructor(
         off = NavTab.entries.filterNot { it.opens(offlineMode) }.toSet()
         tabs.forEachIndexed { slot, tab ->
             tab.container.alpha = restAlpha(slot)
-            // one that is off can still be taken out of the bar
-            tab.container.isEnabled = arranging || !isOff(slot)
         }
         val rescue = PrefManager.getVal<Boolean>(PrefName.RescueMode)
         val signedIn = if (rescue) MAL.token != null else Anilist.token != null

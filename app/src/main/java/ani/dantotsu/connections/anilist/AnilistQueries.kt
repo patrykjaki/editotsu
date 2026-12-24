@@ -822,16 +822,15 @@ class AnilistQueries {
         null -> WatchNextMediaStatus.UNKNOWN
     }
 
-    private fun loadUserStatusCache(): ArrayList<User>? {
-        val cached = PrefManager.getNullableCustomVal(
-            "user_status_cache",
-            null,
-            UserStatusCache::class.java
-        ) ?: return null
-        val cacheExpired = System.currentTimeMillis() - cached.cachedAt > 15 * 60 * 1000L
-        if (cacheExpired) return null
-        return ArrayList(cached.users)
-    }
+    private fun readUserStatusCache() =
+        PrefManager.getNullableCustomVal("user_status_cache", null, UserStatusCache::class.java)
+
+    private fun loadUserStatusCache(): ArrayList<User>? = readUserStatusCache()
+        ?.takeIf { System.currentTimeMillis() - it.cachedAt <= 15 * 60 * 1000L }?.users
+
+    /** The stories of the last time, however old, to show until the new ones are here. */
+    fun savedUserStatus(): ArrayList<User>? =
+        readUserStatusCache()?.users?.takeIf { it.isNotEmpty() }?.let(::sortUserStatusList)
 
     private fun saveUserStatusCache(users: ArrayList<User>) {
         PrefManager.setCustomVal(
@@ -840,8 +839,14 @@ class AnilistQueries {
         )
     }
 
-    // Upstream 5ffa682b (+ c03efc37 re-login).
+    /** The next load asks AniList again; the old stories stay for [savedUserStatus]. */
     fun invalidateUserStatusCache() {
+        readUserStatusCache()?.let { PrefManager.setCustomVal("user_status_cache", it.copy(cachedAt = 0L)) }
+        Anilist.responseCache.invalidateCategory(AnilistCacheCategory.STORIES)
+    }
+
+    /** For another account: nothing of the last one may show up. */
+    fun clearUserStatusCache() {
         PrefManager.setCustomVal("user_status_cache", null)
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.STORIES)
     }

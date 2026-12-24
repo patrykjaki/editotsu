@@ -2032,6 +2032,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <!-- player buttons, read by screen readers -->
     <string name="nav_tabs">Navigation bar</string>
     <string name="nav_tabs_note">Pick up to %1$d, or hold one and drag it into the bar.</string>
+    <string name="nav_tabs_note_top">Your Home top button is greyed out.</string>
     <string name="nav_downloads">Saved</string>
     <string name="nav_themes">Songs</string>
     <string name="nav_feed">Feed</string>

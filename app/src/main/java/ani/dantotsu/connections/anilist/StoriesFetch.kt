@@ -25,3 +25,10 @@ internal suspend fun fetchUserStatusLenient(
         arrayListOf()
     }
 }
+
+/**
+ * Whether [fetched] replaces the stories on screen. The same ones again would only blink, and an empty
+ * list means the load failed (the own story is always in it), which must not take the saved ones away.
+ */
+internal fun showFetchedStories(shown: List<User>?, fetched: List<User>): Boolean =
+    if (shown.isNullOrEmpty()) true else fetched.isNotEmpty() && fetched != shown

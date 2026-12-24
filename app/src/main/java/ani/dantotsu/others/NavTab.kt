@@ -172,6 +172,17 @@ enum class NavTab(
 
         fun topButton(): NavTab? = topButton(PrefManager.getVal(PrefName.HomeTopButton), shown())
 
+        /** The number to save so that [bar] can change without the button at the top changing with it. */
+        internal fun settledTop(choice: Int, bar: List<NavTab>): Int = TOP_BUTTONS.indexOf(topButton(choice, bar) { true })
+
+        /** Keeps the button Home shows now as the chosen one, and returns it; null for the settings. */
+        fun settleTop(): NavTab? {
+            val choice = PrefManager.getVal<Int>(PrefName.HomeTopButton)
+            val settled = settledTop(choice, shown())
+            if (settled != choice) PrefManager.setVal(PrefName.HomeTopButton, settled)
+            return TOP_BUTTONS[settled]
+        }
+
         /** What has no other way in while it isn't in the bar; the profile sheet lists it. */
         internal fun homeless(bar: List<NavTab>, top: NavTab?, works: (NavTab) -> Boolean = { it.works() }): List<NavTab> =
             listOf(ANIME, MANGA, SEARCH, NOTIFICATIONS).filter { it !in bar && it != top && works(it) }

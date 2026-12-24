@@ -418,7 +418,7 @@ object Anilist {
     fun clearAllCaches() {
         responseCache.clearAll()
         query.invalidateHomePageCache()
-        query.invalidateUserStatusCache()
+        query.clearUserStatusCache()
         query.invalidateBannerCache()
         rateLimiter.reset()
     }

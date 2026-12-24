@@ -150,14 +150,8 @@ class AnilistHomeViewModel : ViewModel() {
     // M6 HOLD Blocker 2: cancellation is not a fetch result — it
     // propagates and nothing is posted.
     suspend fun initUserStatus(forceRefresh: Boolean = false) {
-        val hadExisting = !userStatus.value.isNullOrEmpty()
-        if (userStatus.value == null) {
-            userStatus.postValue(null)
-        }
         val fetched = fetchUserStatusLenient { Anilist.query.getUserStatus(forceRefresh) }
-        if (fetched.isNotEmpty() || !hadExisting || !Anilist.isRateLimited()) {
-            userStatus.postValue(fetched)
-        }
+        if (showFetchedStories(shown = userStatus.value, fetched = fetched)) userStatus.postValue(fetched)
     }
 
     private val hidden: MutableLiveData<ArrayList<Media>> =
@@ -224,8 +218,9 @@ class AnilistHomeViewModel : ViewModel() {
         return animeContinue.value != null || recommendation.value != null || mangaContinue.value != null
     }
 
-    /** The rows saved last time, without waiting for AniList. Only while nothing is shown yet. */
+    /** The rows and stories saved last time, without waiting for AniList. Only while nothing is shown yet. */
     fun showSavedHome() {
+        if (userStatus.value == null) Anilist.query.savedUserStatus()?.let { userStatus.postValue(it) }
         if (animeContinue.value != null || mangaContinue.value != null || recommendation.value != null) return
         val saved = Anilist.query.loadHomePageCacheStale()?.takeIf { it.isNotEmpty() } ?: return
         postHomePageData(saved)

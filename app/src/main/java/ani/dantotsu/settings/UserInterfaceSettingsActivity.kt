@@ -311,7 +311,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
     private fun editNavTabs(host: SettingsHost) = with(host.activity) {
         val b = SheetNavTabsBinding.inflate(layoutInflater)
         val bar = b.navTabsPreview
-        val note = getString(R.string.nav_tabs_note, NavTab.MAX - 1)
+        // the button at the top of Home is locked here, like the tabs of the bar are in its own row
+        var top = NavTab.settleTop()
+        val note = getString(R.string.nav_tabs_note, NavTab.MAX - 1) +
+            if (top == null) "" else " " + getString(R.string.nav_tabs_note_top)
         // a new tab goes where the last one was taken out, so Home stays where it is
         var freed = NavTab.MAX
         val tiles = NavTab.OPTIONAL.associateWith { tab ->
@@ -321,8 +324,8 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             val shown = NavTab.shown()
             tiles.forEach { (tab, tile) ->
                 if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate)
-                tile.locked = tab !in shown && !tab.works()
-                tile.dimmed = !tab.works()
+                tile.locked = tab !in shown && (tab == top || !tab.works())
+                if (!tile.locked) tile.dimmed = !tab.works()
             }
             bar.applyTabs()
         }
@@ -351,6 +354,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             this, getString(R.string.nav_tabs), note, b.root,
             onReset = {
                 NavTab.save(NavTab.DEFAULT)
+                top = NavTab.settleTop()
                 show(animate = true)
             },
             onClose = { host.refresh() },

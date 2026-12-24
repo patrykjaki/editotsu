@@ -62,6 +62,9 @@ class NavPillOrderTest {
         assertEquals(0.38f, feed.alpha, 0.01f)
         feed.performClick()
         assertEquals(emptyList<Int>(), opened)
+        assertTrue("it can still be held and moved", feed.isEnabled && feed.performLongClick())
+        val info = feed.createAccessibilityNodeInfo()
+        assertEquals("a screen reader hears that it is off", false, info.isEnabled)
 
         PrefManager.setVal(PrefName.RescueMode, false)
         pill.refreshAccount()
