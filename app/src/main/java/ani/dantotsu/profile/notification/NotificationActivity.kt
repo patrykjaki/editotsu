@@ -22,7 +22,7 @@ class NotificationsPage : SectionsPage(R.string.notifications) {
         Kind(NotificationType.USER, R.drawable.ic_round_person_24, R.string.notif_tab_user, PrefName.UnreadUserNotifications),
         Kind(NotificationType.MEDIA, R.drawable.ic_round_movie_filter_24, R.string.media, PrefName.UnreadMediaNotifications),
         Kind(
-            NotificationType.SUBSCRIPTION, R.drawable.ic_round_notifications_active_24, R.string.notif_tab_subs,
+            NotificationType.SUBSCRIPTION, R.drawable.ic_round_subscriptions_24, R.string.notif_tab_subs,
             PrefName.UnreadSubscriptionNotifications,
         ),
         Kind(NotificationType.COMMENT, R.drawable.ic_round_comment_24, R.string.comments, PrefName.UnreadCommentNotifications)

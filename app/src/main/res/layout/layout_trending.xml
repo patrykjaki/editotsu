@@ -29,7 +29,6 @@
                 style="@style/Widget.Material3.CardView.Filled"
                 android:layout_width="0dp"
                 android:layout_height="56dp"
-                android:layout_marginEnd="12dp"
                 android:layout_weight="1"
                 android:clickable="true"
                 android:focusable="true"
@@ -68,35 +67,6 @@
                         android:textSize="16sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-            <FrameLayout
-                android:id="@+id/userAvatarFrame"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:id="@+id/userAvatarContainer"
-                    style="@style/Widget.Material3.CardView.Filled"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                    app:cardCornerRadius="24dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/userAvatar"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:contentDescription="@string/settings"
-                        android:scaleType="center"
-                        app:srcCompat="@drawable/ic_round_settings_24"
-                        app:tint="?attr/colorOnSurfaceVariant"
-                        tools:ignore="ImageContrastCheck" />
-
-                </com.google.android.material.card.MaterialCardView>
-            </FrameLayout>
-
         </LinearLayout>
 
         <com.google.android.material.loadingindicator.LoadingIndicator

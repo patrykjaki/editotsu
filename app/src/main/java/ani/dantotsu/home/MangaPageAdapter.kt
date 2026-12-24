@@ -8,11 +8,10 @@ import ani.dantotsu.connections.anilist.HomeRail
 import ani.dantotsu.databinding.ItemMangaPageBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.media.SearchActivity
-import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefName
 
 class MangaPageAdapter : HomePageAdapter<ItemMangaPageBinding>(
-    "MANGA", SettingsDialogFragment.Companion.PageType.MANGA, PrefName.PopularMangaList,
+    "MANGA", PrefName.PopularMangaList,
 ) {
     override val popularHeadingWith = HomeRail.MOST_FAVOURITE
 

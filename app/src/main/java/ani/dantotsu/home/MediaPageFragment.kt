@@ -161,7 +161,7 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
                         viewPager = header.trendingViewPager,
                     )
                 )
-                header.updateAvatar()
+                bottomBarOrNull?.refreshAccount()
             }
         }
         val bar = bottomBarOrNull
@@ -191,10 +191,10 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
     private suspend fun refresh(scope: LifecycleCoroutineScope) {
         val context = context?.applicationContext ?: return
         if (PrefManager.getVal(PrefName.RescueMode)) {
-            header.updateAvatar()
+            bottomBarOrNull?.refreshAccount()
         } else withContext(Dispatchers.IO) {
             Anilist.userid = PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)?.toIntOrNull()
-            getUserId(context) { scope.launch(Dispatchers.Main) { header.updateAvatar() } }
+            getUserId(context) { scope.launch(Dispatchers.Main) { bottomBarOrNull?.refreshAccount() } }
         }
         val pulled = bindingOrNull?.pageRefresh?.isRefreshing == true
         if (pulled) header.showSkeletons()
@@ -211,7 +211,6 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
             bindingOrNull?.root?.requestApplyInsets()
             bindingOrNull?.root?.requestLayout()
         }
-        if (bindingOrNull != null) header.updateNotificationCount()
         super.onResume()
     }
 

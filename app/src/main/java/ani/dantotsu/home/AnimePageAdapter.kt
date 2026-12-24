@@ -10,11 +10,10 @@ import ani.dantotsu.loadImage
 import ani.dantotsu.media.CalendarActivity
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
-import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefName
 
 class AnimePageAdapter : HomePageAdapter<ItemAnimePageBinding>(
-    "ANIME", SettingsDialogFragment.Companion.PageType.ANIME, PrefName.PopularAnimeList,
+    "ANIME", PrefName.PopularAnimeList,
 ) {
     lateinit var onSeasonClick: ((Int) -> Unit)
     lateinit var onSeasonLongClick: ((Int) -> Boolean)

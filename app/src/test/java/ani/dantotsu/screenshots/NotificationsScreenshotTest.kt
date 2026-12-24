@@ -8,10 +8,7 @@ import ani.dantotsu.others.showBadge
 import ani.dantotsu.others.ExpressiveTabPill
 import ani.dantotsu.databinding.LayoutTrendingBinding
 import ani.dantotsu.databinding.FragmentHomeBinding
-import android.graphics.drawable.ColorDrawable
 import android.widget.FrameLayout
-import android.widget.ImageView
-import ani.dantotsu.others.showDot
 import android.widget.LinearLayout
 import android.text.Layout
 import android.view.View
@@ -102,7 +99,7 @@ class NotificationsScreenshotTest : ScreenshotTest() {
         shot("notifications/badges_dark_large")
     }
 
-    /** The bell on Home, the button beside the search and the floating pill share one badge. */
+    /** The bell on Home and the floating pill share one badge; the search has its row for itself. */
     @Test fun every_badge_looks_the_same() = drawBadges("notifications/badge_places")
 
     @Test @Config(qualifiers = "+night")
@@ -123,15 +120,11 @@ class NotificationsScreenshotTest : ScreenshotTest() {
         val header = FrameLayout(activity)
         val trending = LayoutTrendingBinding.inflate(activity.layoutInflater, header)
         trending.titleContainer.visibility = View.VISIBLE
-        trending.userAvatar.imageTintList = null
-        trending.userAvatar.setImageDrawable(ColorDrawable(0xFFB08968.toInt()))
-        trending.userAvatar.scaleType = ImageView.ScaleType.FIT_XY
-        trending.userAvatarFrame.showDot(true, iconDp = 38)
         column.addView(header, LinearLayout.LayoutParams(-1, 700))
         val pill = ExpressiveTabPill(activity)
         column.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { topMargin = 60 })
         pill.setTabs(
-            listOf(R.drawable.ic_round_person_24, R.drawable.ic_round_movie_filter_24, R.drawable.ic_round_notifications_active_24, R.drawable.ic_round_comment_24)
+            listOf(R.drawable.ic_round_person_24, R.drawable.ic_round_movie_filter_24, R.drawable.ic_round_subscriptions_24, R.drawable.ic_round_comment_24)
                 .map { ExpressiveTabPill.TabSpec(it, "User") },
             initialIndex = 0,
         )

@@ -3,14 +3,10 @@ package ani.dantotsu.home
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LayoutAnimationController
-import android.widget.ImageView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,30 +14,22 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.MediaPageTransformer
 import ani.dantotsu.R
-import ani.dantotsu.connections.anilist.Anilist
-import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.databinding.LayoutTrendingBinding
 import ani.dantotsu.getThemeColor
-import ani.dantotsu.loadImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.MediaListViewActivity
 import ani.dantotsu.media.SearchActivity
-import ani.dantotsu.openLinkInCustomTab
-import ani.dantotsu.profile.ProfileActivity
 import ani.dantotsu.px
-import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.setSlideIn
 import ani.dantotsu.setSlideUp
-import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
-import ani.dantotsu.others.showDot
 import com.google.android.material.R as MaterialR
 
 /**
- * Shared header, trending ViewPager2 auto-scroller, avatar/notification badge, and horizontal rail
+ * Shared header, trending ViewPager2 auto-scroller and horizontal rail
  * helpers used by both [AnimePageAdapter] and [MangaPageAdapter].
  */
 internal class TrendingPageChrome {
@@ -51,22 +39,17 @@ internal class TrendingPageChrome {
     private var trendRun: Runnable? = null
     private var trendCallback: ViewPager2.OnPageChangeCallback? = null
     private var entranceAnimated = false
-    private var loadedAvatarUrl: String? = null
 
     fun bindHeader(
         root: View,
         searchType: String,
-        pageType: SettingsDialogFragment.Companion.PageType,
-        ready: Boolean,
     ): ViewPager2 {
         val tb = LayoutTrendingBinding.bind(root)
-        if (tb.root !== trendingBinding?.root) loadedAvatarUrl = null
         trendingBinding = tb
 
         val surfaceHigh = root.context.getThemeColor(MaterialR.attr.colorSurfaceContainerHigh)
         val pillBg = (surfaceHigh and 0x00FFFFFF) or 0xE0000000.toInt()
         tb.searchBar.setCardBackgroundColor(pillBg)
-        tb.userAvatarContainer.setCardBackgroundColor(pillBg)
         tb.titleContainer.updatePadding(top = statusBarHeight)
 
         val smallView: Boolean = PrefManager.getVal(PrefName.SmallView)
@@ -80,9 +63,6 @@ internal class TrendingPageChrome {
             bottomMargin = if (smallView) (108f).px / 2 else 0
         }
 
-        updateAvatar(ready)
-        updateNotificationCount()
-
         tb.searchBarText.text = root.context.getString(R.string.search)
         tb.searchBar.setOnClickListener {
             val context = root.context
@@ -91,30 +71,6 @@ internal class TrendingPageChrome {
                 Intent(context, SearchActivity::class.java).putExtra("type", searchType),
                 null,
             )
-        }
-
-        tb.userAvatar.setSafeOnClickListener {
-            SettingsDialogFragment.newInstance(pageType)
-                .show((it.context as AppCompatActivity).supportFragmentManager, "dialog")
-        }
-        tb.userAvatar.setOnLongClickListener { view ->
-            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-            if (!rescueMode) {
-                ContextCompat.startActivity(
-                    view.context,
-                    Intent(view.context, ProfileActivity::class.java).putExtra("userId", Anilist.userid),
-                    null,
-                )
-            } else {
-                val malUsername = MAL.username
-                if (!malUsername.isNullOrBlank()) {
-                    openLinkInCustomTab("https://myanimelist.net/profile/$malUsername")
-                } else {
-                    ani.dantotsu.toast(view.context.getString(R.string.rescue_mode_active))
-                }
-            }
-            false
         }
 
         return tb.trendingViewPager
@@ -161,32 +117,6 @@ internal class TrendingPageChrome {
                 container.layoutAnimation = LayoutAnimationController(setSlideIn(), 0.25f)
             }
         }
-    }
-
-    fun updateAvatar(ready: Boolean) {
-        val tb = trendingBinding ?: return
-        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        val avatarUrl = if (rescueMode) MAL.avatar else Anilist.avatar
-        if (avatarUrl != null && ready) {
-            if (avatarUrl == loadedAvatarUrl && tb.userAvatar.drawable != null) return
-            loadedAvatarUrl = avatarUrl
-            tb.userAvatar.scaleType = ImageView.ScaleType.FIT_CENTER
-            tb.userAvatar.loadImage(avatarUrl)
-            tb.userAvatar.imageTintList = null
-            ani.dantotsu.bottomBarOrNull?.refreshAccount()
-        } else if (avatarUrl == null && loadedAvatarUrl != null) {
-            loadedAvatarUrl = null
-            tb.userAvatar.setImageResource(R.drawable.ic_round_settings_24)
-            ani.dantotsu.bottomBarOrNull?.refreshAccount()
-        }
-    }
-
-    fun updateNotificationCount() {
-        val tb = trendingBinding ?: return
-        val isRescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        val shown = !isRescueMode && PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot)
-        // your picture, so a dot like the one in the navigation bar
-        tb.userAvatarFrame.showDot(shown && Anilist.unreadNotificationCount > 0, iconDp = 38)
     }
 
     companion object {

@@ -20,7 +20,6 @@ import ani.dantotsu.media.GenreActivity
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.setSlideUp
-import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
@@ -28,7 +27,6 @@ import ani.dantotsu.statusBarHeight
 /** The top of the Anime or Manga page, above the popular list: carousel, shortcuts and rails. */
 abstract class HomePageAdapter<B : ViewBinding>(
     private val type: String,
-    private val pageType: SettingsDialogFragment.Companion.PageType,
     private val includeListPref: PrefName,
 ) : RecyclerView.Adapter<HomePageAdapter.PageViewHolder<B>>() {
 
@@ -66,8 +64,6 @@ abstract class HomePageAdapter<B : ViewBinding>(
         trendingViewPager = chrome.bindHeader(
             root = binding.root,
             searchType = type,
-            pageType = pageType,
-            ready = ready.value == true,
         )
         onBind(binding)
         binding.includeList().apply {
@@ -108,11 +104,5 @@ abstract class HomePageAdapter<B : ViewBinding>(
             binding.popularHeading().visibility = View.VISIBLE
             binding.popularHeading().startAnimation(setSlideUp())
         }
-    }
-
-    fun updateAvatar() = chrome.updateAvatar(ready.value == true)
-
-    fun updateNotificationCount() {
-        if (bindingOrNull != null) chrome.updateNotificationCount()
     }
 }

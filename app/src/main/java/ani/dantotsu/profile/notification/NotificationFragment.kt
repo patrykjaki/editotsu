@@ -169,7 +169,7 @@ class NotificationFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             val (messageRes, iconRes) = when (type) {
                 USER -> R.string.notif_empty_user to R.drawable.ic_round_person_24
                 MEDIA -> R.string.notif_empty_media to R.drawable.ic_round_movie_filter_24
-                SUBSCRIPTION -> R.string.notif_empty_subs to R.drawable.ic_round_notifications_none_24
+                SUBSCRIPTION -> R.string.notif_empty_subs to R.drawable.ic_round_subscriptions_24
                 COMMENT -> R.string.notif_empty_comments to R.drawable.ic_round_comment_24
                 ONE -> R.string.nothing_here to R.drawable.ic_round_notifications_none_24
             }
