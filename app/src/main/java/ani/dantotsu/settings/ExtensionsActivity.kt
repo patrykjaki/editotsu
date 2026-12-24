@@ -15,6 +15,7 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -27,8 +28,8 @@ import ani.dantotsu.R
 import ani.dantotsu.databinding.ActivityExtensionsBinding
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
-import ani.dantotsu.others.ExpressivePillHelper
 import ani.dantotsu.others.LanguageMapper
+import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.others.setDropdownText
 import ani.dantotsu.parsers.ParserTestActivity
 import ani.dantotsu.parsers.novel.NovelExtensionManager
@@ -40,7 +41,6 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.tabs.TabLayout
 import ani.dantotsu.cloudstream.CloudstreamExtensionManager
 import ani.dantotsu.cloudstream.ExtensionPlatform
@@ -139,6 +139,7 @@ class ExtensionsActivity : AppCompatActivity() {
             searchView.hint = getString(searchHint(type))
             showLanguageChip(installed)
             updateInstalledBar(type, installed)
+            labelTabs()
         }
 
         fun selectPage(smoothStatusSwitch: Boolean) {
@@ -234,10 +235,13 @@ class ExtensionsActivity : AppCompatActivity() {
             openRepositories(currentType)
         }
         binding.extensionsMenuButton.setOnClickListener { showMenu(it) }
-        ExpressivePillHelper.squishOnPress(binding.extensionsPlatformLogo)
-        binding.extensionsPlatformLogo.setOnClickListener {
+        binding.extensionsTitleBlock.setOnClickListener {
             ExtensionPlatformPicker.show(this, platform) { picked -> switchPlatform(picked) }
         }
+        ViewCompat.replaceAccessibilityAction(
+            binding.extensionsTitleBlock, AccessibilityActionCompat.ACTION_CLICK,
+            getString(R.string.extensions_platform_switch), null,
+        )
 
         clearSearchBackCallback = object : OnBackPressedCallback(false) {
             override fun handleOnBackPressed() {
@@ -301,17 +305,17 @@ class ExtensionsActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     animeManager.installedExtensionsFlow.collect { list ->
-                        updateTabBadge(MediaType.ANIME, list.count { it.hasUpdate })
+                        showUpdateCount(MediaType.ANIME, list.count { it.hasUpdate })
                     }
                 }
                 launch {
                     mangaManager.installedExtensionsFlow.collect { list ->
-                        updateTabBadge(MediaType.MANGA, list.count { it.hasUpdate })
+                        showUpdateCount(MediaType.MANGA, list.count { it.hasUpdate })
                     }
                 }
                 launch {
                     novelManager.allInstalledExtensionsFlow.collect { list ->
-                        updateTabBadge(MediaType.NOVEL, list.count(ExtensionUpdateAll::novelHasUpdate))
+                        showUpdateCount(MediaType.NOVEL, list.count(ExtensionUpdateAll::novelHasUpdate))
                     }
                 }
                 launch {
@@ -330,23 +334,28 @@ class ExtensionsActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateTabBadge(type: MediaType, count: Int) {
-        val tab = binding.extensionsTypeTabs.getTabAt(ExtensionPages.tabIndexOf(type)) ?: return
-        if (count > 0) {
-            tab.orCreateBadge.apply {
-                isVisible = true
-                number = count
-                maxCharacterCount = 3
-                // an update is not an error: the accent, not the library's red
-                backgroundColor = MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
-                badgeTextColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary)
-                // Default anchoring puts the badge over the label's last letters; move it past the
-                // text and down onto its line.
-                horizontalOffsetWithText = -(5 * resources.displayMetrics.density).toInt()
-                verticalOffsetWithText = (7 * resources.displayMetrics.density).toInt()
+    private val pendingUpdates = HashMap<MediaType, Int>()
+
+    internal fun showUpdateCount(type: MediaType, count: Int) {
+        pendingUpdates[type] = count
+        labelTabs()
+    }
+
+    /** Waiting updates stand after a tab's name, except where "Update all" already counts them. */
+    private fun labelTabs() {
+        val onInstalled = binding.extensionsStatusToggle.checkedButtonId != R.id.extensionsStatusAvailable
+        ExtensionPages.TYPES.forEach { type ->
+            val tab = binding.extensionsTypeTabs.getTabAt(ExtensionPages.tabIndexOf(type)) ?: return@forEach
+            val label = getString(typeLabel(type))
+            val count = pendingUpdates[type] ?: 0
+            if (count == 0 || (type == currentType && onInstalled)) {
+                tab.text = label
+                tab.contentDescription = null
+            } else {
+                tab.text = labelWithCount(label, count)
+                tab.contentDescription =
+                    "$label, " + resources.getQuantityString(R.plurals.extensions_refresh_updates, count, count)
             }
-        } else {
-            tab.removeBadge()
         }
     }
 
@@ -631,7 +640,9 @@ class ExtensionsActivity : AppCompatActivity() {
         binding.extensionsTabsDivider.isVisible = !show
         binding.extensionsFilterBar.isVisible = !show
         binding.extensionsReposButton.isVisible = !show
-        binding.extensionsPlatformLogo.isVisible = !show
+        binding.extensionsPlatform.isVisible = !show
+        binding.extensionsTitleBlock.isClickable = !show
+        binding.extensionsTitleBlock.isFocusable = !show
         binding.extensionsMenuButton.isVisible = !show
         binding.fragmentExtensionsContainer.isGone = !show
         binding.extensions.text = if (show && title != null) title else getString(R.string.extensions)

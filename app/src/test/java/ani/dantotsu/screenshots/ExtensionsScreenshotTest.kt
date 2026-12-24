@@ -2,9 +2,12 @@ package ani.dantotsu.screenshots
 
 import android.widget.AutoCompleteTextView
 import ani.dantotsu.R
+import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.ExtensionsActivity
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.tabs.TabLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
 
@@ -33,4 +36,22 @@ class ExtensionsScreenshotTest : ScreenshotTest() {
     @Test fun anime_no_repositories() = open(ANIME, available = true, name = "extensions/anime_no_repos")
     @Test fun manga_no_repositories() = open(MANGA, available = true, name = "extensions/manga_no_repos")
     @Test fun search_no_match() = open(ANIME, available = false, query = "zzz", name = "extensions/search_no_match")
+
+    /** The page's own "Update all" counts them, so its tab doesn't; every other page needs the number. */
+    @Test fun waiting_updates_stand_on_the_tabs() {
+        val activity = Robolectric.buildActivity(ExtensionsActivity::class.java).setup().get()
+        idle()
+        val tabs = activity.findViewById<TabLayout>(R.id.extensionsTypeTabs)
+        fun labels() = List(3) { tabs.getTabAt(it)!!.text.toString() }
+        val plain = labels()
+        activity.showUpdateCount(MediaType.ANIME, 2)
+        activity.showUpdateCount(MediaType.MANGA, 5)
+        assertEquals(plain[ANIME], labels()[ANIME])
+        assertTrue(labels()[MANGA].endsWith("5"))
+        activity.findViewById<MaterialButtonToggleGroup>(R.id.extensionsStatusToggle).check(R.id.extensionsStatusAvailable)
+        idle(1000)
+        assertTrue(labels()[ANIME].endsWith("2"))
+        assertEquals(plain[NOVEL], labels()[NOVEL])
+        shot("extensions/updates_waiting")
+    }
 }
