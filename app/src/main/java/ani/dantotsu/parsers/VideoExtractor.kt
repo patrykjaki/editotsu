@@ -3,6 +3,9 @@ package ani.dantotsu.parsers
 import ani.dantotsu.FileUrl
 import eu.kanade.tachiyomi.animesource.model.Track
 import java.io.Serializable
+import java.net.URL
+import java.net.URLDecoder
+import java.util.Locale
 
 /**
  * Used to extract videos from a specific video host,
@@ -264,5 +267,49 @@ fun preferredPlayableFallback(
         ?: extractors?.firstOrNull { it.videos.isNotEmpty() }
 
 enum class SubtitleType {
-    VTT, ASS, SRT, UNKNOWN
+    VTT, ASS, SRT, UNKNOWN;
+
+    companion object {
+        /** What a subtitle link says it is, by its own ending or by a file named inside its query. */
+        fun fromUrl(url: String): SubtitleType {
+            val normalizedUrl = url.substringBefore('#').substringBefore('?')
+            val fromPath = ofEnding(normalizedUrl)
+            if (fromPath != UNKNOWN) return fromPath
+
+            val encodedCandidate =
+                try {
+                    val query = URL(url).query ?: return UNKNOWN
+                    query
+                        .split('&')
+                        .asSequence()
+                        .mapNotNull { part ->
+                            val idx = part.indexOf('=')
+                            if (idx == -1) null else URLDecoder.decode(part.substring(idx + 1), "UTF-8")
+                        }.firstOrNull { value ->
+                            ofEnding(value) != UNKNOWN
+                        }
+                } catch (_: Exception) {
+                    null
+                }
+
+            return ofEnding(encodedCandidate ?: "")
+        }
+
+        private fun ofEnding(value: String): SubtitleType {
+            val lower = value.lowercase(Locale.ROOT)
+            return when {
+                hasExtensionMarker(lower, ".vtt") -> VTT
+                hasExtensionMarker(lower, ".ass", ".ssa") -> ASS
+                hasExtensionMarker(lower, ".srt") -> SRT
+                else -> UNKNOWN
+            }
+        }
+
+        private fun hasExtensionMarker(value: String, vararg extensions: String): Boolean {
+            val base = value.substringBefore('#').substringBefore('?').substringBefore('&')
+            return extensions.any { ext ->
+                base.endsWith(ext)
+            }
+        }
+    }
 }

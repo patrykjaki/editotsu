@@ -20,12 +20,21 @@ class CloudstreamRelay(private val client: () -> OkHttpClient) : NanoHTTPD("127.
 
     private class Source(val client: OkHttpClient, val headers: Map<String, String>)
 
+    /** Addresses for everything that loads with the same headers through the same plugin code. */
+    inner class Route internal constructor(private val key: String) {
+        /** [fallbackEnding] says what [url] is when its own ending doesn't. */
+        fun address(url: String, fallbackEnding: String?): String = address(key, url, fallbackEnding)
+    }
+
     /** The last few videos; an episode opened long before is asked for again anyway. */
     private val sources = object : LinkedHashMap<String, Source>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Source>) = size > KEEP
     }
 
-    fun open(url: String, playlist: Boolean, headers: Map<String, String>, interceptor: Interceptor): String {
+    fun open(url: String, playlist: Boolean, headers: Map<String, String>, interceptor: Interceptor): String =
+        route(headers, interceptor).address(url, if (playlist) "m3u8" else null)
+
+    fun route(headers: Map<String, String>, interceptor: Interceptor): Route {
         synchronized(this) { if (!isAlive) start(SOCKET_READ_TIMEOUT, true) }
         val key = UUID.randomUUID().toString()
         val source = Source(
@@ -34,7 +43,7 @@ class CloudstreamRelay(private val client: () -> OkHttpClient) : NanoHTTPD("127.
             headers.filterKeys { !it.equals("Accept-Encoding", ignoreCase = true) },
         )
         synchronized(sources) { sources[key] = source }
-        return address(key, url, if (playlist) "m3u8" else null)
+        return Route(key)
     }
 
     private fun address(key: String, url: String, fallbackEnding: String?): String {
@@ -92,7 +101,7 @@ class CloudstreamRelay(private val client: () -> OkHttpClient) : NanoHTTPD("127.
     private fun plain(status: Response.Status, text: String) = newFixedLengthResponse(status, MIME_PLAINTEXT, text)
 
     companion object {
-        private const val KEEP = 32
+        private const val KEEP = 64
         private const val PLAYLIST_START = "#EXTM3U"
         private const val BOM = "\uFEFF"
 
@@ -103,7 +112,6 @@ class CloudstreamRelay(private val client: () -> OkHttpClient) : NanoHTTPD("127.
 
         private val shared by lazy { CloudstreamRelay { okHttpClient } }
 
-        fun open(url: String, playlist: Boolean, headers: Map<String, String>, interceptor: Interceptor): String =
-            shared.open(url, playlist, headers, interceptor)
+        fun route(headers: Map<String, String>, interceptor: Interceptor): Route = shared.route(headers, interceptor)
     }
 }

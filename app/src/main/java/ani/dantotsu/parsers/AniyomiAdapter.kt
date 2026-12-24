@@ -53,7 +53,6 @@ import java.io.UnsupportedEncodingException
 import java.net.MalformedURLException
 import java.net.URL
 import java.net.URLDecoder
-import java.util.Locale
 
 /** Seasons of one show fetched at the same time; more risks HTTP 429 from the site. */
 private const val SEASON_FETCH_PARALLELISM = 3
@@ -917,50 +916,9 @@ class VideoServerPassthrough(private val videoServer: VideoServer) : VideoExtrac
     }
 
     private suspend fun findSubtitleType(url: String): SubtitleType {
-        val typeFromUrl = findSubtitleTypeFromUrl(url)
+        val typeFromUrl = SubtitleType.fromUrl(url)
         if (typeFromUrl != SubtitleType.UNKNOWN) return typeFromUrl
         return SubtitleDownloader.loadSubtitleType(url)
-    }
-
-    private fun findSubtitleTypeFromUrl(url: String): SubtitleType {
-        val normalizedUrl = url.substringBefore('#').substringBefore('?')
-        val fromPath = extensionToSubtitleType(normalizedUrl)
-        if (fromPath != SubtitleType.UNKNOWN) return fromPath
-
-        val encodedCandidate =
-            try {
-                val query = URL(url).query ?: return SubtitleType.UNKNOWN
-                query
-                    .split('&')
-                    .asSequence()
-                    .mapNotNull { part ->
-                        val idx = part.indexOf('=')
-                        if (idx == -1) null else URLDecoder.decode(part.substring(idx + 1), "UTF-8")
-                    }.firstOrNull { value ->
-                        extensionToSubtitleType(value) != SubtitleType.UNKNOWN
-                    }
-            } catch (_: Exception) {
-                null
-            }
-
-        return extensionToSubtitleType(encodedCandidate ?: "")
-    }
-
-    private fun extensionToSubtitleType(value: String): SubtitleType {
-        val lower = value.lowercase(Locale.ROOT)
-        return when {
-            hasExtensionMarker(lower, ".vtt") -> SubtitleType.VTT
-            hasExtensionMarker(lower, ".ass", ".ssa") -> SubtitleType.ASS
-            hasExtensionMarker(lower, ".srt") -> SubtitleType.SRT
-            else -> SubtitleType.UNKNOWN
-        }
-    }
-
-    private fun hasExtensionMarker(value: String, vararg extensions: String): Boolean {
-        val base = value.substringBefore('#').substringBefore('?').substringBefore('&')
-        return extensions.any { ext ->
-            base.endsWith(ext)
-        }
     }
 }
 

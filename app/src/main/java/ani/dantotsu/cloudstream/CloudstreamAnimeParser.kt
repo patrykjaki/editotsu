@@ -7,6 +7,7 @@ import ani.dantotsu.parsers.AnimeParser
 import ani.dantotsu.parsers.Episode
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.parsers.Subtitle
+import ani.dantotsu.parsers.SubtitleType
 import ani.dantotsu.parsers.Video
 import ani.dantotsu.parsers.VideoContainer
 import ani.dantotsu.parsers.VideoExtractor
@@ -57,8 +58,8 @@ class CloudstreamAnimeParser(
 
     override val iconUrl: String? = null
 
-    /** Every link handed out, with its episode's subtitles: the next episode may load while this one plays. */
-    private val linksByUrl = ConcurrentHashMap<String, Pair<ExtractorLink, List<SubtitleFile>>>()
+    /** Every server handed out, by its first link, with its episode's subtitles: the next episode may load while this one plays. */
+    private val linksByUrl = ConcurrentHashMap<String, Pair<List<ExtractorLink>, List<SubtitleFile>>>()
 
     /** Whether the title loaded last has both; they are two lists of the same title. */
     @Volatile
@@ -174,15 +175,32 @@ class CloudstreamAnimeParser(
             return emptyList()
         }
         Logger.log("Cloudstream: ${api.name} returned ${links.size} video servers and ${subtitles.size} subtitles")
-        return links.mapNotNull { link ->
-            val url = link.url.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            linksByUrl[url] = link to subtitles
-            VideoServer(
-                name = link.name.ifBlank { link.source.ifBlank { name } },
-                embed = FileUrl(url, link.getAllHeaders()),
-            )
-        }.distinctBy { it.embed.url }
+        return servers(links).map { (name, qualities) ->
+            val first = qualities.first()
+            linksByUrl[first.url] = qualities to subtitles
+            VideoServer(name = name, embed = FileUrl(first.url, first.getAllHeaders()))
+        }
     }
+
+    /**
+     * Plugins send each quality of a server as a link of its own with the same name, and the app tells
+     * servers apart by name. So those become one server, best quality first; a second link of the same
+     * quality is another server.
+     */
+    private fun servers(links: List<ExtractorLink>): List<Pair<String, List<ExtractorLink>>> =
+        links.filter { it.url.isNotBlank() }
+            .distinctBy { it.url }
+            .groupBy { it.name.ifBlank { it.source.ifBlank { name } } }
+            .flatMap { (name, sameName) ->
+                val servers = mutableListOf<MutableList<ExtractorLink>>()
+                sameName.forEach { link ->
+                    val server = servers.firstOrNull { server -> server.none { it.knownQuality() == link.knownQuality() } }
+                    if (server != null) server += link else servers += mutableListOf(link)
+                }
+                servers.mapIndexed { index, server ->
+                    (if (index == 0) name else "$name ${index + 1}") to server.sortedByDescending { it.knownQuality() ?: 0 }
+                }
+            }
 
     /**
      * One dead host can take a minute to give up, so with a server in hand the rest get a few
@@ -225,15 +243,25 @@ class CloudstreamAnimeParser(
     }
 
     override suspend fun getVideoExtractor(server: VideoServer): VideoExtractor? {
-        val (link, subtitles) = linksByUrl[server.embed.url] ?: return null
-        return CloudstreamVideoExtractor(server, link.toVideo(relayed(link)), subtitles)
+        val (links, subtitles) = linksByUrl[server.embed.url] ?: return null
+        val videos = links.map { link ->
+            link.toVideo(Loader(link).file(link.url, link.getAllHeaders(), if (link.type == ExtractorLinkType.M3U8) "m3u8" else null))
+        }
+        return CloudstreamVideoExtractor(server, videos, subtitles, Loader(links.first()))
     }
 
-    /** Some plugins unscramble their videos while they load; those play through [CloudstreamRelay]. */
-    private fun relayed(link: ExtractorLink): FileUrl {
-        val interceptor = runCatching { api.getVideoInterceptor(link) }.getOrNull()
-            ?: return FileUrl(link.url, link.getAllHeaders())
-        return FileUrl(CloudstreamRelay.open(link.url, link.type == ExtractorLinkType.M3U8, link.getAllHeaders(), interceptor))
+    /**
+     * Some plugins unscramble a link's videos and subtitles while they load; those play through
+     * [CloudstreamRelay], the rest straight from the site.
+     */
+    private inner class Loader(link: ExtractorLink) {
+        private val interceptor = runCatching { api.getVideoInterceptor(link) }.getOrNull()
+        private val routes = HashMap<Map<String, String>, CloudstreamRelay.Route>()
+
+        fun file(url: String, headers: Map<String, String>, ending: String?): FileUrl {
+            val interceptor = interceptor ?: return FileUrl(url, headers)
+            return FileUrl(routes.getOrPut(headers) { CloudstreamRelay.route(headers, interceptor) }.address(url, ending))
+        }
     }
 
     private companion object {
@@ -244,23 +272,31 @@ class CloudstreamAnimeParser(
 
     private class CloudstreamVideoExtractor(
         override val server: VideoServer,
-        private val video: Video,
-        private val subtitleFiles: List<SubtitleFile>,
+        private val found: List<Video>,
+        @Transient private val subtitleFiles: List<SubtitleFile>,
+        // Holds the plugin, so it stays out of anything Android saves.
+        @Transient private val loader: Loader,
     ) : VideoExtractor() {
         override suspend fun extract(): VideoContainer = VideoContainer(
-            videos = listOf(video),
+            videos = found,
             subtitles = subtitleFiles.mapNotNull { subtitle ->
-                subtitle.url?.takeIf { it.isNotBlank() }?.let {
-                    Subtitle(language = subtitle.lang.ifBlank { "Unknown" }, url = it)
-                }
+                val url = subtitle.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val type = SubtitleType.fromUrl(url).takeUnless { it == SubtitleType.UNKNOWN } ?: SubtitleType.VTT
+                Subtitle(
+                    language = subtitle.lang.ifBlank { "Unknown" },
+                    file = loader.file(url, subtitle.headers.orEmpty(), type.name.lowercase()),
+                    type = type,
+                )
             },
         )
     }
 }
 
+/** "Unknown" is a number too. */
+private fun ExtractorLink.knownQuality(): Int? = quality.takeIf { it > 0 && it != Qualities.Unknown.value }
+
 private fun ExtractorLink.toVideo(file: FileUrl): Video = Video(
-    // "Unknown" is a number too.
-    quality = quality.takeIf { it > 0 && it != Qualities.Unknown.value },
+    quality = knownQuality(),
     format = when (type) {
         ExtractorLinkType.M3U8 -> VideoType.M3U8
         ExtractorLinkType.DASH -> VideoType.DASH

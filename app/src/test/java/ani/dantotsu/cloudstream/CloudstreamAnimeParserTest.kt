@@ -1,6 +1,8 @@
 package ani.dantotsu.cloudstream
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import ani.dantotsu.okHttpClient
+import ani.dantotsu.parsers.SubtitleType
 import ani.dantotsu.screenshots.ScreenshotTestApp
 import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.Episode
@@ -25,6 +27,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -125,6 +132,63 @@ class CloudstreamAnimeParserTest {
         assertEquals(null, playing.videos.single().quality)
         assertEquals("https://site.example/1.vtt", playing.subtitles.single().file.url)
         assertEquals(720, parser.getVideoExtractor(next)!!.extract().videos.single().quality)
+    }
+
+    private fun serversOf(interceptor: Interceptor? = null, subtitle: String = "https://site.example/en.ass", vararg links: Triple<String, String, Int>) = runBlocking {
+        val parser = CloudstreamAnimeParser(object : Site() {
+            override fun getVideoInterceptor(extractorLink: ExtractorLink): Interceptor? = interceptor
+            override suspend fun loadLinks(
+                data: String, isCasting: Boolean,
+                subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit,
+            ): Boolean {
+                subtitleCallback(newSubtitleFile("English", subtitle) { headers = mapOf("Referer" to "https://site.example/") })
+                links.forEach { (server, url, height) -> callback(newExtractorLink(name, server, url) { quality = height }) }
+                return true
+            }
+        })
+        parser.loadVideoServers("https://site.example/1", null, SEpisode.create())
+            .map { it.name to parser.getVideoExtractor(it)!!.extract() }
+    }
+
+    @Test
+    fun `the qualities of one server stay together, best first, and nothing with the same name gets lost`() {
+        val servers = serversOf(
+            links = arrayOf(
+                Triple("Hard Sub", "https://site.example/h360.mp4", 360),
+                Triple("Hard Sub", "https://site.example/h1080.mp4", 1080),
+                Triple("Soft Sub", "https://site.example/s720.mp4", 720),
+                Triple("Hard Sub", "https://site.example/mirror1080.mp4", 1080),
+            ),
+        )
+        assertEquals(
+            listOf("Hard Sub" to listOf(1080, 360), "Hard Sub 2" to listOf(1080), "Soft Sub" to listOf(720)),
+            servers.map { (name, found) -> name to found.videos.map { it.quality } },
+        )
+    }
+
+    @Test
+    fun `a subtitle keeps its headers and its type`() {
+        val subtitle = serversOf(links = arrayOf(Triple("Server", "https://site.example/1.mp4", 720))).single().second.subtitles.single()
+        assertEquals("https://site.example/en.ass", subtitle.file.url)
+        assertEquals("https://site.example/", subtitle.file.headers["Referer"])
+        assertEquals(SubtitleType.ASS, subtitle.type)
+    }
+
+    @Test
+    fun `subtitles of a plugin that unscrambles its files load through its code too`() {
+        okHttpClient = OkHttpClient()
+        val seen = mutableListOf<Pair<String, String?>>()
+        val plugin = Interceptor { chain ->
+            seen += chain.request().url.toString() to chain.request().header("Referer")
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("[Script Info]".toResponseBody()).build()
+        }
+        val link = Triple("Server", "https://site.example/1.mp4", 720)
+        val subtitle = serversOf(plugin, "https://site.example/en.ass?tag=r", link).single().second.subtitles.single()
+        assertEquals(SubtitleType.ASS, subtitle.type)
+        assertTrue(subtitle.file.url, subtitle.file.url.startsWith("http://127.0.0.1:") && subtitle.file.url.endsWith(".ass"))
+        assertEquals("[Script Info]", java.net.URL(subtitle.file.url).readText())
+        assertEquals(listOf<Pair<String, String?>>("https://site.example/en.ass?tag=r" to "https://site.example/"), seen)
     }
 
     @Test
