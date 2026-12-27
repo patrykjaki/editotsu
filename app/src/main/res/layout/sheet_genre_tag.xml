@@ -221,7 +221,7 @@
             </HorizontalScrollView>
         </ani.dantotsu.others.SmoothHeightLayout>
 
-        <LinearLayout
+        <ani.dantotsu.others.ExpressiveRowLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
@@ -255,6 +255,6 @@
                 android:insetBottom="0dp"
                 android:text="@string/genre_tag_done"
                 android:textAllCaps="false" />
-        </LinearLayout>
+        </ani.dantotsu.others.ExpressiveRowLayout>
     </LinearLayout>
 </LinearLayout>

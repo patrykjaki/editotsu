@@ -48,4 +48,13 @@ class CloudstreamRepositoryManagerTest {
         assertEquals(listOf("https://example.com/repo.json"), CloudstreamRepositoryManager.candidates("https://example.com/repo.json"))
         assertEquals(emptyList<String>(), CloudstreamRepositoryManager.candidates("official"))
     }
+
+    /** One folder for two repositories: removing one took the other's plugins along. */
+    @Test
+    fun sanitize_keepsLongAddressesApart() {
+        val long = "https://raw.githubusercontent.com/owner/" + "a".repeat(80)
+        val names = listOf(CloudstreamRepositoryManager.sanitize("$long/one"), CloudstreamRepositoryManager.sanitize("$long/two"))
+        assertEquals(2, names.toSet().size)
+        assertEquals(listOf(80, 80), names.map { it.length })
+    }
 }

@@ -707,6 +707,8 @@ data class Media(
         }
     }
 
+    fun isNovel() = format == "NOVEL" || format == "LOCAL_NOVEL" || format == "LIGHT_NOVEL"
+
     fun mainName() = name ?: nameMAL ?: nameRomaji
 
     /** Every name it is known by, the usual ones first. */

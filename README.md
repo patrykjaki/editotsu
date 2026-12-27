@@ -23,8 +23,8 @@ This repository is the original Editotsu, and the only place its releases are pu
 > or index any media, and it ships with no content sources.
 >
 > **Extensions are third-party.** Playback and reading only work through extensions
-> that you choose to install. They are developed and maintained by their own
-> authors, not by Editotsu. The extension system is meant for services and media
+> that you choose to install. They are separate projects, maintained by their own
+> authors, and not part of Editotsu. The extension system is meant for services and media
 > you are permitted to access, such as your own media server.
 >
 > **Your responsibility.** By installing or using Editotsu you agree to use it in

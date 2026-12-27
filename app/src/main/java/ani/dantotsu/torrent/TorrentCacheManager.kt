@@ -520,6 +520,8 @@ class TorrentCacheManager(
         freed
     }
 
+    fun measureTorrentCache(): Long = measureDirectorySize(cacheDir)
+
     fun getStorageBreakdown(): CacheStorageBreakdown {
         val allEntries = store.getAll().values
         val activeTorrentBytes = allEntries.filter { it.state == TorrentCacheState.ACTIVE }

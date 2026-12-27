@@ -49,4 +49,10 @@ class FfmpegFilesTest {
             .filter { it.extension == "kt" && "getSafParameter" in it.readText() }.map { it.name }.toList()
         assertEquals(emptyList<String>(), users)
     }
+
+    @Test
+    fun `the length is read from the log`() {
+        assertEquals(1_425_000L, FfmpegFiles.durationMs("  Duration: 00:23:45.09, start: 0.000000, bitrate: 1 kb/s"))
+        assertEquals(null, FfmpegFiles.durationMs("  Duration: N/A, bitrate: N/A"))
+    }
 }

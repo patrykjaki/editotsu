@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last Updated: Nov 12, 2026
+Last Updated: Dec 27, 2026
 
 ## Introduction
 This Privacy Policy describes how we collect, use, and handle your information when you use Editotsu (a fork of Dantotsu). We are committed to protecting your privacy and ensuring transparency about our data practices.
@@ -28,10 +28,10 @@ There is no Discord login. If you turn Rich Presence on, Editotsu passes the tit
 ### Services the app contacts
 Editotsu has no backend. It requests data directly from these services, which see your IP address and the request (for example, which title you opened):
 - Tracking and metadata: AniList, MyAnimeList (official API and the Jikan API, including unofficial Jikan mirrors `jikanfortheweebs.midnightignite.me` and `api.tenrai.org`), Kitsu, TVmaze, TMDB (images and episode data), MangaUpdates, MangaBaka, ani.zip and an ID-mapping service on Hugging Face (`Isagi2025-idmapper.hf.space`), `api.imdbapi.dev`, Chiaki (watch order), Anime News Network and `kuroiru.co` (news on a show's page), and the image proxy `wsrv.nl` for TMDB images and logos.
-- Playback extras: AniSkip and IntroDB (skip times; AniSkip requests can go through `corsproxy.io`), AnimeThemes (openings and endings), YouTube (trailers).
+- Playback extras: AniSkip and IntroDB (skip times; AniSkip requests can go through `corsproxy.io`), AnimeThemes (openings and endings), Apple's iTunes Search (covers of openings and endings, looked up by song and artist), YouTube (trailers).
 - Subtitles, when you search for them: the subtitle search services listed in the player's subtitle settings.
 - Reading: Google Translate (`translate.googleapis.com`) and MyMemory for novel and OCR translation, Free Dictionary API for word lookups and, if you turn on data saver, the image proxy chosen in reader settings.
-- Other: trace.moe (image search, only for images you pick), Klipy (GIF picker, comments only), GitHub and jsDelivr (app update check, extension repositories you add, add-ons), the upstream Dantotsu code host `git.rebelonion.dev` (contributors list in About), and the DNS-over-HTTPS provider if you choose one.
+- Other: trace.moe (image search, only for images you pick), Klipy (GIF picker, comments only), GitHub and jsDelivr (app update check, pictures of the contributors in About, extension repositories you add, add-ons), and the DNS-over-HTTPS provider if you choose one.
 - Extensions and torrents: extensions you install contact the sites they are written for; torrent features contact BitTorrent trackers and peers. Editotsu does not run or control any of them.
 
 ### Comments (off by default)

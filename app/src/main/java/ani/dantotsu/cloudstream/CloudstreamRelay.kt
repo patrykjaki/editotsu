@@ -63,7 +63,13 @@ class CloudstreamRelay(private val client: () -> OkHttpClient) : NanoHTTPD("127.
                 source.headers.forEach { (name, value) -> header(name, value) }
                 session.headers["range"]?.let { header("Range", it) }
             }.build()
-            answer(key, source.client.newCall(request).execute())
+            val upstream = source.client.newCall(request).execute()
+            try {
+                answer(key, upstream)
+            } catch (e: Exception) {
+                upstream.close()
+                throw e
+            }
         } catch (e: Exception) {
             Logger.log("Cloudstream relay: ${e.javaClass.simpleName}")
             plain(Response.Status.INTERNAL_ERROR, "Failed")

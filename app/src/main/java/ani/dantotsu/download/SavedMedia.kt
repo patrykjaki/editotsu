@@ -51,7 +51,7 @@ fun loadOfflineItem(context: Context, download: DownloadedType): OfflineItem {
     val folder = DownloadsManager.findSubDirectory(context, download.type, download.titleName)
     val cover = folder?.findFile("cover.jpg")?.uri
     val banner = folder?.findFile("banner.jpg")?.uri
-    val media = if (cover == null && banner == null) null else loadSavedMedia(context, download)
+    val media = if (folder?.findFile("media.json") == null) null else loadSavedMedia(context, download)
     return if (media == null) loadOfflineItemCompat(context, download)
     else OfflineItem.of(media, download.type, context.getString(R.string.status_releasing), cover, banner)
 }

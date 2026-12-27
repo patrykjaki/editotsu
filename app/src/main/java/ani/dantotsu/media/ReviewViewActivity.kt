@@ -64,7 +64,7 @@ class ReviewViewActivity : AppCompatActivity() {
         binding.reviewSummary.isVisible = summaryText.isNotEmpty()
         binding.reviewSummary.text = summaryText
 
-        val isOwnReview = review.user?.id == Anilist.userid
+        val isOwnReview = Anilist.userid != null && review.user?.id == Anilist.userid
         if (isOwnReview) {
             binding.reviewEdit.visibility = View.VISIBLE
             binding.reviewEdit.setOnClickListener {

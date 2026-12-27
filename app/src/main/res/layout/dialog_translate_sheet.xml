@@ -128,7 +128,7 @@
 
                 </com.google.android.material.card.MaterialCardView>
 
-                <LinearLayout
+                <ani.dantotsu.others.ExpressiveRowLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="end"
@@ -151,7 +151,7 @@
                         android:fontFamily="@font/poppins_bold"
                         android:text="@string/close" />
 
-                </LinearLayout>
+                </ani.dantotsu.others.ExpressiveRowLayout>
             </LinearLayout>
 
         </LinearLayout>

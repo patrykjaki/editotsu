@@ -32,6 +32,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -161,10 +162,12 @@ object NotificationsScreen : SettingsScreen(
                     }
                     host.refresh()
                 }
-                setNegButton(R.string.cancel) {
+                val putBack = {
                     PrefManager.setVal(PrefName.UseAlarmManager, false)
                     host.refresh()
                 }
+                setNegButton(R.string.cancel, onClick = putBack)
+                setOnCancelListener(putBack)
                 show()
             }
         } else {
@@ -199,6 +202,8 @@ object NotificationsScreen : SettingsScreen(
             return
         }
         isImportingLists = true
+        // Leaving the page ends the import, however far it got.
+        lifecycleScope.coroutineContext.job.invokeOnCompletion { isImportingLists = false }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val userId = Anilist.userid ?: PrefManager.getVal<String>(PrefName.AnilistUserId).toIntOrNull()
@@ -269,6 +274,8 @@ object NotificationsScreen : SettingsScreen(
             return
         }
         isImportingStatuses = true
+        // Leaving the page ends the import, however far it got.
+        lifecycleScope.coroutineContext.job.invokeOnCompletion { isImportingStatuses = false }
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val userId = Anilist.userid ?: PrefManager.getVal<String>(PrefName.AnilistUserId).toIntOrNull()

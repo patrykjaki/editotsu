@@ -56,6 +56,10 @@ enum class WidgetKind(
     private fun ids(context: Context): IntArray =
         AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, provider)) ?: intArrayOf()
 
+    /** The widgets that show the colours of [widgetId]. */
+    fun sharing(context: Context, widgetId: Int): IntArray =
+        if (this == STATS) intArrayOf(widgetId) else (ids(context) + widgetId).distinct().toIntArray()
+
     /** Has the widgets drawn again by their provider. */
     fun redraw(context: Context, ids: IntArray = ids(context)) {
         if (ids.isEmpty()) return

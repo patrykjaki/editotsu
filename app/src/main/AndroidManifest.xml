@@ -78,7 +78,7 @@
         tools:targetApi="tiramisu">
         <receiver
             android:name=".widgets.upcoming.UpcomingWidget"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_name_upcoming">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

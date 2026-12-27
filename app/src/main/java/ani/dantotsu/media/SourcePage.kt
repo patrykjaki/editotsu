@@ -57,7 +57,7 @@ fun Fragment.registerDownloadReceiver(receiver: BroadcastReceiver) {
         addAction(DownloadBroadcast.FAILED)
         addAction(DownloadBroadcast.PROGRESS)
     }
-    ContextCompat.registerReceiver(requireContext(), receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+    ContextCompat.registerReceiver(requireContext(), receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 }
 
 /** An even number of columns about 100dp wide, at least four; [span] says how many an item takes. */

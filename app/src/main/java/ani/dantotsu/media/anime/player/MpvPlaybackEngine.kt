@@ -1349,10 +1349,13 @@ class MpvPlaybackEngine(
                 SubtitleStyleMode.SOURCE -> {
                     val (override, scale) = MpvSubtitleStyleMapper.sourceScaling(style.sourceScale)
                     mpvClient.setPropertyString("sub-ass-override", override)
+                    mpvClient.setPropertyString("sub-use-margins", "yes")
                     mpvClient.setPropertyDouble("sub-scale", scale)
                 }
                 SubtitleStyleMode.CUSTOM -> {
                     mpvClient.setPropertyString("sub-ass-override", "force")
+                    // forced styles would use the black bars too: left-aligned lyrics hung over the video's edge
+                    mpvClient.setPropertyString("sub-use-margins", "no")
                     mpvClient.setPropertyDouble("sub-scale", 1.0)
                     val scaledFontSize = MpvSubtitleStyleMapper.spToMpvScaledSize(style.fontSizeSp)
                     val scaledMargin = MpvSubtitleStyleMapper.dpToMpvScaledMargin(style.bottomMarginDp)

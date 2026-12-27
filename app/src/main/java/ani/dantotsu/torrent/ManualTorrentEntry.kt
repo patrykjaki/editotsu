@@ -1,5 +1,6 @@
 package ani.dantotsu.torrent
 
+import ani.dantotsu.media.anime.getEpisodeKey
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.UNLINKED_TORRENT_MEDIA_ID
 import ani.dantotsu.media.anime.Anime
@@ -386,7 +387,10 @@ fun attachManualVideo(
     serverName: String,
     rawUrl: String,
     link: String,
+    anime: ani.dantotsu.media.anime.Anime? = null,
 ): ani.dantotsu.parsers.Video {
+    // The player opens the selected episode, and the first one when none is.
+    anime?.let { it.selectedEpisode = it.episodes?.getEpisodeKey(episode.number) ?: it.selectedEpisode }
     val list = episode.extractors ?: mutableListOf<ani.dantotsu.parsers.VideoExtractor>()
         .also { episode.extractors = it }
     list.removeAll { it.server.name == serverName }

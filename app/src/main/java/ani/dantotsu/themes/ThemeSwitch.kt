@@ -14,6 +14,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.createBitmap
+import androidx.core.view.doOnDetach
 import androidx.core.view.doOnPreDraw
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.anime.PlayerActivity
@@ -229,6 +230,13 @@ object ThemeSwitch {
         onFaded = null
         // The new page's first frame is the slow one. Starting the fade before it is out makes the
         // fade skip most of its way, so it waits for the frame after.
+        // A page closed before that never draws it, and the next change waits for this one to end.
+        decor.doOnDetach {
+            if (fading && activeFade == null) {
+                fading = false
+                onFaded = null
+            }
+        }
         decor.doOnPreDraw {
             it.postOnAnimation { it.postOnAnimation {
                 activeFade?.cancel()

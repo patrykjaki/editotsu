@@ -1,12 +1,11 @@
 package ani.dantotsu.media.manga.mangareader
 
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.isVisible
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.BottomSheetCurrentReaderSettingsBinding
@@ -14,7 +13,6 @@ import ani.dantotsu.settings.CurrentReaderSettings
 import ani.dantotsu.settings.CurrentReaderSettings.Directions
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import ani.dantotsu.getThemeColor
 import com.google.android.material.slider.Slider
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 
@@ -81,35 +79,17 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             binding.tabDataContent
         )
 
-        val selectedContainer = requireContext().getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer)
-        val selectedText = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSecondaryContainer)
-        val unselectedText = requireContext().getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
-        val pillRadius = 24f * resources.displayMetrics.density
-
-        fun selectTab(selectedIdx: Int) {
-            tabButtons.forEachIndexed { idx, btn ->
-                if (idx == selectedIdx) {
-                    btn.background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = pillRadius
-                        setColor(selectedContainer)
-                    }
-                    btn.setTextColor(selectedText)
-                } else {
-                    btn.setBackgroundColor(Color.TRANSPARENT)
-                    btn.setTextColor(unselectedText)
-                }
-            }
-            tabContents.forEachIndexed { idx, layout ->
-                layout.visibility = if (idx == selectedIdx) View.VISIBLE else View.GONE
-            }
+        fun showTab(index: Int) {
+            tabContents.forEachIndexed { i, layout -> layout.isVisible = i == index }
             binding.readerSettingsScrollView.scrollTo(0, 0)
-            selectedTab = selectedIdx
+            selectedTab = index
         }
 
-        selectTab(savedInstanceState?.getInt("tab", 0) ?: 0)
-        tabButtons.forEachIndexed { idx, btn ->
-            btn.setOnClickListener { selectTab(idx) }
+        val firstTab = savedInstanceState?.getInt("tab", 0) ?: 0
+        binding.tabContainer.check(tabButtons[firstTab].id)
+        showTab(firstTab)
+        binding.tabContainer.addOnButtonCheckedListener { _, id, checked ->
+            if (checked) showTab(tabButtons.indexOfFirst { it.id == id })
         }
 
         // ================= TAB 1: LAYOUT =================

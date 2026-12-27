@@ -355,7 +355,9 @@ enum class PrefName(val data: Pref) {
     TorrentMaxConnections(Pref(Location.Player, Int::class, 108)),
     TorrentBatterySaving(Pref(Location.Player, Boolean::class, false)),
     TorrentPort(Pref(Location.Player, Int::class, 0)),
-    TorrentDisableUtp(Pref(Location.Player, Boolean::class, false)),
+    // On: with uTP the first data of a cold start took 15-25 s and 40 MiB never came within 40 s;
+    // TCP only 4-6 s and 29-37 s (same release, two networks, 2026-12-27).
+    TorrentDisableUtp(Pref(Location.Player, Boolean::class, true)),
     TorrentRetainedCacheQuota(Pref(Location.Player, Long::class, 3L * 1024L * 1024L * 1024L)),
 
     // Video Pipeline & PR #90 Settings

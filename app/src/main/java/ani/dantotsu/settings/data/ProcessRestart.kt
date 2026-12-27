@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.saving.internal.Location
 import ani.dantotsu.util.Logger
 import java.io.File
 import kotlin.system.exitProcess
@@ -47,11 +48,12 @@ object ProcessRestart {
      */
     private fun flushPreferences(context: Context) {
         val dir = File(context.applicationInfo.dataDir, "shared_prefs")
-        dir.listFiles { _, name -> name.endsWith(".xml") }?.forEach { file ->
+        val onDisk = dir.listFiles { _, name -> name.endsWith(".xml") }.orEmpty().map { it.name.removeSuffix(".xml") }
+        // The app's own files may not have been written once yet.
+        (onDisk + Location.entries.map { it.location }).distinct().forEach { name ->
             runCatching {
-                context.getSharedPreferences(file.name.removeSuffix(".xml"), Context.MODE_PRIVATE)
-                    .edit().commit()
-            }.onFailure { Logger.log("Restart: ${file.name} not flushed: ${it.message}") }
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().commit()
+            }.onFailure { Logger.log("Restart: $name not flushed: ${it.message}") }
         }
     }
 }

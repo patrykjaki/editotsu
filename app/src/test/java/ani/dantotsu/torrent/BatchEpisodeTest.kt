@@ -57,4 +57,24 @@ class BatchEpisodeTest {
         val names = BatchEpisode.ordered(files("b/Show - 10.mkv", "b/Show - 2.mkv", "a/Show - 1.mkv")).map { it.path }
         assertEquals(listOf("a/Show - 1.mkv", "b/Show - 2.mkv", "b/Show - 10.mkv"), names)
     }
+
+    @Test
+    fun `a batch named after its extras still has its episodes`() {
+        val batch = files("Big Show + OVA + Movie [BD]/Big Show - 01.mkv", "Big Show + OVA + Movie [BD]/OVA/Big Show OVA - 01.mkv")
+        assertEquals(batch[0].path, pick(batch, "1", "Big Show"))
+    }
+
+    @Test
+    fun `a codec is no episode number`() {
+        val batch = files("Show/Show 05 H-264.mkv", "Show/Show 06 H-264.mkv")
+        assertNull(pick(batch, "264", "Show"))
+        assertEquals(batch[1].path, pick(batch, "6", "Show"))
+    }
+
+    @Test
+    fun `only videos are offered, or everything when there is none`() {
+        val movie = files("Film/Film.en.srt", "Film/Film.mp4", "Film/poster.jpg")
+        assertEquals(listOf(movie[1]), BatchEpisode.playable(movie))
+        assertEquals(listOf(movie[0]), BatchEpisode.playable(listOf(movie[0])))
+    }
 }

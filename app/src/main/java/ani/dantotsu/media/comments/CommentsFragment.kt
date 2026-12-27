@@ -319,8 +319,11 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         comments?.comments?.forEach { comment ->
                             updateUIWithComment(comment)
                         }
-                        totalPages = comments?.totalPages ?: 1
-                        pagesLoaded++
+                        // a page that failed is asked for again on the next scroll
+                        if (comments != null) {
+                            totalPages = comments.totalPages
+                            pagesLoaded++
+                        }
                         isFetching = false
                     }
                 }
@@ -765,7 +768,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 mediaId,
                 page = 1,
                 tag = effectiveFilter,
-                sort = null
+                sort = sortOrder
             )
         }
 

@@ -378,9 +378,9 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                 }
                 val torrent = manager.addTorrent(url, title, "", "", false)
                 val entries = BatchEpisode.ordered(
-                    (torrent.file_stats ?: emptyList()).mapIndexed { idx, stat ->
+                    BatchEpisode.playable((torrent.file_stats ?: emptyList()).mapIndexed { idx, stat ->
                         ManualTorrentFileEntry(stat.id ?: idx, stat.path, stat.length)
-                    }
+                    })
                 )
                 val titles = targetMedia?.let { listOfNotNull(it.name, it.nameRomaji, it.userPreferredName) }.orEmpty()
                 val suggested = pickDefaultManualFile(entries, targetEp?.number, titles)
@@ -483,7 +483,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                 manager.prebufferTorrent(url, entry.index, targetMedia.mainName())
                 val hash = torrent.hash ?: throw IllegalStateException("missing info-hash")
                 val link = manager.getLink(hash, entry.index)
-                attachManualVideo(targetEp, serverName, url, link)
+                attachManualVideo(targetEp, serverName, url, link, targetMedia.anime)
                 deleteOwnedTemp()
                 withContext(Dispatchers.Main) {
                     if (cancelled) return@withContext

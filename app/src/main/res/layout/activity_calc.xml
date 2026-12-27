@@ -99,7 +99,7 @@
             android:layout_marginBottom="32dp"
             android:orientation="vertical">
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal">
@@ -166,9 +166,9 @@
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
                     tools:ignore="HardcodedText" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
@@ -237,9 +237,9 @@
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
                     tools:ignore="HardcodedText" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
@@ -308,9 +308,9 @@
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
                     tools:ignore="HardcodedText" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
@@ -379,9 +379,9 @@
                     android:textSize="24sp"
                     app:backgroundTint="?attr/colorSecondaryContainer"
                     tools:ignore="HardcodedText" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
@@ -418,7 +418,7 @@
                     android:textSize="26sp"
                     app:backgroundTint="?attr/colorPrimary"
                     tools:ignore="HardcodedText" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

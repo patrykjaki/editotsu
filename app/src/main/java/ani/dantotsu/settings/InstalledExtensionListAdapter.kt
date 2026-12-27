@@ -148,8 +148,12 @@ internal class InstalledExtensionListAdapter<T : Any>(
         ExtensionUpdateAll.stopSpinning(holder.updateView)
     }
 
+    /** While a search hides some of them, the order can't be changed: it would be saved without those. */
+    private var isFiltered = false
+
     fun filter(query: String, sourceList: List<T>) {
         val needle = query.lowercase(Locale.ROOT)
+        isFiltered = needle.isNotEmpty()
         submitList(sourceList.filter { meta.name(it).lowercase(Locale.ROOT).contains(needle) })
     }
 
@@ -181,6 +185,9 @@ internal class InstalledExtensionListAdapter<T : Any>(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN,
             0,
         ) {
+            override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int =
+                if (adapter.isFiltered) 0 else super.getDragDirs(recyclerView, viewHolder)
+
             override fun onMove(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,

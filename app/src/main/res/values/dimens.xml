@@ -9,4 +9,5 @@
     <dimen name="progress_ring_wave">1.6dp</dimen>
     <dimen name="progress_bar_wave">2dp</dimen>
     <dimen name="progress_wave_speed">12dp</dimen>
+    <dimen name="navbar_bottom_margin">24dp</dimen>
 </resources>

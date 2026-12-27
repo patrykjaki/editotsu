@@ -129,12 +129,11 @@ object CloudstreamRepositoryManager {
     }
 
     /** Removes a repository and the plugins that came from it. */
-    fun removeRepository(context: Context, url: String) {
+    suspend fun removeRepository(url: String) {
         val current = repositories().toMutableList()
         current.remove(url)
         PrefManager.setVal(PrefName.CloudstreamExtensionRepos, current.toSet())
-        CloudstreamExtensionManager.removePluginsOfRepository(context, url)
-        File(pluginDirectory(context), sanitize(url)).deleteRecursively()
+        CloudstreamExtensionManager.removePluginsOfRepository(url)
     }
 
     suspend fun parseRepository(url: String): CloudstreamRepository {
@@ -186,9 +185,13 @@ object CloudstreamRepositoryManager {
     internal fun resolve(base: String, reference: String): String =
         runCatching { URI(base).resolve(reference).toString() }.getOrDefault(reference)
 
+    private const val MAX_NAME = 80
+
     internal fun sanitize(name: String): String {
         val cleaned = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        return cleaned.ifBlank { "repo" }.take(80)
+        // Two long addresses may differ only at the end, so a cut name also says which one it was.
+        return if (cleaned.length <= MAX_NAME) cleaned.ifBlank { "repo" }
+        else cleaned.take(MAX_NAME - 9) + "_" + "%08x".format(name.hashCode())
     }
 
     internal suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {

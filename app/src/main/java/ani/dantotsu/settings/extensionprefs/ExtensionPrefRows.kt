@@ -198,7 +198,7 @@ internal class ExtensionPrefRows(
                 kind = Kind.Slider(
                     from = pref.min.toFloat(),
                     to = pref.max.toFloat().coerceAtLeast(pref.min + 1f),
-                    step = pref.seekBarIncrement.coerceAtLeast(1).toFloat(),
+                    step = sliderStep(pref.min, pref.max, pref.seekBarIncrement),
                     get = { pref.value.toFloat() },
                     set = { host, v ->
                         val value = v.toInt()
@@ -272,3 +272,7 @@ internal class ExtensionPrefRows(
         }
     }
 }
+
+/** Material's slider refuses a step that doesn't end exactly at the maximum; then every value can be picked. */
+internal fun sliderStep(min: Int, max: Int, increment: Int): Float =
+    if (increment > 0 && (max - min) % increment == 0) increment.toFloat() else 1f

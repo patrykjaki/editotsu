@@ -7,6 +7,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
 import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.utils.extractorApis
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.app
@@ -129,9 +130,14 @@ object CloudstreamExtensionManager {
                 } finally {
                     fresh.delete()
                 }
-                persist(_installed.value.filterNot {
+                val (replaced, others) = _installed.value.partition {
                     it.internalName == record.internalName && it.repositoryUrl == record.repositoryUrl
-                } + record)
+                }
+                replaced.filter { it.filePath != record.filePath }.forEach {
+                    unloadPlugin(it.filePath)
+                    File(it.filePath).delete()
+                }
+                persist(others + record)
                 publishProviders()
                 record
             }
@@ -150,13 +156,18 @@ object CloudstreamExtensionManager {
         }
     }
 
-    fun removePluginsOfRepository(context: Context, repositoryUrl: String) {
-        val affected = _installed.value.filter { it.repositoryUrl == repositoryUrl }
-        affected.forEach { unloadPlugin(it.filePath) }
-        persist(_installed.value.filterNot { it.repositoryUrl == repositoryUrl })
-        publishProviders()
-        File(CloudstreamRepositoryManager.pluginDirectory(context), CloudstreamRepositoryManager.sanitize(repositoryUrl))
-            .deleteRecursively()
+    suspend fun removePluginsOfRepository(repositoryUrl: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val (affected, others) = _installed.value.partition { it.repositoryUrl == repositoryUrl }
+            affected.forEach {
+                unloadPlugin(it.filePath)
+                val file = File(it.filePath)
+                file.delete()
+                file.parentFile?.delete() // stays while another repository has plugins in it
+            }
+            persist(others)
+            publishProviders()
+        }
     }
 
     private fun readInstalled(): List<CloudstreamInstalledPlugin> {
@@ -220,6 +231,7 @@ object CloudstreamExtensionManager {
             val instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
             instance.filename = file.absolutePath
             // Newer plugins override load(context); older ones only load().
+            loadedPlugins[file.absolutePath] = instance
             if (instance is Plugin) instance.load(context) else instance.load()
             true
         } catch (t: Throwable) {
@@ -235,7 +247,14 @@ object CloudstreamExtensionManager {
         publishProviders()
     }
 
+    private val loadedPlugins = java.util.concurrent.ConcurrentHashMap<String, BasePlugin>()
+
     private fun unloadPlugin(filePath: String) {
+        loadedPlugins.remove(filePath)?.let { plugin ->
+            runCatching { plugin.beforeUnload() }
+                .onFailure { Logger.log("Cloudstream: $filePath did not unload cleanly: ${it.message}") }
+        }
+        extractorApis.filter { it.sourcePlugin == filePath }.forEach { extractorApis.remove(it) }
         val apis = APIHolder.allProviders.filter { it.sourcePlugin == filePath }
         apis.forEach { api ->
             runCatching { APIHolder.removePluginMapping(api) }

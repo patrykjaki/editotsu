@@ -44,6 +44,13 @@ internal class FfmpegFiles(private val open: (address: String, mode: String) -> 
     }
 
     companion object {
+        private val DURATION = Regex("""Duration: (\d+):(\d\d):(\d\d)""")
+
+        /** The length FFmpeg names in its [log] when it opens a file, the first one's; null when it doesn't say. */
+        fun durationMs(log: CharSequence): Long? = DURATION.find(log)?.destructured?.let { (h, m, s) ->
+            ((h.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1000
+        }?.takeIf { it > 0 }
+
         fun isAddress(path: String) = path.startsWith("content://")
     }
 }

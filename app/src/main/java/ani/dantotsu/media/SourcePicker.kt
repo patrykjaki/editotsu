@@ -417,6 +417,7 @@ internal object SourcePicker {
             mediaWebviewContainer.setOnClickListener {
                 if (!WebViewUtil.supportsWebView(context)) {
                     toast(R.string.webview_not_installed)
+                    return@setOnClickListener
                 }
                 website?.let { (url, headers) ->
                     refresh = true

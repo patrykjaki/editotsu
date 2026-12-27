@@ -149,8 +149,8 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 host.activity.lifecycleScope.launch(Dispatchers.IO) { cacheMgr.evictIfNeeded(chosen) }
             },
             actionRow("clear_torrent_cache", R.string.clear_torrent_cache, icon = R.drawable.ic_round_delete_24,
-                current = { (it as SettingsDataActivity).torrentCacheUsageText() },
-                onClick = { host, row -> clearTorrentCache(host, row) }),
+                current = { (it as SettingsDataActivity).torrentCacheSize },
+                onClick = { host, _ -> clearTorrentCache(host) }),
             actionRow("rebuild_download_index", R.string.rebuild_download_index, R.string.rebuild_download_index_desc,
                 R.drawable.ic_download_24, advanced = true, onClick = { host, _ -> rebuildIndex(host) }),
             actionRow("clear_app_cache", R.string.clear_app_cache, R.string.clear_app_cache_desc,
@@ -269,16 +269,16 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
         }
     }
 
-    private fun clearTorrentCache(host: SettingsHost, row: ani.dantotsu.settings.rows.RowView) = with(host.data) {
+    private fun clearTorrentCache(host: SettingsHost) = with(host.data) {
         customAlertDialog().apply {
             setTitle(getString(R.string.clear_torrent_cache))
             setMessage(getString(R.string.clear_torrent_cache_confirm))
             setPosButton(R.string.yes) {
                 lifecycleScope.launch(Dispatchers.IO) {
                     val result = TorrentCacheManager.getInstance(this@with).clearTorrentCache()
-                    val updated = torrentCacheUsageText()
+                    measureTorrentCache()
+                    calculateCacheSize()
                     withContext(Dispatchers.Main) {
-                        row.setValue(updated)
                         toast(
                             if (result.activeBytesSkipped > 0) getString(R.string.torrent_cache_freed_skipped,
                                 formatStorageSize(result.bytesFreed), formatStorageSize(result.activeBytesSkipped))
@@ -314,8 +314,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                                     toast(getString(R.string.success))
                                     runOnUiThread { refresh() }
                                 } else {
-                                    // The picker already saved the new folder; the
-                                    // downloads are still in the old one.
+                                    // The picker already saved the new folder.
                                     if (newUri != oldUri) {
                                         PrefManager.setVal(PrefName.DownloadsDir, oldUri)
                                     }

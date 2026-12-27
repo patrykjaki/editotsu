@@ -429,14 +429,18 @@ class AnimeWatchAdapter(
                     binding.animeSourceSubDub.isVisible = it.isDubAvailableSeparately()
                 }
 
-                val sourceFound = media.anime.episodes!!.isNotEmpty()
-                val isDownloadedSource =
-                    watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser
-
-                if (sourceFound) binding.hideNothingFound()
-                else binding.showNothingFound(MediaType.ANIME, watchSources.names, isDownloadedSource)
-
-                if (!sourceFound && PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
+                binding.hideNothingFound()
+            } else if (media.anime?.episodes != null) {
+                // loaded and empty: the source has nothing for this title. Null is "still loading".
+                binding.sourceContinue.visibility = View.GONE
+                clearChips()
+                binding.sourceProgressBar.visibility = View.GONE
+                binding.showNothingFound(
+                    MediaType.ANIME,
+                    watchSources.names,
+                    watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser,
+                )
+                if (PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     // indexes into watchSources.names; the dropdown list leaves out "Local"
                     val nextIndex = ani.dantotsu.media.anime.selector.SourceSearchOrder
                         .next(watchSources.names, media.selected!!.sourceIndex)
@@ -452,16 +456,6 @@ class AnimeWatchAdapter(
                         fragment.loadEpisodes(nextIndex, false)
                     }
                 }
-            } else if (media.anime?.episodes != null) {
-                // loaded and empty: the source has nothing for this title. Null is "still loading".
-                binding.sourceContinue.visibility = View.GONE
-                clearChips()
-                binding.sourceProgressBar.visibility = View.GONE
-                binding.showNothingFound(
-                    MediaType.ANIME,
-                    watchSources.names,
-                    watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser,
-                )
             } else {
                 binding.sourceContinue.visibility = View.GONE
                 binding.hideNothingFound()
@@ -476,7 +470,11 @@ class AnimeWatchAdapter(
 
     private fun setLanguageList(lang: Int, source: Int) {
         if (watchSources is AnimeSources) {
-            val parser = watchSources[source] as? DynamicAnimeParser ?: return
+            val parser = watchSources[source] as? DynamicAnimeParser
+            if (parser == null) {
+                _binding?.bindLanguages(emptyList(), 0)
+                return
+            }
             parser.sourceLanguage = lang
             _binding?.bindLanguages(parser.extension.sources.map { it.lang to it.name }, lang)
         }

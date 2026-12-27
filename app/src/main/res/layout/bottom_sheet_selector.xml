@@ -226,7 +226,7 @@
                 android:textSize="14sp"
                 tools:text="Source returned nothing. It may not have this episode yet, or the site may be down." />
 
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -247,7 +247,7 @@
                     android:layout_marginStart="8dp"
                     android:fontFamily="@font/poppins_bold"
                     android:text="@string/picker_change_source" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
         </LinearLayout>
 
         <com.google.android.material.loadingindicator.LoadingIndicator

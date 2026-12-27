@@ -159,8 +159,10 @@ object MpvNetworkOptions {
                 optionsList.add("demuxer-lavf-buffersize=262144")
                 optionsList.add("network-timeout=30")
                 optionsList.add("cache=yes")
+                // starts with the first frame; once it ran dry it saves a few seconds first,
+                // or a slow torrent stops again right away
                 optionsList.add("cache-pause-initial=no")
-                optionsList.add("cache-pause-wait=0")
+                optionsList.add("cache-pause-wait=4")
             }
             PlaybackSourceClass.LOCAL_FILE,
             PlaybackSourceClass.CONTENT_FD -> {

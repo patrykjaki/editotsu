@@ -227,4 +227,26 @@ class CloudstreamAnimeParserTest {
         assertEquals(listOf("1", "2"), episodes.map { it.number })
         assertEquals("Episode Special", episodes.last().title)
     }
+
+    /** Whatever a plugin throws while loading ends as "no servers", never as a crash of the app. */
+    @Test
+    fun `a plugin that fails takes nothing down with it`() = runBlocking {
+        val uncaught = mutableListOf<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, t -> uncaught += t }
+        try {
+            for (failure in listOf(IllegalStateException("broken"), NoClassDefFoundError("missing"))) {
+                val parser = CloudstreamAnimeParser(object : Site() {
+                    override suspend fun loadLinks(
+                        data: String, isCasting: Boolean,
+                        subtitleCallback: (SubtitleFile) -> Unit, callback: (ExtractorLink) -> Unit,
+                    ): Boolean = throw failure
+                })
+                assertTrue(parser.loadVideoServers("x", null, SEpisode.create()).isEmpty())
+            }
+            assertEquals(emptyList<Throwable>(), uncaught)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
 }

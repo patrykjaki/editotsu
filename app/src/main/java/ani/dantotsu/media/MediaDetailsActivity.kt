@@ -567,7 +567,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             viewPager.adapter = ViewPagerAdapter(
                 supportFragmentManager,
                 lifecycle,
-                if (media.format == "NOVEL" || media.format == "LOCAL_NOVEL" || media.format == "LIGHT_NOVEL") SupportedMedia.NOVEL else SupportedMedia.MANGA,
+                if (media.isNovel()) SupportedMedia.NOVEL else SupportedMedia.MANGA,
                 media,
                 intent.getIntExtra("commentId", -1)
             )
@@ -587,7 +587,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         val infoTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_info_24, getString(R.string.info))
         val watchTab = if (anime) {
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_movie_filter_24, getString(R.string.watch))
-        } else if (media.format == "NOVEL" || media.format == "LOCAL_NOVEL" || media.format == "LIGHT_NOVEL") {
+        } else if (media.isNovel()) {
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_book_24, getString(R.string.read))
         } else {
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_import_contacts_24, getString(R.string.read))

@@ -67,7 +67,7 @@ class CastProxyServerService : Service() {
 
         val address = intent.getStringExtra(EXTRA_ADDRESS) ?: CastProxyServer.getLocalIpAddress()
         server = CastProxyServer(
-            baseClient = OkHttpClient(),
+            client = OkHttpClient(),
             contentResolver = contentResolver,
             access = access,
             port = CastProxyServer.DEFAULT_PORT

@@ -374,6 +374,20 @@
         android:layout_gravity="center"
         app:indicatorColor="#FFFFFF" />
 
+    <TextView
+        android:id="@+id/exo_torrent_wait"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_marginTop="64dp"
+        android:fontFamily="@font/poppins_semi_bold"
+        android:shadowColor="#CC000000"
+        android:shadowRadius="4"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:visibility="gone"
+        tools:text="540 KB/s · 12 peers (9 seeds)" />
+
     <View
         android:id="@+id/exo_touch_view"
         android:layout_width="match_parent"

@@ -216,9 +216,10 @@ class TorrentHttpServer(
                     rangeEnd = fileSize - 1
                 } else {
                     rangeStart = startStr.toLongOrNull() ?: run { send416(socket, fileSize); return }
-                    rangeEnd = endStr.toLongOrNull() ?: run { send416(socket, fileSize); return }
+                    // past the end means "up to the end" (RFC 9110, 14.1.2)
+                    rangeEnd = minOf(endStr.toLongOrNull() ?: run { send416(socket, fileSize); return }, fileSize - 1)
                 }
-                if (rangeStart < 0 || rangeStart >= fileSize || rangeEnd < rangeStart || rangeEnd >= fileSize) {
+                if (rangeStart < 0 || rangeStart >= fileSize || rangeEnd < rangeStart) {
                     send416(socket, fileSize)
                     return
                 }

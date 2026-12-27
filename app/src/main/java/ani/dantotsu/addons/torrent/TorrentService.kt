@@ -35,6 +35,7 @@ class TorrentServerService : Service() {
         startId: Int,
     ): Int {
         manager = Injekt.get<TorrentServerManager>()
+        current = this
         when (intent?.action) {
             ACTION_START -> {
                 notification(applicationContext)
@@ -70,30 +71,26 @@ class TorrentServerService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) {
         Logger.log("TorrentServerService: foreground time limit reached (type $fgsType), stopping")
         applicationContext.cancelNotification(ID_TORRENT_SERVER)
-        if (::manager.isInitialized) {
-            val mgr = manager
-            CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                runCatching { mgr.stop() }
-            }
-        }
         stopSelf()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         Logger.log("TorrentServerService: App swiped away from recents. Stopping server.")
         applicationContext.cancelNotification(ID_TORRENT_SERVER)
-        if (::manager.isInitialized) {
-            val mgr = manager
-            CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                runCatching { mgr.stop() }
-            }
-        }
         stopSelf()
         super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {
         serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        // However the service ends, nothing may go on sharing without its notification.
+        if (current === this) current = null
+        if (::manager.isInitialized) {
+            val mgr = manager
+            CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                if (current == null) runCatching { mgr.stop() }
+            }
+        }
         super.onDestroy()
     }
 
@@ -135,6 +132,10 @@ class TorrentServerService : Service() {
     companion object {
         const val ACTION_START = "start_torrent_server"
         const val ACTION_STOP = "stop_torrent_server"
+
+        /** The service that took the last command; null once it is destroyed. */
+        @Volatile
+        private var current: TorrentServerService? = null
 
         fun isRunning(): Boolean {
             with(Injekt.get<Application>().getSystemService(ACTIVITY_SERVICE) as ActivityManager) {

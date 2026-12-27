@@ -60,6 +60,15 @@ class ReleaseHygieneGuardTest {
         }
     }
 
+    /** The app comes without sources, so its texts never present an extension as its own. */
+    @Test
+    fun textsNameNoExtensionOfOurs() {
+        val texts = File(repoRoot(), "app/src/main/res/values/strings.xml").readText()
+        val offending = Regex("""editotsu torrents|\bour(?:s| \w+)? (?:extension|repositor|is on github)""", RegexOption.IGNORE_CASE)
+            .findAll(texts).map { it.value }.toList()
+        assertEquals(emptyList<String>(), offending)
+    }
+
     @Test
     fun fastlaneMetadataRespectsLimitsAndForbiddenTerms() {
         val metaDir = File(repoRoot(), "fastlane/metadata/android/en-US")

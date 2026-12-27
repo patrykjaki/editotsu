@@ -4,7 +4,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/colorSurfaceContainerLow"
     android:overScrollMode="never">
 
     <LinearLayout
@@ -66,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="24dp"
             android:layout_marginTop="12dp"
-            android:hint="Hex color"
+            android:hint="@string/hex_color"
             app:boxCornerRadiusBottomEnd="16dp"
             app:boxCornerRadiusBottomStart="16dp"
             app:boxCornerRadiusTopEnd="16dp"
@@ -198,7 +197,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
+        <ani.dantotsu.others.ExpressiveRowLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -226,6 +225,6 @@
                 android:minHeight="48dp"
                 android:text="@android:string/ok"
                 android:textAllCaps="false" />
-        </LinearLayout>
+        </ani.dantotsu.others.ExpressiveRowLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

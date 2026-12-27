@@ -38,6 +38,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 /** Video hosts that refuse parallel connections (hashed). */
 private val SINGLE_CONNECTION_HOSTS = HashedNames(mapOf("fd350a999d788c21" to 9, "7018006b4499280a" to 6))
 
+/** Master playlist, then media playlist; more than a few only lead in a circle. */
+private const val MAX_PLAYLIST_HOPS = 5
+
+/** The length is said near the start of FFmpeg's log, or not at all (a live stream). */
+private const val MAX_LOG_READ = 64 * 1024
+
 class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -216,10 +222,10 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         headers: Map<String, String>,
         logCallback: (String) -> Unit
     ) {
-        val headersStr = buildHeadersString(headers)
-        val request = "${headersStr}-i \"$videoUrl\" -show_entries format=duration -of csv=\"p=0\""
-        FFprobeKit.executeAsync(
-            request,
+        val request = headerArguments(headers) +
+            listOf("-i", videoUrl, "-show_entries", "format=duration", "-of", "csv=p=0")
+        FFprobeKit.executeWithArgumentsAsync(
+            request.toTypedArray(),
             { session ->
                 val output = session.output ?: session.allLogsAsString
                 if (output != null) {
@@ -492,9 +498,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                                 val audioTempFile =
                                     File(context.cacheDir, "hls_dl_${sessionId}_audio_${index}.ts")
                                 synchronized(localTempFiles) { localTempFiles.add(audioTempFile) }
-                                runParallelHlsDownload(
-                                    audio.first, headers, audioTempFile, sessionId
-                                ) { _, _ -> }
+                                downloadSound(audio.first, headers, audioTempFile, sessionId)
                                 audioTempFile.absolutePath to audio.second
                             }
                         }
@@ -535,48 +539,48 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         } else {
             // Complex non-HLS stream or has separate tracks/manifests -> fall back to embedded FFmpeg
             Logger.log("Built-in: Falling back to embedded FFmpeg downloader for session $sessionId")
-            val command = StringBuilder()
-            val headersStr = buildHeadersString(headers)
-            command.append("${headersStr}-allowed_extensions ALL -extension_picky 0 -allowed_segment_extensions ALL -i \"$videoUrl\" ")
-
-            for (sub in subtitleUrls) {
-                command.append("${headersStr}-i \"${sub.first}\" ")
-            }
-            for (audio in audioUrls) {
-                command.append("${headersStr}-i \"${audio.first}\" ")
-            }
+            val headerArguments = headerArguments(headers)
+            val command = mutableListOf<String>()
+            command += headerArguments
+            command += listOf("-allowed_extensions", "ALL", "-extension_picky", "0", "-allowed_segment_extensions", "ALL")
+            command += listOf("-i", videoUrl)
+            (subtitleUrls + audioUrls).forEach { (url) -> command += headerArguments + listOf("-i", url) }
 
             val totalInputs = 1 + subtitleUrls.size + audioUrls.size
             if (totalInputs > 1) {
-                for (i in 0 until totalInputs) {
-                    command.append("-map $i ")
-                }
+                for (i in 0 until totalInputs) command += listOf("-map", "$i")
             }
-            command.append("-c copy ")
+            command += listOf("-c", "copy")
             for ((index, sub) in subtitleUrls.withIndex()) {
-                command.append("-metadata:s:s:$index language=\"${sub.second}\" ")
+                command += listOf("-metadata:s:s:$index", "language=${sub.second}")
             }
             for ((index, audio) in audioUrls.withIndex()) {
-                command.append("-metadata:s:a:${index + 1} language=\"${audio.second}\" ")
+                command += listOf("-metadata:s:a:${index + 1}", "language=${audio.second}")
             }
             // FINAL-PORT C3 (upstream f1731534): `-y` overwrites the
             // app-owned output path without an interactive prompt (which
             // would hang/crash headless ffmpeg). The path is always the
             // task's own download target, never a borrowed/user file.
             val files = FfmpegFiles(context.contentResolver)
-            command.append(files.output(downloadPath))
+            command += FFmpegKitConfig.parseArguments(files.output(downloadPath))
 
             val ffmpegSessionId = AtomicLong(-1L)
-            val exec = FFmpegKit.executeAsync(command.toString(),
+            val durationMs = AtomicLong(0L)
+            val log = StringBuffer() // a line of the log comes in several pieces
+            val exec = FFmpegKit.executeWithArgumentsAsync(command.toTypedArray(),
                 { session ->
                     files.close()
                     Logger.log("Built-in FFmpeg session exited: state=${session.state} rc=${session.returnCode}")
-                }, {
-                    // console logs
+                }, { piece ->
+                    // The first input is the video; the others may be shorter.
+                    if (durationMs.get() == 0L && log.length < MAX_LOG_READ) {
+                        FfmpegFiles.durationMs(log.append(piece.message.orEmpty()))?.let(durationMs::set)
+                    }
                 }) {
                 val sid = ffmpegSessionId.get()
-                if (sid != -1L) {
-                    emitProgress(sid, statCallback, it.time.toDouble())
+                val whole = durationMs.get()
+                if (sid != -1L && whole > 0L) {
+                    emitProgress(sid, statCallback, it.time.toDouble() / whole * 100.0 * 1000.0)
                 }
             }
             val rawId = exec.sessionId
@@ -598,7 +602,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     ): Long {
         val files = FfmpegFiles(context.contentResolver)
         val actualCommand = if (command == "1" && videoUrls.size >= 2) {
-            "${files.input(videoUrls[0])} -c copy ${files.output(videoUrls[1])}"
+            "${files.input(videoUrls[0])} -map 0:v? -map 0:a? -map 0:s? -map 0:t? -c copy ${files.output(videoUrls[1])}"
         } else {
             var cmd = command
             videoUrls.forEachIndexed { index, url ->
@@ -665,6 +669,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         headers: Map<String, String>,
         tempFile: File,
         sessionId: Long,
+        isMain: Boolean = true,
         progressCallback: (progressPercent: Int, durationSeconds: Double) -> Unit
     ): HlsDownloadResult = withContext(Dispatchers.IO) {
         val client = Injekt.get<NetworkHelper>().downloadClient
@@ -718,7 +723,8 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                                     val dataSize = partFile.length()
                                     downloadedCount.increment()
                                     downloadedBytes.addAndGet(dataSize)
-                                    updateHlsSessionBytes(
+                                    // The size shown is the picture's; sound of its own is small beside it.
+                                    if (isMain) updateHlsSessionBytes(
                                         sessionId,
                                         downloadedBytes.get(),
                                         downloadedCount.sum(),
@@ -762,6 +768,22 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         }
     }
 
+    /** A sound track that came with a link of its own: a playlist or a plain file. */
+    @RequiresApi(Build.VERSION_CODES.N)
+    private suspend fun downloadSound(url: String, headers: Map<String, String>, file: File, sessionId: Long) {
+        val request = Request.Builder().url(url).headers(headers.toHeaders()).build()
+        val isPlaylist = withContext(Dispatchers.IO) {
+            Injekt.get<NetworkHelper>().downloadClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Failed to download audio, code: ${response.code}")
+                val start = response.peekBody(16L).string().trimStart('\uFEFF')
+                if (start.startsWith("#EXTM3U")) return@use true
+                file.outputStream().use { response.body.byteStream().copyTo(it) }
+                false
+            }
+        }
+        if (isPlaylist) runParallelHlsDownload(url, headers, file, sessionId, isMain = false) { _, _ -> }
+    }
+
     /** The sound that belongs to [video] when the stream keeps it apart, so the file is never silent. */
     @RequiresApi(Build.VERSION_CODES.N)
     private suspend fun separateSound(
@@ -772,7 +794,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     ): List<Pair<String, String>> {
         val variant = video.variant ?: return emptyList()
         val url = variant.audioUrl ?: return emptyList()
-        runParallelHlsDownload(url, headers, file, sessionId) { _, _ -> }
+        runParallelHlsDownload(url, headers, file, sessionId, isMain = false) { _, _ -> }
         return listOf(file.absolutePath to variant.audioLanguage)
     }
 
@@ -785,10 +807,11 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     ): ResolvedPlaylist {
         var currentUrl = playlistUrl
         var variant: HlsVariant? = null
-        while (true) {
+        repeat(MAX_PLAYLIST_HOPS) {
             val req = Request.Builder().url(currentUrl).headers(okHeaders).build()
             val lines = client.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) throw IOException("Failed HLS resolution: ${res.code}")
+                currentUrl = res.request.url.toString() // after a redirect, addresses count from there
                 res.body.string().lines()
             }
             val best = HlsPlaylist.bestVariant(lines, currentUrl)
@@ -796,6 +819,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             if (best.audioUrl != null || variant == null) variant = best
             currentUrl = best.url
         }
+        throw IOException("HLS playlists only lead to each other")
     }
 
     private fun downloadHlsSegment(
@@ -1160,10 +1184,11 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
         command.append("-c copy ")
         for ((index, sub) in subtitles.withIndex()) {
-            command.append("-metadata:s:s:$index language=\"${sub.second}\" ")
+            command.append("-metadata:s:s:$index language=\"${sub.second.unquoted()}\" ")
         }
+        val ownSound = if (audios.isEmpty()) 0 else soundTracksIn(videoTs)
         for ((index, audio) in audios.withIndex()) {
-            command.append("-metadata:s:a:${index + 1} language=\"${audio.second}\" ")
+            command.append("-metadata:s:a:${ownSound + index} language=\"${audio.second.unquoted()}\" ")
         }
         val exec = FfmpegFiles(context.contentResolver).use { files ->
             command.append("-ignore_unknown ").append(files.output(outputPath))
@@ -1180,6 +1205,18 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             throw IOException("FFmpeg mux produced empty/too-small output (${asFile.length()} bytes)")
         }
     }
+
+    /** One argument each, never one line: headers may have quotes of their own. */
+    private fun headerArguments(headers: Map<String, String>): List<String> =
+        if (headers.isEmpty()) emptyList()
+        else listOf("-headers", headers.entries.joinToString("") { (key, value) -> "$key: $value\r\n" })
+
+    private fun String.unquoted() = replace("\"", "'")
+
+    private fun soundTracksIn(file: File): Int = runCatching {
+        FFprobeKit.execute("-v error -select_streams a -show_entries stream=index -of csv=p=0 \"${file.absolutePath}\"")
+            .output.orEmpty().lines().count { it.isNotBlank() }
+    }.getOrDefault(1)
 
     private fun assertHasPlayableVideo(path: String) {
         val probe = try {
@@ -1233,15 +1270,5 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             }
         }
         return startPort
-    }
-
-    private fun buildHeadersString(headers: Map<String, String>): String {
-        if (headers.isEmpty()) return ""
-        val sb = StringBuilder("-headers \"")
-        for ((key, value) in headers) {
-            sb.append("$key: $value\r\n")
-        }
-        sb.append("\" ")
-        return sb.toString()
     }
 }

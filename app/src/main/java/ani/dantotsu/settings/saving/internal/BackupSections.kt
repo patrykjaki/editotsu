@@ -19,10 +19,10 @@ enum class RestoreReplaces { Logins, AppLock, Proxy, ExtensionRepos, Settings, H
 object BackupSections {
     private val LOGIN_KEYS = setOf(
         "AnilistToken", "AnilistUserName", "AnilistUserId",
-        "MALUserName", "MALToken", "MALEncryptedToken", "MALAuthSession",
+        "MALUserName", "MALToken", "MALEncryptedToken", "MALAuthSession", "MALTokenBackup",
     )
     private val APP_LOCK_KEYS = setOf("AppPassword", "BiometricToken", "OverridePassword")
-    private val REPO_KEYS = setOf("AnimeExtensionRepos", "MangaExtensionRepos", "NovelExtensionRepos")
+    private val REPO_KEYS = setOf("AnimeExtensionRepos", "MangaExtensionRepos", "NovelExtensionRepos", "CloudstreamExtensionRepos")
 
     /** Groups a decoded payload (location -> keys) would overwrite, in display order. */
     fun replacedBy(payload: Map<String, Set<String>>): List<RestoreReplaces> {

@@ -72,11 +72,15 @@ class LocalFragment : OfflinePageFragment() {
         if (uri != null) {
             val ctx = context ?: return@registerForActivityResult
             val appCtx = ctx.applicationContext
-            runCatching {
+            val granted = runCatching {
                 appCtx.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
+            }.isSuccess
+            if (!granted) {
+                snackString(R.string.error)
+                return@registerForActivityResult
             }
             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                 val docFile = androidx.documentfile.provider.DocumentFile.fromTreeUri(appCtx, uri)
@@ -140,6 +144,7 @@ class LocalFragment : OfflinePageFragment() {
     override fun onItemClick(item: OfflineItem) = openMedia(mediaOf(item, currentMode))
 
     override fun onDestroyView() {
+        bindingOrNull?.total?.removeCallbacks(scanningLabel)
         super.onDestroyView()
         scanJob.cancel()
     }

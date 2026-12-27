@@ -1021,7 +1021,7 @@
                         </LinearLayout>
 
                         <!-- Action Buttons side-by-side -->
-                        <LinearLayout
+                        <ani.dantotsu.others.ExpressiveRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
@@ -1063,7 +1063,7 @@
                                 app:icon="@drawable/ic_round_subtitles_24"
                                 app:iconGravity="textStart"
                                 app:iconSize="15dp" />
-                        </LinearLayout>
+                        </ani.dantotsu.others.ExpressiveRowLayout>
 
                         <TextView
                             android:id="@+id/syncHelperStatusText"

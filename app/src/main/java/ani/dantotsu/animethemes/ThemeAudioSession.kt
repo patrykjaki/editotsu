@@ -124,6 +124,11 @@ object ThemeAudioSession {
         // unless it previously errored or went idle (in which case retry loading it).
         val current = _state.value
         val activePlayer = player
+        // Its address is still being checked: another tap must not start that over.
+        if (current.active && !radioMode && current.matches(target) && current.error == null && loadJob?.isActive == true) {
+            togglePlayPause()
+            return
+        }
         if (current.active && !radioMode && current.matches(target) &&
             current.error == null && activePlayer != null &&
             activePlayer.playbackState != Player.STATE_IDLE
@@ -325,6 +330,8 @@ object ThemeAudioSession {
         player?.let { exo ->
             exo.stop()
             exo.clearMediaItems()
+            // Said now and not once the address is found: a pause pressed meanwhile stays one.
+            exo.playWhenReady = true
         }
         val titleForTrack = track.showTitle.ifBlank { showTitle }
         currentArtworkUrl = track.coverUrl?.takeIf { it.isNotBlank() }
@@ -415,7 +422,6 @@ object ThemeAudioSession {
                 .build()
             exo.setMediaItem(item)
             exo.prepare()
-            exo.playWhenReady = true
             syncState()
         }
     }

@@ -216,6 +216,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private lateinit var exoPositionText: TextView
     private lateinit var exoDurationText: TextView
     private lateinit var exoBufferingIndicator: View
+    private var torrentWait: TextView? = null
 
     private var orientationListener: OrientationEventListener? = null
     private var hasExtSubtitles = false
@@ -326,6 +327,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     companion object {
+        private const val TORRENT_WAIT_SILENT_SECONDS = 2
         var initialized = false
         lateinit var media: Media
 
@@ -454,6 +456,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
+        torrentWait = playerView.findViewById(R.id.exo_torrent_wait)
         if (PlayerLook.chosen().lively) {
             LivelyControls.dress(playerView)
             (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
@@ -1599,9 +1602,23 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun stopTorrentBandPolling() {
         torrentBandJob?.cancel()
         torrentBandJob = null
+        showTorrentWait(null)
         activeTorrentLink = null
         lastTorrentBandMs = 0L
         lastTorrentBandPosMs = 0L
+    }
+
+    private var torrentWaitSeconds = 0
+
+    /** What a torrent is doing while it isn't playing, once the wait is one you notice. */
+    private fun showTorrentWait(life: ani.dantotsu.torrent.TorrentServerManager.Life?) {
+        torrentWaitSeconds = if (isBuffering && life != null) torrentWaitSeconds + 1 else 0
+        val text = life?.takeIf { torrentWaitSeconds > TORRENT_WAIT_SILENT_SECONDS }?.let {
+            if (it.bytesPerSecond < 1024L) getString(R.string.torrent_buffering_connecting)
+            else ani.dantotsu.util.SizeFormatter.formatSpeed(it.bytesPerSecond)
+        }
+        torrentWait?.text = text
+        torrentWait?.isVisible = text != null && isBuffering && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode)
     }
 
     private var deadTorrentWatch: Pair<String, ani.dantotsu.torrent.DeadTorrentWatch>? = null
@@ -1617,10 +1634,12 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         torrentBandJob = lifecycleScope.launch {
             while (isActive) {
                 val started = (playerManager.playbackEngine?.durationMs ?: 0L) > 0L
-                val life = if (started) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash) }
-                // unreadable is not the same as nobody
-                val hasData = started || life == null || life.hasData
-                if (watch.check(android.os.SystemClock.elapsedRealtime(), hasData, (life?.peers ?: 0) > 0)) {
+                val life = if (started && !isBuffering) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash) }
+                showTorrentWait(life)
+                // unreadable is not the same as nobody, nor as data
+                if ((started || life != null) &&
+                    watch.check(android.os.SystemClock.elapsedRealtime(), started || life!!.hasData, (life?.peers ?: 0) > 0)
+                ) {
                     Logger.log("Torrent given up: no data, peers=${life?.peers}")
                     onNobodySharing()
                     break
@@ -1761,6 +1780,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         isBuffering = buffering
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
+        if (!buffering) showTorrentWait(null)
     }
 
     override fun onPlaybackStateChanged(state: PlaybackState) {

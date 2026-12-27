@@ -600,7 +600,7 @@ class AnimeDownloaderService : Service() {
                 val outputFile =
                     outputDir.createFile(
                         extension.second,
-                        "${task.getTaskName()}.${extension.first}"
+                        "${task.getTaskName().findValidName()}.${extension.first}"
                     )
                         ?: throw Exception("Failed to create output file")
 

@@ -113,15 +113,16 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                     isRefreshing = false
                     return@setOnRefreshListener
                 }
+                val appContext = requireContext().applicationContext
                 lifecycleScope.launch(Dispatchers.IO) {
-                    val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
+                    val offline = !isOnline(appContext) || PrefManager.getVal(PrefName.OfflineMode)
                     if (offline && media.format != "LOCAL") {
                         model.showDownloads()
                         media.selected!!.sourceIndex = model.mangaReadSources!!.list.lastIndex
                     }
                     model.loadMangaChapters(media, media.selected!!.sourceIndex, invalidate = true)
                     withContext(Dispatchers.Main) {
-                        binding.mediaSourceSwipeRefresh.isRefreshing = false
+                        _binding?.mediaSourceSwipeRefresh?.isRefreshing = false
                     }
                 }
             }
@@ -170,6 +171,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                             ConcatAdapter(headerAdapter, chapterAdapter)
 
                         val adapter = chapterAdapter
+                        val appContext = requireContext().applicationContext
                         lifecycleScope.launch(Dispatchers.IO) {
                             // One SAF query per downloaded chapter: off the main thread,
                             // and still before the chapter list loads.
@@ -180,7 +182,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                                 downloaded.forEach { adapter.stopDownload(it.uniqueName) }
                             }
                             val offline =
-                                !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
+                                !isOnline(appContext) || PrefManager.getVal(PrefName.OfflineMode)
                             if (offline && media.format != "LOCAL") {
                                 model.showDownloads()
                                 media.selected!!.sourceIndex = model.mangaReadSources!!.list.lastIndex

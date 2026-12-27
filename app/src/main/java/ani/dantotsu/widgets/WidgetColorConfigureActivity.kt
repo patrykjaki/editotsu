@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.edit
 import androidx.core.view.isVisible
 import ani.dantotsu.databinding.WidgetConfigureBinding
 import ani.dantotsu.getThemeColor
@@ -16,8 +17,8 @@ import ani.dantotsu.themes.ThemeManager
 class WidgetColorConfigureActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        ThemeManager(this).applyTheme()
         super.onCreate(savedInstanceState)
+        ThemeManager(this).applyTheme()
         setResult(RESULT_CANCELED)
 
         val widgetId = intent.getIntExtra(
@@ -35,6 +36,7 @@ class WidgetColorConfigureActivity : AppCompatActivity() {
         binding.widgetTitle.setText(kind.title)
 
         val prefs = kind.prefs(this, widgetId)
+        val picked = mutableMapOf<String, Int>()
         listOf(
             binding.topBackgroundButton, binding.bottomBackgroundButton,
             binding.titleColorButton, binding.detailColorButton,
@@ -44,10 +46,10 @@ class WidgetColorConfigureActivity : AppCompatActivity() {
                 ColorPickerSheet.show(
                     context = this,
                     title = button.text.toString(),
-                    initialColor = prefs.getInt(slot.key, slot.default),
+                    initialColor = picked[slot.key] ?: prefs.getInt(slot.key, slot.default),
                     allowAlpha = slot.allowAlpha,
                 ) { color ->
-                    prefs.edit().putInt(slot.key, color).apply()
+                    picked[slot.key] = color
                     button.icon = swatch(color)
                 }
             }
@@ -60,8 +62,9 @@ class WidgetColorConfigureActivity : AppCompatActivity() {
         }
 
         binding.saveButton.setOnClickListener {
+            prefs.edit { picked.forEach { (key, color) -> putInt(key, color) } }
             WidgetKind.setUsesAppTheme(prefs, binding.useAppTheme.isChecked)
-            kind.redraw(this, intArrayOf(widgetId))
+            kind.redraw(this, kind.sharing(this, widgetId))
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
             finish()
         }

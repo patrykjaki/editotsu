@@ -666,7 +666,7 @@
             </ani.dantotsu.others.Xpandable>
 
             <!-- Bottom actions: 56x52 tonal delete (hidden when not on list) + filled Save -->
-            <LinearLayout
+            <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
@@ -703,7 +703,7 @@
                     android:text="@string/save"
                     android:textAllCaps="false"
                     android:textSize="15sp" />
-            </LinearLayout>
+            </ani.dantotsu.others.ExpressiveRowLayout>
         </LinearLayout>
 
     </FrameLayout>

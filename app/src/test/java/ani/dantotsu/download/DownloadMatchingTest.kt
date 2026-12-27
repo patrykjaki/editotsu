@@ -48,4 +48,18 @@ class DownloadMatchingTest {
         // "Title (1)" must not silently equal "Title (2)".
         assertFalse("Title (1)".compareName("Title (2)"))
     }
+
+    @Test
+    fun `another season or remake is another title`() {
+        assertFalse("My Hero Academia Season 6".compareName("My Hero Academia Season 7"))
+        assertFalse("Fruits Basket The Final Season (2019)".compareName("Fruits Basket The Final Season (2001)"))
+        assertFalse("The Seven Deadly Sins Part II".compareName("The Seven Deadly Sins Part I"))
+        assertTrue("Frieren: Beyond Journey's End Season 2".compareName("Frieren Beyond Journeys End Season 2"))
+    }
+
+    @Test
+    fun `only a copy's number is left out, never a year`() {
+        assertEquals("Hunter x Hunter", DownloadsManager.withoutCopyNumber("Hunter x Hunter (1)"))
+        assertEquals("Hunter x Hunter (2011)", DownloadsManager.withoutCopyNumber("Hunter x Hunter (2011)"))
+    }
 }

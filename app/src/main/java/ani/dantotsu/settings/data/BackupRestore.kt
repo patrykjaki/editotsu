@@ -201,9 +201,10 @@ object BackupRestore {
             return
         }
         ThemeFavourites.reload()
+        // Not only after the list below is confirmed: the app may be closed while it shows.
+        onBeforeRestart?.invoke()
         val missing = PreferencePackager.lastMissingExtensions
         if (missing.isEmpty()) {
-            onBeforeRestart?.invoke()
             ProcessRestart.restart(activity)
             return
         }
@@ -213,10 +214,7 @@ object BackupRestore {
                 activity.getString(R.string.backup_missing_extensions_message) +
                     "\n\n" + missing.joinToString("\n") { "• $it" }
             )
-            setPosButton(R.string.ok) {
-                onBeforeRestart?.invoke()
-                ProcessRestart.restart(activity)
-            }
+            setPosButton(R.string.ok) { ProcessRestart.restart(activity) }
             setCancelable(false)
             show()
         }

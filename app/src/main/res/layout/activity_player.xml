@@ -74,7 +74,7 @@
         app:cardElevation="6dp"
         app:strokeWidth="0dp">
 
-        <LinearLayout
+        <ani.dantotsu.others.ExpressiveRowLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -110,7 +110,7 @@
                 android:fontFamily="@font/poppins_semi_bold"
                 android:minHeight="48dp"
                 android:text="@string/yes" />
-        </LinearLayout>
+        </ani.dantotsu.others.ExpressiveRowLayout>
     </com.google.android.material.card.MaterialCardView>
 
 </FrameLayout>

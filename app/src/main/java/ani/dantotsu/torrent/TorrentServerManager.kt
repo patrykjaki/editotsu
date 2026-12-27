@@ -502,7 +502,7 @@ class TorrentServerManager(private val context: Context) {
     }
 
     /** How a torrent that should be playing is doing; null when it can't be read. */
-    data class Life(val hasData: Boolean, val peers: Int)
+    data class Life(val hasData: Boolean, val peers: Int, val bytesPerSecond: Long = 0L)
 
     fun life(hash: String): Life? {
         val normalized = hash.uppercase()
@@ -511,7 +511,11 @@ class TorrentServerManager(private val context: Context) {
             synchronized(getHandleLock(normalized)) {
                 if (!handle.isValid) return null
                 val status = handle.status()
-                Life(status.totalDone() > 0 || status.totalPayloadDownload() > 0, status.numPeers())
+                Life(
+                    hasData = status.totalDone() > 0 || status.totalPayloadDownload() > 0,
+                    peers = status.numPeers(),
+                    bytesPerSecond = status.downloadPayloadRate().toLong(),
+                )
             }
         } catch (e: Exception) {
             null

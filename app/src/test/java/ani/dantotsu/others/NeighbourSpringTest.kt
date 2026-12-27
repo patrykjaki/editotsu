@@ -70,6 +70,27 @@ class NeighbourSpringTest {
     }
 
     @Test
+    fun `a tap that also changes the widths still bounces, and settles on the new ones`() {
+        val pressed = group.getChildAt(2)
+        group.shareBy(listOf(2f, 1f, 1f), animate = false)
+        idle(100)
+        pressed.isPressed = true
+        idle(300)
+        val held = pressed.width
+        // the row is shared anew while the finger is still down
+        group.shareBy(listOf(2f, 1f, 1f), animate = false)
+        idle(32)
+        assertEquals(held.toFloat(), pressed.width.toFloat(), 2f)
+
+        group.shareBy(listOf(1f, 1f, 2f), animate = false)
+        pressed.isPressed = false
+        idle(2_000)
+        val after = widths()
+        assertEquals(after[0].toFloat(), after[1].toFloat(), 2f)
+        assertEquals(after[0] * 2f, after[2].toFloat(), 4f)
+    }
+
+    @Test
     fun `a pressed tile takes space from those beside it, not from the row under it`() {
         val grid = tileGrid(header.context, columns = 4)
         repeat(8) { IconTile.into(grid, R.drawable.ic_incognito_24, R.string.tile_incognito, R.string.tile_incognito) }

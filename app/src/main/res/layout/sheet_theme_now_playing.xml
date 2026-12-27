@@ -167,7 +167,7 @@
             app:iconSize="28dp" />
     </LinearLayout>
 
-    <LinearLayout
+    <ani.dantotsu.others.ExpressiveRowLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="20dp"
@@ -195,5 +195,5 @@
             android:text="@string/theme_watch_video"
             app:icon="@drawable/format_video_24"
             app:iconGravity="textStart" />
-    </LinearLayout>
+    </ani.dantotsu.others.ExpressiveRowLayout>
 </LinearLayout>

@@ -21,6 +21,8 @@ import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import com.anggrayudi.storage.moveTo
 import com.anggrayudi.storage.toStorageFile
+import com.anggrayudi.storage.transfer.Conflict
+import com.anggrayudi.storage.transfer.ConflictResolution
 import com.anggrayudi.storage.transfer.TransferErrorCode
 import com.anggrayudi.storage.transfer.TransferResult
 import com.anggrayudi.storage.file.deleteRecursively
@@ -323,13 +325,29 @@ class DownloadsManager(private val context: Context) {
                     DocumentFile.fromTreeUri(context, newUri) ?: throw Exception("New base is null")
                 val folder = oldBase.downloadsFolder(oldUri) ?: throw Exception("Base folder not found")
                 val folderName = folder.name ?: throw Exception("Base folder has no name")
+                // The picker already saved the new folder. Until everything is there the old one stays
+                // in use, so a move that fails or is cut off loses nothing.
+                PrefManager.setVal(PrefName.DownloadsDir, oldUri.toString())
+                rememberDownloadsFolder(oldUri, folderName)
+                fun useNewFolder() {
+                    PrefManager.setVal(PrefName.DownloadsDir, newUri.toString())
+                    rememberDownloadsFolder(newUri, folderName)
+                }
                 // storage 3: one suspending transfer; skipEmptyFiles = false as before.
                 val result = folder.toStorageFile(context).moveTo(newBase.toStorageFile(context)) {
                     skipEmptyFiles = false
+                    // Picking the folder already made an empty one there; the default would move everything beside it.
+                    onConflict { conflict ->
+                        when {
+                            conflict is Conflict.TargetFolder && conflict.canMerge -> ConflictResolution.MERGE
+                            conflict.target.name == ".nomedia" -> ConflictResolution.REPLACE
+                            else -> ConflictResolution.CREATE_NEW
+                        }
+                    }
                 }
                 when (result) {
                     is TransferResult.Success<*> -> {
-                        rememberDownloadsFolder(newUri, folderName)
+                        useNewFolder()
                         finished(true, "Successfully moved downloads")
                     }
                     is TransferResult.Skipped -> finished(false, "Move skipped: target already exists")
@@ -347,7 +365,7 @@ class DownloadsManager(private val context: Context) {
                                     sourceHasBase = oldBase.findFile(folderName)?.exists() == true,
                                 )
                                 if (moved) {
-                                    rememberDownloadsFolder(newUri, folderName)
+                                    useNewFolder()
                                     finished(true, "Successfully moved downloads")
                                 } else finished(false, "Invalid target folder")
                             }
@@ -935,10 +953,8 @@ class DownloadsManager(private val context: Context) {
                 it.isDirectory && it.name?.findValidName().equals(validName, ignoreCase = true)
             }
             if (exact != null) return exact
-            val baseNameWithoutSuffix = validName.replace(Regex("""\s*\(\d+\)$"""), "")
             val withoutSuffixMatch = list.find {
-                it.isDirectory && it.name?.findValidName()?.replace(Regex("""\s*\(\d+\)$"""), "")
-                    .equals(baseNameWithoutSuffix, ignoreCase = true)
+                it.isDirectory && withoutCopyNumber(it.name.findValidName()).equals(withoutCopyNumber(validName), ignoreCase = true)
             }
             if (withoutSuffixMatch != null) return withoutSuffixMatch
             return list.find { it.isDirectory && it.name != null && validName.compareName(it.name!!) }
@@ -957,18 +973,21 @@ class DownloadsManager(private val context: Context) {
         }
 
         private const val RATIO_THRESHOLD = 95
-        fun Media.compareName(name: String): Boolean {
-            val mainName = mainName().findValidName().lowercase()
-            val compareName = name.findValidName().lowercase()
-            val ratio = FuzzySearch.ratio(mainName, compareName)
-            return ratio > RATIO_THRESHOLD
-        }
 
+        /** The "(1)" a file provider adds to a second folder of the same name; a year in a title is no such number. */
+        private val COPY_NUMBER = Regex("""\s*\(\d{1,2}\)$""")
+        internal fun withoutCopyNumber(name: String) = name.replace(COPY_NUMBER, "")
+
+        private val NUMBER = Regex("""\d+|\b[ivx]+\b""")
+
+        fun Media.compareName(name: String): Boolean = mainName().compareName(name)
+
+        /** The same title give or take a character, but never another season or remake: their numbers differ. */
         fun String.compareName(name: String): Boolean {
             val mainName = findValidName().lowercase()
             val compareName = name.findValidName().lowercase()
-            val ratio = FuzzySearch.ratio(mainName, compareName)
-            return ratio > RATIO_THRESHOLD
+            fun numbers(title: String) = NUMBER.findAll(title).map { it.value }.toList()
+            return numbers(mainName) == numbers(compareName) && FuzzySearch.ratio(mainName, compareName) > RATIO_THRESHOLD
         }
 
         fun buildResumableRequest(url: String, headers: okhttp3.Headers = okhttp3.Headers.Builder().build(), existingSize: Long = 0L): okhttp3.Request {

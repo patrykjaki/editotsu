@@ -152,10 +152,12 @@ class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
 
     private fun remove(url: String) {
         val context = context ?: return
-        CloudstreamRepositoryManager.removeRepository(context, url)
-        snackString(context.getString(R.string.cloudstream_repository_removed))
-        loadRepositories()
-        CloudstreamExtensionManager.requestRefresh()
+        viewLifecycleOwner.lifecycleScope.launch {
+            CloudstreamRepositoryManager.removeRepository(url)
+            snackString(context.getString(R.string.cloudstream_repository_removed))
+            loadRepositories()
+            CloudstreamExtensionManager.requestRefresh()
+        }
     }
 
     override fun onDestroyView() {

@@ -169,7 +169,7 @@
     </LinearLayout>
 
     <!-- Favourites section header with saved size and play / shuffle / download icon actions -->
-    <LinearLayout
+    <ani.dantotsu.others.ExpressiveRowLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
@@ -249,7 +249,7 @@
             app:icon="@drawable/ic_download_24"
             app:iconTint="?attr/colorOnSurfaceVariant"
             tools:visibility="visible" />
-    </LinearLayout>
+    </ani.dantotsu.others.ExpressiveRowLayout>
 
     <!-- Empty state when there are no favourites (or none matching the OP/ED filter) -->
     <LinearLayout

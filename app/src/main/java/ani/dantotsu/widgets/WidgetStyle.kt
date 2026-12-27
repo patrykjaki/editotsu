@@ -75,20 +75,25 @@ class WidgetStyle private constructor(
         text(views, R.id.signInText, Role.ON_ACCENT)
     }
 
+    /** One picture for every size of the widget: Android counts each object, and refuses an update with too many. */
+    private var ownBackground: Bitmap? = null
+
+    private fun gradientPicture(context: Context, widgetId: Int, colors: IntArray): Bitmap {
+        val size = currentSize(context, widgetId)
+        val scale = 1.5f
+        val shape = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+        shape.cornerRadius = context.resources.getDimension(R.dimen.widget_radius) / context.resources.displayMetrics.density * scale
+        return shape.toBitmap((size.width * scale).toInt().coerceIn(1, 900), (size.height * scale).toInt().coerceIn(1, 900))
+    }
+
     fun background(context: Context, views: RemoteViews, widgetId: Int) {
         if (gradient == null) {
             views.setImageViewResource(R.id.widgetBackground, R.drawable.widget_background)
             tint(views, R.id.widgetBackground, Role.BACKGROUND)
             return
         }
-        val size = currentSize(context, widgetId)
-        val scale = 1.5f
-        val shape = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, gradient)
-        shape.cornerRadius = context.resources.getDimension(R.dimen.widget_radius) / context.resources.displayMetrics.density * scale
-        views.setImageViewBitmap(
-            R.id.widgetBackground,
-            shape.toBitmap((size.width * scale).toInt().coerceIn(1, 900), (size.height * scale).toInt().coerceIn(1, 900)),
-        )
+        val picture = ownBackground ?: gradientPicture(context, widgetId, gradient).also { ownBackground = it }
+        views.setImageViewBitmap(R.id.widgetBackground, picture)
         views.setInt(R.id.widgetBackground, "setColorFilter", Color.TRANSPARENT)
         views.setInt(R.id.widgetBackground, "setImageAlpha", 255)
     }

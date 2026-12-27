@@ -49,6 +49,7 @@ class MangaReadAdapter(
     private val mangaReadSources: MangaReadSources
 ) : RecyclerView.Adapter<MangaReadAdapter.ViewHolder>() {
 
+    private var autoSelect = true
     var subscribe: MediaDetailsActivity.PopImageButton? = null
     private var _binding: ItemMediaSourceBinding? = null
     val hiddenScanlators = mutableListOf<String>()
@@ -134,6 +135,7 @@ class MangaReadAdapter(
                 mangaReadSources.names.indexOf(displayNames.getOrNull(i)).takeIf { it >= 0 }
                     ?.let { (mangaReadSources[it] as? DynamicMangaParser)?.extension?.icon }
             },
+            onOpen = { autoSelect = false },
         )
         binding.sourceCard.mediaSourceTitle.isSelected = true
         binding.sourceCard.mediaSource.setOnItemClickListener { _, _, i, _ ->
@@ -248,6 +250,7 @@ class MangaReadAdapter(
         val binding = _binding
         if (binding != null) {
             if (media.manga?.chapters != null && media.manga.chapters!!.isNotEmpty()) {
+                binding.hideNothingFound()
                 val filteredChapters = media.manga.chapters!!.filter { chapter ->
                     if (mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser) {
                         true
@@ -339,14 +342,17 @@ class MangaReadAdapter(
 
                 binding.sourceProgressBar.visibility = View.GONE
 
-                val sourceFound = filteredChapters.isNotEmpty()
-                val isDownloadedSource =
-                    mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser
-
-                if (sourceFound) binding.hideNothingFound()
-                else binding.showNothingFound(MediaType.MANGA, mangaReadSources.names, isDownloadedSource)
-
-                if (!sourceFound && PrefManager.getVal(PrefName.SearchSources)) {
+            } else if (media.manga?.chapters != null) {
+                // loaded and empty: the source has nothing for this title. Null is "still loading".
+                binding.sourceContinue.visibility = View.GONE
+                clearChips()
+                binding.sourceProgressBar.visibility = View.GONE
+                binding.showNothingFound(
+                    MediaType.MANGA,
+                    mangaReadSources.names,
+                    mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser,
+                )
+                if (PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     // indexes into mangaReadSources.names; the dropdown list leaves out "Local"
                     val nextIndex = ani.dantotsu.media.anime.selector.SourceSearchOrder
                         .next(mangaReadSources.names, media.selected!!.sourceIndex)
@@ -362,16 +368,6 @@ class MangaReadAdapter(
                         fragment.loadChapters(nextIndex, invalidate)
                     }
                 }
-            } else if (media.manga?.chapters != null) {
-                // loaded and empty: the source has nothing for this title. Null is "still loading".
-                binding.sourceContinue.visibility = View.GONE
-                clearChips()
-                binding.sourceProgressBar.visibility = View.GONE
-                binding.showNothingFound(
-                    MediaType.MANGA,
-                    mangaReadSources.names,
-                    mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser,
-                )
             } else {
                 binding.sourceContinue.visibility = View.GONE
                 binding.hideNothingFound()
@@ -397,7 +393,11 @@ class MangaReadAdapter(
 
     private fun setLanguageList(lang: Int, source: Int) {
         if (mangaReadSources is MangaSources) {
-            val parser = mangaReadSources[source] as? DynamicMangaParser ?: return
+            val parser = mangaReadSources[source] as? DynamicMangaParser
+            if (parser == null) {
+                _binding?.bindLanguages(emptyList(), 0)
+                return
+            }
             parser.sourceLanguage = lang
             _binding?.bindLanguages(parser.extension.sources.map { it.lang to it.name }, lang)
         }

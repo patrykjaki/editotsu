@@ -243,7 +243,7 @@ class DownloadsPage : Fragment(), TabScrollable {
     }
 
     private fun updateDeviceStorage() {
-        lifecycleScope.launch(Dispatchers.IO) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val stats = runCatching {
                 val stat = StatFs(Environment.getDataDirectory().path)
                 val total = stat.blockCountLong * stat.blockSizeLong
@@ -283,7 +283,7 @@ class DownloadsPage : Fragment(), TabScrollable {
 
     private fun startUpdating() {
         stopUpdating()
-        updateJob = lifecycleScope.launch {
+        updateJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
                 refreshUI()
                 delay(1000)
@@ -508,7 +508,7 @@ class DownloadsPage : Fragment(), TabScrollable {
     private fun measureAllDownloadedMedia() {
         measureJob?.cancel()
         val context = requireContext()
-        measureJob = lifecycleScope.launch(Dispatchers.IO) {
+        measureJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val downloadsManager = Injekt.get<DownloadsManager>()
             // Measure the currently visible type first so its sizes and covers land immediately.
             val orderedTypes = listOf(selectedType) +
@@ -582,8 +582,9 @@ class DownloadsPage : Fragment(), TabScrollable {
             return
         }
 
-        lifecycleScope.launch {
-            val mediaModel = withContext(Dispatchers.IO) { loadSavedMedia(requireContext(), entry) }
+        val context = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val mediaModel = withContext(Dispatchers.IO) { loadSavedMedia(context, entry) }
             if (mediaModel == null) {
                 snackString(getString(R.string.error_loading_data, title))
                 return@launch
@@ -722,7 +723,7 @@ class DownloadsPage : Fragment(), TabScrollable {
                     startUpdating()
                 } else {
                     val downloadsManager = Injekt.get<DownloadsManager>()
-                    lifecycleScope.launch(Dispatchers.IO) {
+                    viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                         downloadsManager.removeMedia(title, type)
                         withContext(Dispatchers.Main) {
                             if (view == null) return@withContext

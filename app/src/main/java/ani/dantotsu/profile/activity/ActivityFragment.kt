@@ -132,7 +132,10 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 topMargin = 48f.px
             }
         }
-        (parentFragment as? FeedPage)?.floatingBar?.let { binding.listRecyclerView.setBaseline(it) }
+        (parentFragment as? FeedPage)?.floatingBar?.let {
+            binding.listRecyclerView.setBaseline(it)
+            binding.feedEmptyState.setBaseline(it)
+        }
         binding.feedRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             bottomMargin = navBarHeight
         }
@@ -144,8 +147,11 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.listProgressBar.isVisible = false
         } else {
             binding.listProgressBar.isVisible = true
-            lifecycleScope.launch {
+            viewLifecycleOwner.lifecycleScope.launch {
                 getList()
+                // the saved sign-in is loaded by now
+                binding.filterScroll.isVisible = type != ActivityType.ONE && !needsLogin()
+                updateFilterChips()
                 showEmptyState()
                 binding.listProgressBar.isVisible = false
             }
@@ -158,8 +164,9 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 if (shouldLoadMore()) {
-                    lifecycleScope.launch {
-                        binding.feedRefresh.isVisible = true
+                    // before the launch: another scroll event may come first
+                    binding.feedRefresh.isVisible = true
+                    viewLifecycleOwner.lifecycleScope.launch {
                         getList()
                         binding.feedRefresh.isVisible = false
                     }
@@ -205,7 +212,7 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private fun onFilterPicked(filterType: ActivityFilterType) {
         currentFilter = filterType
         updateFilterChips()
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             binding.listProgressBar.isVisible = true
             clearFeed()
             getList()
@@ -263,8 +270,8 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun refreshFeed() {
-        if (!isAdded || !this::binding.isInitialized) return
-        lifecycleScope.launch {
+        if (view == null) return
+        viewLifecycleOwner.lifecycleScope.launch {
             clearFeed()
             binding.feedEmptyState.isVisible = false
             binding.listProgressBar.isVisible = true

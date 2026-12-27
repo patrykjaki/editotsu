@@ -90,4 +90,49 @@ class HlsPlaylistTest {
         assertEquals(1, DownloadAudio.defaultTrack(listOf("fr", "ja"), preferDub = false))
         assertEquals(0, DownloadAudio.defaultTrack(listOf("French", "Hindi"), preferDub = true))
     }
+
+    @Test
+    fun `the header's range does not move the segments`() {
+        val parsed = parse(
+            """
+            #EXTM3U
+            #EXT-X-MAP:URI="v.mp4",BYTERANGE="700@0"
+            #EXTINF:4.0,
+            #EXT-X-BYTERANGE:1000@700
+            v.mp4
+            #EXT-X-MAP:URI="v.mp4",BYTERANGE="700@0"
+            #EXTINF:4.0,
+            #EXT-X-BYTERANGE:500
+            v.mp4
+            """
+        )
+        assertEquals(listOf("bytes=0-699", "bytes=700-1699", "bytes=0-699", "bytes=1700-2199"), parsed.segments.map { it.range })
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun `a lock the app can't open is said, not saved`() {
+        parse("#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI=\"skd://k\"\n#EXTINF:4.0,\n0.ts")
+    }
+
+    @Test
+    fun `sound without an address is in the picture's stream`() {
+        val best = HlsPlaylist.bestVariant(
+            listOf(
+                "#EXTM3U", "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",NAME=\"x\",DEFAULT=YES,URI=\"\"",
+                "#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO=\"a\"", "v.m3u8",
+            ),
+            url,
+        )
+        assertNull(best!!.audioUrl)
+    }
+
+    @Test
+    fun `a rewritten playlist keeps a key that is written into it`() {
+        val text = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"data:text/plain;base64,AAAA\"\n#EXTINF:4,\nseg|1.ts"
+        val rewritten = ani.dantotsu.media.anime.player.HlsPlaylist.rewrite(text, url) { address, _ -> "relay?$address" }
+        assertEquals(
+            listOf("#EXT-X-KEY:METHOD=AES-128,URI=\"data:text/plain;base64,AAAA\"", "#EXTINF:4,", "relay?https://cdn.test/show/2/seg%7C1.ts"),
+            rewritten.trim().lines().drop(1),
+        )
+    }
 }

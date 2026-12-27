@@ -13,7 +13,8 @@ class CloudflareKiller : Interceptor {
 
     /** What a player needs to open [url] as the same visitor. */
     fun getCookieHeaders(url: String): Headers = Headers.Builder().apply {
-        add("user-agent", PrefManager.getVal<String>(PrefName.DefaultUserAgent))
-        CookieManager.getInstance().getCookie(url)?.let { add("cookie", it) }
+        addUnsafeNonAscii("user-agent", PrefManager.getVal<String>(PrefName.DefaultUserAgent))
+        // There is no cookie manager without a WebView.
+        runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()?.let { addUnsafeNonAscii("cookie", it) }
     }.build()
 }

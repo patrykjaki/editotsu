@@ -1,6 +1,6 @@
 package ani.dantotsu.media.anime.player
 
-import java.net.URI
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Playlists that go through one of the app's own servers: every address in them is replaced by one of the server's. */
 object HlsPlaylist {
@@ -26,7 +26,9 @@ object HlsPlaylist {
                             trimmed.startsWith("#EXT-X-MAP") || trimmed.startsWith("#EXT-X-P") -> Target.SEGMENT
                             else -> Target.OTHER
                         }
-                        "URI=\"${address(resolve(baseUrl, m.groupValues[1]), leadsTo)}\""
+                        val url = resolve(baseUrl, m.groupValues[1])
+                        // a key may be written right into the playlist ("data:"); there is nothing to fetch
+                        if (url.startsWith("http")) "URI=\"${address(url, leadsTo)}\"" else m.value
                     }
                 )
                 trimmed.startsWith('#') -> {
@@ -44,10 +46,7 @@ object HlsPlaylist {
     fun resolve(base: String, relative: String): String {
         if (relative.startsWith("http://") || relative.startsWith("https://")) return relative
         if (relative.startsWith("//")) return "https:$relative"
-        return try {
-            URI(base).resolve(relative).toString()
-        } catch (_: Exception) {
-            relative
-        }
+        if (relative.startsWith("data:")) return relative
+        return base.toHttpUrlOrNull()?.resolve(relative)?.toString() ?: relative
     }
 }

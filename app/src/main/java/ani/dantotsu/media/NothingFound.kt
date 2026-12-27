@@ -29,12 +29,14 @@ fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<Strin
     val hasSources = sourceEmpty.show(type, sources, downloads, sourceCard)
     // a bell and list options for no list; the button that helps came out behind the tab bar
     sourceListHeader.isVisible = hasSources
-    sourceCard.mediaSourceSearch.isVisible = hasSources
+    // offline neither the source nor its title can be changed
+    sourceCard.mediaSourceSearch.isVisible = hasSources && sourceCard.mediaSourceNameContainer.isVisible
 }
 
 fun ItemMediaSourceBinding.hideNothingFound() {
     sourceEmpty.root.isVisible = false
     sourceListHeader.isVisible = true
+    sourceCard.mediaSourceSearch.isVisible = sourceCard.mediaSourceNameContainer.isVisible
 }
 
 /** Says why there is nothing to watch or read, with the button that helps. False: there is no extension at all. */

@@ -1,5 +1,6 @@
 package ani.dantotsu.addons.download
 
+import java.io.IOException
 import java.net.URI
 import java.nio.ByteBuffer
 
@@ -37,11 +38,10 @@ internal class HlsPlaylist(val segments: List<HlsSegment>, val durationSeconds: 
             var rangeEnd = 0L
 
             // "length@start"; without a start it goes on where the last one ended
-            fun byteRange(value: String): String? {
+            fun byteRange(value: String, from: Long): LongRange? {
                 val length = value.substringBefore('@').trim().toLongOrNull() ?: return null
-                val start = value.substringAfter('@', "").trim().toLongOrNull() ?: rangeEnd
-                rangeEnd = start + length
-                return "bytes=$start-${rangeEnd - 1}"
+                val start = value.substringAfter('@', "").trim().toLongOrNull() ?: from
+                return start until start + length
             }
 
             for (raw in lines) {
@@ -52,14 +52,20 @@ internal class HlsPlaylist(val segments: List<HlsSegment>, val durationSeconds: 
                         sequence = line.substringAfter(':').trim().toLongOrNull() ?: 0L
                     line.startsWith("#EXTINF:") ->
                         duration += line.substringAfter(':').substringBefore(',').trim().toDoubleOrNull() ?: 0.0
-                    line.startsWith("#EXT-X-KEY:") -> key = if ("METHOD=AES-128" !in line) null else uri()?.let { url ->
+                    // Saving it anyway would give a file nothing can play.
+                    line.startsWith("#EXT-X-KEY:") && "METHOD=NONE" !in line && "METHOD=AES-128" !in line ->
+                        throw IOException("This video is locked by its provider and can't be downloaded")
+                    line.startsWith("#EXT-X-KEY:") -> key = if ("METHOD=NONE" in line) null else uri()?.let { url ->
                         HlsKey(url, IV_ATTRIBUTE.find(line)?.groupValues?.get(1)?.let(::parseIv))
                     }
                     line.startsWith("#EXT-X-MAP:") -> uri()?.let { url ->
-                        val part = MAP_RANGE.find(line)?.groupValues?.get(1)?.let(::byteRange)
-                        segments += HlsSegment(url, key, sequence, part)
+                        val part = MAP_RANGE.find(line)?.groupValues?.get(1)?.let { byteRange(it, from = 0L) }
+                        segments += HlsSegment(url, key, sequence, part?.header())
                     }
-                    line.startsWith("#EXT-X-BYTERANGE:") -> range = byteRange(line.substringAfter(':'))
+                    line.startsWith("#EXT-X-BYTERANGE:") -> byteRange(line.substringAfter(':'), from = rangeEnd)?.let {
+                        rangeEnd = it.last + 1
+                        range = it.header()
+                    }
                     line.isNotEmpty() && !line.startsWith("#") -> {
                         segments += HlsSegment(resolve(playlistUrl, line), key, sequence++, range)
                         range = null
@@ -87,10 +93,12 @@ internal class HlsPlaylist(val segments: List<HlsSegment>, val durationSeconds: 
             val sound = sounds.firstOrNull { "DEFAULT=YES" in it } ?: sounds.firstOrNull()
             return HlsVariant(
                 url = best.second,
-                audioUrl = sound?.quoted("URI")?.let { resolve(playlistUrl, it) },
+                audioUrl = sound?.quoted("URI")?.takeIf { it.isNotBlank() }?.let { resolve(playlistUrl, it) },
                 audioLanguage = sound?.let { it.quoted("LANGUAGE") ?: it.quoted("NAME") }.orEmpty(),
             )
         }
+
+        private fun LongRange.header() = "bytes=$first-$last"
 
         private fun parseIv(hex: String): ByteArray {
             val raw = hex.padStart(32, '0').takeLast(32)

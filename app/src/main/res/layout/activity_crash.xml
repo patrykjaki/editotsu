@@ -102,7 +102,7 @@
             android:minHeight="48dp"
             android:text="@string/show_logcat" />
 
-        <LinearLayout
+        <ani.dantotsu.others.ExpressiveRowLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -126,6 +126,6 @@
                 android:layout_weight="1"
                 android:minHeight="48dp"
                 android:text="@string/share_as_file" />
-        </LinearLayout>
+        </ani.dantotsu.others.ExpressiveRowLayout>
     </LinearLayout>
 </LinearLayout>

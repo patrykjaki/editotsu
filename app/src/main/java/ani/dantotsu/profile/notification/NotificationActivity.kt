@@ -56,8 +56,7 @@ class NotificationsPage : SectionsPage(R.string.notifications) {
     /** A section was opened, so it has nothing unread any more. */
     fun onSeen() {
         showCounts()
-        Anilist.unreadNotificationCount =
-            PrefManager.getVal(PrefName.UnreadSubscriptionNotifications, 0) + PrefManager.getVal(PrefName.UnreadCommentNotifications, 0)
+        Anilist.unreadNotificationCount = kinds.sumOf { PrefManager.getVal(it.unread, 0) }
         bottomBarOrNull?.refreshAccount()
     }
 }

@@ -103,7 +103,7 @@ class MediaDetailsViewModel : ViewModel() {
 
     private fun parserFor(m: Media, index: Int): ani.dantotsu.parsers.BaseParser? = when {
         m.anime != null -> (watchSources ?: if (m.isAdult) HAnimeSources else AnimeSources)[index]
-        m.format == "MANGA" || m.format == "ONE_SHOT" ->
+        !m.isNovel() ->
             (mangaReadSources ?: if (m.isAdult) HMangaSources else MangaSources)[index]
         else -> null
     }
@@ -112,7 +112,7 @@ class MediaDetailsViewModel : ViewModel() {
     private fun sourceNamesFor(m: Media): Pair<List<String>, Boolean> = when {
         m.anime != null ->
             (watchSources ?: if (m.isAdult) HAnimeSources else AnimeSources).names to AnimeSources.isInitialized
-        m.format == "MANGA" || m.format == "ONE_SHOT" ->
+        !m.isNovel() ->
             (mangaReadSources ?: if (m.isAdult) HMangaSources else MangaSources).names to MangaSources.isInitialized
         else -> NovelSources.names.let { it to it.isNotEmpty() }
     }
@@ -152,7 +152,7 @@ class MediaDetailsViewModel : ViewModel() {
         if (downloads) {
             data.sourceIndex = when {
                 media.anime != null -> (AnimeSources.list.size - 1).coerceAtLeast(0)
-                media.format == "MANGA" || media.format == "ONE_SHOT" -> (MangaSources.list.size - 1).coerceAtLeast(0)
+                !media.isNovel() -> (MangaSources.list.size - 1).coerceAtLeast(0)
                 else -> (NovelSources.list.size - 1).coerceAtLeast(0)
             }
         }
@@ -163,7 +163,7 @@ class MediaDetailsViewModel : ViewModel() {
         val downloads = Injekt.get<DownloadsManager>()
         val kept = when {
             media.anime != null -> downloads.animeDownloadedTypes
-            media.format == "MANGA" || media.format == "ONE_SHOT" -> downloads.mangaDownloadedTypes
+            !media.isNovel() -> downloads.mangaDownloadedTypes
             else -> downloads.novelDownloadedTypes
         }
         return kept.any { media.compareName(it.titleName) }

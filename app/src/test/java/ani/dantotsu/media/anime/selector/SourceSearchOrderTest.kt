@@ -14,6 +14,11 @@ class SourceSearchOrderTest {
     }
 
     @Test
+    fun searchEndsBeforeTheDownloads() {
+        assertNull(SourceSearchOrder.next(listOf("SiteAye", "Local", "Downloaded"), 0))
+    }
+
+    @Test
     fun nameShownIsTheSourceLoaded() {
         // the dropdown list leaves out Local, so its index 2 is "Relayaddon", not "SiteBeeee"
         val names = listOf("SiteAye", "Local", "SiteBeeee", "Relayaddon")

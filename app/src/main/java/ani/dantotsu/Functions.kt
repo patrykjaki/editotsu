@@ -353,6 +353,8 @@ fun ViewGroup.setBaseline(view: View, includeSystemNavBar: Boolean = true) {
             maxOf(systemNav, barMargin) + barHeight
         )
         (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
+            // setting them asks for a layout, which would come back here
+            if (it.bottomMargin == 0) return@let
             it.bottomMargin = 0
             layoutParams = it
         }

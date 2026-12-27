@@ -89,86 +89,64 @@
             tools:ignore="UnusedAttribute" />
     </LinearLayout>
 
-    <!-- 4-section pill switcher (selection by fill, no checkmarks) -->
-    <com.google.android.material.card.MaterialCardView
-        style="@style/Widget.Material3.CardView.Filled"
+    <ani.dantotsu.others.ExpressiveSegmentGroup
+        android:id="@+id/tabContainer"
+        style="@style/Widget.Editotsu.SegmentGroup"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="16dp"
         android:layout_marginBottom="10dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:cardCornerRadius="28dp"
-        app:cardElevation="0dp"
-        app:strokeWidth="0dp">
+        app:selectionRequired="true"
+        app:singleSelection="true">
 
-        <LinearLayout
-            android:id="@+id/tabContainer"
-            android:layout_width="match_parent"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabLayoutBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:padding="4dp">
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_layout" />
 
-            <TextView
-                android:id="@+id/tabLayoutBtn"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/tab_layout"
-                android:textColor="?attr/colorOnSecondaryContainer"
-                android:textSize="12sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabNavBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_navigation" />
 
-            <TextView
-                android:id="@+id/tabNavBtn"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/tab_navigation"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="12sp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabDisplayBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_display" />
 
-            <TextView
-                android:id="@+id/tabDisplayBtn"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/tab_display"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tabDataBtn"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:ellipsize="end"
-                android:focusable="true"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:gravity="center"
-                android:maxLines="1"
-                android:text="@string/tab_data_preload"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabDataBtn"
+            style="@style/Widget.Editotsu.Segment"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="8dp"
+            android:saveEnabled="false"
+            android:text="@string/tab_data_preload" />
+    </ani.dantotsu.others.ExpressiveSegmentGroup>
 
     <!-- Scrollable Content Area -->
     <androidx.core.widget.NestedScrollView

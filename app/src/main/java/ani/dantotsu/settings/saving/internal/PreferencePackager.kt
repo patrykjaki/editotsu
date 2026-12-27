@@ -213,7 +213,7 @@ class PreferencePackager {
             for ((location, preferences) in map) {
                 result[location.name] = when (location) {
                     Location.General -> packageOne(preferences) { key ->
-                        key != ani.dantotsu.settings.saving.PrefName.CloudstreamInstalledPlugins.name
+                        key !in NEVER_FROM_BACKUP
                     }
                     Location.Irrelevant -> packageOne(preferences) {
                         BackupSections.keepHistoryKey(it, includeDownloadKeys = includeDownloadKeys)
@@ -296,8 +296,11 @@ class PreferencePackager {
          * the current value in place.
          */
         internal val KEPT_UNLESS_IN_BACKUP: Map<Location, Set<String>> = mapOf(
-            Location.General to setOf(PrefName.AnimeThemesFavourites.name),
+            Location.General to setOf(PrefName.AnimeThemesFavourites.name, PrefName.CloudstreamInstalledPlugins.name),
         )
+
+        /** Describes files of this install, so a value from elsewhere is never taken over. */
+        private val NEVER_FROM_BACKUP = setOf(PrefName.CloudstreamInstalledPlugins.name)
 
         /** What [location] holds after a restore: the backup's values plus kept user data. */
         internal fun restoredContents(
@@ -305,10 +308,11 @@ class PreferencePackager {
             current: Map<String, *>,
             incoming: Map<String, *>,
         ): Map<String, *> {
+            val taken = incoming - NEVER_FROM_BACKUP
             val kept = KEPT_UNLESS_IN_BACKUP[location].orEmpty()
-                .filter { it !in incoming && current[it] != null }
+                .filter { it !in taken && current[it] != null }
                 .associateWith { current[it] }
-            return kept + incoming
+            return kept + taken
         }
 
         /**

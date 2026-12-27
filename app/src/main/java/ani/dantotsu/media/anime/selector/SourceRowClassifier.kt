@@ -371,7 +371,7 @@ object SourceRowClassifier {
         Regex("""-([A-Za-z][A-Za-z0-9-]{1,29})\s*$""")
 
     /** notes after a scene group: "H.264-GRPVY (Show, Multi-Subs)", "x265-GRP[site]" */
-    private val REGEX_TRAILING_NOTES = Regex("""(?:\s*[\[(][^\[\]()]*[\])])+\s*$""")
+    private val REGEX_TRAILING_NOTES = Regex("""(?:\s*[\[(](?:[^\[\]()]|[\[(][^\[\]()]*[\])])*[\])])+\s*$""")
 
     /**
      * Tokens that must never be promoted from a `-SUFFIX` position to

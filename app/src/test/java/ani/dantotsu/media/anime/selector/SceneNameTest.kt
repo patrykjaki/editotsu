@@ -23,6 +23,13 @@ class SceneNameTest {
     }
 
     @Test
+    fun scene_group_before_notes_with_brackets_inside() {
+        val text = "Some Show S03E03 Correctness 1080p CR WEB-DL DUAL AAC2.0 H 264-GRPVY ([Some Show], Dual-Audio, Multi-Subs)\n👤 43 💾 1.54 GB ⚙️ Idxone"
+        assertEquals("GRPVY", group(text))
+        assertEquals("GRPVY", StableReleaseMetadataExtractor.extract(text).group)
+    }
+
+    @Test
     fun non_groups_stay_null() {
         assertNull(group("Show S01E01 1080p WEB-DL\n👤 5 💾 1 GB ⚙️ Idxone"))
         assertNull(group("Show S01E01 1080p WEB x264-Multi-Subs\n👤 5 💾 1 GB ⚙️ Idxone"))

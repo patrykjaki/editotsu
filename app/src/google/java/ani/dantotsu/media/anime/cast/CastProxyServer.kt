@@ -1,6 +1,5 @@
 package ani.dantotsu.media.anime.cast
 
-import android.annotation.SuppressLint
 import android.content.ContentResolver
 import android.content.res.AssetFileDescriptor
 import android.net.Uri
@@ -17,41 +16,13 @@ import java.io.FileInputStream
 import java.io.InputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 class CastProxyServer(
-    baseClient: OkHttpClient = OkHttpClient(),
+    private val client: OkHttpClient = OkHttpClient(),
     private val contentResolver: ContentResolver,
     private val access: CastProxyAccess,
     port: Int = DEFAULT_PORT,
 ) : NanoHTTPD(port) {
-
-    private fun OkHttpClient.Builder.ignoreAllSSLErrors(): OkHttpClient.Builder {
-        val naiveTrustManager =
-            @SuppressLint("CustomX509TrustManager")
-            object : X509TrustManager {
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-                override fun checkClientTrusted(certs: Array<X509Certificate>, authType: String) = Unit
-                override fun checkServerTrusted(certs: Array<X509Certificate>, authType: String) = Unit
-            }
-
-        val insecureSocketFactory = SSLContext.getInstance("TLSv1.2").apply {
-            val trustAllCerts = arrayOf<TrustManager>(naiveTrustManager)
-            init(null, trustAllCerts, SecureRandom())
-        }.socketFactory
-
-        sslSocketFactory(insecureSocketFactory, naiveTrustManager)
-        hostnameVerifier { _, _ -> true }
-        return this
-    }
-
-    private val client = baseClient.newBuilder()
-        .ignoreAllSSLErrors()
-        .build()
 
     override fun serve(session: IHTTPSession?): Response? {
         val path = session?.uri ?: return super.serve(session)

@@ -98,7 +98,7 @@
     </LinearLayout>
 
     <!-- actions as icon buttons (owner: icons over text); save is the main one -->
-    <LinearLayout
+    <ani.dantotsu.others.ExpressiveRowLayout
         android:id="@+id/bottomImageActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -144,5 +144,5 @@
             app:icon="@drawable/ic_round_share_24"
             tools:ignore="UnusedAttribute" />
 
-    </LinearLayout>
+    </ani.dantotsu.others.ExpressiveRowLayout>
 </LinearLayout>

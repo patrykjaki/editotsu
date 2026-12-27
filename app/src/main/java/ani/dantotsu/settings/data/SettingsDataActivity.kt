@@ -48,6 +48,10 @@ class SettingsDataActivity : SettingsScreenActivity() {
     internal var cacheSize: Long? = null
         private set
 
+    /** Empty until measured. */
+    internal var torrentCacheSize: String = ""
+        private set
+
     override fun onScreenCreate(savedInstanceState: Bundle?) {
         folderPicker = LauncherWrapper(this, ActivityResultContracts.OpenDocumentTree())
         openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreFromUri(uri) }
@@ -71,6 +75,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
                 }
             }
         calculateCacheSize()
+        lifecycleScope.launch(Dispatchers.IO) { measureTorrentCache() }
         registerPurgeDoneReceivers()
     }
 
@@ -144,7 +149,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
     internal fun downloadsPath(): String =
         ani.dantotsu.util.StoragePermissions.readableDownloadsPath(this, PrefManager.getVal(PrefName.DownloadsDir))
 
-    private fun calculateCacheSize() {
+    internal fun calculateCacheSize() {
         lifecycleScope.launch(Dispatchers.IO) {
             val size = listOfNotNull(cacheDir, externalCacheDir).sumOf(DiskUtil::getDirectorySize)
             withContext(Dispatchers.Main) {
@@ -154,10 +159,15 @@ class SettingsDataActivity : SettingsScreenActivity() {
         }
     }
 
-    internal fun torrentCacheUsageText(): String {
-        val breakdown = TorrentCacheManager.getInstance(this).getStorageBreakdown()
-        return SizeFormatter.formatBytes(breakdown.torrentCacheBytes)
+    /** Reads every file's size, so never on the main thread. */
+    internal fun measureTorrentCache() {
+        val size = SizeFormatter.formatBytes(TorrentCacheManager.getInstance(this).measureTorrentCache())
+        runOnUiThread {
+            torrentCacheSize = size
+            refresh()
+        }
     }
+
 
     internal fun clearAppCache() {
         lifecycleScope.launch(Dispatchers.IO) {

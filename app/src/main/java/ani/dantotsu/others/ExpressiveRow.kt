@@ -34,6 +34,8 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         var startPadding = 0f
         var endPadding = 0f
         var weight = 0f
+        /** One unit of weight in pixels, for a resting weight that changes under the bounce. */
+        var weightPx = 0f
         var left = 0
         var width = 0
         var layoutWidth = 0
@@ -60,13 +62,16 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
         if (child.isPressed) press(child) else release(child)
     }
 
-    /** A new resting weight, also while the group is still bouncing: it settles on this one. */
-    fun setRestingWeight(child: View, weight: Float) {
-        items[child]?.takeIf { it.weight > 0f }?.let {
-            it.width = (it.width * weight / it.weight).roundToInt()
-            it.weight = weight
+    /** New resting weights, also while the group is still bouncing: the bounce goes on around them and settles there. */
+    fun setRestingWeights(weights: Map<View, Float>) {
+        weights.forEach { (child, weight) ->
+            items[child]?.takeIf { it.weight > 0f }?.let {
+                it.width = (it.weightPx * weight).roundToInt()
+                it.weight = weight
+            }
+            (child.layoutParams as? LinearLayout.LayoutParams)?.weight = weight
         }
-        (child.layoutParams as? LinearLayout.LayoutParams)?.weight = weight
+        if (items.isNotEmpty()) apply()
     }
 
     fun onChildRemoved(child: View) {
@@ -79,6 +84,7 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
             (child.layoutParams as? LinearLayout.LayoutParams)?.let { item.weight = it.weight }
             item.left = child.left
             item.width = child.width
+            if (item.weight > 0f) item.weightPx = item.width / item.weight
             item.layoutWidth = child.layoutParams.width
             item.anim.addUpdateListener { _, value, _ ->
                 item.press = value
@@ -305,13 +311,14 @@ class ExpressiveSegmentGroup @JvmOverloads constructor(
         val segments = children.toList()
         val from = resting ?: weights
         fun at(f: Float) {
-            segments.forEachIndexed { i, v -> neighbours.setRestingWeight(v, from[i] + (weights[i] - from[i]) * f) }
-            resting = segments.indices.map { from[it] + (weights[it] - from[it]) * f }
+            val now = segments.indices.map { from[it] + (weights[it] - from[it]) * f }
+            neighbours.setRestingWeights(segments.zip(now).toMap())
+            resting = now
             requestLayout()
         }
         if (!animate || !isShown || !animatorsEnabled(context)) return at(1f)
         widths = ValueAnimator.ofFloat(0f, 1f).apply {
-            val spring = SpringInterpolator(0.8f, 380f)
+            val spring = SpringInterpolator(0.65f, 380f)
             interpolator = spring
             duration = spring.durationMs
             addUpdateListener { at(it.animatedValue as Float) }

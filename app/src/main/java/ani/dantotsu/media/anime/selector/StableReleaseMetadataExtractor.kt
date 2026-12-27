@@ -281,7 +281,7 @@ object StableReleaseMetadataExtractor {
     private val MEDIA_EXTENSION =
         Regex("""\.(mkv|mp4|avi|webm|ts|m4v|m2ts|mov|flv|rmvb)$""", RegexOption.IGNORE_CASE)
     private val TRAILING_SUFFIX_GROUP = Regex("""-([A-Za-z][A-Za-z0-9-]{1,29})\s*$""")
-    private val TRAILING_NOTES = Regex("""(?:\s*[\[(][^\[\]()]*[\])])+\s*$""")
+    private val TRAILING_NOTES = Regex("""(?:\s*[\[(](?:[^\[\]()]|[\[(][^\[\]()]*[\])])*[\])])+\s*$""")
     private val EPISODE_SHAPE = Regex("""(?i)^([se]?\d+)+[a-z]?$""")
     private val VERSION_SHAPE = Regex("""(?i)^v\d+[a-z]?$""")
     private val RES_SHAPE = Regex("""(?i)^\d+p$""")

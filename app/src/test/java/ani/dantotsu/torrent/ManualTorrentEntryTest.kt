@@ -760,4 +760,15 @@ class ManualTorrentEntryTest {
             copyBounded(big, java.io.ByteArrayOutputStream(), cap)
         )
     }
+
+    /** The player opened episode 1, which had no video, and waited for ever. */
+    @Test
+    fun `an own torrent plays as the episode it was added to`() {
+        val anime = ani.dantotsu.media.anime.Anime()
+        val episodes = listOf("1", "3").associate { "key$it" to ani.dantotsu.media.anime.Episode(it) }
+        anime.episodes = episodes.toMutableMap()
+        attachManualVideo(episodes.getValue("key3"), "Manual", "magnet:?xt=urn:btih:0", "http://127.0.0.1/x", anime)
+        assertEquals("key3", anime.selectedEpisode)
+        assertEquals(null, episodes.getValue("key1").extractors)
+    }
 }

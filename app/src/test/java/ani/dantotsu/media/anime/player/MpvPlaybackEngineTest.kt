@@ -67,6 +67,10 @@ class MpvPlaybackEngineTest {
             startPositionMs = 68_000L,
         )
         assertTrue(torrentOptions, torrentOptions.contains("start=68"))
+        // starts at once, but after running dry it saves a few seconds before it goes on
+        assertTrue(torrentOptions, torrentOptions.contains("cache-pause-initial=no"))
+        val wait = Regex("cache-pause-wait=(\\d+)").find(torrentOptions)!!.groupValues[1].toInt()
+        assertTrue(torrentOptions, wait >= 3)
 
         // CRLF rejection
         try {

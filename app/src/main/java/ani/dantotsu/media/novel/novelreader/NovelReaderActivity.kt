@@ -100,7 +100,6 @@ import java.io.File
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.properties.Delegates
 
 data class NovelReaderTheme(
@@ -302,25 +301,12 @@ class NovelReaderActivity : AppCompatActivity() {
 
         ani.dantotsu.others.DarkOverlay.tint(binding.novelReaderSlider)
         binding.novelReaderSlider.setLabelFormatter { value ->
-            val total = totalPositionsCount
-            if (total > 0) {
-                val pos = (value * total).toInt().coerceIn(1, total)
-                "$pos / $total (${(value * 100).toInt()}%)"
-            } else {
-                "${(value * 100).toInt()}%"
-            }
+            progressText(value.toDouble())
         }
 
         binding.novelReaderSlider.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
-                val total = totalPositionsCount
-                val text = if (total > 0) {
-                    val pos = (value * total).toInt().coerceIn(1, total)
-                    "$pos / $total  (${(value * 100).toInt()}%)"
-                } else {
-                    "${(value * 100).toInt()}%"
-                }
-                binding.novelReaderPageNumber.text = text
+                binding.novelReaderPageNumber.text = progressText(value.toDouble())
             }
         }
 
@@ -345,9 +331,7 @@ class NovelReaderActivity : AppCompatActivity() {
                     try {
                         val session = ani.dantotsu.media.novel.NovelReaderSession
                         if (session.isActive() && session.chapters.isNotEmpty()) {
-                            val targetChapterIndex = (targetProgression * (session.chapters.size - 1))
-                                .roundToInt()
-                                .coerceIn(0, session.chapters.size - 1)
+                            val targetChapterIndex = chapterAt(targetProgression, session.chapters.size)
                             if (targetChapterIndex != session.currentIndex) {
                                 session.currentIndex = targetChapterIndex
                                 loadStreamingChapter(direction = 0)
@@ -385,6 +369,19 @@ class NovelReaderActivity : AppCompatActivity() {
         onVolumeDown = { binding.novelReaderPreviousChapter.performClick() }
     }
 
+    /** Where [progression] of the whole is: a chapter while chapters are read online, else a page of the book. */
+    private fun progressText(progression: Double): String {
+        val percent = (progression * 100).toInt()
+        val session = ani.dantotsu.media.novel.NovelReaderSession
+        val chapters = if (session.isActive()) session.chapters.size else 0
+        val total = totalPositionsCount
+        return when {
+            chapters > 0 -> "Ch. ${chapterAt(progression, chapters) + 1} / $chapters  ($percent%)"
+            total > 0 -> "${(progression * total).toInt().coerceIn(1, total)} / $total  ($percent%)"
+            else -> "$percent%"
+        }
+    }
+
     private fun loadStreamingChapter(direction: Int) {
         val session = ani.dantotsu.media.novel.NovelReaderSession
         val chapter = when {
@@ -419,6 +416,7 @@ class NovelReaderActivity : AppCompatActivity() {
                     snackString("Failed to load chapter: ${e.message}")
                     binding.progress.visibility = View.GONE
                     loaded = true
+                    isTransitioningChapter = false
                 }
             }
         }
@@ -503,14 +501,7 @@ class NovelReaderActivity : AppCompatActivity() {
                 })
                 withContext(Dispatchers.Main) {
                     chapterRanges = ranges
-                    val progression = binding.novelReaderSlider.value.toDouble()
-                    val total = totalPositionsCount
-                    if (total > 0) {
-                        val pos = (progression * total).toInt().coerceIn(1, total)
-                        binding.novelReaderPageNumber.text = "$pos / $total  (${(progression * 100).toInt()}%)"
-                    } else {
-                        binding.novelReaderPageNumber.text = "${(progression * 100).toInt()}%"
-                    }
+                    binding.novelReaderPageNumber.text = progressText(binding.novelReaderSlider.value.toDouble())
                 }
             }
         }
@@ -726,7 +717,7 @@ class NovelReaderActivity : AppCompatActivity() {
             } else if (pub != null) {
                 val order = pub.readingOrder.map { it.href.toString() }
                 val entries = pub.tableOfContents.map { it.href.toString() }.ifEmpty { order }
-                val idx = chapterEntryAt(entries, order, locator.href.toString())
+                val idx = chapterEntryAt(entries, order, locator.href.toString(), chapterSelectAdapter?.selectedIndex ?: -1)
                 if (idx >= 0) {
                     updateSelectedChapterInSpinner(idx)
                 }
@@ -741,11 +732,12 @@ class NovelReaderActivity : AppCompatActivity() {
             applyFontDirectlyToWebView(fontName = currentFont)
 
             val rawProgression = locator.locations.totalProgression
-            val progression = if (rawProgression != null) {
-                rawProgression
-            } else if (session.isActive() && session.chapters.isNotEmpty()) {
+            val progression = if (session.isActive() && session.chapters.isNotEmpty()) {
+                // The open file is one chapter, so its own progress says nothing about the whole.
                 val intra = locator.locations.progression ?: 0.0
                 ((session.currentIndex + intra) / session.chapters.size).coerceIn(0.0, 1.0)
+            } else if (rawProgression != null) {
+                rawProgression
             } else if (pub != null && pub.readingOrder.isNotEmpty()) {
                 val idx = pub.readingOrder.indexOfFirst {
                     it.href.toString() == locator.href.toString() || it.href == locator.href
@@ -764,18 +756,7 @@ class NovelReaderActivity : AppCompatActivity() {
             if (!isSliderDragging && !isNavigatingFromSlider) {
                 binding.novelReaderSlider.value = progression.toFloat().coerceIn(0f, 1f)
             }
-            val total = totalPositionsCount
-            val text = if (total > 0) {
-                val pos = (progression * total).toInt().coerceIn(1, total)
-                "$pos / $total  (${(progression * 100).toInt()}%)"
-            } else if (session.isActive() && session.chapters.isNotEmpty()) {
-                val currentChap = session.currentIndex + 1
-                val totalChap = session.chapters.size
-                "Ch. $currentChap / $totalChap  (${(progression * 100).toInt()}%)"
-            } else {
-                "${(progression * 100).toInt()}%"
-            }
-            binding.novelReaderPageNumber.text = text
+            binding.novelReaderPageNumber.text = progressText(progression)
             readerOverlay.progressFraction = progression.toFloat()
             PrefManager.setCustomVal("${sanitizedBookId}_locator", locator.toJSON().toString())
         }?.launchIn(scope)
@@ -1425,18 +1406,7 @@ class NovelReaderActivity : AppCompatActivity() {
         // Also update the slider and page number text during auto-scroll
         if (!isSliderDragging && !isNavigatingFromSlider) {
             binding.novelReaderSlider.value = overallProgression.toFloat().coerceIn(0f, 1f)
-            val total = totalPositionsCount
-            val text = if (total > 0) {
-                val pos = ((overallProgression * total).toInt()).coerceIn(1, total)
-                "$pos / $total  (${(overallProgression * 100).toInt()}%)"
-            } else if (session.isActive() && session.chapters.isNotEmpty()) {
-                val currentChap = session.currentIndex + 1
-                val totalChap = session.chapters.size
-                "Ch. $currentChap / $totalChap  (${(overallProgression * 100).toInt()}%)"
-            } else {
-                "${(overallProgression * 100).toInt()}%"
-            }
-            binding.novelReaderPageNumber.text = text
+            binding.novelReaderPageNumber.text = progressText(overallProgression)
         }
     }
     // endregion

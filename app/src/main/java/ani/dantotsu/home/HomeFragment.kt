@@ -11,6 +11,7 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.Animation
 import android.view.animation.LayoutAnimationController
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
@@ -154,6 +155,19 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         // a view rebuilt over already-loaded data (tab return, rotation, recreate) must not replay
         // the entrance animations
         val playIntro = !model.loaded
+        // once for each part: the saved lists come first and the fresh ones take their place quietly
+        val entered = HashSet<View>()
+        fun entersNow(view: View) = playIntro && entered.add(view)
+        fun enter(group: ViewGroup, slide: () -> Animation = ::setSlideIn) {
+            if (entersNow(group)) group.layoutAnimation = LayoutAnimationController(slide(), 0.25f)
+        }
+        fun fill(row: RecyclerView, adapter: RecyclerView.Adapter<*>) {
+            val place = row.layoutManager?.takeIf { row.adapter != null }?.onSaveInstanceState()
+            row.adapter = adapter
+            row.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+                .apply { place?.let(::onRestoreInstanceState) }
+            enter(row)
+        }
         Logger.log("HomeFragment")
         fun load() {
             Logger.log("Loading HomeFragment")
@@ -201,15 +215,13 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     )
                 }
 
-                if (playIntro) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
+                if (entersNow(binding.homeUserAvatarContainer)) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
                 binding.homeUserDataContainer.visibility = View.VISIBLE
-                if (playIntro) binding.homeUserDataContainer.layoutAnimation =
-                    LayoutAnimationController(setSlideUp(), 0.25f)
+                enter(binding.homeUserDataContainer, ::setSlideUp)
                 binding.homeAnimeList.visibility = View.VISIBLE
                 binding.homeMangaList.visibility = View.VISIBLE
                 binding.homeListContainer.growDp = 6f
-                if (playIntro) binding.homeListContainer.layoutAnimation =
-                    LayoutAnimationController(setSlideIn(), 0.25f)
+                enter(binding.homeListContainer)
             }
             else {
                 snackString(currContext()?.getString(R.string.please_reload))
@@ -426,15 +438,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             if (onPlayClick != null) {
                                 adapter.setLoadingPlayMediaId(oneTapPlay.loadingMediaId)
                             }
-                            recyclerView.adapter = adapter
-                            recyclerView.layoutManager = LinearLayoutManager(
-                                requireContext(),
-                                LinearLayoutManager.HORIZONTAL,
-                                false
-                            )
+                            fill(recyclerView, adapter)
                             recyclerView.visibility = View.VISIBLE
-                            if (playIntro) recyclerView.layoutAnimation =
-                                LayoutAnimationController(setSlideIn(), 0.25f)
                         }
                         more.setOnClickListener { i ->
                             MediaListViewActivity.passedMedia = it
@@ -507,13 +512,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     currentAdapter.notifyDataSetChanged()
                 } else {
                     rv.tag = "loaded"
-                    rv.adapter = MediaAdaptor(0, items, requireActivity())
-                    rv.layoutManager = LinearLayoutManager(
-                        requireContext(),
-                        LinearLayoutManager.HORIZONTAL,
-                        false
-                    )
-                    if (playIntro) rv.layoutAnimation = LayoutAnimationController(setSlideIn(), 0.25f)
+                    fill(rv, MediaAdaptor(0, items, requireActivity()))
                 }
                 binding.homeWatchNextMore.setOnClickListener { i ->
                     MediaListViewActivity.passedMedia = items
@@ -603,14 +602,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.homeUserStatusRecyclerView.visibility =
                 if (vis.recyclerVisible) View.VISIBLE else View.GONE
             if (users?.isNotEmpty() == true) {
-                binding.homeUserStatusRecyclerView.layoutManager = LinearLayoutManager(
-                    requireContext(),
-                    LinearLayoutManager.HORIZONTAL,
-                    false
-                )
-                binding.homeUserStatusRecyclerView.adapter = UserStatusAdapter(users)
-                if (playIntro) binding.homeUserStatusRecyclerView.layoutAnimation =
-                    LayoutAnimationController(setSlideIn(), 0.25f)
+                fill(binding.homeUserStatusRecyclerView, UserStatusAdapter(users))
             }
         }
         // one observer for the view (it used to be added on every emission); the first callback
@@ -662,12 +654,12 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             } else showHiddenItems = null
         }
 
-        if (playIntro) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
+        if (entersNow(binding.homeUserAvatarContainer)) binding.homeUserAvatarContainer.startAnimation(setSlideUp())
 
         model.empty.observe(viewLifecycleOwner)
         {
             binding.homeDantotsuContainer.visibility = if (it == true) View.VISIBLE else View.GONE
-            if (playIntro) {
+            if (entersNow(binding.homeDantotsuContainer)) {
                 (binding.homeDantotsuIcon.drawable as Animatable).start()
                 binding.homeDantotsuContainer.startAnimation(setSlideUp())
             }

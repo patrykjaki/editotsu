@@ -282,7 +282,10 @@ fun syncPendingProgressUpdates() {
                                         score = update.score,
                                         repeat = update.rewatch,
                                         notes = update.notes,
-                                        status = update.status,
+                                        // Rewatching was set elsewhere meanwhile: watching on does not end it.
+                                        status = update.status.takeUnless {
+                                            it == "CURRENT" && (entry as? ListEntry.Found)?.status == "REPEATING"
+                                        },
                                         // false is also the field's default for queued player/reader progress,
                                         // which knows nothing about privacy: only ever send "make private".
                                         private = update.isPrivate.takeIf { it },

@@ -172,7 +172,7 @@ class SettingsKeysTest {
         g(PrefName.Theme, Location.UI, String::class, "OCEAN"),
         g(PrefName.TimeStampsEnabled, Location.Player, Boolean::class, true),
         g(PrefName.TorrentBatterySaving, Location.Player, Boolean::class, false),
-        g(PrefName.TorrentDisableUtp, Location.Player, Boolean::class, false),
+        g(PrefName.TorrentDisableUtp, Location.Player, Boolean::class, true),
         g(PrefName.TorrentDownloadSpeedLimit, Location.Player, Int::class, 0),
         g(PrefName.TorrentEnabled, Location.Player, Boolean::class, false),
         g(PrefName.TorrentEncryption, Location.Player, Boolean::class, false),

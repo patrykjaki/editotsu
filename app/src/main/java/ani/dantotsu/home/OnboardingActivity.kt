@@ -925,14 +925,11 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
             AddRepositoryBottomSheet.addRepoWarning(this) {
                 AddRepositoryBottomSheet.addRepo(finalUrl, mediaType)
-                bindOwnRepository(b)
                 b.onboardingRepoInput.text?.clear()
                 b.onboardingRepoStatus.isVisible = true
                 b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
             }
         }
-
-        bindOwnRepository(b)
 
         b.onboardingRepoInputLayout.setEndIconOnClickListener {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -960,19 +957,6 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
         }
         b.onboardingRepoAddButton.setOnClickListener { submitRepo() }
-    }
-
-    private fun bindOwnRepository(b: PageOnboardingReposBinding) {
-        val added = AddRepositoryBottomSheet.ownRepositoryAdded(this)
-        bindRow(
-            b.onboardingRepoOwn,
-            R.drawable.ic_github,
-            R.string.onboarding_torrents_title,
-            getString(if (added) R.string.onboarding_torrents_added else R.string.onboarding_torrents_desc),
-            done = added,
-            action = R.string.onboarding_torrents_get,
-        ) { AddRepositoryBottomSheet.openOwnRepositories(this) }
-        applyCards(listOf(b.onboardingRepoOwn))
     }
 
     private class WelcomeHolder(val binding: PageOnboardingWelcomeBinding) : RecyclerView.ViewHolder(binding.root)

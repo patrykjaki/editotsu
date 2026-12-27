@@ -29,4 +29,20 @@ class ChapterPositionTest {
         assertEquals(-1, chapterEntryAt(listOf("c1.xhtml", "c2.xhtml"), order, "cover.xhtml"))
         assertEquals(-1, chapterEntryAt(listOf("c1.xhtml"), order, "other.xhtml"))
     }
+
+    @Test
+    fun `of several chapters in one file the chosen one stays`() {
+        val entries = listOf("c1.xhtml#a", "c1.xhtml#b", "c2.xhtml")
+        assertEquals(1, chapterEntryAt(entries, order, "c1.xhtml", selected = 1))
+        assertEquals(0, chapterEntryAt(entries, order, "c1.xhtml", selected = 2))
+    }
+
+    /** The slider stands at chapter / count: letting go there must not lead to another chapter. */
+    @Test
+    fun `every chapter finds itself again`() {
+        for (count in listOf(1, 3, 100, 777)) for (chapter in 0 until count) {
+            assertEquals(chapter, chapterAt((chapter.toFloat() / count).toDouble(), count))
+        }
+        assertEquals(99, chapterAt(1.0, 100))
+    }
 }

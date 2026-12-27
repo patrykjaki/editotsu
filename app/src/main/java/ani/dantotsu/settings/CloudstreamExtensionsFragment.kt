@@ -25,6 +25,7 @@ import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.snackString
 import ani.dantotsu.util.customAlertDialog
 import com.bumptech.glide.Glide
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -68,6 +69,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
         viewLifecycleOwner.lifecycleScope.launch {
             val loaded = runCatching { CloudstreamExtensionManager.available() }
                 .getOrElse {
+                    if (it is CancellationException) throw it
                     snackString(requireContext().getString(R.string.cloudstream_repository_failed))
                     emptyList()
                 }
@@ -77,6 +79,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
     }
 
     private fun applyFilter() {
+        if (_binding == null) return
         val text = query.lowercase(Locale.ROOT)
         val installed = CloudstreamExtensionManager.installed.value
         val filtered = entries.filter { entry -> installed.none(entry::isFor) }.filter {
@@ -109,6 +112,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
                     CloudstreamExtensionManager.requestRefresh()
                 }
                 .onFailure {
+                    if (it is CancellationException) throw it
                     snackString(CloudstreamRow.installFailed(context, entry.plugin.name, it))
                 }
         }
@@ -202,6 +206,7 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
     }
 
     private fun applyFilter() {
+        if (_binding == null) return
         val text = query.lowercase(Locale.ROOT)
         val filtered = if (text.isEmpty()) installed else installed.filter {
             it.name.lowercase(Locale.ROOT).contains(text)
@@ -250,6 +255,7 @@ class CloudstreamInstalledFragment : Fragment(), SearchQueryHandler {
                     snackString(requireContext().getString(R.string.cloudstream_installed_success, CloudstreamRow.name(it.name)))
                 }
                 .onFailure {
+                    if (it is CancellationException) throw it
                     snackString(CloudstreamRow.installFailed(requireContext(), plugin.name, it))
                 }
         }

@@ -145,6 +145,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                         if (position == 0 && profilePageFits && this@ProfileActivity::bindingProfileAppBar.isInitialized) {
                             bindingProfileAppBar.profileAppBar.setExpanded(true, true)
                         }
+                        showCompose(position)
                         if (position == selected) return
                         selected = position
                         navBar.setSelectedIndex(position, animate = true)
@@ -153,10 +154,6 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                 navBar.onTabSelected = { newIndex ->
                     selected = newIndex
                     binding.profileViewPager.setCurrentItem(selected, true)
-                    if (this@ProfileActivity::bindingProfileAppBar.isInitialized) {
-                        bindingProfileAppBar.profileComposeButton.isVisible =
-                            selected == 1 && Anilist.token != null
-                    }
                 }
                 navBar.onTabReselected = { index ->
                     (supportFragmentManager.findFragmentByTag("f$index") as? TabScrollable)?.scrollToTop()
@@ -409,6 +406,12 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                     }
                 }
             }
+        }
+    }
+
+    private fun showCompose(page: Int) {
+        if (this::bindingProfileAppBar.isInitialized) {
+            bindingProfileAppBar.profileComposeButton.isVisible = page == 1 && Anilist.token != null
         }
     }
 

@@ -28,7 +28,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.core.view.updateMargins
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -278,7 +277,9 @@ class MainActivity : AppCompatActivity() {
             } else {
                 NavTab.startPage()
             }
-            if (savedInstanceState == null && !ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
+            // The Search shortcut on the launcher works without a Search tab too.
+            val asked = intent.getStringExtra(AppShortcuts.EXTRA) == AppShortcuts.SEARCH
+            if (savedInstanceState == null && !asked && !ExpressiveNavPill.isTabShown(selectedOption)) selectedOption = 1
             val navbar = binding.includedNavbar.navbar
             bottomBar = navbar
             navbar.visibility = View.VISIBLE
@@ -606,6 +607,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The tracking service changed (AniList / MyAnimeList): rebuild the tabs in place. */
     fun serviceChanged() {
+        load = false // the other service has its own lists to load
         accountChanged()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) reloadTabs()
     }
@@ -666,10 +668,16 @@ class MainActivity : AppCompatActivity() {
     /** Widgets and icon shortcuts show the theme, account and last title of the app being left. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val margin = if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) 8 else 32
-        val params: ViewGroup.MarginLayoutParams =
-            binding.includedNavbar.navbar.layoutParams as ViewGroup.MarginLayoutParams
-        params.updateMargins(bottom = margin.toPx)
+        binding.includedNavbar.navbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = resources.getDimensionPixelSize(R.dimen.navbar_bottom_margin)
+        }
+    }
+
+    private fun sayTorrentReceived() {
+        val received = { toast(R.string.manual_torrent_received_toast) }
+        // While torrents are off, an anime has no button to play it with.
+        if (Injekt.get<TorrentServerManager>().isAvailable()) received()
+        else ani.dantotsu.torrent.TorrentSwitch.ask(this) { received() }
     }
 
     /**
@@ -692,7 +700,7 @@ class MainActivity : AppCompatActivity() {
         when (payload) {
             is ManualTorrentPayload.Magnet -> {
                 ManualTorrentInbox.offer(payload)
-                toast(R.string.manual_torrent_received_toast)
+                sayTorrentReceived()
             }
             is ManualTorrentPayload.ReceivedFile -> {
                 val token = ManualTorrentInbox.beginStage()
@@ -714,7 +722,7 @@ class MainActivity : AppCompatActivity() {
                                 ManualTorrentInbox.offerStaged(t, payload)
                             }
                             if (result == StagedPublishResult.PUBLISHED) {
-                                toast(R.string.manual_torrent_received_toast)
+                                sayTorrentReceived()
                             } else if (result == StagedPublishResult.NOTHING_STAGED) {
                                 toast(R.string.manual_torrent_receive_failed)
                             }

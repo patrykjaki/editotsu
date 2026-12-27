@@ -48,4 +48,20 @@ class FavouritesRestoreTest {
         val result = PreferencePackager.restoredContents(Location.Player, current, emptyMap<String, Any>())
         assertEquals(emptyMap<String, Any>(), result)
     }
+
+    /** The list names files of this install: gone, the plugins stay on disk and nothing shows them. */
+    @Test
+    fun installedPluginsAreThisInstallsOwn() {
+        val current = mapOf("CloudstreamInstalledPlugins" to "here")
+        assertEquals(current, PreferencePackager.restoredContents(Location.General, current, emptyMap<String, Any>()))
+        val incoming = mapOf("CloudstreamInstalledPlugins" to "elsewhere", "UseAlarmManager" to true)
+        assertEquals(
+            mapOf("CloudstreamInstalledPlugins" to "here", "UseAlarmManager" to true),
+            PreferencePackager.restoredContents(Location.General, current, incoming),
+        )
+        assertEquals(
+            mapOf("UseAlarmManager" to true),
+            PreferencePackager.restoredContents(Location.General, emptyMap<String, Any>(), incoming),
+        )
+    }
 }
