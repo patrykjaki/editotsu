@@ -1,5 +1,6 @@
 package ani.dantotsu.settings.data
 
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -27,7 +28,6 @@ import com.anggrayudi.storage.file.getAbsolutePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * Settings > Data & storage ([DataScreen]). The rows live in [DataScreen]; this activity
@@ -146,23 +146,12 @@ class SettingsDataActivity : SettingsScreenActivity() {
 
     private fun calculateCacheSize() {
         lifecycleScope.launch(Dispatchers.IO) {
-            var size = 0L
-            cacheDir?.let { size += getFolderSize(it) }
-            externalCacheDir?.let { size += getFolderSize(it) }
+            val size = listOfNotNull(cacheDir, externalCacheDir).sumOf(DiskUtil::getDirectorySize)
             withContext(Dispatchers.Main) {
                 cacheSize = size
                 refresh()
             }
         }
-    }
-
-    private fun getFolderSize(dir: File): Long {
-        var size = 0L
-        val files = dir.listFiles() ?: return 0L
-        for (file in files) {
-            size += if (file.isDirectory) getFolderSize(file) else file.length()
-        }
-        return size
     }
 
     internal fun torrentCacheUsageText(): String {

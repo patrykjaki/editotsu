@@ -5,6 +5,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import android.system.Os
 import androidx.core.content.ContextCompat
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.lang.Hash
@@ -23,10 +24,25 @@ object DiskUtil {
                 size += getDirectorySize(file)
             }
         } else {
-            size = f.length()
+            size = usedBytes(f)
         }
         return size
     }
+
+    /**
+     * What a file takes on the disk. A streamed torrent's file has the length of the whole
+     * episode from the start, but only the pieces that were loaded take space.
+     */
+    private fun usedBytes(f: File): Long {
+        val length = f.length()
+        if (length < SPARSE_CHECK_FROM) return length
+        return usedBytes(length, runCatching { Os.stat(f.path).st_blocks * STAT_BLOCK }.getOrNull())
+    }
+
+    internal fun usedBytes(length: Long, allocated: Long?): Long = minOf(length, allocated ?: length)
+
+    private const val STAT_BLOCK = 512L
+    private const val SPARSE_CHECK_FROM = 1L shl 20
 
     /**
      * Gets the available space for the disk that a file path points to, in bytes.

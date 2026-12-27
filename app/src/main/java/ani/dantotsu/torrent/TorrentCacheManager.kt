@@ -1,5 +1,6 @@
 package ani.dantotsu.torrent
 
+import eu.kanade.tachiyomi.util.storage.DiskUtil
 import android.content.Context
 import ani.dantotsu.util.Logger
 import kotlinx.coroutines.Dispatchers
@@ -509,7 +510,7 @@ class TorrentCacheManager(
                         name.startsWith("mpv_screenshot_")
 
                 if (isTransientCandidate && file.lastModified() < cutoff) {
-                    val size = if (file.isDirectory) measureDirectorySize(file) else file.length()
+                    val size = measureDirectorySize(file)
                     if (deleteDirectoryRecursively(file)) {
                         freed += size
                     }
@@ -576,16 +577,7 @@ class TorrentCacheManager(
      */
     fun repairMetadata(): Boolean = store.performMetadataReset()
 
-    fun measureDirectorySize(fileOrDir: File?): Long {
-        if (fileOrDir == null || !fileOrDir.exists()) return 0L
-        if (fileOrDir.isFile) return fileOrDir.length()
-        var size = 0L
-        val children = fileOrDir.listFiles() ?: return 0L
-        for (child in children) {
-            size += if (child.isDirectory) measureDirectorySize(child) else child.length()
-        }
-        return size
-    }
+    fun measureDirectorySize(fileOrDir: File?): Long = fileOrDir?.let(DiskUtil::getDirectorySize) ?: 0L
 
     // ---------- internal helpers ----------
 
