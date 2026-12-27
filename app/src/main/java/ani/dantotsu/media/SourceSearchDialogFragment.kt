@@ -5,6 +5,7 @@ import android.view.View
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
+import ani.dantotsu.media.anime.EpisodeTitles
 import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.BaseParser
 import ani.dantotsu.parsers.HAnimeSources
@@ -56,7 +57,7 @@ class SourceSearchDialogFragment : TitleSearchSheet() {
             }
             val other = show.otherNames.firstOrNull { it.isNotBlank() && !it.equals(show.name, ignoreCase = true) }
             Result(
-                name = show.name,
+                name = EpisodeTitles.clean(show.name) ?: show.name,
                 cover = show.coverUrl,
                 meta = listOfNotNull(count, other).joinToString(", "),
                 current = inUse != null && inUse.link == show.link,

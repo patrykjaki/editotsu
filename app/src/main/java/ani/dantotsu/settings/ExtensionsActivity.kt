@@ -11,7 +11,6 @@ import android.view.ViewConfiguration
 import android.widget.AutoCompleteTextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,6 +39,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.util.menuAt
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.tabs.TabLayout
 import ani.dantotsu.cloudstream.CloudstreamExtensionManager
@@ -517,7 +517,7 @@ class ExtensionsActivity : AppCompatActivity() {
         val page = currentPage()
         val type = ExtensionPages.typeOf(page)
         val cloud = platform == ExtensionPlatform.CLOUDSTREAM
-        PopupMenu(this, anchor).apply {
+        menuAt(anchor).apply {
             menu.add(0, MENU_REFRESH, 0, R.string.extensions_menu_refresh)
             if (!cloud && !ExtensionPages.isInstalled(page)) {
                 menu.add(0, MENU_LANGUAGE, 1, R.string.extensions_menu_language)

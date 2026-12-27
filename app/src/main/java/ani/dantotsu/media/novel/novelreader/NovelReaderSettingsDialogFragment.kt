@@ -41,6 +41,7 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             (layoutInflater.inflate(R.layout.item_picker_filter_chip, binding.themeChipGroup, false) as Chip).apply {
                 id = View.generateViewId()
                 text = label
+                isCheckedIconVisible = false // one of several, the fill says which
             }
 
         val themeLabels = activity.themes.map { it.name }

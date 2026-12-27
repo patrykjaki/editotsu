@@ -182,6 +182,7 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
     override fun onOffsetChanged(appBar: AppBarLayout, i: Int) {
         val maxScrollSize = appBar.totalScrollRange
         if (maxScrollSize == 0) return
+        binding.keepActionsClearOfClose(appBar, i)
         artworkStatusBar.onScrolled(abs(i) * 100 / maxScrollSize)
     }
 

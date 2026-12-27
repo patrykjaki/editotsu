@@ -864,7 +864,7 @@ class MainActivity : AppCompatActivity() {
                     toast(error)
                     return
                 }
-                AddRepositoryBottomSheet.addRepoWarning(this) {
+                AddRepositoryBottomSheet.addRepoWarning(this, url) {
                     AddRepositoryBottomSheet.addRepo(url, mediaType)
                     toast(getString(R.string.extension_repo_added, name))
                 }

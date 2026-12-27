@@ -22,8 +22,10 @@ import ani.dantotsu.media.anime.player.upscaler.CunnyUpscalerProvider
 import ani.dantotsu.media.anime.player.upscaler.UpscalerBundleManager
 import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.PlayerSettingsActivity
+import ani.dantotsu.settings.ThemeSwatchPicker
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
+import ani.dantotsu.settings.rows.Kind
 import ani.dantotsu.settings.rows.Row
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
@@ -173,12 +175,16 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
         ) { _, i -> PrefManager.setVal(PrefName.DefaultSpeed, i) }
     }
 
-    private fun colorRow(key: PrefName, @StringRes title: Int, @StringRes summary: Int? = null, advanced: Boolean = false) =
-        actionRow(
-            key.name, title, summary, R.drawable.ic_round_color_24, advanced = advanced,
-            keys = listOf(key),
-            current = { String.format(Locale.US, "#%08X", PrefManager.getVal<Int>(key)) },
-        ) { host, _ -> (host.activity as? PlayerSettingsActivity)?.pickColor(key, title) }
+    /** The colour as a dot; the hex code is only read out. */
+    private fun colorRow(key: PrefName, @StringRes title: Int) = Row(
+        id = key.name, title = title, icon = R.drawable.ic_round_color_24, keys = listOf(key),
+        trailing = { _, slot ->
+            val color = PrefManager.getVal<Int>(key)
+            ThemeSwatchPicker.bindColorDot(slot, color)
+            slot.getChildAt(0).contentDescription = String.format(Locale.US, "#%08X", color)
+        },
+        kind = Kind.Action { host, _ -> (host.activity as? PlayerSettingsActivity)?.pickColor(key, title) },
+    )
 
     private val subtitlePreview = customRow(
         "sub_preview", R.string.sub_preview, R.layout.item_setting_sub_preview, inSection = true,
@@ -319,12 +325,12 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             // Box behind each line.
             colorRow(PrefName.SubBackground, R.string.sub_background_color_select),
             // Scales subtitles that keep the source's styling.
-            sliderRow(PrefName.SourceSubScale, R.string.source_sub_size, icon = R.drawable.ic_round_color_24,
+            sliderRow(PrefName.SourceSubScale, R.string.source_sub_size, icon = R.drawable.ic_round_format_text_24,
                 from = 0.5f, to = 2f, step = 0.05f, format = ::percent),
             // Outline width and distance from the bottom edge.
-            sliderRow(PrefName.SubStroke, R.string.textview_sub_stroke, icon = R.drawable.ic_round_color_24,
+            sliderRow(PrefName.SubStroke, R.string.textview_sub_stroke, icon = R.drawable.format_bold_24,
                 from = 0f, to = 30f, step = 1f, format = { _, v -> v.toInt().toString() }, advanced = true),
-            sliderRow(PrefName.SubBottomMargin, R.string.textview_sub_bottom_margin, icon = R.drawable.ic_round_color_24,
+            sliderRow(PrefName.SubBottomMargin, R.string.textview_sub_bottom_margin, icon = R.drawable.ic_round_swipe_vertical_24,
                 from = 0f, to = 50f, step = 1f, format = { _, v -> v.toInt().toString() }, advanced = true),
         )),
         Section(R.string.timestamps, listOf(

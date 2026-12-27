@@ -63,3 +63,13 @@ private fun isRelated(candidate: String, title: String): Boolean {
     val b = name(title)
     return " $a " in " $b " || " $b " in " $a " || titleMatchScore(a, b) >= RELATED_SCORE
 }
+
+/**
+ * The folder named like one of the show's [titles], for files the user put on the phone. Only case
+ * and signs may differ, since ":" and "?" can't be in a folder name: "Show 2" is never "Show".
+ */
+internal fun folderNamedLike(titles: List<String>, folders: List<String>): String? {
+    fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+    val byName = folders.associateBy(::plain) - ""
+    return titles.firstNotNullOfOrNull { byName[plain(it)] }
+}

@@ -116,6 +116,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                 lifecycleScope.launch(Dispatchers.IO) {
                     val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
                     if (offline && media.format != "LOCAL") {
+                        model.showDownloads()
                         media.selected!!.sourceIndex = model.mangaReadSources!!.list.lastIndex
                     }
                     model.loadMangaChapters(media, media.selected!!.sourceIndex, invalidate = true)
@@ -180,8 +181,10 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                             }
                             val offline =
                                 !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
-                            if (offline && media.format != "LOCAL") media.selected!!.sourceIndex =
-                                model.mangaReadSources!!.list.lastIndex
+                            if (offline && media.format != "LOCAL") {
+                                model.showDownloads()
+                                media.selected!!.sourceIndex = model.mangaReadSources!!.list.lastIndex
+                            }
                             model.loadMangaChapters(media, media.selected!!.sourceIndex)
                         }
                         loaded = true
@@ -307,7 +310,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
         if (selected.sourceIndex != i) selected.langIndex = ani.dantotsu.media.DefaultLanguage.of(model.mangaReadSources?.get(i))
         selected.sourceIndex = i
         selected.server = null
-        model.saveSelected(media.id, selected, media)
+        model.saveSelected(media.id, selected, media, picked = true)
         // The subscription keeps its own source; the bell shows whether it uses this one.
         subscribed = SubscriptionHelper.isSubscribedOn(media.id, model.mangaReadSources?.names?.getOrNull(i))
         if (this::headerAdapter.isInitialized) headerAdapter.subscribe?.setState(subscribed)

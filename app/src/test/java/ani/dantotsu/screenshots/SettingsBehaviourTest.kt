@@ -97,7 +97,10 @@ class SettingsBehaviourTest : ScreenshotTest() {
     @Test fun every_screen_more_rows_show_and_hide_advanced_rows() {
         SettingsScreenActivity.closeAllSections()
         for (screen in SettingsScreens.all) {
-            if (screen.rows().none { it.advanced && runCatching { it.visible() }.getOrDefault(false) }) continue
+            // A section with one advanced row shows it without a "Show more" row.
+            if (screen.sections().none { section ->
+                    section.rows.count { it.advanced && runCatching { it.visible() }.getOrDefault(false) } > 1
+                }) continue
             ActivityScenario.launch<SettingsScreenActivity>(SettingsScreenActivity.intent(context, screen)).use { scenario ->
                 scenario.onActivity { activity ->
                     val list = activity.findViewById<RecyclerView>(R.id.settingScreenList)

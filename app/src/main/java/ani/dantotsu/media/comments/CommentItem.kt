@@ -12,7 +12,6 @@ import android.text.TextPaint
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.view.View
-import android.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
@@ -30,6 +29,7 @@ import ani.dantotsu.snackString
 import ani.dantotsu.util.ColorEditor.Companion.adjustColorForContrast
 import ani.dantotsu.util.ColorEditor.Companion.getContrastRatio
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.menuAt
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.Section
 import com.xwray.groupie.viewbinding.BindableItem
@@ -194,7 +194,7 @@ class CommentItem(
             adminBadge.visibility =
                 if (comment.isAdmin == true) View.VISIBLE else View.GONE
             commentInfo.setOnClickListener {
-                val popup = PopupMenu(commentsFragment.requireContext(), commentInfo)
+                val popup = menuAt(commentInfo)
                 popup.menuInflater.inflate(R.menu.profile_details_menu, popup.menu)
                 popup.menu.findItem(R.id.commentDelete)?.isVisible =
                     isUserComment || CommentsAPI.isAdmin || CommentsAPI.isMod

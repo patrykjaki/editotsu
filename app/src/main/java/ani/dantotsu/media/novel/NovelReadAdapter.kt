@@ -20,6 +20,8 @@ import ani.dantotsu.media.SourcePicker.bindReset
 import ani.dantotsu.databinding.ItemNovelHeaderBinding
 import ani.dantotsu.media.clearStoredProgress
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.MediaType
+import ani.dantotsu.media.show
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.loadImage
 import ani.dantotsu.parsers.NovelReadSources
@@ -53,7 +55,7 @@ class NovelReadAdapter(
         _binding = binding
         progress = binding.progress.root
 
-        binding.faqbutton.setOnClickListener {
+        binding.sourceEmpty.faqbutton.setOnClickListener {
             startActivity(
                 fragment.requireContext(),
                 Intent(fragment.requireContext(), FAQActivity::class.java),
@@ -91,10 +93,10 @@ class NovelReadAdapter(
             val source =
                 media.selected!!.sourceIndex.let { if (it >= novelReadSources.names.size) 0 else it }
             if (novelReadSources.names.isNotEmpty() && source in 0 until novelReadSources.names.size) {
-                binding.mediaSource.setText(novelReadSources.names[source], false)
+                binding.sourceCard.mediaSource.setText(novelReadSources.names[source], false)
             }
             val displayNames = novelReadSources.names.filter { it != "Local" }
-            binding.mediaSource.setAdapter(
+            binding.sourceCard.mediaSource.setAdapter(
                 ArrayAdapter(
                     fragment.requireContext(),
                     R.layout.item_dropdown,
@@ -109,28 +111,16 @@ class NovelReadAdapter(
                 val isDynamic = idx in 0 until novelReadSources.names.size
                         && novelReadSources[idx] is ani.dantotsu.parsers.novel.DynamicNovelParser
 
-                if (isLnReader) {
-                    binding.searchBar.visibility = View.GONE
-                    binding.divider.visibility = View.GONE
-                    binding.wrongTitleButton.visibility = View.VISIBLE
-                    binding.mediaSourceTitle.visibility = View.VISIBLE
-                    binding.mediaSourceTitle.text = "Found : ${media.name ?: media.nameRomaji}"
-                    binding.mediaSourceTitle.isSelected = true
-                    binding.chaptersHeaderRow.visibility = View.VISIBLE
-                } else {
-                    binding.searchBar.visibility = if (isLocal) View.GONE else View.VISIBLE
-                    binding.divider.visibility = if (isLocal) View.GONE else View.VISIBLE
-                    binding.wrongTitleButton.visibility = if (isLocal) View.GONE else View.VISIBLE
-                    binding.mediaSourceTitle.visibility = if (isLocal) View.GONE else View.VISIBLE
-                    binding.mediaSourceTitle.text = "Found : ${media.name ?: media.nameRomaji}"
-                    binding.mediaSourceTitle.isSelected = true
-                    binding.chaptersHeaderRow.visibility = View.VISIBLE
-                }
+                binding.searchBar.isGone = isLocal || isLnReader
+                binding.divider.isGone = isLocal || isLnReader
+                binding.sourceCard.sourceMatchRow.isGone = isLocal
+                binding.sourceCard.mediaSourceTitle.text = "Found: ${media.name ?: media.nameRomaji}"
+                binding.chaptersHeaderRow.isVisible = true
 
                 // novel ext setting
-                binding.mediaSourceSettings.visibility = if (isDynamic) View.VISIBLE else View.GONE
+                binding.sourceCard.mediaSourceSettings.visibility = if (isDynamic) View.VISIBLE else View.GONE
                 if (isDynamic) {
-                    binding.mediaSourceSettings.setOnClickListener {
+                    binding.sourceCard.mediaSourceSettings.setOnClickListener {
                         val parser = novelReadSources[idx] as? ani.dantotsu.parsers.novel.DynamicNovelParser
                         if (parser != null) {
                             fragment.openSettings(parser.extension)
@@ -145,7 +135,7 @@ class NovelReadAdapter(
                 showFilterDialog()
             }
 
-            binding.wrongTitleButton.setOnClickListener {
+            binding.sourceCard.mediaSourceSearch.setOnClickListener {
                 val dialog = ani.dantotsu.media.SourceSearchDialogFragment().apply {
                     isNovel = true
                     media = fragment.media
@@ -163,12 +153,12 @@ class NovelReadAdapter(
             }
 
             ani.dantotsu.media.SourcePicker.attach(
-                binding.mediaSourceNameContainer,
-                binding.mediaSourceIcon,
-                binding.mediaSource,
+                binding.sourceCard.mediaSourceNameContainer,
+                binding.sourceCard.mediaSourceIcon,
+                binding.sourceCard.mediaSource,
                 fragment.getString(R.string.source),
             )
-            binding.mediaSource.setOnItemClickListener { _, _, i, _ ->
+            binding.sourceCard.mediaSource.setOnItemClickListener { _, _, i, _ ->
                 val actualIndex = novelReadSources.names.indexOf(displayNames[i])
                 fragment.onSourceChange(actualIndex)
                 updateLayoutForSource(actualIndex)
@@ -330,15 +320,22 @@ class NovelReadAdapter(
 
     fun startLoading() {
         _binding?.sourceContinue?.visibility = View.GONE
-        _binding?.sourceNotFound?.visibility = View.GONE
-        _binding?.faqbutton?.visibility = View.GONE
+        _binding?.sourceEmpty?.root?.isVisible = false
         clearChips()
         progress?.visibility = View.VISIBLE
     }
 
     fun handleSourceNotFound(isEmpty: Boolean) {
-        _binding?.sourceNotFound?.isGone = !isEmpty
-        _binding?.faqbutton?.isGone = !isEmpty
+        val binding = _binding ?: return
+        if (!isEmpty) {
+            binding.sourceEmpty.root.isVisible = false
+            return
+        }
+        val names = novelReadSources.names
+        val hasSources = binding.sourceEmpty.show(
+            MediaType.NOVEL, names, downloads = names.getOrNull(fragment.source) == "Downloaded", binding.sourceCard,
+        )
+        if (!hasSources) binding.chaptersHeaderRow.isVisible = false
     }
 
     override fun getItemCount(): Int = 1

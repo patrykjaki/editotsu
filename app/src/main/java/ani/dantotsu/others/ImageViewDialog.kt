@@ -144,7 +144,7 @@ class ImageViewDialog : BottomSheetDialogFragment() {
                 binding.bottomImageShare.isEnabled = true
                 binding.bottomImageSave.isEnabled = true
                 binding.bottomImageSave.setOnClickListener {
-                    if (downloadsPermission(context as AppCompatActivity))
+                    if (downloadsPermission(requireActivity() as AppCompatActivity))
                         saveImageToDownloads(title, bitmap, requireActivity())
                 }
                 binding.bottomImageShare.setOnClickListener {

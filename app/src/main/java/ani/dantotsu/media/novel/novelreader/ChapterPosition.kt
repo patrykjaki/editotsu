@@ -1,0 +1,18 @@
+package ani.dantotsu.media.novel.novelreader
+
+/** Where each chapter begins and ends in the whole book: up to the next one, the last up to 1. */
+internal fun chapterSpans(starts: List<Double>): List<Pair<Double, Double>> =
+    starts.mapIndexed { i, start -> start to (starts.getOrNull(i + 1) ?: 1.0) }
+
+/**
+ * Index in [entries] (the table of contents) of the chapter that [current] belongs to, -1 before
+ * the first one. Entries may point into a file ("c1.xhtml#part"), and one chapter may span
+ * several files of the reading [order]: then the last chapter that began counts.
+ */
+internal fun chapterEntryAt(entries: List<String>, order: List<String>, current: String): Int {
+    fun file(href: String) = href.substringBefore('#')
+    val at = order.indexOf(file(current))
+    val starts = entries.map { order.indexOf(file(it)) }
+    val began = starts.filter { it in 0..at }.maxOrNull() ?: return -1
+    return starts.indexOf(began)
+}

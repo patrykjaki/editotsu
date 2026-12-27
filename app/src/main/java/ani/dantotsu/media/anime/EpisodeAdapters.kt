@@ -76,10 +76,14 @@ class EpisodeAdapter(
 
     companion object {
         /** Partial bind: update download status text only (no Glide / animation). */
-        private const val PAYLOAD_PROGRESS = "download_progress"
+        internal const val PAYLOAD_PROGRESS = "download_progress"
+        /** The last progress and the end of a download can arrive as one change: the end covers both. */
+        internal fun partToUpdate(payloads: List<Any>): Any? =
+            listOf(PAYLOAD_DOWNLOAD_STATE, PAYLOAD_PROGRESS).firstOrNull { it in payloads }
+
         const val PAYLOAD_REBIND = "payload_rebind"
         /** Partial bind: update download chrome (icon/state) without full card rebind. */
-        private const val PAYLOAD_DOWNLOAD_STATE = "download_state"
+        internal const val PAYLOAD_DOWNLOAD_STATE = "download_state"
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -129,25 +133,27 @@ class EpisodeAdapter(
         val ep = arr[position]
         val listHolder = holder as? EpisodeListViewHolder ?: return
 
-        when {
-            payloads.contains(PAYLOAD_PROGRESS) -> {
-                listHolder.bindProgressText(ep.downloadProgress)
-            }
-            payloads.contains(PAYLOAD_DOWNLOAD_STATE) -> {
+        when (partToUpdate(payloads)) {
+            PAYLOAD_DOWNLOAD_STATE -> {
                 // Icon / downloaded / failed — still skip Glide + setAnimation
-                listHolder.bind(ep.number, ep.downloadProgress, ep.desc)
+                listHolder.bind(ep.number, ep.downloadProgress, if (shielded(ep)) null else ep.desc)
+            }
+            PAYLOAD_PROGRESS -> {
+                listHolder.bindProgressText(ep.downloadProgress)
             }
             else -> super.onBindViewHolder(holder, position, payloads)
         }
     }
 
+    private fun shielded(ep: Episode) = EpisodeSpoilerShield.shields(
+        PrefManager.getVal(PrefName.HideEpisodeSpoilers),
+        MediaNameAdapter.findEpisodeNumber(ep.number) ?: ep.number.toFloatOrNull() ?: 9999f,
+        media.userProgress
+    )
+
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val ep = arr[position]
-        val shielded = EpisodeSpoilerShield.shields(
-            PrefManager.getVal(PrefName.HideEpisodeSpoilers),
-            MediaNameAdapter.findEpisodeNumber(ep.number) ?: ep.number.toFloatOrNull() ?: 9999f,
-            media.userProgress
-        )
+        val shielded = shielded(ep)
         // Spoiler shield: no own title, thumbnail or synopsis for unwatched episodes.
         val thumbSource = if (shielded) null else ep.thumb
         val desc = if (shielded) null else ep.desc
@@ -336,12 +342,12 @@ class EpisodeAdapter(
     }
 
     @OptIn(UnstableApi::class)
-    fun addToDownloadedEpisodes(episodeNumber: String, size: Double) {
+    fun addToDownloadedEpisodes(episodeNumber: String, bytes: Long) {
         AnimeDownloader.stopDownload(media.id, episodeNumber)
         downloadedEpisodes.add(episodeNumber)
         val position = arr.indexOfFirst { it.number == episodeNumber }
         if (position != -1) {
-            arr[position].downloadProgress = "Downloaded" + ": (${"%.1f".format(size)} MB)"
+            arr[position].downloadProgress = "Downloaded · ${SizeFormatter.formatBytes(bytes)}"
             notifyItemChanged(position, PAYLOAD_DOWNLOAD_STATE)
         }
     }
@@ -560,6 +566,10 @@ class EpisodeAdapter(
                     binding.itemDownload.setImageResource(R.drawable.ic_circle_check)
                     binding.itemDownload.contentDescription = itemView.context.getString(R.string.delete)
                     binding.itemDownload.postDelayed({
+                        // the row may show another episode by now
+                        if (arr.getOrNull(bindingAdapterPosition)?.number != episodeNumber ||
+                            episodeNumber !in downloadedEpisodes
+                        ) return@postDelayed
                         binding.itemDownload.setImageResource(R.drawable.ic_round_delete_24)
                         stopDownloadAnimation()
                     }, 1000)

@@ -91,7 +91,9 @@ class LocalAnimeParser : AnimeParser() {
 
     override suspend fun autoSearch(mediaObj: ani.dantotsu.media.Media): ShowResponse? {
 
-        val folderName = mediaObj.folderName ?: mediaObj.name ?: mediaObj.mainName()
+        val folderName = mediaObj.folderName
+            ?: folderNamedLike(mediaObj.knownNames(), localSource.getSearchAnime(1, "", localSource.getFilterList()).animes.map { it.url })
+            ?: mediaObj.mainName()
         val sAnime = SAnime.create().apply {
             title = folderName
             url = folderName

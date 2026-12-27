@@ -34,4 +34,26 @@ class AniMarkdownTest {
     fun `paragraphs keep an empty line between them`() {
         assertEquals("<p>one</p><br><p>two</p>", AniMarkdown.spaceParagraphs("<p>one</p>\n<p>two</p>"))
     }
+
+    @Test
+    fun `paragraphs with an alignment are spaced too`() {
+        assertEquals(
+            "<p align=\"justify\">one</p><br><p align=\"justify\">two</p>",
+            AniMarkdown.spaceParagraphs("<p align=\"justify\">one</p>\n<p align=\"justify\">two</p>")
+        )
+    }
+
+    @Test
+    fun `markdown the server left in its html is finished`() {
+        assertEquals(
+            "<p align=\"justify\"><strong>I was sceptical about <em>Frieren</em>.</strong> See " +
+                "<a href=\"https://example.org/a?sort=POPULARITY_DESC\">more</a>, <strong>they infuse <em>it</em></strong></p>",
+            AniMarkdown.finishServerHtml(
+                "<p align=\"justify\">**I was sceptical about _Frieren_.** See " +
+                    "[more](https://example.org/a?sort=POPULARITY_DESC), __they infuse _it___</p>"
+            )
+        )
+        val done = "<p>5 * 3 ** 2 and <strong>bold</strong> <img src=\"https://example.org/a__b__c_d_.png\"></p>"
+        assertEquals(done, AniMarkdown.finishServerHtml(done))
+    }
 }

@@ -1,8 +1,6 @@
 package ani.dantotsu.animethemes
 
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -19,6 +17,7 @@ import ani.dantotsu.R
 import ani.dantotsu.databinding.SheetThemeNowPlayingBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.others.showCookie
+import ani.dantotsu.util.findActivity
 import com.bumptech.glide.Glide
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
@@ -159,22 +158,10 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
     }
 
     private fun updateFavouriteButton(isFav: Boolean) {
-        val ctx = binding.nowPlayingFavourite.context
         binding.nowPlayingFavourite.isSelected = isFav
         binding.nowPlayingFavourite.setIconResource(
             if (isFav) R.drawable.ic_round_favorite_24 else R.drawable.ic_round_favorite_border_24,
         )
-        val bg = ctx.getThemeColor(
-            if (isFav) com.google.android.material.R.attr.colorPrimaryContainer
-            else com.google.android.material.R.attr.colorSecondaryContainer
-        )
-        val fg = ctx.getThemeColor(
-            if (isFav) com.google.android.material.R.attr.colorOnPrimaryContainer
-            else com.google.android.material.R.attr.colorOnSecondaryContainer
-        )
-        binding.nowPlayingFavourite.backgroundTintList = ColorStateList.valueOf(bg)
-        binding.nowPlayingFavourite.setTextColor(fg)
-        binding.nowPlayingFavourite.iconTint = ColorStateList.valueOf(fg)
     }
 
     override fun onDestroyView() {
@@ -186,22 +173,13 @@ class ThemeNowPlayingSheet : BottomSheetDialogFragment() {
         private const val TAG = "ThemeNowPlayingSheet"
 
         fun show(context: Context): Boolean {
-            val activity = findFragmentActivity(context) ?: return false
+            val activity = context.findActivity<FragmentActivity>() ?: return false
             if (activity.isFinishing || activity.isDestroyed) return false
             val fm = activity.supportFragmentManager
             if (fm.isStateSaved) return false
             if (fm.findFragmentByTag(TAG) != null) return true
             ThemeNowPlayingSheet().show(fm, TAG)
             return true
-        }
-
-        private fun findFragmentActivity(context: Context): FragmentActivity? {
-            var current: Context? = context
-            while (current is ContextWrapper) {
-                if (current is FragmentActivity) return current
-                current = current.baseContext
-            }
-            return current as? FragmentActivity
         }
 
         internal fun formatTime(ms: Long): String {

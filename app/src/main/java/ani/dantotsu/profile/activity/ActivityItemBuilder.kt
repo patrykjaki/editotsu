@@ -6,6 +6,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.NotificationType
 import ani.dantotsu.connections.anilist.api.User as ApiUser
@@ -261,6 +262,15 @@ class ActivityItemBuilder {
         }
 
         /** Maps AniList API user entries (e.g. activity/reply/story likes) to profile sheet models. */
+        /** Who liked [activity]; asked for when someone wants to see them. */
+        suspend fun likers(activity: Activity): ArrayList<ProfileUser> {
+            if (activity.likes.isNullOrEmpty() && (activity.likeCount ?: 0) > 0) {
+                activity.likes = Anilist.query.getFeed(userId = null, activityId = activity.id)
+                    ?.data?.page?.activities?.firstOrNull()?.likes
+            }
+            return toProfileUsers(activity.likes)
+        }
+
         fun toProfileUsers(users: List<ApiUser>?): ArrayList<ProfileUser> {
             val result = ArrayList<ProfileUser>(users?.size ?: 0)
             users?.forEach { u ->

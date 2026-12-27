@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.R
 import ani.dantotsu.buildMarkwon
+import androidx.annotation.StringRes
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.Comment
 import ani.dantotsu.connections.comments.CommentResponse
@@ -137,8 +138,12 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.openRules.visibility = View.VISIBLE
             binding.commentFilter.visibility = View.VISIBLE
             binding.commentSort.visibility = View.VISIBLE
-            activity.binding.commentMessageContainer.visibility =
-                if (CommentsAPI.authToken != null) View.VISIBLE else View.GONE
+            if (CommentsAPI.authToken == null) {
+                binding.commentsRefresh.isRefreshing = false
+                signInAndLoad()
+                return@setOnRefreshListener
+            }
+            activity.binding.commentMessageContainer.visibility = View.VISIBLE
 
             lifecycleScope.launch {
                 binding.commentsList.visibility = View.GONE
@@ -176,25 +181,9 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     if (!CommentsOptIn.isEnabled()) {
                         showCommentsOff(true)
                     } else if (isOfflineOrLocal) {
-                        binding.commentsOfflineText.visibility = View.VISIBLE
-                        binding.commentsListContainer.visibility = View.GONE
-                        binding.openRules.visibility = View.GONE
-                        binding.commentFilter.visibility = View.GONE
-                        binding.commentSort.visibility = View.GONE
-                        binding.commentCurrentProgress.visibility = View.GONE
-                        binding.commentsProgressBar.visibility = View.GONE
-                        activity.binding.commentMessageContainer.visibility = View.GONE
-                    } else if (CommentsAPI.authToken != null) {
-                        lifecycleScope.launch {
-                            val commentId = arguments?.getInt("commentId")
-                            if (commentId != null && commentId > 0) {
-                                loadCommentThread(commentId)
-                            } else {
-                                loadAndDisplayComments()
-                            }
-                        }
+                        showUnavailable(R.string.comments_offline)
                     } else {
-                        activity.binding.commentMessageContainer.visibility = View.GONE
+                        signInAndLoad()
                     }
                 }
             }
@@ -248,27 +237,13 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         }
 
         binding.commentFilter.setOnClickListener {
-            activity.customAlertDialog().apply {
-                val customView = DialogEdittextBinding.inflate(layoutInflater)
-                setTitle("Enter a chapter/episode number tag")
-                setCustomView(customView.root)
-                setPosButton("OK") {
-                    val text = customView.dialogEditText.text.toString()
-                    filterTag = text.toIntOrNull()
-                    updateCurrentProgressButton()
-                    lifecycleScope.launch {
-                        loadAndDisplayComments()
-                    }
-                }
-                setNeutralButton("Clear") {
-                    filterTag = null
-                    updateCurrentProgressButton()
-                    lifecycleScope.launch {
-                        loadAndDisplayComments()
-                    }
-                }
-                setNegButton(R.string.cancel) {}
-                show()
+            askNumber(
+                getString(if (isAnime) R.string.comments_filter_episode else R.string.comments_filter_chapter),
+                filterTag, getString(R.string.ok), getString(R.string.clear)
+            ) { number ->
+                filterTag = number
+                updateCurrentProgressButton()
+                lifecycleScope.launch { loadAndDisplayComments() }
             }
         }
 
@@ -407,28 +382,10 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             }
 
             activity.binding.commentLabel.setOnClickListener {
-                //alert dialog to enter a number, with a cancel and ok button
-                activity.customAlertDialog().apply {
-                    val customView = DialogEdittextBinding.inflate(layoutInflater)
-                    setTitle("Enter a chapter/episode number tag")
-                    setCustomView(customView.root)
-                    setPosButton("OK") {
-                        val text = customView.dialogEditText.text.toString()
-                        tag = text.toIntOrNull()
-                        activity.binding.commentLabel.setImageResource(
-                            if (tag == null) R.drawable.ic_label_off_24 else R.drawable.ic_label_24
-                        )
-                    }
-                    setNeutralButton("Clear") {
-                        tag = null
-                        activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
-                    }
-                    setNegButton(R.string.cancel) {
-                        tag = null
-                        activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
-                    }
-                    show()
-                }
+                askNumber(
+                    getString(if (isAnime) R.string.comments_tag_episode else R.string.comments_tag_chapter),
+                    tag, getString(R.string.ok), getString(R.string.clear)
+                ) { setTag(it) }
             }
         }
 
@@ -634,22 +591,77 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         CommentsOptIn.setEnabled(true)
         showCommentsOff(false)
         if (!ani.dantotsu.isOnline(activity)) {
-            binding.commentsOfflineText.visibility = View.VISIBLE
-            binding.commentsListContainer.visibility = View.GONE
+            showUnavailable(R.string.comments_offline)
             return
         }
-        binding.commentsProgressBar.visibility = View.VISIBLE
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) { CommentsAPI.fetchAuthToken(activity) }
-            if (!isAdded) return@launch
-            updateCurrentProgressButton()
-            if (CommentsAPI.authToken != null) {
-                activity.binding.commentMessageContainer.visibility = View.VISIBLE
-                loadAndDisplayComments()
-            } else {
-                binding.commentsProgressBar.visibility = View.GONE
-            }
+        signInAndLoad()
+    }
+
+    /** Reading comments needs the server's sign-in; without one the page says so instead of loading forever. */
+    private fun signInAndLoad() {
+        if (Anilist.token == null) {
+            showUnavailable(R.string.comments_need_sign_in)
+            return
         }
+        binding.commentsListContainer.visibility = View.VISIBLE
+        binding.commentsProgressBar.visibility = View.VISIBLE
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (CommentsAPI.authToken == null) {
+                withContext(Dispatchers.IO) { CommentsAPI.fetchAuthToken(activity) }
+            }
+            if (CommentsAPI.authToken == null) {
+                showUnavailable(R.string.comments_sign_in_failed)
+                return@launch
+            }
+            updateCurrentProgressButton()
+            activity.binding.commentMessageContainer.visibility = View.VISIBLE
+            val commentId = arguments?.getInt("commentId") ?: 0
+            if (commentId > 0) loadCommentThread(commentId) else loadAndDisplayComments()
+        }
+    }
+
+    private fun showUnavailable(@StringRes message: Int) {
+        binding.commentsOfflineText.setText(message)
+        binding.commentsOfflineText.visibility = View.VISIBLE
+        binding.commentsListContainer.visibility = View.GONE
+        binding.openRules.visibility = View.GONE
+        binding.commentFilter.visibility = View.GONE
+        binding.commentSort.visibility = View.GONE
+        binding.commentCurrentProgress.visibility = View.GONE
+        binding.commentsProgressBar.visibility = View.GONE
+        activity.binding.commentMessageContainer.visibility = View.GONE
+    }
+
+    /** Asks for an episode or chapter number: to filter by, or to put on a comment. */
+    private fun askNumber(
+        title: String,
+        current: Int?,
+        ok: String,
+        clear: String,
+        onNumber: (Int?) -> Unit,
+    ) {
+        activity.customAlertDialog().apply {
+            val field = DialogEdittextBinding.inflate(layoutInflater)
+            val total = totalEpisodesOrChapters
+            field.dialogEditTextLayout.hint = getString(
+                if (isAnime) R.string.episode_number_hint else R.string.chapter_number_hint
+            )
+            if (total != null && total > 0) field.dialogEditTextLayout.helperText = "1–$total"
+            current?.takeIf { it > 0 }?.let { field.dialogEditText.setText(it.toString()) }
+            setTitle(title)
+            setCustomView(field.root)
+            setPosButton(ok) { onNumber(field.dialogEditText.text.toString().toIntOrNull()) }
+            setNeutralButton(clear) { onNumber(null) }
+            setNegButton(R.string.cancel) {}
+            show()
+        }
+    }
+
+    private fun setTag(number: Int?) {
+        tag = number
+        activity.binding.commentLabel.setImageResource(
+            if (number == null) R.drawable.ic_label_off_24 else R.drawable.ic_label_24
+        )
     }
 
     private fun updateCurrentProgressButton() {
@@ -729,41 +741,13 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             return
         }
 
-        val label = if (isAnime) "episode" else "chapter"
-        val total = totalEpisodesOrChapters
-        val defaultProgress = userProgress ?: 0
-
-        activity.customAlertDialog().apply {
-            val customView = DialogEdittextBinding.inflate(layoutInflater)
-            if (defaultProgress > 0) {
-                customView.dialogEditText.setText(defaultProgress.toString())
-            }
-            customView.dialogEditText.hint = if (total != null && total > 0)
-                "1–$total"
-            else
-                "$label number"
-            setTitle("Tag $label (optional)")
-            setCustomView(customView.root)
-            setPosButton("Send") {
-                val entered = customView.dialogEditText.text.toString().toIntOrNull()
-                if (entered != null && total != null && total > 0 && entered > total) {
-                    snackString("Tag cannot exceed total ${label}s ($total)")
-                    tag = null
-                } else {
-                    tag = entered
-                }
-                activity.binding.commentLabel.setImageResource(
-                    if (tag != null) R.drawable.ic_label_24 else R.drawable.ic_label_off_24
-                )
-                processComment()
-            }
-            setNeutralButton("No tag") {
-                tag = null
-                activity.binding.commentLabel.setImageResource(R.drawable.ic_label_off_24)
-                processComment()
-            }
-            setNegButton(R.string.cancel) {}
-            show()
+        askNumber(
+            getString(if (isAnime) R.string.comments_tag_episode else R.string.comments_tag_chapter),
+            tag ?: userProgress, getString(R.string.comments_send), getString(R.string.comments_no_tag)
+        ) { number ->
+            val total = totalEpisodesOrChapters ?: 0
+            setTag(number?.takeIf { total <= 0 || it <= total })
+            processComment()
         }
     }
 
@@ -1013,20 +997,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     private fun AlertDialogBuilder.showRules() {
-        setTitle("Comment rules")
-            .setMessage(
-                "🚨 BREAK ANY RULE = YOU'RE GONE\n\n" +
-                        "1. NO RACISM, DISCRIMINATION, OR HATE SPEECH\n" +
-                        "2. NO SPAMMING OR SELF-PROMOTION\n" +
-                        "3. ABSOLUTELY NO NSFW CONTENT\n" +
-                        "4. ENGLISH ONLY – NO EXCEPTIONS\n" +
-                        "5. NO IMPERSONATION, HARASSMENT, OR ABUSE\n" +
-                        "6. NO ILLEGAL CONTENT OR EXTREME DISRESPECT TOWARDS ANY FANDOM\n" +
-                        "7. DO NOT REQUEST OR SHARE REPOSITORIES/EXTENSIONS\n" +
-                        "8. SPOILERS ALLOWED ONLY WITH SPOILER TAGS AND A WARNING\n" +
-                        "9. NO SEXUALIZING OR INAPPROPRIATE COMMENTS ABOUT MINOR CHARACTERS\n" +
-                        "10. IF IT'S WRONG, DON'T POST IT!\n\n"
-            )
+        setTitle(R.string.comments_rules_title).setMessage(getString(R.string.comments_rules))
     }
 
     /**

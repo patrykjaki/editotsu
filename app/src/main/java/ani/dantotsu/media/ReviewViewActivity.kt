@@ -24,6 +24,7 @@ import ani.dantotsu.profile.activity.ActivityItemBuilder
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.toast
+import ani.dantotsu.util.AniMarkdown
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -124,7 +125,7 @@ class ReviewViewActivity : AppCompatActivity() {
 
         val markwon = buildMarkwon(this, userInputContent = false, anilist = true)
         binding.reviewBody.movementMethod = LinkMovementMethod.getInstance()
-        markwon.setMarkdown(binding.reviewBody, review.body)
+        markwon.setMarkdown(binding.reviewBody, AniMarkdown.finishServerHtml(review.body))
 
         userVote(review.userRating)
         enableVote()

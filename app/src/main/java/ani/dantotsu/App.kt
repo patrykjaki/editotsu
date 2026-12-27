@@ -71,6 +71,10 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         PrefManager.init(this)
+        // before the first page, whichever it is: a widget or a link may open any of them
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            ani.dantotsu.themes.ThemeSwitch.nightModeForPref(PrefManager.getVal(PrefName.DarkMode))
+        )
         // The crash screen runs in its own process. It needs prefs, theme and logging
         // only; running the rest of the init there could crash it the same way again.
         if (CrashProcess.isCrashProcess(currentProcessName())) {

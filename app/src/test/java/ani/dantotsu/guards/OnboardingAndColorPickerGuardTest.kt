@@ -53,4 +53,18 @@ class OnboardingAndColorPickerGuardTest {
         assertEquals("#009688", ColorPickerSheet.formatHex(0x80009688.toInt(), allowAlpha = false))
         assertEquals("#80009688", ColorPickerSheet.formatHex(0x80009688.toInt(), allowAlpha = true))
     }
+
+    /** The subtitle background starts see-through, so a tapped colour used to stay invisible. */
+    @Test
+    fun tappedColorIsNeverInvisible() {
+        assertEquals(0xFFE53935.toInt(), ColorPickerSheet.withOpacityOf(0x00000000, 0xFFE53935.toInt()))
+        assertEquals(0x80E53935.toInt(), ColorPickerSheet.withOpacityOf(0x80FFFFFF.toInt(), 0xFFE53935.toInt()))
+    }
+
+    @Test
+    fun subtitleColorsOfferWhiteAndBlack() {
+        val colors = ColorPickerSheet.palette(forTheme = false)
+        assertEquals(ColorPickerSheet.palette(forTheme = true).size, colors.size)
+        assertEquals(listOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt()), colors.takeLast(2))
+    }
 }

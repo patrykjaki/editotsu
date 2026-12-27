@@ -168,7 +168,7 @@ class OtherDetailsViewModel : ViewModel() {
             studio.postValue(m)
             return
         }
-        if (studio.value == null) studio.postValue(Anilist.query.getStudioDetails(m))
+        studio.postValue(Anilist.query.getStudioDetails(m) { studio.postValue(it) })
     }
 
     private val author: MutableLiveData<Author> = MutableLiveData(null)

@@ -386,6 +386,10 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         binding.activeSubBadge.text = playing
     }
 
+    private fun playerSubtitleTracks() =
+        (activity as? PlayerActivity)?.playerManager?.playbackEngine?.availableTracks.orEmpty()
+            .filter { it.type == ani.dantotsu.media.anime.player.TrackType.SUBTITLE }
+
     private fun loadSubtitlesTab(episodeId: String) {
         val media = model.getMedia().value ?: return
         val items = mutableListOf<Any>()
@@ -412,30 +416,19 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
         }
 
         // 3. Current Server's Extractor Subtitles
-        val currentExtractor = episode.extractors?.find { it.server.name == episode.selectedExtractor }
-        if (currentExtractor != null && currentExtractor.subtitles.isNotEmpty()) {
-            items.addAll(currentExtractor.subtitles)
-        }
+        val fromSource = episode.extractors?.find { it.server.name == episode.selectedExtractor }?.subtitles.orEmpty()
+        items.addAll(fromSource)
 
         // 4. Embedded Player Tracks
-        val tracks = exoActivity?.playerManager?.playbackEngine?.availableTracks?.filter { it.type == ani.dantotsu.media.anime.player.TrackType.SUBTITLE }
-        if (tracks != null && tracks.isNotEmpty()) {
-            tracks.forEach { track ->
-                val lang = track.language
-                val label = track.name
-                if (lang != "none") {
-                    items.add(EmbeddedSubtitleTrack(track, lang, label))
-                }
-            }
+        SubtitleRows.ownTracks(playerSubtitleTracks(), fromSource).forEach { track ->
+            if (track.language != "none") items.add(EmbeddedSubtitleTrack(track, track.language, track.name))
         }
 
         // 5. Other Servers' Subtitles for this Episode (Cross-server extraction)
-        episode.extractors?.forEach { extractor ->
-            if (extractor.server.name != episode.selectedExtractor && extractor.subtitles.isNotEmpty()) {
-                extractor.subtitles.forEach { sub ->
-                    items.add(OtherServerSubtitle(extractor.server.name, sub))
-                }
-            }
+        val elsewhere = episode.extractors.orEmpty().filter { it.server.name != episode.selectedExtractor }
+            .flatMap { extractor -> extractor.subtitles.map { extractor.server.name to it } }
+        SubtitleRows.onlyElsewhere(elsewhere, fromSource).forEach { (server, sub) ->
+            items.add(OtherServerSubtitle(server, sub))
         }
 
         val hasAnySubtitles = items.size > 1
@@ -929,7 +922,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                         val selectedIndex = episode.selectedSubtitle?.takeIf { it in currentSubs.indices }
                             ?: currentSubs.indexOfFirst { it.language == savedLang }.takeIf { it != -1 }
                         val isSelected = activeOnlineId == null && savedEpSub == null &&
-                            savedLang == item.language && selectedIndex == currentSubs.indexOf(item)
+                            if (savedLang == null) SubtitleRows.playing(playerSubtitleTracks(), currentSubs) == item
+                            else savedLang == item.language && selectedIndex == currentSubs.indexOf(item)
                         if (isSelected) {
                             itemBinding.subtitleCardRoot.setCardBackgroundColor(highlightColor)
                             itemBinding.subtitleCardRoot.strokeColor = borderSelectedColor

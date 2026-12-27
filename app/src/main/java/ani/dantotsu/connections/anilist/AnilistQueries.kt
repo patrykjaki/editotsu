@@ -50,6 +50,7 @@ import ani.dantotsu.widgets.WidgetKind
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -69,6 +70,12 @@ class AnilistQueries {
     companion object {
 
         const val ITEMS_PER_PAGE = 25
+
+        /** Enough for the popular grid a studio opens on. */
+        private const val STUDIO_FIRST_PAGES = 3
+
+        /** Keeps the rest of a big studio from using up the requests the other pages need. */
+        private const val STUDIO_PAGE_PAUSE_MS = 3_000L
 
         // AniList caps field aliases at 8 per field per request (2026-12-06 API change).
         internal const val GENRE_THUMB_BATCH_SIZE = 8
@@ -2326,7 +2333,11 @@ Page(page:$page,perPage:50) {
         return character
     }
 
-    suspend fun getStudioDetails(studio: Studio): Studio {
+    /**
+     * All works of a studio. The biggest ones need more requests than AniList allows in a minute, so
+     * [onMostPopular] gets the page once its best-known works are in, and the rest follows slowly.
+     */
+    suspend fun getStudioDetails(studio: Studio, onMostPopular: (Studio) -> Unit = {}): Studio {
         fun query(page: Int = 0) = """ {
   Studio(id: ${studio.id}) {
     ${studioInformation(page, ITEMS_PER_PAGE)}
@@ -2356,6 +2367,10 @@ Page(page:$page,perPage:50) {
                     }
                     it.pageInfo?.hasNextPage == true
                 } ?: false
+            if (hasNextPage && page == STUDIO_FIRST_PAGES) {
+                onMostPopular(studio.copy(yearMedia = yearMedia.mapValuesTo(mutableMapOf()) { ArrayList(it.value) }))
+            }
+            if (hasNextPage && page >= STUDIO_FIRST_PAGES) delay(STUDIO_PAGE_PAUSE_MS)
         }
         if (yearMedia.contains("CANCELLED")) {
             val a = yearMedia["CANCELLED"]!!
@@ -2490,38 +2505,13 @@ Page(page:$page,perPage:50) {
         return """User(id:${id}){id favourites{${if (anime) "anime" else "manga"}(page:1){$standardPageInformation edges{favouriteOrder node{id idMal isAdult mediaListEntry{ progress private score(format:POINT_100) status } chapters isFavourite format episodes nextAiringEpisode{episode}meanScore isFavourite format startDate{year month day} title{english romaji userPreferred}type status(version:2)bannerImage coverImage{large}}}}}}"""
     }
 
-    suspend fun userFollowing(id: Int): List<ani.dantotsu.connections.anilist.api.User> {
-        val result = mutableListOf<ani.dantotsu.connections.anilist.api.User>()
-        var page = 1
-        var hasNextPage = true
-        while (hasNextPage) {
-            val response = executeQuery<Query.Page>(
-                """{Page(page:$page,perPage:50) {$standardPageInformation following(userId:${id},sort:[USERNAME]){id name isFollowing isFollower avatar{large medium}bannerImage}}}""",
-                force = true
-            )
-            val pageData = response?.data?.page
-            pageData?.following?.let { result.addAll(it) }
-            hasNextPage = pageData?.pageInfo?.hasNextPage == true
-            page++
-        }
-        return result
-    }
-
-    suspend fun userFollowers(id: Int): List<ani.dantotsu.connections.anilist.api.User> {
-        val result = mutableListOf<ani.dantotsu.connections.anilist.api.User>()
-        var page = 1
-        var hasNextPage = true
-        while (hasNextPage) {
-            val response = executeQuery<Query.Page>(
-                """{Page(page:$page,perPage:50) {$standardPageInformation followers(userId:${id},sort:[USERNAME]){id name isFollowing isFollower avatar{large medium}bannerImage}}}""",
-                force = true
-            )
-            val pageData = response?.data?.page
-            pageData?.followers?.let { result.addAll(it) }
-            hasNextPage = pageData?.pageInfo?.hasNextPage == true
-            page++
-        }
-        return result
+    /** One page of the people [id] follows, or of their followers; null when it couldn't be loaded. */
+    suspend fun userFollowPage(id: Int, following: Boolean, page: Int): ani.dantotsu.connections.anilist.api.Page? {
+        val list = if (following) "following" else "followers"
+        return executeQuery<Query.Page>(
+            """{Page(page:$page,perPage:50) {$standardPageInformation $list(userId:${id},sort:[USERNAME]){id name isFollowing isFollower avatar{large medium}bannerImage}}}""",
+            force = true
+        )?.data?.page
     }
 
     suspend fun initProfilePage(id: Int): Query.ProfilePageMedia? {
@@ -2565,8 +2555,10 @@ Page(page:$page,perPage:50) {
         else "isFollowing:true,"
         val typeIn =
             if (filter == "isFollowing:true,") "type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST]," else ""
+        // everyone who liked a post is only asked for that one post: a popular profile's page was 7.7 MB with them
+        val likes = if (activityId != null) "likes{id name isFollowing isFollower bannerImage avatar{medium large}}" else ""
         return executeQuery<FeedResponse>(
-            """{Page(page:$page,perPage:$ITEMS_PER_PAGE){pageInfo{hasNextPage}activities(${filter}${typeIn}sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}replies{id userId activityId text(asHtml:true,htmlVersion:2)likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id title{english romaji native userPreferred}bannerImage coverImage{medium large}isAdult}replies{id userId activityId text(asHtml:true,htmlVersion:2)likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on MessageActivity{id recipientId messengerId type replyCount likeCount message(asHtml:true,htmlVersion:2)isLocked isSubscribed isLiked isPrivate siteUrl createdAt recipient{id name bannerImage avatar{medium large}}messenger{id name bannerImage avatar{medium large}}replies{id userId activityId text(asHtml:true,htmlVersion:2)likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}}}}""",
+            """{Page(page:$page,perPage:$ITEMS_PER_PAGE){pageInfo{hasNextPage}activities(${filter}${typeIn}sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}$likes}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id title{english romaji native userPreferred}bannerImage coverImage{medium large}isAdult}$likes}... on MessageActivity{id recipientId messengerId type replyCount likeCount message(asHtml:true,htmlVersion:2)isLocked isSubscribed isLiked isPrivate siteUrl createdAt recipient{id name bannerImage avatar{medium large}}messenger{id name bannerImage avatar{medium large}}$likes}}}}""",
             force = true
         )
     }
@@ -2598,14 +2590,14 @@ Page(page:$page,perPage:50) {
         .sortedByDescending { it.createdAt }
 
     private fun status(page: Int = 1): String {
-        return """Page(page:$page,perPage:50){activities(isFollowing: true,type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST],sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed replyCount likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed replyCount likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id isAdult title{english romaji native userPreferred}bannerImage coverImage{extraLarge medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on MessageActivity{id type createdAt}}}"""
+        return """Page(page:$page,perPage:50){activities(isFollowing: true,type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST],sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed replyCount likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed replyCount likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id isAdult title{english romaji native userPreferred}bannerImage coverImage{extraLarge medium large}}}... on MessageActivity{id type createdAt}}}"""
     }
 
     // Upstream 5ffa682b: own activities (isFollowing:true omits self).
     // Batch 2B: internal for query-shape tests (see UserStatusMergeTest).
     internal fun myStatus(): String {
         val uid = Anilist.userid ?: return ""
-        return """MyActivities:Page(page:1,perPage:25){activities(userId:$uid,type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST],sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed replyCount likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed replyCount likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id isAdult title{english romaji native userPreferred}bannerImage coverImage{extraLarge medium large}}likes{id name isFollowing isFollower bannerImage avatar{medium large}}}... on MessageActivity{id type createdAt}}}"""
+        return """MyActivities:Page(page:1,perPage:25){activities(userId:$uid,type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST],sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed replyCount likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed replyCount likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id isAdult title{english romaji native userPreferred}bannerImage coverImage{extraLarge medium large}}}... on MessageActivity{id type createdAt}}}"""
     }
 
     suspend fun getUpcomingAnime(id: String): List<Media> {

@@ -53,10 +53,12 @@ object NotificationsScreen : SettingsScreen(
     private var isImportingStatuses = false
 
     private fun intervalNames(c: Context, minutes: List<Int>) = minutes.map {
-        val mins = it % 60
-        val hours = it / 60
-        if (it > 0) "${if (hours > 0) "$hours hrs " else ""}${if (mins > 0) "$mins mins" else ""}".trim()
-        else c.getString(R.string.do_not_update)
+        when {
+            it <= 0 -> c.getString(R.string.auto_backup_interval_off)
+            it == 24 * 60 -> c.getString(R.string.auto_backup_interval_24h)
+            it % 60 == 0 -> c.resources.getQuantityString(R.plurals.every_hours, it / 60, it / 60)
+            else -> c.resources.getQuantityString(R.plurals.every_minutes, it, it)
+        }
     }
 
     private fun reschedule(host: SettingsHost) =
@@ -83,7 +85,7 @@ object NotificationsScreen : SettingsScreen(
             switchRow(PrefName.SubscriptionCheckingNotifications, R.string.notification_for_checking_subscriptions,
                 null, R.drawable.ic_round_smart_button_24).withLongClick { openSettings(it.activity, null) },
             switchRow(PrefName.SubscriptionPromptAtEnd, R.string.subscription_prompt_at_end,
-                null, R.drawable.ic_round_smart_button_24),
+                null, R.drawable.ic_round_notifications_active_24),
         )),
         Section(R.string.settings_section_anilist_comments, listOf(
             actionRow(PrefName.AnilistFilteredTypes.name, R.string.anilist_notification_filters,
@@ -117,7 +119,7 @@ object NotificationsScreen : SettingsScreen(
                 onClick = { host, _ -> openSettings(host.activity, null) }),
             Row(
                 id = PrefName.UseAlarmManager.name, title = R.string.use_alarm_manager_reliable,
-                summary = R.string.use_alarm_manager_reliable_desc, icon = R.drawable.ic_anilist,
+                summary = R.string.use_alarm_manager_reliable_desc, icon = R.drawable.ic_round_timer_24,
                 advanced = true, keys = listOf(PrefName.UseAlarmManager),
                 kind = Kind.Switch(get = { PrefManager.getVal(PrefName.UseAlarmManager) }, set = ::setAlarmManager),
             ),

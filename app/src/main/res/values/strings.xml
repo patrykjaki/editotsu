@@ -737,7 +737,15 @@
     <string name="subscriptions_checking_time_s">Subscriptions update frequency: %1$s</string>
     <string name="subscriptions_checking_time">Subscription check interval</string>
     <string name="subscriptions_info">Amount of time for Editotsu to periodically check for new Episodes/Chapters\n(Less time will cause more battery consumption)</string>
-    <string name="do_not_update">Don\'t update</string>
+    <plurals name="every_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %d hours</item>
+    </plurals>
+    <plurals name="every_minutes">
+        <item quantity="one">Every minute</item>
+        <item quantity="other">Every %d minutes</item>
+    </plurals>
+    <string name="subscriptions_empty">No subscriptions yet.\nTap the bell on a title\'s Watch or Read tab for new episode and chapter alerts.</string>
     <string name="loading_chap_number">Loading chapter %1$s</string>
     <string name="sort_by_release_date">Sort by release date</string>
     <string name="crop_borders">Crop borders</string>
@@ -771,7 +779,7 @@
     <string name="setting_progress">Setting progress to %1$d</string>
     <string name="progress_sync_later">Progress %1$d not saved to the tracker. It will sync when online</string>
     <string name="congrats_vro">Congrats vro</string>
-    <string name="please_reload">Please reload.</string>
+    <string name="please_reload">Try reloading</string>
     <string name="copied_text">Copied "%1$s"</string>
     <string name="back_to_exit">Press BACK again to exit</string>
     <string name="no_internet_connection">No internet connection</string>
@@ -788,8 +796,8 @@
     <string name="first_episode">This is the 1st episode!</string>
     <string name="reset_auto_update">To be asked again, hold the list button on the title page</string>
     <string name="autoplay_cancelled">Autoplay cancelled, no interaction for more than 1 hour.</string>
-    <string name="auto_select_server_error">Couldn\'t auto select the server, please try again!</string>
-    <string name="empty_episodes_list">Episode list is empty, please try again!</string>
+    <string name="auto_select_server_error">Couldn\'t pick a server automatically. Try again.</string>
+    <string name="empty_episodes_list">Episode list came back empty. Try again.</string>
     <string name="stream_selection_empty">No streams available! Try another source.</string>
     <string name="try_another_source">Try another source</string>
     <string name="cloudflare_check_required">Cloudflare check required. Open the source in WebView or try another source.</string>
@@ -818,10 +826,9 @@
     <string name="dont_show_again">Don\'t show again for version %1$s</string>
     <string name="no_update_found">No update found</string>
     <string name="downloading_update">Downloading update %1$s</string>
-    <string name="permission_required">Please give permission to access Files &amp; Folders from Settings, &amp; Try again.</string>
     <string name="started_downloading">Started downloading\n%1$s</string>
-    <string name="install_1dm">Please install 1DM</string>
-    <string name="install_adm">Please install ADM</string>
+    <string name="install_1dm">1DM isn\'t installed</string>
+    <string name="install_adm">ADM isn\'t installed</string>
     <string name="error_getting_image_data">Error getting image data</string>
     <string name="loading_image_failed">Loading image failed</string>
     <string name="copied_device_info">Copied device info</string>
@@ -1025,10 +1032,10 @@
     <string name="answer_21">Editotsu comes without any, so this is the first thing to do:\n\n1. Open **Extensions** from the account sheet, or `Settings &gt; Sources`.\n2. Add a repository link. Aniyomi, Mihon and Cloudstream repositories work.\n3. Install the extensions you want from the list. **Recommended** marks the ones made by the Editotsu team.\n\nExtensions run their own code, so only add repositories you trust.</string>
 
     <string name="question_22">How do I move from Editotsu β to 1.0?</string>
-    <string name="answer_22">1. Update the beta to 0.9.5-beta04 or newer, and keep it installed.\n2. Install 1.0 next to it.\n3. Tap **Import from beta** on the first setup page.\n\nSettings, logins, repositories, history and plugins come along. Android wants you to pick your downloads folder once more. After that you can remove the beta.</string>
+    <string name="answer_22">1. Update the beta to 0.9.5-beta03 or newer, and keep it installed.\n2. Install 1.0 next to it.\n3. Tap **Import from beta** on the first setup page.\n\nSettings, logins, repositories and history come along. Private extensions and Cloudstream plugins may need to be reinstalled. Android wants you to pick your downloads folder once more. After that you can remove the beta.</string>
 
     <string name="question_23">How do I back up, or move to a new phone?</string>
-    <string name="answer_23">Tap **Back up now** in `Settings &gt; Data and storage` and choose what goes in. Logins are optional and locked with a password you pick.\n\nOn the new phone, tap **Restore backup** on the first setup page, or in the same settings.\n\nPrefer not to think about it? Set a **Backup frequency** there and it happens by itself.</string>
+    <string name="answer_23">Tap **Back up now** in `Settings &gt; Data and storage` and choose what goes in. Logins are optional and locked with a password you pick.\n\nOn the new phone, tap **Restore backup** on the first setup page, or in the same settings.\n\nPrefer not to think about it? Turn on **Automatic backups** there and it happens by itself.</string>
 
     <string name="question_24">What does the upscaler do?</string>
     <string name="answer_24">It redraws the video sharper on your phone\'s graphics chip while you watch. The upscaling models only run when the video is smaller than your screen, like 480p or 720p.\n\nFind it under `Settings &gt; Player`. **Auto** picks a model that suits your phone. If playback stutters or the phone gets hot, pick a lighter one or turn it off.</string>
@@ -1218,13 +1225,12 @@
     <string name="upcoming">Upcoming</string>
     <string name="extension_name">Extension name</string>
     <string name="extension_version">version</string>
-    <string name="enter_password_to_decrypt_file">Enter your password to decrypt the file</string>
+    <string name="backup_password_restore_hint">The one you set when you made this backup.</string>
     <string name="show_rotate_button">Show rotate button</string>
     <string name="default_manga_settings">Manga reader</string>
     <string name="use_dark_theme">Dark theme</string>
     <string name="use_oled_theme">Pure black (OLED)</string>
     <string name="scanlators">Scanlators</string>
-    <string name="exporting_requires_encryption">Exporting credentials requires a password for encryption.</string>
     <string name="manga_queue">Manga queue (WIP)</string>
     <string name="anime_queue">Anime queue (WIP)</string>
     <string name="no_offline_manga_found">No offline manga found</string>
@@ -1245,6 +1251,18 @@
     <string name="order">Order</string>
     <string name="next_episodes">Next episodes</string>
     <string name="next_chapters">Next chapters</string>
+    <string name="comments_need_sign_in">Sign in to AniList to read and post comments.</string>
+    <string name="comments_sign_in_failed">Couldn\'t load comments. Pull down to try again.</string>
+    <string name="comments_filter_episode">Filter by episode</string>
+    <string name="comments_filter_chapter">Filter by chapter</string>
+    <string name="comments_tag_episode">Add episode number</string>
+    <string name="comments_tag_chapter">Add chapter number</string>
+    <string name="episode_number_hint">Episode</string>
+    <string name="chapter_number_hint">Chapter</string>
+    <string name="comments_send">Send</string>
+    <string name="comments_no_tag">No number</string>
+    <string name="comments_rules_title">Comment rules</string>
+    <string name="comments_rules">Breaking any of these rules results in a ban.\n\n1. No racism, discrimination or hate speech.\n2. No spam or self-promotion.\n3. Strictly no NSFW content.\n4. Write in English only.\n5. No impersonation, harassment or abuse.\n6. No illegal content or extreme disrespect toward any fandom.\n7. Do not ask for or share extensions or repositories.\n8. Put all spoilers inside spoiler tags with a warning.\n9. Nothing sexual or inappropriate involving minor characters.\n10. If it feels wrong, don\'t post it.</string>
     <string name="comments_offline">You need an internet connection to view comments.</string>
 
     <string name="lorem_ipsum" translatable="false">
@@ -1272,11 +1290,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="discord_rich_presence_desc">Show what you\'re watching or reading on your Discord profile.</string>
 
     <string name="incorrect_password">Incorrect password</string>
-    <string name="password_cannot_be_empty">Password cannot be empty</string>
     <string name="unknown_file_type">Unknown file type</string>
     <string name="error_importing_settings">Error importing settings</string>
     <string name="download_manager">Download manager</string>
-    <string name="enter_password">Enter password</string>
+    <string name="backup_password_restore_title">Backup password</string>
 
     <string name="you_cursed">youwu have been cuwsed :pwayge:</string>
     <string name="cursed_yt" translatable="false">https://www.youtube.com/watch?v=dQw4w9WgXcQ</string>
@@ -1341,9 +1358,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="trending_manhwa">Trending manhwa</string>
     <string name="liked_by">Liked by</string>
     <string name="adult_only_content">Adult only content</string>
+    <string name="dir_not_chosen">No folder chosen</string>
     <string name="dir_error">Your path could not be set</string>
-    <string name="dir_access">Downloads access</string>
-    <string name="dir_access_msg">Please choose a directory to save your downloads</string>
+    <string name="dir_access">Choose a downloads folder</string>
+    <string name="dir_access_msg">Pick where Editotsu saves downloaded episodes and chapters.</string>
     <string name="change_download_location">Change download location</string>
     <string name="rebuild_download_index">Rebuild download index</string>
     <string name="rebuild_download_index_desc">Adds downloaded files that are missing from your list</string>
@@ -1429,7 +1447,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="you">You</string>
     <string name="logout_confirm">Sign out of this account?</string>
     <string name="app_died">APP DIED</string>
-    <string name="an_unexpected_error_occurred">An unexpected error occurred.\nPlease send a crash report to the developer :)</string>
+    <string name="an_unexpected_error_occurred">Editotsu ran into a problem.\nSend a crash report so we can fix it.</string>
     <string name="copy_report">Copy report</string>
     <string name="share_as_file">Share as file</string>
     <string name="hide_in_home_screen">Hide in home screen</string>
@@ -1442,7 +1460,11 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="torrent_needs_newer_android">Torrents need Android 9 or newer</string>
     <string name="torrent_addon_not_available">Torrent add-on not available</string>
     <string name="download_subtitle">Download subtitle</string>
-    <string name="download_audio_tracks">Download audio tracks</string>
+    <string name="download_subtitles">Subtitles</string>
+    <string name="download_no_subtitles">None</string>
+    <string name="episode_download_failed">Download failed: %1$s · Ep %2$s</string>
+    <string name="episode_download_done">Downloaded: %1$s · Ep %2$s</string>
+    <string name="download_audio_tracks">Audio tracks</string>
     <string name="no_video_selected">No video selected</string>
     <string name="no_subtitles_available">No subtitles available</string>
     <string name="vote_out_of_total">(%1$s out of %2$s liked this review)</string>
@@ -1511,6 +1533,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="player_swipes_short_volume">Volume (both)</string>
     <string name="player_swipes_short_brightness">Brightness (both)</string>
     <string name="brightness">Brightness</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_opacity">Opacity</string>
     <string name="volume">Volume</string>
     <string name="hold_speed">Hold speed</string>
     <string name="torrents_on_title">Torrents are on</string>
@@ -1623,7 +1648,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="full">Full</string>
     <string name="test_type">Test type</string>
     <string name="extension_type">Extension type</string>
-    <string name="view_options">View options</string>
+    <string name="view_options">Test options</string>
     <string name="extension_test">Extension test</string>
     <string name="start_test">Start test</string>
     <string name="no_extensions_selected">No extensions selected</string>
@@ -1642,12 +1667,17 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="running_fixes">Running fixes…</string>
     <string name="test_search">Test search</string>
     <string name="app_lock">App lock</string>
-    <string name="confirm_password">Confirm password</string>
-    <string name="password_mismatch">Passwords do not match or are empty!</string>
+    <string name="app_lock_info">Disguises Editotsu as a working calculator. Type your PIN and tap = to unlock.</string>
+    <string name="app_lock_enabled">App lock on</string>
+    <string name="app_lock_removed">App lock removed</string>
+    <string name="app_pin">PIN</string>
+    <string name="app_pin_repeat">Repeat PIN</string>
+    <string name="app_pin_empty">Enter a PIN</string>
+    <string name="app_pin_different">PINs don\'t match</string>
     <string name="enable_biometric">Enable biometric</string>
     <string name="bio_prompt_info_title">Biometric authentication</string>
     <string name="bio_prompt_info_desc">Use your fingerprint or face to unlock the app</string>
-    <string name="enable_forgot_password">Hold Clear for 10 seconds to reset</string>
+    <string name="enable_forgot_password">Hold C for 10 seconds to reset</string>
     <string name="hide_notification_dot">Hide notification dot</string>
     <string name="private_mode">Private</string>
     <string name="omega_cursed">you have been Ǫ̴̺̙͎̤̫͓̮̰̿͝M̴͇̤͗́̾̈́̑̍̿̈͌͝Ȅ̴̡̨̛͉̣̙̩̲̣̤̟̪̣̎͗̎̆̒̉͆̆̕ͅͅǴ̸̯̬̗̠̙͛͐̀̈͋̀̈̽́̎̿͘͘͝ͅĀ̶̧̲̀ͅ ̴̢̟͕̜̓̾̓C̶̬̜̰̘̝̱̫͓͙̭̈́͐͋̓̏̈̍̓̀̌̾̚Ư̸̛̤̱̈́͆̽͊͛̐̓́̑͘̕̕͝R̸̨̨͈̬̱̺͕̪̪̘͕͎̂͛́̅̆̓̀͝ͅS̴̨̨̛̩̭̗̹̰̭̥͉̮̝̠̓̔͆̂͊͆̀̈́̅̕͘̚͝È̴̢̛̝͈̳͉͈͒͒̒̄̏̈̈́D̸̢̡̨̜̞̩̼̫̹̗̮͛̀̈̋̾̇̕̕͜ͅ</string>
@@ -1771,7 +1801,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="auto_delete_downloads_desc">Automatically clean up downloaded anime or manga once you’ve watched or read it</string>
     <string name="download_insights_header">Downloaded content</string>
     <string name="download_queue_header">Queue</string>
-    <string name="clear_media_confirm">Are you sure you want to delete all downloaded content for %1$s?</string>
+    <string name="clear_media_confirm">Delete all downloads for %s from this device?</string>
 
     <string name="search_settings">Search settings</string>
     <string name="search_settings_hint">Search settings by name, description, or category…</string>
@@ -1815,7 +1845,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="sync_sub_captured">Seen at %s</string>
     <string name="all_providers">All</string>
     <string name="time">Time</string>
-    <string name="cloudflare_protection_toast">Cloudflare protection detected. Please bypass Cloudflare via WebView.</string>
 
     <!-- Torrent Buffering Dialog -->
     <string name="torrent_buffering_title">Buffering torrent</string>
@@ -1943,6 +1972,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="storage_usage">Storage usage</string>
     <string name="storage_available_info">%1$s free of %2$s</string>
     <string name="clear_cache">Clear temporary cache</string>
+    <string name="clear_cache_confirm">Removes cached images and lists; they reload when needed. Your downloads, settings and logins stay untouched.</string>
     <string name="cache_cleared">Cleared %1$s of cached data</string>
     <string name="cache_calculating">Calculating…</string>
     <string name="auto_backup">Automatic backups</string>
@@ -1966,8 +1996,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="backup_section_history">Progress</string>
     <string name="backup_section_logins">Logins</string>
     <string name="backup_password_hint">The backup is encrypted with this password. You need it to restore.</string>
-    <string name="backup_password_confirm">Enter the same password again</string>
-    <string name="backup_password_mismatch">The passwords are different. Back up again and type the same password twice.</string>
+    <string name="backup_password_title">Set a password</string>
+    <string name="password_repeat">Repeat password</string>
+    <string name="password_empty">Enter a password</string>
+    <string name="password_different">Passwords don\'t match</string>
     <string name="backup_invalid_file">This file is not an Editotsu backup, or it is damaged. Nothing was changed.</string>
     <string name="backup_wrong_password">Wrong password. Nothing was changed.</string>
     <string name="backup_saved">Backup saved: %1$s</string>

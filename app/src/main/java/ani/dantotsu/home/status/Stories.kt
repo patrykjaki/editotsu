@@ -41,6 +41,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.AniMarkdown
 import ani.dantotsu.util.AnilistLinkParser
 import ani.dantotsu.util.Logger
+import ani.dantotsu.util.findActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -380,7 +381,7 @@ class Stories @JvmOverloads constructor(
 
             "TextActivity" -> {
                 visible(false)
-                if (!(context as android.app.Activity).isDestroyed) {
+                if (context.findActivity<android.app.Activity>()?.isDestroyed == false) {
                     val originalText = story.text ?: ""
                     val anilistLinks = AnilistLinkParser.extractAnilistLinks(originalText)
                     val htmlText = AniMarkdown.getBasicAniHTML(originalText)
@@ -394,7 +395,7 @@ class Stories @JvmOverloads constructor(
 
             "MessageActivity" -> {
                 visible(false)
-                if (!(context as android.app.Activity).isDestroyed) {
+                if (context.findActivity<android.app.Activity>()?.isDestroyed == false) {
                     val originalMessage = story.message ?: ""
                     val anilistLinks = AnilistLinkParser.extractAnilistLinks(originalMessage)
                     val htmlMessage = AniMarkdown.getBasicAniHTML(originalMessage)
@@ -407,7 +408,6 @@ class Stories @JvmOverloads constructor(
             }
         }
 
-        val userList = ActivityItemBuilder.toProfileUsers(story.likes)
         binding.replyCount.text = compactCount(story.replyCount)
         binding.activityReplies.setColorFilter(Color.WHITE)
         binding.activityRepliesContainer.setOnClickListener {
@@ -431,27 +431,9 @@ class Stories @JvmOverloads constructor(
                     show(hostActivity.supportFragmentManager, "dialog")
                 }
             }
-            if (userList.isNotEmpty()) {
-                openLikesSheet(userList)
-            } else if ((story.likeCount ?: 0) > 0) {
-                hostActivity.lifecycleScope.launch(Dispatchers.IO) {
-                    val feed = Anilist.query.getFeed(userId = null, page = 1, activityId = story.id)
-                    val fetchedStory = feed?.data?.page?.activities?.firstOrNull()
-                    val fetchedLikes = fetchedStory?.likes
-                    withContext(Dispatchers.Main) {
-                        if (!hostActivity.isFinishing && !hostActivity.isDestroyed) {
-                            val fetchedUserList = ActivityItemBuilder.toProfileUsers(fetchedLikes)
-                            if (fetchedUserList.isNotEmpty()) {
-                                story.likes = fetchedLikes
-                                userList.clear()
-                                userList.addAll(fetchedUserList)
-                            }
-                            openLikesSheet(if (fetchedUserList.isNotEmpty()) fetchedUserList else userList)
-                        }
-                    }
-                }
-            } else {
-                openLikesSheet(userList)
+            hostActivity.lifecycleScope.launch(Dispatchers.IO) {
+                val likers = ActivityItemBuilder.likers(story)
+                withContext(Dispatchers.Main) { openLikesSheet(likers) }
             }
             true
         }

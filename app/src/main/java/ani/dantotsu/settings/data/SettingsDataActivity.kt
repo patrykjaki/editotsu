@@ -22,6 +22,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentCacheManager
 import ani.dantotsu.util.LauncherWrapper
+import ani.dantotsu.util.SizeFormatter
 import com.anggrayudi.storage.file.getAbsolutePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -135,9 +136,9 @@ class SettingsDataActivity : SettingsScreenActivity() {
         }
     }
 
-    /** Restore from a picked file; [BackupRestore] validates before writing anything. */
+    /** Restore from a picked file; asks first, since it replaces what is set up here. */
     private fun restoreFromUri(uri: Uri?) {
-        if (uri != null) BackupRestore.restoreFromUriAsync(this, uri)
+        if (uri != null) BackupRestore.restoreFromUriAsync(this, uri, confirm = true)
     }
 
     internal fun downloadsPath(): String =
@@ -166,7 +167,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
 
     internal fun torrentCacheUsageText(): String {
         val breakdown = TorrentCacheManager.getInstance(this).getStorageBreakdown()
-        return getString(R.string.torrent_cache_used, formatStorageSize(breakdown.torrentCacheBytes))
+        return SizeFormatter.formatBytes(breakdown.torrentCacheBytes)
     }
 
     internal fun clearAppCache() {

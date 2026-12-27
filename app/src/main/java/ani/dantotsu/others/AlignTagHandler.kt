@@ -15,7 +15,7 @@ class AlignTagHandler : SimpleTagHandler() {
         renderProps: RenderProps,
         tag: HtmlTag
     ): Any {
-        val alignment: Layout.Alignment = if (tag.attributes().containsKey("center")) {
+        val alignment: Layout.Alignment = if (tag.name() == "center" || tag.attributes().containsKey("center")) {
             Layout.Alignment.ALIGN_CENTER
         } else if (tag.attributes().containsKey("end")) {
             Layout.Alignment.ALIGN_OPPOSITE
@@ -27,6 +27,6 @@ class AlignTagHandler : SimpleTagHandler() {
     }
 
     override fun supportedTags(): Collection<String> {
-        return setOf("align")
+        return setOf("align", "center")
     }
 }

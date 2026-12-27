@@ -3,5 +3,5 @@
     <!-- Color when the TextInputLayout is focused -->
     <item android:color="?attr/colorPrimary" android:state_focused="true" />
     <!-- Color when the TextInputLayout is not focused (unselected) -->
-    <item android:color="?attr/colorPrimaryContainer" />
+    <item android:color="?attr/colorOutline" />
 </selector>

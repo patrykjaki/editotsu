@@ -85,6 +85,7 @@ class DownloadsPage : Fragment(), TabScrollable {
     private lateinit var adapter: DownloadsAdapter
     private var updateJob: Job? = null
     private var measureJob: Job? = null
+    private var lastQueued: Set<String> = emptySet()
     private var selectedType: MediaType = MediaType.ANIME
     private val folderSizeCache = mutableMapOf<String, Long>()
     private val coverPathCache = mutableMapOf<String, String?>()
@@ -309,6 +310,12 @@ class DownloadsPage : Fragment(), TabScrollable {
             mangaQueue.size,
             novelQueue.size,
         )
+
+        // Something finished or was cancelled while the page is open: its size and cover are new.
+        val queued = (animeQueue + mangaQueue + novelQueue).map { "${it.type}:${it.uniqueId}" }.toSet()
+        val somethingLeft = !queued.containsAll(lastQueued)
+        lastQueued = queued
+        if (somethingLeft) measureAllDownloadedMedia()
 
         val totalActive = animeQueue.count { it.isActive } +
             mangaQueue.count { it.isActive } +
@@ -700,7 +707,7 @@ class DownloadsPage : Fragment(), TabScrollable {
         requireContext().customAlertDialog().apply {
             setTitle(R.string.downloads_delete_title)
             setMessage(getString(R.string.clear_media_confirm, title))
-            setPosButton(R.string.yes) {
+            setPosButton(R.string.delete) {
                 if (type == MediaType.MANGA) {
                     // Authoritative title delete via the service scope barrier
                     // (live owners cancelled+joined before physical deletion).
@@ -727,7 +734,7 @@ class DownloadsPage : Fragment(), TabScrollable {
                     }
                 }
             }
-            setNegButton(R.string.no)
+            setNegButton(R.string.cancel)
             show()
         }
     }
@@ -912,7 +919,9 @@ class DownloadsAdapter(
                 holder.binding.itemDownloadCard.isClickable = false
                 holder.binding.itemDownloadCard.setOnClickListener(null)
                 holder.binding.itemDownloadTitle.text = queueItem.title
-                holder.binding.itemDownloadSubtitle.text = queueItem.subTitle
+                holder.binding.itemDownloadSubtitle.text =
+                    if (queueItem is QueueItem.Anime) ctx.getString(R.string.episode_num, queueItem.subTitle)
+                    else queueItem.subTitle
 
                 if (withCover) bindCover(holder.binding, queueItem.mediaType, wrapper.coverPath)
 

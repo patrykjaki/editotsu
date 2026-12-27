@@ -1,0 +1,52 @@
+package ani.dantotsu.addons.download
+
+import android.os.ParcelFileDescriptor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], application = android.app.Application::class)
+class FfmpegFilesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun `picked files are handed over open and closed afterwards`() {
+        val handed = mutableListOf<ParcelFileDescriptor>()
+        val modes = mutableListOf<String>()
+        val files = FfmpegFiles { _, mode ->
+            modes += mode
+            if (mode == "rwt") throw IllegalArgumentException("unknown mode")
+            ParcelFileDescriptor.open(folder.newFile(), ParcelFileDescriptor.MODE_READ_WRITE).also { handed += it }
+        }
+        val input = files.input("content://folder/a.mkv")
+        val output = files.output("content://folder/b.mkv")
+        assertEquals("-fd ${handed[0].fd} -i fd:", input)
+        assertEquals("-f matroska -fd ${handed[1].fd} -y fd:", output)
+        assertEquals(listOf("r", "rwt", "rw"), modes)
+        files.close()
+        assertFalse(handed.any { it.fileDescriptor.valid() })
+    }
+
+    @Test
+    fun `plain paths stay as they are`() {
+        val files = FfmpegFiles { _, _ -> error("nothing to open") }
+        assertEquals("-i \"/a/b c.ts\"", files.input("/a/b c.ts"))
+        assertEquals("-y \"/a/b.mkv\"", files.output("/a/b.mkv"))
+    }
+
+    /** mpv's libavformat is the one in the app and does not know "saf:", so nothing could be saved with it. */
+    @Test
+    fun `no command uses the saf protocol`() {
+        val users = File("src/main/java/ani/dantotsu").walkTopDown()
+            .filter { it.extension == "kt" && "getSafParameter" in it.readText() }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), users)
+    }
+}

@@ -35,8 +35,11 @@ class LocalNovelParser : NovelParser() {
     }
 
     override suspend fun sortedSearch(media: Media): List<ShowResponse> {
-        val query = media.folderName ?: media.mainName()
-        return search(query)
+        val folder = media.folderName ?: folderNamedLike(
+            media.knownNames(),
+            localSource.getSearchManga(1, "", localSource.getFilterList()).mangas.map { it.url },
+        )
+        return search(folder ?: media.mainName())
     }
 
     override suspend fun search(query: String): List<ShowResponse> {

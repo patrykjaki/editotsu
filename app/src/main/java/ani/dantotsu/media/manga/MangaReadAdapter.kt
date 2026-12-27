@@ -80,13 +80,13 @@ class MangaReadAdapter(
         binding.sourceTitle.setText(R.string.chaps)
 
         // Fuck u launch
-        binding.faqbutton.setOnClickListener {
+        binding.sourceEmpty.faqbutton.setOnClickListener {
             val intent = Intent(fragment.requireContext(), FAQActivity::class.java)
             startActivity(fragment.requireContext(), intent, null)
         }
 
         // Wrong Title
-        binding.mediaSourceSearch.setOnClickListener {
+        binding.sourceCard.mediaSourceSearch.setOnClickListener {
             SourceSearchDialogFragment().show(
                 fragment.requireActivity().supportFragmentManager,
                 null
@@ -99,16 +99,16 @@ class MangaReadAdapter(
             true
         }
 
-        binding.mediaSourceNameContainer.isGone = offline
-        binding.mediaSourceSearch.isGone = offline
-        binding.mediaSourceTitle.isGone = offline
+        binding.sourceCard.mediaSourceNameContainer.isGone = offline
+        binding.sourceCard.mediaSourceSearch.isGone = offline
+        binding.sourceCard.mediaSourceTitle.isGone = offline
         // Source Selection
         var source =
             media.selected!!.sourceIndex.let { if (it >= mangaReadSources.names.size) 0 else it }
         setLanguageList(media.selected!!.langIndex, source)
         updateScanlatorDropdown()
         if (mangaReadSources.names.isNotEmpty() && source in 0 until mangaReadSources.names.size) {
-            binding.mediaSource.setText(mangaReadSources.names[source])
+            binding.sourceCard.mediaSource.setText(mangaReadSources.names[source])
             mangaReadSources[source].apply {
                 showIn { _binding }
             }
@@ -118,7 +118,7 @@ class MangaReadAdapter(
             hiddenScanlators.addAll(it)
         }
         val displayNames = mangaReadSources.names.filter { it != "Local" }
-        binding.mediaSource.setAdapter(
+        binding.sourceCard.mediaSource.setAdapter(
             ArrayAdapter(
                 fragment.requireContext(),
                 R.layout.item_dropdown,
@@ -126,17 +126,17 @@ class MangaReadAdapter(
             )
         )
         ani.dantotsu.media.SourcePicker.attach(
-            binding.mediaSourceNameContainer,
-            binding.mediaSourceIcon,
-            binding.mediaSource,
+            binding.sourceCard.mediaSourceNameContainer,
+            binding.sourceCard.mediaSourceIcon,
+            binding.sourceCard.mediaSource,
             fragment.getString(R.string.source),
             icon = { i ->
                 mangaReadSources.names.indexOf(displayNames.getOrNull(i)).takeIf { it >= 0 }
                     ?.let { (mangaReadSources[it] as? DynamicMangaParser)?.extension?.icon }
             },
         )
-        binding.mediaSourceTitle.isSelected = true
-        binding.mediaSource.setOnItemClickListener { _, _, i, _ ->
+        binding.sourceCard.mediaSourceTitle.isSelected = true
+        binding.sourceCard.mediaSource.setOnItemClickListener { _, _, i, _ ->
             val actualIndex = mangaReadSources.names.indexOf(displayNames[i])
             fragment.onSourceChange(actualIndex).apply {
                 showIn { _binding }
@@ -166,7 +166,7 @@ class MangaReadAdapter(
         }
 
         // Settings
-        binding.mediaSourceSettings.setOnClickListener {
+        binding.sourceCard.mediaSourceSettings.setOnClickListener {
             (mangaReadSources[source] as? DynamicMangaParser)?.let { ext ->
                 fragment.openSettings(ext.extension)
             }
@@ -174,7 +174,7 @@ class MangaReadAdapter(
 
         // Grids
         subscribe = fragment.subscribeBell(binding.mediaSourceSubscribe, fragment.subscribed) {
-            fragment.onNotificationPressed(it, binding.mediaSource.text.toString())
+            fragment.onNotificationPressed(it, binding.sourceCard.mediaSource.text.toString())
         }
 
         // Torrent button is anime-only (upstream hides it here too).
@@ -351,7 +351,7 @@ class MangaReadAdapter(
                     val nextIndex = ani.dantotsu.media.anime.selector.SourceSearchOrder
                         .next(mangaReadSources.names, media.selected!!.sourceIndex)
                     if (nextIndex != null) {
-                        binding.mediaSource.setText(mangaReadSources.names[nextIndex], false)
+                        binding.sourceCard.mediaSource.setText(mangaReadSources.names[nextIndex], false)
                         fragment.onSourceChange(nextIndex).apply {
                             showIn { _binding }
                             setLanguageList(0, nextIndex)

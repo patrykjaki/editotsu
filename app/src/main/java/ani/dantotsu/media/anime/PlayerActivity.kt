@@ -846,6 +846,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 releasePlayer()
                 playbackPosition = startPosition
                 episode = ep
+                if (media.selected?.let { model.watchSources?.isDownloadedSource(it.sourceIndex) } == true) model.showDownloads()
                 media.selected = model.loadSelected(media)
                 model.setMedia(media)
                 currentEpisodeIndex = max(0, episodeArr.indexOf(epKey))

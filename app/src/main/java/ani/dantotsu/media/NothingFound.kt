@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.core.view.isVisible
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemMediaSourceBinding
+import ani.dantotsu.databinding.ItemSourceCardBinding
+import ani.dantotsu.databinding.ItemSourceEmptyBinding
 import ani.dantotsu.settings.ExtensionsActivity
 
 /** What the Watch and Read tabs offer when the picked source has nothing for the title. */
@@ -24,10 +26,27 @@ enum class NothingFound(val message: Int, val action: Int? = null, val icon: Int
 }
 
 fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<String>, downloads: Boolean) {
+    val hasSources = sourceEmpty.show(type, sources, downloads, sourceCard)
+    // a bell and list options for no list; the button that helps came out behind the tab bar
+    sourceListHeader.isVisible = hasSources
+    sourceCard.mediaSourceSearch.isVisible = hasSources
+}
+
+fun ItemMediaSourceBinding.hideNothingFound() {
+    sourceEmpty.root.isVisible = false
+    sourceListHeader.isVisible = true
+}
+
+/** Says why there is nothing to watch or read, with the button that helps. False: there is no extension at all. */
+fun ItemSourceEmptyBinding.show(
+    type: MediaType,
+    sources: List<String>,
+    downloads: Boolean,
+    card: ItemSourceCardBinding,
+): Boolean {
     val state = NothingFound.of(sources, downloads)
+    root.isVisible = true
     sourceNotFound.setText(state.message)
-    sourceNotFound.isVisible = true
-    faqbutton.isVisible = true
     tryAnotherSourceButton.isVisible = state.action != null
     state.action?.let { tryAnotherSourceButton.setText(it) }
     state.icon?.let { tryAnotherSourceButton.setIconResource(it) }
@@ -38,13 +57,8 @@ fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<Strin
                     .putExtra(ExtensionsActivity.KEY_PAGE, ani.dantotsu.settings.ExtensionPages.pageOf(type, installed = false)),
             )
         } else {
-            mediaSourceNameContainer.performClick()
+            card.mediaSourceNameContainer.performClick()
         }
     }
-}
-
-fun ItemMediaSourceBinding.hideNothingFound() {
-    sourceNotFound.isVisible = false
-    faqbutton.isVisible = false
-    tryAnotherSourceButton.isVisible = false
+    return state != NothingFound.NO_EXTENSIONS
 }

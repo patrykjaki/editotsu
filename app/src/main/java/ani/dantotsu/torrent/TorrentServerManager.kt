@@ -289,7 +289,7 @@ class TorrentServerManager(private val context: Context) {
     private val sessionManager by lazy { SessionManager() }
     private var httpServer: TorrentHttpServer? = null
     var activeTorrentHash: String? = null
-    var serverPort: Int = 8090
+    @Volatile var serverPort: Int = 8090
         private set
 
     private val registries = ConcurrentHashMap<String, TorrentDeadlineRegistry>()
@@ -305,6 +305,11 @@ class TorrentServerManager(private val context: Context) {
 
     fun getHandleLock(hash: String): Any = handleLocks.computeIfAbsent(hash.uppercase()) { Any() }
 
+    /**
+     * App start, the switch and the player can all ask at the same moment. One at a time: a second server
+     * finds its port taken, and seeking and stopping would then reach that dead one.
+     */
+    @Synchronized
     fun start() {
         if (sessionManager.isRunning) return
         Logger.log("Starting built-in TorrentServerManager...")
@@ -629,6 +634,7 @@ class TorrentServerManager(private val context: Context) {
         return !isCharging && batteryPct < 0.20f
     }
 
+    @Synchronized
     fun stop() {
         Logger.log("Stopping built-in TorrentServerManager...")
         TorrentSeekSignal.listener = null

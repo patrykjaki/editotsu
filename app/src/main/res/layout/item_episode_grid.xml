@@ -101,6 +101,22 @@
                 tools:visibility="visible" />
 
             <TextView
+                android:id="@+id/itemEpisodeRating"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_trans_black"
+                android:fontFamily="@font/poppins_bold"
+                android:includeFontPadding="false"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="3dp"
+                android:textColor="@android:color/white"
+                android:textSize="10sp"
+                android:visibility="gone"
+                tools:text="★ 6.9"
+                tools:visibility="visible" />
+
+            <TextView
                 android:id="@+id/itemEpisodeDate"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -149,21 +165,4 @@
         app:srcCompat="@drawable/ic_round_remove_red_eye_24"
         app:tint="@color/bg_white"
         tools:ignore="ContentDescription" />
-
-    <TextView
-        android:id="@+id/itemEpisodeRating"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="8dp"
-        android:background="@drawable/bg_trans_black"
-        android:fontFamily="@font/poppins_bold"
-        android:paddingHorizontal="4dp"
-        android:paddingVertical="2dp"
-        android:textColor="@android:color/white"
-        android:textSize="10sp"
-        android:visibility="gone"
-        tools:text="★ 6.9"
-        tools:visibility="visible" />
 </androidx.cardview.widget.CardView>

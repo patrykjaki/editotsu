@@ -7,6 +7,7 @@ import ani.dantotsu.FileUrl
 import ani.dantotsu.R
 import ani.dantotsu.currContext
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.anime.EpisodeTitles
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.util.Logger
 import eu.kanade.tachiyomi.animesource.model.SAnime
@@ -270,7 +271,7 @@ abstract class BaseParser {
      * Used to show messages & errors to the User, a useful way to convey what's currently happening or what was done.
      * **/
     fun setUserText(string: String) {
-        showUserText = string
+        showUserText = EpisodeTitles.clean(string).orEmpty()
         showUserTextListener?.invoke(showUserText)
     }
 

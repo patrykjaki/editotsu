@@ -7,7 +7,6 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.ImageView
-import android.widget.PopupMenu
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -46,6 +45,7 @@ import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.menuAt
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Dispatchers
@@ -252,7 +252,7 @@ class ProfileActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListene
                             ?.openCreateActivity()
                     }
                     profileMenuButton.setOnClickListener {
-                        val popup = PopupMenu(context, profileMenuButton)
+                        val popup = menuAt(profileMenuButton)
                         popup.menuInflater.inflate(R.menu.menu_profile, popup.menu)
                         popup.setOnMenuItemClickListener { item ->
                             when (item.itemId) {

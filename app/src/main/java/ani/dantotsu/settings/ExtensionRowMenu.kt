@@ -2,10 +2,10 @@ package ani.dantotsu.settings
 
 import android.content.Context
 import android.view.View
-import androidx.appcompat.widget.PopupMenu
 import ani.dantotsu.R
 import ani.dantotsu.snackString
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.menuAt
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
 
 /**
@@ -17,7 +17,7 @@ object ExtensionRowMenu {
     private const val ITEM_UNINSTALL = 2
 
     fun show(anchor: View, onSettings: () -> Unit, onUninstall: () -> Unit) {
-        PopupMenu(anchor.context, anchor).apply {
+        menuAt(anchor).apply {
             menu.add(0, ITEM_SETTINGS, 0, R.string.extensions_row_settings)
             menu.add(0, ITEM_UNINSTALL, 1, R.string.extensions_row_uninstall)
             setOnMenuItemClickListener { item ->

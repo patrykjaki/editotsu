@@ -13,6 +13,17 @@ internal object SelectedSource {
      * ends up first while no extension is installed, or under the old position of a removed one.
      */
     private const val LOCAL = "Local"
+    private const val DOWNLOADED = "Downloaded"
+
+    /**
+     * Opening a title from Downloads or without internet shows its downloaded episodes. That is not a
+     * choice for the title: the source it had must be there again next time.
+     */
+    fun isPassing(name: String?, picked: Boolean): Boolean = name == DOWNLOADED && !picked
+
+    /** Remembers Downloaded although nothing is left there and another source could be used. */
+    fun isStale(savedName: String?, names: List<String>, hasDownloads: () -> Boolean): Boolean =
+        savedName == DOWNLOADED && names.any { it != LOCAL && it != DOWNLOADED } && !hasDownloads()
 
     /** A name that is only missing from the list stays: some sources load later than others. */
     fun isUnnamed(savedName: String?): Boolean = savedName == null || savedName == LOCAL

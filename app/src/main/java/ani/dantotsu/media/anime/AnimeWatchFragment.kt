@@ -58,6 +58,7 @@ import com.anggrayudi.storage.file.extension
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tachiyomi.core.util.lang.launchIO
@@ -197,6 +198,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                             !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
                         val isLocal = model.watchSources!!.list.getOrNull(media.selected!!.sourceIndex)?.name == "Local"
                         if (offline && !isLocal) {
+                            model.showDownloads()
                             media.selected!!.sourceIndex = model.watchSources!!.list.lastIndex
                         } else if (!offline && !isLocal) {
                             launch { model.loadKitsuEpisodes(media) }
@@ -468,7 +470,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         if (selected.sourceIndex != i) selected.langIndex = ani.dantotsu.media.DefaultLanguage.of(model.watchSources?.get(i))
         selected.sourceIndex = i
         selected.server = null
-        model.saveSelected(media.id, selected, media)
+        model.saveSelected(media.id, selected, media, picked = true)
         // The subscription keeps its own source; the bell shows whether it uses this one.
         subscribed = SubscriptionHelper.isSubscribedOn(media.id, model.watchSources?.names?.getOrNull(i))
         if (this::headerAdapter.isInitialized) headerAdapter.subscribe?.setState(subscribed)
@@ -702,6 +704,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                             toast(R.string.failed_to_fix)
                             return@launchIO
                         }
+                        delay(300)
                     }
                     if (ffExtension.hadError(id)) {
                         Logger.log("Failed to fix download: ${ffExtension.getStackTrace(id)}")
@@ -737,7 +740,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 DownloadBroadcast.FINISHED -> {
                     val chapterNumber = intent.getStringExtra(EXTRA_EPISODE_NUMBER)
                     val mediaId = intent.getIntExtra("mediaId", -1)
-                    val size = intent.getDoubleExtra("size", 0.0)
+                    val size = intent.getLongExtra("size", 0L)
                     if (mediaId != media.id) return
                     chapterNumber?.let { episodeAdapter.addToDownloadedEpisodes(it, size) }
                 }

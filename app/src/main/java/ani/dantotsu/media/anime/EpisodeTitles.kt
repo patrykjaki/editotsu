@@ -13,7 +13,8 @@ object EpisodeTitles {
     private val NUMBER_PREFIX =
         Regex("""^\s*(?:episode|ep\.?|e)\s*\d+(?:\.\d+)?\s*(?:[-–—:|.]\s*)?""", RegexOption.IGNORE_CASE)
 
-    fun clean(value: String?): String? = value?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    /** AniDB writes an apostrophe as a backtick ("The Journey`s End"). */
+    fun clean(value: String?): String? = value?.replace('`', '\'')?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
 
     /** Title order: AniZip English -> Kitsu -> Jikan/MAL. */
     fun fromMetadata(anime: Anime?, epNum: String): String? {

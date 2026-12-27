@@ -10,7 +10,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="?android:colorBackground"
-        app:liftOnScroll="false">
+        app:elevation="0dp"
+        app:liftOnScroll="false"
+        app:liftOnScrollColor="?android:colorBackground">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:id="@+id/characterCollapsing"
@@ -54,7 +56,7 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:gravity="center_vertical"
-            android:minHeight="56dp"
+            android:minHeight="64dp"
             android:orientation="horizontal"
             android:paddingTop="4dp"
             android:paddingBottom="4dp">

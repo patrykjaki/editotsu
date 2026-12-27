@@ -640,7 +640,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                     .setInterpolator(FastOutSlowInInterpolator())
                     .start()
             }
-            val sel = model.loadSelected(media, isDownload)
+            val sel = model.loadSelected(media)
             sel.window = selected
             // the player saves this copy again later; it must not bring the old tab back
             media.selected?.window = selected

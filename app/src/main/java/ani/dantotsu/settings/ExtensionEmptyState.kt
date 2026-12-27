@@ -1,7 +1,5 @@
 package ani.dantotsu.settings
 
-import android.content.Context
-import android.content.ContextWrapper
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
@@ -11,6 +9,7 @@ import androidx.paging.LoadState
 import ani.dantotsu.R
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.util.findActivity
 import com.google.android.material.button.MaterialButton
 
 /** Icon, copy, loading skeleton and action shown in place of an empty extension list. */
@@ -32,15 +31,6 @@ object ExtensionEmptyState {
         setIconResource(icon)
         setText(label)
         setOnClickListener { onClick() }
-    }
-
-    private fun Context.extensionsActivity(): ExtensionsActivity? {
-        var c: Context? = this
-        while (c is ContextWrapper) {
-            if (c is ExtensionsActivity) return c
-            c = c.baseContext
-        }
-        return null
     }
 
     class Views(
@@ -118,7 +108,7 @@ object ExtensionEmptyState {
                 else -> R.string.extensions_empty_available_subtitle
             }
         )
-        val activity = context.extensionsActivity()
+        val activity = context.findActivity<ExtensionsActivity>()
         when (kind) {
             Kind.NO_INSTALLED -> views.action.setAction(
                 R.drawable.ic_download_24, R.string.extensions_empty_show_available

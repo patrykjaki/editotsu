@@ -14,6 +14,7 @@ import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.EnterAnimationOnce
+import ani.dantotsu.util.findActivity
 import java.io.Serializable
 
 class StudioAdapter(
@@ -48,13 +49,15 @@ class StudioAdapter(
                         itemView.context,
                         StudioActivity::class.java
                     ).putExtra("studio", studio as Serializable),
-                    ActivityOptionsCompat.makeSceneTransitionAnimation(
-                        itemView.context as Activity,
-                        Pair.create(
-                            binding.itemCompactImage,
-                            ViewCompat.getTransitionName(binding.itemCompactImage)!!
-                        ),
-                    ).toBundle()
+                    itemView.context.findActivity<Activity>()?.let { page ->
+                        ActivityOptionsCompat.makeSceneTransitionAnimation(
+                            page,
+                            Pair.create(
+                                binding.itemCompactImage,
+                                ViewCompat.getTransitionName(binding.itemCompactImage)!!
+                            ),
+                        ).toBundle()
+                    }
                 )
             }
             itemView.setOnLongClickListener {

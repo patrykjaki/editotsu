@@ -27,6 +27,18 @@ class SelectedSourceTest {
         assertEquals(null, SelectedSource.nameFor(9, before, listReady = true))
     }
 
+    /** A title once opened from Downloads looked empty for good after its episodes were deleted. */
+    @Test
+    fun `downloaded episodes are only the source of a title when picked by hand`() {
+        assertEquals(true, SelectedSource.isPassing("Downloaded", picked = false))
+        assertEquals(false, SelectedSource.isPassing("Downloaded", picked = true))
+        assertEquals(false, SelectedSource.isPassing("Alpha", picked = false))
+        assertEquals(true, SelectedSource.isStale("Downloaded", before) { false })
+        assertEquals(false, SelectedSource.isStale("Downloaded", before) { true })
+        assertEquals("nothing else to use", false, SelectedSource.isStale("Downloaded", listOf("Local", "Downloaded")) { false })
+        assertEquals(false, SelectedSource.isStale("Alpha", before) { false })
+    }
+
     /** A title opened before the first extension was installed stayed on Local for good. */
     @Test
     fun `a title never stays on local files`() {

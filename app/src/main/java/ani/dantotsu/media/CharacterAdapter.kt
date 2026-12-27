@@ -14,6 +14,7 @@ import ani.dantotsu.copyToClipboard
 import ani.dantotsu.databinding.ItemCharacterBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.EnterAnimationOnce
+import ani.dantotsu.util.findActivity
 import java.io.Serializable
 
 class CharacterAdapter(
@@ -52,13 +53,15 @@ class CharacterAdapter(
                         itemView.context,
                         CharacterDetailsActivity::class.java
                     ).putExtra("character", char as Serializable),
-                    ActivityOptionsCompat.makeSceneTransitionAnimation(
-                        itemView.context as Activity,
-                        Pair.create(
-                            binding.itemCompactImage,
-                            ViewCompat.getTransitionName(binding.itemCompactImage) ?: "characterCover"
-                        ),
-                    ).toBundle()
+                    itemView.context.findActivity<Activity>()?.let { page ->
+                        ActivityOptionsCompat.makeSceneTransitionAnimation(
+                            page,
+                            Pair.create(
+                                binding.itemCompactImage,
+                                ViewCompat.getTransitionName(binding.itemCompactImage) ?: "characterCover"
+                            ),
+                        ).toBundle()
+                    }
                 )
             }
             itemView.setOnLongClickListener {

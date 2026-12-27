@@ -105,7 +105,9 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.internal.PreferenceKeystore
 import ani.dantotsu.settings.saving.internal.PreferenceKeystore.Companion.generateSalt
+import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
+import ani.dantotsu.util.findActivity
 import com.bumptech.glide.Glide
 import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.RequestManager
@@ -246,17 +248,8 @@ private fun insetsBeforeAttach(a: Activity): WindowInsetsCompat? {
 fun initActivity(a: Activity) {
     val window = a.window
     WindowCompat.setDecorFitsSystemWindows(window, false)
-    val darkMode = PrefManager.getVal<Int>(PrefName.DarkMode)
     val immersiveMode: Boolean = PrefManager.getVal(PrefName.ImmersiveMode)
-    darkMode.apply {
-        AppCompatDelegate.setDefaultNightMode(
-            when (this) {
-                2 -> AppCompatDelegate.MODE_NIGHT_YES
-                1 -> AppCompatDelegate.MODE_NIGHT_NO
-                else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            }
-        )
-    }
+    AppCompatDelegate.setDefaultNightMode(ThemeSwitch.nightModeForPref(PrefManager.getVal(PrefName.DarkMode)))
     if (immersiveMode) {
         if (navBarHeight == 0) {
             ViewCompat.getRootWindowInsets(window.decorView.findViewById(android.R.id.content))
@@ -1858,7 +1851,7 @@ fun blurImage(imageView: ImageView, banner: String?) {
         val radius = PrefManager.getVal<Float>(PrefName.BlurRadius).toInt()
         val sampling = PrefManager.getVal<Float>(PrefName.BlurSampling).toInt()
         val context = imageView.context
-        if (!(context as Activity).isDestroyed) {
+        if (context.findActivity<Activity>()?.isDestroyed == false) {
             val url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { banner }
             if (PrefManager.getVal(PrefName.BlurBanners)) {
                 Glide.with(context as Context)
@@ -1899,9 +1892,7 @@ fun Context.getThemeDimension(@AttrRes attribute: Int, fallbackDp: Int): Float {
 
 fun ImageView.openImage(title: String, image: String) {
     setOnLongClickListener {
-        ImageViewDialog.newInstance(
-            context as FragmentActivity, title, image
-        )
+        context.findActivity<FragmentActivity>()?.let { ImageViewDialog.newInstance(it, title, image) } ?: false
     }
 }
 

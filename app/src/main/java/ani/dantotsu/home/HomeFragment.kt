@@ -218,10 +218,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val openAccount: (View) -> Unit = {
             val dialogFragment =
                 SettingsDialogFragment.newInstance(SettingsDialogFragment.Companion.PageType.HOME)
-            dialogFragment.show(
-                (it.context as androidx.appcompat.app.AppCompatActivity).supportFragmentManager,
-                "dialog"
-            )
+            if (isAdded && !parentFragmentManager.isStateSaved) dialogFragment.show(parentFragmentManager, "dialog")
         }
         val openProfile: (View) -> Unit = {
             if (!PrefManager.getVal<Boolean>(PrefName.RescueMode)) {

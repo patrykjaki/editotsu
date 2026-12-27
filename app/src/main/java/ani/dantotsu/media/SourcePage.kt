@@ -146,10 +146,10 @@ fun Fragment.openExtensionSettings(name: String, sources: List<SourceSettings>, 
 /** Shows what the source says ("Found: ...") now and whenever it changes, for as long as there is a page, and its gear. */
 internal fun BaseParser.showIn(page: () -> ItemMediaSourceBinding?) {
     page()?.let {
-        it.mediaSourceTitle.text = showUserText
-        it.mediaSourceSettings.isVisible = hasSettings && it.mediaSourceNameContainer.isVisible
+        it.sourceCard.mediaSourceTitle.text = showUserText
+        it.sourceCard.mediaSourceSettings.isVisible = hasSettings && it.sourceCard.mediaSourceNameContainer.isVisible
     }
-    showUserTextListener = { text -> page()?.root?.post { page()?.mediaSourceTitle?.text = text } }
+    showUserTextListener = { text -> page()?.root?.post { page()?.sourceCard?.mediaSourceTitle?.text = text } }
 }
 
 /** Without any, the page has no gear that would open nothing. */

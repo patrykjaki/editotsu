@@ -123,7 +123,7 @@ fun studioInformation(page: Int, perPage: Int) = """
     name
     isFavourite
     favourites
-    media(page: $page, sort:START_DATE_DESC, perPage: $perPage) {
+    media(page: $page, sort:POPULARITY_DESC, perPage: $perPage) {
       $standardPageInformation
       edges {
         id

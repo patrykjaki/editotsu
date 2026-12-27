@@ -1,6 +1,7 @@
 package ani.dantotsu.parsers
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,5 +85,19 @@ class TitleMatchTest {
     @Test
     fun `a short name alone still sends the search on to the other titles`() {
         assertTrue(titleMatchScore("Bleach", "Bleach: Thousand-Year Blood War") < 80)
+    }
+
+    @Test
+    fun `a local folder is found by any of the title's names`() {
+        val names = listOf("Frieren: Beyond Journey's End", "Sousou no Frieren", "Frieren at the Funeral")
+        assertEquals("Sousou no Frieren", folderNamedLike(names, listOf("One Piece", "Sousou no Frieren")))
+        assertEquals("frieren beyond journeys end", folderNamedLike(names, listOf("frieren beyond journeys end", "Sousou no Frieren")))
+        assertNull(folderNamedLike(names, listOf("One Piece", "Frieren", "")))
+    }
+
+    @Test
+    fun `another season's folder is not taken`() {
+        assertNull(folderNamedLike(listOf("Oshi no Ko"), listOf("Oshi no Ko 2")))
+        assertNull(folderNamedLike(listOf("Oshi no Ko 2"), listOf("Oshi no Ko")))
     }
 }

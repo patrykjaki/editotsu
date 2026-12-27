@@ -24,7 +24,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.ServerSocket
-import java.nio.ByteBuffer
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -203,13 +202,13 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     }
 
     override fun setDownloadPath(context: Context, uri: Uri): String {
-        val path = FFmpegKitConfig.getSafParameterForWrite(context, uri)
+        val path = uri.toString()
         uriMap[path] = uri
         return path
     }
 
     override fun getReadPath(context: Context, uri: Uri): String {
-        return FFmpegKitConfig.getSafParameter(context, uri, "r")
+        return uri.toString()
     }
 
     override suspend fun executeFFProbe(
@@ -253,6 +252,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         if (isHls && subtitleUrls.isEmpty() && audioUrls.isEmpty()) {
             // HLS → parallel segments → remux once straight to destination MKV
             val tempFile = File(context.cacheDir, "hls_dl_${sessionId}.ts")
+            val soundFile = File(context.cacheDir, "hls_dl_${sessionId}_audio.ts")
             val session = DownloadSession.HlsSession(sessionId, downloadPath, context)
             activeSessions[sessionId] = session
 
@@ -275,7 +275,8 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                     session.downloadedBytes.set(hlsResult.totalBytes)
 
                     // Single write: FFmpeg muxes directly to SAF/path (no intermediate mkv + copy)
-                    remuxMpegTsToMkv(tempFile, downloadPath, emptyList(), emptyList())
+                    val sound = separateSound(hlsResult, headers, soundFile, sessionId)
+                    remuxMpegTsToMkv(tempFile, downloadPath, emptyList(), sound)
                     assertHasPlayableVideo(downloadPath)
 
                     if (!session.hasError) {
@@ -289,6 +290,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                     e.printStackTrace()
                 } finally {
                     if (tempFile.exists()) tempFile.delete()
+                    if (soundFile.exists()) soundFile.delete()
                 }
             }
             return sessionId
@@ -503,7 +505,11 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                         }
                         session.durationSeconds = hlsResult.durationSeconds
                         val localSubtitles = subDeferreds.awaitAll()
-                        val localAudio = audioDeferreds.awaitAll()
+                        val localAudio = audioDeferreds.awaitAll().ifEmpty {
+                            val soundFile = File(context.cacheDir, "hls_dl_${sessionId}_audio.ts")
+                            synchronized(localTempFiles) { localTempFiles.add(soundFile) }
+                            separateSound(hlsResult, headers, soundFile, sessionId)
+                        }
 
                         remuxMpegTsToMkv(tempVideoFile, downloadPath, localSubtitles, localAudio)
                         assertHasPlayableVideo(downloadPath)
@@ -557,11 +563,13 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             // app-owned output path without an interactive prompt (which
             // would hang/crash headless ffmpeg). The path is always the
             // task's own download target, never a borrowed/user file.
-            command.append("-y \"$downloadPath\" ")
+            val files = FfmpegFiles(context.contentResolver)
+            command.append(files.output(downloadPath))
 
             val ffmpegSessionId = AtomicLong(-1L)
             val exec = FFmpegKit.executeAsync(command.toString(),
                 { session ->
+                    files.close()
                     Logger.log("Built-in FFmpeg session exited: state=${session.state} rc=${session.returnCode}")
                 }, {
                     // console logs
@@ -588,8 +596,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         videoUrls: List<String>,
         logCallback: (String) -> Unit
     ): Long {
+        val files = FfmpegFiles(context.contentResolver)
         val actualCommand = if (command == "1" && videoUrls.size >= 2) {
-            "-i ${videoUrls[0]} -c copy ${videoUrls[1]}"
+            "${files.input(videoUrls[0])} -c copy ${files.output(videoUrls[1])}"
         } else {
             var cmd = command
             videoUrls.forEachIndexed { index, url ->
@@ -599,6 +608,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         }
         val exec = FFmpegKit.executeAsync(actualCommand,
             { session ->
+                files.close()
                 Logger.log("Built-in Custom FFmpeg exited: ${session.state} rc=${session.returnCode}")
             }, {
                 logCallback(it.message)
@@ -645,7 +655,8 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
     private data class HlsDownloadResult(
         val durationSeconds: Double,
-        val totalBytes: Long
+        val totalBytes: Long,
+        val variant: HlsVariant?,
     )
 
     @RequiresApi(Build.VERSION_CODES.N)
@@ -660,19 +671,20 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         val okHeaders = headers.toHeaders()
 
         val mediaPlaylist = resolveHlsMediaPlaylist(playlistUrl, okHeaders, client)
-        val baseUrl = mediaPlaylist.url.substringBeforeLast("/") + "/"
-        val parsed = parseHlsMediaPlaylist(mediaPlaylist.lines, baseUrl)
+        val parsed = HlsPlaylist.parse(mediaPlaylist.lines, mediaPlaylist.url)
 
         if (parsed.segments.isEmpty()) throw IOException("HLS segments list is empty")
 
-        val secretKey = parsed.encryptionKeyUrl?.let { keyUrl ->
+        val secretKeys = ConcurrentHashMap<String, SecretKeySpec>()
+        fun secretKey(keyUrl: String) = secretKeys.getOrPut(keyUrl) {
             val req = Request.Builder().url(keyUrl).headers(okHeaders).build()
             client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw IOException("HLS key code: ${res.code}")
                 SecretKeySpec(res.body.bytes(), "AES")
             }
         }
 
-        val segmentQueue = parsed.segments.mapIndexed { index, url -> index to url }.toMutableList()
+        val segmentQueue = parsed.segments.withIndex().toMutableList()
         val downloadedCount = java.util.concurrent.atomic.LongAdder()
         val downloadedBytes = AtomicLong(0L)
 
@@ -689,7 +701,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                             val seg = synchronized(segmentQueue) {
                                 if (segmentQueue.isNotEmpty()) segmentQueue.removeAt(0) else null
                             } ?: break
-                            val partFile = File(segmentFolder, "seg_${seg.first}.part")
+                            val partFile = File(segmentFolder, "seg_${seg.index}.part")
 
                             var success = false
                             var attempts = 0
@@ -699,12 +711,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                                     downloadHlsSegment(
                                         client = client,
                                         okHeaders = okHeaders,
-                                        segmentUrl = seg.second,
+                                        segment = seg.value,
                                         partFile = partFile,
-                                        secretKey = secretKey,
-                                        encryptionIv = parsed.encryptionIv,
-                                        mediaSequence = parsed.mediaSequence,
-                                        segmentIndex = seg.first
+                                        secretKey = seg.value.key?.let { secretKey(it.url) },
                                     )
                                     val dataSize = partFile.length()
                                     downloadedCount.increment()
@@ -745,22 +754,29 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
             HlsDownloadResult(
                 durationSeconds = parsed.durationSeconds,
-                totalBytes = tempFile.length()
+                totalBytes = tempFile.length(),
+                variant = mediaPlaylist.variant,
             )
         } finally {
             segmentFolder.deleteRecursively()
         }
     }
 
-    private data class ResolvedPlaylist(val url: String, val lines: List<String>)
+    /** The sound that belongs to [video] when the stream keeps it apart, so the file is never silent. */
+    @RequiresApi(Build.VERSION_CODES.N)
+    private suspend fun separateSound(
+        video: HlsDownloadResult,
+        headers: Map<String, String>,
+        file: File,
+        sessionId: Long,
+    ): List<Pair<String, String>> {
+        val variant = video.variant ?: return emptyList()
+        val url = variant.audioUrl ?: return emptyList()
+        runParallelHlsDownload(url, headers, file, sessionId) { _, _ -> }
+        return listOf(file.absolutePath to variant.audioLanguage)
+    }
 
-    private data class ParsedHlsPlaylist(
-        val segments: List<String>,
-        val durationSeconds: Double,
-        val mediaSequence: Int,
-        val encryptionKeyUrl: String?,
-        val encryptionIv: ByteArray?
-    )
+    private data class ResolvedPlaylist(val url: String, val lines: List<String>, val variant: HlsVariant?)
 
     private fun resolveHlsMediaPlaylist(
         playlistUrl: String,
@@ -768,108 +784,36 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         client: okhttp3.OkHttpClient
     ): ResolvedPlaylist {
         var currentUrl = playlistUrl
+        var variant: HlsVariant? = null
         while (true) {
             val req = Request.Builder().url(currentUrl).headers(okHeaders).build()
             val lines = client.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) throw IOException("Failed HLS resolution: ${res.code}")
                 res.body.string().lines()
             }
-            val isMaster = lines.any { it.startsWith("#EXT-X-STREAM-INF") }
-            if (!isMaster) return ResolvedPlaylist(currentUrl, lines)
-
-            val baseUrl = currentUrl.substringBeforeLast("/") + "/"
-            var bestUrl: String? = null
-            var bestBandwidth = -1L
-            var i = 0
-            while (i < lines.size) {
-                val line = lines[i]
-                if (line.startsWith("#EXT-X-STREAM-INF")) {
-                    val bw = Regex("BANDWIDTH=(\\d+)").find(line)
-                        ?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                    val next = lines.getOrNull(i + 1)?.trim()
-                    if (!next.isNullOrBlank() && !next.startsWith("#") && bw >= bestBandwidth) {
-                        bestBandwidth = bw
-                        bestUrl = next
-                    }
-                }
-                i++
-            }
-            val subUrl = bestUrl
-                ?: lines.firstOrNull { it.isNotBlank() && !it.startsWith("#") }
-                ?: throw IOException("Variant HLS playlist empty")
-            currentUrl = if (subUrl.startsWith("http")) subUrl else baseUrl + subUrl
+            val best = HlsPlaylist.bestVariant(lines, currentUrl)
+                ?: return ResolvedPlaylist(currentUrl, lines, variant)
+            if (best.audioUrl != null || variant == null) variant = best
+            currentUrl = best.url
         }
-    }
-
-    private fun parseHlsMediaPlaylist(lines: List<String>, baseUrl: String): ParsedHlsPlaylist {
-        val segments = mutableListOf<String>()
-        var encryptionKeyUrl: String? = null
-        var encryptionIv: ByteArray? = null
-        var mediaSequence = 0
-        var durationSeconds = 0.0
-        var pendingExtInf = 0.0
-
-        for (line in lines) {
-            when {
-                line.startsWith("#EXT-X-MEDIA-SEQUENCE:") -> {
-                    mediaSequence = line.substringAfter(":").trim().toIntOrNull() ?: 0
-                }
-                line.startsWith("#EXTINF:") -> {
-                    val value = line.substringAfter(":").substringBefore(",").trim()
-                    pendingExtInf = value.toDoubleOrNull() ?: 0.0
-                }
-                line.startsWith("#EXT-X-KEY:METHOD=AES-128") -> {
-                    val match = Regex("URI=\"([^\"]+)\"").find(line)
-                    encryptionKeyUrl = match?.groupValues?.get(1)
-                    if (encryptionKeyUrl != null && !encryptionKeyUrl.startsWith("http")) {
-                        encryptionKeyUrl = baseUrl + encryptionKeyUrl
-                    }
-                    encryptionIv = Regex("IV=0x([0-9a-fA-F]+)").find(line)
-                        ?.groupValues?.get(1)
-                        ?.let { parseHexIv(it) }
-                }
-                !line.startsWith("#") && line.isNotBlank() -> {
-                    segments.add(if (line.startsWith("http")) line else baseUrl + line)
-                    durationSeconds += pendingExtInf
-                    pendingExtInf = 0.0
-                }
-            }
-        }
-        return ParsedHlsPlaylist(
-            segments = segments,
-            durationSeconds = durationSeconds,
-            mediaSequence = mediaSequence,
-            encryptionKeyUrl = encryptionKeyUrl,
-            encryptionIv = encryptionIv
-        )
-    }
-
-    private fun parseHexIv(hex: String): ByteArray {
-        val raw = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        return if (raw.size >= 16) raw.copyOf(16)
-        else ByteArray(16).also { raw.copyInto(it, 16 - raw.size) }
     }
 
     private fun downloadHlsSegment(
         client: okhttp3.OkHttpClient,
         okHeaders: okhttp3.Headers,
-        segmentUrl: String,
+        segment: HlsSegment,
         partFile: File,
         secretKey: SecretKeySpec?,
-        encryptionIv: ByteArray?,
-        mediaSequence: Int,
-        segmentIndex: Int
     ) {
-        val req = Request.Builder().url(segmentUrl).headers(okHeaders).build()
+        val req = Request.Builder().url(segment.url).headers(okHeaders)
+            .apply { segment.range?.let { header("Range", it) } }
+            .build()
         client.newCall(req).execute().use { res ->
             if (!res.isSuccessful) throw IOException("Res code: ${res.code}")
             res.body.byteStream().use { input ->
                 FileOutputStream(partFile).use { fileOut ->
-                    if (secretKey != null) {
-                        val seqNum = mediaSequence + segmentIndex
-                        val ivBytes = encryptionIv
-                            ?: ByteBuffer.allocate(16).putLong(8, seqNum.toLong()).array()
-                        streamDecryptHlsSegment(input, fileOut, secretKey, ivBytes)
+                    if (segment.key != null && secretKey != null) {
+                        streamDecryptHlsSegment(input, fileOut, secretKey, segment.key.ivFor(segment.sequence))
                     } else {
                         input.copyTo(fileOut)
                     }
@@ -1169,7 +1113,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
     /**
      * Remux local MPEG-TS (+ optional sub/audio files) into MKV at [outputPath].
-     * [outputPath] may be a filesystem path or an FFmpeg SAF write parameter.
+     * [outputPath] may be a filesystem path or a content address.
      * Forces mpegts demuxer when appropriate so FFmpeg never misdetects png_pipe.
      */
     private fun remuxMpegTsToMkv(
@@ -1221,10 +1165,11 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         for ((index, audio) in audios.withIndex()) {
             command.append("-metadata:s:a:${index + 1} language=\"${audio.second}\" ")
         }
-        command.append("-y -ignore_unknown \"$outputPath\"")
-
-        Logger.log("Built-in: Mux command (forceMpegTs=$forceMpegTs): $command")
-        val exec = FFmpegKit.execute(command.toString())
+        val exec = FfmpegFiles(context.contentResolver).use { files ->
+            command.append("-ignore_unknown ").append(files.output(outputPath))
+            Logger.log("Built-in: Mux command (forceMpegTs=$forceMpegTs): $command")
+            FFmpegKit.execute(command.toString())
+        }
         if (exec.returnCode?.isValueError == true) {
             throw IOException("FFmpeg muxing failed: ${exec.allLogsAsString}")
         }
@@ -1237,15 +1182,13 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     }
 
     private fun assertHasPlayableVideo(path: String) {
-        val probePath = uriMap[path]?.let { uri ->
-            runCatching { FFmpegKitConfig.getSafParameter(context, uri, "r") }.getOrNull()
-        } ?: path
-
         val probe = try {
-            FFprobeKit.execute(
-                "-v error -select_streams v:0 -show_entries stream=codec_name,width,height " +
-                    "-of csv=p=0 \"$probePath\""
-            )
+            FfmpegFiles(context.contentResolver).use { files ->
+                FFprobeKit.execute(
+                    "-v error -select_streams v:0 -show_entries stream=codec_name,width,height " +
+                        "-of csv=p=0 ${files.input(path)}"
+                )
+            }
         } catch (e: Throwable) {
             Logger.log("Built-in: FFprobe verification skipped: ${e.message}")
             return

@@ -708,6 +708,9 @@ data class Media(
     }
 
     fun mainName() = name ?: nameMAL ?: nameRomaji
+
+    /** Every name it is known by, the usual ones first. */
+    fun knownNames() = (listOfNotNull(name, nameMAL, nameRomaji) + synonyms).distinct()
     fun mangaName() = if (countryOfOrigin != "JP") mainName() else nameRomaji
 }
 

@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
+import ani.dantotsu.addons.download.DownloadAudio
 import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
@@ -2200,38 +2201,21 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 onEpisodeDownloadHandler?.onFinishingUserSelection(extractor.server.name, selectedSubtitles, selectedAudioTracks)
             }
 
+            // The sound is its own file here, so an episode saved without one is silent.
             fun checkAudioTracks() {
-                val audioTracks = extractor.audioTracks.map { it.lang }
-                if (audioTracks.isNotEmpty()) {
-                    val audioNamesArray = audioTracks.toTypedArray()
-                    val checkedItems = BooleanArray(audioNamesArray.size) { false }
-
-                    currContext.customAlertDialog().apply { // ToTest
-                        setTitle(R.string.download_audio_tracks)
-                        multiChoiceItems(audioNamesArray, checkedItems) {
-                            it.forEachIndexed { index, isChecked ->
-                                val audioName = extractor.audioTracks[index].lang
-                                if (isChecked) {
-                                    if (!selectedAudioTracks.contains(audioName)) selectedAudioTracks.add(audioName)
-                                } else {
-                                    selectedAudioTracks.remove(audioName)
-                                }
-                            }
-                        }
-                        setPosButton(R.string.download) {
-                            go()
-                        }
-                        setNegButton(R.string.skip) {
-                            selectedAudioTracks = mutableListOf()
-                            go()
-                        }
-                        setNeutralButton(R.string.cancel) {
-                            selectedAudioTracks = mutableListOf()
-                        }
-                        show()
+                val tracks = extractor.audioTracks.map { it.lang }
+                if (tracks.isEmpty()) return go()
+                val default = DownloadAudio.defaultTrack(tracks, media?.selected?.preferDub == true)
+                selectedAudioTracks.add(tracks[default])
+                if (tracks.size == 1) return go()
+                currContext.customAlertDialog().apply {
+                    setTitle(R.string.download_audio_tracks)
+                    multiChoiceItems(tracks.toTypedArray(), BooleanArray(tracks.size) { it == default }) { checked ->
+                        selectedAudioTracks = tracks.filterIndexed { index, _ -> checked[index] }.toMutableList()
                     }
-                } else {
-                    go()
+                    setPosButton(R.string.download) { go() }
+                    setNegButton(R.string.cancel)
+                    show()
                 }
             }
             if (subtitles.isNotEmpty()) { // ToTest
@@ -2246,7 +2230,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                 }
 
                 currContext.customAlertDialog().apply {
-                    setTitle(R.string.download_subtitle)
+                    setTitle(R.string.download_subtitles)
                     multiChoiceItems(subtitleNamesArray, checkedItems) {
                         it.forEachIndexed { index, isChecked ->
                             val subtitleName = subtitles[index].language
@@ -2260,7 +2244,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     setPosButton(R.string.download) {
                         checkAudioTracks()
                     }
-                    setNegButton(R.string.skip) {
+                    setNegButton(R.string.download_no_subtitles) {
                         selectedSubtitles = mutableListOf()
                         checkAudioTracks()
                     }

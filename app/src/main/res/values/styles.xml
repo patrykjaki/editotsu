@@ -16,4 +16,13 @@
         <item name="iconSize">24dp</item>
         <item name="iconTint">@null</item>
     </style>
+
+    <!-- Hidden letters with an eye; the field inside sets the keyboard -->
+    <style name="Widget.Editotsu.PasswordField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="endIconMode">password_toggle</item>
+    </style>
 </resources>

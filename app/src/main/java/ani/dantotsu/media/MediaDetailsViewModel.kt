@@ -13,6 +13,8 @@ import ani.dantotsu.client
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.currContext
+import ani.dantotsu.download.DownloadsManager
+import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.media.EpisodeMapper
 import ani.dantotsu.others.firstNonEmptyProvider
@@ -61,17 +63,39 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class MediaDetailsViewModel : ViewModel() {
     val scrolledToTop = MutableLiveData(true)
 
-    fun saveSelected(id: Int, data: Selected, of: Media? = null) {
-        PrefManager.setCustomVal("Selected-$id", data)
+    /** The downloaded episodes are on screen because of how the title was opened; null until it has been opened. */
+    private var showsDownloads: Boolean? = null
+
+    /** There is no internet: only the downloaded episodes can be shown, whatever source the title has. */
+    fun showDownloads() {
+        showsDownloads = true
+    }
+
+    /** [picked]: the source was just chosen by hand. */
+    fun saveSelected(id: Int, data: Selected, of: Media? = null, picked: Boolean = false) {
+        if (picked) showsDownloads = false
         val shown = (of ?: media.value ?: shownMedia)?.takeIf { it.id == id }
         val name = shown?.let {
             val (names, ready) = sourceNamesFor(it)
             SelectedSource.nameFor(data.sourceIndex, names, ready)
         }
+        if (SelectedSource.isPassing(name, picked)) {
+            val own = PrefManager.getNullableCustomVal("Selected-$id", null, Selected::class.java) ?: Selected()
+            PrefManager.setCustomVal(
+                "Selected-$id",
+                data.copy(
+                    sourceIndex = own.sourceIndex, langIndex = own.langIndex, server = own.server, video = own.video,
+                ),
+            )
+            return
+        }
+        PrefManager.setCustomVal("Selected-$id", data)
         // an unknown name must not outlive the position it was saved for
         if (name != null) PrefManager.setCustomVal("${SelectedSource.KEY}$id", name)
         else PrefManager.removeCustomVal("${SelectedSource.KEY}$id")
@@ -108,9 +132,15 @@ class MediaDetailsViewModel : ViewModel() {
                     it
                 }
         data.recyclerReversed = EpisodeOrder.of(media.id, data.recyclerReversed)
-        if (!isDownload) {
+        val justOpened = showsDownloads == null
+        val downloads = showsDownloads ?: isDownload.also { showsDownloads = it }
+        if (!downloads) {
             val (names, ready) = sourceNamesFor(media)
-            val savedName = PrefManager.getNullableCustomVal("${SelectedSource.KEY}${media.id}", null, String::class.java)
+            var savedName = PrefManager.getNullableCustomVal("${SelectedSource.KEY}${media.id}", null, String::class.java)
+            if (justOpened && ready && SelectedSource.isStale(savedName, names) { hasDownloads(media) }) {
+                savedName = null
+                data.sourceIndex = 0
+            }
             if (ready) data.sourceIndex = SelectedSource.resolve(savedName, data.sourceIndex, names)
             // Saved before names were kept, or while no extension was installed: remember what the
             // position means today, in the language that source starts with.
@@ -119,7 +149,7 @@ class MediaDetailsViewModel : ViewModel() {
                 saveSelected(media.id, data, media)
             }
         }
-        if (isDownload) {
+        if (downloads) {
             data.sourceIndex = when {
                 media.anime != null -> (AnimeSources.list.size - 1).coerceAtLeast(0)
                 media.format == "MANGA" || media.format == "ONE_SHOT" -> (MangaSources.list.size - 1).coerceAtLeast(0)
@@ -127,6 +157,16 @@ class MediaDetailsViewModel : ViewModel() {
             }
         }
         return data
+    }
+
+    private fun hasDownloads(media: Media): Boolean {
+        val downloads = Injekt.get<DownloadsManager>()
+        val kept = when {
+            media.anime != null -> downloads.animeDownloadedTypes
+            media.format == "MANGA" || media.format == "ONE_SHOT" -> downloads.mangaDownloadedTypes
+            else -> downloads.novelDownloadedTypes
+        }
+        return kept.any { media.compareName(it.titleName) }
     }
 
     var continueMedia: Boolean? = null

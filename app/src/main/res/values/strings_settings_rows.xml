@@ -13,7 +13,6 @@
     <string name="clear_torrent_cache_confirm">Clear inactive torrents from the cache? Anything playing now stays.</string>
     <string name="torrent_cache_freed">Freed %1$s</string>
     <string name="torrent_cache_freed_skipped">Freed %1$s (%2$s active stream skipped)</string>
-    <string name="torrent_cache_used">%1$s used</string>
     <string name="torrent_quota_unlimited">Unlimited</string>
     <string name="backups_to_retain_count">%1$d backups</string>
     <string name="export_settings_keyword">backup, export, save settings</string>

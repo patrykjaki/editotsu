@@ -1,11 +1,10 @@
 package ani.dantotsu.settings
 
-import android.content.Context
-import android.content.ContextWrapper
 import android.view.HapticFeedbackConstants
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.others.OverscrollRefreshLayout
+import ani.dantotsu.util.findActivity
 
 /**
  * Long-press reordering on an installed-extensions list that also has pull-to-refresh
@@ -49,7 +48,7 @@ internal object ExtensionReorder {
                     ItemTouchHelper.ACTION_STATE_DRAG -> {
                         dragging = true
                         swipe.isEnabled = false
-                        list.context.extensionsActivity()?.setReorderDragging(true)
+                        list.context.findActivity<ExtensionsActivity>()?.setReorderDragging(true)
                         viewHolder?.let { holder ->
                             holder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                             list.extensionCardDecoration()?.onDragStart(list, holder)
@@ -59,7 +58,7 @@ internal object ExtensionReorder {
                         swipe.isEnabled = true
                         if (dragging) {
                             dragging = false
-                            list.context.extensionsActivity()?.setReorderDragging(false)
+                            list.context.findActivity<ExtensionsActivity>()?.setReorderDragging(false)
                         }
                     }
                 }
@@ -70,7 +69,7 @@ internal object ExtensionReorder {
                 swipe.isEnabled = true
                 if (dragging) {
                     dragging = false
-                    list.context.extensionsActivity()?.setReorderDragging(false)
+                    list.context.findActivity<ExtensionsActivity>()?.setReorderDragging(false)
                 }
                 recyclerView.extensionCardDecoration()?.onDragEnd(recyclerView, viewHolder)
                 callback.clearView(recyclerView, viewHolder)
@@ -83,15 +82,6 @@ internal object ExtensionReorder {
         for (i in 0 until itemDecorationCount) {
             val d = getItemDecorationAt(i)
             if (d is ExtensionCardDecoration) return d
-        }
-        return null
-    }
-
-    private fun Context.extensionsActivity(): ExtensionsActivity? {
-        var c: Context? = this
-        while (c is ContextWrapper) {
-            if (c is ExtensionsActivity) return c
-            c = c.baseContext
         }
         return null
     }

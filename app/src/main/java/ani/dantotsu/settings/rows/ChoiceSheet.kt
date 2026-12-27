@@ -7,7 +7,6 @@ import ani.dantotsu.others.tileGrid
 import ani.dantotsu.others.VideoPanel
 import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -31,6 +30,7 @@ import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemChoiceGroupBinding
 import ani.dantotsu.databinding.ItemChoiceOptionBinding
 import ani.dantotsu.databinding.SheetChoiceBinding
+import ani.dantotsu.util.findActivity
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.color.MaterialColors
@@ -219,14 +219,7 @@ object ChoiceSheet {
         }
     }
 
-    private fun Context.isLeaving(): Boolean {
-        var c: Context? = this
-        while (c is ContextWrapper) {
-            if (c is Activity) return c.isFinishing || c.isDestroyed
-            c = c.baseContext
-        }
-        return false
-    }
+    private fun Context.isLeaving(): Boolean = findActivity<Activity>()?.let { it.isFinishing || it.isDestroyed } ?: false
 
     private fun show(
         context: Context,

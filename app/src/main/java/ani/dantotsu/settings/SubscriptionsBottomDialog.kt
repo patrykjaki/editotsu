@@ -5,13 +5,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.databinding.BottomSheetRecyclerBinding
 import ani.dantotsu.notifications.subscription.SubscriptionHelper
 import ani.dantotsu.parsers.novel.NovelExtensionManager
+import ani.dantotsu.util.menuAt
 import com.xwray.groupie.GroupieAdapter
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -47,8 +48,9 @@ class SubscriptionsBottomDialog : BottomSheetDialogFragment() {
         )
         val context = requireContext()
         binding.title.text = context.getString(R.string.subscriptions)
+        // belongs to the replies sheet, which shares this layout
+        binding.subscribeButton.isVisible = false
         binding.replyButton.apply {
-            visibility = View.VISIBLE
             setImageResource(R.drawable.ic_round_filter_list_24)
             contentDescription = context.getString(R.string.filter)
             setOnClickListener { showFilterMenu() }
@@ -59,11 +61,16 @@ class SubscriptionsBottomDialog : BottomSheetDialogFragment() {
             else SubscriptionHelper.getMangaParser(it.id).name
         }.mapValues { it.value.toMutableList() }.toMutableMap()
 
+        // a filter for one source filters nothing
+        binding.replyButton.isVisible = groupedSubscriptions.size > 1
         updateAdapter()
     }
 
     private fun updateAdapter() {
         adapter.clear()
+        binding.repliesEmpty.isVisible = groupedSubscriptions.isEmpty()
+        binding.repliesEmptyIcon.setImageResource(R.drawable.ic_round_notifications_none_24)
+        binding.repliesEmptyText.setText(R.string.subscriptions_empty)
         val visibleSubscriptions = if (currentFilter == null) {
             groupedSubscriptions
         } else {
@@ -79,13 +86,14 @@ class SubscriptionsBottomDialog : BottomSheetDialogFragment() {
             ) { group ->
                 adapter.remove(group)
                 groupedSubscriptions.remove(parserName)
+                if (groupedSubscriptions.isEmpty()) updateAdapter()
             })
         }
     }
 
     private fun showFilterMenu() {
         val context = requireContext()
-        val popup = PopupMenu(context, binding.replyButton)
+        val popup = menuAt(binding.replyButton)
         popup.menu.add(context.getString(R.string.all))
         groupedSubscriptions.keys.sorted().forEach { parserName ->
             popup.menu.add(parserName)

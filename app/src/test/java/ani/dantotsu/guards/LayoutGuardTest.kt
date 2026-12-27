@@ -59,6 +59,14 @@ class LayoutGuardTest {
         assertEquals(emptyList<String>(), old)
     }
 
+    /** The platform's own PopupMenu ignores the app style and draws a plain square box. */
+    @Test
+    fun `menus use the app style`() {
+        val plain = sources.flatMap { it.walkTopDown().toList() }
+            .filter { it.extension == "kt" && "PopupMenu(" in it.readText() }.map { it.name }
+        assertEquals(listOf("RowMenu.kt"), plain)
+    }
+
     /** What looks like a button has to do something when it is tapped. */
     @Test
     fun `no button is wired to nothing`() {
@@ -93,5 +101,14 @@ class LayoutGuardTest {
             }.map { "${file.name} ${it.attribute("android:id")}" }.toList()
         }
         assertEquals(emptyList<String>(), tooBig)
+    }
+
+    /** Views in a sheet have a wrapped context: the cast closed the app when someone looked at who liked a post. */
+    @Test
+    fun `a view's page is found, never assumed`() {
+        val cast = Regex("""\bcontext as (\w+\.)*\w*Activity\b""")
+        val found = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name != "ThemeManager.kt" }
+            .filter { cast.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), found)
     }
 }

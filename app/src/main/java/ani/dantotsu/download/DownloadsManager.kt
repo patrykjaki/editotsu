@@ -32,8 +32,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.xdrop.fuzzywuzzy.FuzzySearch
 import java.io.Serializable
-import kotlin.math.ln
-import kotlin.math.pow
 
 class DownloadsManager(private val context: Context) {
     private val gson = Gson()
@@ -148,31 +146,31 @@ class DownloadsManager(private val context: Context) {
         }
     }
 
-    fun getSize(downloadedType: DownloadedType): Double {
+    /** What a download takes up, in bytes. */
+    fun getSize(downloadedType: DownloadedType): Long {
         val matches: (DownloadedType) -> Boolean = {
             sameTypedDownload(it, downloadedType.titleName, downloadedType.chapterName, downloadedType.type)
         }
         val known = metadataStore.snapshot().any(matches)
-        if (!known) return 0.0
-        if(downloadedType.size == null) {
-            val episodeSize = bytesToDouble(
-                getDirSize(
-                    context,
-                    downloadedType.type,
-                    downloadedType.titleName,
-                    downloadedType.chapterName
-                )
+        if (!known) return 0L
+        // Older versions kept a number without its unit (1.4 for 1.4 GB), always below 1000
+        val saved = downloadedType.size?.toLong() ?: 0L
+        if (saved < 1000L) {
+            val episodeSize = getDirSize(
+                context,
+                downloadedType.type,
+                downloadedType.titleName,
+                downloadedType.chapterName
             )
             // Size computation (SAF) stays outside the store lock; only the
             // field write + persistence are transacted, matched by the same
             // typed predicate as before.
             metadataStore.transact { list ->
-                list.firstOrNull(matches)?.size = episodeSize
+                list.firstOrNull(matches)?.size = episodeSize.toDouble()
             }
             return episodeSize
         }
-        else
-            return downloadedType.size ?: 0.0
+        return saved
     }
 
     fun removeMedia(title: String, type: MediaType) {
@@ -1182,9 +1180,3 @@ data class DownloadedType(
     }
 }
 
-private fun bytesToDouble(bytes: Long): Double {
-    if (bytes <= 0) return 0.0
-    val unit = 1000
-    val exp = (ln(bytes.toDouble()) / ln(unit.toDouble())).toInt()
-    return bytes / unit.toDouble().pow(exp.toDouble())
-}

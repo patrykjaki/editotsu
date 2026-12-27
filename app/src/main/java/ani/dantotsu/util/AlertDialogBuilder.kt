@@ -42,6 +42,7 @@ class AlertDialogBuilder(private val context: Context) {
     private var onCancel: (() -> Unit)? = null
     private var cancelable: Boolean = true
     private var dismissOnSelect: Boolean = true
+    private var acceptPositive: (() -> Boolean)? = null
     fun setCancelable(cancelable: Boolean): AlertDialogBuilder {
         this.cancelable = cancelable
         return this
@@ -100,6 +101,13 @@ class AlertDialogBuilder(private val context: Context) {
     ): AlertDialogBuilder {
         this.posButtonTitle = context.getString(int, formatArgs)
         this.onPositiveButtonClick = onClick
+        return this
+    }
+
+    /** For input that can be wrong: [accept] returning false keeps the dialog and what was typed. */
+    fun setPosButtonIf(int: Int, accept: () -> Boolean): AlertDialogBuilder {
+        this.posButtonTitle = context.getString(int)
+        this.acceptPositive = accept
         return this
     }
 
@@ -231,6 +239,9 @@ class AlertDialogBuilder(private val context: Context) {
         dialog.show()
         // Here and not in the show listener: that runs later, after the plain dialog was already drawn.
         styleExpressiveDialog(context, dialog, hasCustomView = hasCustom)
+        acceptPositive?.let { accept ->
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { if (accept()) dialog.dismiss() }
+        }
     }
 
     companion object {

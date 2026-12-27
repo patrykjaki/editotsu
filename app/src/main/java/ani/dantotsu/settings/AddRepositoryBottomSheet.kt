@@ -31,6 +31,7 @@ import ani.dantotsu.settings.rows.SettingsCards
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.menuAt
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.viewbinding.BindableItem
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
@@ -119,7 +120,7 @@ class RepoItem(
         }
         links += R.string.repo_copy_link to { copyToClipboard(url, true) }
         viewBinding.repoMoreImageView.setOnClickListener { anchor ->
-            android.widget.PopupMenu(context, anchor).apply {
+            menuAt(anchor).apply {
                 links.forEachIndexed { i, (label, _) -> menu.add(0, i, i, label) }
                 setOnMenuItemClickListener { item -> links[item.itemId].second(); true }
             }.show()
@@ -389,10 +390,12 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             return "https://raw.githubusercontent.com/$username/$repo/$branch/repo.json"
         }
 
-        fun addRepoWarning(context: Context, onRepositoryAdded: () -> Unit) {
+        /** [address] is shown when it came from a link: then the person hasn't seen it yet. */
+        fun addRepoWarning(context: Context, address: String? = null, onRepositoryAdded: () -> Unit) {
+            val warning = context.getString(R.string.add_repository_warning)
             context.customAlertDialog()
                 .setTitle(R.string.add_repository_question)
-                .setMessage(R.string.add_repository_warning)
+                .setMessage(if (address == null) warning else "$address\n\n$warning")
                 .setPosButton(R.string.add) {
                     onRepositoryAdded.invoke()
                 }

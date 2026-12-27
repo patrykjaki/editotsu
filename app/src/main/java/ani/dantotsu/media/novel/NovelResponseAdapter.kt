@@ -34,7 +34,8 @@ class NovelResponseAdapter(
         RecyclerView.ViewHolder(binding.root) {
         fun bind(novel: ShowResponse, position: Int) {
             setAnimation(fragment.requireContext(), binding.root)
-            binding.itemMediaImage.loadImage(novel.coverUrl, 400, 0)
+            if (novel.coverUrl.url.isNotEmpty()) binding.itemMediaImage.loadImage(novel.coverUrl, 400, 0)
+            else binding.itemMediaImage.loadImage(fragment.media.cover, 400)
             binding.itemEpisodeTitle.text = novel.name
             binding.itemEpisodeFiller.text =
                 if (fragment.media.format == "LOCAL" || fragment.media.format == "LOCAL_NOVEL") {

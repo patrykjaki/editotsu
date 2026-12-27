@@ -82,7 +82,7 @@ class AnimeWatchAdapter(
         _binding = binding
         lastContinueImageUrl = null
 
-        binding.faqbutton.setOnClickListener {
+        binding.sourceEmpty.faqbutton.setOnClickListener {
             startActivity(
                 fragment.requireContext(),
                 Intent(fragment.requireContext(), FAQActivity::class.java),
@@ -104,7 +104,7 @@ class AnimeWatchAdapter(
         }
 
         // Wrong Title
-        binding.mediaSourceSearch.setOnClickListener {
+        binding.sourceCard.mediaSourceSearch.setOnClickListener {
             SourceSearchDialogFragment().show(
                 fragment.requireActivity().supportFragmentManager,
                 null
@@ -112,9 +112,9 @@ class AnimeWatchAdapter(
         }
         val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
 
-        binding.mediaSourceNameContainer.isGone = offline
-        binding.mediaSourceSearch.isGone = offline
-        binding.mediaSourceTitle.isGone = offline
+        binding.sourceCard.mediaSourceNameContainer.isGone = offline
+        binding.sourceCard.mediaSourceSearch.isGone = offline
+        binding.sourceCard.mediaSourceTitle.isGone = offline
 
         // Source Selection
         var source =
@@ -122,7 +122,7 @@ class AnimeWatchAdapter(
         setLanguageList(media.selected!!.langIndex, source)
         updateScanlatorDropdown()
         if (watchSources.names.isNotEmpty() && source in 0 until watchSources.names.size) {
-            binding.mediaSource.setText(watchSources.names[source])
+            binding.sourceCard.mediaSource.setText(watchSources.names[source])
             watchSources[source].apply {
                 this.selectDub = media.selected!!.preferDub
                 showIn { _binding }
@@ -131,7 +131,7 @@ class AnimeWatchAdapter(
         }
 
         val displayNames = watchSources.names.filter { it != "Local" }
-        binding.mediaSource.setAdapter(
+        binding.sourceCard.mediaSource.setAdapter(
             ArrayAdapter(
                 fragment.requireContext(),
                 R.layout.item_dropdown,
@@ -139,9 +139,9 @@ class AnimeWatchAdapter(
             )
         )
         ani.dantotsu.media.SourcePicker.attach(
-            binding.mediaSourceNameContainer,
-            binding.mediaSourceIcon,
-            binding.mediaSource,
+            binding.sourceCard.mediaSourceNameContainer,
+            binding.sourceCard.mediaSourceIcon,
+            binding.sourceCard.mediaSource,
             fragment.getString(R.string.source),
             icon = { i ->
                 watchSources.names.indexOf(displayNames.getOrNull(i)).takeIf { it >= 0 }
@@ -158,8 +158,8 @@ class AnimeWatchAdapter(
             },
             onOpen = { autoSelect = false },
         )
-        binding.mediaSourceTitle.isSelected = true
-        binding.mediaSource.setOnItemClickListener { _, _, i, _ ->
+        binding.sourceCard.mediaSourceTitle.isSelected = true
+        binding.sourceCard.mediaSource.setOnItemClickListener { _, _, i, _ ->
             val actualIndex = watchSources.names.indexOf(displayNames[i])
             val isOffline = watchSources.isDownloadedSource(actualIndex)
             fragment.onSourceChange(actualIndex).apply {
@@ -191,7 +191,7 @@ class AnimeWatchAdapter(
         }
 
         // Settings
-        binding.mediaSourceSettings.setOnClickListener {
+        binding.sourceCard.mediaSourceSettings.setOnClickListener {
             (watchSources[source] as? DynamicAnimeParser)?.let { ext ->
                 fragment.openSettings(ext.extension)
             }
@@ -201,7 +201,7 @@ class AnimeWatchAdapter(
 
         // Subscribe
         subscribe = fragment.subscribeBell(binding.mediaSourceSubscribe, fragment.subscribed) {
-            fragment.onNotificationPressed(it, binding.mediaSource.text.toString())
+            fragment.onNotificationPressed(it, binding.sourceCard.mediaSource.text.toString())
         }
 
         // Nested Button
@@ -441,7 +441,7 @@ class AnimeWatchAdapter(
                     val nextIndex = ani.dantotsu.media.anime.selector.SourceSearchOrder
                         .next(watchSources.names, media.selected!!.sourceIndex)
                     if (nextIndex != null) {
-                        binding.mediaSource.setText(watchSources.names[nextIndex], false)
+                        binding.sourceCard.mediaSource.setText(watchSources.names[nextIndex], false)
                         fragment.onSourceChange(nextIndex).apply {
                             showIn { _binding }
                             binding.showSubDub(selectDub)

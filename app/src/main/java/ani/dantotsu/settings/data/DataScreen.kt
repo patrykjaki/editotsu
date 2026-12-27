@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.biometric.BiometricManager
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
@@ -33,6 +34,7 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentCacheManager
+import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -122,13 +124,13 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             actionRow("clear_cache", R.string.clear_cache, icon = R.drawable.ic_round_delete_24,
                 current = { c ->
                     val size = (c as SettingsDataActivity).cacheSize
-                    if (size != null && size > 0) formatStorageSize(size) else c.getString(R.string.cache_calculating)
+                    if (size != null) SizeFormatter.formatBytes(size) else c.getString(R.string.cache_calculating)
                 },
                 onClick = { host, _ ->
                     host.activity.customAlertDialog().apply {
                         setTitle(R.string.clear_cache)
-                        setMessage(R.string.clear_cache)
-                        setPosButton(R.string.ok) { host.data.clearAppCache() }
+                        setMessage(R.string.clear_cache_confirm)
+                        setPosButton(R.string.clear) { host.data.clearAppCache() }
                         setNegButton(R.string.cancel)
                         show()
                     }
@@ -378,10 +380,13 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
             val view = DialogSetPasswordBinding.inflate(layoutInflater)
             setTitle(R.string.app_lock)
             setCustomView(view.root)
-            setPosButton(R.string.ok) {
+            view.passwordInput.doAfterTextChanged { view.passwordLayout.error = null }
+            view.confirmPasswordInput.doAfterTextChanged { view.confirmPasswordLayout.error = null }
+            setPosButtonIf(R.string.ok) {
                 val password = view.passwordInput.text.toString()
                 val confirmPassword = view.confirmPasswordInput.text.toString()
-                if (password == confirmPassword && password.isNotEmpty()) {
+                val accepted = password == confirmPassword && password.isNotEmpty()
+                if (accepted) {
                     PrefManager.setVal(PrefName.AppPassword, password)
                     host.refresh()
                     PrefManager.setVal(PrefName.OverridePassword, view.forgotPasswordCheckbox.isChecked)
@@ -392,17 +397,20 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                         if (canBiometricPrompt) {
                             val biometricPrompt = BiometricPromptUtils.createBiometricPrompt(this@with) { _ ->
                                 PrefManager.setVal(PrefName.BiometricToken, UUID.randomUUID().toString())
-                                toast(R.string.success)
+                                toast(R.string.app_lock_enabled)
                             }
                             biometricPrompt.authenticate(BiometricPromptUtils.createPromptInfo(this@with))
                         }
                     } else {
                         PrefManager.setVal(PrefName.BiometricToken, "")
-                        toast(R.string.success)
+                        toast(R.string.app_lock_enabled)
                     }
+                } else if (password.isEmpty()) {
+                    view.passwordLayout.error = getString(R.string.app_pin_empty)
                 } else {
-                    toast(R.string.password_mismatch)
+                    view.confirmPasswordLayout.error = getString(R.string.app_pin_different)
                 }
+                accepted
             }
             setNegButton(R.string.cancel)
             if (appLockSet()) setNeutralButton(R.string.remove) {
@@ -410,7 +418,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 PrefManager.setVal(PrefName.BiometricToken, "")
                 PrefManager.setVal(PrefName.OverridePassword, false)
                 host.refresh()
-                toast(R.string.success)
+                toast(R.string.app_lock_removed)
             }
             setOnShowListener {
                 view.passwordInput.requestFocus()

@@ -287,6 +287,7 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val isAnime = mediaType == MediaType.ANIME
         b.statsEmptyTitle.setText(if (isAnime) R.string.stats_empty_anime_title else R.string.stats_empty_manga_title)
         b.statsEmptyBody.setText(R.string.stats_empty_body)
+        b.statsEmptyBody.isVisible = user.id == Anilist.userid
         b.statsEmptyAction.isVisible = hasOtherMediaStats
         if (hasOtherMediaStats) {
             b.statsEmptyAction.setText(if (isAnime) R.string.stats_switch_to_manga else R.string.stats_switch_to_anime)
@@ -302,6 +303,7 @@ class StatsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         b.statisticList.isVisible = false
         b.statsEmptyTitle.setText(R.string.stats_error_title)
         b.statsEmptyBody.setText(R.string.check_connection)
+        b.statsEmptyBody.isVisible = true
         b.statsEmptyAction.setText(R.string.stats_retry)
         b.statsEmptyAction.isVisible = true
         b.statsEmptyAction.setOnClickListener { fetchStatistics(forceRefresh = true) }

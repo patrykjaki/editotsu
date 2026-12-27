@@ -4,8 +4,10 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -124,6 +126,11 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         binding.listRecyclerView.layoutManager = LinearLayoutManager(context)
         (activity as? ProfileActivity)?.let { profileActivity ->
             binding.listRecyclerView.setBaseline(profileActivity.binding.profileNavBarContainer)
+            // the page is taller than the screen under the profile's header: centred, Retry sat behind the tabs
+            binding.feedEmptyState.updateLayoutParams<FrameLayout.LayoutParams> {
+                gravity = Gravity.TOP
+                topMargin = 48f.px
+            }
         }
         (parentFragment as? FeedPage)?.floatingBar?.let { binding.listRecyclerView.setBaseline(it) }
         binding.feedRefresh.updateLayoutParams<ViewGroup.MarginLayoutParams> {

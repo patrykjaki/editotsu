@@ -44,7 +44,7 @@ object ScreenItems {
      * Section headers and their rows. A section's advanced rows stay hidden until its
      * index is in [expanded]; then they follow its other rows, directly above the
      * section's [ScreenItem.More] row, so they open where the user tapped. A section with
-     * nothing to show loses its header, and a section titled 0 has none (single-section
+     * nothing to show loses its header, one with a single advanced row just shows it, and a section titled 0 has none (single-section
      * screens).
      */
     fun build(
@@ -57,6 +57,7 @@ object ScreenItems {
             val visible = section.rows.filter(isVisible)
             if (visible.isEmpty()) return@forEachIndexed
             val (advanced, basic) = visible.partition { it.advanced }
+                .takeIf { it.first.size > 1 } ?: (emptyList<Row>() to visible)
             val open = index in expanded
             if (section.title != 0 || section.label != null) out += ScreenItem.Header(section.title, section.label)
             basic.forEach { out += ScreenItem.RowItem(it) }

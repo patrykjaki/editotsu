@@ -39,122 +39,9 @@
             tools:ignore="TextContrastCheck"
             tools:visibility="visible" />
 
-        <TextView
-            android:id="@+id/mediaSourceTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="8dp"
-            android:ellipsize="marquee"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:marqueeRepeatLimit="marquee_forever"
-            android:singleLine="true"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="13sp"
-            tools:text="@string/get_recommendations" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/mediaSourceNameContainer"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:contentDescription="@string/source"
-                android:focusable="true"
-                app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeWidth="0dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:minHeight="64dp"
-                    android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="16dp">
-
-                    <androidx.cardview.widget.CardView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        app:cardBackgroundColor="?attr/colorSurface"
-                        app:cardCornerRadius="10dp"
-                        app:cardElevation="0dp">
-
-                        <ImageView
-                            android:id="@+id/mediaSourceIcon"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:importantForAccessibility="no"
-                            android:padding="8dp"
-                            app:srcCompat="@drawable/ic_round_source_24"
-                            app:tint="?attr/colorOnSurfaceVariant" />
-                    </androidx.cardview.widget.CardView>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:paddingVertical="10dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/poppins"
-                            android:includeFontPadding="false"
-                            android:text="@string/source"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="12sp" />
-
-                        <AutoCompleteTextView
-                            android:id="@+id/mediaSource"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:background="@null"
-                            android:cursorVisible="false"
-                            android:ellipsize="end"
-                            android:focusable="false"
-                            android:fontFamily="@font/poppins_semi_bold"
-                            android:freezesText="false"
-                            android:includeFontPadding="false"
-                            android:inputType="none"
-                            android:maxLines="1"
-                            android:singleLine="true"
-                            android:padding="0dp"
-                            android:text="@string/watch"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="15sp"
-                            tools:ignore="LabelFor,DuplicateSpeakableTextCheck" />
-                    </LinearLayout>
-
-                    <ImageView
-                        android:id="@+id/mediaSourceSettings"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/settings"
-                        android:padding="12dp"
-                        app:srcCompat="@drawable/ic_round_settings_24"
-                        app:tint="?attr/colorOnSurfaceVariant" />
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:importantForAccessibility="no"
-                        app:srcCompat="@drawable/ic_round_expand_more_24"
-                        app:tint="?attr/colorOnSurfaceVariant" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-        </LinearLayout>
+        <include
+            android:id="@+id/sourceCard"
+            layout="@layout/item_source_card" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -356,25 +243,10 @@
                     android:paddingHorizontal="16dp"
                     android:text="@string/dubbed" />
             </ani.dantotsu.others.ExpressiveSegmentGroup>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/mediaSourceSearch"
-                style="@style/Widget.Editotsu.Button.Text"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end|center_vertical"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="12dp"
-                android:text="@string/wrong"
-                android:textAllCaps="false"
-                android:textColor="?attr/colorPrimary"
-                android:textSize="14sp" />
         </FrameLayout>
 
         <LinearLayout
+            android:id="@+id/sourceListHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -537,66 +409,8 @@
         android:layout_marginBottom="8dp"
         tools:visibility="gone" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/sourceNotFound"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/poppins_semi_bold"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="24dp"
-            android:text="@string/source_not_found"
-            android:textAlignment="center"
-            android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="15sp"
-            android:visibility="gone" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:baselineAligned="false"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/tryAnotherSourceButton"
-                style="@style/Widget.Editotsu.Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:minHeight="48dp"
-                android:paddingHorizontal="20dp"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:text="@string/try_another_source"
-                android:visibility="gone"
-                app:icon="@drawable/ic_round_source_24"
-                app:iconGravity="textStart"
-                app:iconPadding="8dp"
-                app:iconSize="20dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/faqbutton"
-                style="@style/Widget.Editotsu.Button.Tonal"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/poppins_semi_bold"
-                android:minHeight="48dp"
-                android:paddingHorizontal="20dp"
-                android:text="@string/faq"
-                android:textAllCaps="false"
-                android:visibility="gone"
-                app:icon="@drawable/ic_round_help_outline"
-                app:iconGravity="textStart"
-                app:iconPadding="8dp"
-                app:iconSize="20dp" />
-        </LinearLayout>
-
-    </LinearLayout>
+    <include
+        android:id="@+id/sourceEmpty"
+        layout="@layout/item_source_empty" />
 
 </LinearLayout>

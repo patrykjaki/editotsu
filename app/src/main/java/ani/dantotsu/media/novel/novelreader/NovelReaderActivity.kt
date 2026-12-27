@@ -82,6 +82,7 @@ import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.TextAlign as ReadiumTextAlign
 import org.readium.r2.navigator.preferences.Theme as ReadiumTheme
 import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.locateProgression
@@ -494,23 +495,12 @@ class NovelReaderActivity : AppCompatActivity() {
             runCatching {
                 val positions = pub.positions()
                 totalPositionsCount = positions.size
-                val ranges = mutableListOf<Pair<Double, Double>>()
                 val readingOrder = pub.readingOrder
-                if (readingOrder.isNotEmpty()) {
-                    for (i in readingOrder.indices) {
-                        val href = readingOrder[i].href.toString()
-                        val matching = positions.filter { it.href.toString() == href }
-                        if (matching.isNotEmpty()) {
-                            val start = matching.first().locations.totalProgression ?: (i.toDouble() / readingOrder.size)
-                            val end = matching.last().locations.totalProgression ?: ((i + 1).toDouble() / readingOrder.size)
-                            ranges.add(start to end)
-                        } else {
-                            val start = i.toDouble() / readingOrder.size
-                            val end = (i + 1).toDouble() / readingOrder.size
-                            ranges.add(start to end)
-                        }
-                    }
-                }
+                val ranges = chapterSpans(readingOrder.mapIndexed { i, link ->
+                    val href = link.href.toString()
+                    positions.firstOrNull { it.href.toString() == href }?.locations?.totalProgression
+                        ?: (i.toDouble() / readingOrder.size)
+                })
                 withContext(Dispatchers.Main) {
                     chapterRanges = ranges
                     val progression = binding.novelReaderSlider.value.toDouble()
@@ -717,7 +707,7 @@ class NovelReaderActivity : AppCompatActivity() {
                         if (link != null) {
                             chapterSelectAdapter?.selectedIndex = position
                             chapterSelectAdapter?.notifyDataSetChanged()
-                            visualNavigator?.go(link)
+                            goToChapter(link)
                         }
                     }
                     override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -734,19 +724,9 @@ class NovelReaderActivity : AppCompatActivity() {
             if (session.isActive()) {
                 updateSelectedChapterInSpinner(session.currentIndex)
             } else if (pub != null) {
-                val toc = pub.tableOfContents
-                val currentHref = locator.href.toString()
-                val idx = if (toc.isNotEmpty()) {
-                    toc.indexOfFirst {
-                        val h = it.href.toString()
-                        h == currentHref || currentHref.endsWith(h) || currentHref.contains(h)
-                    }
-                } else {
-                    pub.readingOrder.indexOfFirst {
-                        val h = it.href.toString()
-                        h == currentHref || currentHref.endsWith(h) || currentHref.contains(h)
-                    }
-                }
+                val order = pub.readingOrder.map { it.href.toString() }
+                val entries = pub.tableOfContents.map { it.href.toString() }.ifEmpty { order }
+                val idx = chapterEntryAt(entries, order, locator.href.toString())
                 if (idx >= 0) {
                     updateSelectedChapterInSpinner(idx)
                 }
@@ -822,7 +802,7 @@ class NovelReaderActivity : AppCompatActivity() {
             menu.add(Menu.NONE, 1002, Menu.NONE, "Translate")
                 .setIcon(R.drawable.ic_round_translate_24)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-            menu.add(Menu.NONE, 1003, Menu.NONE, "Read Aloud")
+            menu.add(Menu.NONE, 1003, Menu.NONE, getString(R.string.reader_tts))
                 .setIcon(R.drawable.ic_round_volume_up_24)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
             return true
@@ -1242,69 +1222,55 @@ class NovelReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun navigateToNextChapter() {
-        if (ani.dantotsu.media.novel.NovelReaderSession.isActive() && ani.dantotsu.media.novel.NovelReaderSession.hasNext()) {
-            loadStreamingChapter(direction = 1)
-        } else {
-            val pub = currentPublication
-            if (pub != null && pub.readingOrder.isNotEmpty()) {
-                val currentHref = latestLocator?.href
-                val currentIndex = if (currentHref != null) {
-                    pub.readingOrder.indexOfFirst {
-                        it.href.toString() == currentHref.toString() || it.href == currentHref
-                    }
-                } else -1
-                val targetIndex = if (currentIndex >= 0) currentIndex + 1 else 1
-                if (targetIndex < pub.readingOrder.size) {
-                    val nextLink = pub.readingOrder[targetIndex]
-                    val nextLocator = pub.locatorFromLink(nextLink)
-                    if (nextLocator != null) {
-                        visualNavigator?.go(nextLocator, animated = false)
-                    } else {
-                        visualNavigator?.go(nextLink, animated = false)
-                    }
-                } else {
-                    isTransitioningChapter = false
-                    snackString("End of the book")
-                }
-            } else {
-                (visualNavigator as? OverflowableNavigator)?.goForward(animated = false)
-            }
+    private fun navigateToNextChapter() = navigateChapter(1)
+
+    private fun navigateToPreviousChapter() = navigateChapter(-1)
+
+    private fun navigateChapter(step: Int) {
+        val session = ani.dantotsu.media.novel.NovelReaderSession
+        if (session.isActive() && (if (step > 0) session.hasNext() else session.hasPrev())) {
+            loadStreamingChapter(direction = step)
+            return
         }
-        scope.launch {
-            kotlinx.coroutines.delay(3500)
-            if (isTransitioningChapter) {
-                isTransitioningChapter = false
+        val order = currentPublication?.readingOrder.orEmpty()
+        if (order.isEmpty()) {
+            val navigator = visualNavigator as? OverflowableNavigator
+            if (step > 0) navigator?.goForward(animated = false) else navigator?.goBackward(animated = false)
+            return
+        }
+        val currentHref = latestLocator?.href?.toString()
+        val current = order.indexOfFirst { it.href.toString() == currentHref }.coerceAtLeast(0)
+        val target = order.getOrNull(current + step)
+        when {
+            target != null -> goToChapter(target)
+            step > 0 -> {
+                stopAutoScrollAtEnd()
+                snackString("End of the book")
             }
         }
     }
 
-    private fun navigateToPreviousChapter() {
-        if (ani.dantotsu.media.novel.NovelReaderSession.isActive() && ani.dantotsu.media.novel.NovelReaderSession.hasPrev()) {
-            loadStreamingChapter(direction = -1)
-        } else {
-            val pub = currentPublication
-            if (pub != null && pub.readingOrder.isNotEmpty()) {
-                val currentHref = latestLocator?.href
-                val currentIndex = if (currentHref != null) {
-                    pub.readingOrder.indexOfFirst {
-                        it.href.toString() == currentHref.toString() || it.href == currentHref
-                    }
-                } else -1
-                val targetIndex = if (currentIndex > 0) currentIndex - 1 else 0
-                if (targetIndex >= 0 && targetIndex < pub.readingOrder.size && targetIndex != currentIndex) {
-                    val prevLink = pub.readingOrder[targetIndex]
-                    val prevLocator = pub.locatorFromLink(prevLink)
-                    if (prevLocator != null) {
-                        visualNavigator?.go(prevLocator, animated = false)
-                    } else {
-                        visualNavigator?.go(prevLink, animated = false)
-                    }
-                }
-            } else {
-                (visualNavigator as? OverflowableNavigator)?.goBackward(animated = false)
-            }
+    /**
+     * Auto-scroll rests until the chapter is there. The navigator only tells where it is once the
+     * page stands still, so scrolling on would keep the old chapter in the header.
+     */
+    private fun goToChapter(link: Link) {
+        isTransitioningChapter = true
+        endOfChapterFrames = 0
+        val locator = currentPublication?.locatorFromLink(link)
+        if (locator != null) visualNavigator?.go(locator, animated = false)
+        else visualNavigator?.go(link, animated = false)
+        scope.launch {
+            kotlinx.coroutines.delay(3500)
+            isTransitioningChapter = false
         }
+    }
+
+    private fun stopAutoScrollAtEnd() {
+        isTransitioningChapter = false
+        if (!autoScroll.isRunning) return
+        autoScroll.stop()
+        binding.autoScrollPlayPause.setImageResource(R.drawable.ic_round_play_arrow_24)
     }
 
     private fun startAutoScroll() {

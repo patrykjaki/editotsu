@@ -45,6 +45,20 @@ object ColorPickerSheet {
         0xFFF4511E.toInt(), 0xFF6D4C41.toInt(), 0xFF757575.toInt(), 0xFF546E7A.toInt(), 0xFF263238.toInt(),
     )
 
+    /** Text and subtitles are mostly white or black, which make no app theme: they take the last two places. */
+    internal fun palette(forTheme: Boolean): IntArray =
+        if (forTheme) PALETTE
+        else PALETTE.copyOf().also {
+            it[it.lastIndex - 1] = Color.WHITE
+            it[it.lastIndex] = Color.BLACK
+        }
+
+    /** A tapped colour keeps the chosen opacity, except when that would leave it invisible. */
+    internal fun withOpacityOf(current: Int, picked: Int): Int {
+        val alpha = (current ushr 24).let { if (it == 0) 255 else it }
+        return (picked and 0x00FFFFFF) or (alpha shl 24)
+    }
+
     fun show(
         context: Context,
         title: CharSequence,
@@ -152,7 +166,7 @@ object ColorPickerSheet {
             }
             val rgb = color or 0xFF000000.toInt()
             swatchViews.forEach { (swatchColor, check) ->
-                val selected = swatchColor == rgb
+                val selected = swatchColor == rgb && Color.alpha(color) > 0
                 check.isVisible = selected
                 val container = check.parent as FrameLayout
                 container.background = GradientDrawable().apply {
@@ -203,7 +217,7 @@ object ColorPickerSheet {
 
         val cellPad = (4 * d).toInt()
         val circleSize = (42 * d).toInt()
-        PALETTE.forEachIndexed { index, swatchColor ->
+        palette(liveThemePreview).forEachIndexed { index, swatchColor ->
             val cell = FrameLayout(context).apply {
                 layoutParams = GridLayout.LayoutParams(
                     GridLayout.spec(index / 5),
@@ -235,7 +249,7 @@ object ColorPickerSheet {
             cell.setOnClickListener { v ->
                 ViewCompat.performHapticFeedback(v, HapticFeedbackConstantsCompat.CLOCK_TICK)
                 currentColor = if (allowAlpha) {
-                    (swatchColor and 0x00FFFFFF) or (Color.alpha(currentColor) shl 24)
+                    withOpacityOf(currentColor, swatchColor)
                 } else {
                     swatchColor
                 }

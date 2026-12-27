@@ -51,7 +51,9 @@ class LocalMangaParser : MangaParser() {
 
     override suspend fun autoSearch(mediaObj: ani.dantotsu.media.Media): ShowResponse? {
     
-        val folderName = mediaObj.folderName ?: mediaObj.name ?: mediaObj.mainName()
+        val folderName = mediaObj.folderName
+            ?: folderNamedLike(mediaObj.knownNames(), localSource.getSearchManga(1, "", localSource.getFilterList()).mangas.map { it.url })
+            ?: mediaObj.mainName()
         val sManga = SManga.create().apply {
             title = folderName
             url = folderName

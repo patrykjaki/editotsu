@@ -4,9 +4,8 @@ import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.rows.ChoiceOption
 import android.app.Activity
 import android.net.Uri
-import android.view.View
-import android.view.inputmethod.EditorInfo
-import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -16,7 +15,7 @@ import kotlinx.coroutines.withContext
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.animethemes.ThemeFavourites
-import ani.dantotsu.databinding.DialogUserAgentBinding
+import ani.dantotsu.databinding.DialogBackupPasswordBinding
 import ani.dantotsu.settings.saving.internal.BackupSection
 import ani.dantotsu.settings.saving.internal.BackupSections
 import ani.dantotsu.settings.saving.internal.RestoreReplaces
@@ -24,10 +23,8 @@ import ani.dantotsu.settings.saving.internal.PreferenceKeystore
 import ani.dantotsu.settings.saving.internal.PreferencePackager
 import ani.dantotsu.settings.saving.internal.wrapBackupEnvelope
 import ani.dantotsu.toast
-import ani.dantotsu.util.AlertDialogBuilder
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 /**
  * One backup and restore path for every screen that offers it.
@@ -67,16 +64,7 @@ object BackupRestore {
                 val sections = options.filterIndexed { i, _ -> checked[i] }.toSet()
                 if (BackupSection.Logins in sections) {
                     passwordDialog(activity, exporting = true) { password ->
-                        if (password == null) return@passwordDialog
-                        passwordDialog(activity, exporting = true, confirming = true) { again ->
-                            if (again == null) return@passwordDialog
-                            if (password.contentEquals(again)) {
-                                onChosen(sections, password)
-                            } else {
-                                toast(activity.getString(R.string.backup_password_mismatch))
-                            }
-                            again.fill('0')
-                        }
+                        if (password != null) onChosen(sections, password)
                     }
                 } else {
                     onChosen(sections, null)
@@ -235,59 +223,44 @@ object BackupRestore {
     }
 
     /**
-     * Password prompt. Passwords up to 16 characters are padded with '0' to 16,
-     * as the older export did, so its files decrypt with the same password.
+     * Password prompt; asks for it twice when [exporting]. Passwords up to 16 characters are
+     * padded with '0' to 16, as the older export did, so its files decrypt with the same password.
      */
     fun passwordDialog(
         activity: Activity,
         exporting: Boolean,
-        confirming: Boolean = false,
         callback: (CharArray?) -> Unit,
     ) {
-        val dialogView = DialogUserAgentBinding.inflate(activity.layoutInflater)
-        val box = dialogView.userAgentTextBox
-        dialogView.userAgentInputLayout.hint = activity.getString(R.string.label_password)
-        box.setSingleLine()
-        val dialog = MaterialAlertDialogBuilder(activity)
-            .setTitle(
-                activity.getString(if (confirming) R.string.backup_password_confirm else R.string.enter_password)
-            )
-            .setView(dialogView.root)
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.cancel) { d, _ ->
-                d.dismiss()
-                callback(null)
-            }.create()
+        val view = DialogBackupPasswordBinding.inflate(activity.layoutInflater)
+        view.subtitle.setText(if (exporting) R.string.backup_password_hint else R.string.backup_password_restore_hint)
+        view.repeatLayout.isVisible = exporting
+        view.passwordInput.doAfterTextChanged { view.passwordLayout.error = null }
+        view.repeatInput.doAfterTextChanged { view.repeatLayout.error = null }
 
-        fun submit() {
-            val text = box.text?.toString()?.trim().orEmpty()
+        fun submit(): Boolean {
+            val text = view.passwordInput.text?.toString()?.trim().orEmpty()
+            val repeated = view.repeatInput.text?.toString()?.trim().orEmpty()
             if (text.isEmpty()) {
-                toast(activity.getString(R.string.password_cannot_be_empty))
-                return
+                view.passwordLayout.error = activity.getString(R.string.password_empty)
+                return false
             }
-            val password = if (text.length <= 16) {
-                CharArray(16) { '0' }.also { text.toCharArray(it) }
-            } else {
-                text.toCharArray()
+            if (exporting && text != repeated) {
+                view.repeatLayout.error = activity.getString(R.string.password_different)
+                return false
             }
-            dialog.dismiss()
-            callback(password)
+            callback(
+                if (text.length <= 16) CharArray(16) { '0' }.also { text.toCharArray(it) }
+                else text.toCharArray()
+            )
+            return true
         }
-        box.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-                submit()
-                true
-            } else {
-                false
-            }
+        activity.customAlertDialog().apply {
+            setTitle(if (exporting) R.string.backup_password_title else R.string.backup_password_restore_title)
+            setCustomView(view.root)
+            setPosButtonIf(R.string.ok) { submit() }
+            setNegButton(R.string.cancel) { callback(null) }
+            setOnShowListener { view.passwordInput.requestFocus() }
+            show()
         }
-        dialogView.subtitle.visibility = View.VISIBLE
-        dialogView.subtitle.text = activity.getString(
-            if (exporting) R.string.backup_password_hint else R.string.enter_password_to_decrypt_file
-        )
-        AlertDialogBuilder.prepareExpressiveWindow(activity, dialog, hasCustomView = true)
-        dialog.show()
-        AlertDialogBuilder.styleExpressiveDialog(activity, dialog, hasCustomView = true)
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submit() }
     }
 }

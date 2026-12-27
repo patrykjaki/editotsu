@@ -11,6 +11,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
@@ -179,6 +180,7 @@ abstract class PersonActivity : AppCompatActivity(), AppBarLayout.OnOffsetChange
         binding.characterCover.scaleY = cap
         binding.characterCover.cardElevation = 32f * cap
         binding.characterCover.isGone = cap == 0f
+        binding.keepActionsClearOfClose(appBar, offset)
         artworkStatusBar.onScrolled(percentage)
     }
 
@@ -186,4 +188,12 @@ abstract class PersonActivity : AppCompatActivity(), AppBarLayout.OnOffsetChange
         /** Scroll percentage at which the portrait has shrunk away. */
         const val COVER_GONE_AT = 30
     }
+}
+
+/** Folded, the name row is level with the close button: heart and share move over instead of ending up under it. */
+internal fun ActivityCharacterBinding.keepActionsClearOfClose(appBar: AppBarLayout, offset: Int) {
+    val left = appBar.totalScrollRange - abs(offset)
+    val folded = 1f - (left / 64f.px.toFloat()).coerceIn(0f, 1f)
+    val end = (56f.px * folded).toInt()
+    if (characterAccessContainer.paddingEnd != end) characterAccessContainer.updatePaddingRelative(end = end)
 }

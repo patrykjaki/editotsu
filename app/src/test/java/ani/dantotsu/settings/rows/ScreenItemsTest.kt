@@ -23,19 +23,26 @@ class ScreenItemsTest {
     @Test
     fun advancedRowsOpenPerSectionAboveItsMoreRow() {
         val sections = listOf(
-            Section(1, listOf(row("a"), row("x", advanced = true), row("b"))),
-            Section(2, listOf(row("c"), row("y", advanced = true))),
+            Section(1, listOf(row("a"), row("x", advanced = true), row("z", advanced = true), row("b"))),
+            Section(2, listOf(row("c"), row("y", advanced = true), row("w", advanced = true))),
         )
-        assertEquals(listOf("H1", "a", "b", "MORE0x1", "H2", "c", "MORE1x1"), keys(ScreenItems.build(sections, emptySet())))
+        assertEquals(listOf("H1", "a", "b", "MORE0x2", "H2", "c", "MORE1x2"), keys(ScreenItems.build(sections, emptySet())))
         // Opening section 0 leaves section 1 closed; the opened rows sit right above "show fewer".
-        assertEquals(listOf("H1", "a", "b", "x", "LESS0", "H2", "c", "MORE1x1"), keys(ScreenItems.build(sections, setOf(0))))
+        assertEquals(listOf("H1", "a", "b", "x", "z", "LESS0", "H2", "c", "MORE1x2"), keys(ScreenItems.build(sections, setOf(0))))
     }
 
     @Test
     fun sectionWithOnlyAdvancedRowsKeepsItsHeaderAndMoreRow() {
-        val sections = listOf(Section(1, listOf(row("a"))), Section(2, listOf(row("x", advanced = true))))
-        assertEquals(listOf("H1", "a", "H2", "MORE1x1"), keys(ScreenItems.build(sections, emptySet())))
-        assertEquals(listOf("H1", "a", "H2", "x", "LESS1"), keys(ScreenItems.build(sections, setOf(1))))
+        val sections = listOf(Section(1, listOf(row("a"))), Section(2, listOf(row("x", advanced = true), row("y", advanced = true))))
+        assertEquals(listOf("H1", "a", "H2", "MORE1x2"), keys(ScreenItems.build(sections, emptySet())))
+        assertEquals(listOf("H1", "a", "H2", "x", "y", "LESS1"), keys(ScreenItems.build(sections, setOf(1))))
+    }
+
+    /** "Show 1 more" takes as much room as the row it hides. */
+    @Test
+    fun aSingleAdvancedRowIsJustShown() {
+        val sections = listOf(Section(1, listOf(row("a"), row("x", advanced = true), row("b"))))
+        assertEquals(listOf("H1", "a", "x", "b"), keys(ScreenItems.build(sections, emptySet())))
     }
 
     @Test

@@ -98,10 +98,10 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="28dp"
+                    android:layout_width="88dp"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:text="H"
+                    android:text="@string/color_hue"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
@@ -111,7 +111,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:contentDescription="Hue"
+                    android:contentDescription="@string/color_hue"
                     android:valueFrom="0"
                     android:valueTo="360"
                     app:labelBehavior="gone" />
@@ -124,10 +124,10 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="28dp"
+                    android:layout_width="88dp"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:text="S"
+                    android:text="@string/color_saturation"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
@@ -137,7 +137,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:contentDescription="Saturation"
+                    android:contentDescription="@string/color_saturation"
                     android:valueFrom="0"
                     android:valueTo="100"
                     app:labelBehavior="gone" />
@@ -150,10 +150,10 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="28dp"
+                    android:layout_width="88dp"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:text="V"
+                    android:text="@string/brightness"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
@@ -163,7 +163,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:contentDescription="Brightness"
+                    android:contentDescription="@string/brightness"
                     android:valueFrom="0"
                     android:valueTo="100"
                     app:labelBehavior="gone" />
@@ -178,10 +178,10 @@
                 android:visibility="gone">
 
                 <TextView
-                    android:layout_width="28dp"
+                    android:layout_width="88dp"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_semi_bold"
-                    android:text="A"
+                    android:text="@string/color_opacity"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
@@ -191,7 +191,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:contentDescription="Opacity"
+                    android:contentDescription="@string/color_opacity"
                     android:valueFrom="0"
                     android:valueTo="100"
                     app:labelBehavior="gone" />

@@ -25,6 +25,7 @@ import ani.dantotsu.util.ActivityMarkdownCreator
 import ani.dantotsu.util.AniMarkdown.Companion.getBasicAniHTML
 import ani.dantotsu.util.AnilistLinkParser
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.findActivity
 import com.google.android.material.color.MaterialColors
 import com.xwray.groupie.GroupieAdapter
 import com.xwray.groupie.viewbinding.BindableItem
@@ -79,18 +80,25 @@ class ActivityItem(
 
         renderLikeState()
 
-        val userList = ActivityItemBuilder.toProfileUsers(activity.likes)
         binding.activityRepliesContainer.setOnClickListener {
-            RepliesBottomDialog.newInstance(activity.id)
-                .show((context as FragmentActivity).supportFragmentManager, "replies")
+            context.findActivity<FragmentActivity>()?.let {
+                RepliesBottomDialog.newInstance(activity.id).show(it.supportFragmentManager, "replies")
+            }
         }
         binding.replyCount.text = compactCount(activity.replyCount)
         ImageViewCompat.setImageTintList(binding.activityReplies, ColorStateList.valueOf(variantColor))
 
         binding.activityLikeContainer.setOnLongClickListener {
-            UsersDialogFragment().apply {
-                userList(userList)
-                show((context as FragmentActivity).supportFragmentManager, "dialog")
+            scope.launch {
+                val likers = ActivityItemBuilder.likers(activity)
+                withContext(Dispatchers.Main) {
+                    val manager = context.findActivity<FragmentActivity>()?.supportFragmentManager ?: return@withContext
+                    if (manager.isDestroyed || manager.isStateSaved) return@withContext
+                    UsersDialogFragment().apply {
+                        userList(likers)
+                        show(manager, "dialog")
+                    }
+                }
             }
             true
         }
@@ -235,7 +243,7 @@ class ActivityItem(
                 binding.activityBannerContainer.visibility = View.GONE
                 binding.activityContent.visibility = View.VISIBLE
                 binding.activityPrivate.visibility = View.GONE
-                if (!(context as android.app.Activity).isDestroyed) {
+                if (context.findActivity<android.app.Activity>()?.isDestroyed == false) {
                     val rawText = activity.text ?: ""
                     val anilistLinks = AnilistLinkParser.extractAnilistLinks(rawText)
                     val html = getBasicAniHTML(rawText)
@@ -268,7 +276,7 @@ class ActivityItem(
                 binding.activityContent.visibility = View.VISIBLE
                 binding.activityPrivate.visibility =
                     if (activity.isPrivate == true) View.VISIBLE else View.GONE
-                if (!(context as android.app.Activity).isDestroyed) {
+                if (context.findActivity<android.app.Activity>()?.isDestroyed == false) {
                     val rawMessage = activity.message ?: ""
                     val anilistLinks = AnilistLinkParser.extractAnilistLinks(rawMessage)
                     val html = getBasicAniHTML(rawMessage)

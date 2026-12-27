@@ -407,6 +407,7 @@ class NovelReadFragment : Fragment(),
                 viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                     val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
                     if (offline && media.format != "LOCAL") {
+                        model.showDownloads()
                         media.selected?.sourceIndex = model.novelSources.list.lastIndex.coerceAtLeast(0)
                     }
                     model.loadNovelChapters(media, source, invalidate = true)
@@ -548,7 +549,7 @@ class NovelReadFragment : Fragment(),
         selected.sourceIndex = i
         source = i
         selected.server = null
-        model.saveSelected(media.id, selected, media)
+        model.saveSelected(media.id, selected, media, picked = true)
         media.selected = selected
         searching = false
         resetChapterState()

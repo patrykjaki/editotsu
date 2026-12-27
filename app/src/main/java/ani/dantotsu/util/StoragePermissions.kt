@@ -78,7 +78,7 @@ class StoragePermissions {
             customAlertDialog().apply {
                 setTitle(getString(R.string.dir_access))
                 setMessage(getString(R.string.dir_access_msg))
-                setPosButton(getString(R.string.ok)) {
+                setPosButton(getString(R.string.beta_migration_choose_folder)) {
                     launcher.registerForCallback(complete)
                     launcher.launch()
                 }
@@ -206,7 +206,7 @@ class LauncherWrapper(
             if (uri != null && StoragePermissions.adoptDownloadsDir(activity, uri)) {
                 complete(true)
             } else {
-                toast(activity.getString(R.string.dir_error))
+                toast(activity.getString(if (uri == null) R.string.dir_not_chosen else R.string.dir_error))
                 complete(false)
             }
         }

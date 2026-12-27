@@ -686,24 +686,20 @@ class AnimeDownloaderService : Service() {
 
                 saveMediaInfo(task, baseOutputDir)
 
+                suspend fun announce(message: Int) {
+                    val text = getString(message, task.title, task.episode)
+                    builder.setContentText(text)
+                    if (notifi) {
+                        withContext(Dispatchers.Main) { notificationManager.notify(NOTIFICATION_ID, builder.build()) }
+                    }
+                    toast(text)
+                }
+
                 // Wait for completion; UI progress only on percent change via statCallback
                 while (!task.cancelled && ffExtension.getState(ffTask) != "COMPLETED") {
                     if (ffExtension.getState(ffTask) == "FAILED") {
                         Logger.log("Download failed")
-                        builder.setContentText(
-                            "${
-                                getTaskName(
-                                    task.title,
-                                    task.episode
-                                )
-                            } Download failed"
-                        )
-                        if (notifi) {
-                            withContext(Dispatchers.Main) {
-                                notificationManager.notify(NOTIFICATION_ID, builder.build())
-                            }
-                        }
-                        toast("${getTaskName(task.title, task.episode)} Download failed")
+                        announce(R.string.episode_download_failed)
                         Logger.log("Download failed: ${ffExtension.getStackTrace(ffTask)}")
                         discardFailed(task)
                         break
@@ -719,38 +715,12 @@ class AnimeDownloaderService : Service() {
                     if (task.cancelled) return@withContext
                     if (ffExtension.hadError(ffTask)) {
                         Logger.log("Download failed")
-                        builder.setContentText(
-                            "${
-                                getTaskName(
-                                    task.title,
-                                    task.episode
-                                )
-                            } Download failed"
-                        )
-                        if (notifi) {
-                            withContext(Dispatchers.Main) {
-                                notificationManager.notify(NOTIFICATION_ID, builder.build())
-                            }
-                        }
-                        snackString("${getTaskName(task.title, task.episode)} Download failed")
+                        announce(R.string.episode_download_failed)
                         discardFailed(task)
                         return@withContext
                     }
                     Logger.log("Download completed")
-                    builder.setContentText(
-                        "${
-                            getTaskName(
-                                task.title,
-                                task.episode
-                            )
-                        } Download completed"
-                    )
-                    if (notifi) {
-                        withContext(Dispatchers.Main) {
-                            notificationManager.notify(NOTIFICATION_ID, builder.build())
-                        }
-                    }
-                    snackString("${getTaskName(task.title, task.episode)} Download completed")
+                    announce(R.string.episode_download_done)
                     PrefManager.getAnimeDownloadPreferences().edit {
                         putString(
                             task.getTaskName(),
@@ -910,7 +880,7 @@ class AnimeDownloaderService : Service() {
             }
         }
 
-    private fun broadcastDownloadFinished(episodeNumber: String, mediaId: Int?, size: Double?) {
+    private fun broadcastDownloadFinished(episodeNumber: String, mediaId: Int?, size: Long) {
         val intent = Intent(DownloadBroadcast.FINISHED).apply {
             putExtra(AnimeWatchFragment.EXTRA_EPISODE_NUMBER, episodeNumber)
             putExtra("mediaId", mediaId)

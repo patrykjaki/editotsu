@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.view.View
 import android.widget.ImageButton
-import android.widget.PopupMenu
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
@@ -17,6 +16,7 @@ import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.toast
 import ani.dantotsu.util.StoragePermissions
 import ani.dantotsu.util.customAlertDialog
+import ani.dantotsu.util.menuAt
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import kotlinx.coroutines.Dispatchers
@@ -93,19 +93,28 @@ class ThemeDownloadControls(
     fun failed(track: ThemeTrack): Boolean =
         ThemeFileKind.entries.any { state(track, it).status == ThemeDownloadState.Status.FAILED }
 
-    /** Icon (download, or a check when saved), progress ring while it runs, menu on tap. */
+    /**
+     * Progress ring while it runs, menu on tap. The icon is a check when saved, otherwise what the menu holds:
+     * downloads alone, or (with [mediaId]) more than that.
+     */
     fun bind(button: ImageButton, progress: CircularProgressIndicator, track: ThemeTrack, mediaId: Int) {
         val saved = savedLabel(track) != null
         val running = running(track)
         progress.isVisible = running != null
         if (running != null) progress.showRunning(running.percent.takeIf { it > 0 })
-        button.setImageResource(if (saved) R.drawable.ic_circle_check else R.drawable.ic_download_24)
+        button.setImageResource(
+            when {
+                saved -> R.drawable.ic_circle_check
+                mediaId > 0 -> R.drawable.ic_round_dots_vertical_24
+                else -> R.drawable.ic_download_24
+            }
+        )
         ImageViewCompat.setImageTintList(button, ColorStateList.valueOf(MaterialColors.getColor(button,
             if (saved) androidx.appcompat.R.attr.colorPrimary else com.google.android.material.R.attr.colorOnSurfaceVariant)))
         val label = activity.getString(
             when {
                 running != null -> R.string.theme_downloading_more
-                saved -> R.string.themes_more
+                saved || mediaId > 0 -> R.string.themes_more
                 else -> R.string.theme_download
             }
         )
@@ -138,7 +147,7 @@ class ThemeDownloadControls(
 
     /** [mediaId] > 0 adds "Open show" (the Themes screen; the tab is already on the show). */
     fun showMenu(anchor: View, track: ThemeTrack, mediaId: Int) {
-        val menu = PopupMenu(activity, anchor)
+        val menu = menuAt(anchor)
         val audio = state(track, ThemeFileKind.AUDIO).status
         val video = state(track, ThemeFileKind.VIDEO).status
         val canStart = { s: ThemeDownloadState.Status -> s == ThemeDownloadState.Status.NONE || s == ThemeDownloadState.Status.FAILED }

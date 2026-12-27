@@ -12,6 +12,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.User
@@ -25,7 +26,9 @@ import ani.dantotsu.others.showError
 import ani.dantotsu.px
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.snackString
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.util.Logger
 import com.xwray.groupie.GroupieAdapter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +39,8 @@ import kotlinx.coroutines.withContext
 class FollowActivity : AppCompatActivity() {
     private lateinit var binding: ActivityFollowBinding
     val adapter = GroupieAdapter()
-    var users: List<User>? = null
+    private val users = mutableListOf<User>()
+    private var nextPage: Int? = 1
     private var layoutMode: Int = 0
     private var navBottomInset: Int = 0
     private var isFollowingList: Boolean = false
@@ -85,6 +89,12 @@ class FollowActivity : AppCompatActivity() {
             loadUsers(fromSwipe = true)
         }
 
+        binding.listRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy > 0 && !recyclerView.canScrollVertically(1)) nextPage?.let(::loadPage)
+            }
+        })
+
         loadUsers(fromSwipe = false)
     }
 
@@ -102,45 +112,57 @@ class FollowActivity : AppCompatActivity() {
         binding.emptyState.hide()
         binding.listProgressBar.isVisible = true
         if (fromSwipe) binding.listRecyclerView.visibility = View.INVISIBLE
+        loadPage(1)
+    }
+
+    /** Fifty people at a time: asking for all of them first took minutes for a known profile. */
+    private fun loadPage(page: Int) {
+        nextPage = null
+        binding.followRefresh.isVisible = page > 1
         loadJob = lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 try {
-                    val fetched = if (isFollowingList) {
-                        Anilist.query.userFollowing(userId)
-                    } else {
-                        Anilist.query.userFollowers(userId)
-                    }
-                    Result.success(fetched)
+                    Anilist.query.userFollowPage(userId, isFollowingList, page)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Result.failure(e)
+                    Logger.log(e)
+                    null
                 }
             }
             binding.listProgressBar.isVisible = false
             binding.listRecyclerView.isVisible = true
             binding.followSwipeRefresh.isRefreshing = false
-            result.fold(
-                onSuccess = { fetched ->
-                    users = fetched
-                    fillList()
-                },
-                onFailure = {
-                    if (users.isNullOrEmpty()) {
-                        adapter.clear()
-                        binding.emptyState.showError(R.string.follow_load_failed) {
-                            loadUsers(fromSwipe = false)
-                        }
-                    }
+            binding.followRefresh.isVisible = false
+            if (loaded == null) {
+                nextPage = page
+                if (users.isEmpty()) {
+                    adapter.clear()
+                    binding.emptyState.showError(R.string.follow_load_failed) { loadUsers(fromSwipe = false) }
+                } else {
+                    snackString(R.string.follow_load_failed)
                 }
-            )
+                return@launch
+            }
+            if (loaded.pageInfo?.hasNextPage == true) nextPage = page + 1
+            val people = (if (isFollowingList) loaded.following else loaded.followers).orEmpty()
+            if (page == 1) {
+                users.clear()
+                users.addAll(people)
+                fillList()
+            } else {
+                users.addAll(people)
+                adapter.addAll(people.map(::userItem))
+            }
         }
     }
 
+    private fun userItem(user: User) =
+        FollowerItem(layoutMode == 1, user, lifecycleScope) { onUserClick(it) }
+
     private fun fillList() {
         adapter.clear()
-        val list = users.orEmpty()
-        if (list.isEmpty()) {
+        if (users.isEmpty()) {
             binding.emptyState.showEmpty(
                 if (isFollowingList) R.string.following_empty else R.string.followers_empty
             )
@@ -158,10 +180,7 @@ class FollowActivity : AppCompatActivity() {
         } else {
             LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
         }
-        val isGrid = layoutMode == 1
-        list.forEach { user ->
-            adapter.add(FollowerItem(isGrid, user, lifecycleScope) { onUserClick(it) })
-        }
+        adapter.addAll(users.map(::userItem))
     }
 
     private fun onUserClick(id: Int) {
