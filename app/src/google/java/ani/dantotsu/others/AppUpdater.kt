@@ -110,7 +110,8 @@ object AppUpdater {
         if (post) snackString(currContext()?.getString(R.string.checking_for_update))
         val repo = activity.getString(R.string.repo)
         tryWithSuspend {
-            when (val decision = fetchDecision(repo) ?: return@tryWithSuspend) {
+            when (val decision = fetchDecision(repo)) {
+                null -> if (post) snackString(currContext()?.getString(R.string.check_connection))
                 is AppUpdatePolicy.Decision.Update -> showUpdate(activity, repo, decision)
                 is AppUpdatePolicy.Decision.StableNotice -> showStableNotice(activity, repo, decision, post)
                 AppUpdatePolicy.Decision.None ->

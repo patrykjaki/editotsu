@@ -19,6 +19,8 @@ import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.paging.AvailableExtensionAdapter
 import ani.dantotsu.settings.paging.AvailableExtensionMeta
 import ani.dantotsu.settings.paging.AvailableExtensionsViewModel
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefManager.asLiveStringSet
 import eu.kanade.tachiyomi.extension.InstallStep
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
@@ -80,6 +82,9 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
         ExtensionRefresh.loadIfMissing(type)
         ExtensionRefresh.bind(binding.extensionsSwipeRefresh, viewLifecycleOwner, type)
         adapter.addLoadStateListener(loadStateListener)
+        // A repository that offers nothing leaves the list as it was, so the empty page is drawn again here.
+        PrefManager.getLiveVal(AddRepositoryBottomSheet.prefFor(type), emptySet<String>()).asLiveStringSet()
+            .observe(viewLifecycleOwner) { viewModel.invalidatePager() }
         return binding.root
     }
 

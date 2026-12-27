@@ -8,7 +8,7 @@ import android.view.ViewGroup
 import android.view.animation.LayoutAnimationController
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
+import ani.dantotsu.others.webview.PageClient
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -105,7 +105,7 @@ class ProfileFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             )
             binding.profileUserBio.setBackgroundColor(Color.TRANSPARENT)
             binding.profileUserBio.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            binding.profileUserBio.webViewClient = object : WebViewClient() {
+            binding.profileUserBio.webViewClient = object : PageClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     binding.profileUserBio.setBackgroundColor(Color.TRANSPARENT)

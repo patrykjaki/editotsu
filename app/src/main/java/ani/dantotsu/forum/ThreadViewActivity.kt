@@ -230,7 +230,7 @@ class ThreadViewActivity : AppCompatActivity() {
             )
         )
         binding.threadWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-        binding.threadWebView.webViewClient = object : android.webkit.WebViewClient() {
+        binding.threadWebView.webViewClient = object : ani.dantotsu.others.webview.PageClient() {
             override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 binding.threadWebView.setBackgroundColor(

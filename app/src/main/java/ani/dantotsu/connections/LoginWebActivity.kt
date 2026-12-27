@@ -9,7 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -54,7 +53,10 @@ class LoginWebActivity : AppCompatActivity() {
             settings.userAgentString = settings.userAgentString
                 .replace("; wv)", ")")
                 .replace(Regex("""Version/\d+(\.\d+)* """), "")
-            webViewClient = object : WebViewClient() {
+            webViewClient = object : ani.dantotsu.others.webview.PageClient() {
+                override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean =
+                    super.onRenderProcessGone(view, detail).also { finish() }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                     catchRedirect(request.url)
 

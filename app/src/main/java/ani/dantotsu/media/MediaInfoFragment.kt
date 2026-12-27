@@ -636,6 +636,17 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         settings.userAgentString = null
                         isSoundEffectsEnabled = true
                         webChromeClient = MyChrome()
+                        webViewClient = object : ani.dantotsu.others.webview.PageClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: android.webkit.WebView,
+                                request: android.webkit.WebResourceRequest,
+                            ): Boolean {
+                                // The player itself is a frame of this page, only links leave it.
+                                if (!request.isForMainFrame) return false
+                                ani.dantotsu.openLinkInYouTube(request.url.toString())
+                                return true
+                            }
+                        }
 
                         val trailerId = media.trailer!!
 

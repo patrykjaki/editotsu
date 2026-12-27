@@ -6,7 +6,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.WebViewClient
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.FileUrl
 import ani.dantotsu.databinding.BottomSheetWebviewBinding
@@ -23,7 +22,7 @@ abstract class WebViewBottomDialog : BottomSheetDialogFragment() {
     open val binding get() = _binding!!
 
     abstract val title: String
-    abstract val webViewClient: WebViewClient
+    abstract val webViewClient: PageClient
 
     var callback: ((Map<String, String>) -> Unit)? = null
 
