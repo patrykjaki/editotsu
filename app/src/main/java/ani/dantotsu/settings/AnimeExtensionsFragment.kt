@@ -30,5 +30,7 @@ class AnimeExtensionsFragment : AvailableExtensionsFragment<AnimeExtension.Avail
         get() = manager.availableExtensionsFlow
             .withoutInstalled(manager.installedExtensionsFlow) { new, old -> new.pkgName == old.pkgName }
 
+    override val hasOffers get() = manager.availableExtensionsFlow.value.isNotEmpty()
+
     override fun install(ext: AnimeExtension.Available) = manager.installExtension(ext)
 }

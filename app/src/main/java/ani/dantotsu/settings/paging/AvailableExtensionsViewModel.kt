@@ -11,12 +11,17 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 
 class AvailableExtensionsViewModel<T : Any>(
     available: Flow<List<T>>,
     meta: AvailableExtensionMeta<T>,
 ) : ViewModel() {
     private val searchQuery = MutableStateFlow("")
+
+    /** How many extensions are left to install, whatever the search and the language filter hide. */
+    var notInstalled = 0
+        private set
     private var currentPagingSource: AvailableExtensionPagingSource<T>? = null
 
     fun setSearchQuery(query: String) {
@@ -28,7 +33,7 @@ class AvailableExtensionsViewModel<T : Any>(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val pagerFlow: Flow<PagingData<T>> = available.combine(searchQuery, ::Pair)
+    val pagerFlow: Flow<PagingData<T>> = available.onEach { notInstalled = it.size }.combine(searchQuery, ::Pair)
         .flatMapLatest { (extensions, query) ->
             Pager(PagingConfig(pageSize = 15, initialLoadSize = 15, prefetchDistance = 15)) {
                 AvailableExtensionPagingSource(extensions, query, meta).also { currentPagingSource = it }

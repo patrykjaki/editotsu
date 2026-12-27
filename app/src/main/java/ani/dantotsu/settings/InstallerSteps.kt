@@ -16,8 +16,10 @@ class InstallerSteps(
     private val notificationManager: NotificationManager,
     private val context: Context
 ) {
+    private var lastStep: InstallStep? = null
 
     fun onInstallStep(installStep: InstallStep, extra: () -> Unit) {
+        lastStep = installStep
         val builder = NotificationCompat.Builder(
             context,
             Notifications.CHANNEL_DOWNLOADER_PROGRESS
@@ -46,7 +48,20 @@ class InstallerSteps(
         extra()
     }
 
-    fun onComplete(extra: () -> Unit = {}) {
+    /**
+     * The stream has ended, which it also does after a dismissed install prompt or a failure:
+     * [extra] gets whether the extension is really installed.
+     */
+    fun onComplete(extra: (installed: Boolean) -> Unit = {}) {
+        val failure = ExtensionUpdateAll.failureOf(lastStep)
+        if (failure != null) {
+            notificationManager.cancel(1)
+            if (failure != ExtensionUpdateAll.Failure.CANCELLED) {
+                snackString(context.getString(R.string.extension_install_failed))
+            }
+            extra(false)
+            return
+        }
         val builder = NotificationCompat.Builder(
             context,
             Notifications.CHANNEL_DOWNLOADER_PROGRESS
@@ -57,6 +72,6 @@ class InstallerSteps(
             .setPriority(NotificationCompat.PRIORITY_LOW)
         notificationManager.notify(1, builder.build())
         snackString(context.getString(R.string.extension_installed))
-        extra()
+        extra(true)
     }
 }

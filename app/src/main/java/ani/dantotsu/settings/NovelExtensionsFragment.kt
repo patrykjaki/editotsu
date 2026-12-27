@@ -3,6 +3,7 @@ package ani.dantotsu.settings
 import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.lifecycleScope
+import ani.dantotsu.R
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.others.LanguageMapper
 import ani.dantotsu.parsers.novel.NovelExtension
@@ -63,6 +64,10 @@ class NovelExtensionsFragment : AvailableExtensionsFragment<NovelExtension.Avail
             }
         }
 
+    override val hasOffers
+        get() = manager.availableExtensionsFlow.value.isNotEmpty() ||
+            manager.lnReaderManager.availablePluginsFlow.value.isNotEmpty()
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) { manager.findAvailableExtensions() }
@@ -84,7 +89,7 @@ class NovelExtensionsFragment : AvailableExtensionsFragment<NovelExtension.Avail
         lifecycleScope.launch {
             val installed = plugin != null && manager.installLnReaderPlugin(plugin)
             installEnded(ext, installed)
-            snackString(if (installed) "Extension installed" else "Installation failed")
+            snackString(getString(if (installed) R.string.extension_installed else R.string.extension_install_failed))
         }
         return true
     }

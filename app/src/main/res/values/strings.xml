@@ -429,6 +429,8 @@
     <string name="extensions_empty_repos_manga">No manga repositories</string>
     <string name="extensions_empty_repos_novel">No novel repositories</string>
     <string name="extensions_empty_available">No extensions found</string>
+    <string name="extensions_empty_all_installed">All installed</string>
+    <string name="extensions_empty_all_installed_subtitle">Every extension from your repositories is already installed.</string>
     <string name="extensions_empty_search">No results for “%1$s”</string>
     <string name="extensions_empty_installed_subtitle">Browse available extensions to install a source.</string>
     <string name="extensions_empty_repos_subtitle">Add a repository to browse and install extensions.</string>
@@ -757,6 +759,7 @@
     <string name="installation_complete">Installation complete</string>
     <string name="extension_has_been_installed">The extension has been successfully installed.</string>
     <string name="extension_installed">Extension installed</string>
+    <string name="extension_install_failed">Couldn\'t install extension</string>
     <string name="installed">Installed</string>
     <string name="error_message">Error: %1$s</string>
     <string name="install_step">Step: %1$s</string>

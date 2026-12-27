@@ -428,7 +428,8 @@ class TorrentHttpServer(
                         }
                         if (bytesRead <= 0) {
                             Logger.log("TorrentHttpServer: Failed to read from disk at position $currentPosition after $readAttempts attempts")
-                            break
+                            // Going on with the next piece would leave a hole in the stream.
+                            throw java.io.IOException("Torrent data unreadable at $currentPosition")
                         }
                         out.write(buffer, 0, bytesRead)
                         bytesSent += bytesRead

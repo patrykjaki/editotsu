@@ -58,5 +58,9 @@ class ExtensionRowTextTest {
     @Test
     fun `available page with repositories but no items`() {
         assertEquals(Kind.NO_AVAILABLE, ExtensionEmptyState.kind(0, "", installedPage = false, hasRepos = true))
+        assertEquals(
+            Kind.ALL_INSTALLED,
+            ExtensionEmptyState.kind(0, "", installedPage = false, hasRepos = true, allInstalled = true),
+        )
     }
 }

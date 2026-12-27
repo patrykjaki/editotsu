@@ -26,5 +26,7 @@ class MangaExtensionsFragment : AvailableExtensionsFragment<MangaExtension.Avail
         get() = manager.availableExtensionsFlow
             .withoutInstalled(manager.installedExtensionsFlow) { new, old -> new.pkgName == old.pkgName }
 
+    override val hasOffers get() = manager.availableExtensionsFlow.value.isNotEmpty()
+
     override fun install(ext: MangaExtension.Available) = manager.installExtension(ext)
 }

@@ -33,6 +33,9 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
 
     /** What the repositories offer, without what is installed already. */
     protected abstract val available: Flow<List<T>>
+
+    /** True if the repositories offer anything at all, installed or not. */
+    protected abstract val hasOffers: Boolean
     protected abstract fun install(ext: T): Observable<InstallStep>
     protected open fun onInstalled() {}
 
@@ -54,7 +57,8 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
 
     private val loadStateListener: (CombinedLoadStates) -> Unit = { states ->
         bindingOrNull?.let {
-            ExtensionEmptyState.onLoadStates(it.toEmptyViews(), states, adapter.itemCount, type, searchQuery)
+            ExtensionEmptyState.onLoadStates(it.toEmptyViews(), states, adapter.itemCount, type, searchQuery,
+                allInstalled = hasOffers && viewModel.notInstalled == 0)
             (activity as? ExtensionsActivity)?.showLanguageChip()
         }
     }
@@ -106,7 +110,7 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
                     installEnded(ext, installed = false)
                     steps.onError(error) {}
                 },
-                { steps.onComplete { installEnded(ext, installed = true) } },
+                { steps.onComplete { installed -> installEnded(ext, installed) } },
             )
     }
 

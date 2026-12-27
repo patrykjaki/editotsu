@@ -4,51 +4,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * MAX MERGE M7B: tracker-merge measurement. Upstream 28cbfba3 carries 10
- * default trackers; the local set must remain a strict superset after the
- * merge (25 + internetwarriors + openbts = 27), duplicate-free, all valid
- * announce URLs. Peer-discovery effect itself is device-only OPEN debt.
- * torrent-stream-speed r5 added exodus (and site-run trackers, removed
- * since along with one other site-run entry) = 26, all generic public.
- */
 class TorrentTrackersTest {
 
-    private val upstreamTen = listOf(
-        "udp://tracker.opentrackr.org:1337/announce",
-        "udp://open.stealth.si:80/announce",
-        "udp://tracker.torrent.eu.org:451/announce",
-        "udp://explodie.org:6969/announce",
-        "udp://tracker.moeking.me:6969/announce",
-        "udp://tracker.coppersurfer.tk:6969/announce",
-        "http://tracker.openbittorrent.com:80/announce",
-        "udp://opentracker.i2p.rocks:6969/announce",
-        "udp://tracker.internetwarriors.net:1337/announce",
-        "udp://tracker.openbts.com:6969/announce"
-    )
-
+    /** Each dead or extra tracker is one more name to look up before the first peer is found. */
     @Test
-    fun `local set is strict superset of upstream ten`() {
-        val local = TORRENT_DEFAULT_TRACKERS.toSet()
-        assertTrue(local.containsAll(upstreamTen))
-        assertTrue(local.size > upstreamTen.size)
+    fun `the list stays short and without duplicates`() {
+        assertTrue(TORRENT_DEFAULT_TRACKERS.size in 5..12)
+        assertEquals(TORRENT_DEFAULT_TRACKERS.size, TORRENT_DEFAULT_TRACKERS.toSet().size)
     }
 
     @Test
-    fun `merged additions present`() {
-        assertTrue(TORRENT_DEFAULT_TRACKERS.contains("udp://tracker.internetwarriors.net:1337/announce"))
-        assertTrue(TORRENT_DEFAULT_TRACKERS.contains("udp://tracker.openbts.com:6969/announce"))
-    }
-
-    @Test
-    fun `exact size and no duplicates`() {
-        assertEquals(26, TORRENT_DEFAULT_TRACKERS.size)
-        assertEquals(26, TORRENT_DEFAULT_TRACKERS.toSet().size)
+    fun `trackers that no longer answer are not added back`() {
+        val gone = listOf(
+            "openbittorrent", "gamehub", "i2p.rocks", "moeking", "tamersunion", "coppersurfer",
+            "leechers-paradise", "zsw.ca", "cyberia", "lanta-net", "renfed", "n1ed", "altrosky", "openbts",
+        )
+        assertEquals(emptyList<String>(), TORRENT_DEFAULT_TRACKERS.filter { t -> gone.any { it in t } })
     }
 
     @Test
     fun `all entries are valid announce urls`() {
-        val pattern = Regex("^(udp|https?)://[^/\\s]+(/[^\\s]*)?/announce$")
+        val pattern = Regex("^(udp|https?)://[^/\\s]+/announce$")
         TORRENT_DEFAULT_TRACKERS.forEach { tracker ->
             assertTrue("invalid tracker URL: $tracker", pattern.matches(tracker))
         }

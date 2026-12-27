@@ -14,14 +14,21 @@ import com.google.android.material.button.MaterialButton
 
 /** Icon, copy, loading skeleton and action shown in place of an empty extension list. */
 object ExtensionEmptyState {
-    enum class Kind { NONE, NO_MATCH, NO_INSTALLED, NO_REPOS, NO_AVAILABLE }
+    enum class Kind { NONE, NO_MATCH, NO_INSTALLED, NO_REPOS, NO_AVAILABLE, ALL_INSTALLED }
 
-    fun kind(itemCount: Int, query: String, installedPage: Boolean, hasRepos: Boolean): Kind =
+    fun kind(
+        itemCount: Int,
+        query: String,
+        installedPage: Boolean,
+        hasRepos: Boolean,
+        allInstalled: Boolean = false,
+    ): Kind =
         when {
             itemCount > 0 -> Kind.NONE
             query.isNotBlank() -> Kind.NO_MATCH
             installedPage -> Kind.NO_INSTALLED
             !hasRepos -> Kind.NO_REPOS
+            allInstalled -> Kind.ALL_INSTALLED
             else -> Kind.NO_AVAILABLE
         }
 
@@ -49,6 +56,7 @@ object ExtensionEmptyState {
         itemCount: Int,
         type: MediaType,
         query: String,
+        allInstalled: Boolean,
     ) {
         if (states.refresh is LoadState.Loading) {
             views.loading?.isVisible = itemCount == 0
@@ -56,7 +64,7 @@ object ExtensionEmptyState {
             return
         }
         views.loading?.isVisible = false
-        render(views, type, query, kind(itemCount, query, false, repositories(type).isNotEmpty()))
+        render(views, type, query, kind(itemCount, query, false, repositories(type).isNotEmpty(), allInstalled))
     }
 
     fun onInstalledList(views: Views, itemCount: Int, type: MediaType, query: String) {
@@ -98,6 +106,7 @@ object ExtensionEmptyState {
                     MediaType.NOVEL -> R.string.extensions_empty_repos_novel
                 }
             )
+            Kind.ALL_INSTALLED -> context.getString(R.string.extensions_empty_all_installed)
             else -> context.getString(R.string.extensions_empty_available)
         }
         views.subtitle.text = context.getString(
@@ -105,6 +114,7 @@ object ExtensionEmptyState {
                 Kind.NO_MATCH -> R.string.extensions_empty_search_subtitle
                 Kind.NO_INSTALLED -> R.string.extensions_empty_installed_subtitle
                 Kind.NO_REPOS -> R.string.extensions_empty_repos_subtitle
+                Kind.ALL_INSTALLED -> R.string.extensions_empty_all_installed_subtitle
                 else -> R.string.extensions_empty_available_subtitle
             }
         )
@@ -116,12 +126,12 @@ object ExtensionEmptyState {
             Kind.NO_REPOS -> views.action.setAction(
                 R.drawable.ic_add, R.string.extensions_empty_add_repository
             ) { activity?.openRepositories(type) }
-            Kind.NO_AVAILABLE -> views.action.setAction(
+            Kind.NO_AVAILABLE, Kind.ALL_INSTALLED -> views.action.setAction(
                 R.drawable.ic_round_source_24, R.string.extensions_menu_repositories
             ) { activity?.openRepositories(type) }
             else -> views.action.setOnClickListener(null)
         }
         views.action.isVisible = activity != null &&
-            (kind == Kind.NO_INSTALLED || kind == Kind.NO_REPOS || kind == Kind.NO_AVAILABLE)
+            kind != Kind.NO_MATCH
     }
 }

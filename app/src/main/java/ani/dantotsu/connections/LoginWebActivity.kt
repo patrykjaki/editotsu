@@ -31,6 +31,7 @@ class LoginWebActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var progress: LinearProgressIndicator
     private lateinit var openInBrowserButton: android.widget.ImageButton
+    private lateinit var reloadButton: android.widget.ImageButton
     private var finishing = false
     private lateinit var signingIn: View
 
@@ -90,6 +91,11 @@ class LoginWebActivity : AppCompatActivity() {
                     .apply { marginStart = (4 * dp).toInt() })
             // If the page will not load here, finish the login in the browser instead.
             openInBrowserButton = iconButton(R.drawable.ic_round_open_in_new_24, R.string.open_in_browser) { openInBrowser(url) }
+            // The services' own check sometimes fails on the first load and asks for a refresh.
+            reloadButton = iconButton(R.drawable.ic_round_refresh_24, R.string.reload) { web.reload() }
+            addView(reloadButton,
+                FrameLayout.LayoutParams(size, size, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL)
+                    .apply { marginEnd = (52 * dp).toInt() })
             addView(openInBrowserButton,
                 FrameLayout.LayoutParams(size, size, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL)
                     .apply { marginEnd = (4 * dp).toInt() })
@@ -147,8 +153,10 @@ class LoginWebActivity : AppCompatActivity() {
         if (finishing) return true
         finishing = true
         if (::openInBrowserButton.isInitialized) {
-            openInBrowserButton.isEnabled = false
-            openInBrowserButton.visibility = View.INVISIBLE
+            listOf(reloadButton, openInBrowserButton).forEach {
+                it.isEnabled = false
+                it.visibility = View.INVISIBLE
+            }
         }
         web.visibility = View.INVISIBLE
         progress.visibility = View.GONE
