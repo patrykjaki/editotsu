@@ -66,6 +66,7 @@ class App : Application() {
     }
 
     val mFTActivityLifecycleCallbacks = FTActivityLifecycleCallbacks()
+    private var crashHandler: FinalExceptionHandler? = null
 
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
@@ -91,7 +92,7 @@ class App : Application() {
         Injekt.addSingletonFactory<CrashlyticsInterface> { crashlytics }
         crashlytics.initialize(this)
         Logger.init(this)
-        Thread.setDefaultUncaughtExceptionHandler(FinalExceptionHandler())
+        crashHandler = FinalExceptionHandler().also { it.install() }
         if (BuildConfig.TORRENT_BENCH) {
             ani.dantotsu.torrent.bench.TorrentBenchHook.install(this)
         }
@@ -302,6 +303,7 @@ class App : Application() {
         override fun onActivityResumed(p0: Activity) {
             currentActivity = p0
             resumed.add(p0)
+            crashHandler?.install()
             // MAX MERGE M3: device-font walk for already-inflated trees
             // (tag-guarded; cannot accumulate listeners).
             ani.dantotsu.applySystemFont(p0)
@@ -309,6 +311,7 @@ class App : Application() {
 
         override fun onActivityPaused(p0: Activity) {
             resumed.remove(p0)
+            crashHandler?.install()
             // a hidden page made again (theme change) resumes and stops over the one on screen
             if (currentActivity === p0) resumed.lastOrNull()?.let { currentActivity = it }
         }

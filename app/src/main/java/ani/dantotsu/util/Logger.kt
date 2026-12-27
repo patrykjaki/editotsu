@@ -223,6 +223,11 @@ class FinalExceptionHandler : Thread.UncaughtExceptionHandler {
     // transaction); 48K chars each keeps the pair near 200 KB.
     private val MAX_STACK_TRACE_SIZE = 48_000
 
+    /** Android's web view puts its own handler in front of this one, which ends the app without the crash page. */
+    fun install() {
+        if (Thread.getDefaultUncaughtExceptionHandler() !== this) Thread.setDefaultUncaughtExceptionHandler(this)
+    }
+
     override fun uncaughtException(t: Thread, e: Throwable) {
         val stackTraceString = Log.getStackTraceString(e)
         Injekt.get<CrashlyticsInterface>().logException(e)

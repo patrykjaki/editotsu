@@ -12,6 +12,10 @@ object SearchFilterPolicy {
     const val DEFAULT_SORT = "POPULARITY_DESC"
     const val MIN_YEAR = 1970
 
+    /** AniList finds nothing for its adult genre unless the search asks for adult titles. */
+    fun searchesAdult(isAdult: Boolean, genres: List<String>?): Boolean =
+        isAdult || genres.orEmpty().any { it.equals("hentai", ignoreCase = true) }
+
     enum class Facet {
         GENRES_TAGS,
         ADULT,

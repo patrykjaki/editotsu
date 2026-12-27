@@ -37,6 +37,7 @@ import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.GenreTagGroups
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.Studio
 import ani.dantotsu.others.MalScraper
 import ani.dantotsu.connections.mal.MAL
@@ -1675,7 +1676,7 @@ class AnilistQueries {
         hd: Boolean = false,
         adultOnly: Boolean = false
     ): AniMangaSearchResults? {
-        val effectiveAdult = if (adultOnly) true else isAdult
+        val effectiveAdult = adultOnly || SearchFilterPolicy.searchesAdult(isAdult, genres)
         val variables = """{"type":"$type","isAdult":$effectiveAdult
             ${if (onList != null) ""","onList":$onList""" else ""}
             ${if (page != null) ""","page":"$page"""" else ""}

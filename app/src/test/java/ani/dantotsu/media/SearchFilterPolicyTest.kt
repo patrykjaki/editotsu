@@ -152,6 +152,14 @@ class SearchFilterPolicyTest {
     }
 
     @Test
+    fun `the adult genre always searches adult titles`() {
+        assertTrue(SearchFilterPolicy.searchesAdult(false, listOf("Romance", "Hentai")))
+        assertTrue(SearchFilterPolicy.searchesAdult(true, null))
+        assertFalse(SearchFilterPolicy.searchesAdult(false, listOf("Romance")))
+        assertFalse(SearchFilterPolicy.searchesAdult(false, null))
+    }
+
+    @Test
     fun `year grid shows only the chosen decade`() {
         val years = SearchFilterPolicy.yearsDescending(2027)
         assertEquals((2027 downTo 2020).toList(), SearchFilterPolicy.yearsInDecade(years, 2020))
