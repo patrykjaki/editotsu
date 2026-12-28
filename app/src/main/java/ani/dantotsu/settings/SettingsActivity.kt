@@ -180,6 +180,9 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             loginGithub.setOnClickListener {
                 openLinkInBrowser(getString(R.string.github))
             }
+            settingsDiscord.setOnClickListener {
+                openLinkInBrowser(getString(R.string.discord_invite))
+            }
 
 
             settingsLogo.play()

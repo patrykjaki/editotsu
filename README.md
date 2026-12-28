@@ -7,6 +7,7 @@
   <p align="center">
     <img src="https://img.shields.io/badge/platforms-Android%208.0%2B-00AE9F?labelColor=162129&color=1b2a33&style=for-the-badge" alt="Android 8.0+"/>
     <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-UPL%20%2F%20GPLv3-1b2a33?labelColor=162129&style=for-the-badge" alt="License"/></a>
+    <a href="https://discord.gg/eSbwDzfHSH"><img src="https://img.shields.io/badge/discord-join-1b2a33?labelColor=162129&style=for-the-badge&logo=discord&logoColor=white" alt="Discord"/></a>
     <a href="https://github.com/patrykjaki/editotsu/stargazers"><img src="https://img.shields.io/github/stars/patrykjaki/editotsu?style=for-the-badge&labelColor=162129&color=1b2a33" alt="Stars"/></a>
   </p>
 </div>

@@ -247,6 +247,17 @@
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/github_name" />
 
+                <ImageView
+                    android:id="@+id/settingsDiscord"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_margin="8dp"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_discord"
+                    app:tint="?attr/colorOnBackground"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/discord_server" />
+
             </LinearLayout>
 
             <TextView
