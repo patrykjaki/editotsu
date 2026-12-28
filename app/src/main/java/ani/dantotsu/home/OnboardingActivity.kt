@@ -9,12 +9,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.animation.PathInterpolator
-import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -53,6 +52,8 @@ import ani.dantotsu.databinding.ViewOnboardingHeaderBinding
 import ani.dantotsu.hasNotificationPermission
 import ani.dantotsu.initActivity
 import ani.dantotsu.media.MediaType
+import ani.dantotsu.onDone
+import ani.dantotsu.toast
 import ani.dantotsu.others.ShapeMorphView
 import ani.dantotsu.settings.AddRepositoryBottomSheet
 import ani.dantotsu.settings.AppearanceScreen
@@ -123,11 +124,12 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
 
     private val notifPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            // After two refusals Android stops asking and answers at once; settings is the way left.
-            if (!granted && !notifRationaleBefore && !canExplainNotifications()) openNotificationSettings()
+            val tookMs = SystemClock.elapsedRealtime() - notifAskedAt
+            if (!granted && refusedForGood(notifRationaleBefore, canExplainNotifications(), tookMs)) openNotificationSettings()
             permissionsBinding?.let(::bindPermissions)
         }
     private var notifRationaleBefore = false
+    private var notifAskedAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -630,6 +632,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 done = hasNotificationPermission(this),
             ) {
                 notifRationaleBefore = canExplainNotifications()
+                notifAskedAt = SystemClock.elapsedRealtime()
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -653,7 +656,10 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 R.string.onboarding_perm_links_title,
                 getString(R.string.onboarding_perm_links_desc),
                 done = LinkHandling.isOn(this),
-            ) { LinkHandling.openSettings(this) }
+            ) {
+                LinkHandling.openSettings(this)
+                toast(R.string.onboarding_perm_links_hint)
+            }
         }
         val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
         bindRow(
@@ -725,7 +731,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                         listOf(
                             actionRow(
                                 "done_home",
-                                R.string.onboarding_next_home_title,
+                                R.string.settings_appearance,
                                 R.string.onboarding_next_home_desc,
                                 R.drawable.ic_round_grid_view_24,
                                 opensScreen = true,
@@ -736,7 +742,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                             },
                             actionRow(
                                 "done_player",
-                                R.string.onboarding_next_player_title,
+                                R.string.settings_player,
                                 R.string.onboarding_next_player_desc,
                                 R.drawable.ic_round_high_quality_24,
                                 opensScreen = true,
@@ -747,7 +753,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                             },
                             actionRow(
                                 "done_reader",
-                                R.string.onboarding_next_reader_title,
+                                R.string.settings_reading,
                                 R.string.onboarding_next_reader_desc,
                                 R.drawable.ic_round_reader_settings,
                                 opensScreen = true,
@@ -758,7 +764,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                             },
                             actionRow(
                                 "done_sources",
-                                R.string.onboarding_next_sources_title,
+                                R.string.settings_sources,
                                 R.string.onboarding_next_sources_desc,
                                 R.drawable.ic_extension,
                                 opensScreen = true,
@@ -769,7 +775,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                             },
                             actionRow(
                                 "done_faq",
-                                R.string.onboarding_next_faq_title,
+                                R.string.faq,
                                 R.string.onboarding_next_faq_desc,
                                 R.drawable.ic_round_help_24,
                                 opensScreen = true,
@@ -862,6 +868,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
         }
 
+        // the keyboard would cover it
+        fun showStatus(@StringRes text: Int) {
+            hideKeyboard()
+            b.onboardingRepoStatus.isVisible = true
+            b.onboardingRepoStatusText.setText(text)
+        }
+
         fun submitRepo() {
             if (!b.onboardingRepoAddButton.isEnabled) return
             val raw = b.onboardingRepoInput.text?.toString()?.trim().orEmpty()
@@ -875,8 +888,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 if (CloudstreamRepositoryManager.hasRepository(raw)) {
                     b.onboardingRepoInputLayout.error = null
                     b.onboardingRepoInputLayout.isErrorEnabled = false
-                    b.onboardingRepoStatus.isVisible = true
-                    b.onboardingRepoStatusText.setText(R.string.onboarding_repo_already_added)
+                    showStatus(R.string.onboarding_repo_already_added)
                     return
                 }
                 b.onboardingRepoInputLayout.error = null
@@ -896,8 +908,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                         if (repo != null) {
                             CloudstreamExtensionManager.requestRefresh()
                             b.onboardingRepoInput.text?.clear()
-                            b.onboardingRepoStatus.isVisible = true
-                            b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
+                            showStatus(R.string.onboarding_repo_added)
                         } else {
                             b.onboardingRepoInputLayout.isErrorEnabled = true
                             b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_cloudstream_error)
@@ -919,15 +930,13 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             b.onboardingRepoInputLayout.isErrorEnabled = false
             val finalUrl = AddRepositoryBottomSheet.getRepoUrl(raw)
             if (AddRepositoryBottomSheet.hasRepo(finalUrl, mediaType)) {
-                b.onboardingRepoStatus.isVisible = true
-                b.onboardingRepoStatusText.setText(R.string.onboarding_repo_already_added)
+                showStatus(R.string.onboarding_repo_already_added)
                 return
             }
             AddRepositoryBottomSheet.addRepoWarning(this) {
                 AddRepositoryBottomSheet.addRepo(finalUrl, mediaType)
                 b.onboardingRepoInput.text?.clear()
-                b.onboardingRepoStatus.isVisible = true
-                b.onboardingRepoStatusText.setText(R.string.onboarding_repo_added)
+                showStatus(R.string.onboarding_repo_added)
             }
         }
 
@@ -946,16 +955,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingRepoInputLayout.isErrorEnabled = false
             }
         }
-        b.onboardingRepoInput.setOnEditorActionListener { _, action, event ->
-            if (action == EditorInfo.IME_ACTION_DONE ||
-                (event?.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_ENTER)
-            ) {
-                submitRepo()
-                true
-            } else {
-                false
-            }
-        }
+        b.onboardingRepoInput.onDone(::submitRepo)
         b.onboardingRepoAddButton.setOnClickListener { submitRepo() }
     }
 
@@ -1016,3 +1016,12 @@ internal fun onboardingStyleSection(): Section {
     val rows = (AppearanceScreen.sections() + PlayerScreen.sections()).flatMap { it.rows }.associateBy { it.id }
     return Section(0, ONBOARDING_STYLE_ROWS.map(rows::getValue))
 }
+
+/**
+ * Whether Android no longer shows its own question: after two refusals it answers at once. A question
+ * closed without an answer looks the same, except that a person needs longer than [ANDROID_ANSWERS_MS].
+ */
+internal fun refusedForGood(rationaleBefore: Boolean, rationaleAfter: Boolean, tookMs: Long): Boolean =
+    !rationaleBefore && !rationaleAfter && tookMs < ANDROID_ANSWERS_MS
+
+private const val ANDROID_ANSWERS_MS = 700L

@@ -28,12 +28,11 @@ import ani.dantotsu.snackString
  */
 enum class NavTab(
     val id: String,
+    /** Also the title of its page; short, for a tab is only 58dp wide. */
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
     /** Index in the main screen's pager. */
     val page: Int,
-    /** For the bar, where a tab is only 58dp wide. */
-    @param:StringRes val shortLabel: Int = label,
     /** How the page is made; the main screen makes the first four itself. */
     val newPage: (() -> Fragment)? = null,
     /** The same page as a screen of its own, for when it isn't in the bar. */
@@ -50,7 +49,7 @@ enum class NavTab(
         screen = SearchActivity::class.java, needsInternet = true,
     ),
     DOWNLOADS(
-        "downloads", R.string.downloads, R.drawable.ic_download_24, page = 4, shortLabel = R.string.nav_downloads,
+        "downloads", R.string.nav_downloads, R.drawable.ic_download_24, page = 4,
         newPage = ::DownloadsPage, screen = DownloadQueueActivity::class.java,
     ),
     CALENDAR(
@@ -58,16 +57,16 @@ enum class NavTab(
         newPage = ::CalendarPage, screen = CalendarActivity::class.java, needsInternet = true,
     ),
     THEMES(
-        "themes", R.string.anime_themes_title, R.drawable.ic_round_audiotrack_24, page = 6, shortLabel = R.string.nav_themes,
+        "themes", R.string.nav_themes, R.drawable.ic_round_audiotrack_24, page = 6,
         newPage = ::ThemesPage, screen = ThemesActivity::class.java,
     ),
     FEED(
-        "feed", R.string.activities, R.drawable.inbox_empty, page = 7, shortLabel = R.string.nav_feed,
+        "feed", R.string.nav_feed, R.drawable.inbox_empty, page = 7,
         newPage = ::FeedPage, screen = FeedActivity::class.java, needsInternet = true, needsAnilist = true,
     ),
     NOTIFICATIONS(
-        "notifications", R.string.notifications, R.drawable.ic_round_notifications_none_24, page = 8,
-        shortLabel = R.string.nav_notifications, newPage = ::NotificationsPage, screen = NotificationActivity::class.java,
+        "notifications", R.string.nav_notifications, R.drawable.ic_round_notifications_none_24, page = 8,
+        newPage = ::NotificationsPage, screen = NotificationActivity::class.java,
         needsInternet = true, needsAnilist = true, needsAccount = true,
     );
 

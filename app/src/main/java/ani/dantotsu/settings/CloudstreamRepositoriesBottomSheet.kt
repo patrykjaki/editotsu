@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -13,6 +12,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import ani.dantotsu.onDone
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.cloudstream.CloudstreamExtensionManager
@@ -104,14 +104,7 @@ class CloudstreamRepositoriesBottomSheet : BottomSheetDialogFragment() {
         binding.repositoriesEmptyText.setText(R.string.cloudstream_no_repositories)
 
         binding.addButton.setOnClickListener { submit() }
-        binding.repositoryInput.setOnEditorActionListener { _, action, _ ->
-            if (action == EditorInfo.IME_ACTION_DONE) {
-                submit()
-                true
-            } else {
-                false
-            }
-        }
+        binding.repositoryInput.onDone(::submit)
 
         loadRepositories()
     }

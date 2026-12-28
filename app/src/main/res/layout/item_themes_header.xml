@@ -36,7 +36,7 @@
             android:fontFamily="@font/poppins_bold"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="@string/anime_themes_title"
+            android:text="@string/nav_themes"
             android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             app:autoSizeMaxTextSize="20sp"

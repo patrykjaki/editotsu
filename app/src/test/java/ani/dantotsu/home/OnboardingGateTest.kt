@@ -12,6 +12,14 @@ import org.junit.Test
 class OnboardingGateTest {
 
     @Test
+    fun opensAndroidsSettingsOnlyWhenItStoppedAsking() {
+        assertTrue(refusedForGood(rationaleBefore = false, rationaleAfter = false, tookMs = 80))
+        assertFalse("closed without an answer", refusedForGood(rationaleBefore = false, rationaleAfter = false, tookMs = 1500))
+        assertFalse("the first no", refusedForGood(rationaleBefore = false, rationaleAfter = true, tookMs = 1500))
+        assertFalse("the second no", refusedForGood(rationaleBefore = true, rationaleAfter = false, tookMs = 1500))
+    }
+
+    @Test
     fun showsOnlyOnFreshInstallWithoutViewIntent() {
         assertTrue(
             OnboardingGate.shouldShow(

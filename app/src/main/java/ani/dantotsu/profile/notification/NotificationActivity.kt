@@ -6,6 +6,7 @@ import ani.dantotsu.bottomBarOrNull
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.others.NavTab
 import ani.dantotsu.others.PageActivity
 import ani.dantotsu.profile.SectionsPage
 import ani.dantotsu.profile.notification.NotificationFragment.Companion.NotificationType
@@ -14,7 +15,7 @@ import ani.dantotsu.settings.saving.PrefName
 
 class NotificationActivity : PageActivity(::NotificationsPage)
 
-class NotificationsPage : SectionsPage(R.string.notifications) {
+class NotificationsPage : SectionsPage(NavTab.NOTIFICATIONS.label) {
 
     private class Kind(val type: NotificationType, val icon: Int, val label: Int, val unread: PrefName)
 

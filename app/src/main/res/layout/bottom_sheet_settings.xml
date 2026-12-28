@@ -172,7 +172,7 @@
             style="@style/Widget.Editotsu.Button.SheetRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="@string/activities"
+            android:text="@string/nav_feed"
             app:icon="@drawable/inbox_empty" />
 
         <com.google.android.material.button.MaterialButton
@@ -188,7 +188,7 @@
             style="@style/Widget.Editotsu.Button.SheetRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="@string/anime_themes_title"
+            android:text="@string/nav_themes"
             app:icon="@drawable/ic_round_audiotrack_24" />
 
         <com.google.android.material.button.MaterialButton
@@ -196,7 +196,7 @@
             style="@style/Widget.Editotsu.Button.SheetRow"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="@string/download_queue"
+            android:text="@string/nav_downloads"
             app:icon="@drawable/ic_download_24" />
 
         <com.google.android.material.button.MaterialButton

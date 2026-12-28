@@ -123,7 +123,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
             view.contentDescription = name
             TabSlot(view, view.findViewById(R.id.navTabIcon), view.findViewById(R.id.navTabLabel), view.findViewById(R.id.navTabDot)).apply {
                 icon.setImageResource(tab.icon)
-                label.setText(tab.shortLabel)
+                label.setText(tab.label)
             }
         }
         profileSlot = findViewById(R.id.navActionProfile)

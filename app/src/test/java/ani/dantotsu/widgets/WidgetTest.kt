@@ -245,9 +245,9 @@ class WidgetTest {
     @Test
     fun `holding the app icon offers the last title, unless the app is locked`() {
         fun labels() = AppShortcuts.build(context, ThemeManager.themedContext(context, true)).map { it.shortLabel }
-        assertEquals(listOf("Search", "Calendar", "Downloads"), labels())
+        assertEquals(listOf("Search", "Calendar", "Saved"), labels())
         ContinueWidget.watching(context, "Show", null, "Episode 7", 1)
-        assertEquals(listOf("Show", "Search", "Calendar", "Downloads"), labels())
+        assertEquals(listOf("Show", "Search", "Calendar", "Saved"), labels())
         PrefManager.setVal(PrefName.AppPassword, "1234")
         assertEquals("Continue watching", labels().first())
 

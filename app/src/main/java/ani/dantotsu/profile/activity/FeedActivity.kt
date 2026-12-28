@@ -8,13 +8,14 @@ import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.forum.ForumFragment
 import ani.dantotsu.others.ExpressiveTabPill
+import ani.dantotsu.others.NavTab
 import ani.dantotsu.others.PageActivity
 import ani.dantotsu.profile.SectionsPage
 import ani.dantotsu.profile.activity.ActivityFragment.Companion.ActivityType
 
 class FeedActivity : PageActivity(::FeedPage)
 
-class FeedPage : SectionsPage(R.string.activities) {
+class FeedPage : SectionsPage(NavTab.FEED.label) {
 
     override val rememberAs = "lastFeedSection"
 

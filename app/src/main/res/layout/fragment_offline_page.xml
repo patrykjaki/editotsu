@@ -97,8 +97,8 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="4dp"
-                    android:contentDescription="@string/download_queue"
-                    android:tooltipText="@string/download_queue"
+                    android:contentDescription="@string/nav_downloads"
+                    android:tooltipText="@string/nav_downloads"
                     app:icon="@drawable/ic_download_24"
                     app:iconTint="?attr/colorOnSurfaceVariant"
                     tools:ignore="UnusedAttribute" />

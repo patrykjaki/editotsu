@@ -13,6 +13,7 @@ import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.tryWithSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +56,11 @@ enum class CoverShape(@param:StringRes val label: Int, @param:StyleRes val overl
             }
         }
 
-        private fun sampleCover(): String? =
+        private suspend fun sampleCover(): String? =
             Anilist.query.loadHomePageCacheStale()?.values?.firstNotNullOfOrNull { row -> row.firstNotNullOfOrNull { it.cover } }
+                ?: tryWithSuspend(snackbar = false) { Anilist.query.getMedia(EXAMPLE_ID)?.cover }
+
+        /** Frieren, for a new user whose Home is still empty. */
+        private const val EXAMPLE_ID = 154587
     }
 }

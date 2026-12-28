@@ -40,7 +40,7 @@
             android:fontFamily="@font/poppins_bold"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="@string/download_queue"
+            android:text="@string/nav_downloads"
             android:textColor="?attr/colorOnSurface"
             android:textSize="20sp"
             tools:ignore="UnusedAttribute" />

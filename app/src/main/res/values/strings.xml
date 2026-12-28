@@ -271,10 +271,10 @@
     <string name="theme_hidden_until">Hidden until episode %1$d</string>
     <string name="theme_flag_spoiler">Spoiler</string>
     <string name="theme_flag_nsfw">NSFW</string>
-    <string name="theme_pref_resolution">Theme resolution</string>
-    <string name="theme_pref_source">Theme source</string>
-    <string name="theme_pref_credits">Theme credits</string>
-    <string name="theme_pref_subtitles">Theme subtitles</string>
+    <string name="theme_pref_resolution">Song resolution</string>
+    <string name="theme_pref_source">Song source</string>
+    <string name="theme_pref_credits">Song credits</string>
+    <string name="theme_pref_subtitles">Song subtitles</string>
     <string name="theme_pref_desc">Openings and endings: %1$s</string>
     <string name="theme_opt_auto">Auto</string>
     <string name="theme_opt_480p_or_lower">480p or lower</string>
@@ -612,7 +612,7 @@
     <string name="prefer_dub">Prefer dubbed anime</string>
     <string name="none">None</string>
     <string name="add_custom_list">Add list</string>
-    <string name="selected_dns">Selected DNS</string>
+    <string name="selected_dns">DNS provider</string>
     <string name="anime_manga">Anime and manga</string>
     <string name="list_settings">List settings</string>
     <string name="dns_info">Change if your ISP blocks any source</string>
@@ -642,7 +642,7 @@
     <string name="dual_page_info">Shows two pages side by side. Works best when they\'re the same size.</string>
     <string name="true_colors">True colors</string>
     <string name="true_colors_info">Smoother color gradients, may be slower</string>
-    <string name="image_rotation">Image rotation</string>
+    <string name="image_rotation">Rotate pages with two fingers</string>
     <string name="hide_page_numbers">Hide page numbers</string>
     <string name="sort_by_title">Sort by title</string>
     <string name="sort_by_last_updated">Sort by last updated</string>
@@ -707,7 +707,7 @@
     <string name="always_continue_content">Continue right away</string>
     <string name="open_animanga_directly">Open anime/manga search directly</string>
     <string name="open_animanga_directly_info">Open anime/manga search on their respective pages directly</string>
-    <string name="search_source_list">Search next available source</string>
+    <string name="search_source_list">Try the next source automatically</string>
     <string name="timestamp_proxy_desc">Helps when skip times don\'t load</string>
     <string name="timestamp_proxy">Proxy for skip times</string>
     <string name="check_app_updates">Check for updates</string>
@@ -1057,7 +1057,7 @@
     <string name="faq_closed">Answer closed</string>
 
     <string name="question_20">How do AnimeThemes and radio work?</string>
-    <string name="answer_20">Open any anime and switch to the **Themes** tab to play its openings and endings. The two buttons at the top choose between **video** and **audio only**; audio keeps playing with the screen off.\n\nTap the heart to keep a song. Your favourites, and a shuffle radio of every show you finished, are under **Openings &amp; endings** in the account sheet (tap your avatar).</string>
+    <string name="answer_20">Open any anime and switch to the **Themes** tab to play its openings and endings. The two buttons at the top choose between **video** and **audio only**; audio keeps playing with the screen off.\n\nTap the heart to keep a song. Your favourites, and a shuffle radio of every show you finished, are under **Songs** in the account sheet (tap your avatar).</string>
 
     <string name="subscribed_notification">Subscribed! Receiving notifications, when new episodes are released on %1$s.</string>
     <string name="subscribe_prompt_title">Subscribe for updates?</string>
@@ -1121,7 +1121,7 @@
     <string name="force_legacy_installer">Force legacy installer</string>
     <string name="extensions_settings">Extensions</string>
     <string name="NSFWExtention">18+ extensions</string>
-    <string name="skip_loading_extension_icons">Skip loading extension icons</string>
+    <string name="skip_loading_extension_icons">Hide extension icons</string>
     <string name="use_material_you">Material You</string>
     <string name="use_app_theme">Use app theme</string>
     <string name="extension_specific_dns">Extension-specific DNS</string>
@@ -1293,7 +1293,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="anilist_notification_filters">Filter notifications</string>
     <string name="anilist_notifications_checking_time">AniList notifications update frequency: %1$s</string>
     <string name="comment_notification_checking_time">Comment notifications update frequency: %1$s</string>
-    <string name="activities">Activities &amp; forums</string>
     <string name="discord_rich_presence_desc">Show what you\'re watching or reading on your Discord profile.</string>
 
     <string name="incorrect_password">Incorrect password</string>
@@ -1364,13 +1363,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="most_favourite">Most favourite</string>
     <string name="trending_manhwa">Trending manhwa</string>
     <string name="liked_by">Liked by</string>
-    <string name="adult_only_content">Adult only content</string>
+    <string name="adult_only_content">18+ content only</string>
     <string name="dir_not_chosen">No folder chosen</string>
     <string name="dir_error">Your path could not be set</string>
     <string name="dir_access">Choose a downloads folder</string>
     <string name="dir_access_msg">Pick where Editotsu saves downloaded episodes and chapters.</string>
     <string name="change_download_location">Change download location</string>
-    <string name="rebuild_download_index">Rebuild download index</string>
+    <string name="rebuild_download_index">Find missing downloads</string>
     <string name="rebuild_download_index_desc">Adds downloaded files that are missing from your list</string>
     <string name="rebuild_download_index_msg">Scan the downloads folder and re-add anything missing from the list.\n\nUse this after reinstalling or switching builds, when your files are still on disk but no longer show up. Nothing is deleted.\n\nAnime and novels only: manga chapters are skipped, since a folder on disk cannot prove a chapter download completed.</string>
     <string name="rebuild_download_index_done">Recovered %1$d download(s)</string>
@@ -1530,7 +1529,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="settings_section_navigation">Navigation</string>
     <string name="settings_section_covers">Covers</string>
     <string name="settings_section_title_pages">Anime and manga pages</string>
-    <string name="player_swipes">Swipe sides</string>
+    <string name="player_swipes">Swipe controls</string>
     <string name="player_swipes_brightness_volume">Brightness left, volume right</string>
     <string name="player_swipes_volume_brightness">Volume left, brightness right</string>
     <string name="player_swipes_volume">Volume on both sides</string>
@@ -1799,7 +1798,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
 
     <string name="ext_installer_shizuku_stopped">Shizuku is not running or has stopped.</string>
 
-    <string name="download_queue">Downloads</string>
     <string name="download_queue_desc">Manage your downloaded content and queue</string>
     <string name="clear_queue">Clear queue</string>
     <string name="clear_queue_confirm">Are you sure you want to clear the download queue?</string>
@@ -1978,7 +1976,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="collapsed">Collapsed</string>
     <string name="storage_usage">Storage usage</string>
     <string name="storage_available_info">%1$s free of %2$s</string>
-    <string name="clear_cache">Clear temporary cache</string>
+    <string name="clear_cache">Clear cached images and lists</string>
     <string name="clear_cache_confirm">Removes cached images and lists; they reload when needed. Your downloads, settings and logins stay untouched.</string>
     <string name="cache_cleared">Cleared %1$s of cached data</string>
     <string name="cache_calculating">Calculating…</string>
@@ -2554,6 +2552,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_perm_install_desc">Install extension packages directly inside Editotsu.</string>
     <string name="onboarding_perm_links_title">AniList and MAL links</string>
     <string name="onboarding_perm_links_desc">Open their pages in Editotsu instead of the browser.</string>
+    <string name="onboarding_perm_links_hint">Add or turn on the AniList and MAL links</string>
     <string name="onboarding_perm_battery_title">Run in background</string>
     <string name="onboarding_perm_battery_desc">Keep downloads and auto-backups reliable.</string>
     <string name="onboarding_perm_grant">Allow</string>
@@ -2585,15 +2584,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_already_added">Already added</string>
     <string name="onboarding_done_title">You\'re all set</string>
     <string name="onboarding_done_subtitle">Fine-tune anything else now, or dive right in.</string>
-    <string name="onboarding_next_home_title">Appearance &amp; home</string>
     <string name="onboarding_next_home_desc">Home sections, cards, motion</string>
-    <string name="onboarding_next_player_title">Player &amp; GPU upscaling</string>
     <string name="onboarding_next_player_desc">Upscaling, subtitles, skips</string>
-    <string name="onboarding_next_reader_title">Reader settings</string>
     <string name="onboarding_next_reader_desc">Direction, layout, scaling</string>
-    <string name="onboarding_next_sources_title">Extensions &amp; sources</string>
     <string name="onboarding_next_sources_desc">Repositories, DNS, sources</string>
-    <string name="onboarding_next_faq_title">Tips &amp; FAQ</string>
     <string name="onboarding_next_faq_desc">Gestures, radio, rescue mode</string>
     <string name="onboarding_setup_guide">Setup guide</string>
     <string name="beta_migration_failed">Couldn\'t import from Editotsu β</string>

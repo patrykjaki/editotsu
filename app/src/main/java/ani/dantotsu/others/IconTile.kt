@@ -103,7 +103,7 @@ class IconTile(private val b: ItemIconTileBinding, @DrawableRes icon: Int, @Stri
         private const val ON_CORNER_DP = 16f
 
         /** Adds a tile to [grid]. */
-        fun into(grid: GridLayout, @DrawableRes icon: Int, @StringRes label: Int, @StringRes name: Int): IconTile {
+        fun into(grid: GridLayout, @DrawableRes icon: Int, @StringRes label: Int, @StringRes name: Int = label): IconTile {
             val tile = ItemIconTileBinding.inflate(LayoutInflater.from(grid.context), grid, false)
             grid.addTile(tile.root)
             return IconTile(tile, icon, label, name)

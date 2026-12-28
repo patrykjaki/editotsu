@@ -4,11 +4,9 @@ import android.content.Context
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -18,6 +16,7 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import ani.dantotsu.onDone
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.copyToClipboard
@@ -192,7 +191,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        binding.addButton.setOnClickListener {
+        fun submit() {
             val input = binding.repositoryInput.text?.toString()?.trim().orEmpty()
             val error = isValidUrl(input)
             if (error == null) {
@@ -203,23 +202,9 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        binding.repositoryInput.setOnEditorActionListener { textView, action, keyEvent ->
-            if (action == EditorInfo.IME_ACTION_DONE ||
-                (keyEvent?.action == KeyEvent.ACTION_UP && keyEvent.keyCode == KeyEvent.KEYCODE_ENTER)
-            ) {
-                val url = textView.text.toString().trim()
-                if (url.isNotBlank()) {
-                    val error = isValidUrl(url)
-                    if (error == null) {
-                        acceptUrl(url)
-                        return@setOnEditorActionListener true
-                    } else {
-                        binding.repositoryInputLayout.isErrorEnabled = true
-                        binding.repositoryInputLayout.error = error
-                    }
-                }
-            }
-            false
+        binding.addButton.setOnClickListener { submit() }
+        binding.repositoryInput.onDone {
+            if (!binding.repositoryInput.text.isNullOrBlank()) submit()
         }
     }
 
@@ -333,7 +318,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
                 if (mediaType == MediaType.NOVEL) {
                     if (!trimmed.removeSuffix("/").endsWith(".json", ignoreCase = true)) {
-                        return "URL must end with a .json file"
+                        return "Link must end in .json"
                     }
                 } else {
                     val clean = trimmed.removeSuffix("/")
@@ -342,7 +327,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
                         !clean.endsWith("index.json", ignoreCase = true) &&
                         !clean.endsWith("index.pb", ignoreCase = true)
                     ) {
-                        return "URL must end with repo.json or index.json or index.min.json or index.pb"
+                        return "Link must end in repo.json, index.json, index.min.json or index.pb"
                     }
                 }
                 return null
@@ -350,7 +335,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
             val parts = trimmed.split("/")
             if (parts.size !in 2..3) {
-                return "Must be a full URL or in format: username/repo[/branch]"
+                return "Enter a repository link or user/repo"
             }
 
             val username = parts[0]

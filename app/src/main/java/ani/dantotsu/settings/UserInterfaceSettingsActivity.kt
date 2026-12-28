@@ -159,7 +159,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             startTabRow(),
             actionRow(PrefName.NavTabs.name, R.string.nav_tabs, icon = R.drawable.ic_round_view_list_24,
                 keys = listOf(PrefName.NavTabs),
-                current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.shortLabel) } },
+                current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.label) } },
                 onClick = { host, _ -> editNavTabs(host) }),
             homeTopButtonRow(),
             switchRow(PrefName.ImmersiveMode, R.string.immersive_mode, R.string.immersive_mode_info,
@@ -321,12 +321,12 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         // a new tab goes where the last one was taken out, so Home stays where it is
         var freed = NavTab.MAX
         val tiles = NavTab.OPTIONAL.associateWith { tab ->
-            IconTile.into(b.navTabsTiles, tab.icon, tab.shortLabel, tab.label)
+            IconTile.into(b.navTabsTiles, tab.icon, tab.label)
         }
         /** Why [tab] can't be put in now, or null when it can. */
         fun obstacle(tab: NavTab): String? = when {
             tab in NavTab.shown() -> null
-            tab == top -> getString(R.string.nav_tabs_on_top, getString(tab.shortLabel))
+            tab == top -> getString(R.string.nav_tabs_on_top, getString(tab.label))
             tab.works() -> null
             else -> tab.accountProblem()?.let(::getString)
         }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.ContextThemeWrapper
@@ -24,6 +25,7 @@ import androidx.core.widget.ImageViewCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
+import ani.dantotsu.px
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -82,6 +84,8 @@ object ThemeSwatchPicker {
         ThemeManager.Companion.Theme.MONOCHROME,
     )
 
+    private const val COLOR_ROW_DP = 96f
+
     private var savedScrollPosition = -1
     private var savedScrollOffset = 0
     private var revealPicked = false
@@ -128,9 +132,9 @@ object ThemeSwatchPicker {
     internal fun presetDisplayName(theme: ThemeManager.Companion.Theme): String =
         theme.theme.substring(0, 1) + theme.theme.substring(1).lowercase()
 
-    private fun optionLabel(context: Context, option: Option, short: Boolean = false): String = when (option) {
+    private fun optionLabel(context: Context, option: Option): String = when (option) {
         Option.MaterialYou -> context.getString(R.string.use_material_you)
-        Option.Custom -> context.getString(if (short) R.string.theme_custom_short else R.string.use_custom_theme)
+        Option.Custom -> context.getString(R.string.theme_custom_short)
         is Option.Preset -> presetDisplayName(option.theme)
     }
 
@@ -237,7 +241,13 @@ object ThemeSwatchPicker {
                 lm.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset)
                 savedScrollPosition = -1
                 if (revealPicked) list.post {
-                    ThemeSwitch.afterFade { lm.findViewByPosition(options.indexOf(active))?.let { reveal(list, it) } }
+                    ThemeSwitch.afterFade {
+                        lm.findViewByPosition(options.indexOf(active))?.let { reveal(list, it) }
+                        // the color picker's row has just appeared below, maybe out of sight
+                        if (active == Option.Custom) {
+                            root.requestRectangleOnScreen(Rect(0, 0, root.width, root.height + COLOR_ROW_DP.px))
+                        }
+                    }
                 }
                 revealPicked = false
             } else {
@@ -423,7 +433,7 @@ object ThemeSwatchPicker {
                 else -> holder.badge.isVisible = false
             }
 
-            val label = optionLabel(ctx, option, short = true)
+            val label = optionLabel(ctx, option)
             holder.label.text = label
             holder.label.typeface = ResourcesCompat.getFont(
                 ctx,
@@ -436,7 +446,7 @@ object ThemeSwatchPicker {
                     else com.google.android.material.R.attr.colorOnSurfaceVariant,
                 )
             )
-            holder.card.contentDescription = optionLabel(ctx, option, short = false)
+            holder.card.contentDescription = label
             holder.card.isSelected = selected
             holder.card.setOnClickListener { onSelect(option, it) }
         }

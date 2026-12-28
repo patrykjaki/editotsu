@@ -5,7 +5,6 @@ import android.os.Build
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.copyToClipboard
-import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.rows.SettingsScreen
@@ -42,8 +41,6 @@ object AboutScreen : SettingsScreen("about", R.string.about, R.drawable.ic_round
                 }),
             actionRow("faq", R.string.faq, null, R.drawable.ic_round_help_24, opensScreen = true,
                 onClick = { host, _ -> host.activity.startActivity(Intent(host.activity, FAQActivity::class.java)) }),
-            actionRow("discord", R.string.discord_server, icon = R.drawable.ic_discord, opensScreen = true,
-                onClick = { host, _ -> openLinkInBrowser(host.activity.getString(R.string.discord_invite)) }),
             switchRow(PrefName.CheckUpdate, R.string.check_app_updates, R.string.check_app_updates_desc,
                 R.drawable.ic_round_new_releases_24, visible = googleOnly),
             actionRow("devs", R.string.devs, R.string.devs_desc, R.drawable.ic_round_person_24, opensScreen = true,

@@ -47,6 +47,7 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -60,6 +61,7 @@ import android.view.animation.AnimationSet
 import android.view.animation.OvershootInterpolator
 import android.view.animation.ScaleAnimation
 import android.view.animation.TranslateAnimation
+import android.view.inputmethod.EditorInfo
 import android.widget.HorizontalScrollView
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -1003,6 +1005,13 @@ private fun createPersonPlaceholderDrawable(context: Context): Drawable {
         @Deprecated("Deprecated in Java")
         override fun getOpacity(): Int = android.graphics.PixelFormat.OPAQUE
     }
+}
+
+/** Runs [action] once for the keyboard's done key or Enter; a hardware Enter reports its press and its release. */
+fun TextView.onDone(action: () -> Unit) = setOnEditorActionListener { _, id, event ->
+    if (id != EditorInfo.IME_ACTION_DONE && event?.keyCode != KeyEvent.KEYCODE_ENTER) return@setOnEditorActionListener false
+    if (event == null || event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) action()
+    true
 }
 
 fun ImageView.loadImage(url: String?, size: Int = 0) {

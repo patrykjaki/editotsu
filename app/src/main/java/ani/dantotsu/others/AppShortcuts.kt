@@ -87,7 +87,7 @@ object AppShortcuts {
             last,
             shortcut(SEARCH, context.getString(R.string.search), R.drawable.ic_round_search_24, intent(context, SEARCH), 1),
             shortcut(CALENDAR, context.getString(R.string.release_calendar), R.drawable.ic_round_calendar_today_24, intent(context, CALENDAR), 2),
-            shortcut(DOWNLOADS, context.getString(R.string.downloads), R.drawable.ic_download_24, intent(context, DOWNLOADS), 3),
+            shortcut(DOWNLOADS, context.getString(NavTab.DOWNLOADS.label), R.drawable.ic_download_24, intent(context, DOWNLOADS), 3),
         )
     }
 

@@ -229,7 +229,7 @@
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
                                 android:clickable="true"
-                                android:contentDescription="@string/notifications"
+                                android:contentDescription="@string/nav_notifications"
                                 android:focusable="true"
                                 app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
                                 app:cardCornerRadius="24dp"
