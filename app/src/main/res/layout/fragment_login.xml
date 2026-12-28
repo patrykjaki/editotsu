@@ -155,6 +155,18 @@
                 app:iconSize="22dp"
                 app:iconTint="?attr/colorOnSurfaceVariant"
                 tools:ignore="UnusedAttribute" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/loginDiscord"
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/discord_server"
+                android:tooltipText="@string/discord_server"
+                app:icon="@drawable/ic_discord"
+                app:iconSize="22dp"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute" />
         </LinearLayout>
 
     </LinearLayout>
