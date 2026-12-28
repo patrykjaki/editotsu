@@ -12,6 +12,10 @@
   </p>
 </div>
 
+<p align="center">
+  <img src=".github/assets/screens.webp" alt="Editotsu on a phone: Home, a title page, the player, the calendar and home screen widgets" width="100%">
+</p>
+
 # Editotsu: AniList and MAL tracking client
 
 **Editotsu** is a fork of [Dantotsu](https://github.com/rebelonion/Dantotsu), "the best of the best",
@@ -102,6 +106,7 @@ cd editotsu
   style that Editotsu's E follows.
 - [mpv](https://mpv.io) and libmpv.
 - [AnimeThemes](https://animethemes.moe) for the themes database.
+- Rescue mode comes from Dantotsu's development branch.
 
 ## License
 
