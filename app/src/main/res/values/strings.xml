@@ -659,6 +659,7 @@
     <string name="total_repeats">Total repeats</string>
     <string name="custom_lists">Custom lists</string>
     <string name="donate_desc">Editotsu is built on Dantotsu.\nWant to support its original author, rebelonion?</string>
+    <string name="sponsor">Sponsor on GitHub</string>
     <string name="sponsor_dantotsu_author">Sponsor Dantotsu\'s author on GitHub</string>
     <string name="filter">Filter</string>
     <string name="filter_on_list">List filter</string>

@@ -164,7 +164,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import androidx.core.view.isVisible
 import androidx.core.net.toUri
-import kotlin.time.Duration.Companion.milliseconds
 
 
 var statusBarHeight = 0
@@ -1828,19 +1827,6 @@ fun openSettings(context: Context, channelId: String?): Boolean {
         context.startActivity(intent)
         true
     } else false
-}
-
-suspend fun View.pop() {
-    currActivity()?.runOnUiThread {
-        ObjectAnimator.ofFloat(this@pop, "scaleX", 1f, 1.25f).setDuration(120).start()
-        ObjectAnimator.ofFloat(this@pop, "scaleY", 1f, 1.25f).setDuration(120).start()
-    }
-    delay(120.milliseconds)
-    currActivity()?.runOnUiThread {
-        ObjectAnimator.ofFloat(this@pop, "scaleX", 1.25f, 1f).setDuration(100).start()
-        ObjectAnimator.ofFloat(this@pop, "scaleY", 1.25f, 1f).setDuration(100).start()
-    }
-    delay(100.milliseconds)
 }
 
 fun blurImage(imageView: ImageView, banner: String?) {

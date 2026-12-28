@@ -24,7 +24,6 @@ import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.others.AppUpdater
 import ani.dantotsu.others.CustomBottomDialog
-import ani.dantotsu.pop
 import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.settings.data.DataScreen
 import ani.dantotsu.settings.rows.RowAdapter
@@ -167,17 +166,10 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
                 }
             }
 
-            settingBuyMeCoffee.setOnClickListener {
-                lifecycleScope.launch {
-                    it.pop()
-                }
+            settingsSponsor.setOnClickListener {
                 openLinkInBrowser(getString(R.string.coffee))
             }
-            lifecycleScope.launch {
-                settingBuyMeCoffee.pop()
-            }
-
-            loginGithub.setOnClickListener {
+            settingsGithub.setOnClickListener {
                 openLinkInBrowser(getString(R.string.github))
             }
             settingsDiscord.setOnClickListener {
@@ -211,7 +203,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
                 run {
                     val now = System.currentTimeMillis()
                     val last = PrefManager.getVal<Long>(PrefName.DonatePromptShownAt)
-                    if (DonatePrompt.shouldShow(now, last, Random.nextInt(0, 100), recreated)) {
+                    val installed = packageManager.getPackageInfo(packageName, 0).firstInstallTime
+                    if (DonatePrompt.shouldShow(now, installed, last, Random.nextInt(0, 100), recreated)) {
                         PrefManager.setVal(PrefName.DonatePromptShownAt, now)
                         CustomBottomDialog.newInstance().apply {
                             title = this@SettingsActivity.getString(R.string.enjoying_app)
@@ -225,7 +218,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
                             }
 
                             setPositiveButton(this@SettingsActivity.getString(R.string.donate)) {
-                                settingBuyMeCoffee.performClick()
+                                settingsSponsor.performClick()
                                 dismiss()
                             }
                             show(supportFragmentManager, "dialog")
