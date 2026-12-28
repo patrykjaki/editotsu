@@ -88,14 +88,18 @@ enum class NavTab(
     /** Whether its page has anything to show right now. */
     fun opens(offline: Boolean): Boolean = !(offline && needsInternet) && works()
 
+    /** What to do about the account before it can be used, or null. */
+    @StringRes
+    fun accountProblem(): Int? = when {
+        needsAnilist && PrefManager.getVal(PrefName.RescueMode) -> R.string.rescue_mode_active
+        needsAccount && Anilist.token == null -> R.string.login_to_anilist_first
+        else -> null
+    }
+
     /** False, with a short message, when it can't be shown right now. */
     fun available(context: Context): Boolean {
-        val problem = when {
-            needsInternet && PrefManager.getVal(PrefName.OfflineMode) -> R.string.offline_mode
-            needsAnilist && PrefManager.getVal(PrefName.RescueMode) -> R.string.rescue_mode_active
-            needsAccount && Anilist.token == null -> R.string.login_to_anilist_first
-            else -> return true
-        }
+        val problem = if (needsInternet && PrefManager.getVal(PrefName.OfflineMode)) R.string.offline_mode
+        else accountProblem() ?: return true
         snackString(context.getString(problem))
         return false
     }

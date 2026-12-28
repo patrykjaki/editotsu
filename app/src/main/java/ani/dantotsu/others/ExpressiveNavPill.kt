@@ -184,6 +184,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
                 downY = ev.y
                 scrubbing = false
                 hoveredSlot = -1
+                // the sheet around the picker would follow a tab pulled down
+                if (arranging && tabAt(ev.x) != null) parent?.requestDisallowInterceptTouchEvent(true)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (moving != null) {
@@ -192,9 +194,13 @@ class ExpressiveNavPill @JvmOverloads constructor(
                 }
                 val dx = abs(ev.x - downX)
                 val dy = abs(ev.y - downY)
-                if (!scrubbing && dx > touchSlop && dx > dy) {
-                    if (!arranging) beginScrub(ev.x)
-                    else tabOrder.firstOrNull { downX >= viewOf(it).left && downX < viewOf(it).right }?.let(::beginMove)
+                if (arranging) {
+                    if (maxOf(dx, dy) > touchSlop) {
+                        tabAt(downX)?.let(::beginMove)
+                        return true
+                    }
+                } else if (!scrubbing && dx > touchSlop && dx > dy) {
+                    beginScrub(ev.x)
                     return true
                 }
             }
@@ -293,6 +299,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
             }
         }
     }
+
+    private fun tabAt(x: Float): Int? = tabOrder.firstOrNull { x >= viewOf(it).left && x < viewOf(it).right }
 
     private fun barSlots() = tabOrder + SLOT_PROFILE
 

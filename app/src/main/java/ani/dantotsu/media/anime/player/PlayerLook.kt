@@ -6,10 +6,8 @@ import android.view.LayoutInflater
 import androidx.annotation.StringRes
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemPlayerLookBinding
-import ani.dantotsu.getThemeColor
 import ani.dantotsu.others.DarkOverlay
 import ani.dantotsu.others.showCookie
-import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -29,11 +27,10 @@ enum class PlayerLook(
         /** Shows the looks as small players that move like the real one; [onChosen] runs for a new one. */
         fun pick(context: Context, onChosen: () -> Unit) = ChoiceSheet.tiles(
             context, context.getString(R.string.player_look), entries.size, columns = 2, chosen().ordinal,
-            tile = { grid, index, on ->
+            tile = { grid, index ->
                 val look = entries[index]
                 ItemPlayerLookBinding.inflate(LayoutInflater.from(context), grid, false).run {
                     val color = DarkOverlay.accent(context)
-                    lookPhone.strokeWidth = if (on) 3f.px else 0
                     lookSeekbar.run {
                         isEnabled = false // only a picture; the tile takes the taps
                         wavy = look.lively
@@ -48,9 +45,8 @@ enum class PlayerLook(
                         lookPlay.setColorFilter(DarkOverlay.onAccent(context))
                     } else lookPlay.setColorFilter(Color.WHITE)
                     lookLabel.setText(look.label)
-                    if (on) lookLabel.setTextColor(context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
                     root.contentDescription = context.getString(look.label)
-                    root
+                    ChoiceSheet.Tile(root, lookPhone, lookLabel)
                 }
             },
         ) { index ->

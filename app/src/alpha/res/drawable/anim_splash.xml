@@ -5,7 +5,8 @@
     <aapt:attr name="android:drawable">
 <vector android:name="vector" android:width="768dp" android:height="768dp" android:viewportWidth="768" android:viewportHeight="768">
 <group android:name="wrapper" android:pivotX="384" android:pivotY="384" android:scaleX="0" android:scaleY="0">
-<clip-path android:pathData="M384,128A256,256 0 1 1 384,640A256,256 0 1 1 384,128Z" />
+<group>
+<clip-path android:pathData="M384,130A254,254 0 1 1 384,638A254,254 0 1 1 384,130Z" />
 <path android:pathData="M0,0H768V768H0Z" android:fillColor="#E0263F" />
 <group android:name="light" android:pivotX="674" android:pivotY="440" android:rotation="90">
 <path android:pathData="M129.5,100.5 L330.3,301.3 H1200 V-400 Z" android:fillColor="#FF6B7D" />
@@ -13,6 +14,9 @@
 <group android:name="deep" android:pivotX="674" android:pivotY="328" android:rotation="-90">
 <path android:pathData="M129.5,667.5 L330.3,466.7 H1200 V1168 Z" android:fillColor="#CC1F40" />
 </group>
+</group>
+<group>
+<clip-path android:pathData="M384,128A256,256 0 1 1 384,640A256,256 0 1 1 384,128Z" />
 <group android:name="outside" android:pivotX="413" android:pivotY="384" android:scaleX="1.5" android:scaleY="1.5">
 <path android:pathData="M0,-400 H1200 V1168 H0 Z M800,183 H413 A201,201 0 0 0 212,384 A201,201 0 0 0 413,585 H800 Z" android:fillColor="#24161A" android:fillType="evenOdd" />
 </group>
@@ -22,6 +26,7 @@
 <group android:name="cue" android:pivotX="480" android:pivotY="384" android:scaleX="3" android:scaleY="3" android:rotation="-45">
 <group android:translateX="105">
 <path android:pathData="m442,366.7l-76.02,-43.89c-13.32,-7.69 -29.96,1.92 -29.96,17.3v87.78c0,15.38 16.65,24.99 29.96,17.3l76.02,-43.89c13.32,-7.69 13.32,-26.91 0,-34.6Z" android:fillColor="#FFE9EE" android:name="cue_path" android:fillAlpha="0" />
+</group>
 </group>
 </group>
 </group>

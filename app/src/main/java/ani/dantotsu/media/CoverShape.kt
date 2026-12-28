@@ -8,7 +8,6 @@ import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ItemCoverShapeBinding
-import ani.dantotsu.getThemeColor
 import ani.dantotsu.loadImage
 import ani.dantotsu.px
 import ani.dantotsu.settings.rows.ChoiceSheet
@@ -36,16 +35,14 @@ enum class CoverShape(@param:StringRes val label: Int, @param:StyleRes val overl
             val tiles = ArrayList<ItemCoverShapeBinding>()
             ChoiceSheet.tiles(
                 activity, activity.getString(R.string.cover_shape), entries.size, columns = entries.size, chosen().ordinal,
-                tile = { grid, index, on ->
+                tile = { grid, index ->
                     val shape = entries[index]
                     ItemCoverShapeBinding.inflate(LayoutInflater.from(activity), grid, false).run {
                         tiles += this
                         coverShapeCard.radius = shape.cornerDp.px.toFloat()
-                        coverShapeCard.strokeWidth = if (on) 3f.px else 0
                         coverShapeLabel.setText(shape.label)
-                        if (on) coverShapeLabel.setTextColor(activity.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
                         root.contentDescription = activity.getString(shape.label)
-                        root
+                        ChoiceSheet.Tile(root, coverShapeCard, coverShapeLabel)
                     }
                 },
             ) { index ->

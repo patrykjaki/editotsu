@@ -5,6 +5,7 @@ import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.others.addTile
 import ani.dantotsu.others.tileGrid
 import ani.dantotsu.others.VideoPanel
+import ani.dantotsu.px
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
@@ -14,6 +15,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.view.accessibility.AccessibilityEvent
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -33,6 +35,7 @@ import ani.dantotsu.databinding.SheetChoiceBinding
 import ani.dantotsu.util.findActivity
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 
 /**
@@ -144,30 +147,46 @@ object ChoiceSheet {
         }
     }
 
-    /** Pick one of [count] pictures; a tap applies and closes. [tile] makes one, already told if it is the chosen one. */
+    /** A picture in [tiles]: the chosen one has a ring around [card] and its [label] in colour. [mark] changes more. */
+    class Tile(val view: View, private val card: MaterialCardView, private val label: TextView, private val mark: (Boolean) -> Unit = {}) {
+        private val plain = label.textColors
+
+        fun show(on: Boolean) {
+            view.isSelected = on
+            card.strokeWidth = if (on) 3f.px else 0
+            if (on) label.setTextColor(MaterialColors.getColor(label, androidx.appcompat.R.attr.colorPrimary))
+            else label.setTextColor(plain)
+            mark(on)
+        }
+    }
+
+    /** Pick one of [count] pictures; a tap applies and closes. */
     fun tiles(
         context: Context,
         title: CharSequence,
         count: Int,
         columns: Int,
         selected: Int,
-        tile: (grid: ViewGroup, index: Int, on: Boolean) -> View,
+        tile: (grid: ViewGroup, index: Int) -> Tile,
         onPick: (Int) -> Unit,
     ) {
         val grid = tileGrid(context, columns)
+        val tiles = List(count) { tile(grid, it) }
+        var picked = false
         var close = {}
-        repeat(count) { index ->
-            val on = index == selected
-            val view = tile(grid, index, on)
-            view.isSelected = on
-            view.setOnClickListener {
+        tiles.forEachIndexed { index, tile ->
+            tile.show(index == selected)
+            tile.view.setOnClickListener {
+                if (picked) return@setOnClickListener
+                picked = true
+                tiles.forEachIndexed { other, it -> it.show(other == index) }
+                if (index != selected) onPick(index)
                 close()
-                if (!on) onPick(index)
             }
-            grid.addTile(view)
+            grid.addTile(tile.view)
         }
-        val dialog = custom(context, title, note = null, grid, onReset = null, onClose = {})
-        close = { dialog?.dismiss() }
+        val sheet = customSheet(context, title, note = null, grid, onReset = null, onClose = {}) ?: return
+        close = { grid.postDelayed({ sheet.dismissIfAttached() }, PICK_DISMISS_MS) }
     }
 
     /** The same sheet around something that isn't a list; it applies its changes itself. */
@@ -178,7 +197,16 @@ object ChoiceSheet {
         content: View,
         onReset: (() -> Unit)?,
         onClose: () -> Unit,
-    ): AppCompatDialog? {
+    ): AppCompatDialog? = customSheet(context, title, note, content, onReset, onClose)?.dialog
+
+    private fun customSheet(
+        context: Context,
+        title: CharSequence,
+        note: CharSequence?,
+        content: View,
+        onReset: (() -> Unit)?,
+        onClose: () -> Unit,
+    ): Sheet? {
         val sheet = show(
             context, title, emptyList(), BooleanArray(0), multi = true, note = note, onCancel = onClose, hasActions = true,
         ) { _, _ -> } ?: return null
@@ -198,7 +226,7 @@ object ChoiceSheet {
         b.choiceConfirm.isVisible = false
         b.choiceReset.isVisible = onReset != null
         onReset?.let { reset -> b.choiceReset.setOnClickListener { reset() } }
-        return sheet.dialog
+        return sheet
     }
 
     /** The button of a multi choice that applies the selection (Import, Back up, OK). */

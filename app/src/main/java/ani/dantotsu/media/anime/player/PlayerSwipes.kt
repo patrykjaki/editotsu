@@ -1,7 +1,6 @@
 package ani.dantotsu.media.anime.player
 
 import ani.dantotsu.settings.rows.ChoiceSheet
-import ani.dantotsu.px
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.databinding.ItemPlayerSwipesBinding
 import androidx.annotation.DrawableRes
@@ -38,23 +37,24 @@ enum class PlayerSwipes(
         /** Shows the choices as phones held sideways; [onChosen] runs for a new one. */
         fun pick(context: Context, onChosen: () -> Unit) = ChoiceSheet.tiles(
             context, context.getString(R.string.player_swipes), entries.size, columns = 2, chosen().ordinal,
-            tile = { grid, index, on ->
+            tile = { grid, index ->
                 val swipes = entries[index]
                 ItemPlayerSwipesBinding.inflate(LayoutInflater.from(context), grid, false).run {
-                    swipesPhone.strokeWidth = if (on) 3f.px else 0
-                    if (on) swipesPhone.setCardBackgroundColor(context.getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer))
-                    val color = context.getThemeColor(
-                        if (on) com.google.android.material.R.attr.colorOnSecondaryContainer
-                        else com.google.android.material.R.attr.colorOnSurfaceVariant
-                    )
-                    for ((view, right) in listOf(swipesLeft to false, swipesRight to true)) {
-                        view.setImageResource(swipes.icon(right))
-                        view.imageTintList = ColorStateList.valueOf(color)
-                    }
+                    swipesLeft.setImageResource(swipes.icon(right = false))
+                    swipesRight.setImageResource(swipes.icon(right = true))
                     swipesLabel.setText(swipes.shortLabel)
-                    if (on) swipesLabel.setTextColor(context.getThemeColor(androidx.appcompat.R.attr.colorPrimary))
                     root.contentDescription = context.getString(swipes.label)
-                    root
+                    val plain = swipesPhone.cardBackgroundColor
+                    ChoiceSheet.Tile(root, swipesPhone, swipesLabel) { on ->
+                        if (on) swipesPhone.setCardBackgroundColor(context.getThemeColor(com.google.android.material.R.attr.colorSecondaryContainer))
+                        else swipesPhone.setCardBackgroundColor(plain)
+                        val color = ColorStateList.valueOf(context.getThemeColor(
+                            if (on) com.google.android.material.R.attr.colorOnSecondaryContainer
+                            else com.google.android.material.R.attr.colorOnSurfaceVariant
+                        ))
+                        swipesLeft.imageTintList = color
+                        swipesRight.imageTintList = color
+                    }
                 }
             },
         ) { index ->

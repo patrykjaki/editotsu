@@ -32,6 +32,7 @@ import ani.dantotsu.settings.rows.textSegment
 import ani.dantotsu.settings.rows.switchRow
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.toast
 import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
 
@@ -158,7 +159,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             startTabRow(),
             actionRow(PrefName.NavTabs.name, R.string.nav_tabs, icon = R.drawable.ic_round_view_list_24,
                 keys = listOf(PrefName.NavTabs),
-                current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.label) } },
+                current = { c -> NavTab.shown().joinToString(", ") { c.getString(it.shortLabel) } },
                 onClick = { host, _ -> editNavTabs(host) }),
             homeTopButtonRow(),
             switchRow(PrefName.ImmersiveMode, R.string.immersive_mode, R.string.immersive_mode_info,
@@ -184,7 +185,10 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             actionRow(PrefName.CoverShape.name, R.string.cover_shape, icon = R.drawable.ic_tri_box_blank,
                 keys = listOf(PrefName.CoverShape),
                 current = { c -> c.getString(CoverShape.chosen().label) },
-                onClick = { host, _ -> CoverShape.pick(host.activity) { reloadTheme(host) } }),
+                onClick = { host, _ -> CoverShape.pick(host.activity) {
+                    host.refresh()
+                    ThemeSwitch.applyBelow(host.activity)
+                } }),
             choiceRow(PrefName.CoverSize, R.string.cover_size, R.drawable.ic_round_grid_view_24,
                 labels = { c -> CoverSize.entries.map { c.getString(it.label) } }),
             switchRow(PrefName.CoverTitles, R.string.cover_titles, icon = R.drawable.format_title_24, onChange = redraw),
@@ -313,19 +317,24 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         val bar = b.navTabsPreview
         // the button at the top of Home is locked here, like the tabs of the bar are in its own row
         var top = NavTab.settleTop()
-        val note = getString(R.string.nav_tabs_note, NavTab.MAX - 1) +
-            if (top == null) "" else " " + getString(R.string.nav_tabs_note_top)
+        val note = getString(R.string.nav_tabs_note, NavTab.MAX - 1)
         // a new tab goes where the last one was taken out, so Home stays where it is
         var freed = NavTab.MAX
         val tiles = NavTab.OPTIONAL.associateWith { tab ->
             IconTile.into(b.navTabsTiles, tab.icon, tab.shortLabel, tab.label)
         }
+        /** Why [tab] can't be put in now, or null when it can. */
+        fun obstacle(tab: NavTab): String? = when {
+            tab in NavTab.shown() -> null
+            tab == top -> getString(R.string.nav_tabs_on_top, getString(tab.shortLabel))
+            tab.works() -> null
+            else -> tab.accountProblem()?.let(::getString)
+        }
         fun show(animate: Boolean) {
             val shown = NavTab.shown()
             tiles.forEach { (tab, tile) ->
                 if (!animate || tile.checked != (tab in shown)) tile.show(tab in shown, animate)
-                tile.locked = tab !in shown && (tab == top || !tab.works())
-                if (!tile.locked) tile.dimmed = !tab.works()
+                tile.dimmed = !tab.works() || tab == top && tab !in shown
             }
             bar.applyTabs()
         }
@@ -333,9 +342,11 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
         tiles.forEach { (tab, tile) ->
             // held, a tile can be dropped where it should stand in the bar
             tile.card.setOnLongClickListener { card ->
+                obstacle(tab)?.let { toast(it); return@setOnLongClickListener true }
                 card.startDragAndDrop(null, View.DragShadowBuilder(card), tab, 0)
             }
             tile.card.setOnClickListener {
+                obstacle(tab)?.let { toast(it); return@setOnClickListener }
                 val shown = NavTab.shown()
                 val next = NavTab.toggled(shown, tab, freed)
                 if (next == shown) {

@@ -2072,7 +2072,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <!-- player buttons, read by screen readers -->
     <string name="nav_tabs">Navigation bar</string>
     <string name="nav_tabs_note">Pick up to %1$d, or hold and drag into the bar.</string>
-    <string name="nav_tabs_note_top">Your Home top button can\'t be added twice.</string>
+    <string name="nav_tabs_on_top">%1$s is already at the top of Home.</string>
     <string name="nav_downloads">Saved</string>
     <string name="nav_themes">Songs</string>
     <string name="nav_feed">Feed</string>
