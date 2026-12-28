@@ -302,8 +302,8 @@
     <string name="theme_show_all_openings">Show all %1$d openings</string>
     <string name="theme_show_all_endings">Show all %1$d endings</string>
     <string name="theme_show_less">Show less</string>
-    <string name="theme_tab">Themes</string>
-    <string name="theme_video_settings">Theme video settings</string>
+    <string name="theme_tab">Songs</string>
+    <string name="theme_video_settings">Song video settings</string>
     <string name="theme_play_all_openings">Play all openings</string>
     <string name="theme_play_all_endings">Play all endings</string>
     <string name="theme_play">Play</string>
@@ -312,12 +312,12 @@
     <string name="theme_reveal">Show</string>
     <string name="theme_favourite_add">Add to favourites</string>
     <string name="theme_favourite_remove">Remove from favourites</string>
-    <string name="theme_favourite_added">Added to favourite themes</string>
+    <string name="theme_favourite_added">Added to favourite songs</string>
     <string name="anime_themes_failed">AnimeThemes not responding</string>
     <string name="anime_themes_offline">Offline</string>
     <string name="anime_themes_none">No openings or endings listed</string>
     <string name="theme_retry">Retry</string>
-    <string name="theme_next">Next theme</string>
+    <string name="theme_next">Next song</string>
     <string name="theme_status_connecting">Connecting, try %1$d of %2$d</string>
     <string name="theme_status_rate_limited">AnimeThemes is busy, retrying in %1$d s</string>
     <string name="theme_status_http">AnimeThemes error %1$d, try %2$d of %3$d</string>
@@ -338,9 +338,9 @@
     <string name="themes_kind_both">All</string>
     <string name="themes_kind_openings">OP</string>
     <string name="themes_kind_endings">ED</string>
-    <string name="themes_no_favourites">No favourite themes. Tap the heart on a show\'s Themes tab.</string>
-    <string name="themes_no_favourites_title">No favourite themes</string>
-    <string name="themes_no_favourites_body">Tap the heart on a show\'s Themes tab.</string>
+    <string name="themes_no_favourites">No favourite songs. Tap the heart on a show\'s Songs tab.</string>
+    <string name="themes_no_favourites_title">No favourite songs</string>
+    <string name="themes_no_favourites_body">Tap the heart on a show\'s Songs tab.</string>
     <string name="themes_no_favourite_openings">No favourite openings</string>
     <string name="themes_no_favourite_endings">No favourite endings</string>
     <string name="themes_no_favourites_filtered_body">Your other favourites are under All.</string>
@@ -360,8 +360,8 @@
     <string name="themes_no_completed">No completed shows on AniList</string>
     <string name="themes_list_failed">Couldn\'t load your AniList list. Try again</string>
     <string name="themes_login_needed">Sign in to AniList to shuffle completed shows</string>
-    <string name="themes_finding">Looking up themes</string>
-    <string name="themes_none_found">No themes found for these shows</string>
+    <string name="themes_finding">Looking up songs</string>
+    <string name="themes_none_found">No songs found for these shows</string>
     <string name="themes_more">More</string>
     <string name="theme_download">Download</string>
     <string name="theme_downloading_more">Downloading</string>
@@ -1026,7 +1026,7 @@
     <string name="answer_16">The usual suspects:\n\n• Check for extension updates (Editotsu pops a pill on Home when updates are ready).\n• Open WebView inside the source to pass any security check, then come back.\n• Try a different DNS under `Settings &gt; Sources` (or a VPN if your ISP is being nosy).\n• If it returns 404/503, the site itself is probably taking a nap, so switch to another source.</string>
 
     <string name="question_17">Tips and hidden shortcuts</string>
-    <string name="answer_17">Stuff we didn\'t put giant flashing arrows on:\n\n• **Slide your thumb** across the floating bottom pill to scrub between tabs.\n• **Hold the bottom-right avatar** on Home to jump straight into Settings.\n• **Tap your username** on Home to open your Profile.\n• **Long-press any server** in the source picker to open it in an external player or downloader.\n• **Long-press a title, synonym, or tag** to copy it.\n• **Long-press a cover or banner** to see it in full size.\n• **Long-press a song** on the Themes tab for its download options.\n• **Tap any active tab again** to scroll smoothly back to the top.</string>
+    <string name="answer_17">Stuff we didn\'t put giant flashing arrows on:\n\n• **Slide your thumb** across the floating bottom pill to scrub between tabs.\n• **Hold the bottom-right avatar** on Home to jump straight into Settings.\n• **Tap your username** on Home to open your Profile.\n• **Long-press any server** in the source picker to open it in an external player or downloader.\n• **Long-press a title, synonym, or tag** to copy it.\n• **Long-press a cover or banner** to see it in full size.\n• **Long-press a song** on the Songs tab for its download options.\n• **Tap any active tab again** to scroll smoothly back to the top.</string>
 
     <string name="question_18">I can\'t sign in to AniList</string>
     <string name="answer_18">If the in-app AniList login page gets stuck on the security check, tap the **browser icon** in the top bar to finish signing in with your normal browser.\n\nIf even your browser can\'t open [anilist.co](https://anilist.co), AniList is probably having one of its moments. Flip on **Rescue mode** in the account sheet in the meantime.</string>
@@ -1057,7 +1057,7 @@
     <string name="faq_closed">Answer closed</string>
 
     <string name="question_20">How do AnimeThemes and radio work?</string>
-    <string name="answer_20">Open any anime and switch to the **Themes** tab to play its openings and endings. The two buttons at the top choose between **video** and **audio only**; audio keeps playing with the screen off.\n\nTap the heart to keep a song. Your favourites, and a shuffle radio of every show you finished, are under **Songs** in the account sheet (tap your avatar).</string>
+    <string name="answer_20">Open any anime and switch to the **Songs** tab to play its openings and endings. The two buttons at the top choose between **video** and **audio only**; audio keeps playing with the screen off.\n\nTap the heart to keep a song. Your favourites, and a shuffle radio of every show you finished, are under **Songs** in the account sheet (tap your avatar).</string>
 
     <string name="subscribed_notification">Subscribed! Receiving notifications, when new episodes are released on %1$s.</string>
     <string name="subscribe_prompt_title">Subscribe for updates?</string>
@@ -2066,7 +2066,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="theme_repeat">Repeat</string>
     <string name="theme_repeat_off">Repeat off</string>
     <string name="theme_repeat_all">Repeating the list</string>
-    <string name="theme_repeat_one">Repeating this theme</string>
+    <string name="theme_repeat_one">Repeating this song</string>
     <!-- player buttons, read by screen readers -->
     <string name="nav_tabs">Navigation bar</string>
     <string name="nav_tabs_note">Pick up to %1$d, or hold and drag into the bar.</string>
