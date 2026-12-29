@@ -199,6 +199,22 @@ class RecommenderTest {
     }
 
     @Test
+    fun `a story shows once over all rows, as anime or as manga`() {
+        val pool = List(12) {
+            val pair = listOf(RelatedTitle(600 + it, RelationKind.SAME_STORY, false, null))
+            Candidate(500 + it, true, "More $it", mapOf(1 to 300, 9 to 300), fight, popularity = 20_000, related = pair)
+        } + List(12) {
+            val pair = listOf(RelatedTitle(500 + it, RelationKind.SAME_STORY, true, null))
+            Candidate(600 + it, false, "More $it", mapOf(1 to 300, 9 to 300), fight, popularity = 20_000, related = pair)
+        }
+        val list = listOf(seen(1, "Iron Fang", fight, 95, 5), seen(9, "Red Harbour", fight, 95, 6).copy(isAnime = false))
+        val r = Recommender.recommend(list, pool, now)
+        val stories = (r.forYou.map { it.id } + r.because.flatMap { row -> row.picks.map { it.id } }).map { it % 100 }
+        assertTrue(r.because.isNotEmpty())
+        assertEquals(stories.distinct(), stories)
+    }
+
+    @Test
     fun `two parts of one series do not both get a row`() {
         val pool = catalogue + List(12) { Candidate(500 + it, true, "More $it", mapOf(1 to 300, 2 to 300), fight, popularity = 20_000) }
         val list = listOf(seen(1, "Iron Fang", fight, 95, 5), seen(2, "Iron Fang 2", fight, 95, 4))

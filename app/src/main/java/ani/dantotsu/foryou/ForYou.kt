@@ -54,6 +54,8 @@ object ForYou {
 
     @Synchronized fun removeNotInterested(ids: Set<Int>) = save(notInterested().minus(ids))
 
+    @Synchronized fun setNotInterested(titles: List<NotInterestedTitle>) = save(NotInterested(titles))
+
     private fun save(value: NotInterested) = PrefManager.setCustomVal(NOT_INTERESTED, value.encode())
 
     // endregion

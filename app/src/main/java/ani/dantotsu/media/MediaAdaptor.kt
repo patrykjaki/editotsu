@@ -57,6 +57,8 @@ class MediaAdaptor(
     showPlayButton: Boolean = onPlayClick != null,
     /** In a grid that follows [CoverSize]; everywhere else covers have their one size. */
     private val resizable: Boolean = false,
+    /** Takes over holding a cover; the second argument does what holding does everywhere else. */
+    private val onHold: ((Media, usual: () -> Unit) -> Unit)? = null,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var showPlayButton: Boolean = showPlayButton && onPlayClick != null
@@ -834,24 +836,33 @@ class MediaAdaptor(
         if ((mediaList?.size ?: 0) > position && position != -1) {
             val media = mediaList?.get(position) ?: return false
             if (media.id < 0) return false
-            when (CoverHold.chosen()) {
-                CoverHold.EDIT -> if (isOtherUser) return false
-                CoverHold.OPEN -> {
-                    val opened = media.copy(cameFromContinue = true).apply { if (isOtherUser) clearListEntry() }
-                    activity.startActivity(Intent(activity, MediaDetailsActivity::class.java).putExtra("media", opened as Serializable))
-                    return true
-                }
-                CoverHold.COPY -> {
-                    copyToClipboard(media.userPreferredName)
-                    return true
-                }
-                CoverHold.NOTHING -> return true
-            }
-            if (activity.supportFragmentManager.findFragmentByTag("list") == null) {
-                MediaListDialogSmallFragment.newInstance(media)
-                    .show(activity.supportFragmentManager, "list")
+            onHold?.let {
+                it(media) { hold(media) }
                 return true
             }
+            return hold(media)
+        }
+        return false
+    }
+
+    private fun hold(media: Media): Boolean {
+        when (CoverHold.chosen()) {
+            CoverHold.EDIT -> if (isOtherUser) return false
+            CoverHold.OPEN -> {
+                val opened = media.copy(cameFromContinue = true).apply { if (isOtherUser) clearListEntry() }
+                activity.startActivity(Intent(activity, MediaDetailsActivity::class.java).putExtra("media", opened as Serializable))
+                return true
+            }
+            CoverHold.COPY -> {
+                copyToClipboard(media.userPreferredName)
+                return true
+            }
+            CoverHold.NOTHING -> return true
+        }
+        if (activity.supportFragmentManager.findFragmentByTag("list") == null) {
+            MediaListDialogSmallFragment.newInstance(media)
+                .show(activity.supportFragmentManager, "list")
+            return true
         }
         return false
     }

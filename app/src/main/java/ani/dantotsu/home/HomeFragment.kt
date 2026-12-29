@@ -7,6 +7,7 @@ import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
@@ -38,6 +39,9 @@ import ani.dantotsu.connections.anilist.AnilistHomeViewModel
 import ani.dantotsu.connections.anilist.getUserId
 import ani.dantotsu.currContext
 import ani.dantotsu.databinding.FragmentHomeBinding
+import ani.dantotsu.databinding.ItemTitleRecyclerBinding
+import ani.dantotsu.foryou.ForYouRows
+import ani.dantotsu.foryou.NotInterestedSheet
 import ani.dantotsu.home.status.UserStatusAdapter
 import ani.dantotsu.home.status.storiesVisibility
 import ani.dantotsu.loadImage
@@ -48,6 +52,7 @@ import ani.dantotsu.media.user.ListActivity
 import ani.dantotsu.navBarHeight
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.profile.ProfileActivity
+import ani.dantotsu.px
 import ani.dantotsu.setSafeOnClickListener
 import ani.dantotsu.setSlideIn
 import ani.dantotsu.setSlideUp
@@ -378,6 +383,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             more: View,
             string: String,
             onPlayClick: ((Media) -> Unit)? = null,
+            onHold: ((Media, () -> Unit) -> Unit)? = null,
         ) {
             container.visibility = if (rowEnabled(container)) View.VISIBLE else View.GONE
             // Until the row loads: the drawn skeleton with its sweep, like every other loading
@@ -434,6 +440,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                                 requireActivity(),
                                 onPlayClick = onPlayClick,
                                 showPlayButton = showPlay,
+                                onHold = onHold,
                             )
                             if (onPlayClick != null) {
                                 adapter.setLoadingPlayMediaId(oneTapPlay.loadingMediaId)
@@ -442,7 +449,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             recyclerView.visibility = View.VISIBLE
                         }
                         more.setOnClickListener { i ->
-                            MediaListViewActivity.passedMedia = it
+                            // the grid adds and removes titles of its own
+                            MediaListViewActivity.passedMedia = ArrayList(it)
                             val intent = Intent(i.context, MediaListViewActivity::class.java)
                                 .putExtra("title", string)
                             if (string == getString(R.string.recommended)) {
@@ -576,6 +584,9 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             bottomBarOrNull?.selectTabAt(2)
         }
 
+        fun holdRecommended(media: Media, usual: () -> Unit) =
+            NotInterestedSheet.onHold(requireActivity(), media, usual, model::removeRecommended)
+
         initRecyclerView(
             model.getRecommendation(),
             binding.homeRecommendedContainer,
@@ -584,7 +595,8 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.homeRecommendedEmpty,
             binding.homeRecommended,
             binding.homeRecommendedMore,
-            getString(R.string.recommended)
+            getString(R.string.recommended),
+            onHold = ::holdRecommended,
         )
         // Without an answer there is nothing to say about the person's taste; the next load tries again.
         model.getRecommendationFailed().observe(viewLifecycleOwner) { failed ->
@@ -717,6 +729,44 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.homePlannedManga to binding.homePlannedMangaContainer,
             binding.homeRecommended to binding.homeRecommendedContainer,
         ).forEach { (title, row) -> rowDrag.attach(title, row, edit = ::editRows) }
+
+        fun showBecauseRows(rows: List<ForYouRows.Because>) {
+            val container = binding.homeBecauseRows
+            if (container.tag !== rows) {
+                container.tag = rows
+                container.removeAllViews()
+                rows.forEach { row ->
+                    val b = ItemTitleRecyclerBinding.inflate(layoutInflater, container, true)
+                    val title = NotInterestedSheet.reason(requireContext(), row.source)
+                    b.itemTitle.text = title
+                    b.itemTitle.maxLines = 2
+                    b.itemTitle.ellipsize = TextUtils.TruncateAt.END
+                    // in line with Home's other titles and covers
+                    b.itemTitle.setPaddingRelative(8f.px, 8f.px, 0, 8f.px)
+                    b.itemRecycler.setPaddingRelative(18f.px, 0, 18f.px, 0)
+                    b.itemRecycler.layoutManager =
+                        LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+                    b.itemRecycler.adapter = MediaAdaptor(0, row.items, requireActivity(), onHold = ::holdRecommended)
+                    b.itemMore.isVisible = true
+                    b.itemMore.contentDescription = title
+                    b.itemMore.setOnClickListener {
+                        MediaListViewActivity.passedMedia = ArrayList(row.items)
+                        startActivity(
+                            Intent(requireContext(), MediaListViewActivity::class.java)
+                                .putExtra("title", title)
+                                .putExtra("type", MediaListViewActivity.BECAUSE)
+                        )
+                    }
+                    rowDrag.attach(b.itemTitle, binding.homeRecommendedContainer, edit = ::editRows)
+                }
+            }
+            rows.forEachIndexed { i, row ->
+                val view = container.getChildAt(i)
+                view.isVisible = row.items.isNotEmpty()
+                view.findViewById<RecyclerView>(R.id.itemRecycler).adapter?.notifyDataSetChanged()
+            }
+        }
+        model.getBecauseRows().observe(viewLifecycleOwner, ::showBecauseRows)
         binding.homeEditRows.root.setText(R.string.edit_rows)
         binding.homeEditRows.root.setOnClickListener { editRows() }
 
@@ -975,6 +1025,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
     override fun onResume() {
         if (!model.loaded) Refresh.activity[1]!!.postValue(true)
+        else model.followNotInterested()
         _binding?.let { b ->
             updateTopButton(b)
             updateBanner()

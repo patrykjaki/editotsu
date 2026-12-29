@@ -2417,6 +2417,13 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="follow_load_failed">Couldn\'t load people</string>
     <string name="reviews_empty">No reviews yet</string>
     <string name="reviews_load_failed">Couldn\'t load reviews</string>
+    <string name="because_you_watched">Because you watched %1$s</string>
+    <string name="because_you_read">Because you read %1$s</string>
+    <string name="because_you_like">Because you like %1$s</string>
+    <string name="not_interested">Not interested</string>
+    <string name="not_interested_done">Won\'t be recommended again</string>
+    <string name="not_interested_note">Untick a title to get it recommended again</string>
+    <string name="undo">Undo</string>
     <string name="recommended_load_failed">Couldn\'t load more titles</string>
     <string name="liked_by_empty">No likes yet</string>
 

@@ -348,16 +348,22 @@ object Recommender {
         // someone who only watches is not given manga, and the other way round
         val fits = scored.filter { liked.isEmpty() || if (it.c.isAnime) share < 1 else share > 0 }
         fun row(from: List<Scored>, count: Int): List<Scored> {
-            val (anime, manga) = from.partition { it.c.isAnime }
-            return interleave(mix(anime, count), mix(manga, count), share, count)
+            // a story shows once, as what the person mostly follows
+            val mostly = mix(from.filter { it.c.isAnime == (share <= 0.5) }, count)
+            val shown = stories(mostly)
+            val other = mix(from.filter { it.c.isAnime != (share <= 0.5) && it.story.none(shown::contains) }, count)
+            return if (share <= 0.5) interleave(mostly, other, share, count) else interleave(other, mostly, share, count)
         }
 
-        // the first screen of the first row gets the best; after that no row repeats a title
-        val best = row(fits, FIRST_SCREEN).map { it.c.id }.toSet()
+        // the first screen of the first row gets the best; after that no row repeats a story
+        val best = stories(row(fits, FIRST_SCREEN))
         val because = becauseRows(known, fits, best, nowSec, share, options)
-        val used = because.flatMapTo(mutableSetOf()) { row -> row.picks.map { it.id } }
-        return Recommendations(row(fits.filter { it.c.id !in used }, options.maxPicks).map { it.pick }, because)
+        val inRows = because.flatMapTo(mutableSetOf()) { row -> row.picks.map { it.id } }
+        val used = stories(fits.filter { it.c.id in inRows })
+        return Recommendations(row(fits.filter { it.story.none(used::contains) }, options.maxPicks).map { it.pick }, because)
     }
+
+    private fun stories(of: List<Scored>): Set<Int> = of.flatMapTo(mutableSetOf()) { it.story }
 
     private fun becauseRows(
         known: List<Known>,
@@ -381,14 +387,14 @@ object Recommender {
             if (rows.count { it.source.isAnime == entry.isAnime } >= limit) continue
             if (rows.any { options.sameSeries(it.source.title, entry.title) }) continue
             val reason = PickReason.BecauseOf(entry.id, entry.title, entry.isAnime)
-            val found = scored.filter { entry.id !in it.story && it.c.id !in used && (it.c.recommendedFrom[entry.id] ?: 0) > 0 }
+            val found = scored.filter { entry.id !in it.story && it.story.none(used::contains) && (it.c.recommendedFrom[entry.id] ?: 0) > 0 }
             if (found.size < MIN_BECAUSE_PICKS) continue
             fun votesHere(s: Scored) = votes(s.c.recommendedFrom.getValue(entry.id))
             val top = found.maxOf(::votesHere)
             val ranked = found.map { Scored(it.c, 0.5 * votesHere(it) / top + 0.5 * it.score, reason) }.sortedWith(BEST_FIRST)
             val picks = mix(ranked, MAX_BECAUSE_PICKS)
             if (picks.size < MIN_BECAUSE_PICKS) continue
-            used += picks.map { it.c.id }
+            used += stories(picks)
             rows += BecauseRow(reason, picks.map { it.pick })
         }
         return rows

@@ -4,6 +4,8 @@ import android.view.View
 import android.view.ViewGroup
 import ani.dantotsu.media.CoverHold
 import androidx.lifecycle.lifecycleScope
+import ani.dantotsu.foryou.ForYou
+import ani.dantotsu.foryou.NotInterestedSheet
 import ani.dantotsu.home.HomeBanner
 import ani.dantotsu.media.CoverShape
 import ani.dantotsu.media.CoverSize
@@ -173,6 +175,13 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
             actionRow(PrefName.HomeLayout.name, R.string.home_layout_show, icon = R.drawable.ic_round_playlist_add_24,
                 keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder),
                 onClick = { host, _ -> HomeLayoutEditor.show(host.activity) { ThemeSwitch.applyBelow(host.activity) } }),
+            actionRow("not_interested", R.string.not_interested, icon = R.drawable.ic_round_visibility_off_24,
+                visible = { ForYou.notInterested().titles.isNotEmpty() },
+                keywords = listOf(R.string.recommended),
+                current = { c ->
+                    ForYou.notInterested().titles.size.let { c.resources.getQuantityString(R.plurals.downloads_summary_titles, it, it) }
+                },
+                onClick = { host, _ -> NotInterestedSheet.manage(host.activity, host::refresh) }),
             switchRow(PrefName.ContinueWatchingPlayButton, R.string.continue_watching_play_button,
                 R.string.continue_watching_play_button_desc, R.drawable.ic_round_play_arrow_24),
             switchRow(PrefName.SmallView, R.string.small_view, icon = R.drawable.ic_round_art_track_24, onChange = redraw),

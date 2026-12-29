@@ -112,12 +112,47 @@ class AnilistHomeViewModel : ViewModel() {
     private fun showsRecommended() =
         HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))[HomeLayoutDefaults.RECOMMENDED]
 
+    /** What the shown rows were ranked without; compared when Home comes back. */
+    private var leftOut: Set<Int>? = null
+
+    /** Ranks again after titles were hidden or brought back on another screen. */
+    fun followNotInterested() {
+        val before = leftOut ?: return
+        if (PrefManager.getVal<Boolean>(PrefName.RescueMode) || ForYou.notInterested().ids == before) return
+        viewModelScope.launch(Dispatchers.IO) { ForYou.saved()?.let(::postForYou) }
+    }
+
+    /** Takes a title that was just marked "Not interested" out of the rows; the result puts it back. */
+    fun removeRecommended(media: Media): () -> Unit {
+        val lists = listOfNotNull(recommendation.value) + becauseRows.value.orEmpty().map { it.items }
+        val places = lists.mapNotNull { list ->
+            list.indexOfFirst { it.id == media.id }.takeIf { it >= 0 }?.let { list to it }
+        }
+        fun show() {
+            leftOut = ForYou.notInterested().ids
+            recommendation.value?.let { recommendation.value = it }
+            becauseRows.value?.let { becauseRows.value = it }
+        }
+        places.forEach { (list, place) -> list.removeAt(place) }
+        show()
+        return {
+            val shown = listOfNotNull(recommendation.value) + becauseRows.value.orEmpty().map { it.items }
+            if (places.all { (list, _) -> shown.any { it === list } }) {
+                places.forEach { (list, place) -> list.add(place.coerceAtMost(list.size), media) }
+                show()
+            } else followNotInterested()
+        }
+    }
+
     private fun postForYou(rows: ForYouRows) {
+        leftOut = ForYou.notInterested().ids
         recommendationPage = 1
         recommendationHasNextPage = true
         recommendationFailed.postValue(false)
         recommendation.postValue(rows.recommended)
-        becauseRows.postValue(rows.because)
+        // the same rows again stay as they are, scrolled where they were
+        fun content(because: List<ForYouRows.Because>?) = because?.map { row -> row.source to row.items.map { it.id } }
+        if (content(rows.because) != content(becauseRows.value)) becauseRows.postValue(rows.because)
     }
 
     /** Ranks the saved recommendations again and shows them, or asks AniList for new ones when it is time. */

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ActivityMediaListViewBinding
 import ani.dantotsu.foryou.ForYou
+import ani.dantotsu.foryou.NotInterestedSheet
 import ani.dantotsu.initActivity
 import ani.dantotsu.others.getSerialized
 import ani.dantotsu.others.hide
@@ -61,6 +62,7 @@ class MediaListViewActivity : AppCompatActivity() {
         val rawTitle = intent.getStringExtra("title") ?: getString(R.string.recommended)
         val isRecommended = intent.getStringExtra("type") == "RECOMMENDED" ||
             rawTitle == getString(R.string.recommended)
+        val canHide = isRecommended || intent.getStringExtra("type") == BECAUSE
         val canPaginate = isRecommended && !PrefManager.getVal<Boolean>(PrefName.RescueMode)
 
         fun updateTitle() {
@@ -70,12 +72,35 @@ class MediaListViewActivity : AppCompatActivity() {
                 resources.getQuantityString(R.plurals.downloads_summary_titles, mediaList.size, mediaList.size)
         }
 
+        fun showCount() {
+            updateTitle()
+            binding.mediaRecyclerView.isVisible = mediaList.isNotEmpty()
+            if (mediaList.isEmpty()) binding.emptyState.showEmpty(R.string.nothing_here) else binding.emptyState.hide()
+        }
+
+        fun removeRecommended(media: Media): () -> Unit {
+            val place = mediaList.indexOfFirst { it.id == media.id }
+            if (place < 0) return {}
+            mediaList.removeAt(place)
+            binding.mediaRecyclerView.adapter?.notifyItemRemoved(place)
+            showCount()
+            return {
+                val back = place.coerceAtMost(mediaList.size)
+                mediaList.add(back, media)
+                binding.mediaRecyclerView.adapter?.notifyItemInserted(back)
+                showCount()
+            }
+        }
+        val onHold: ((Media, () -> Unit) -> Unit)? = { media: Media, usual: () -> Unit ->
+            NotInterestedSheet.onHold(this, media, usual, ::removeRecommended)
+        }.takeIf { canHide }
+
         fun applyViewMode(mode: Int) {
             currentMode = if (mode == 1) 1 else 0
             binding.mediaListSkeleton.setMode(if (currentMode == 1) "media_list" else "grid")
             PrefManager.setCustomVal("mediaView", currentMode)
             applyRecyclerPadding()
-            binding.mediaRecyclerView.adapter = MediaAdaptor(currentMode, mediaList, this, resizable = true)
+            binding.mediaRecyclerView.adapter = MediaAdaptor(currentMode, mediaList, this, resizable = true, onHold = onHold)
             binding.mediaRecyclerView.layoutManager = GridLayoutManager(
                 this,
                 if (currentMode == 1) 1 else CoverSize.chosen().columns(screenWidth)
@@ -199,6 +224,8 @@ class MediaListViewActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** A "Because you watched" row: complete as it is, no more pages. */
+        const val BECAUSE = "BECAUSE"
         var passedMedia: ArrayList<Media>? = null
     }
 }
