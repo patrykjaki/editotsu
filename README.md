@@ -18,14 +18,16 @@
 
 ## Features
 
-- **Player**: built on mpv, with styled subtitles, upscaling, picture-in-picture and a skip button for openings
-- **Reader**: manga and EPUB novels, online or downloaded
-- **Lists**: AniList and MyAnimeList at the same time, and a Rescue mode for when AniList is down
-- **Songs**: the openings and endings of an anime, to play, favourite or download
-- **Calendar**: what airs this week, for everything or only your list
-- **Widgets**: upcoming episodes, profile stats and recent shows
-- **Themes**: ten themes or your wallpaper colors, in light, dark or pure black
-- **Layout**: your choice of tabs, Home rows, cover shapes and player buttons
+As a fork of [Dantotsu](https://github.com/rebelonion/Dantotsu), Editotsu keeps its core features: anime, manga and novels through extensions, AniList and MyAnimeList tracking, downloads, a calendar, widgets and themes.
+
+Some of what Editotsu adds:
+
+- **Customization**: choose your navigation bar, Home rows and banner, cover shapes and player buttons
+- **Design**: every screen redesigned in Material 3 Expressive
+- **Player**: our own, built on mpv, with styled subtitles, upscaling and a skip button for openings
+- **Songs**: play, favourite and download anime openings and endings
+- **Lists**: sync between AniList and MyAnimeList, plus Rescue mode when AniList is down
+- **Extensions**: CloudStream extensions alongside Aniyomi
 
 <img src=".github/assets/screens-themes.webp" alt="The theme picker, the songs of an anime and the calendar in pure black" width="100%">
 
