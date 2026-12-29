@@ -125,7 +125,10 @@ data class CharacterName(
 
     // The currently authenticated users preferred name language. Default romaji for non-authenticated
     @SerialName("userPreferred") var userPreferred: String?,
-) : java.io.Serializable
+) : java.io.Serializable {
+    /** The one name shown everywhere: lists, search and the character's page have to match. */
+    val shown: String? get() = userPreferred?.takeIf { it.isNotBlank() } ?: full
+}
 
 @Serializable
 data class CharacterImage(
