@@ -161,6 +161,25 @@ object PendingProgressRules {
         return existing.filterNot { it.mediaId == new.mediaId } + edit
     }
 
+    /** What the queue holds after an edit by hand; null when it was not saved anywhere, so nothing is queued. */
+    fun afterEdit(
+        existing: List<PendingProgressUpdate>,
+        edit: PendingProgressUpdate,
+        rescueMode: Boolean,
+        /** Null when that tracker was not asked. */
+        anilistOk: Boolean?,
+        malOk: Boolean?,
+    ): List<PendingProgressUpdate>? {
+        val saved = anilistOk == true || malOk == true || (rescueMode && malOk == null)
+        if (!saved) return null
+        val old = existing.firstOrNull { it.mediaId == edit.mediaId }
+        // What an older edit still owes stays owed, but with the new values.
+        val anilistOwed = rescueMode || anilistOk == false || old?.anilistDone == false
+        val malOwed = malOk == false || old?.malPending == true
+        if (!anilistOwed && !malOwed) return existing
+        return editByHand(existing, edit.copy(anilistDone = !anilistOwed, malPending = malOwed))
+    }
+
     /**
      * After a direct update to [progress] succeeded, a queued entry for the
      * same media must not later send a lower value and move the tracker back.

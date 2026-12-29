@@ -116,9 +116,7 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
         } catch (e: Exception) {
             Logger.log("Failed to install extension ${entry.downloadId} ${entry.uri}\n$e")
             snackString("Failed to install extension ${entry.downloadId} ${entry.uri}")
-            activeSession?.let { (_, sessionId) ->
-                packageInstaller.abandonSession(sessionId)
-            }
+            activeSession?.let { (_, sessionId) -> abandon(sessionId) }
             continueQueue(InstallStep.Error)
         }
     }
@@ -126,12 +124,16 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
     override fun cancelEntry(entry: Entry): Boolean {
         activeSession?.let { (activeEntry, sessionId) ->
             if (activeEntry == entry) {
-                packageInstaller.abandonSession(sessionId)
-                return false
+                // The system reports the end of the session; one it no longer knows ends here.
+                return !abandon(sessionId)
             }
         }
         return true
     }
+
+    /** False for a session that is already over. */
+    private fun abandon(sessionId: Int): Boolean =
+        runCatching { packageInstaller.abandonSession(sessionId) }.onFailure { Logger.log("abandonSession: $it") }.isSuccess
 
     override fun onDestroy() {
         service.unregisterReceiver(packageActionReceiver)

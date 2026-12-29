@@ -146,7 +146,6 @@ import jp.wasabeef.glide.transformations.BlurTransformation
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import nl.joery.animatedbottombar.AnimatedBottomBar
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -362,65 +361,56 @@ fun ViewGroup.setBaseline(view: View, includeSystemNavBar: Boolean = true) {
     }
 
     post { updateLayout() }
-    view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
+    (getTag(R.id.baseline_follower) as? BaselineFollower)?.stop()
+    setTag(R.id.baseline_follower, BaselineFollower(this, view, ::updateLayout))
 }
 
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar) {
-    setBaseline(navBar as View)
-}
+/** Tells [target] when the layout around [bar] changes, only while it is on screen: the bar outlives the pages above it. */
+private class BaselineFollower(
+    private val target: View,
+    private val bar: View,
+    private val update: () -> Unit,
+) : View.OnAttachStateChangeListener, View.OnLayoutChangeListener, ViewTreeObserver.OnGlobalLayoutListener {
+    private var observer: ViewTreeObserver? = null
 
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, extraPaddingBottom: Int) {
-    fun updateLayout() {
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isVerticalSidebar = navBar.height > navBar.width && isLandscape
-        val barHeight = if (navBar.isVisible && !isVerticalSidebar) navBar.measuredHeight else 0
-
-        clipToPadding = false
-
-        setPadding(
-            paddingLeft,
-            paddingTop,
-            paddingRight,
-            (if (isLandscape) navBarHeight else navBarHeight + barHeight) + extraPaddingBottom
-        )
-        (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            it.bottomMargin = 0
-            layoutParams = it
-        }
+    init {
+        target.addOnAttachStateChangeListener(this)
+        if (target.isAttachedToWindow) follow()
     }
 
-    post { updateLayout() }
-    navBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
-}
-
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, overlayView: View) {
-    fun updateLayout() {
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isVerticalSidebar = navBar.height > navBar.width && isLandscape
-        val barHeight = if (navBar.isVisible && !isVerticalSidebar) navBar.measuredHeight else 0
-        val overlayHeight = if (overlayView.isVisible) overlayView.measuredHeight else 0
-
-        clipToPadding = false
-
-        setPadding(
-            paddingLeft,
-            paddingTop,
-            paddingRight,
-            (if (isLandscape) navBarHeight else navBarHeight + barHeight) + overlayHeight
-        )
-        (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            it.bottomMargin = 0
-            layoutParams = it
-        }
+    private fun follow() {
+        if (observer != null) return
+        bar.addOnLayoutChangeListener(this)
+        observer = target.viewTreeObserver.also { it.addOnGlobalLayoutListener(this) }
     }
 
-    post { updateLayout() }
-    navBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    overlayView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
+    private fun unfollow() {
+        bar.removeOnLayoutChangeListener(this)
+        observer?.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(this)
+        observer = null
+    }
+
+    fun stop() {
+        unfollow()
+        target.removeOnAttachStateChangeListener(this)
+    }
+
+    override fun onViewAttachedToWindow(v: View) {
+        follow()
+        target.post(update)
+    }
+
+    override fun onViewDetachedFromWindow(v: View) = unfollow()
+
+    override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+        target.post(update)
+    }
+
+    override fun onGlobalLayout() {
+        target.post(update)
+    }
 }
+
 
 open class BottomSheetDialogFragment :
     BottomSheetDialogFragment() {

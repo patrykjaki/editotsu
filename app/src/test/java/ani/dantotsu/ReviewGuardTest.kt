@@ -144,4 +144,39 @@ class ReviewGuardTest {
             }
         assertTrue("ignored side space in ${ignored.map { it.name }}", ignored.isEmpty())
     }
+
+    @Test
+    fun `the 18+ label is read under the name extensions give it`() {
+        val loader = File("src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt").readText()
+        assertTrue("const val XX_METADATA_NSFW = \".nsfw\"" in loader)
+    }
+
+    @Test
+    fun `a backup names the CloudStream plugins too`() {
+        val body = source("settings/saving/internal/PreferencePackager.kt")
+            .substringAfter("private fun installedExtensions()").substringBefore("\n        }")
+        assertTrue("PrefName.CloudstreamInstalledPlugins" in body)
+    }
+
+    @Test
+    fun `an AniList answer is never read on the main thread`() {
+        val body = source("connections/anilist/Anilist.kt")
+            .substringAfter("suspend fun executeRawQuery(").substringBefore("lastError = null")
+        assertTrue("withContext(Dispatchers.IO)" in body)
+    }
+
+    @Test
+    fun `a downloaded subtitle is read from the device, not from the web`() {
+        val body = source("media/anime/player/PlayerSubtitleManager.kt")
+            .substringAfter("private fun readSubtitle(").substringBefore("\n    }")
+        assertTrue(body.indexOf("openInputStream") in 0 until body.indexOf("newCall"))
+    }
+
+    @Test
+    fun `the song before does not move the start of the next one`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        assertTrue("loadTheme(track, next.url, startMs)" in player)
+        val listener = player.substringAfter("private val themeListener").substringBefore("private fun formatTime")
+        assertTrue(listener.indexOf("if (themeSwitching) return") in 0 until listener.indexOf("themeLastPositionMs = positionMs"))
+    }
 }

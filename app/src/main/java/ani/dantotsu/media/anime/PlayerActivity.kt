@@ -259,6 +259,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private var themeIndex = 0
     private var themeLastPositionMs = 0L
 
+    /** A song is being looked up; what the engine reports still belongs to the one before. */
+    private var themeSwitching = false
+
     // mpv clears time-pos and duration when the file unloads, often before it reports the end,
     // so the end handler falls back to the last values the episode actually reached.
     private var lastPositionMs = 0L
@@ -2864,6 +2867,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun showThemeFailed(show: Boolean) {
         themeFailedPanel.visibility = if (show) View.VISIBLE else View.GONE
         themeCenter.visibility = if (show) View.INVISIBLE else View.VISIBLE
+        // the song before must not play on under the name of one that failed
+        if (show && themeSwitching && this::playerManager.isInitialized) playerManager.playbackEngine?.pause()
         if (show) playerView.showController()
     }
 
@@ -2880,7 +2885,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val newTheme = attempt == 0 && (index != themeIndex || themePlan.isEmpty() || startMs == 0L)
         themeIndex = index
         themeAttempt = attempt
-        if (attempt == 0) themeLastPositionMs = startMs
+        themeSwitching = true
+        themeLastPositionMs = startMs
         val track = themeTracks[index]
         if (episodeTitle.selectedItemPosition != index) episodeTitle.setSelection(index)
         animeTitle.text = track.showTitle.ifBlank { themeAnime }
@@ -2921,7 +2927,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // Back while the theme was still loading: the screen is closing but still "started"
             // until its exit ends, and a theme started now would keep playing with no screen.
             if (isFinishing || isDestroyed) return@launch
-            loadTheme(track, next.url, themeLastPositionMs)
+            loadTheme(track, next.url, startMs)
         }
     }
 
@@ -2949,6 +2955,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             audio -> getString(R.string.theme_status_audio)
             else -> ""
         }
+        themeSwitching = false
         engine.loadMedia(
             PlaybackRequest(
                 uri = url,
@@ -3020,6 +3027,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     private val themeListener = object : PlaybackListener {
         override fun onPositionChanged(positionMs: Long, durationMs: Long) {
+            if (themeSwitching) return
             if (positionMs > 0L) themeLastPositionMs = positionMs
             this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
@@ -3029,6 +3037,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         override fun onVideoSizeChanged(width: Int, height: Int) = this@PlayerActivity.onVideoSizeChanged(width, height)
 
         override fun onPlaybackStateChanged(state: PlaybackState) {
+            if (themeSwitching) return
             setBufferingState(state is PlaybackState.Buffering)
             when (state) {
                 is PlaybackState.Ended -> {

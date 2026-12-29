@@ -444,6 +444,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        // The shortcut that opened the app is done; coming back later is not that shortcut again.
+        intent.removeExtra(AppShortcuts.EXTRA)
+    }
+
     override fun onRestart() {
         super.onRestart()
         window.navigationBarColor = ContextCompat.getColor(this, android.R.color.transparent)

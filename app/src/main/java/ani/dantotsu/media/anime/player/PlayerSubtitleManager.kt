@@ -174,42 +174,47 @@ class PlayerSubtitleManager(
         if (resolvedUrl.isNotBlank()) {
             serverSubJob = activity.lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val client = Injekt.get<NetworkHelper>().client
-                    val requestBuilder = Request.Builder().url(resolvedUrl)
-                    defaultHeaders.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-                    sub.file.headers?.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-                    client.newCall(requestBuilder.build()).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val content = response.body?.string()
-                            if (!content.isNullOrBlank()) {
-                                val ext = when (formatStr) {
-                                    "ASS" -> "ass"
-                                    "VTT" -> "vtt"
-                                    else -> "srt"
-                                }
-                                val langName = sub.language
-                                val file = File(activity.cacheDir, "server_sub_${langName.hashCode()}.$ext")
-                                file.writeText(content)
-                                currentActiveSubFile = file
-                                currentActiveSubRawContent = content
-                                // 0.5.0-beta02: mpv's remote `sub-add` fetch often fails on
-                                // streaming hosts (referer/cookie-gated), silently leaving
-                                // the selected server subtitle undisplayed while the dialog
-                                // still shows it checked. Hand the already-downloaded cache
-                                // file to the engine like the Online/Local paths do.
-                                withContext(Dispatchers.Main) {
-                                    // Beta03: stale completions never register as
-                                    // the newest intent (CP3-B02-1..4).
-                                    if (!serverSubIntentGate.isCurrent(intentGen)) return@withContext
-                                    applyServerSubFallback(file, langName, explicitUserAction)
-                                }
-                            }
+                    val content = readSubtitle(resolvedUrl, sub.file.headers)
+                    if (!content.isNullOrBlank()) {
+                        val ext = when (formatStr) {
+                            "ASS" -> "ass"
+                            "VTT" -> "vtt"
+                            else -> "srt"
+                        }
+                        val langName = sub.language
+                        val file = File(activity.cacheDir, "server_sub_${langName.hashCode()}.$ext")
+                        file.writeText(content)
+                        currentActiveSubFile = file
+                        currentActiveSubRawContent = content
+                        // 0.5.0-beta02: mpv's remote `sub-add` fetch often fails on
+                        // streaming hosts (referer/cookie-gated), silently leaving
+                        // the selected server subtitle undisplayed while the dialog
+                        // still shows it checked. Hand the already-downloaded cache
+                        // file to the engine like the Online/Local paths do.
+                        withContext(Dispatchers.Main) {
+                            // Beta03: stale completions never register as
+                            // the newest intent (CP3-B02-1..4).
+                            if (!serverSubIntentGate.isCurrent(intentGen)) return@withContext
+                            applyServerSubFallback(file, langName, explicitUserAction)
                         }
                     }
                 } catch (e: Exception) {
                     Logger.log("PlayerSubtitleManager: Server sub cache error: ${e.message}")
                 }
             }
+        }
+    }
+
+    /** The text of a subtitle: a file on the device (a download; mpv can't open those itself) or a web address. */
+    private fun readSubtitle(url: String, headers: Map<String, String>?): String? {
+        if (url.startsWith("content://") || url.startsWith("file://")) {
+            return activity.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }
+        val request = Request.Builder().url(url)
+        defaultHeaders.forEach { (k, v) -> request.addHeader(k, v) }
+        headers?.forEach { (k, v) -> request.addHeader(k, v) }
+        return Injekt.get<NetworkHelper>().client.newCall(request.build()).execute().use { response ->
+            if (response.isSuccessful) response.body?.string() else null
         }
     }
 

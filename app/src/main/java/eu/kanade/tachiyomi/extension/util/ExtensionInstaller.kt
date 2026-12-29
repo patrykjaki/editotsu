@@ -218,6 +218,7 @@ class ExtensionInstaller(private val context: Context) {
                         toast(context.getString(R.string.error_msg, e.message))
                     }
                     Logger.log(e)
+                    updateInstallStep(downloadId, InstallStep.Error)
                 }
             }
         }

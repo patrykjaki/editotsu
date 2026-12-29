@@ -7,8 +7,8 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import rx.Observable
 import tachiyomi.core.util.lang.awaitSingle
@@ -28,29 +28,19 @@ interface CatalogueSource : Source {
     override val supportsLatest: Boolean
 
     @Suppress("DEPRECATION")
-    override suspend fun getPopularManga(page: Int): MangasPage = try {
-        fetchPopularManga(page).awaitSingle()
-    } catch (e: Throwable) {
-        throw UnsupportedOperationException()
-    }
+    override suspend fun getPopularManga(page: Int): MangasPage =
+        older { fetchPopularManga(page) }
 
     @Suppress("DEPRECATION")
-    override suspend fun getLatestUpdates(page: Int): MangasPage = try {
-        fetchLatestUpdates(page).awaitSingle()
-    } catch (e: Throwable) {
-        throw UnsupportedOperationException()
-    }
+    override suspend fun getLatestUpdates(page: Int): MangasPage =
+        older { fetchLatestUpdates(page) }
 
     @Suppress("DEPRECATION")
     override suspend fun getSearchManga(
         page: Int,
         query: String,
         filters: FilterList,
-    ): MangasPage = try {
-        fetchSearchManga(page, query, filters).awaitSingle()
-    } catch (e: Throwable) {
-        throw UnsupportedOperationException()
-    }
+    ): MangasPage = older { fetchSearchManga(page, query, filters) }
 
     @Suppress("DEPRECATION")
     override suspend fun getMangaUpdate(
@@ -58,30 +48,31 @@ interface CatalogueSource : Source {
         chapters: List<SChapter>,
         fetchDetails: Boolean,
         fetchChapters: Boolean,
-    ): SMangaUpdate = supervisorScope {
-        val asyncManga = if (fetchDetails) async {
-            try {
-                fetchMangaDetails(manga).awaitSingle()
-            } catch (e: Throwable) {
-                orElse(e) { getMangaDetails(manga) }
+    ): SMangaUpdate = coroutineScope {
+        // The default getMangaDetails and getChapterList come back here. Only then are the oldest calls left.
+        val asked = currentCoroutineContext()[Asked]
+        val details = if (fetchDetails) async {
+            runCatching {
+                if (asked?.details == true) fetchMangaDetails(manga).awaitSingle()
+                else withContext(Asked(details = true, chapters = asked?.chapters == true)) { getMangaDetails(manga) }
             }
         } else null
-        val asyncChapters = if (fetchChapters) async {
-            try {
-                fetchChapterList(manga).awaitSingle()
-            } catch (e: Throwable) {
-                orElse(e) { getChapterList(manga) }
+        val list = if (fetchChapters) async {
+            runCatching {
+                if (asked?.chapters == true) fetchChapterList(manga).awaitSingle()
+                else withContext(Asked(details = asked?.details == true, chapters = true)) { getChapterList(manga) }
             }
         } else null
-        SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
+        val newManga = details?.await() ?: Result.success(manga)
+        val newChapters = list?.await() ?: Result.success(chapters)
+        // One that failed throws when it is read, so the other one is not lost.
+        if (newManga.isSuccess && newChapters.isSuccess) SMangaUpdate(newManga.getOrThrow(), newChapters.getOrThrow())
+        else SMangaUpdate({ newManga.getOrThrow() }, { newChapters.getOrThrow() })
     }
 
     @Suppress("DEPRECATION")
-    override suspend fun getPageList(chapter: SChapter): List<Page> = try {
-        fetchPageList(chapter).awaitSingle()
-    } catch (e: Throwable) {
-        throw UnsupportedOperationException()
-    }
+    override suspend fun getPageList(chapter: SChapter): List<Page> =
+        older { fetchPageList(chapter) }
 
     /**
      * Returns the list of filters for the source.
@@ -110,15 +101,16 @@ interface CatalogueSource : Source {
         throw IllegalStateException("Not used")
 }
 
-/** Marks a call made because the one before failed. */
-private object Fallback : AbstractCoroutineContextElement(FallbackKey)
+/** What [CatalogueSource.getMangaUpdate] has already asked the source for by its own call. */
+private class Asked(val details: Boolean, val chapters: Boolean) : AbstractCoroutineContextElement(Asked) {
+    companion object Key : CoroutineContext.Key<Asked>
+}
 
-private object FallbackKey : CoroutineContext.Key<Fallback>
-
-/**
- * [call] after [failure], once: a source that answers neither way calls back here, and would do so without end.
- */
-private suspend fun <T> orElse(failure: Throwable, call: suspend () -> T): T {
-    if (currentCoroutineContext()[FallbackKey] != null) throw failure
-    return withContext(Fallback) { call() }
+/** Only a call the source doesn't have is unsupported; a network or Cloudflare error keeps its own name. */
+private suspend fun <T> older(call: () -> Observable<T>): T = try {
+    call().awaitSingle()
+} catch (e: IllegalStateException) {
+    if (e.message == "Not used") throw UnsupportedOperationException() else throw e
+} catch (e: LinkageError) {
+    throw UnsupportedOperationException(e.toString(), e)
 }

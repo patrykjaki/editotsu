@@ -235,6 +235,28 @@ object PendingProgressRetry {
     }
 }
 
+/**
+ * Sends an [edit] from the list editor to the trackers in use. What one of them did not take is
+ * queued. False when none took it.
+ */
+suspend fun saveListEdit(
+    edit: PendingProgressUpdate,
+    toAniList: suspend () -> Boolean,
+    toMal: suspend () -> Boolean,
+): Boolean {
+    val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
+    val anilistOk = if (rescueMode || Anilist.token == null) null else toAniList()
+    val malOk = if (malUpdatesEnabled() && MAL.token != null && edit.idMAL != null) toMal() else null
+    var saved = false
+    PendingProgressStore.update { queue ->
+        val next = PendingProgressRules.afterEdit(queue, edit, rescueMode, anilistOk, malOk)
+        saved = next != null
+        next ?: queue
+    }
+    if (anilistOk == false || malOk == false) PendingProgressRetry.arm()
+    return saved
+}
+
 private val pendingSyncRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
 /**

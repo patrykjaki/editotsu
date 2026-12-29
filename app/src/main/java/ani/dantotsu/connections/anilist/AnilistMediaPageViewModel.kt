@@ -119,7 +119,7 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
     /** Fills the page, from the cache first unless [forceRefresh]; false when there is nothing to show. */
     open suspend fun loadAll(onList: Boolean, forceRefresh: Boolean = false): Boolean {
         if (rescueMode) {
-            loadAllFromMAL()
+            loadAllFromMAL(onList)
             return true
         }
         val cached = if (forceRefresh) null else peekCache(onList)
@@ -143,7 +143,7 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
         return true
     }
 
-    private suspend fun loadAllFromMAL() {
+    private suspend fun loadAllFromMAL(onList: Boolean) {
         tryWithSuspend { loadTrendingFromMAL() }
         railData.forEach { (rail, data) ->
             tryWithSuspend {
@@ -152,6 +152,7 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
                 }
             }
         }
+        tryWithSuspend { loadPopular(onList) }
     }
 }
 

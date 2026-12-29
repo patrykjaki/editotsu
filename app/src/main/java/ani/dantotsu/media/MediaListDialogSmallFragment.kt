@@ -12,11 +12,10 @@ import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.PendingProgressRules
-import ani.dantotsu.connections.PendingProgressStore
 import ani.dantotsu.connections.PendingProgressUpdate
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
+import ani.dantotsu.connections.saveListEdit
 import ani.dantotsu.databinding.BottomSheetMediaListSmallBinding
 import ani.dantotsu.loadImage
 import ani.dantotsu.navBarHeight
@@ -164,48 +163,38 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
                     val progressVolumes = media.userProgressVolumes
                     val startD = media.userStartedAt
                     val endD = media.userCompletedAt
-                    val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                    var anilistOk = true
-                    var malOk = true
-                    var anilistAttempted = false
-                    var malAttempted = false
-                    if (rescueMode) {
-                        val pending = PendingProgressUpdate(
+                    saveSucceeded = saveListEdit(
+                        PendingProgressUpdate(
                             mediaId = media.id,
                             idMAL = media.idMAL,
                             isAnime = media.anime != null,
-                            progress = progress ?: 0,
+                            progress = progress ?: media.userProgress ?: 0,
                             status = status,
                             score = score,
                             isPrivate = media.isListPrivate,
-                        )
-                        PendingProgressStore.update { PendingProgressRules.editByHand(it, pending) }
-                    } else {
-                        anilistAttempted = true
-                        anilistOk = Anilist.mutation.editList(
-                            mediaID = media.id,
-                            progress = progress,
-                            progressVolumes = progressVolumes,
-                            score = score,
-                            status = status,
-                            private = media.isListPrivate
-                        )
-                    }
-                    if (ani.dantotsu.connections.malUpdatesEnabled() && MAL.token != null && media.idMAL != null) {
-                        malAttempted = true
-                        malOk = MAL.query.editList(
-                            media.idMAL,
-                            media.anime != null,
-                            progress,
-                            malScore,
-                            status,
-                            start = startD,
-                            end = endD
-                        )
-                    }
-                    saveSucceeded = (!anilistAttempted && !malAttempted) ||
-                        (anilistAttempted && anilistOk) ||
-                        (malAttempted && malOk)
+                        ),
+                        toAniList = {
+                            Anilist.mutation.editList(
+                                mediaID = media.id,
+                                progress = progress,
+                                progressVolumes = progressVolumes,
+                                score = score,
+                                status = status,
+                                private = media.isListPrivate,
+                            )
+                        },
+                        toMal = {
+                            MAL.query.editList(
+                                media.idMAL,
+                                media.anime != null,
+                                progress,
+                                malScore,
+                                status,
+                                start = startD,
+                                end = endD,
+                            )
+                        },
+                    )
                 }
                 if (!saveSucceeded) {
                     snackString(getString(R.string.list_update_failed))

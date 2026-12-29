@@ -237,8 +237,9 @@ class MALQueries {
         start: FuzzyDate? = null,
         end: FuzzyDate? = null
     ): Boolean {
-        // Nothing to send (no MAL login or no MAL id) is not a failure.
-        if (idMAL == null || authHeader == null) return true
+        // Nothing to send is not a failure; a login that ran out during a sync is.
+        if (idMAL == null) return true
+        if (authHeader == null) return false
         val data = mutableMapOf("status" to convertStatus(isAnime, status))
         if (progress != null)
             data[if (isAnime) "num_watched_episodes" else "num_chapters_read"] = progress.toString()

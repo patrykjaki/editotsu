@@ -54,7 +54,7 @@ class UpcomingRemoteViewsFactory(private val context: Context) : RemoteViewsServ
             val loaded = runBlocking(Dispatchers.IO) {
                 Anilist.getSavedToken()
                 Anilist.query.getUpcomingAnime(user)
-            }
+            } ?: return
             val now = System.currentTimeMillis()
             rows = loaded.airing(now)
             prefs.edit()

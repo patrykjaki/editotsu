@@ -337,6 +337,7 @@ class AnilistHomeViewModel : ViewModel() {
                 }
         }
         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+        syncPendingProgressUpdates()
         if (rescueMode) {
             if (MAL.token != null) tryWithSuspend { MAL.query.getUserData() }
             if (Anilist.genres == null) {
@@ -353,7 +354,6 @@ class AnilistHomeViewModel : ViewModel() {
             }
             withContext(Dispatchers.Main) { genres.value = true }
         } else {
-            syncPendingProgressUpdates()
             syncPendingDeletions()
             val ret = Anilist.query.getGenresAndTags()
             withContext(Dispatchers.Main) { genres.value = ret }

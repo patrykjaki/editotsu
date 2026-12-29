@@ -4,6 +4,8 @@ import ani.dantotsu.download.savedMediaGson
 import ani.dantotsu.media.manga.MangaCache
 import ani.dantotsu.parsers.DynamicMangaParser
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.network.interceptor.CloudflareBypassException
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -11,16 +13,23 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SChapterImpl
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import rx.Observable
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingletonFactory
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 import java.io.Serializable
@@ -217,5 +226,98 @@ class MangaSourceFormatTest {
         val update = runBlocking { older.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true) }
         assertEquals("T", runBlocking { update.manga() }.title)
         assertEquals(listOf("/c/1"), runBlocking { update.chapters() }.map { it.url })
+    }
+
+    /** Has only the oldest calls, and counts them. */
+    private open class RxSource(private val detailsFail: Boolean = false) : CatalogueSource {
+        override val id = 3L
+        override val name = "Rx"
+        override val lang = "en"
+        override val supportsLatest = false
+        var detailCalls = 0
+        var chapterCalls = 0
+        var searchCalls = 0
+        var searchFailure: Throwable? = null
+
+        @Deprecated("old")
+        override fun fetchMangaDetails(manga: SManga): Observable<SManga> {
+            detailCalls++
+            return if (detailsFail) Observable.error(IOException("down"))
+            else Observable.just(SManga.create().apply { title = "Rx" })
+        }
+
+        @Deprecated("old")
+        override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> {
+            chapterCalls++
+            return Observable.just(listOf(SChapter.create().apply { url = "/c/1"; name = "Chapter 1" }))
+        }
+
+        @Deprecated("old")
+        override fun fetchSearchManga(page: Int, query: String, filters: FilterList): Observable<MangasPage> {
+            searchCalls++
+            return searchFailure?.let { Observable.error(it) } ?: Observable.just(MangasPage(emptyList(), false))
+        }
+    }
+
+    private fun manga() = SManga.create().apply { url = "/m"; title = "M" }
+
+    @Test
+    fun `a source with only the oldest calls is asked once for each part`() {
+        val source = RxSource()
+        val chapters = runBlocking { parser(source).loadChapters("/m", null, manga()) }
+        assertEquals(1, chapters.size)
+        assertEquals(1 to 1, source.detailCalls to source.chapterCalls)
+        assertEquals("Rx", runBlocking { source.getMangaDetails(manga()) }.title)
+    }
+
+    @Test
+    fun `failed details of an old source cost neither the chapters nor more requests`() {
+        val source = RxSource(detailsFail = true)
+        val chapters = runBlocking { parser(source).loadChapters("/m", null, manga()) }
+        assertEquals(1, chapters.size)
+        assertEquals(1 to 1, source.detailCalls to source.chapterCalls)
+    }
+
+    @Test
+    fun `a source's own newer calls win over the inherited old ones`() {
+        val source = object : RxSource() {
+            @Deprecated("old")
+            override suspend fun getMangaDetails(manga: SManga) = SManga.create().apply { title = "New" }
+
+            @Deprecated("old")
+            override suspend fun getChapterList(manga: SManga) = listOf(fullChapter())
+        }
+        val update = runBlocking { source.getMangaUpdate(manga(), emptyList(), fetchDetails = true, fetchChapters = true) }
+        assertEquals("New", runBlocking { update.manga() }.title)
+        assertEquals(0 to 0, source.detailCalls to source.chapterCalls)
+    }
+
+    @Test
+    fun `a search that could not reach the site is not sent twice`() {
+        for (failure in listOf(IOException("down"), HttpException(429), CloudflareBypassException())) {
+            val source = RxSource().apply { searchFailure = failure }
+            val thrown = runCatching { runBlocking { source.getSearchManga(1, "q", FilterList()) } }.exceptionOrNull()
+            assertEquals(failure.javaClass, thrown?.javaClass)
+            source.searchCalls = 0
+            if (failure !is CloudflareBypassException) runBlocking { parser(source).search("q") }
+            assertTrue("$failure: ${source.searchCalls}", source.searchCalls <= 1)
+        }
+    }
+
+    @Test
+    fun `leaving the page cancels, a source out of its own time just fails`() {
+        val slow = FakeSource(update = { throw CancellationException("own limit") })
+        assertTrue(runBlocking { parser(slow).loadChapters("/m", null, manga()) }.isEmpty())
+
+        var finished = false
+        runBlocking {
+            lateinit var page: Job
+            page = launch(start = CoroutineStart.LAZY) {
+                parser(FakeSource(update = { page.cancel(); error("closed") })).loadChapters("/m", null, manga())
+                finished = true
+            }
+            page.join()
+        }
+        assertFalse(finished)
     }
 }

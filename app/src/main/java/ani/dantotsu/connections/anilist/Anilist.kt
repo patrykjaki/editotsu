@@ -14,7 +14,9 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -479,9 +481,9 @@ object Anilist {
         @Suppress("UNUSED_PARAMETER") cache: Int? = null,
         cacheSpec: AnilistCacheSpec? = null,
         bypassCache: Boolean = false,
-    ): String? {
+    ): String? = withContext(Dispatchers.IO) {
         lastError = null
-        if (token == null && !force) return null
+        if (token == null && !force) return@withContext null
         val isMutation = isGraphqlMutation(query)
         val requestKey = buildRequestKey(query, variables, useToken)
         val cacheKey = cacheSpec?.let { buildCacheKey(query, variables, useToken, it) }
@@ -489,7 +491,7 @@ object Anilist {
         if (!isMutation && cacheSpec != null && cacheKey != null && !bypassCache) {
             val cached = responseCache.get(cacheKey, cacheSpec.category, checkDisk = cacheSpec.persistToDisk)
             if (cached is CacheLookup.Fresh) {
-                return cached.value
+                return@withContext cached.value
             }
         }
 
@@ -593,7 +595,7 @@ object Anilist {
             return response.text
         }
 
-        return try {
+        try {
             if (isMutation) {
                 fetchOverNetwork()
             } else {
@@ -652,7 +654,9 @@ object Anilist {
             bypassCache = bypassCache,
         ) ?: return null
         return try {
-            Mapper.parse<T>(raw)
+            withContext(Dispatchers.Default) { Mapper.parse<T>(raw) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (lastError == null) {
                 lastError = e.message
