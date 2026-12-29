@@ -98,6 +98,7 @@ abstract class BaseParser {
             saveShowResponse(mediaObj.id, response, true)
         } else {
             val hadNone = response == null
+            var failure: Throwable? = null
             // The title, the romaji title and the synonyms used to be searched one
             // after another, each a full request to the source. They are asked at
             // the same time now, in two rounds, and judged in the same order as before.
@@ -109,13 +110,15 @@ abstract class BaseParser {
                 val romajiSearch = if (romaji.isNotBlank() && romaji != mainName) {
                     async { searchOrEmpty(romaji) }
                 } else null
-                // a failed search for the main title still fails the lookup, as before
+                // another name may still answer; if none does, the lookup fails with this
                 val main = try {
                     search(mainName)
-                } catch (e: Throwable) {
-                    if (e !is kotlinx.coroutines.CancellationException)
-                        setUserText(currContext()?.getString(R.string.source_search_failed) ?: "")
+                } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
+                } catch (e: Throwable) {
+                    Logger.log("Search failed for $mainName: $e")
+                    failure = e
+                    emptyList()
                 }
                 main to (romajiSearch?.await() ?: main)
             }
@@ -160,6 +163,10 @@ abstract class BaseParser {
                 val titles = listOf(mainName, romaji) + mediaObj.synonyms
                 val name = sameShowOrFirst(closest.name, results.map { it.name }, titles.filter { it.isNotBlank() })
                 if (name == closest.name) closest else results.first()
+            }
+            failure?.takeIf { response == null }?.let {
+                setUserText(currContext()?.getString(R.string.source_search_failed) ?: "")
+                throw it
             }
             if (response == null) setUserText(currContext()?.getString(R.string.source_nothing_found, mainName) ?: "")
             // Picked by hand under "Wrong title?" while this was searching: that one counts.
@@ -266,6 +273,10 @@ abstract class BaseParser {
     fun checkIfVariablesAreEmpty() {
         if (saveName.isEmpty()) throw UninitializedPropertyAccessException("Cannot find any installed extensions")
     }
+
+    /** Whether the last lookup ended in an error, not in "the source doesn't have it". */
+    @Volatile
+    var searchFailed = false
 
     open var showUserText = ""
     open var showUserTextListener: ((String) -> Unit)? = null

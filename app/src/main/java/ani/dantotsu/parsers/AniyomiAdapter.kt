@@ -467,11 +467,11 @@ class DynamicAnimeParser(extension: AnimeExtension.Installed) : AnimeParser() {
             withContext(Dispatchers.Main) {
                 snackString("Failed to bypass Cloudflare")
             }
-            emptyList()
+            throw e
         } catch (e: Exception) {
             Logger.log("General exception in search: $e")
             Logger.log(e)
-            emptyList()
+            throw e
         }
     }
 
@@ -683,12 +683,12 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             withContext(Dispatchers.Main) {
                 snackString("Failed to bypass Cloudflare")
             }
-            emptyList()
+            throw e
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.log("General exception in search: $e")
-            emptyList()
+            throw e
         }
     }
 

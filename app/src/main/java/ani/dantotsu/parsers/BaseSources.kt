@@ -37,12 +37,14 @@ abstract class WatchSources : BaseSources() {
         if (!cached.isNullOrEmpty()) onCached?.invoke(cached)
         // a source that never answers (a server that is not set up, a dead host) must end in
         // "not found", not in a list that loads for as long as its retries last
-        val loaded = kotlinx.coroutines.withTimeoutOrNull(LIST_LOAD_LIMIT_MS) {
+        val found: MutableMap<String, Episode>? = kotlinx.coroutines.withTimeoutOrNull(LIST_LOAD_LIMIT_MS) {
             tryWithSuspend(true) {
                 val res = parser.autoSearch(media) ?: return@tryWithSuspend mutableMapOf()
                 loadEpisodes(i, res.link, res.extra, res.sAnime)
             }
-        } ?: mutableMapOf()
+        }
+        parser.searchFailed = found == null
+        val loaded = found ?: mutableMapOf()
         if (loaded.isNotEmpty() && !offline && pickedAt(i, media.id) == asked) episodeCache.save(key, media.id, loaded)
         return if (loaded.isEmpty() && !cached.isNullOrEmpty()) cached else loaded
     }
@@ -128,12 +130,14 @@ abstract class MangaReadSources : BaseSources() {
         val asked = pickedAt(i, media.id)
         val cached = if (onCached != null && !offline) chapterCache.load(key, media.id) else null
         if (!cached.isNullOrEmpty()) onCached?.invoke(cached)
-        val loaded = kotlinx.coroutines.withTimeoutOrNull(LIST_LOAD_LIMIT_MS) {
+        val found: MutableMap<String, MangaChapter>? = kotlinx.coroutines.withTimeoutOrNull(LIST_LOAD_LIMIT_MS) {
             tryWithSuspend(true) {
                 val res = parser.autoSearch(media) ?: return@tryWithSuspend mutableMapOf()
                 loadChapters(i, res)
             }
-        } ?: mutableMapOf()
+        }
+        parser.searchFailed = found == null
+        val loaded = found ?: mutableMapOf()
         if (loaded.isNotEmpty() && !offline && pickedAt(i, media.id) == asked) chapterCache.save(key, media.id, loaded)
         return if (loaded.isEmpty() && !cached.isNullOrEmpty()) cached else loaded
     }
@@ -221,6 +225,7 @@ abstract class BaseSources {
     protected fun picked(i: Int, mediaId: Int, show: ShowResponse): Int {
         val pick = picks.merge(pickKey(i, mediaId), 1, Int::plus) ?: 1
         saveResponse(i, mediaId, show)
+        get(i)?.searchFailed = false
         return pick
     }
 
