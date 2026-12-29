@@ -2768,7 +2768,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         themeAdapter = NoPaddingArrayAdapter(this, R.layout.item_dropdown, ArrayList(themeTracks.map { ThemeQueue.label(it) }))
         episodeTitle.adapter = themeAdapter
-        episodeTitle.prompt = getString(R.string.anime_themes_title)
+        episodeTitle.prompt = getString(R.string.nav_themes)
         episodeTitle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p0: AdapterView<*>?, p1: View?, position: Int, p3: Long) {
                 if (position != themeIndex) playTheme(position)

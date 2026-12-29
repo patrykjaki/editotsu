@@ -592,7 +592,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         } else {
             ExpressiveTabPill.TabSpec(R.drawable.ic_round_import_contacts_24, getString(R.string.read))
         }
-        val themesTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_audiotrack_24, getString(R.string.theme_tab))
+        val themesTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_audiotrack_24, getString(R.string.nav_themes))
         val commentTab = ExpressiveTabPill.TabSpec(R.drawable.ic_round_comment_24, getString(R.string.comments))
         val tabSpecs = tabWindows.map {
             when (it) {

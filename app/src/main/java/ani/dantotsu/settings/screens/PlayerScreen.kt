@@ -405,7 +405,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             switchRow(PrefName.IncludeAnimeList, R.string.include_list, null,
                 R.drawable.view_list_24, onChange = { _, _ -> MainActivity.accountChanged() }),
         )),
-        Section(R.string.anime_themes_section, listOf(
+        Section(R.string.nav_themes, listOf(
             // The Themes tab on anime pages (AnimeThemes openings and endings): inline M3E button
             // groups so 3–4 short options switch in one tap without a popup sheet.
             segmentedRow(PrefName.AnimeThemesPreferredResolution, R.string.theme_pref_resolution,

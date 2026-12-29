@@ -265,7 +265,6 @@
     <string name="trailer">Trailer</string>
     <string name="opening">Opening</string>
     <string name="ending">Ending</string>
-    <string name="anime_themes_title">Openings &amp; endings</string>
     <string name="anime_themes_loading">Loading from AnimeThemes</string>
     <string name="theme_error_named">Could not play %1$s</string>
     <string name="theme_hidden_until">Hidden until episode %1$d</string>
@@ -302,7 +301,6 @@
     <string name="theme_show_all_openings">Show all %1$d openings</string>
     <string name="theme_show_all_endings">Show all %1$d endings</string>
     <string name="theme_show_less">Show less</string>
-    <string name="theme_tab">Songs</string>
     <string name="theme_video_settings">Song video settings</string>
     <string name="theme_play_all_openings">Play all openings</string>
     <string name="theme_play_all_endings">Play all endings</string>
