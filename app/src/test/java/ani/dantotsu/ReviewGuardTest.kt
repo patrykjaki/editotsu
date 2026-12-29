@@ -196,4 +196,15 @@ class ReviewGuardTest {
         assertTrue("a refresh pulled during a load is kept for the next one", "if (!again) _binding?.let" in end)
         assertTrue("whatever happened", "restoreRows(b" in end)
     }
+
+    @Test
+    fun `the last song of a list does not leave a black screen`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        val end = player.substringAfter("private val themeListener").substringAfter("is PlaybackState.Ended ->")
+            .substringBefore("is PlaybackState.Error")
+        assertTrue("back to the first song", "else endThemes()" in end)
+        assertTrue("the sleep timer leaves one ready too", "wait = true" in end.substringAfter("sleep_timer_stopped"))
+        val load = player.substringAfter("private fun loadTheme(").substringBefore("\n    }")
+        assertTrue("it waits for play", "if (themeWaits)" in load)
+    }
 }

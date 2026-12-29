@@ -262,6 +262,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** A song is being looked up; what the engine reports still belongs to the one before. */
     private var themeSwitching = false
 
+    /** The song only gets ready: the list ended, or the sleep timer stopped it. */
+    private var themeWaits = false
+
     // mpv clears time-pos and duration when the file unloads, often before it reports the end,
     // so the end handler falls back to the last values the episode actually reached.
     private var lastPositionMs = 0L
@@ -2780,7 +2783,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         themeFailedPanel = playerView.findViewById(R.id.exo_theme_failed)
         themeCenter = playerView.findViewById(R.id.exo_center_cont)
         playerView.findViewById<View>(R.id.exo_theme_retry).setOnClickListener { playTheme(themeIndex) }
-        playerView.findViewById<View>(R.id.exo_theme_skip).setOnClickListener { playTheme(themeIndex + 1) }
+        playerView.findViewById<View>(R.id.exo_theme_skip).setOnClickListener { skipTheme() }
 
         themeFavourite = playerView.findViewById(R.id.exo_theme_favourite)
         themeFavourite.visibility = View.VISIBLE
@@ -2800,9 +2803,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             override fun onNothingSelected(parent: AdapterView<*>) {}
         }
         exoNext = playerView.findViewById(R.id.exo_next_ep)
-        exoNext.setOnClickListener { playTheme(themeIndex + 1) }
+        exoNext.setOnClickListener { skipTheme() }
         exoPrev = playerView.findViewById(R.id.exo_prev_ep)
-        exoPrev.setOnClickListener { playTheme(themeIndex - 1) }
+        exoPrev.setOnClickListener { playTheme((themeIndex - 1).coerceAtLeast(0)) }
 
         isFullscreen = PrefManager.getVal(PrefName.Resize)
         exoScreen.setOnClickListener {
@@ -2848,6 +2851,12 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         ThemeRepeat.OFF -> themeIndex + 1
     }
 
+    /** The next button: after the last song comes the first. */
+    private fun skipTheme() = playTheme(if (themeIndex < themeTracks.lastIndex || themeRadio) themeIndex + 1 else 0)
+
+    /** The list is over: back to its first song, ready to play. The ended one is unloaded and would stay black. */
+    private fun endThemes() = playTheme(0, wait = true)
+
     private fun bindThemeButtons(animate: Boolean = false) {
         val track = themeTracks.getOrNull(themeIndex) ?: return
         val fav = ThemeFavourites.isFavourite(track.themeId)
@@ -2877,7 +2886,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
      * Network attempts are checked with a one-byte request first, so a dead or
      * rate-limiting CDN shows up in seconds instead of after mpv's 20 s timeout.
      */
-    private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L) {
+    private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L, wait: Boolean = false) {
         if (index == themeTracks.size && themeRadio) return radioNext(play = true)
         if (index !in themeTracks.indices) return
         themeJob?.cancel()
@@ -2886,6 +2895,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         themeIndex = index
         themeAttempt = attempt
         themeSwitching = true
+        themeWaits = wait
+        // Paused now and not once it is loaded: play pressed meanwhile counts.
+        if (wait && attempt == 0) playerManager.playbackCoordinator?.pause()
         themeLastPositionMs = startMs
         val track = themeTracks[index]
         if (episodeTitle.selectedItemPosition != index) episodeTitle.setSelection(index)
@@ -2967,7 +2979,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 sourceClass = if (url.startsWith("content://")) PlaybackSourceClass.CONTENT_FD else PlaybackSourceClass.DIRECT_HTTP,
             )
         )
-        playerManager.playbackCoordinator?.play() ?: engine.play()
+        if (themeWaits) playerView.showController()
+        else playerManager.playbackCoordinator?.play() ?: engine.play()
         playerManager.media3PlayerAdapter?.refresh()
         applyResizeMode(isFullscreen)
     }
@@ -2984,7 +2997,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             videoInfo.text = ""
             showThemeFailed(true)
             // In a queue, move on after a moment; Retry stays on screen until then.
-            if (index < themeTracks.lastIndex || themeRadio) {
+            if (!themeWaits && (index < themeTracks.lastIndex || themeRadio)) {
                 themeJob = lifecycleScope.launch {
                     delay(5_000L)
                     if (themeIndex == index && !isDestroyed) playTheme(index + 1)
@@ -2996,7 +3009,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val resumeAt = themeLastPositionMs
         themeJob = lifecycleScope.launch {
             delay(ThemeQueue.delayFor(next, reach))
-            if (themeIndex == index && !isDestroyed) playTheme(index, nextAttempt, resumeAt)
+            if (themeIndex == index && !isDestroyed) playTheme(index, nextAttempt, resumeAt, themeWaits)
         }
     }
 
@@ -3004,7 +3017,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun radioNext(play: Boolean) {
         if (themeRadioJob?.isActive == true && !play) return
         if (!ThemeRadioSession.active) {
-            if (play) showThemeFailed(true)
+            if (play) radioOver()
             return
         }
         if (play) videoInfo.text = getString(R.string.themes_finding)
@@ -3015,6 +3028,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 if (play) {
                     videoInfo.text = ""
                     toast(getString(R.string.themes_none_found))
+                    radioOver()
                 }
                 return@launch
             }
@@ -3023,6 +3037,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             playerManager.media3PlayerAdapter?.refresh()
             if (play) playTheme(themeTracks.lastIndex)
         }
+    }
+
+    /** Shuffle found nothing more; a song that still plays goes on. */
+    private fun radioOver() {
+        if (playerManager.playbackEngine?.playbackState is PlaybackState.Ended) endThemes()
     }
 
     private val themeListener = object : PlaybackListener {
@@ -3049,8 +3068,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     else if (sleepTimer.onEpisodeEnded()) {
                         showSleepTimer(on = false)
                         toast(getString(R.string.sleep_timer_stopped))
+                        playTheme(nextThemeIndex().takeIf { it in themeTracks.indices } ?: 0, wait = true)
                     }
-                    else playTheme(nextThemeIndex())
+                    else if (nextThemeIndex() in themeTracks.indices || themeRadio) playTheme(nextThemeIndex())
+                    else endThemes()
                 }
                 is PlaybackState.Error -> onThemeFailed(state.error.message)
                 else -> Unit
