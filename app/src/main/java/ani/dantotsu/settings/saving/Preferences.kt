@@ -386,6 +386,7 @@ enum class PrefName(val data: Pref) {
     /** 0: unseen count as a badge on covers; 1: the "2 | 11" line under covers. */
     CoverEpisodeCount(Pref(Location.UI, Int::class, 0)),
     HiddenInfoSections(Pref(Location.UI, List::class, emptyList<String>())), // InfoSection ids
+    InfoSectionOrder(Pref(Location.UI, String::class, "")), // ani.dantotsu.sections.SectionOrder of InfoSection ids
     CoverScore(Pref(Location.UI, Boolean::class, true)),
     TitleOpensOn(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.media.MediaTabs.opening
     CoverShape(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverShape

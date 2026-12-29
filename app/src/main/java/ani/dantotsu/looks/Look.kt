@@ -33,6 +33,7 @@ enum class LookField(val id: String, internal val kind: Kind) {
     COVER_SCORE("cr", Kind.FLAG),
     COVER_COUNT("cn", Kind.PICK),
     HIDDEN_INFO("hi", Kind.NAMES),
+    INFO_ORDER("io", Kind.NAMES),
     MOVING_BANNERS("mb", Kind.FLAG),
     BLUR("bb", Kind.FLAG),
     BLUR_RADIUS("br", Kind.PICK),

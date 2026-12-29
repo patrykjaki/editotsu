@@ -290,6 +290,7 @@ class LooksSheet(private val activity: Activity) {
             LookField.COVER_SCORE -> R.string.cover_score
             LookField.COVER_COUNT -> R.string.cover_episode_count
             LookField.HIDDEN_INFO -> R.string.info_sections
+            LookField.INFO_ORDER -> R.string.look_info_order
             LookField.MOVING_BANNERS -> R.string.banner_animations
             LookField.BLUR -> R.string.blur_banners
             LookField.BLUR_RADIUS -> R.string.radius
@@ -316,7 +317,8 @@ class LooksSheet(private val activity: Activity) {
                 LookField.NAV_BAR -> NavTab.read(value.ids).joinToString { context.getString(it.label) }
                 LookField.HIDDEN_INFO ->
                     if (value.ids.isEmpty()) context.getString(R.string.look_all_shown)
-                    else context.getString(R.string.info_sections_hidden, InfoSection.read(value.ids).joinToString { context.getString(it.label) })
+                    else context.getString(R.string.info_sections_hidden, InfoSection.entries.filter { it.id in value.ids }.joinToString { context.getString(it.label) })
+                LookField.INFO_ORDER -> InfoSection.orderOf(value.ids).joinToString { context.getString(it.label) }
                 else -> context.resources.getStringArray(R.array.home_layouts)
                     .let { names -> value.ids.joinToString { names[it.toInt()] } }
                     .ifEmpty { context.getString(R.string.none) }

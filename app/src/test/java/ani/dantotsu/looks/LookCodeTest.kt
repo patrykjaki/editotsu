@@ -64,7 +64,7 @@ class LookCodeTest {
     fun `the stored ids stay the same`() = assertEquals(
         listOf(
             "co", "mo", "bl", "cc", "sf", "nb", "tb", "hs", "hr", "hb", "pb", "st", "tl", "cs", "cz", "ct", "cr", "cn",
-            "hi", "mb", "bb", "br", "bs",
+            "hi", "io", "mb", "bb", "br", "bs",
         ),
         LookField.entries.map { it.id },
     )

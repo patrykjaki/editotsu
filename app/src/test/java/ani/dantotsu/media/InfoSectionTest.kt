@@ -18,11 +18,31 @@ class InfoSectionTest {
     }
 
     @Test
+    fun `whoever hid the relations before sees no prequel and sequel either, until they choose again`() {
+        assertEquals(setOf(InfoSection.SEQUELS, InfoSection.RELATIONS), InfoSection.read(listOf("relations")))
+        listOf(emptySet(), setOf(InfoSection.RELATIONS), setOf(InfoSection.SEQUELS), setOf(InfoSection.NEWS, InfoSection.RELATIONS)).forEach {
+            assertEquals(it, InfoSection.read(InfoSection.toSave(it)))
+        }
+    }
+
+    @Test
+    fun `the description can be moved but not hidden`() {
+        assertEquals(emptySet<InfoSection>(), InfoSection.read(listOf("description")))
+        assertEquals(InfoSection.DESCRIPTION, InfoSection.orderOf(listOf("description", "next_chapter")).first())
+    }
+
+    @Test
+    fun `without a saved order the page is as it always was`() {
+        assertEquals(InfoSection.entries, InfoSection.readOrder(PrefName.InfoSectionOrder.data.default as String))
+        assertEquals(InfoSection.entries, InfoSection.readOrder("nonsense"))
+    }
+
+    @Test
     fun `the stored names are unique and stay the same`() {
         assertEquals(
             listOf(
-                "next_chapter", "adaptation", "other_titles", "following", "trailer", "genres", "tags", "rankings",
-                "links", "watch_order", "news", "reviews", "relations", "characters", "staff", "recommended",
+                "next_chapter", "adaptation", "description", "other_titles", "following", "trailer", "genres", "tags", "rankings",
+                "links", "sequels", "watch_order", "news", "reviews", "relations", "characters", "staff", "recommended",
             ),
             InfoSection.entries.map { it.id },
         )

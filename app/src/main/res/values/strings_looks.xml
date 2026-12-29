@@ -25,4 +25,9 @@
     <!-- 1: name of the look, 2: its code -->
     <string name="look_share_text">%1$s, a look for Editotsu. Import it in Settings &gt; Appearance &gt; Looks:\n%2$s</string>
     <string name="undo">Undo</string>
+    <!-- screen reader actions on a row that others drag -->
+    <string name="row_move_up">Move up</string>
+    <string name="row_move_down">Move down</string>
+    <string name="prequel_and_sequel">Prequel and sequel</string>
+    <string name="look_info_order">Info page order</string>
 </resources>

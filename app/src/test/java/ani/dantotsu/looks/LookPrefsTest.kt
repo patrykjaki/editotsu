@@ -1,5 +1,6 @@
 package ani.dantotsu.looks
 
+import ani.dantotsu.media.InfoSection
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.internal.Location
 import org.junit.Assert.assertEquals
@@ -19,6 +20,7 @@ class LookPrefsTest {
         LookField.NAV_BAR to LookValue.Names(listOf("home", "calendar")),
         LookField.HOME_ROWS to LookValue.Names(listOf("7", "8", "0", "1")),
         LookField.HIDDEN_INFO to LookValue.Names(listOf("news", "tags")),
+        LookField.INFO_ORDER to LookValue.Names(InfoSection.entries.map { it.id }.reversed()),
     ) + LookField.entries.mapNotNull { field ->
         when (val now = LookPrefs.current { it.data.default }.getValue(field)) {
             is LookValue.Flag -> field to LookValue.Flag(!now.on)
@@ -47,7 +49,7 @@ class LookPrefsTest {
                 "Theme", "UseCustomTheme", "CustomThemeInt", "UseMaterialYou", "DarkMode", "UseOLED", "UseSourceTheme",
                 "UseSystemFont", "NavTabs", "HomeTopButton", "ImmersiveMode", "HomeLayout", "HomeLayoutOrder", "HomeBanner",
                 "ContinueWatchingPlayButton", "SmallView", "CarouselClearLogo", "CoverShape", "CoverSize", "CoverTitles",
-                "CoverScore", "CoverEpisodeCount", "HiddenInfoSections", "BannerAnimations", "BlurBanners", "BlurRadius",
+                "CoverScore", "CoverEpisodeCount", "HiddenInfoSections", "InfoSectionOrder", "BannerAnimations", "BlurBanners", "BlurRadius",
                 "BlurSampling",
             ),
             written.map { it.name }.toSet(),

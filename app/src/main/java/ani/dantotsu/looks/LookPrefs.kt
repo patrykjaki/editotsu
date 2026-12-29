@@ -7,6 +7,7 @@ import ani.dantotsu.media.CoverShape
 import ani.dantotsu.media.CoverSize
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.others.NavTab
+import ani.dantotsu.sections.SectionOrder
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -31,7 +32,8 @@ object LookPrefs {
         names = mapOf(
             LookField.NAV_BAR to { ids -> if (NavTab.entries.none { it.id in ids }) null else NavTab.read(ids).map { it.id } },
             LookField.HOME_ROWS to { ids -> known(ids) { it.toIntOrNull() in 0 until HomeLayoutDefaults.SECTION_COUNT }?.let(::fixedFirst) },
-            LookField.HIDDEN_INFO to { ids -> known(ids) { id -> InfoSection.entries.any { it.id == id } }?.sorted() },
+            LookField.HIDDEN_INFO to { ids -> known(ids) { id -> InfoSection.entries.any { it.id == id && it != InfoSection.DESCRIPTION } }?.sorted() },
+            LookField.INFO_ORDER to { ids -> if (InfoSection.entries.none { it.id in ids }) null else InfoSection.orderOf(ids).map { it.id } },
         ),
         staysHere = mapOf(LookField.HOME_BANNER to LookValue.Pick(HomeBanner.PICTURE.ordinal)),
     )
@@ -85,6 +87,7 @@ object LookPrefs {
             LookValue.Names((fixed + shown).map { it.toString() })
         }
         LookField.HIDDEN_INFO -> LookValue.Names(InfoSection.read(strings(setting(PrefName.HiddenInfoSections))).map { it.id }.sorted())
+        LookField.INFO_ORDER -> LookValue.Names(InfoSection.readOrder(setting(PrefName.InfoSectionOrder) as String).map { it.id })
         else -> when (val value = setting(SAME.getValue(field))) {
             is Boolean -> LookValue.Flag(value)
             is Float -> LookValue.Pick(value.toInt())
@@ -108,7 +111,10 @@ object LookPrefs {
         }
         is LookValue.Names -> when (field) {
             LookField.NAV_BAR -> mapOf(PrefName.NavTabs to value.ids)
-            LookField.HIDDEN_INFO -> mapOf(PrefName.HiddenInfoSections to value.ids)
+            LookField.HIDDEN_INFO -> mapOf(
+                PrefName.HiddenInfoSections to InfoSection.toSave(InfoSection.entries.filter { it.id in value.ids })
+            )
+            LookField.INFO_ORDER -> mapOf(PrefName.InfoSectionOrder to SectionOrder.write(value.ids))
             else -> {
                 val rows = value.ids.map { it.toInt() }
                 val moved = rows - HomeLayoutDefaults.FIXED_INDEX

@@ -220,7 +220,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 R.drawable.ic_round_play_arrow_24),
             switchRow(PrefName.NewestFirst, R.string.newest_first, R.string.newest_first_desc, R.drawable.ic_round_swipe_down_alt_24),
             actionRow(PrefName.HiddenInfoSections.name, R.string.info_sections, icon = R.drawable.ic_round_info_24,
-                keys = listOf(PrefName.HiddenInfoSections),
+                keys = listOf(PrefName.HiddenInfoSections, PrefName.InfoSectionOrder),
                 current = { c ->
                     InfoSection.hidden().takeIf { it.isNotEmpty() }
                         ?.let { hidden -> c.getString(R.string.info_sections_hidden, hidden.joinToString(", ") { c.getString(it.label) }) }
