@@ -590,17 +590,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         binding.homeUserStatusProgressBar.visibility = View.VISIBLE
         binding.homeUserStatusRecyclerView.visibility = View.GONE
         model.getUserStatus().observe(viewLifecycleOwner) { users ->
-            // M6 HOLD Blocker 3: resolved-empty hides the rail entirely.
-            val storiesEnabled = HomeLayoutDefaults.normalizeVisibility(
-                PrefManager.getVal(PrefName.HomeLayout)
-            ).getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !PrefManager.getVal<Boolean>(PrefName.RescueMode)
-            val vis = storiesVisibility(users, storiesEnabled)
-            binding.homeUserStatusContainer.visibility =
-                if (vis.containerVisible) View.VISIBLE else View.GONE
-            binding.homeUserStatusProgressBar.visibility =
-                if (vis.progressVisible) View.VISIBLE else View.GONE
-            binding.homeUserStatusRecyclerView.visibility =
-                if (vis.recyclerVisible) View.VISIBLE else View.GONE
+            showStories(binding)
             if (users?.isNotEmpty() == true) {
                 fill(binding.homeUserStatusRecyclerView, UserStatusAdapter(users))
             }
@@ -873,7 +863,11 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         }
                         val statusJob = if (!rescueMode) {
                             // Upstream 5ffa682b: PTR bypasses the stories cache.
-                            async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
+                            async {
+                                withContext(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
+                                // The same stories again are not announced: they come back here.
+                                _binding?.let(::showStories)
+                            }
                         } else null
                         val homeLoaded = withContext(Dispatchers.IO) {
                             model.initHomePage(forceRefresh = isPullToRefresh)
@@ -888,29 +882,16 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             model.empty.postValue(empty)
                             val b = _binding ?: return@withContext
                             b.homeHiddenItemsContainer.visibility = View.GONE
-                            if (isPullToRefresh) {
-                                // Restore any row whose LiveData kept its previous value (e.g. network failure).
-                                homeRows(b).forEach { row ->
-                                    if (row.progress.visibility == View.VISIBLE) {
-                                        val items = row.items?.invoke()
-                                        row.progress.visibility = View.GONE
-                                        if (!items.isNullOrEmpty()) row.recycler.visibility = View.VISIBLE
-                                        else row.emptyView?.visibility = View.VISIBLE
-                                    }
-                                }
-                                updateWatchNextVisibility(model.getWatchNext().value)
-                                if (b.homeUserStatusProgressBar.visibility == View.VISIBLE) {
-                                    val storiesEnabled = HomeLayoutDefaults.normalizeVisibility(
-                                        PrefManager.getVal(PrefName.HomeLayout)
-                                    ).getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !rescueMode
-                                    applyStoriesVisibility(b, model.getUserStatus().value, storiesEnabled)
-                                }
-                            }
                         }
                     } finally {
+                        // Pulled while it was still loading: the next run is that refresh.
+                        if (!again) _binding?.let { b ->
+                            restoreRows(b, pulled = b.homeRefresh.isRefreshing)
+                            updateWatchNextVisibility(model.getWatchNext().value)
+                            b.homeRefresh.isRefreshing = false
+                        }
                         live.postValue(again)
                         again = false
-                        _binding?.homeRefresh?.isRefreshing = false
                         running = false
                     }
                 }
@@ -951,12 +932,25 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         b.homeUserAvatarFrame.showBadge(if (counted) Anilist.unreadNotificationCount else 0, iconDp = 24)
     }
 
-    private fun applyStoriesVisibility(
-        b: FragmentHomeBinding,
-        users: Collection<*>?,
-        enabled: Boolean,
-    ) {
-        val vis = storiesVisibility(users, enabled)
+    /** Rows whose data did not change, or could not be loaded, get back what they had. */
+    private fun restoreRows(b: FragmentHomeBinding, pulled: Boolean) {
+        homeRows(b).forEach { row ->
+            if (row.progress.visibility != View.VISIBLE) return@forEach
+            val items = row.items?.invoke()
+            // The first load found nothing at all: that is not an empty list.
+            if (items == null && !pulled) return@forEach
+            row.progress.visibility = View.GONE
+            if (!items.isNullOrEmpty()) row.recycler.visibility = View.VISIBLE
+            else row.emptyView?.visibility = View.VISIBLE
+        }
+        showStories(b)
+    }
+
+    /** The stories there are; the loading circles only until the first answer, nothing when it was empty. */
+    private fun showStories(b: FragmentHomeBinding) {
+        val enabled = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
+            .getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { true } && !PrefManager.getVal<Boolean>(PrefName.RescueMode)
+        val vis = storiesVisibility(model.getUserStatus().value, enabled)
         b.homeUserStatusContainer.visibility = if (vis.containerVisible) View.VISIBLE else View.GONE
         b.homeUserStatusProgressBar.visibility = if (vis.progressVisible) View.VISIBLE else View.GONE
         b.homeUserStatusRecyclerView.visibility = if (vis.recyclerVisible) View.VISIBLE else View.GONE

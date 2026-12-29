@@ -186,4 +186,14 @@ class ReviewGuardTest {
             .substringAfter("LifecycleCoroutineScope.loadPopular(").substringBefore("\n    }")
         assertTrue("loadingMore = false" in body)
     }
+
+    @Test
+    fun `the story bar comes back after every refresh of Home`() {
+        val home = source("home/HomeFragment.kt")
+        val job = home.substringAfter("val statusJob").substringBefore("} else null")
+        assertTrue("as soon as its own load ends", job.indexOf("initUserStatus(") in 0 until job.indexOf("showStories"))
+        val end = home.substringAfter("} finally {").substringBefore("running = false")
+        assertTrue("a refresh pulled during a load is kept for the next one", "if (!again) _binding?.let" in end)
+        assertTrue("whatever happened", "restoreRows(b" in end)
+    }
 }
