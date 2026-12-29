@@ -57,6 +57,7 @@ class EpisodePlaybackSession(
         }
         override fun onPlaybackStateChanged(state: PlaybackState) = publish { delegate.onPlaybackStateChanged(state) }
         override fun onPositionChanged(positionMs: Long, durationMs: Long) = publish { delegate.onPositionChanged(positionMs, durationMs) }
+        override fun onBufferedPositionChanged(bufferedMs: Long) = publish { delegate.onBufferedPositionChanged(bufferedMs) }
         override fun onPlaybackSpeedChanged(speed: Float) = publish { delegate.onPlaybackSpeedChanged(speed) }
         override fun onTracksChanged(tracks: List<PlayerTrack>) = publish { delegate.onTracksChanged(tracks) }
         override fun onVideoSizeChanged(width: Int, height: Int) = publish { delegate.onVideoSizeChanged(width, height) }

@@ -1576,6 +1576,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
     }
 
+    override fun onBufferedPositionChanged(bufferedMs: Long) {
+        timeline.setBufferedPosition(maxOf(bufferedMs, lastTorrentBandMs))
+    }
+
     private fun notifyDiscordSeek(targetMs: Long) {
         if (!this::episode.isInitialized) return
         if (discordThrottle.onScrubStop(targetMs)) {
@@ -3025,6 +3029,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             if (positionMs > 0L) themeLastPositionMs = positionMs
             this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
+
+        override fun onBufferedPositionChanged(bufferedMs: Long) =
+            this@PlayerActivity.onBufferedPositionChanged(bufferedMs)
 
         override fun onIsPlayingChanged(isPlaying: Boolean) = this@PlayerActivity.onIsPlayingChanged(isPlaying)
 

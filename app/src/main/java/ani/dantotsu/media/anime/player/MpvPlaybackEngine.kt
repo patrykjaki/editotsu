@@ -1788,6 +1788,7 @@ class MpvPlaybackEngine(
             "demuxer-cache-time" -> {
                 val sec = mpvClient.getPropertyDouble("demuxer-cache-time")
                 cacheEndMs = if (sec != null && sec > 0.0) TimeConverter.secondsToMs(sec) else 0L
+                if (isPausedInternal) notifyBufferedChanged(bufferedPositionMs)
             }
             "core-idle" -> {
                 val idle = mpvClient.getPropertyBoolean("core-idle") ?: true
@@ -2235,6 +2236,12 @@ class MpvPlaybackEngine(
     private fun notifyPositionChanged(posMs: Long, durMs: Long) {
         postToMain {
             listeners.forEach { it.onPositionChanged(posMs, durMs) }
+        }
+    }
+
+    private fun notifyBufferedChanged(bufferedMs: Long) {
+        postToMain {
+            listeners.forEach { it.onBufferedPositionChanged(bufferedMs) }
         }
     }
 

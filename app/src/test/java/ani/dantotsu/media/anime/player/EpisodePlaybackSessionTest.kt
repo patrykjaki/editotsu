@@ -253,6 +253,26 @@ class EpisodePlaybackSessionTest {
         } finally { lane.close() }
     }
 
+    @Test fun whatLoadsWhilePausedReachesTheSeekbar() {
+        val lane = Lane()
+        val shown = mutableListOf<Long>()
+        try {
+            val a = lane.start("A"); lane.position(a, 60.0)
+            a.engine.addListener(object : PlaybackListener {
+                override fun onBufferedPositionChanged(bufferedMs: Long) { shown.add(bufferedMs) }
+            })
+            fun load(paused: Boolean, cacheEnd: Double) {
+                a.client.emitProperty("pause", paused)
+                a.client.emitProperty("demuxer-cache-time", cacheEnd)
+                a.dispatcher.drain(); a.drainMain()
+            }
+            load(paused = false, cacheEnd = 90.0)
+            assertTrue(shown.isEmpty())
+            load(paused = true, cacheEnd = 120.0)
+            assertEquals(listOf(120000L), shown)
+        } finally { lane.close() }
+    }
+
     @Test fun whileCastingTheTvPositionIsSavedAndCompletesTheEpisode() {
         val a = SpeedFixture(); val b = SpeedFixture()
         try {
@@ -289,6 +309,7 @@ class EpisodePlaybackSessionTest {
             val delegate = object : PlaybackListener {
                 override fun onPlaybackStateChanged(state: PlaybackState) { publications++ }
                 override fun onPositionChanged(positionMs: Long, durationMs: Long) { publications++ }
+                override fun onBufferedPositionChanged(bufferedMs: Long) { publications++ }
                 override fun onPlaybackSpeedChanged(speed: Float) { publications++ }
                 override fun onTracksChanged(tracks: List<PlayerTrack>) { publications++ }
                 override fun onVideoSizeChanged(width: Int, height: Int) { publications++ }
@@ -301,6 +322,7 @@ class EpisodePlaybackSessionTest {
             session.invalidate(); session.bind("A", fixture.engine)
             listener.onPlaybackStateChanged(PlaybackState.Ended())
             listener.onPositionChanged(1260000L, 1440000L)
+            listener.onBufferedPositionChanged(1300000L)
             listener.onPlaybackSpeedChanged(3f); listener.onTracksChanged(emptyList())
             listener.onVideoSizeChanged(1920, 1080); listener.onIsPlayingChanged(true)
             listener.onPlayWhenReadyChanged(true); listener.onDurationKnown(1L, 1440000L)
