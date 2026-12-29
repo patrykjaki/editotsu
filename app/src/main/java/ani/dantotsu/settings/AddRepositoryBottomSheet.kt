@@ -27,6 +27,7 @@ import ani.dantotsu.parsers.ExtensionRepoMeta
 import ani.dantotsu.parsers.ExtensionRepoMetaHelper
 import ani.dantotsu.parsers.novel.NovelExtensionManager
 import ani.dantotsu.settings.rows.SettingsCards
+import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.customAlertDialog
@@ -134,10 +135,9 @@ class RepoItem(
 class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     private var _binding: BottomSheetAddRepositoryBinding? = null
     private val binding get() = _binding!!
-    private var mediaType: MediaType = MediaType.ANIME
-    private var onRepositoryAdded: ((String, MediaType) -> Unit)? = null
-    private var repositories: MutableList<String> = mutableListOf()
-    private var onRepositoryRemoved: ((String, MediaType) -> Unit)? = null
+    /** From the arguments, so the sheet still knows its list after the screen was recreated. */
+    private val mediaType by lazy { MediaType.valueOf(requireArguments().getString(ARG_TYPE)!!) }
+    private val repositories: Set<String> get() = PrefManager.getVal(prefFor(mediaType))
     private var adapter: GroupieAdapter = GroupieAdapter()
 
     override fun onCreateView(
@@ -276,7 +276,8 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         val finalUrl = getRepoUrl(url)
         context?.let { context ->
             addRepoWarning(context) {
-                onRepositoryAdded?.invoke(finalUrl, mediaType)
+                addRepo(finalUrl, mediaType)
+                (activity as? SettingsHost)?.refresh()
                 dismiss()
             }
         }
@@ -287,8 +288,8 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     private fun getRepoUrl(input: String): String = Companion.getRepoUrl(input)
 
     private fun onRepositoryRemoved(url: String, mediaType: MediaType) {
-        onRepositoryRemoved?.invoke(url, mediaType)
-        repositories.remove(url)
+        removeRepo(url, mediaType)
+        (activity as? SettingsHost)?.refresh()
         adapter.update(repositories.map { RepoItem(it, mediaType, ::onRepositoryRemoved) })
         updateRepoSectionVisibility()
     }
@@ -300,6 +301,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
     companion object {
         private const val PRIVATE_TOGGLE_TOP_DP = 16
+        private const val ARG_TYPE = "type"
 
         /** The GitHub account Editotsu is published from. */
         fun ownAccount(context: Context): String = context.getString(R.string.repo).substringBefore('/')
@@ -425,18 +427,8 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        fun newInstance(
-            mediaType: MediaType,
-            repositories: List<String>,
-            onRepositoryAdded: (String, MediaType) -> Unit,
-            onRepositoryRemoved: (String, MediaType) -> Unit
-        ): AddRepositoryBottomSheet {
-            return AddRepositoryBottomSheet().apply {
-                this.mediaType = mediaType
-                this.repositories.addAll(repositories)
-                this.onRepositoryAdded = onRepositoryAdded
-                this.onRepositoryRemoved = onRepositoryRemoved
-            }
+        fun newInstance(mediaType: MediaType) = AddRepositoryBottomSheet().apply {
+            arguments = Bundle().apply { putString(ARG_TYPE, mediaType.name) }
         }
     }
 }

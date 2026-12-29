@@ -21,6 +21,7 @@ import ani.dantotsu.databinding.ItemNovelHeaderBinding
 import ani.dantotsu.media.clearStoredProgress
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaType
+import ani.dantotsu.media.SourceSearchDialogFragment
 import ani.dantotsu.media.show
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.loadImage
@@ -135,21 +136,20 @@ class NovelReadAdapter(
                 showFilterDialog()
             }
 
-            binding.sourceCard.mediaSourceSearch.setOnClickListener {
-                val dialog = ani.dantotsu.media.SourceSearchDialogFragment().apply {
-                    isNovel = true
-                    media = fragment.media
-                    onSourceSelected = { selected ->
-                        val isLnReader = fragment.model.novelSources[fragment.source] is ani.dantotsu.parsers.novel.LnReaderNovelParser
-                        if (isLnReader) {
-                            fragment.overrideNovelSource(selected)
-                        } else {
-                            fragment.resetChapterState()
-                            fragment.onNovelClick(selected)
-                        }
-                    }
+            val useTitle: (ShowResponse) -> Unit = { selected ->
+                val isLnReader = fragment.model.novelSources[fragment.source] is ani.dantotsu.parsers.novel.LnReaderNovelParser
+                if (isLnReader) {
+                    fragment.overrideNovelSource(selected)
+                } else {
+                    fragment.resetChapterState()
+                    fragment.onNovelClick(selected)
                 }
-                dialog.show(fragment.requireActivity().supportFragmentManager, "SourceSearchDialogFragment")
+            }
+            val sheets = fragment.requireActivity().supportFragmentManager
+            (sheets.findFragmentByTag(SourceSearchDialogFragment.NOVEL_TAG) as? SourceSearchDialogFragment)
+                ?.onSourceSelected = useTitle
+            binding.sourceCard.mediaSourceSearch.setOnClickListener {
+                SourceSearchDialogFragment.forNovel(useTitle).show(sheets, SourceSearchDialogFragment.NOVEL_TAG)
             }
 
             ani.dantotsu.media.SourcePicker.attach(

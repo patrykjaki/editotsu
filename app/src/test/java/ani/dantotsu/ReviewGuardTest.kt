@@ -151,4 +151,17 @@ class ReviewGuardTest {
         val done = apply.indexOf("PrefName.OnboardingDone, true")
         assertTrue(done >= 0 && done < apply.indexOf("ProcessRestart.restart("))
     }
+
+    @Test
+    fun `sheets with a search or address field know what they are for after a rotation`() {
+        val repositories = source("settings/AddRepositoryBottomSheet.kt").substringAfter("class AddRepositoryBottomSheet")
+        assertFalse("private var mediaType" in repositories)
+        assertFalse("onRepositoryAdded?." in repositories)
+        assertTrue("STATE_TYPED, typed" in source("media/TitleSearchSheet.kt"))
+        assertFalse("var folderName" in source("media/LocalMappingSearchDialog.kt"))
+        assertFalse("var isNovel" in source("media/SourceSearchDialogFragment.kt"))
+        // The actions cannot be saved: the pages hand them to a sheet that is still open.
+        assertTrue("findFragmentByTag(LocalMappingSearchDialog.TAG)" in source("media/MediaDetailsActivity.kt"))
+        assertTrue("findFragmentByTag(SourceSearchDialogFragment.NOVEL_TAG)" in source("media/novel/NovelReadAdapter.kt"))
+    }
 }

@@ -621,12 +621,7 @@ class ExtensionsActivity : AppCompatActivity() {
             CloudstreamRepositoriesBottomSheet().show(supportFragmentManager, "cloudstream_repos")
             return
         }
-        AddRepositoryBottomSheet.newInstance(
-            type,
-            ExtensionEmptyState.repositories(type).toList(),
-            AddRepositoryBottomSheet::addRepo,
-            AddRepositoryBottomSheet::removeRepo
-        ).show(supportFragmentManager, "add_repo")
+        AddRepositoryBottomSheet.newInstance(type).show(supportFragmentManager, "add_repo")
     }
 
     /**
