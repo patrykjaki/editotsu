@@ -587,72 +587,76 @@ abstract class BaseImageAdapter(
             return (sin(pix) * sin(pix / LANCZOS_A)) / (pix * pix / LANCZOS_A)
         }
 
-        private fun scaleLanczos3(src: Bitmap, dstW: Int, dstH: Int): Bitmap {
+        /** Rows of the result made at a time; a tall strip at once needs over 150 MB. */
+        private const val LANCZOS_BAND = 256
+
+        private class LanczosSpan(val start: Int, val weights: DoubleArray)
+
+        private fun lanczosSpan(at: Int, scale: Double, size: Int): LanczosSpan {
+            val center = (at + 0.5) * scale - 0.5
+            val start = (floor(center).toInt() - LANCZOS_A + 1).coerceIn(0, size - 1)
+            val end = (floor(center).toInt() + LANCZOS_A).coerceIn(start, size - 1)
+            val weights = DoubleArray(end - start + 1) { lanczosKernel(center - (start + it)) }
+            val sum = weights.sum().coerceAtLeast(1e-9)
+            return LanczosSpan(start, DoubleArray(weights.size) { weights[it] / sum })
+        }
+
+        internal fun scaleLanczos3(src: Bitmap, dstW: Int, dstH: Int): Bitmap {
             val srcW = src.width
-            val srcH = src.height
+            val scaleY = src.height.toDouble() / dstH
+            val columns = Array(dstW) { lanczosSpan(it, srcW.toDouble() / dstW, srcW) }
+            val dst = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
 
-            // Read source pixels into an int array once – avoids per-pixel JNI calls
-            val srcPixels = IntArray(srcW * srcH)
-            src.getPixels(srcPixels, 0, srcW, 0, 0, srcW, srcH)
+            for (bandTop in 0 until dstH step LANCZOS_BAND) {
+                val rows = Array(minOf(LANCZOS_BAND, dstH - bandTop)) { lanczosSpan(bandTop + it, scaleY, src.height) }
+                val firstRow = rows.first().start
+                val rowCount = rows.last().let { it.start + it.weights.size } - firstRow
 
-            val dstPixels = IntArray(dstW * dstH)
-            val scaleX = srcW.toDouble() / dstW
-            val scaleY = srcH.toDouble() / dstH
+                val srcPixels = IntArray(srcW * rowCount)
+                src.getPixels(srcPixels, 0, srcW, 0, firstRow, srcW, rowCount)
 
-            // Horizontal pass into intermediate float buffer (RGBA)
-            val intermediate = Array(dstW) { FloatArray(srcH * 4) }
-            for (x in 0 until dstW) {
-                val srcXf = (x + 0.5) * scaleX - 0.5
-                val start = (floor(srcXf).toInt() - LANCZOS_A + 1).coerceAtLeast(0)
-                val end   = (floor(srcXf).toInt() + LANCZOS_A).coerceAtMost(srcW - 1)
-                val weights = DoubleArray(end - start + 1) { lanczosKernel(srcXf - (start + it)) }
-                val weightSum = weights.sum().coerceAtLeast(1e-9)
-                for (y in 0 until srcH) {
+                // Horizontal pass: r, g, b, a of every source row this band needs
+                val wide = FloatArray(dstW * rowCount * 4)
+                for (y in 0 until rowCount) for (x in 0 until dstW) {
+                    val span = columns[x]
                     var r = 0.0; var g = 0.0; var b = 0.0; var a = 0.0
-                    for ((i, sx) in (start..end).withIndex()) {
-                        val px = srcPixels[y * srcW + sx]
-                        val w = weights[i]
-                        a += Color.alpha(px) * w
+                    for (i in span.weights.indices) {
+                        val px = srcPixels[y * srcW + span.start + i]
+                        val w = span.weights[i]
                         r += Color.red(px) * w
                         g += Color.green(px) * w
                         b += Color.blue(px) * w
+                        a += Color.alpha(px) * w
                     }
-                    val base = y * 4
-                    intermediate[x][base    ] = (r / weightSum).toFloat()
-                    intermediate[x][base + 1] = (g / weightSum).toFloat()
-                    intermediate[x][base + 2] = (b / weightSum).toFloat()
-                    intermediate[x][base + 3] = (a / weightSum).toFloat()
+                    val base = (y * dstW + x) * 4
+                    wide[base] = r.toFloat()
+                    wide[base + 1] = g.toFloat()
+                    wide[base + 2] = b.toFloat()
+                    wide[base + 3] = a.toFloat()
                 }
-            }
 
-            // Vertical pass from intermediate into dst
-            for (y in 0 until dstH) {
-                val srcYf = (y + 0.5) * scaleY - 0.5
-                val start = (floor(srcYf).toInt() - LANCZOS_A + 1).coerceAtLeast(0)
-                val end   = (floor(srcYf).toInt() + LANCZOS_A).coerceAtMost(srcH - 1)
-                val weights = DoubleArray(end - start + 1) { lanczosKernel(srcYf - (start + it)) }
-                val weightSum = weights.sum().coerceAtLeast(1e-9)
-                for (x in 0 until dstW) {
+                // Vertical pass
+                val dstPixels = IntArray(dstW * rows.size)
+                for (y in rows.indices) for (x in 0 until dstW) {
+                    val span = rows[y]
                     var r = 0.0; var g = 0.0; var b = 0.0; var a = 0.0
-                    for ((i, sy) in (start..end).withIndex()) {
-                        val base = sy * 4
-                        val w = weights[i]
-                        r += intermediate[x][base    ] * w
-                        g += intermediate[x][base + 1] * w
-                        b += intermediate[x][base + 2] * w
-                        a += intermediate[x][base + 3] * w
+                    for (i in span.weights.indices) {
+                        val base = ((span.start - firstRow + i) * dstW + x) * 4
+                        val w = span.weights[i]
+                        r += wide[base] * w
+                        g += wide[base + 1] * w
+                        b += wide[base + 2] * w
+                        a += wide[base + 3] * w
                     }
                     dstPixels[y * dstW + x] = Color.argb(
-                        (a / weightSum).roundToInt().coerceIn(0, 255),
-                        (r / weightSum).roundToInt().coerceIn(0, 255),
-                        (g / weightSum).roundToInt().coerceIn(0, 255),
-                        (b / weightSum).roundToInt().coerceIn(0, 255)
+                        a.roundToInt().coerceIn(0, 255),
+                        r.roundToInt().coerceIn(0, 255),
+                        g.roundToInt().coerceIn(0, 255),
+                        b.roundToInt().coerceIn(0, 255)
                     )
                 }
+                dst.setPixels(dstPixels, 0, dstW, 0, bandTop, dstW, rows.size)
             }
-
-            val dst = Bitmap.createBitmap(dstW, dstH, Bitmap.Config.ARGB_8888)
-            dst.setPixels(dstPixels, 0, dstW, 0, 0, dstW, dstH)
             return dst
         }
     }

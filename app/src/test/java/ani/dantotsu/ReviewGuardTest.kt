@@ -70,4 +70,36 @@ class ReviewGuardTest {
             assertFalse(name, ".stop()" in body)
         }
     }
+
+    @Test
+    fun `no server can replace the pictures in the app`() {
+        listOf("Functions.kt", "notifications/comment/CommentNotificationTask.kt", "settings/saving/Preferences.kt")
+            .forEach { assertFalse(it, Regex("PrefName\\.ImageUrl|^ +ImageUrl\\(", RegexOption.MULTILINE).containsMatchIn(source(it))) }
+    }
+
+    @Test
+    fun `subtitle choices do not load the episode again`() {
+        val sheet = source("media/anime/SubtitleDialogFragment.kt")
+        val reloads = sheet.lines().filter { "model.setEpisode(" in it }
+        assertEquals(1, reloads.size)
+        assertTrue("startsWith(\"http\")" in reloads.single())
+    }
+
+    @Test
+    fun `a cancelled download also ends in aria2`() {
+        val downloader = source("addons/download/NativeVideoDownloader.kt")
+        assertTrue("aria2.forceRemove" in downloader)
+        assertTrue("aria2Process?.isAlive == true" in downloader)
+    }
+
+    @Test
+    fun `idle torrents stay while a player is open`() {
+        assertTrue("if (openPlayers.get() == 0) torrentManager.removeIdleTorrents()" in source("media/anime/PlayerActivity.kt"))
+    }
+
+    @Test
+    fun `the welcome logo is drawn again after a theme change`() {
+        val body = source("home/OnboardingActivity.kt").substringAfter("if (!logoAnimated) {")
+        assertTrue(body.indexOf("} else {") in 0 until body.indexOf("onboardingLogo.showFinished()"))
+    }
 }

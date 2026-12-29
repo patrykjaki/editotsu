@@ -815,7 +815,6 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
 
                     itemBinding.subtitleCardRoot.setOnClickListener {
                         episode.selectedSubtitle = null
-                        model.setEpisode(episode, "Subtitle")
                         PrefManager.setCustomVal(legacySubLangKey(mediaId, episode.number), "None")
                         // CP3: explicitly turn subtitles off in the player so the Off state
                         // is authoritative and survives FILE_LOADED / track refreshes.
@@ -934,7 +933,8 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                             val currentExtractor = episode.extractors?.find { it.server.name == episode.selectedExtractor }
                             val subIndex = currentExtractor?.subtitles?.indexOf(item) ?: -1
                             episode.selectedSubtitle = subIndex
-                            model.setEpisode(episode, "Subtitle")
+                            // A file on the device can't go through the live download below: load the episode with it.
+                            if (!item.file.url.startsWith("http")) model.setEpisode(episode, "Subtitle")
                             PrefManager.setCustomVal(legacySubLangKey(mediaId, episode.number), item.language)
                             exoActivity?.subtitleManager?.clearOnlineSubtitle(mediaId, episode.number)
                             // 0.5.0-beta02: previously this only saved the pref (applied

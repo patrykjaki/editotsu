@@ -1034,7 +1034,6 @@ fun ImageView.loadImage(url: String?, size: Int = 0) {
 fun ImageView.loadImage(file: FileUrl?, size: Int = 0) = loadImage(file, width = size, height = size)
 
 fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
-    file?.url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { file.url }
     if (isAnilistDefaultPersonImage(file?.url)) {
         tryWith { Glide.with(this.context).clear(this) }
         setImageDrawable(createPersonPlaceholderDrawable(this.context))
@@ -1849,11 +1848,10 @@ fun blurImage(imageView: ImageView, banner: String?) {
         val sampling = PrefManager.getVal<Float>(PrefName.BlurSampling).toInt()
         val context = imageView.context
         if (context.findActivity<Activity>()?.isDestroyed == false) {
-            val url = PrefManager.getVal<String>(PrefName.ImageUrl).ifEmpty { banner }
             if (PrefManager.getVal(PrefName.BlurBanners)) {
                 Glide.with(context as Context)
                     .load(
-                        if (banner.startsWith("http")) GlideUrl(url) else if (banner.startsWith("content://")) url.toUri() else File(url)
+                        if (banner.startsWith("http")) GlideUrl(banner) else if (banner.startsWith("content://")) banner.toUri() else File(banner)
                     )
                     .diskCacheStrategy(DiskCacheStrategy.RESOURCE).override(400)
                     .apply(RequestOptions.bitmapTransform(BlurTransformation(radius, sampling)))
@@ -1862,7 +1860,7 @@ fun blurImage(imageView: ImageView, banner: String?) {
             } else {
                 Glide.with(context as Context)
                     .load(
-                        if (banner.startsWith("http")) GlideUrl(url) else if (banner.startsWith("content://")) url.toUri() else File(url)
+                        if (banner.startsWith("http")) GlideUrl(banner) else if (banner.startsWith("content://")) banner.toUri() else File(banner)
                     )
                     .diskCacheStrategy(DiskCacheStrategy.RESOURCE).override(400)
                     .into(imageView)

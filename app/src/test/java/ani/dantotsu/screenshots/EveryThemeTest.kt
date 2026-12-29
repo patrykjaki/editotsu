@@ -59,6 +59,12 @@ class EveryThemeTest : ScreenshotTest() {
             Triple(M3.attr.colorOnSecondaryContainer, M3.attr.colorSecondaryContainer, 4.5),
             Triple(M3.attr.colorOnTertiaryContainer, M3.attr.colorTertiaryContainer, 4.5),
             Triple(androidx.appcompat.R.attr.colorError, M3.attr.colorSurface, 4.5),
+            Triple(M3.attr.colorOnPrimaryContainer, M3.attr.colorPrimaryContainer, 4.5),
+            Triple(M3.attr.colorOnErrorContainer, M3.attr.colorErrorContainer, 4.5),
+            Triple(M3.attr.colorOnSecondary, M3.attr.colorSecondary, 3.0),
+            Triple(M3.attr.colorOnTertiary, M3.attr.colorTertiary, 3.0),
+            Triple(M3.attr.colorOnSurfaceInverse, M3.attr.colorSurfaceInverse, 4.5),
+            Triple(M3.attr.colorPrimaryInverse, M3.attr.colorSurfaceInverse, 4.5),
         )
         val bad = mutableListOf<String>()
         inEach { name, activity ->

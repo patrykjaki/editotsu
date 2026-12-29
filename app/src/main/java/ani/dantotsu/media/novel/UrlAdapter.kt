@@ -34,6 +34,8 @@ class UrlAdapter(
         val binding = holder.binding
         val url = urls[position]
         binding.urlQuality.text = url.headers?.get("X-Chapter-Name") ?: url.url
+        binding.urlQuality.visibility = View.VISIBLE
+        binding.urlQuality.isSingleLine = false
         binding.urlQuality.maxLines = 4
         binding.urlDownload.visibility = View.VISIBLE
     }

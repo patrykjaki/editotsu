@@ -8,7 +8,7 @@ player controls and the extensions empty states. The tests live in this folder.
 Reference images are not in git. They live in the folder named by the gradle property
 `editotsu.screenshotDir`, set in `local.properties`, `~/.gradle/gradle.properties` or with `-P`:
 
-    editotsu.screenshotDir=/Users/crash/.editotsu/screenshots
+    editotsu.screenshotDir=/path/to/screenshots
 
 Layout inside it: `settings/`, `picker/`, `themes/`, `player/`, `extensions/`.
 

@@ -135,5 +135,8 @@
         android:includeFontPadding="false"
         android:maxLines="1"
         android:textSize="12sp"
+        app:autoSizeMaxTextSize="12sp"
+        app:autoSizeMinTextSize="9sp"
+        app:autoSizeTextType="uniform"
         tools:text="Ocean" />
 </LinearLayout>

@@ -130,7 +130,8 @@ object ThemeSwatchPicker {
     }
 
     internal fun presetDisplayName(theme: ThemeManager.Companion.Theme): String =
-        theme.theme.substring(0, 1) + theme.theme.substring(1).lowercase()
+        // the saved name of Monochrome still says beta
+        theme.theme.substringBefore(" (").let { it.take(1) + it.drop(1).lowercase() }
 
     private fun optionLabel(context: Context, option: Option): String = when (option) {
         Option.MaterialYou -> context.getString(R.string.use_material_you)

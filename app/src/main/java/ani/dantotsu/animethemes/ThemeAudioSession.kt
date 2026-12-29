@@ -208,6 +208,7 @@ object ThemeAudioSession {
 
     fun seekTo(positionMs: Long) {
         runOnMain {
+            if (resolving) return@runOnMain
             val p = player ?: return@runOnMain
             val dur = p.duration.takeIf { it > 0L && it != C.TIME_UNSET }
             val clamped = if (dur != null) positionMs.coerceIn(0L, dur) else positionMs.coerceAtLeast(0L)
@@ -291,12 +292,13 @@ object ThemeAudioSession {
 
                 override fun isCommandAvailable(command: Int): Boolean = when (command) {
                     COMMAND_SEEK_TO_NEXT -> canGoNext(index, queue.size, radio)
-                    COMMAND_SEEK_TO_PREVIOUS -> index > 0 || super.getCurrentPosition() > 3_000L
+                    COMMAND_SEEK_TO_PREVIOUS -> index > 0 || currentPosition > 3_000L
                     else -> super.isCommandAvailable(command)
                 }
 
                 // Not the length of the silence while a song loads.
                 override fun getDuration(): Long = if (resolving) C.TIME_UNSET else super.getDuration()
+                override fun getCurrentPosition(): Long = if (resolving) 0L else super.getCurrentPosition()
                 override fun hasNextMediaItem(): Boolean = canGoNext(index, queue.size, radio)
                 override fun hasPreviousMediaItem(): Boolean = index > 0
                 override fun seekToNext() = next()
@@ -337,7 +339,7 @@ object ThemeAudioSession {
         )
     }
 
-    private fun loadTrackAt(targetIndex: Int) {
+    private fun loadTrackAt(targetIndex: Int, play: Boolean = true) {
         val track = queue.getOrNull(targetIndex) ?: return
         loadJob?.cancel()
         artworkJob?.cancel()
@@ -346,7 +348,7 @@ object ThemeAudioSession {
         // The old track stops at once, so it cannot play on or end while the address is checked.
         holdWithSilence(mediaItem(track, titleForTrack, uri = null))
         // Said now and not once the address is found: a pause pressed meanwhile stays one.
-        player?.playWhenReady = true
+        if (play) player?.playWhenReady = true
         _state.value = ThemeAudioState(
             active = true,
             track = track,
@@ -458,6 +460,7 @@ object ThemeAudioSession {
     private fun loadNextRadioTrack() {
         loadJob?.cancel()
         holdWithSilence(player?.currentMediaItem)
+        player?.playWhenReady = true
         _state.value = _state.value.copy(playing = false, buffering = true, error = null)
         loadJob = scope.launch {
             val nextTrack = ThemeRadioSession.next()
@@ -468,7 +471,7 @@ object ThemeAudioSession {
             }
             queue.add(nextTrack)
             index = queue.lastIndex
-            loadTrackAt(index)
+            loadTrackAt(index, play = false)
         }
     }
 

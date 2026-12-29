@@ -60,7 +60,7 @@ abstract class WebViewInterceptor(
 
         if (!WebViewUtil.supportsWebView(context)) {
             launchUI {
-                context.toast("Webview is required for dantotsu", Toast.LENGTH_LONG)
+                context.toast("Editotsu needs Android System WebView", Toast.LENGTH_LONG)
             }
             return response
         }

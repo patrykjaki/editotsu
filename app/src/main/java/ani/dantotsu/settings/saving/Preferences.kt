@@ -286,7 +286,6 @@ enum class PrefName(val data: Pref) {
     OfflineMode(Pref(Location.Irrelevant, Boolean::class, false)),
     DiscordRPCDisableAdultMedia(Pref(Location.Irrelevant, Boolean::class, false)),
     DownloadsKeys(Pref(Location.Irrelevant, String::class, "")),
-    ImageUrl(Pref(Location.Irrelevant, String::class, "")),
     AllowOpeningLinks(Pref(Location.Irrelevant, Boolean::class, false)),
     OcrTranslateNoticeAccepted(Pref(Location.Irrelevant, Boolean::class, false)),
     SearchStyle(Pref(Location.Irrelevant, Int::class, 0)),

@@ -421,7 +421,8 @@ class SearchFragment : Fragment(), SearchHost {
                         loading = true
                         loadingNextPage = true
                         progressAdapter.bar?.isVisible = true
-                        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                        // A new search cancels it, or this page would land in the new results.
+                        searchJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                             try {
                                 model.loadNextPage(searchType)
                             } finally {

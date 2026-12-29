@@ -282,11 +282,13 @@ class PreferencePackager {
                         if (!writePrefs(pref, prefMap, clear = false)) success = false
                     }
                     locationEnum == Location.ExtensionSettings -> Unit
+                    // Nothing in it: keep the logins and the lock that are here.
+                    locationEnum == Location.Protected && prefMap.isEmpty() -> Unit
                     locationEnum != null -> {
                         if (!PrefManager.importAllPrefs(prefMap, locationEnum)) success = false
                         if (locationEnum == Location.Protected) restoreMalToken(context)
                     }
-                    location.startsWith("source_") -> {
+                    location.startsWith("source_") && '/' !in location -> {
                         val pref = context.getSharedPreferences(location, Context.MODE_PRIVATE)
                         if (!writePrefs(pref, prefMap, clear = true)) success = false
                     }

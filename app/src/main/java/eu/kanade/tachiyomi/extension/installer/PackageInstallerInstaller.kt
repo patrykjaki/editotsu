@@ -25,13 +25,15 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
 
     private val packageActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Late news about an install that is already over.
+            if (intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1) != activeSession?.second) return
             when (intent.getIntExtra(
                 PackageInstaller.EXTRA_STATUS,
                 PackageInstaller.STATUS_FAILURE
             )) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val userAction =
-                        intent.getParcelableExtraCompat<Intent>(Intent.EXTRA_INTENT)?.run {
+                        intent.getParcelableExtraCompat<Intent>(Intent.EXTRA_INTENT)?.takeIf { it.action != null }?.run {
                             IntentSanitizer.Builder()
                                 .allowAction(this.action!!)
                                 .allowExtra(PackageInstaller.EXTRA_SESSION_ID) { id -> id == activeSession?.second }
@@ -141,7 +143,8 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
             service,
             packageActionReceiver,
             IntentFilter(INSTALL_ACTION),
-            ContextCompat.RECEIVER_EXPORTED,
+            // The system answers through our own PendingIntent, so no other app has to reach this.
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
     }
 }

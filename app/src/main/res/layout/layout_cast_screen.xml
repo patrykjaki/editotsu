@@ -6,6 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#141416"
+    android:theme="@style/ThemeOverlay.Editotsu.OverVideo"
     android:clickable="true"
     android:focusable="true"
     android:fitsSystemWindows="true">
@@ -342,8 +343,8 @@
                 android:layout_height="44dp"
                 android:layout_marginStart="8dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Skip Intro Setting"
-                android:src="@drawable/ic_round_accessible_forward_24"
+                android:contentDescription="Skip intro"
+                android:src="@drawable/ic_round_fast_forward_24"
                 app:tint="@android:color/white" />
         </LinearLayout>
 

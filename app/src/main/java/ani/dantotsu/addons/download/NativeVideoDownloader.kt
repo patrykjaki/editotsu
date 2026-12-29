@@ -54,6 +54,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
     // aria2 process variables
     private var aria2Process: Process? = null
+
+    /** Status questions half a second apart that may go unanswered before a download gives up. */
+    private val ARIA2_MAX_UNANSWERED = 20
     private var rpcPort: Int = 6800
     private var aria2Secret: String = ""
     private val aria2Mutex = Mutex()
@@ -309,6 +312,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             activeSessions[sessionId] = session
 
             session.job = scope.launch {
+                var ariaGid: String? = null
                 try {
                     var useAria2 = true
                     try {
@@ -321,6 +325,8 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                     if (useAria2) {
                         val gid = callAria2AddUri(videoUrl, headers, tempFile)
                             ?: throw IOException("Failed to add URI to aria2")
+                        ariaGid = gid
+                        var unanswered = 0
 
                         val session = activeSessions[sessionId] as? DownloadSession.Aria2Session
                         session?.currentStatus = "RUNNING"
@@ -329,15 +335,18 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                         while (isActive) {
                             val statusMap = callAria2TellStatus(gid)
                             if (statusMap == null) {
+                                if (++unanswered >= ARIA2_MAX_UNANSWERED) throw IOException("aria2 stopped answering")
                                 delay(500.milliseconds)
                                 continue
                             }
+                            unanswered = 0
                             val status = statusMap["status"] as? String ?: "active"
                             val totalBytes = (statusMap["totalLength"] as? String)?.toLongOrNull() ?: 0L
                             val completedBytes = (statusMap["completedLength"] as? String)?.toLongOrNull() ?: 0L
                             val errorCode = statusMap["errorCode"] as? String ?: "0"
 
                             if (status == "complete") {
+                                ariaGid = null
                                 break
                             } else if (status == "error" || errorCode != "0") {
                                 throw IOException("aria2 error code: $errorCode")
@@ -434,6 +443,13 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                     Logger.log("Built-in: aria2/okhttp download failed: ${e.message}")
                     e.printStackTrace()
                 } finally {
+                    // aria2 is a program of its own: without this it keeps downloading after a cancel.
+                    ariaGid?.let { gid ->
+                        withContext(NonCancellable) {
+                            callAria2Rpc("aria2.forceRemove", listOf("token:$aria2Secret", gid))
+                        }
+                    }
+                    File(tempFile.path + ".aria2").delete()
                     if (tempFile.exists()) tempFile.delete()
                 }
             }
@@ -880,7 +896,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     // aria2 SUBPROCESS MANAGEMENT
     // ==========================================
     private suspend fun ensureAria2Running(): Unit = aria2Mutex.withLock {
-        if (aria2Process != null) return
+        if (aria2Process?.isAlive == true) return
         rpcPort = findFreePort(6800)
         aria2Secret = UUID.randomUUID().toString()
         val binaryPath = "${context.applicationInfo.nativeLibraryDir}/libaria2c.so"

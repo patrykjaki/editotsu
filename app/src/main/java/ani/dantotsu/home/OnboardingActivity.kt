@@ -566,6 +566,9 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             if (!logoAnimated) {
                 logoAnimated = true
                 b.onboardingLogo.play()
+            } else {
+                // made again (theme change, rotation): it is drawn already
+                b.onboardingLogo.showFinished()
             }
         }
         b.onboardingBetaCard.isVisible = betaAvailable

@@ -27,13 +27,13 @@ class CsvSelectionTest {
         // anime_id=40938 episode=5 type=ed, as seen in the public dump.
         val rows = listOf(
             row("Crunchyroll", "ed", 12.0, 1283.0, 1373.25, 1420.146),
-            row("miruro", "ed", 8.0, 1283.0, 1372.0, 1415.0)
+            row("provider-b", "ed", 8.0, 1283.0, 1372.0, 1415.0)
         )
         val out = AniskipCsvFallback.selectCsvStamps(rows, 1415L, 40938, 5)
         assertEquals(1, out.size)
         assertEquals("ed", out.first().skipType)
         assertEquals(1372.0, out.first().interval.endTime, 0.001)
-        assertTrue(out.first().skipId.contains("miruro"))
+        assertTrue(out.first().skipId.contains("provider-b"))
     }
 
     @Test
@@ -90,7 +90,7 @@ class CsvSelectionTest {
     @Test
     fun `result independent of input row order`() {
         val rows = listOf(
-            row("miruro", "ed", 8.0, 1283.0, 1372.0, 1415.0),
+            row("provider-b", "ed", 8.0, 1283.0, 1372.0, 1415.0),
             row("Crunchyroll", "ed", 12.0, 1283.0, 1373.25, 1420.146),
             row("x", "op", 3.0, 0.0, 90.0, 1410.0)
         )
@@ -102,11 +102,11 @@ class CsvSelectionTest {
 
     @Test
     fun `csv line parser keeps provider votes length`() {
-        val row = AniskipCsvFallback.parseCsvRow("40938,5,miruro,ed,8,1283,1372,1415,2024-01-01")
-        assertEquals("miruro", row?.provider)
+        val row = AniskipCsvFallback.parseCsvRow("40938,5,provider-b,ed,8,1283,1372,1415,2024-01-01")
+        assertEquals("provider-b", row?.provider)
         assertEquals(8.0, row?.votes ?: -1.0, 0.001)
         assertEquals(1415.0, row?.episodeLength ?: -1.0, 0.001)
-        assertNull(AniskipCsvFallback.parseCsvRow("40938,5,miruro,ed,8,1283"))
-        assertNull(AniskipCsvFallback.parseCsvRow("40938,5,miruro,badtype,8,1283,1372,1415,x"))
+        assertNull(AniskipCsvFallback.parseCsvRow("40938,5,provider-b,ed,8,1283"))
+        assertNull(AniskipCsvFallback.parseCsvRow("40938,5,provider-b,badtype,8,1283,1372,1415,x"))
     }
 }

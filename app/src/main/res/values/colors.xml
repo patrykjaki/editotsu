@@ -556,7 +556,7 @@
     <color name="md_theme_light_9_secondaryContainer">#FFD3CD</color>
     <color name="md_theme_light_9_onSecondaryContainer">#2C1512</color>
     <color name="md_theme_light_9_tertiary">#FFB200</color>
-    <color name="md_theme_light_9_onTertiary">#FF5722</color>
+    <color name="md_theme_light_9_onTertiary">#261A00</color>
     <color name="md_theme_light_9_tertiaryContainer">#FCDFA6</color>
     <color name="md_theme_light_9_onTertiaryContainer">#261A00</color>
     <color name="md_theme_light_9_error">#BA1A1A</color>
@@ -580,7 +580,7 @@
     <color name="md_theme_dark_9_primary">#FFB343</color>
     <color name="md_theme_dark_9_onPrimary">#322E0A</color>
     <color name="md_theme_dark_9_primaryContainer">#FF6600</color>
-    <color name="md_theme_dark_9_onPrimaryContainer">#FFDAD5</color>
+    <color name="md_theme_dark_9_onPrimaryContainer">#2B0F00</color>
     <color name="md_theme_dark_9_secondary">#FF7700</color>
     <color name="md_theme_dark_9_onSecondary">#442926</color>
     <color name="md_theme_dark_9_secondaryContainer">#5D3F3B</color>

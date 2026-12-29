@@ -345,8 +345,8 @@
         <item name="colorOnSurfaceVariant">@color/bg_white</item>
         <item name="colorOutline">@color/bg_white</item>
         <item name="colorOutlineVariant">#464646</item>
-        <item name="colorOnSurfaceInverse">@color/bg_white</item>
-        <item name="colorSurfaceInverse">@color/bg_black</item>
+        <item name="colorOnSurfaceInverse">@color/bg_black</item>
+        <item name="colorSurfaceInverse">@color/bg_white</item>
         <item name="colorPrimaryInverse">@color/bg_black</item>
         <item name="colorSurfaceContainerLowest">#000000</item>
         <item name="colorSurfaceContainerLow">#0E0E0E</item>
@@ -505,4 +505,6 @@
         <item name="colorSurfaceContainerHighest">#1D2625</item>
     </style>
 
+
+    <style name="ThemeOverlay.Editotsu.OverVideo" parent="" />
 </resources>

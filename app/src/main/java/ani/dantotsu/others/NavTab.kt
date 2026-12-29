@@ -61,11 +61,11 @@ enum class NavTab(
         newPage = ::ThemesPage, screen = ThemesActivity::class.java,
     ),
     FEED(
-        "feed", R.string.nav_feed, R.drawable.inbox_empty, page = 7,
+        "feed", R.string.nav_feed, R.drawable.ic_round_feed_24, page = 7,
         newPage = ::FeedPage, screen = FeedActivity::class.java, needsInternet = true, needsAnilist = true,
     ),
     NOTIFICATIONS(
-        "notifications", R.string.nav_notifications, R.drawable.ic_round_notifications_none_24, page = 8,
+        "notifications", R.string.nav_notifications, R.drawable.ic_round_notifications_24, page = 8,
         newPage = ::NotificationsPage, screen = NotificationActivity::class.java,
         needsInternet = true, needsAnilist = true, needsAccount = true,
     );

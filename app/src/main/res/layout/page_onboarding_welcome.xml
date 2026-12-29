@@ -99,6 +99,8 @@
                     android:insetBottom="0dp"
                     android:minHeight="48dp"
                     android:text="@string/onboarding_beta_import_action"
+                    android:textColor="?attr/colorPrimaryContainer"
+                    app:backgroundTint="?attr/colorOnPrimaryContainer"
                     android:textAllCaps="false"
                     android:textSize="14sp" />
 

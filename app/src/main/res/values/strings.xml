@@ -469,8 +469,8 @@
     <string name="disclaimer_content">Editotsu and its developers and staff don\'t host any of the content found inside Editotsu. All images and anime and manga information in the app are taken from various public APIs (AniList, MyAnimeList, Kitsu).</string>
     <string name="disclaimer_links_title">Links and plugins</string>
     <string name="disclaimer_links">All anime and manga links found in Editotsu are taken from various plugins, which are separate projects and not part of Editotsu.</string>
-    <string name="disclaimer_stores_title">Extension stores</string>
-    <string name="disclaimer_stores">Extensions from a store can run any code on your device, so only add stores you trust. Stores and extensions are separate projects and not part of Editotsu. Its maintainer is not responsible for damage caused by the app or by extensions.</string>
+    <string name="disclaimer_stores_title">Extension repositories</string>
+    <string name="disclaimer_stores">Extensions from a repository can run any code on your device, so only add repositories you trust. Repositories and extensions are separate projects and not part of Editotsu. Its maintainer is not responsible for damage caused by the app or by extensions.</string>
     <string name="disclaimer_liability_title">Liability</string>
     <string name="disclaimer_liability">Editotsu and its owners aren\'t liable for any misuse of any of the contents found inside or outside of the app, and cannot be held accountable for the distribution of any of the contents found inside the app.</string>
     <string name="disclaimer_use_title">Your use of the app</string>

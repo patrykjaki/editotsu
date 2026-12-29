@@ -211,4 +211,30 @@ class AuxTrackTransportTest {
         assertTrue(line.contains("sub-add"))
         assertFalse(line.contains("abc123"))
     }
+
+    @Test
+    fun `a saved subtitle added while the file opens waits for it`() {
+        fun adds() = fakeClient.executedCommands.filter { it.firstOrNull() == "sub-add" }.map { it[1] }
+        engine.loadMedia(sourceZedLikeRequest().copy(externalSubtitles = emptyList()))
+        engine.addExternalSubtitle("/subs/saved.ass", "Saved", "en", select = true, explicitUserAction = true)
+        Thread.sleep(150)
+        fakeClient.emitEvent(MpvPlaybackEngine.MPV_EVENT_START_FILE, playlistEntryId = 10L)
+        Thread.sleep(150)
+        assertEquals(emptyList<String>(), adds())
+        fakeClient.emitEvent(MpvPlaybackEngine.MPV_EVENT_FILE_LOADED, playlistEntryId = 10L)
+        Thread.sleep(250)
+        assertEquals(listOf("/subs/saved.ass"), adds())
+    }
+
+    @Test
+    fun `off chosen while the file opens drops the waiting subtitle`() {
+        engine.loadMedia(sourceZedLikeRequest().copy(externalSubtitles = emptyList()))
+        engine.addExternalSubtitle("/subs/saved.ass", "Saved", "en", select = true, explicitUserAction = true)
+        engine.selectSubtitleTrack(null)
+        Thread.sleep(150)
+        fakeClient.emitEvent(MpvPlaybackEngine.MPV_EVENT_START_FILE, playlistEntryId = 10L)
+        fakeClient.emitEvent(MpvPlaybackEngine.MPV_EVENT_FILE_LOADED, playlistEntryId = 10L)
+        Thread.sleep(250)
+        assertTrue(fakeClient.executedCommands.none { it.firstOrNull() == "sub-add" })
+    }
 }

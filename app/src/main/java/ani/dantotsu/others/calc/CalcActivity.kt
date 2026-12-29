@@ -122,6 +122,7 @@ class CalcActivity : AppCompatActivity() {
         super.onResume()
         if (hasPermission) {
             success()
+            return
         }
         if (PrefManager.getVal(PrefName.BiometricToken, "").isNotEmpty()) {
             val bioMetricPrompt = BiometricPromptUtils.createBiometricPrompt(this) {

@@ -18,6 +18,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/progressSavedPill"
+        android:theme="@style/ThemeOverlay.Editotsu.OverVideo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
@@ -62,6 +63,7 @@
 
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/progressQuestion"
+        android:theme="@style/ThemeOverlay.Editotsu.OverVideo"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"

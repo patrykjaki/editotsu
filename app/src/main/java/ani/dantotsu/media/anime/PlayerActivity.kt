@@ -331,6 +331,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     companion object {
         private const val TORRENT_WAIT_SILENT_SECONDS = 2
+        /** Players that exist right now; a new one can start before the last one is gone. */
+        private val openPlayers = java.util.concurrent.atomic.AtomicInteger()
         var initialized = false
         lateinit var media: Media
 
@@ -401,6 +403,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openPlayers.incrementAndGet()
         ani.dantotsu.animethemes.ThemeAudioSession.stop(this)
         themeMode = intent.getBooleanExtra(EXTRA_THEME_MODE, false)
 
@@ -2649,6 +2652,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     override fun onDestroy() {
+        openPlayers.decrementAndGet()
         if (hiddenPlayerTaskId == taskId) hiddenPlayerTaskId = null
         if (isFinishing) {
             ani.dantotsu.animethemes.ThemeRadioSession.stop()
@@ -2659,7 +2663,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             if (torrentManager.isRunning()) {
                 kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                     kotlinx.coroutines.delay(25_000L)
-                    torrentManager.removeIdleTorrents()
+                    // Another player opened meanwhile may be paused or playing from what it has.
+                    if (openPlayers.get() == 0) torrentManager.removeIdleTorrents()
                 }
             }
         }

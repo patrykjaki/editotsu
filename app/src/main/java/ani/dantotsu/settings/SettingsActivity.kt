@@ -232,7 +232,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     companion object {
         fun getDeviceInfo(): String {
             return """
-                dantotsu Version: ${BuildConfig.VERSION_NAME}
+                Editotsu version: ${BuildConfig.VERSION_NAME}
                 Device: $BRAND $DEVICE
                 Architecture: ${getArch()}
                 OS Version: $CODENAME $RELEASE ($SDK_INT)

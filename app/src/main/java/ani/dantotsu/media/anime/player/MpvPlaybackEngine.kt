@@ -202,6 +202,8 @@ class MpvPlaybackEngine(
         var pendingSeekMs: Long? = null,
         var pendingAudioTrackId: Int? = null,
         var pendingSubtitleTrackId: Int? = null,
+        // Subtitles added before the file was open; mpv only takes them afterwards.
+        val subtitlesOnceLoaded: MutableList<() -> Unit> = mutableListOf(),
         // CP3: explicit subtitle-selection state, bound to THIS load operation / generation.
         // It is the authoritative owner of subtitle intent so that stale callbacks from a
         // superseded load cannot mutate the current operation's intent.
@@ -1167,6 +1169,7 @@ class MpvPlaybackEngine(
             val op = activeOperation
             if (op != null) {
                 op.pendingSubtitleTrackId = id
+                op.subtitlesOnceLoaded.clear()
                 // Authoritative explicit selection: user intent always wins over auto.
                 // Bound to the operation (generation) so it cannot leak across loads.
                 // Both Off and Track(id) are explicit user actions, so either one supersedes any
@@ -1277,6 +1280,11 @@ class MpvPlaybackEngine(
         engineDispatcher.post {
             if (releaseRequested.get()) return@post
             if (!ensureInitialized()) return@post
+            val loading = activeOperation?.takeIf { it.state < LoadOperationState.LOADED }
+            if (loading != null) {
+                loading.subtitlesOnceLoaded += { addExternalSubtitle(uri, title, language, select, explicitUserAction) }
+                return@post
+            }
             // CP3 external-subtitle handshake: a selected external subtitle is recorded as pending
             // intent; mpv assigns the track id only after `sub-add`, so we adopt Track(id) once it
             // appears in an authoritative track-list (see the track-list handler).
@@ -2092,6 +2100,8 @@ class MpvPlaybackEngine(
                         // track on FILE_LOADED, so re-assert Off / explicit Track here. The
                         // track-list handler also enforces this on subsequent refreshes.
                         enforceSubtitleSelectionState(op)
+                        op.subtitlesOnceLoaded.forEach { it() }
+                        op.subtitlesOnceLoaded.clear()
 
                         if (currentSnapshot.userPlayIntent) {
                             playInternal()
