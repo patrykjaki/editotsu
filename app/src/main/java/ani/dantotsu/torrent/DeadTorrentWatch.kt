@@ -11,6 +11,7 @@ class DeadTorrentWatch(
 ) {
     private var since = -1L
     private var over = false
+    private var halfwaySaid = false
 
     /** True once, at the moment to give up. */
     fun check(nowMs: Long, hasData: Boolean, hasPeers: Boolean): Boolean {
@@ -20,10 +21,19 @@ class DeadTorrentWatch(
             return false
         }
         if (since < 0) since = nowMs
-        if (nowMs - since < if (hasPeers) tryingMs else aloneMs) return false
+        if (nowMs - since < limit(hasPeers)) return false
         over = true
         return true
     }
+
+    /** True once, when half of the wait passed without data: time to try something else. Ask after [check]. */
+    fun halfway(nowMs: Long, hasPeers: Boolean): Boolean {
+        if (over || halfwaySaid || since < 0 || nowMs - since < limit(hasPeers) / 2) return false
+        halfwaySaid = true
+        return true
+    }
+
+    private fun limit(hasPeers: Boolean) = if (hasPeers) tryingMs else aloneMs
 
     companion object {
         /** trackers and the DHT answer within seconds */

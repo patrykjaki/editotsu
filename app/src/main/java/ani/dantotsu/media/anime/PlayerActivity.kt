@@ -1654,13 +1654,18 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 val started = (playerManager.playbackEngine?.durationMs ?: 0L) > 0L
                 val life = if (started && !isBuffering) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash, link.index) }
                 showTorrentWait(life)
+                val now = android.os.SystemClock.elapsedRealtime()
                 // unreadable is not the same as nobody, nor as data
                 if ((started || life != null) &&
-                    watch.check(android.os.SystemClock.elapsedRealtime(), started || life!!.hasData, (life?.peers ?: 0) > 0)
+                    watch.check(now, started || life!!.hasData, (life?.peers ?: 0) > 0)
                 ) {
                     Logger.log("Torrent given up: no data, peers=${life?.peers}")
+                    withContext(Dispatchers.IO) { torrentManager.endUtpTry(link.hash) }
                     onNobodySharing()
                     break
+                }
+                if (!started && life != null && watch.halfway(now, life.peers > 0)) {
+                    withContext(Dispatchers.IO) { torrentManager.tryUtp(link.hash) }
                 }
                 if (playerView.isControllerFullyVisible &&
                     lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
