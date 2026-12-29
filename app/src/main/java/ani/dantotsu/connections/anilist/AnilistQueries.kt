@@ -299,7 +299,7 @@ class AnilistQueries {
 
                         media.trailer = fetchedMedia.trailer?.let { i ->
                             if (i.site != null && i.site.toString() == "youtube")
-                                i.id.toString().trim('"')
+                                i.id?.trim('"')?.takeIf { it.isNotBlank() }
                             else null
                         }
 
