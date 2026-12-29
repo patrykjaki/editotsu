@@ -110,6 +110,8 @@ object BackupSections {
         "backup_missing_extensions",
         "home_page_cache",
         "user_status_cache",
+        "for_you_edited",
+        "for_you_list_changed",
     )
 
     private val HISTORY_SKIPPED_PREFIXES = listOf(

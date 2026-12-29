@@ -586,6 +586,13 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             binding.homeRecommendedMore,
             getString(R.string.recommended)
         )
+        // Without an answer there is nothing to say about the person's taste; the next load tries again.
+        model.getRecommendationFailed().observe(viewLifecycleOwner) { failed ->
+            if (failed) binding.homeRecommendedContainer.visibility = View.GONE
+            else if (model.getRecommendation().value != null) {
+                binding.homeRecommendedContainer.isVisible = rowEnabled(binding.homeRecommendedContainer)
+            }
+        }
         binding.homeUserStatusContainer.visibility = View.VISIBLE
         binding.homeUserStatusProgressBar.visibility = View.VISIBLE
         binding.homeUserStatusRecyclerView.visibility = View.GONE
@@ -875,6 +882,9 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             // Upstream 5ffa682b: PTR bypasses the stories cache.
                             async(Dispatchers.IO) { model.initUserStatus(forceRefresh = isPullToRefresh) }
                         } else null
+                        val forYouJob = if (!rescueMode) {
+                            async(Dispatchers.IO) { model.initForYou(pulled = isPullToRefresh) }
+                        } else null
                         val homeLoaded = withContext(Dispatchers.IO) {
                             model.initHomePage(forceRefresh = isPullToRefresh)
                         }
@@ -883,6 +893,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         val bannerJob = async(Dispatchers.IO) { model.setListImages() }
                         bannerJob.await()
                         statusJob?.await()
+                        forYouJob?.await()
 
                         withContext(Dispatchers.Main) {
                             model.empty.postValue(empty)

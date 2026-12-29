@@ -15,9 +15,9 @@ class HomePageQueryPlanTest {
         val built = queries.buildHomePageQueries(HomeLayoutDefaults.DEFAULT_VISIBILITY, userId = 42)
         val combined = built.joinToString("\n")
 
-        // Default layout enables: Continue watching, Watch next, Continue reading, Recommended.
-        // Anime lists collapse into 1 `animeList` query + 1 `currentManga` + 2 recommendations = 4 aliases total.
-        assertEquals(4, built.size)
+        // Default layout enables: Continue watching, Watch next, Continue reading; Recommended loads on its own.
+        // Anime lists collapse into 1 `animeList` query + 1 `currentManga` = 2 aliases total.
+        assertEquals(2, built.size)
         val mediaListCount = Regex("MediaListCollection\\(").findAll(combined).count()
         assertEquals(2, mediaListCount)
         assertTrue(combined.contains("animeList:"))
@@ -32,8 +32,8 @@ class HomePageQueryPlanTest {
         val built = queries.buildHomePageQueries(allOn, userId = 42)
         val combined = built.joinToString("\n")
 
-        // 1 animeList + 1 mangaList + 2 favorites + 2 recommendations = 6 total aliases (was 11).
-        assertEquals(6, built.size)
+        // 1 animeList + 1 mangaList + 2 favorites = 4 total aliases (was 11).
+        assertEquals(4, built.size)
         val mediaListCount = Regex("MediaListCollection\\(").findAll(combined).count()
         assertEquals(2, mediaListCount)
         assertTrue("AniList caps aliases at 8 per field", mediaListCount <= 8)

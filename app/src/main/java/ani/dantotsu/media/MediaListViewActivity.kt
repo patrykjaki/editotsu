@@ -10,8 +10,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
-import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.databinding.ActivityMediaListViewBinding
+import ani.dantotsu.foryou.ForYou
 import ani.dantotsu.initActivity
 import ani.dantotsu.others.getSerialized
 import ani.dantotsu.others.hide
@@ -111,7 +111,7 @@ class MediaListViewActivity : AppCompatActivity() {
                     attempts++
                     curPage++
                     try {
-                        val (newMedia, hasNext) = Anilist.query.getRecommendations(curPage)
+                        val (newMedia, hasNext) = ForYou.more(curPage)
                         hasNextPage = hasNext
                         page = curPage
                         val existingIds = mediaList.map { it.id }.toSet()

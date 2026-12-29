@@ -14,6 +14,7 @@ enum class AnilistCacheCategory {
     USER_FAVS,
     USER_LIST,
     SEARCH,
+    FOR_YOU,
 }
 
 data class AnilistCacheSpec(

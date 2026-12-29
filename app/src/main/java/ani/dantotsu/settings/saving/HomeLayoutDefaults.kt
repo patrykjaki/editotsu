@@ -30,7 +30,7 @@ object HomeLayoutDefaults {
         false, // 8 Planned Anime (off by default, like upstream)
     )
 
-    /** What each row reads from the loaded or saved home page; Social feeds load on their own. */
+    /** What each row reads from the loaded or saved home page; Social feeds and Recommended load on their own. */
     private val DATA_KEYS = mapOf(
         CONTINUE_WATCHING to "currentAnime",
         FAV_ANIME to "favoriteAnime",
@@ -38,7 +38,6 @@ object HomeLayoutDefaults {
         CONTINUE_READING to "currentManga",
         FAV_MANGA to "favoriteManga",
         PLANNED_MANGA to "currentMangaPlanned",
-        RECOMMENDED to "recommendations",
         PLANNED_ANIME to "currentAnimePlanned",
     )
 

@@ -27,7 +27,7 @@ class HomeRowDragTest {
 
     @Test
     fun `a page saved before a row was turned on is loaded again`() {
-        val saved = setOf("currentAnime", "watchNext", "currentManga", "recommendations", "hidden")
+        val saved = setOf("currentAnime", "watchNext", "currentManga", "hidden")
         val shown = HomeLayoutDefaults.DEFAULT_VISIBILITY
         assertEquals(true, HomeLayoutDefaults.hasEveryRow(saved, shown))
         (shown.indices - HomeLayoutDefaults.SOCIAL_FEEDS).filterNot { shown[it] }.forEach { row ->

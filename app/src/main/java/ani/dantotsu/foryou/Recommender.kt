@@ -75,6 +75,7 @@ data class RecommendOptions(
     /** Not interested, hidden from Home, or put on the list since it was loaded. */
     val excluded: Set<Int> = emptySet(),
     val maxPicks: Int = 40,
+    val maxBecauseRows: Int = 3,
     val sameSeries: (String, String) -> Boolean = { a, b -> a == b },
 )
 
@@ -373,7 +374,7 @@ object Recommender {
             .filter { it.opinion >= 0.3 && nameable(it.entry, options) }
             .sortedWith(compareByDescending<Known> { it.opinion * halved(it.entry, nowSec, 60.0) }.thenBy { it.entry.id })
         for (source in sources) {
-            if (rows.size == MAX_BECAUSE_ROWS) break
+            if (rows.size >= options.maxBecauseRows) break
             val entry = source.entry
             // two rows for what the person mostly follows, one for the other
             val limit = if (entry.isAnime == (mangaShare <= 0.5)) 2 else 1
@@ -399,7 +400,6 @@ object Recommender {
     private const val MIN_SHARE = 0.15
     private const val OLD_FAVOURITES = 30
     private const val FIRST_SCREEN = 6
-    private const val MAX_BECAUSE_ROWS = 3
     private const val MAX_BECAUSE_PICKS = 15
     private const val MIN_BECAUSE_PICKS = 5
 }

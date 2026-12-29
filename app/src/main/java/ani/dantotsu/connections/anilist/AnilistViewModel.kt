@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.connections.mal.MAL
+import ani.dantotsu.foryou.ForYou
+import ani.dantotsu.foryou.ForYouRows
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Studio
@@ -97,6 +99,45 @@ class AnilistHomeViewModel : ViewModel() {
 
     fun getRecommendation(): LiveData<ArrayList<Media>> = recommendation
 
+    private val becauseRows = MutableLiveData<List<ForYouRows.Because>>(emptyList())
+
+    /** "Because you watched ..." rows, shown under [getRecommendation]. */
+    fun getBecauseRows(): LiveData<List<ForYouRows.Because>> = becauseRows
+
+    private val recommendationFailed = MutableLiveData(false)
+
+    /** AniList gave no recommendations and none are saved. */
+    fun getRecommendationFailed(): LiveData<Boolean> = recommendationFailed
+
+    private fun showsRecommended() =
+        HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))[HomeLayoutDefaults.RECOMMENDED]
+
+    private fun postForYou(rows: ForYouRows) {
+        recommendationPage = 1
+        recommendationHasNextPage = true
+        recommendationFailed.postValue(false)
+        recommendation.postValue(rows.recommended)
+        becauseRows.postValue(rows.because)
+    }
+
+    /** Ranks the saved recommendations again and shows them, or asks AniList for new ones when it is time. */
+    suspend fun initForYou(pulled: Boolean) {
+        if (!showsRecommended()) return
+        try {
+            val saved = ForYou.saved()
+            val due = saved == null || ForYou.isDue(pulled)
+            if (saved != null && (!due || recommendation.value == null)) postForYou(saved)
+            if (!due) return
+            val rows = ForYou.refresh() ?: saved
+            if (rows != null) postForYou(rows) else recommendationFailed.postValue(recommendation.value == null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.log("Failed to load recommendations: ${e.message}")
+            recommendationFailed.postValue(recommendation.value == null)
+        }
+    }
+
     // Upstream 8a5eeb40: paginated recommendation loading.
     var recommendationPage: Int = 1
     var recommendationHasNextPage: Boolean = true
@@ -115,7 +156,7 @@ class AnilistHomeViewModel : ViewModel() {
             while (addedMedia.isEmpty() && recommendationHasNextPage && attempts < 3) {
                 attempts++
                 val nextPage = recommendationPage + 1
-                val (newMedia, hasNext) = Anilist.query.getRecommendations(nextPage)
+                val (newMedia, hasNext) = ForYou.more(nextPage)
                 recommendationPage = nextPage
                 recommendationHasNextPage = hasNext
                 val uniqueNew = newMedia.filter { it.id !in existingIds }
@@ -221,7 +262,10 @@ class AnilistHomeViewModel : ViewModel() {
     /** The rows and stories saved last time, without waiting for AniList. Only while nothing is shown yet. */
     fun showSavedHome() {
         if (userStatus.value == null) Anilist.query.savedUserStatus()?.let { userStatus.postValue(it) }
-        if (animeContinue.value != null || mangaContinue.value != null || recommendation.value != null) return
+        if (recommendation.value == null && showsRecommended()) {
+            viewModelScope.launch(Dispatchers.IO) { ForYou.saved()?.let(::postForYou) }
+        }
+        if (animeContinue.value != null || mangaContinue.value != null) return
         val saved = Anilist.query.loadHomePageCacheStale()?.takeIf { it.isNotEmpty() } ?: return
         postHomePageData(saved)
     }
@@ -234,7 +278,6 @@ class AnilistHomeViewModel : ViewModel() {
         res["currentManga"]?.let { mangaContinue.postValue(it) }
         res["favoriteManga"]?.let { mangaFav.postValue(it) }
         res["currentMangaPlanned"]?.let { mangaPlanned.postValue(it) }
-        res["recommendations"]?.let { recommendation.postValue(it) }
         res["hidden"]?.let { hidden.postValue(it) }
     }
 
@@ -242,6 +285,8 @@ class AnilistHomeViewModel : ViewModel() {
         hidden.postValue(arrayListOf())
         // Watch next is hidden in rescue mode (MAL only) for now.
         watchNext.postValue(arrayListOf())
+        becauseRows.postValue(emptyList())
+        recommendationFailed.postValue(false)
 
         if (MAL.token == null) {
             tryWithSuspend {

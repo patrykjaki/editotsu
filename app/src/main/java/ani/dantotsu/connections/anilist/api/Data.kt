@@ -166,8 +166,6 @@ class Query {
             @SerialName("repeatingManga") val repeatingManga: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
             @SerialName("favoriteManga") val favoriteManga: ani.dantotsu.connections.anilist.api.User? = null,
             @SerialName("plannedManga") val plannedManga: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
-            @SerialName("recommendationQuery") val recommendationQuery: ani.dantotsu.connections.anilist.api.Page? = null,
-            @SerialName("recommendationQueryNew") val recommendationQueryNew: ani.dantotsu.connections.anilist.api.Page? = null,
             @SerialName("recommendationPlannedQueryAnime") val recommendationPlannedQueryAnime: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
             @SerialName("recommendationPlannedQueryManga") val recommendationPlannedQueryManga: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
             @SerialName("watchNextCompletedQuery") val watchNextCompletedQuery: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
@@ -179,6 +177,19 @@ class Query {
         )
     }
 
+    /** The person's lists, to learn what they like. */
+    @Serializable
+    data class TasteResponse(
+        @SerialName("data")
+        val data: Data?
+    ) {
+        @Serializable
+        data class Data(
+            @SerialName("anime") val anime: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
+            @SerialName("manga") val manga: ani.dantotsu.connections.anilist.api.MediaListCollection? = null,
+        )
+    }
+
     @Serializable
     data class RecommendationsResponse(
         @SerialName("data")
@@ -186,8 +197,10 @@ class Query {
     ) {
         @Serializable
         data class Data(
-            @SerialName("recRating") val recRating: ani.dantotsu.connections.anilist.api.Page?,
-            @SerialName("recNew") val recNew: ani.dantotsu.connections.anilist.api.Page? = null
+            @SerialName("recRating") val recRating: ani.dantotsu.connections.anilist.api.Page? = null,
+            @SerialName("recNew") val recNew: ani.dantotsu.connections.anilist.api.Page? = null,
+            /** Titles of the list, each with its own recommendations. */
+            @SerialName("seeds") val seeds: ani.dantotsu.connections.anilist.api.Page? = null,
         )
     }
 
