@@ -307,6 +307,11 @@ class AnimeWatchAdapter(
         _binding?.mediaSourceChipGroup?.removeAllViews()
     }
 
+    /** For a source the page changed to by itself. */
+    fun showSourceName(index: Int) {
+        _binding?.sourceCard?.mediaSource?.setText(watchSources.names.getOrNull(index) ?: return, false)
+    }
+
     private fun replayLast(episodes: Array<String>) {
         if (!fragment.continueEp || !fragment.resumeAsked) return
         val saved = PrefManager.getCustomVal<String?>("${media.id}_current_ep", "")

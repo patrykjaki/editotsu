@@ -27,6 +27,7 @@ class DownloadProcessorLoopTest {
         var vetoNextStop = false
         var mayStop = true
         var onIdle: () -> Unit = {}
+        var limit = Int.MAX_VALUE
 
         val loop = DownloadProcessorLoop(
             poll = { queue.poll() },
@@ -43,6 +44,7 @@ class DownloadProcessorLoopTest {
             },
             currentStartId = { startId },
             idleWait = { onIdle(); yield() },
+            maxActive = { limit },
         )
     }
 
@@ -90,6 +92,27 @@ class DownloadProcessorLoopTest {
         h.onIdle = { h.gates.values.forEach { it.complete(Unit) } }
         withTimeout(5_000) { h.loop.run() }
         assertEquals((0 until 5).map { "t$it" }, h.launched)
+    }
+
+    @Test
+    fun `what is over the limit waits in the queue, where clearing it works`() = runBlocking {
+        val h = Harness(this)
+        h.limit = 1
+        h.queue += listOf("ep1", "ep2", "ep3")
+        var idleTicks = 0
+        h.onIdle = {
+            idleTicks++
+            if (idleTicks == 1) {
+                assertEquals(listOf("ep2", "ep3"), h.queue.toList())
+                h.gates["ep1"]?.complete(Unit)
+            }
+            if ("ep2" in h.launched) {
+                h.queue.clear()
+                h.gates["ep2"]?.complete(Unit)
+            }
+        }
+        withTimeout(5_000) { h.loop.run() }
+        assertEquals(listOf("ep1", "ep2"), h.launched)
     }
 
     @Test

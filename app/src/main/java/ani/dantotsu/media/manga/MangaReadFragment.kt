@@ -120,6 +120,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
                         model.showDownloads()
                         media.selected!!.sourceIndex = model.mangaReadSources!!.list.lastIndex
                     }
+                    model.followSource(media)
                     model.loadMangaChapters(media, media.selected!!.sourceIndex, invalidate = true)
                     withContext(Dispatchers.Main) {
                         _binding?.mediaSourceSwipeRefresh?.isRefreshing = false
@@ -257,6 +258,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
     private fun updateChapters() {
         val loadedChapters = model.getMangaChapters().value
         if (loadedChapters != null) {
+            model.followSource(media)
             val chapters = loadedChapters[media.selected!!.sourceIndex]
             if (chapters != null) {
                 headerAdapter.options = getScanlators(chapters)

@@ -54,6 +54,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
+import ani.dantotsu.util.customAlertDialog
 import com.anggrayudi.storage.file.extension
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -134,6 +135,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         launch { model.loadAnifyEpisodes(media) }
                         launch { model.loadFillerEpisodes(media) }
                     }
+                    model.followSource(media)
                     model.loadEpisodes(media, media.selected!!.sourceIndex, invalidate = true)
                     withContext(Dispatchers.Main) {
                         _binding?.mediaSourceSwipeRefresh?.isRefreshing = false
@@ -243,6 +245,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
         model.getEpisodes().observe(viewLifecycleOwner) { loadedEpisodes ->
             if (loadedEpisodes != null) {
+                model.followSource(media)
                 val episodes = loadedEpisodes[media.selected!!.sourceIndex]
                 if (episodes != null) {
                     val fillerMap = media.anime?.fillerEpisodes
@@ -541,6 +544,38 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
     }
 
     fun onEpisodeClick(i: String) {
+        val saved = savedFileOf(i) ?: return openEpisode(i)
+        requireContext().customAlertDialog().apply {
+            setTitle(R.string.downloads_section_downloaded)
+            setMessage(R.string.play_saved_episode)
+            setPosButton(R.string.yes) { playDownloaded(saved) }
+            setNegButton(R.string.no) { openEpisode(i) }
+            show()
+        }
+    }
+
+    /** The download of episode [i], while the episodes shown are those of another source. */
+    private fun savedFileOf(i: String): String? {
+        if (media.format == "LOCAL" || model.watchSources?.isDownloadedSource(media.selected!!.sourceIndex) != false) return null
+        val number = (media.anime?.episodes?.getEpisode(i)?.number ?: i).findValidName()
+        return downloadManager.animeDownloadedTypes
+            .firstOrNull { it.chapterName == number && media.compareName(it.titleName) }?.chapterName
+    }
+
+    /** Shows the downloaded episodes, as without internet, and opens [episode]. The title keeps its own source. */
+    private fun playDownloaded(episode: String) {
+        val index = model.watchSources?.list?.lastIndex ?: return
+        model.showDownloads()
+        media.selected!!.sourceIndex = index
+        headerAdapter.showSourceName(index)
+        lifecycleScope.launch(Dispatchers.IO) {
+            model.loadEpisodes(media, index)
+            withContext(Dispatchers.Main) { if (isAdded) openEpisode(episode) }
+        }
+    }
+
+    private fun openEpisode(i: String) {
+        if (!isAdded) return
         model.continueMedia = false
         model.saveSelected(media.id, media.selected!!, media)
         model.onEpisodeClick(media, i, requireActivity().supportFragmentManager)

@@ -45,7 +45,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -59,7 +58,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import okio.buffer
 import okio.sink
-import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
@@ -94,12 +92,22 @@ class NovelDownloaderService : Service() {
     private val processorScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Parallel-download limit of the current loop pass. */
     @Volatile private var semaphore = Semaphore(1)
+    @Volatile private var parallelLimit = 1
+    /**
+     * Goes up with every cancel-all and purge. A task taken from the queue before one and not yet
+     * recorded as a job is in neither place they look, so it is dropped when it would start.
+     */
+    @Volatile private var cancelCount = 0
+    @Volatile private var polledAt = 0
     private val processorLoop = DownloadProcessorLoop(
         poll = {
             // MAX MERGE M3 HOLD (Blocker 2): never launch fresh work into a
             // live purge barrier; queued work survives and drains after it.
             if (purgeCoordinator.barrierActive) null
-            else NovelServiceDataSingleton.downloadQueue.poll()
+            else {
+                polledAt = cancelCount
+                NovelServiceDataSingleton.downloadQueue.poll()
+            }
         },
         launchTask = { task -> launchTask(task) },
         hasQueued = { NovelServiceDataSingleton.downloadQueue.isNotEmpty() },
@@ -114,10 +122,12 @@ class NovelDownloaderService : Service() {
             }
         },
         currentStartId = { lastStartId },
+        maxActive = { parallelLimit },
     )
     private val processor = SingleProcessor(processorScope) {
         val maxParallel = PrefManager.getVal<Int>(PrefName.MaxParallelDownloads).coerceIn(0, 10)
-        semaphore = Semaphore(if (maxParallel > 0) maxParallel else 1)
+        parallelLimit = maxParallel.coerceAtLeast(1)
+        semaphore = Semaphore(parallelLimit)
         processorLoop.run()
     }
 
@@ -164,7 +174,6 @@ class NovelDownloaderService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        snackString("Download started")
         wifiLossMonitor.ensure()
         if (intent?.action == ACTION_CANCEL_ALL_DOWNLOADS) {
             // MAX MERGE M3 (Blocker 5): cancel-all through the full-scope
@@ -179,6 +188,7 @@ class NovelDownloaderService : Service() {
             runPurgeAllNovelCommand()
             return START_NOT_STICKY
         }
+        snackString("Download started")
         ensureProcessor()
         return START_NOT_STICKY
     }
@@ -241,7 +251,9 @@ class NovelDownloaderService : Service() {
         // live barrier is requeued (tagged as old scope) and never runs.
         var admitted = false
         mutex.withLock {
-            if (!purgeCoordinator.barrierActive) {
+            if (polledAt != cancelCount) {
+                broadcastDownloadFailed(task.originalLink)
+            } else if (!purgeCoordinator.barrierActive) {
                 downloadJobs[taskKey] = job
                 admitted = true
             } else {
@@ -316,6 +328,7 @@ class NovelDownloaderService : Service() {
             NovelServiceDataSingleton.progress.keys.removeAll(scopeKeys)
             val jobs = downloadJobs.values.toList()
             jobs.forEach { it.cancel() }
+            cancelCount++
             PurgeSnapshot(jobs, scopeKeys)
         }
     }
@@ -323,7 +336,8 @@ class NovelDownloaderService : Service() {
     /**
      * Settle check under [mutex]: drop old-scope leftovers (snapshot keys
      * plus barrier-gated requeues) and report whether no writer remains.
-     * Fresh keys enqueued after the snapshot survive by construction.
+     * Fresh keys enqueued after the snapshot survive by construction: nothing in the
+     * queue starts while the barrier is up, so they are no reason to give up the purge.
      */
     private suspend fun settlePurgeScope(snapshot: PurgeSnapshot): Boolean {
         return mutex.withLock {
@@ -332,8 +346,7 @@ class NovelDownloaderService : Service() {
                 key in snapshot.scopeKeys || key in purgeGatedKeys
             }
             purgeGatedKeys.clear()
-            NovelServiceDataSingleton.downloadQueue.isEmpty() &&
-                NovelServiceDataSingleton.currentTasks.isEmpty() && downloadJobs.isEmpty()
+            NovelServiceDataSingleton.currentTasks.isEmpty() && downloadJobs.isEmpty()
         }
     }
 
@@ -370,6 +383,7 @@ class NovelDownloaderService : Service() {
             // Cancel EVERY live job, including waiters absent from
             // queue/current. Records retire in each job's finally.
             downloadJobs.values.forEach { it.cancel() }
+            cancelCount++
         }
     }
 
@@ -545,6 +559,8 @@ class NovelDownloaderService : Service() {
                 broadcastDownloadFinished(task.originalLink)
                 snackOnMain("${task.title} - ${task.chapter} Download finished")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.log("HTML chapter download failed: ${e.message}")
             snackString("Download failed: ${e.message}")
@@ -677,35 +693,38 @@ class NovelDownloaderService : Service() {
                     PackageManager.PERMISSION_GRANTED
         else true
 
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun saveMediaInfo(task: DownloadTask, directory: DocumentFile) {
-        launchIO {
-            try {
-                directory.findFile("media.json")?.forceDelete(this@NovelDownloaderService)
-                val file = directory.createFile("application/json", "media.json") ?: return@launchIO
-                val mediaJson = savedMediaGson.toJson(task.sourceMedia)
-                val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
-                if (media != null) {
-                    media.cover  = media.cover?.let  { downloadImage(it, directory, "cover.jpg") }
-                    media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
-                    val jsonString = savedMediaGson.toJson(media)
-                    try {
-                        file.openOutputStream(this@NovelDownloaderService, false).use { output ->
-                            if (output == null) return@launchIO
-                            output.write(jsonString.toByteArray())
-                        }
-                    } catch (e: android.system.ErrnoException) {
-                        e.printStackTrace()
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@NovelDownloaderService, "Error while saving: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                        }
+    /** Part of the download's own job: "delete all" waits for that before it deletes the folder. */
+    private fun CoroutineScope.saveMediaInfo(task: DownloadTask, directory: DocumentFile) {
+        // Not cut off half way: an empty media.json would hide the title's other chapters
+        launch(Dispatchers.IO) { withContext(NonCancellable) { writeMediaInfo(task, directory) } }
+    }
+
+    private suspend fun writeMediaInfo(task: DownloadTask, directory: DocumentFile) {
+        try {
+            directory.findFile("media.json")?.forceDelete(this@NovelDownloaderService)
+            val file = directory.createFile("application/json", "media.json") ?: return
+            val mediaJson = savedMediaGson.toJson(task.sourceMedia)
+            val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
+            if (media != null) {
+                media.cover  = media.cover?.let  { downloadImage(it, directory, "cover.jpg") }
+                media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
+                val jsonString = savedMediaGson.toJson(media)
+                try {
+                    file.openOutputStream(this@NovelDownloaderService, false).use { output ->
+                        if (output == null) return
+                        output.write(jsonString.toByteArray())
+                    }
+                } catch (e: android.system.ErrnoException) {
+                    e.printStackTrace()
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@NovelDownloaderService, "Error while saving: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.log("NovelDownloaderService.saveMediaInfo failed: ${e.message}")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.log("NovelDownloaderService.saveMediaInfo failed: ${e.message}")
         }
     }
 

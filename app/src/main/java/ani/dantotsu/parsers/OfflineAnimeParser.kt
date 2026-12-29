@@ -6,7 +6,9 @@ import ani.dantotsu.currContext
 import ani.dantotsu.download.DownloadCompat.Companion.loadEpisodesCompat
 import ani.dantotsu.download.DownloadCompat.Companion.loadSubtitleCompat
 import ani.dantotsu.download.DownloadsManager
+import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.download.DownloadsManager.Companion.getSubDirectory
+import ani.dantotsu.download.DownloadsManager.Companion.withoutCopyNumber
 import ani.dantotsu.download.anime.AnimeDownloaderService.AnimeDownloadTask.Companion.getTaskName
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.MediaType
@@ -36,6 +38,8 @@ class OfflineAnimeParser : AnimeParser() {
         val directory = getSubDirectory(context, MediaType.ANIME, false, animeLink)
         //get all of the folder names and add them to the list
         val episodes = mutableListOf<Episode>()
+        val finished = downloadManager.animeDownloadedTypes
+            .filter { it.titleName.compareName(animeLink) }.map { it.chapterName }
         if (directory?.exists() == true) {
             directory.listFiles().forEach {
                 val name = it.name ?: return@forEach
@@ -43,7 +47,7 @@ class OfflineAnimeParser : AnimeParser() {
                 val extraData = mutableMapOf<String, String>()
                 extraData["title"] = animeLink
                 extraData["episode"] = name
-                if (it.isDirectory) {
+                if (it.isDirectory && isFinishedDownload(name, finished)) {
                     val episode = Episode(
                         name,
                         getTaskName(animeLink, name),
@@ -160,6 +164,10 @@ class OfflineVideoExtractor(private val videoServer: VideoServer) : VideoExtract
         }
     }
 }
+
+/** False for the folder a download left when it was cut off: only [finished] ones are in the index. */
+internal fun isFinishedDownload(folder: String, finished: Collection<String>): Boolean =
+    finished.any { it.compareName(folder) || it.compareName(withoutCopyNumber(folder)) }
 
 /** Downloaded titles close to [query], the closest first. */
 internal fun Collection<DownloadedType>.titlesLike(query: String): List<String> =

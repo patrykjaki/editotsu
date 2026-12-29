@@ -53,6 +53,7 @@ import ani.dantotsu.util.Logger
 import ani.dantotsu.util.SizeFormatter
 import com.anggrayudi.storage.file.forceDelete
 import com.anggrayudi.storage.file.openOutputStream
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -91,12 +92,22 @@ class AnimeDownloaderService : Service() {
     private val processorScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** Parallel-download limit of the current loop pass. */
     @Volatile private var semaphore = Semaphore(1)
+    @Volatile private var parallelLimit = 1
+    /**
+     * Goes up with every cancel-all and purge. A task taken from the queue before one and not yet
+     * recorded as a job is in neither place they look, so it is dropped when it would start.
+     */
+    @Volatile private var cancelCount = 0
+    @Volatile private var polledAt = 0
     private val processorLoop = DownloadProcessorLoop(
         poll = {
             // MAX MERGE M3 HOLD (Blocker 2): never launch fresh work into a
             // live purge barrier; queued work survives and drains after it.
             if (purgeCoordinator.barrierActive) null
-            else AnimeServiceDataSingleton.downloadQueue.poll()
+            else {
+                polledAt = cancelCount
+                AnimeServiceDataSingleton.downloadQueue.poll()
+            }
         },
         launchTask = { task -> launchTask(task) },
         hasQueued = { AnimeServiceDataSingleton.downloadQueue.isNotEmpty() },
@@ -111,10 +122,12 @@ class AnimeDownloaderService : Service() {
             }
         },
         currentStartId = { lastStartId },
+        maxActive = { parallelLimit },
     )
     private val processor = SingleProcessor(processorScope) {
         val maxParallel = PrefManager.getVal<Int>(PrefName.MaxParallelDownloads).coerceIn(0, 10)
-        semaphore = Semaphore(if (maxParallel > 0) maxParallel else 1)
+        parallelLimit = maxParallel.coerceAtLeast(1)
+        semaphore = Semaphore(parallelLimit)
         processorLoop.run()
     }
     /**
@@ -294,7 +307,9 @@ class AnimeDownloaderService : Service() {
         // LAZY job never executes unless admitted here.
         var admitted = false
         mutex.withLock {
-            if (!purgeCoordinator.barrierActive) {
+            if (polledAt != cancelCount) {
+                markTaskCancelled(task)
+            } else if (!purgeCoordinator.barrierActive) {
                 downloadJobs[task.getTaskName()] = job
                 admitted = true
             } else {
@@ -369,6 +384,7 @@ class AnimeDownloaderService : Service() {
             AnimeServiceDataSingleton.downloadQueue.removeAll { it.getTaskName() in scopeKeys }
             val jobs = downloadJobs.values.toList()
             jobs.forEach { it.cancel() }
+            cancelCount++
             PurgeSnapshot(jobs, scopeKeys)
         }
     }
@@ -376,7 +392,8 @@ class AnimeDownloaderService : Service() {
     /**
      * Settle check under [mutex]: drop old-scope leftovers (snapshot keys
      * plus barrier-gated requeues) and report whether no writer remains.
-     * Fresh keys enqueued after the snapshot survive by construction.
+     * Fresh keys enqueued after the snapshot survive by construction: nothing in the
+     * queue starts while the barrier is up, so they are no reason to give up the purge.
      */
     private suspend fun settlePurgeScope(snapshot: PurgeSnapshot): Boolean {
         return mutex.withLock {
@@ -384,8 +401,7 @@ class AnimeDownloaderService : Service() {
                 it.getTaskName() in snapshot.scopeKeys || it.getTaskName() in purgeGatedKeys
             }
             purgeGatedKeys.clear()
-            AnimeServiceDataSingleton.downloadQueue.isEmpty() &&
-                currentTasks.isEmpty() && downloadJobs.isEmpty()
+            currentTasks.isEmpty() && downloadJobs.isEmpty()
         }
     }
 
@@ -419,8 +435,8 @@ class AnimeDownloaderService : Service() {
      * waiters included). Used by delete-all purge and the Wi-Fi-loss
      * transition. No new lifecycle invented.
      */
-    /** Cancel every queued and running task (the cancel-all body). */
-    private suspend fun cancelAllUnderLock() {
+    /** Cancel every queued and running task (the cancel-all body); the running ones and all jobs. */
+    private suspend fun cancelAllUnderLock(): Pair<List<AnimeDownloadTask>, List<Job>> =
         mutex.withLock {
             val queued = AnimeServiceDataSingleton.downloadQueue.toList()
             val live = currentTasks.toList()
@@ -432,8 +448,16 @@ class AnimeDownloaderService : Service() {
             AnimeServiceDataSingleton.progress.keys.removeAll(scopeKeys)
             // Cancel EVERY live job, including waiters absent from
             // queue/current. Records retire in each job's finally.
-            downloadJobs.values.forEach { it.cancel() }
+            val jobs = downloadJobs.values.toList()
+            jobs.forEach { it.cancel() }
+            cancelCount++
+            live to jobs
         }
+
+    /** Takes back what a cancelled task had written, unless the same episode was started again. */
+    private suspend fun discardCancelled(task: AnimeDownloadTask) {
+        val startedAgain = mutex.withLock { task.getTaskName() in downloadJobs }
+        if (!startedAgain) task.discardPartial?.invoke()
     }
 
     /**
@@ -457,7 +481,12 @@ class AnimeDownloaderService : Service() {
     @UnstableApi
     fun cancelAllDownloads() {
         purgeScope.launch {
-            cancelAllUnderLock()
+            val (live, jobs) = cancelAllUnderLock()
+            // On a scope of its own: the service may stop before the writers have ended
+            CoroutineScope(Dispatchers.Default).launch {
+                withTimeoutOrNull(30_000) { jobs.forEach { it.join() } }
+                live.forEach { discardCancelled(it) }
+            }
             updateNotification()
             // Correction-2 Blocker 2: never steal the stop from a live
             // purge transaction (it owns the final stop decision).
@@ -494,12 +523,7 @@ class AnimeDownloaderService : Service() {
             withTimeoutOrNull(30_000) { victim?.join() }
             // A cancelled episode that had started leaves a partial folder
             // (video part, media.json, images); remove it once the writer ended.
-            live.forEach { task ->
-                downloadsManager.removeDownload(
-                    DownloadedType(task.title, task.episode, MediaType.ANIME),
-                    toast = false
-                ) {}
-            }
+            live.forEach { discardCancelled(it) }
             // Dismiss notification when nothing is left
             val stillBusy = currentTasks.isNotEmpty() ||
                 AnimeServiceDataSingleton.downloadQueue.isNotEmpty() ||
@@ -515,6 +539,13 @@ class AnimeDownloaderService : Service() {
                 updateNotification()
             }
         }
+    }
+
+    /** Deletes the episode's folder and waits for it, so that a retry doesn't lose its new file. */
+    private suspend fun discardFolder(entry: DownloadedType) {
+        val removed = CompletableDeferred<Unit>()
+        downloadsManager.removeDownload(entry, toast = false) { removed.complete(Unit) }
+        withTimeoutOrNull(10_000) { removed.await() }
     }
 
     private fun discardFailed(task: AnimeDownloadTask) {
@@ -562,6 +593,7 @@ class AnimeDownloaderService : Service() {
                 }
                 return@withContext
             }
+            var savingInfo: Job? = null
             try {
                 val notifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     ContextCompat.checkSelfPermission(
@@ -593,6 +625,11 @@ class AnimeDownloaderService : Service() {
                     task.episode
                 ) ?: throw Exception("Failed to create output directory")
 
+                // A folder with files the index doesn't know may be from another install: it stays.
+                val entry = DownloadedType(task.title, task.episode, MediaType.ANIME)
+                val ownFolder = downloadsManager.queryDownload(entry) || outputDir.listFiles().isEmpty()
+                if (ownFolder) task.discardPartial = { discardFolder(entry) }
+
                 val extension = ffExtension!!.getFileExtension()
                 outputDir.findFile("${task.getTaskName().findValidName()}.${extension.first}")
                     ?.delete()
@@ -603,6 +640,7 @@ class AnimeDownloaderService : Service() {
                         "${task.getTaskName().findValidName()}.${extension.first}"
                     )
                         ?: throw Exception("Failed to create output file")
+                if (!ownFolder) task.discardPartial = { outputFile.delete() }
 
                 val percent = java.util.concurrent.atomic.AtomicInteger(0)
                 val lastPublishedPercent = java.util.concurrent.atomic.AtomicInteger(-1)
@@ -684,7 +722,7 @@ class AnimeDownloaderService : Service() {
                 currentTasks.find { it.getTaskName() == task.getTaskName() }?.sessionId =
                     ffTask
 
-                saveMediaInfo(task, baseOutputDir)
+                savingInfo = saveMediaInfo(task, baseOutputDir)
 
                 suspend fun announce(message: Int) {
                     val text = getString(message, task.title, task.episode)
@@ -702,6 +740,7 @@ class AnimeDownloaderService : Service() {
                         announce(R.string.episode_download_failed)
                         Logger.log("Download failed: ${ffExtension.getStackTrace(ffTask)}")
                         discardFailed(task)
+                        task.discardPartial = null
                         break
                     }
                     kotlinx.coroutines.delay(300.milliseconds)
@@ -734,6 +773,7 @@ class AnimeDownloaderService : Service() {
                     )
                     if (task.cancelled) return@withContext
                     downloadsManager.addDownload(downloadType)
+                    task.discardPartial = null
                     val size = downloadsManager.getSize(downloadType)
                     currentTasks.removeAll { it.getTaskName() == task.getTaskName() }
                     broadcastDownloadFinished(task.episode, task.sourceMedia?.id, size)
@@ -752,6 +792,10 @@ class AnimeDownloaderService : Service() {
                     snackString("Download failed: ${e.message}")
                     e.printStackTrace()
                     Injekt.get<CrashlyticsInterface>().logException(e)
+                    if (task.sessionId != -1L) runCatching { ffExtension?.cancelDownload(task.sessionId) }
+                    // It writes into the same folder
+                    if (task.discardPartial != null) runCatching { withTimeoutOrNull(10_000) { savingInfo?.join() } }
+                    runCatching { task.discardPartial?.invoke() }
                     if (!task.cancelled) {
                         broadcastDownloadFailed(task.episode, task.sourceMedia?.id)
                     }
@@ -770,7 +814,7 @@ class AnimeDownloaderService : Service() {
         }
     }
 
-    private fun CoroutineScope.saveMediaInfo(task: AnimeDownloadTask, directory: DocumentFile) {
+    private fun CoroutineScope.saveMediaInfo(task: AnimeDownloadTask, directory: DocumentFile): Job =
         launch(Dispatchers.IO) {
             try {
                 directory.findFile("media.json")?.forceDelete(this@AnimeDownloaderService)
@@ -827,7 +871,6 @@ class AnimeDownloaderService : Service() {
                 e.printStackTrace()
             }
         }
-    }
 
     /**
      * Reuse an existing image on disk when present; only hit the network if missing.
@@ -940,6 +983,11 @@ class AnimeDownloaderService : Service() {
         var sessionId: Long = -1,
         @Volatile var cancelled: Boolean = false
     ) {
+        /** Takes back what was written so far; null while there is nothing and once it is finished. */
+        @Volatile
+        @Transient
+        var discardPartial: (suspend () -> Unit)? = null
+
         fun getTaskName(): String {
             return "${title.replace("/", "")}/${episode.replace("/", "")}"
         }

@@ -2242,6 +2242,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="downloads_no_titles">No downloaded titles</string>
     <string name="downloads_section_in_progress">In progress</string>
     <string name="downloads_section_downloaded">Downloaded</string>
+    <string name="play_saved_episode">This episode is saved on your device. Play the saved file instead of streaming?</string>
     <string name="downloads_active_count">%1$d downloading</string>
     <string name="downloads_queued_count">%1$d queued</string>
     <string name="downloads_active_and_queued">%1$d downloading · %2$d queued</string>

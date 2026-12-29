@@ -20,6 +20,7 @@ import ani.dantotsu.download.novel.NovelDownloaderService
 import ani.dantotsu.settings.rows.SettingsScreenActivity
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.util.openForOverwrite
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentCacheManager
 import ani.dantotsu.util.LauncherWrapper
@@ -62,7 +63,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
                 } else {
                     try {
                         val payload = pendingBackup.take() ?: throw Exception("Nothing to back up")
-                        contentResolver.openOutputStream(uri)?.use { out -> out.write(payload) }
+                        contentResolver.openForOverwrite(uri)?.use { out -> out.write(payload) }
                             ?: throw Exception("Could not open destination")
                         toast(getString(R.string.backup_saved,
                             DocumentFile.fromSingleUri(this, uri)?.name.orEmpty()))

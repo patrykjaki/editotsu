@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.io.FileNotFoundException
+import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -32,10 +33,23 @@ internal class FfmpegFiles(private val open: (address: String, mode: String) -> 
             throw e
         } catch (e: IllegalArgumentException) {
             // Not every provider knows how to empty the file while opening it
-            if (mode == "rwt") open(address, "rw") else throw e
+            if (mode == "rwt") open(address, "rw").also(::empty) else throw e
         }
         opened += file
         return file.fd
+    }
+
+    /** The old end would stay behind a shorter new file. Not closed: the stream only borrows the open file. */
+    private fun empty(file: ParcelFileDescriptor) {
+        runCatching { FileOutputStream(file.fileDescriptor).channel.truncate(0) }
+    }
+
+    /** For a command that runs on after [start]: closes the files here when it could not be started at all. */
+    inline fun <T> closeIfFailed(start: () -> T): T = try {
+        start()
+    } catch (e: Throwable) {
+        close()
+        throw e
     }
 
     override fun close() {
