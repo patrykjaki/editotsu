@@ -29,7 +29,7 @@ Some of what Editotsu adds:
 - **Lists**: sync between AniList and MyAnimeList, plus Rescue mode when AniList is down
 - **Extensions**: CloudStream extensions alongside Aniyomi
 
-<img src=".github/assets/screens-themes.webp" alt="The theme picker, the songs of an anime and the calendar in pure black" width="100%">
+<img src=".github/assets/screens-themes.webp" alt="The theme picker, an anime list, the songs of an anime and the calendar in pure black" width="100%">
 
 ## Download
 
