@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
  * - every polled task is launched once;
  * - tasks queued while others run are picked up without waiting for the
  *   running ones to finish, so the parallel limit stays filled;
+ * - what is over the limit ([maxActive]) stays in the queue, where it can be
+ *   seen and cancelled;
  * - the loop ends only when nothing runs and nothing is queued, and then
  *   only through [stopIfIdle], which must refuse the stop when a newer start
  *   command arrived (production: re-check the queue on the main thread, then
@@ -28,11 +30,14 @@ class DownloadProcessorLoop<T : Any>(
     private val stopIfIdle: suspend (startId: Int) -> Boolean,
     private val currentStartId: () -> Int,
     private val idleWait: suspend () -> Unit = { delay(IDLE_WAIT_MS) },
+    private val maxActive: () -> Int = { Int.MAX_VALUE },
 ) {
     suspend fun run() {
         val active = mutableListOf<Job>()
         while (true) {
             while (true) {
+                active.removeAll { it.isCompleted }
+                if (active.size >= maxActive()) break
                 val task = poll() ?: break
                 launchTask(task)?.let { active += it }
             }

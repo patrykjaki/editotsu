@@ -741,11 +741,26 @@ class DownloadsPage : Fragment(), TabScrollable {
     }
 
     private fun clearAllQueues() {
-        // Clear Queues. Anime/Novel keep their existing full-clear behavior.
-        // Manga clear-all is ONE linearizable cutoff transaction owned by the
-        // service (ACTION_CLEAR_MANGA).
-        AnimeServiceDataSingleton.downloadQueue.clear()
-        NovelServiceDataSingleton.downloadQueue.clear()
+        // Each service clears its own queue: only it knows the tasks between the queue and a running
+        // download. Manga clear-all is ONE linearizable cutoff transaction (ACTION_CLEAR_MANGA).
+        val anime = AnimeServiceDataSingleton
+        if (anime.isServiceRunning || anime.downloadQueue.isNotEmpty() || anime.currentTasks.isNotEmpty()) {
+            ContextCompat.startForegroundService(
+                requireContext(),
+                Intent(requireContext(), AnimeDownloaderService::class.java).apply {
+                    action = AnimeDownloaderService.ACTION_CANCEL_ALL_DOWNLOADS
+                },
+            )
+        }
+        val novel = NovelServiceDataSingleton
+        if (novel.isServiceRunning || novel.downloadQueue.isNotEmpty() || novel.currentTasks.isNotEmpty()) {
+            ContextCompat.startForegroundService(
+                requireContext(),
+                Intent(requireContext(), NovelDownloaderService::class.java).apply {
+                    action = NovelDownloaderService.ACTION_CANCEL_ALL_DOWNLOADS
+                },
+            )
+        }
         ContextCompat.startForegroundService(
             requireContext(),
             Intent(requireContext(), MangaDownloaderService::class.java).apply {
@@ -753,29 +768,6 @@ class DownloadsPage : Fragment(), TabScrollable {
             },
         )
         MangaServiceDataSingleton.isServiceRunning = true
-
-        val animeActive = synchronized(AnimeServiceDataSingleton.currentTasks) {
-            AnimeServiceDataSingleton.currentTasks.toList()
-        }
-        for (task in animeActive) {
-            val intent = Intent(AnimeDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
-                putExtra(AnimeDownloaderService.EXTRA_TASK_NAME, task.getTaskName())
-            }
-            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
-        }
-
-        val novelActive = synchronized(NovelServiceDataSingleton.currentTasks) {
-            NovelServiceDataSingleton.currentTasks.toList()
-        }
-        for (task in novelActive) {
-            val intent = Intent(NovelDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
-                putExtra(
-                    NovelDownloaderService.EXTRA_TASK_KEY,
-                    ani.dantotsu.download.novel.novelTaskKey(task.title, task.chapter),
-                )
-            }
-            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
-        }
 
         startUpdating()
     }

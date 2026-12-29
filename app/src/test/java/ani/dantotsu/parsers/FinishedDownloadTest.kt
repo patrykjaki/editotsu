@@ -25,7 +25,7 @@ class FinishedDownloadTest {
     fun `a failed download takes its folder back only when it made it`() {
         val service = File("src/main/java/ani/dantotsu/download/anime/AnimeDownloaderService.kt").readText()
         assertTrue("queryDownload(entry) || outputDir.listFiles().isEmpty()" in service)
-        assertTrue("if (!ownFolder) discardPartial = { outputFile.delete() }" in service)
-        assertTrue("discardPartial?.invoke()" in service.substringAfter("Logger.log(\"Download failed: \${e.message}\")"))
+        assertTrue("if (!ownFolder) task.discardPartial = { outputFile.delete() }" in service)
+        assertTrue("task.discardPartial?.invoke()" in service.substringAfter("Logger.log(\"Download failed: \${e.message}\")"))
     }
 }
