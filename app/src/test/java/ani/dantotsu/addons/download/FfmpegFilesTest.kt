@@ -36,6 +36,28 @@ class FfmpegFilesTest {
     }
 
     @Test
+    fun `an old file is emptied when the provider can not do it`() {
+        val old = folder.newFile().apply { writeText("a longer old video") }
+        FfmpegFiles { _, mode ->
+            if (mode == "rwt") throw IllegalArgumentException("unknown mode")
+            ParcelFileDescriptor.open(old, ParcelFileDescriptor.MODE_READ_WRITE)
+        }.use { it.output("content://folder/b.mkv") }
+        assertEquals(0L, old.length())
+    }
+
+    @Test
+    fun `the input is closed when the output can not be opened`() {
+        val handed = mutableListOf<ParcelFileDescriptor>()
+        val files = FfmpegFiles { address, _ ->
+            if (address.endsWith("b.mkv")) throw java.io.FileNotFoundException(address)
+            ParcelFileDescriptor.open(folder.newFile(), ParcelFileDescriptor.MODE_READ_ONLY).also { handed += it }
+        }
+        runCatching { files.closeIfFailed { files.input("content://folder/a.mkv") + files.output("content://folder/b.mkv") } }
+        assertEquals(1, handed.size)
+        assertFalse(handed.single().fileDescriptor.valid())
+    }
+
+    @Test
     fun `plain paths stay as they are`() {
         val files = FfmpegFiles { _, _ -> error("nothing to open") }
         assertEquals("-i \"/a/b c.ts\"", files.input("/a/b c.ts"))

@@ -33,6 +33,7 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.net.toUri
 import ani.dantotsu.util.HashedNames
+import ani.dantotsu.util.openForOverwrite
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** Video hosts that refuse parallel connections (hashed). */
@@ -578,12 +579,12 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             // would hang/crash headless ffmpeg). The path is always the
             // task's own download target, never a borrowed/user file.
             val files = FfmpegFiles(context.contentResolver)
-            command += FFmpegKitConfig.parseArguments(files.output(downloadPath))
+            command += FFmpegKitConfig.parseArguments(files.closeIfFailed { files.output(downloadPath) })
 
             val ffmpegSessionId = AtomicLong(-1L)
             val durationMs = AtomicLong(0L)
             val log = StringBuffer() // a line of the log comes in several pieces
-            val exec = FFmpegKit.executeWithArgumentsAsync(command.toTypedArray(),
+            val exec = files.closeIfFailed { FFmpegKit.executeWithArgumentsAsync(command.toTypedArray(),
                 { session ->
                     files.close()
                     Logger.log("Built-in FFmpeg session exited: state=${session.state} rc=${session.returnCode}")
@@ -598,7 +599,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                 if (sid != -1L && whole > 0L) {
                     emitProgress(sid, statCallback, it.time.toDouble() / whole * 100.0 * 1000.0)
                 }
-            }
+            } }
             val rawId = exec.sessionId
             ffmpegSessionId.set(rawId)
             activeSessions[rawId] = DownloadSession.FFMpegSession(rawId, downloadPath)
@@ -618,7 +619,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     ): Long {
         val files = FfmpegFiles(context.contentResolver)
         val actualCommand = if (command == "1" && videoUrls.size >= 2) {
-            "${files.input(videoUrls[0])} -map 0:v? -map 0:a? -map 0:s? -map 0:t? -c copy ${files.output(videoUrls[1])}"
+            files.closeIfFailed {
+                "${files.input(videoUrls[0])} -map 0:v? -map 0:a? -map 0:s? -map 0:t? -c copy ${files.output(videoUrls[1])}"
+            }
         } else {
             var cmd = command
             videoUrls.forEachIndexed { index, url ->
@@ -626,7 +629,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             }
             cmd
         }
-        val exec = FFmpegKit.executeAsync(actualCommand,
+        val exec = files.closeIfFailed { FFmpegKit.executeAsync(actualCommand,
             { session ->
                 files.close()
                 Logger.log("Built-in Custom FFmpeg exited: ${session.state} rc=${session.returnCode}")
@@ -634,7 +637,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                 logCallback(it.message)
             }) {
             // stats
-        }
+        } }
         val rawId = exec.sessionId
         activeSessions[rawId] = DownloadSession.FFMpegSession(rawId, "")
         return rawId
@@ -1267,7 +1270,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
     }
 
     private fun copyFileToUri(source: File, targetUri: Uri) {
-        context.contentResolver.openOutputStream(targetUri, "w")?.use { output ->
+        context.contentResolver.openForOverwrite(targetUri)?.use { output ->
             source.inputStream().use { input ->
                 input.copyTo(output)
             }
