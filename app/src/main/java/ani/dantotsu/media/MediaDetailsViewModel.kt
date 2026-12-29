@@ -47,6 +47,7 @@ import ani.dantotsu.parsers.NovelSources
 import ani.dantotsu.parsers.OfflineAnimeParser
 import ani.dantotsu.parsers.OfflineMangaParser
 import ani.dantotsu.parsers.ShowResponse
+import ani.dantotsu.parsers.SourceLists
 import ani.dantotsu.parsers.VideoExtractor
 import ani.dantotsu.parsers.hasExplicitServer
 import ani.dantotsu.parsers.WatchSources
@@ -821,9 +822,17 @@ class MediaDetailsViewModel : ViewModel() {
 
     var watchSources: WatchSources? = null
 
-    private val episodes = MutableLiveData<MutableMap<Int, MutableMap<String, Episode>>>(null)
-    private val epsLoaded = java.util.concurrent.ConcurrentHashMap<Int, MutableMap<String, Episode>>()
-    fun getEpisodes(): LiveData<MutableMap<Int, MutableMap<String, Episode>>> = episodes
+    private val episodes = MutableLiveData<SourceLists<MutableMap<String, Episode>>>(null)
+    private val epsLoaded = SourceLists<MutableMap<String, Episode>> { watchSources?.names.orEmpty() }
+    fun getEpisodes(): LiveData<SourceLists<MutableMap<String, Episode>>> = episodes
+
+    /** Keeps [media] on the source it was loaded from when the source list has changed since. */
+    fun followSource(media: Media) {
+        val selected = media.selected ?: return
+        selected.sourceIndex =
+            if (media.anime != null) epsLoaded.follow(selected.sourceIndex) else mangaLoaded.follow(selected.sourceIndex)
+    }
+
     fun invalidateSource(sourceIndex: Int) {
         epsLoaded.remove(sourceIndex)
     }
@@ -849,23 +858,24 @@ class MediaDetailsViewModel : ViewModel() {
 
     suspend fun loadEpisodes(media: Media, i: Int, invalidate: Boolean = false) {
         val isOffline = watchSources?.get(i) is OfflineAnimeParser
-        if (!epsLoaded.containsKey(i) || invalidate || isOffline) {
+        val key = epsLoaded.start(i)
+        if (epsLoaded[key] == null || invalidate || isOffline) {
             val asked = watchSources?.pickedAt(i, media.id)
             var shown: Map<String, Episode>? = null
             val onCached: ((MutableMap<String, Episode>) -> Unit)? =
                 if (invalidate || isOffline) null else { cached ->
                     shown = cached
-                    epsLoaded[i] = cached
+                    epsLoaded[key] = cached
                     episodes.postValue(epsLoaded)
                     updateSubDubCounts(cached)
                 }
             val fresh = watchSources?.loadEpisodesFromMedia(i, media, onCached) ?: mutableMapOf()
             if (watchSources?.pickedAt(i, media.id) != asked) return // another title was picked meanwhile
-            epsLoaded[i] = fresh
+            epsLoaded[key] = fresh
             announceNew(ListCache.newKeys(shown, fresh).size, R.plurals.new_episodes_found)
         }
         episodes.postValue(epsLoaded)
-        updateSubDubCounts(epsLoaded[i])
+        updateSubDubCounts(epsLoaded[key])
     }
 
     /**
@@ -874,13 +884,14 @@ class MediaDetailsViewModel : ViewModel() {
      * arrive before the extension answers, and a fetch here would duplicate it.
      */
     fun remergeEpisodeMetadata(i: Int) {
-        if (epsLoaded.containsKey(i)) episodes.postValue(epsLoaded)
+        if (epsLoaded.follow(i) in epsLoaded) episodes.postValue(epsLoaded)
     }
 
     suspend fun forceLoadEpisode(media: Media, i: Int) {
-        epsLoaded[i] = watchSources?.loadEpisodesFromMedia(i, media) ?: mutableMapOf()
+        val key = epsLoaded.start(i)
+        epsLoaded[key] = watchSources?.loadEpisodesFromMedia(i, media) ?: mutableMapOf()
         episodes.postValue(epsLoaded)
-        updateSubDubCounts(epsLoaded[i])
+        updateSubDubCounts(epsLoaded[key])
     }
 
     suspend fun overrideEpisodes(i: Int, source: ShowResponse, id: Int) {
@@ -892,11 +903,12 @@ class MediaDetailsViewModel : ViewModel() {
             }
         }
         val sources = watchSources ?: return
+        val key = epsLoaded.start(i)
         val loaded = sources.pickShow(i, id, source)
         if (sources.savedLink(i, id).let { it != null && it != source.link }) return // and then another one
-        epsLoaded[i] = loaded
+        epsLoaded[key] = loaded
         episodes.postValue(epsLoaded)
-        updateSubDubCounts(epsLoaded[i])
+        updateSubDubCounts(loaded)
     }
 
     private var episode = MutableLiveData<Episode?>(null)
@@ -1136,9 +1148,9 @@ class MediaDetailsViewModel : ViewModel() {
     var mangaReadSources: MangaReadSources? = null
 
     private val mangaChapters =
-        MutableLiveData<MutableMap<Int, MutableMap<String, MangaChapter>>>(null)
-    private val mangaLoaded = java.util.concurrent.ConcurrentHashMap<Int, MutableMap<String, MangaChapter>>()
-    fun getMangaChapters(): LiveData<MutableMap<Int, MutableMap<String, MangaChapter>>> =
+        MutableLiveData<SourceLists<MutableMap<String, MangaChapter>>>(null)
+    private val mangaLoaded = SourceLists<MutableMap<String, MangaChapter>> { mangaReadSources?.names.orEmpty() }
+    fun getMangaChapters(): LiveData<SourceLists<MutableMap<String, MangaChapter>>> =
         mangaChapters
 
     fun invalidateMangaSource(sourceIndex: Int) {
@@ -1146,20 +1158,21 @@ class MediaDetailsViewModel : ViewModel() {
     }
 
     suspend fun loadMangaChapters(media: Media, i: Int, invalidate: Boolean = false) {
-        Logger.log("Loading Manga Chapters : $mangaLoaded")
+        val key = mangaLoaded.start(i)
+        Logger.log("Loading Manga Chapters : $key")
         val isOffline = mangaReadSources?.get(i) is OfflineMangaParser
-        if (!mangaLoaded.containsKey(i) || invalidate || isOffline) tryWithSuspend {
+        if (mangaLoaded[key] == null || invalidate || isOffline) tryWithSuspend {
             val asked = mangaReadSources?.pickedAt(i, media.id)
             var shown: Map<String, MangaChapter>? = null
             val onCached: ((MutableMap<String, MangaChapter>) -> Unit)? =
                 if (invalidate || isOffline) null else { cached ->
                     shown = cached
-                    mangaLoaded[i] = cached
+                    mangaLoaded[key] = cached
                     mangaChapters.postValue(mangaLoaded)
                 }
             val fresh = mangaReadSources?.loadChaptersFromMedia(i, media, onCached) ?: mutableMapOf()
             if (mangaReadSources?.pickedAt(i, media.id) != asked) return@tryWithSuspend // another title was picked meanwhile
-            mangaLoaded[i] = fresh
+            mangaLoaded[key] = fresh
             announceNew(ListCache.newKeys(shown, fresh).size, R.plurals.new_chapters_found)
         }
         mangaChapters.postValue(mangaLoaded)
@@ -1174,9 +1187,10 @@ class MediaDetailsViewModel : ViewModel() {
             }
         }
         val sources = mangaReadSources ?: return
+        val key = mangaLoaded.start(i)
         val loaded = sources.pickShow(i, id, source)
         if (sources.savedLink(i, id).let { it != null && it != source.link }) return // and then another one
-        mangaLoaded[i] = loaded
+        mangaLoaded[key] = loaded
         mangaChapters.postValue(mangaLoaded)
     }
 

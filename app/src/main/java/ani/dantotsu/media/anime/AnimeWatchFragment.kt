@@ -134,6 +134,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         launch { model.loadAnifyEpisodes(media) }
                         launch { model.loadFillerEpisodes(media) }
                     }
+                    model.followSource(media)
                     model.loadEpisodes(media, media.selected!!.sourceIndex, invalidate = true)
                     withContext(Dispatchers.Main) {
                         _binding?.mediaSourceSwipeRefresh?.isRefreshing = false
@@ -243,6 +244,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
         model.getEpisodes().observe(viewLifecycleOwner) { loadedEpisodes ->
             if (loadedEpisodes != null) {
+                model.followSource(media)
                 val episodes = loadedEpisodes[media.selected!!.sourceIndex]
                 if (episodes != null) {
                     val fillerMap = media.anime?.fillerEpisodes
