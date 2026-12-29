@@ -4,18 +4,47 @@ import android.net.Uri
 import eu.kanade.tachiyomi.network.ProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient as KotlinxTransient
 
 @Serializable
 open class Page(
-    val index: Int,
     val url: String = "",
     var imageUrl: String? = null,
+    /**
+     * Key of the music playing while this page is shown.
+     *
+     * @since tachiyomix 1.7
+     */
+    var musicKey: String? = null,
+) : ProgressListener {
+
+    /** Place in the chapter, counted by the app; 0 for a page that came without one. */
+    @SerialName("index")
+    private var pageIndex: Int = 0
+
+    open val index: Int
+        get() = pageIndex
+
     @kotlin.jvm.Transient
     @KotlinxTransient
-    var uri: Uri? = null, // Deprecated but can't be deleted due to extensions
-) : ProgressListener {
+    var uri: Uri? = null // Deprecated but can't be deleted due to extensions
+
+    constructor(index: Int, url: String, imageUrl: String?, musicKey: String?) : this(url, imageUrl, musicKey) {
+        pageIndex = index
+    }
+
+    /** What sources before tachiyomix 1.7 call. */
+    constructor(
+        index: Int,
+        url: String = "",
+        imageUrl: String? = null,
+        uri: Uri? = null,
+    ) : this(url, imageUrl) {
+        pageIndex = index
+        this.uri = uri
+    }
 
     val number: Int
         get() = index + 1

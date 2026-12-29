@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.copyFrom
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.lang.awaitSingle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -53,6 +54,39 @@ import java.io.UnsupportedEncodingException
 import java.net.MalformedURLException
 import java.net.URL
 import java.net.URLDecoder
+
+/**
+ * [modern], or [old] for a source that only has the calls from before. When both fail, the error of
+ * [modern] is the one that tells what is wrong.
+ */
+private suspend fun <T> withOldApi(modern: suspend () -> T, old: (suspend () -> T)?): T {
+    val error = try {
+        return modern()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        e
+    }
+    if (old != null) {
+        try {
+            return old()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+        }
+    }
+    // A source built for another version of the format throws Errors, which nobody up there expects.
+    throw error as? Exception ?: IllegalStateException(error.toString(), error)
+}
+
+private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    Logger.log("$what failed: $e")
+    null
+}
 
 /** Seasons of one show fetched at the same time; more risks HTTP 429 from the site. */
 private const val SEASON_FETCH_PARALLELISM = 3
@@ -416,20 +450,10 @@ class DynamicAnimeParser(extension: AnimeExtension.Installed) : AnimeParser() {
             ?: extension.sources.firstOrNull()) as? AnimeCatalogueSource
             ?: return emptyList()
         return try {
-            val res = try {
-                source.getSearchAnime(1, query, source.getFilterList())
-            } catch (_: UnsupportedOperationException) {
-                // Upstream 61e8248b (E): precise Lib16 fallbacks; any other
-                // non-cancellation Throwable keeps the local broad fallback
-                // (older extensions unaffected, Cloudflare path intact).
-                source.fetchSearchAnime(1, query, source.getFilterList()).awaitSingle()
-            } catch (_: NoSuchMethodError) {
-                source.fetchSearchAnime(1, query, source.getFilterList()).awaitSingle()
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                source.fetchSearchAnime(1, query, source.getFilterList()).awaitSingle()
-            }
+            val res = withOldApi(
+                { source.getSearchAnime(1, query, source.getFilterList()) },
+                { source.fetchSearchAnime(1, query, source.getFilterList()).awaitSingle() },
+            )
             Logger.log("query: $query")
             convertAnimesPageToShowResponse(res, (source as? AnimeHttpSource)?.headers)
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
@@ -540,18 +564,15 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             ?: extension.sources.firstOrNull()) as? MangaSource ?: return emptyList()
 
         return try {
-            val (networkManga, res) = try {
-                val update = runCatching { source.getMangaUpdate(sManga, emptyList(), fetchDetails = true, fetchChapters = true) }.getOrNull()
-                if (update != null && (update.chapters.isNotEmpty() || update.manga.title.isNotBlank())) {
-                    Pair(update.manga, update.chapters)
-                } else {
-                    val details = runCatching { source.getMangaDetails(sManga) }.getOrNull()
-                    val chapters = runCatching { source.getChapterList(sManga) }.getOrDefault(emptyList())
-                    Pair(details, chapters)
-                }
-            } catch (e: Exception) {
-                Pair(null, emptyList<eu.kanade.tachiyomi.source.model.SChapter>())
+            val update = orNull("getMangaUpdate") {
+                source.getMangaUpdate(sManga, emptyList(), fetchDetails = true, fetchChapters = true)
             }
+            // Asked for one by one: failed details must not cost the chapters.
+            val networkManga = update?.let { orNull("details") { it.manga() } }
+                ?: orNull("getMangaDetails") { source.getMangaDetails(sManga) }
+            val res = update?.let { orNull("chapters") { it.chapters() } }
+                ?.takeIf { it.isNotEmpty() || !networkManga?.title.isNullOrBlank() }
+                ?: orNull("getChapterList") { source.getChapterList(sManga) }.orEmpty()
 
             if (networkManga != null) {
                 sManga.copyFrom(networkManga)
@@ -649,17 +670,12 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             ?: extension.sources.firstOrNull()) as? MangaSource ?: return emptyList()
 
         return try {
-            val res = try {
-                source.getSearchManga(1, query, source.getFilterList())
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                if (source is CatalogueSource) {
-                    source.fetchSearchManga(1, query, source.getFilterList()).awaitSingle()
-                } else {
-                    throw e
-                }
-            }
+            val res = withOldApi(
+                { source.getSearchManga(1, query, source.getFilterList()) },
+                (source as? CatalogueSource)?.let { old ->
+                    { old.fetchSearchManga(1, query, old.getFilterList()).awaitSingle() }
+                },
+            )
             Logger.log("res observable: $res")
             convertMangasPageToShowResponse(res, (source as? HttpSource)?.headers)
         } catch (e: CloudflareBypassException) {

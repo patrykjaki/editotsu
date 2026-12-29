@@ -409,6 +409,15 @@ abstract class HttpSource : CatalogueSource {
     }
 
     /**
+     * Returns the request for getting the music of [Page.musicKey]. Editotsu plays no chapter music;
+     * it is here for sources that override it.
+     *
+     * @since tachiyomix 1.7
+     * @param page the page whose music has to be fetched.
+     */
+    protected open suspend fun musicRequest(page: Page): Request = GET(page.musicKey!!, headers)
+
+    /**
      * Assigns the url of the chapter without the scheme and domain. It saves some redundancy from
      * database and the urls could still work after a domain change.
      *

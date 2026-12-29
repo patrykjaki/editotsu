@@ -28,12 +28,16 @@ interface Source {
         get() = ""
 
     /**
-     * Primary language of the source (BCP 47 language tag).
+     * Primary language of the source (BCP 47 language tag): "mul" for several, "und" for none.
      *
      * @since tachiyomix 1.7
      */
     val language: String
-        get() = lang
+        get() = when (lang) {
+            "all" -> "mul"
+            "", "other" -> "und"
+            else -> lang
+        }
 
     /**
      * Whether the source has support for latest updates.
@@ -111,7 +115,7 @@ interface Source {
      */
     @Deprecated("Use the combined suspend API instead", ReplaceWith("getMangaUpdate"))
     suspend fun getMangaDetails(manga: SManga): SManga {
-        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga
+        return getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = false).manga()
     }
 
     /**
@@ -123,7 +127,7 @@ interface Source {
      */
     @Deprecated("Use the combined suspend API instead", ReplaceWith("getMangaUpdate"))
     suspend fun getChapterList(manga: SManga): List<SChapter> {
-        return getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters
+        return getMangaUpdate(manga, emptyList(), fetchDetails = false, fetchChapters = true).chapters()
     }
 
     @Deprecated(
