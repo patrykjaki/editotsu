@@ -269,4 +269,50 @@ class PlaybackCoordinatorTest {
         assertEquals(before, fakeEngine.playCalls)
         assertFalse(fakeEngine.isPlaying)
     }
+
+    @Test
+    fun aPressGoesToTheWatchPartyFirst() {
+        coordinator.play()
+        val asked = mutableListOf<Boolean>()
+        coordinator.onPerson = { asked += it; true }
+        coordinator.togglePlayPause()
+        assertEquals(listOf(false), asked)
+        assertTrue("nothing happens until the room says so", coordinator.userPlayIntent)
+        coordinator.follow(false)
+        assertFalse(coordinator.userPlayIntent)
+        assertFalse(coordinator.heldHere)
+        coordinator.togglePlayPause()
+        assertEquals(listOf(false, true), asked)
+        coordinator.onPerson = { false }
+        coordinator.togglePlayPause()
+        assertTrue(coordinator.shouldPlayLocally)
+        coordinator.togglePlayPause()
+        assertFalse(coordinator.userPlayIntent)
+        assertFalse("a person's pause is not this phone's", coordinator.heldHere)
+    }
+
+    @Test
+    fun whatStopsOnlyThisPhoneIsHeldHereUntilAPress() {
+        coordinator.play()
+        assertFalse(coordinator.heldHere)
+        val stops = listOf<Pair<String, () -> Unit>>(
+            "headphones" to { coordinator.onBecomingNoisy() },
+            "call" to { fakeFocus.emitChange(FocusChangeType.LOSS_TRANSIENT) },
+            "other app" to { fakeFocus.emitChange(FocusChangeType.LOSS) },
+            "sleep timer" to { coordinator.pause() },
+        )
+        coordinator.onPerson = { coordinator.follow(it); true }
+        for ((name, stop) in stops) {
+            stop()
+            assertTrue(name, coordinator.heldHere)
+            assertFalse(name, fakeEngine.isPlaying)
+            coordinator.togglePlayPause()
+            assertFalse(name, coordinator.heldHere)
+            assertTrue(name, fakeEngine.isPlaying)
+        }
+        coordinator.setLifecycleSuppressed(true)
+        assertTrue(coordinator.heldHere)
+        coordinator.setLifecycleSuppressed(false)
+        assertFalse(coordinator.heldHere)
+    }
 }

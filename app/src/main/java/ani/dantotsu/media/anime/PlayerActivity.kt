@@ -86,6 +86,8 @@ import ani.dantotsu.media.anime.player.EpisodePlaybackSession
 import ani.dantotsu.media.anime.player.PlayerDisplayFormat
 import ani.dantotsu.media.anime.player.PlaybackSpeedSelection
 import ani.dantotsu.media.anime.player.ErrorCategory
+import ani.dantotsu.media.anime.player.PlaybackCoordinator
+import ani.dantotsu.media.anime.player.PlaybackEngine
 import ani.dantotsu.media.anime.player.PlaybackError
 import ani.dantotsu.media.anime.player.PlaybackListener
 import ani.dantotsu.media.anime.player.PlaybackState
@@ -120,6 +122,12 @@ import ani.dantotsu.startMainActivity
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
+import ani.dantotsu.together.EpisodeKey
+import ani.dantotsu.together.RoomEpisode
+import ani.dantotsu.together.android.PlayerRoomLink
+import ani.dantotsu.together.android.WatchParty
+import ani.dantotsu.together.android.personSeeksBy
+import ani.dantotsu.together.android.personSeeksTo
 import ani.dantotsu.util.Logger
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.CancellationException
@@ -492,7 +500,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                         lastTorrentBandMs = 0L
                         lastTorrentBandPosMs = position
                     }
-                    playerManager.playbackEngine?.seekTo(position)
+                    playerManager.playbackEngine?.personSeeksTo(position)
                     // Use the scrub target directly — seekTo is async on mpv, so
                     // playbackEngine.positionMs may still return the pre-seek value.
                     if (this@PlayerActivity::episode.isInitialized && discordThrottle.onScrubStop(position)) {
@@ -590,6 +598,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         castManager.onSessionStartedListener = started@{ deviceName, owner ->
             if (!playbackSession.acceptsEngine(owner, selectedEpisodeKey())) return@started
+            // the time on the TV can't be kept in step with the others
+            WatchParty.leave()
             owner?.pause()
             if (this::media.isInitialized) {
                 castScreenView.updateMediaInfo(media, if (this::episode.isInitialized) episode else null)
@@ -662,6 +672,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     }
                 } else {
                     playerManager.playbackCoordinator?.togglePlayPause() ?: playerManager.play()
+                    // a watch party may wait for the others first, so nothing starts yet
+                    if (WatchParty.inRoom) playerManager.playbackCoordinator?.let { setPlayIcon(it.userPlayIntent) }
                 }
             }
         }
@@ -713,7 +725,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (skipTime > 0) {
             exoSkip.findViewById<TextView>(R.id.exo_skip_time).text = skipTime.toString()
             exoSkip.setOnClickListener {
-                playerManager.playbackEngine?.seekRelative(skipTime * 1000L)
+                playerManager.playbackEngine?.personSeeksBy(skipTime * 1000L)
             }
             exoSkip.setOnLongClickListener {
                 val dialog = Dialog(this, R.style.MyPopup)
@@ -930,7 +942,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 PrefManager.setCustomVal("${media.id}_speed", i)
                 val speed = speeds.getOrNull(i) ?: 1f
                 curSpeed = i
-                playerManager.playbackEngine?.setPlaybackSpeed(speed)
+                // everyone in a watch party plays at 1x; the choice counts again after it
+                if (!WatchParty.inRoom) playerManager.playbackEngine?.setPlaybackSpeed(speed)
                 exoSpeed.showActive(speed != 1f)
                 discordThrottle.onPlaybackSpeedChanged()
             }
@@ -1079,6 +1092,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         progressManager.updateAniProgress()
         saveActivePosition()
         releasePlayer()
+        WatchParty.open(this, roomEpisode(targetEpisode), null)
         // releasePlayer() leaves the previous episode's position in playbackPosition; the
         // next episode starts from its own saved position (0 when never watched). The
         // episode observer resets it too, but it skips while epChanging is set, and the
@@ -1310,10 +1324,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val savedPosition = ani.dantotsu.media.anime.player.ResumeStart.startPosition(playbackPosition, savedMax)
         playbackPosition = savedPosition
 
-        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
-        val savedSpeedIndex = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
-            .coerceIn(0, speeds.size - 1)
-        val currentSpeed = speeds[savedSpeedIndex]
+        val currentSpeed = savedSpeed()
 
         // HOLD3 D4 + HOLD4 B5 fail-closed: explicit DRM signals (valid or
         // malformed) never reach MPV; only the total absence of DRM means
@@ -1404,6 +1415,30 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         applyResizeMode(isFullscreen)
         progressManager.rememberForContinue()
+        playerManager.playbackCoordinator?.takeIf { !sentToCast }?.let { joinRoomWith(engine, it) }
+    }
+
+    private fun savedSpeed(): Float {
+        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
+        val index = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
+        return speeds[index.coerceIn(0, speeds.size - 1)]
+    }
+
+    /** Hands the player to the watch party; without a room nothing happens until one is joined. */
+    private fun joinRoomWith(engine: PlaybackEngine, coordinator: PlaybackCoordinator) {
+        coordinator.onPerson = { playing -> WatchParty.setPlaying(engine, playing) }
+        WatchParty.open(
+            this, roomEpisode(episode),
+            PlayerRoomLink(engine, coordinator, ::savedSpeed, { gestureManager.holdsSpeed }, { changingServer }),
+        )
+    }
+
+    /** What the room is told: never a file, a source or a link. A video without a known title says only its number. */
+    private fun roomEpisode(of: Episode): RoomEpisode {
+        val known = !media.isUnlinkedPlayback()
+        // without AniList some titles carry their MAL number instead
+        val isAnilistId = known && !(PrefManager.getVal<Boolean>(PrefName.RescueMode) && media.id == media.idMAL)
+        return RoomEpisode(if (known) media.userPreferredName else "", of.number, if (isAnilistId) EpisodeKey.of(media.id, of.number) else null)
     }
 
     /**
@@ -1440,6 +1475,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             playbackPosition = engine.positionMs
         }
         playbackSession.invalidate()
+        if (playerManager.isInitialized && this::episode.isInitialized) WatchParty.open(this, roomEpisode(episode), null)
         gestureManager.stopTemporarySpeed()
         progressManager.resetForNewEpisode()
         aniSkipManager.stopTracking()
@@ -2069,7 +2105,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                         else if (currentEpisodeIndex > 0) changeEpisode(currentEpisodeIndex - 1)
                     }
                     ACTION_PIP_REWIND -> {
-                        engine?.seekRelative(-pipSeekMs(PrefManager.getVal(PrefName.SeekTime)))
+                        engine?.personSeeksBy(-pipSeekMs(PrefManager.getVal(PrefName.SeekTime)))
                     }
                     ACTION_PIP_PLAY_PAUSE -> {
                         // togglePlayPause posts async to the engine dispatcher,
@@ -2080,7 +2116,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                         updatePipActions(!(engine?.isPlaying == true))
                     }
                     ACTION_PIP_SKIP -> {
-                        engine?.seekRelative(pipSeekMs(PrefManager.getVal(PrefName.SeekTime)))
+                        engine?.personSeeksBy(pipSeekMs(PrefManager.getVal(PrefName.SeekTime)))
                     }
                     ACTION_PIP_NEXT_EP -> {
                         if (themeMode) playTheme(themeIndex + 1)
@@ -2494,6 +2530,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     // themes may go on from their notification; an episode may not
                     if (!themeMode) playerManager.playbackCoordinator?.setLifecycleSuppressed(true)
                 }
+                WatchParty.away(this, true)
                 // The player now sits in its own task behind everything; the next time the
                 // app is opened, App brings that task forward instead of the details page.
                 if (!isFinishing && ani.dantotsu.App.instance?.mFTActivityLifecycleCallbacks?.inBackground == true) {
@@ -2520,6 +2557,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     override fun onStart() {
         super.onStart()
         if (themeMode) return
+        WatchParty.away(this, false)
         if (this::aniSkipManager.isInitialized) {
             aniSkipManager.startTracking()
         }
@@ -2581,6 +2619,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         // Closing the PiP window skips onPause; the trackers stop here (onStart restarts them).
         if (!inPip) {
+            WatchParty.away(this, true)
             if (this::aniSkipManager.isInitialized) aniSkipManager.stopTracking()
             if (this::progressManager.isInitialized) progressManager.stopTracking()
             if (!themeMode && this::discordManager.isInitialized) {
@@ -2703,6 +2742,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             releasePlayer()
         }
+        WatchParty.close(this)
         if (this::castManager.isInitialized) {
             castManager.release()
         }

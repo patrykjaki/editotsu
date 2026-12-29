@@ -629,11 +629,13 @@ class RoomSession(
 
     /** A player with [episode] open or loading. Call again when the episode or its source changes. */
     fun attach(player: RoomPlayer, episode: RoomEpisode) {
-        if (this.player !== player) unsettle()
         this.player = player
         val moved = this.episode?.key != episode.key
+        // the others came to this episode while its video was still loading
+        val waitedFor = leads && !moved
         this.episode = episode
         unsettle()
+        leads = waitedFor
         absentTimer?.cancel()
         if (listKnown) findRoomEpisode(moved = moved)
         playerChanged()

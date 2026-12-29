@@ -16,6 +16,8 @@ import ani.dantotsu.others.AniSkip.getType
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import ani.dantotsu.together.android.WatchParty
+import ani.dantotsu.together.android.personSeeksTo
 
 class PlayerAniSkipManager(
     private val activity: AppCompatActivity,
@@ -214,7 +216,9 @@ class PlayerAniSkipManager(
                 }
             }
 
-            if (PrefManager.getVal(PrefName.AutoSkipOPED) &&
+            // in a watch party an automatic skip would move everyone, several times over
+            val mayAutoSkip = !WatchParty.inRoom
+            if (mayAutoSkip && PrefManager.getVal(PrefName.AutoSkipOPED) &&
                 (new.skipType == "op" || new.skipType == "ed") &&
                 !skippedTimeStamps.contains(new)
             ) {
@@ -222,7 +226,7 @@ class PlayerAniSkipManager(
                 skippedTimeStamps.add(new)
             }
 
-            if (PrefManager.getVal(PrefName.AutoSkipRecap) &&
+            if (mayAutoSkip && PrefManager.getVal(PrefName.AutoSkipRecap) &&
                 new.skipType == "recap" &&
                 !skippedTimeStamps.contains(new)
             ) {
@@ -240,5 +244,6 @@ class PlayerAniSkipManager(
         }
     }
 
-    private fun PlaybackEngine.skipPast(stamp: AniSkip.Stamp) = seekToExact((stamp.interval.endTime * 1000).toLong())
+    private fun PlaybackEngine.skipPast(stamp: AniSkip.Stamp) =
+        personSeeksTo((stamp.interval.endTime * 1000).toLong(), exact = true)
 }

@@ -10,6 +10,7 @@ import androidx.media3.common.Player.Commands
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.core.net.toUri
+import ani.dantotsu.together.android.personSeeksTo
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -170,11 +171,7 @@ class PlaybackEngineMedia3Player(
     }
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        if (playWhenReady) {
-            coordinator?.play() ?: engine.play()
-        } else {
-            coordinator?.pause() ?: engine.pause()
-        }
+        coordinator?.personSets(playWhenReady) ?: if (playWhenReady) engine.play() else engine.pause()
         invalidateState()
         return Futures.immediateVoidFuture()
     }
@@ -187,7 +184,7 @@ class PlaybackEngineMedia3Player(
         if (queue != null && mediaItemIndex != C.INDEX_UNSET && mediaItemIndex != queue.currentIndex) {
             queue.skipTo(mediaItemIndex)
         } else if (positionMs != C.TIME_UNSET) {
-            engine.seekTo(positionMs)
+            engine.personSeeksTo(positionMs)
         }
         invalidateState()
         return Futures.immediateVoidFuture()

@@ -22,6 +22,21 @@ class PlaybackCoordinator(
     var isLifecycleSuppressed: Boolean = false
         private set
 
+    /**
+     * Asked first when the person presses play or pause; true when the watch party does it for
+     * everyone through [follow].
+     */
+    var onPerson: ((playing: Boolean) -> Boolean)? = null
+
+    /** Paused for a reason of this phone alone: another app took the sound, the sleep timer, a closed player. */
+    private var stoppedHere = false
+
+    /** Not playing (or not here) because of this phone, whatever the person or a watch party wants. */
+    val heldHere: Boolean
+        get() = stoppedHere || isBecomingNoisySuppressed || isLifecycleSuppressed ||
+                playbackTarget != PlaybackTarget.LOCAL || audioFocusState == FocusState.TRANSIENT_LOSS ||
+                audioFocusState == FocusState.DELAYED || audioFocusState == FocusState.FAILED
+
     /** Play was asked for while the player was off screen. */
     private var playWhenVisible = false
 
@@ -53,6 +68,7 @@ class PlaybackCoordinator(
     fun play() {
         userPlayIntent = true
         isBecomingNoisySuppressed = false
+        stoppedHere = false
 
         if (playbackTarget == PlaybackTarget.REMOTE_CAST) {
             // Handled by remote cast player
@@ -83,7 +99,26 @@ class PlaybackCoordinator(
         }
     }
 
+    /** Plays or pauses because somebody wants that, not because of this phone. */
+    fun follow(playing: Boolean) {
+        if (playing) play() else {
+            pause()
+            stoppedHere = false
+        }
+    }
+
+    /** A press on play or pause, on screen, in the notification or on a headset. */
+    fun personSets(playing: Boolean) {
+        if (playing) {
+            // whatever stopped this phone is over: the person wants to go on
+            isBecomingNoisySuppressed = false
+            stoppedHere = false
+        }
+        if (onPerson?.invoke(playing) != true) follow(playing)
+    }
+
     fun pause() {
+        stoppedHere = true
         userPlayIntent = false
         playWhenVisible = false
         if (playbackTarget == PlaybackTarget.LOCAL) {
@@ -95,11 +130,7 @@ class PlaybackCoordinator(
         // paused by a headphone unplug or audio focus still has userPlayIntent set:
         // the tap should resume, not "pause" an already paused player
         val playing = if (playbackTarget == PlaybackTarget.LOCAL) shouldPlayLocally else userPlayIntent
-        if (playing) {
-            pause()
-        } else {
-            play()
-        }
+        personSets(!playing)
     }
 
     private fun handleAudioFocusChange(change: FocusChangeType) {
@@ -120,6 +151,7 @@ class PlaybackCoordinator(
             FocusChangeType.LOSS -> {
                 audioFocusState = FocusState.NONE
                 userPlayIntent = false
+                stoppedHere = true
                 getEngine()?.pause()
                 audioFocusController.abandonFocus()
             }
@@ -165,6 +197,7 @@ class PlaybackCoordinator(
     fun release() {
         audioFocusController.abandonFocus()
         audioFocusController.setListener(null)
+        onPerson = null
         audioFocusState = FocusState.NONE
         userPlayIntent = false
         playWhenVisible = false
