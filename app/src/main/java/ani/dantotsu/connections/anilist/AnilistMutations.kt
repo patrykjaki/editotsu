@@ -5,6 +5,7 @@ import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.connections.anilist.api.ToggleLike
 import ani.dantotsu.currContext
+import ani.dantotsu.foryou.ForYou
 import com.google.gson.Gson
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -247,6 +248,7 @@ class AnilistMutations {
                 SaveMediaListEntry(
                     ${entryArgs.joinToString(",\n                    ")}
                 ) {
+                    status
                     score(format: POINT_10_DECIMAL)
                     startedAt {
                         year
@@ -284,7 +286,10 @@ class AnilistMutations {
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_LIST)
         Anilist.responseCache.invalidateCategory(AnilistCacheCategory.USER_PROFILE)
         // null = network error, timeout, 429 window or HTTP error.
-        return result != null && result["errors"] == null
+        val ok = result != null && result["errors"] == null
+        // AniList itself completes an entry on its last episode
+        if (ok) ForYou.onListEdited(mediaID, important = "\"status\":\"COMPLETED\"" in result.toString())
+        return ok
     }
 
     suspend fun deleteList(listId: Int): Boolean {
@@ -299,6 +304,7 @@ class AnilistMutations {
         val result = executeQuery<JsonObject>(query, variables)
         val ok = result != null && result["errors"] == null
         if (ok) {
+            ForYou.onListEdited(null, important = true)
             // Upstream 5ffa682b: deletions must drop stale home/stories/media/list caches.
             Anilist.query.invalidateUserStatusCache()
             Anilist.query.markHomePageCacheOld()

@@ -749,42 +749,6 @@ class AnilistQueries {
         return """User(id:${id}){id favourites{${if (anime) "anime" else "manga"}(page:$page){$standardPageInformation edges{favouriteOrder node{id idMal isAdult mediaListEntry{ progress private score(format:POINT_100) status } chapters isFavourite format episodes nextAiringEpisode{episode}meanScore isFavourite format startDate{year month day} title{english romaji userPreferred}type status(version:2)bannerImage coverImage{large}}}}}}"""
     }
 
-    private fun recommendationQuery(sort: String = "RATING_DESC", page: Int = 1, perPage: Int = 50): String {
-        return """ Page(page: $page, perPage:$perPage) { $standardPageInformation recommendations(sort: $sort, onList: true) { rating userRating mediaRecommendation { id idMal isAdult mediaListEntry { progress progressVolumes private score(format:POINT_100) status } chapters volumes isFavourite format episodes nextAiringEpisode {episode} popularity meanScore isFavourite format title {english romaji userPreferred } type status(version: 2) bannerImage coverImage { large } description genres tags { name isMediaSpoiler } } } } """
-    }
-
-    suspend fun getRecommendations(page: Int, perPage: Int = 50): Pair<ArrayList<Media>, Boolean> {
-        val query = """{
-            recRating: ${recommendationQuery("RATING_DESC", page, perPage)}
-            recNew: ${recommendationQuery("ID_DESC", page, perPage)}
-        }"""
-        val response = executeQuery<Query.RecommendationsResponse>(query, show = true)
-        val subMap = mutableMapOf<Int, Media>()
-
-        response?.data?.recRating?.recommendations?.forEach {
-            it.mediaRecommendation?.let { json ->
-                val media = Media(json)
-                if (media.userStatus == null) {
-                    media.relation = json.type?.toString()
-                    subMap[media.id] = media
-                }
-            }
-        }
-        response?.data?.recNew?.recommendations?.forEach {
-            it.mediaRecommendation?.let { json ->
-                val media = Media(json)
-                if (media.userStatus == null) {
-                    media.relation = json.type?.toString()
-                    subMap[media.id] = media
-                }
-            }
-        }
-        val list = ArrayList(subMap.values).apply { sortByDescending { it.meanScore } }
-        val hasNext = response?.data?.recRating?.pageInfo?.hasNextPage == true ||
-                response?.data?.recNew?.pageInfo?.hasNextPage == true
-        return Pair(list, hasNext)
-    }
-
     private fun watchNextCompletedSourceQuery(): String {
         return """ MediaListCollection( userId: ${Anilist.userid}, type: ANIME, status: COMPLETED, sort: UPDATED_TIME_DESC ) { lists { entries { updatedAt completedAt { year month day } media { id title { english romaji userPreferred } relations { edges { relationType(version: 3) node { id type status(version: 2) isAdult } } } } } } } """.trimIndent()
     }
@@ -921,10 +885,6 @@ class AnilistQueries {
         }
         if (toShow.getOrNull(HomeLayoutDefaults.FAV_MANGA) == true) {
             queries.add("""favoriteManga: ${favMediaQuery(false, 1)}""")
-        }
-        if (toShow.getOrNull(HomeLayoutDefaults.RECOMMENDED) == true) {
-            queries.add("""recommendationQuery: ${recommendationQuery("RATING_DESC", 1, 50)}""")
-            queries.add("""recommendationQueryNew: ${recommendationQuery("ID_DESC", 1, 50)}""")
         }
         return queries
     }
@@ -1075,30 +1035,6 @@ class AnilistQueries {
             "Manga",
             response?.data?.favoriteManga?.favourites?.manga?.edges
         )
-
-        if (toShow.getOrNull(HomeLayoutDefaults.RECOMMENDED) == true) {
-            val subMap = mutableMapOf<Int, Media>()
-            response?.data?.recommendationQuery?.recommendations?.forEach {
-                it.mediaRecommendation?.let { json ->
-                    val media = Media(json)
-                    if (media.userStatus == null) {
-                        media.relation = json.type?.toString()
-                        subMap[media.id] = media
-                    }
-                }
-            }
-            response?.data?.recommendationQueryNew?.recommendations?.forEach {
-                it.mediaRecommendation?.let { json ->
-                    val media = Media(json)
-                    if (media.userStatus == null) {
-                        media.relation = json.type?.toString()
-                        subMap[media.id] = media
-                    }
-                }
-            }
-            val list = ArrayList(subMap.values).apply { sortByDescending { it.meanScore } }
-            returnMap["recommendations"] = list
-        }
 
         if (toShow.getOrNull(HomeLayoutDefaults.WATCH_NEXT) == true) {
             val allAnimeEntries = animeSource?.lists?.flatMap { it.entries ?: emptyList() }

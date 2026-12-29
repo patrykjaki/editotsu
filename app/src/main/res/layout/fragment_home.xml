@@ -1189,56 +1189,68 @@
                 </LinearLayout>
 
 
-                <FrameLayout
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <LinearLayout
+                            android:id="@+id/homeRecommendedEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="212dp"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:visibility="gone"
+                            tools:ignore="UseCompoundDrawables">
+
+                            <ImageView
+                                android:layout_width="match_parent"
+                                android:layout_height="32dp"
+                                android:alpha="0.58"
+                                android:src="@drawable/ic_round_auto_awesome_24"
+                                tools:ignore="ContentDescription" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_margin="16dp"
+                                android:alpha="0.58"
+                                android:text="@string/get_recommendations"
+                                android:textAlignment="center" />
+
+                        </LinearLayout>
+
+                        <ani.dantotsu.others.SkeletonView
+                            android:id="@+id/homeRecommendedProgressBar"
+                            android:tag="covers"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top" />
+
+                        <ani.dantotsu.FadingEdgeRecyclerView
+                            android:id="@+id/homeRecommendedRecyclerView"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:clipToPadding="false"
+                            android:paddingStart="18dp"
+                            android:paddingEnd="18dp"
+                            android:requiresFadingEdge="horizontal"
+                            tools:itemCount="4"
+                            tools:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                            tools:listitem="@layout/item_media_compact"
+                            tools:orientation="horizontal" />
+                    </FrameLayout>
 
                     <LinearLayout
-                        android:id="@+id/homeRecommendedEmpty"
-                        android:layout_width="match_parent"
-                        android:layout_height="212dp"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:visibility="gone"
-                        tools:ignore="UseCompoundDrawables">
-
-                        <ImageView
-                            android:layout_width="match_parent"
-                            android:layout_height="32dp"
-                            android:alpha="0.58"
-                            android:src="@drawable/ic_round_auto_awesome_24"
-                            tools:ignore="ContentDescription" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_margin="16dp"
-                            android:alpha="0.58"
-                            android:text="@string/get_recommendations"
-                            android:textAlignment="center" />
-
-                    </LinearLayout>
-
-                    <ani.dantotsu.others.SkeletonView
-                        android:id="@+id/homeRecommendedProgressBar"
-        android:tag="covers"
+                        android:id="@+id/homeBecauseRows"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="top" />
-
-                    <ani.dantotsu.FadingEdgeRecyclerView
-                        android:id="@+id/homeRecommendedRecyclerView"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:clipToPadding="false"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp"
-                        android:requiresFadingEdge="horizontal"
-                        tools:itemCount="4"
-                        tools:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-                        tools:listitem="@layout/item_media_compact"
-                        tools:orientation="horizontal" />
-                </FrameLayout>
+                        android:orientation="vertical" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
