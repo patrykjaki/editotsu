@@ -94,8 +94,10 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
 
         // ================= TAB 1: LAYOUT =================
         binding.readerPadding.isEnabled = settings.layout.ordinal != 0
+        binding.readerTapZonesCard.isVisible = settings.layout == CurrentReaderSettings.Layouts.PAGED
         fun paddingAvailable(enable: Boolean) {
             binding.readerPadding.isEnabled = enable
+            binding.readerTapZonesCard.isVisible = !enable
         }
 
         val layoutNames = resources.getStringArray(R.array.manga_layouts)
@@ -198,6 +200,17 @@ class ReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         }
 
         // ================= TAB 2: NAVIGATION =================
+        val tapZoneChips = listOf(
+            binding.readerTapZonesEdges, binding.readerTapZonesWide, binding.readerTapZonesBothNext, binding.readerTapZonesOff
+        )
+        (tapZoneChips.getOrNull(settings.tapZones) ?: binding.readerTapZonesEdges).isChecked = true
+        tapZoneChips.forEachIndexed { index, chip ->
+            chip.setOnClickListener {
+                settings.tapZones = index
+                activity.saveCurrentSettings()
+            }
+        }
+
         binding.readerOneHandZoom.isChecked = settings.oneHandZoom
         binding.readerOneHandZoom.setOnCheckedChangeListener { _, isChecked ->
             settings.oneHandZoom = isChecked

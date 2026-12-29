@@ -40,6 +40,12 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
                 Segment(R.drawable.ic_round_arrow_right_24, R.string.direction_left_to_right),
             )),
             segmentedRow(PrefName.DualPageModeReader, R.string.dual_page, R.drawable.ic_round_menu_book_24, dualPage),
+            segmentedRow(PrefName.ReaderTapZones, R.string.reader_tap_zones, R.drawable.ic_round_touch_app_24, listOf(
+                textSegment(R.string.tap_zones_edges),
+                textSegment(R.string.tap_zones_wide),
+                textSegment(R.string.tap_zones_both_next),
+                textSegment(R.string.filter_off),
+            )),
             switchRow(PrefName.AutoDetectWebtoon, R.string.auto_detect_webtoon, R.string.auto_detect_webtoon_info,
                 R.drawable.ic_round_auto_awesome_24),
             switchRow(PrefName.TrueColors, R.string.true_colors, R.string.true_colors_info, R.drawable.ic_round_high_quality_24),

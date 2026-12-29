@@ -25,7 +25,10 @@ import ani.dantotsu.getThemeColor
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.updateLayoutParams
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withStarted
 import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
@@ -40,6 +43,7 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.statusBarOverArtwork
+import ani.dantotsu.toast
 import ani.dantotsu.tryWith
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +55,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+import org.json.JSONArray
 import org.json.JSONObject
 import org.readium.adapter.pdfium.document.PdfiumDocumentFactory
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
@@ -110,6 +115,10 @@ data class NovelReaderTheme(
     val darkBg: Int
 )
 
+private const val PAGE_SCROLL_JS =
+    "(function(){var e=document.scrollingElement;" +
+        "return [e.scrollLeft,e.clientWidth,e.scrollWidth,e.scrollTop,e.clientHeight,e.scrollHeight];})()"
+
 @OptIn(ExperimentalReadiumApi::class)
 class NovelReaderActivity : AppCompatActivity() {
     private lateinit var binding: ActivityNovelReaderBinding
@@ -142,6 +151,9 @@ class NovelReaderActivity : AppCompatActivity() {
     private var wasAutoScrolling = false
     private var totalPositionsCount: Int = 0
     private var latestLocator: Locator? = null
+
+    /** How far into its file the page was scrolled since [latestLocator], which waits for a standstill. */
+    private var scrolledTo: Double? = null
     private var endOfChapterFrames = 0
     private var chapterTransitionCooldown = 0
     private var isTransitioningChapter = false
@@ -219,11 +231,15 @@ class NovelReaderActivity : AppCompatActivity() {
 
         setupViews()
         setupBackPressedHandler()
+        supportFragmentManager.registerFragmentLifecycleCallbacks(surviveLostPages, true)
 
         if (intent.data != null) {
             openPublication(intent.data!!)
         } else if (ani.dantotsu.media.novel.NovelReaderSession.isActive()) {
             loadStreamingChapter(0)
+        } else {
+            // The chapters are gone after Android ended the app: back to the title, not a blank page.
+            finish()
         }
     }
 
@@ -544,6 +560,27 @@ class NovelReaderActivity : AppCompatActivity() {
 
         defaultSettings = loadReaderSettings("${sanitizedBookId}_current_settings") ?: defaultSettings
 
+        showNavigator(pub, startLocator)
+
+        // HOLD2 A1: persist the migrated Locator and drop the legacy key only
+        // after the navigator was created with it. A null migratedLocator
+        // (unresolvable href) or a Miss keeps the legacy key untouched.
+        if (resumePlan is LegacyNovelResume.Plan.Migrate && migratedLocator != null) {
+            runCatching {
+                PrefManager.setCustomVal("${sanitizedBookId}_locator", migratedLocator.toJSON().toString())
+                PrefManager.removeCustomVal("${sanitizedBookId}_progress")
+            }
+        }
+
+        setupChapterSelect(pub)
+        setupNavigatorObservers()
+        applySettings()
+
+        binding.progress.visibility = View.GONE
+        loaded = true
+    }
+
+    private fun showNavigator(pub: Publication, startLocator: Locator?) {
         val isPdf = pub.conformsTo(Publication.Profile.PDF)
         if (isPdf) {
             val pdfFactory = PdfNavigatorFactory(
@@ -603,23 +640,53 @@ class NovelReaderActivity : AppCompatActivity() {
             epubNavigator = fragment
             pdfNavigator = null
         }
+    }
 
-        // HOLD2 A1: persist the migrated Locator and drop the legacy key only
-        // after the navigator was created with it. A null migratedLocator
-        // (unresolvable href) or a Miss keeps the legacy key untouched.
-        if (resumePlan is LegacyNovelResume.Plan.Migrate && migratedLocator != null) {
-            runCatching {
-                PrefManager.setCustomVal("${sanitizedBookId}_locator", migratedLocator.toJSON().toString())
-                PrefManager.removeCustomVal("${sanitizedBookId}_progress")
+    /** Every page of the book is a WebView in a fragment of its own, below the navigator's. */
+    private val surviveLostPages = object : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
+            findAllWebViews(v).forEach { page ->
+                if (page.webViewClient !is PageProcessClient) {
+                    page.webViewClient = PageProcessClient(page.webViewClient, ::onPagesLost)
+                }
             }
         }
+    }
+    private val reopenLimit = ReopenLimit()
+    private var reopeningPages = false
 
-        setupChapterSelect(pub)
+    /** All pages share one process, so each of them reports the same loss. */
+    private fun onPagesLost(page: WebView) {
+        val pub = currentPublication ?: return
+        if (reopeningPages || !page.isAttachedToWindow) return
+        reopeningPages = true
+        // A lost page stands at its top: keep the place from before.
+        locatorJob?.cancel()
+        val place = latestLocator?.let { at ->
+            scrolledTo?.let { at.copyWithLocations(progression = it) } ?: at
+        }
+        autoScroll.stop()
+        binding.autoScrollPlayPause.setImageResource(R.drawable.ic_round_play_arrow_24)
+        scope.launch(Dispatchers.Main) {
+            // Mostly it happens in the background, where fragments can't be replaced.
+            withStarted {
+                reopeningPages = false
+                if (currentPublication === pub) reopenPages(pub, place)
+            }
+        }
+    }
+
+    private fun reopenPages(pub: Publication, place: Locator?) {
+        if (isFinishing || isDestroyed) return
+        if (!reopenLimit.allows(android.os.SystemClock.elapsedRealtime())) {
+            toast(getString(R.string.book_page_failed))
+            finish()
+            return
+        }
+        lastObservedWebView = null
+        showNavigator(pub, place)
         setupNavigatorObservers()
         applySettings()
-
-        binding.progress.visibility = View.GONE
-        loaded = true
     }
 
     private var chapterSelectAdapter: ChapterSelectAdapter? = null
@@ -719,10 +786,41 @@ class NovelReaderActivity : AppCompatActivity() {
         }
     }
 
+    private fun showProgress(progression: Double) {
+        if (!isSliderDragging && !isNavigatingFromSlider) {
+            binding.novelReaderSlider.value = progression.toFloat().coerceIn(0f, 1f)
+        }
+        binding.novelReaderPageNumber.text = progressText(progression)
+        readerOverlay.progressFraction = progression.toFloat()
+    }
+
+    private var endJob: Job? = null
+
+    private fun isInLastFile(pub: Publication, locator: Locator): Boolean {
+        val session = ani.dantotsu.media.novel.NovelReaderSession
+        return !(session.isActive() && session.hasNext()) &&
+            pub.readingOrder.lastOrNull()?.href?.toString() == locator.href.toString()
+    }
+
+    /** A locator tells where the page begins, so on the last page it still is short of the end. */
+    private suspend fun standsAtTheEnd(locator: Locator): Boolean {
+        val scroll = epubNavigator?.evaluateJavascript(PAGE_SCROLL_JS)
+            ?.let { runCatching { JSONArray(it) }.getOrNull() }
+            ?.takeIf { it.length() == 6 }
+            // PDFs and comics have one position for every page.
+            ?: return totalPositionsCount > 0 && locator.locations.position == totalPositionsCount
+        return isScrolledToEnd(
+            x = scroll.optDouble(0), width = scroll.optDouble(1), fullWidth = scroll.optDouble(2),
+            y = scroll.optDouble(3), height = scroll.optDouble(4), fullHeight = scroll.optDouble(5),
+            paged = defaultSettings.layout == CurrentNovelReaderSettings.Layouts.PAGED,
+        )
+    }
+
     private fun setupNavigatorObservers() {
         locatorJob?.cancel()
         locatorJob = visualNavigator?.currentLocator?.onEach { locator ->
             latestLocator = locator
+            scrolledTo = null
             val session = ani.dantotsu.media.novel.NovelReaderSession
             val pub = currentPublication
             if (session.isActive()) {
@@ -766,11 +864,11 @@ class NovelReaderActivity : AppCompatActivity() {
                 locator.locations.progression ?: return@onEach
             }
 
-            if (!isSliderDragging && !isNavigatingFromSlider) {
-                binding.novelReaderSlider.value = progression.toFloat().coerceIn(0f, 1f)
+            showProgress(progression)
+            endJob?.cancel()
+            if (pub != null && isInLastFile(pub, locator)) {
+                endJob = scope.launch { if (standsAtTheEnd(locator)) showProgress(1.0) }
             }
-            binding.novelReaderPageNumber.text = progressText(progression)
-            readerOverlay.progressFraction = progression.toFloat()
             PrefManager.setCustomVal("${sanitizedBookId}_locator", locator.toJSON().toString())
         }?.launchIn(scope)
 
@@ -1373,13 +1471,17 @@ class NovelReaderActivity : AppCompatActivity() {
     }
 
     private fun updateProgressFromScroll(wv: WebView) {
-        if (isSliderDragging || isNavigatingFromSlider) return
+        if (isSliderDragging || isNavigatingFromSlider || reopeningPages) return
         val session = ani.dantotsu.media.novel.NovelReaderSession
         val pub = currentPublication ?: return
 
         val scrollY = wv.scrollY.toFloat()
         val maxScroll = (wv.contentHeight * wv.scale - wv.height).coerceAtLeast(1f)
         val chapterProgress = (scrollY / maxScroll).coerceIn(0f, 1f)
+
+        if (defaultSettings.layout == CurrentNovelReaderSettings.Layouts.SCROLLED && wv.contentHeight > 0) {
+            scrolledTo = (scrollY / (wv.contentHeight * wv.scale)).toDouble().coerceIn(0.0, 1.0)
+        }
 
         val totalChapters = if (session.isActive()) {
             session.chapters.size

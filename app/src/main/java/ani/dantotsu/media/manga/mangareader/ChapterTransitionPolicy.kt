@@ -37,6 +37,14 @@ fun isForwardChapterTransition(fromIndex: Int, toIndex: Int): Boolean {
     return toIndex > fromIndex
 }
 
+/**
+ * Scrolling into a neighbour does not post it, so a reader rebuilt after a rotation is first
+ * handed the chapter that was [delivered] last. The [selected] one is on screen then, and its
+ * pages are already known.
+ */
+fun isChapterLeftByScrolling(delivered: String, selected: String, selectedHasPages: Boolean): Boolean =
+    delivered != selected && selectedHasPages
+
 /** What to do with tracker progress after a chapter is finished. */
 enum class ChapterProgressSync { NONE, ASK, UPDATE }
 

@@ -178,4 +178,14 @@ class ReviewGuardTest {
             assertTrue(it, "keepLeftToRight()" in source(it))
         }
     }
+
+    @Test
+    fun `a reader without anything to show closes`() {
+        val manga = source("media/manga/mangareader/MangaReaderActivity.kt")
+        assertTrue("MediaSingleton.media ?: return finish()" in manga)
+        assertTrue("media.manga?.chapters ?: return finish()" in manga)
+        val opening = source("media/novel/novelreader/NovelReaderActivity.kt")
+            .substringAfter("if (intent.data != null) {").substringBefore("private fun setupViews")
+        assertTrue("finish()" in opening)
+    }
 }
