@@ -6,6 +6,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import ani.dantotsu.others.webview.PageClient
 
 /**
  * Android may end the process that draws book pages, and ends the whole app with it unless every
@@ -15,7 +16,7 @@ import android.webkit.WebViewClient
 internal class PageProcessClient(
     private val readium: WebViewClient,
     private val onGone: (WebView) -> Unit,
-) : WebViewClient() {
+) : PageClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
         readium.shouldOverrideUrlLoading(view, request)
 
@@ -27,6 +28,7 @@ internal class PageProcessClient(
 
     override fun onPageFinished(view: WebView, url: String?) = readium.onPageFinished(view, url)
 
+    /** The navigator is replaced as a whole and takes its lost pages with it. */
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
         onGone(view)
         return true
