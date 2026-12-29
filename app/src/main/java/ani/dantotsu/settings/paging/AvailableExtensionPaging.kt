@@ -116,7 +116,8 @@ class AvailableExtensionAdapter<T : Any>(
             binding.closeTextView.setOnClickListener {
                 if (bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
                 val extension = getItem(bindingAdapterPosition) ?: return@setOnClickListener
-                installingKeys += "${meta.pkgName(extension)}|${meta.repository(extension)}"
+                // Already on its way: a second tap would start the download again.
+                if (!installingKeys.add("${meta.pkgName(extension)}|${meta.repository(extension)}")) return@setOnClickListener
                 onInstallClick(extension)
                 setInstalling(true)
             }

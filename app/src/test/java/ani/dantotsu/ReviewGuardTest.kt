@@ -164,4 +164,10 @@ class ReviewGuardTest {
         assertTrue("findFragmentByTag(LocalMappingSearchDialog.TAG)" in source("media/MediaDetailsActivity.kt"))
         assertTrue("findFragmentByTag(SourceSearchDialogFragment.NOVEL_TAG)" in source("media/novel/NovelReadAdapter.kt"))
     }
+
+    @Test
+    fun `a second tap on install does not start a second install`() {
+        assertTrue("if (!installingKeys.add(" in source("settings/paging/AvailableExtensionPaging.kt"))
+        assertTrue("if (!installing.add(entry.key)) return" in source("settings/CloudstreamExtensionsFragment.kt"))
+    }
 }
