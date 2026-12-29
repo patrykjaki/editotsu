@@ -1,11 +1,17 @@
 package ani.dantotsu.together
 
-/** Where a room lives. Always named by the person or by an invite; the app knows no server itself. */
+/** Where a room lives. Named by the person or by an invite. */
 data class RoomServer(val host: String, val port: Int) {
     override fun toString() = if (':' in host) "[$host]:$port" else "$host:$port"
 
     companion object {
         const val DEFAULT_PORT = 8999
+
+        /**
+         * Watch party links of the related apps leave this server out, so a link without one
+         * means it. Used to read and write links only, never picked without being shown.
+         */
+        val LINK_DEFAULT = RoomServer("syncplay.pl", DEFAULT_PORT)
         private val NAME = Regex("""[a-z0-9]([a-z0-9._-]{0,251}[a-z0-9])?""")
         private val V6 = Regex("""[0-9a-f:.]{2,45}""")
 

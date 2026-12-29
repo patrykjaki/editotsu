@@ -55,7 +55,7 @@ class HostileInputTest {
         val text = share("""{"i":"Show","n":"5"}""")
         val half = text.length / 2
         assertNull(reader.add("bo", "~dt1|a|1|2|${text.substring(half)}", 0))
-        assertEquals("Show", reader.add("bo", "~dt1|a|0|2|${text.substring(0, half)}", 1)?.title)
+        assertEquals(ShareReader.SharedTitle("Show", "5"), reader.add("bo", "~dt1|a|0|2|${text.substring(0, half)}", 1))
         // too old, wrong counts, too long
         assertNull(reader.add("bo", "~dt1|b|1|2|${text.substring(half)}", 0))
         assertNull(reader.add("bo", "~dt1|b|0|2|${text.substring(0, half)}", 60_001))
@@ -64,7 +64,7 @@ class HostileInputTest {
         // the oldest of too many goes
         for (i in 0..ShareReader.MAX_PENDING) reader.add("bo", "~dt1|p$i|1|2|${text.substring(half)}", 70_000)
         assertNull(reader.add("bo", "~dt1|p0|0|2|${text.substring(0, half)}", 70_001))
-        assertEquals("Show", reader.add("bo", "~dt1|p${ShareReader.MAX_PENDING}|0|2|${text.substring(0, half)}", 70_002)?.title)
+        assertEquals(ShareReader.SharedTitle("Show", "5"), reader.add("bo", "~dt1|p${ShareReader.MAX_PENDING}|0|2|${text.substring(0, half)}", 70_002))
     }
 
     @Test

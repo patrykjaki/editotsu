@@ -1,6 +1,7 @@
 package ani.dantotsu.together
 
 import kotlin.io.encoding.Base64
+import kotlinx.serialization.json.JsonObject
 
 /** The same episode for everyone, whatever source each person plays it from. */
 data class EpisodeKey(val anilistId: Int, val episode: String) {
@@ -20,7 +21,8 @@ data class EpisodeKey(val anilistId: Int, val episode: String) {
 
 /** Invite links, room names, the file name we announce and what we read from others. */
 object WatchPartyText {
-    private const val SCHEME = "editotsu"
+    /** The scheme every related app opens. */
+    private const val SCHEME = "dartotsu"
     private val LINK_SCHEMES = setOf("editotsu", "dantotsu", "dartotsu")
     private const val HOST = "together"
     private const val ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789"
@@ -28,7 +30,7 @@ object WatchPartyText {
     const val MAX_USERNAME = 16
     private const val MAX_LINK = 1_024
 
-    /** [server] is null when the link doesn't name one. */
+    /** [server] is null for a bare room name. */
     data class Invite(val room: String, val server: RoomServer?)
 
     /**
@@ -42,8 +44,8 @@ object WatchPartyText {
     private fun randomText(length: Int, random: (Int) -> Int) =
         buildString { repeat(length) { append(ALPHABET[random(ALPHABET.length)]) } }
 
-    fun inviteLink(room: String, server: RoomServer): String =
-        "$SCHEME://$HOST?room=${percentEncode(room)}&server=${percentEncode(server.toString())}"
+    fun inviteLink(room: String, server: RoomServer): String = "$SCHEME://$HOST?room=${percentEncode(room)}" +
+        if (server == RoomServer.LINK_DEFAULT) "" else "&server=${percentEncode(server.toString())}"
 
     /** An invite link of this or a related app, or a bare room name. */
     fun parseInvite(input: String?): Invite? {
@@ -59,13 +61,14 @@ object WatchPartyText {
             if (key.isNotEmpty()) query[key] = percentDecode(pair.substringAfter('=')) ?: return null
         }
         val room = validRoom(query["room"] ?: percentDecode(place.substringAfter('/', ""))) ?: return null
-        val named = query["server"]?.takeIf { it.isNotBlank() } ?: return Invite(room, null)
+        val named = query["server"]?.takeIf { it.isNotBlank() } ?: return Invite(room, RoomServer.LINK_DEFAULT)
         val server = RoomServer.parse(named)?.takeIf { isPublicHost(it.host) } ?: return null
         return Invite(room, server)
     }
 
+    /** Single spaces inside are fine; double ones and invisible characters would name another room than shown. */
     fun validRoom(room: String?): String? =
-        room?.trim()?.takeIf { it.length in 1..MAX_ROOM && it == cleanText(it, MAX_ROOM) && ' ' !in it }
+        room?.trim()?.takeIf { it.length in 1..MAX_ROOM && it == cleanText(it, MAX_ROOM) }
 
     /**
      * Links may name a server: never loopback, link-local or private ranges, so a link can't
@@ -132,7 +135,10 @@ object WatchPartyText {
     // ---- what we announce: "Title - Episode 5 [al:21 ep:5]" ----
 
     private val TAG = Regex("""\[al:([0-9]{1,9}) ep:([0-9]{1,5}(?:\.[0-9]{1,2})?)]""")
-    private val OTHER_TAG = Regex("""\[dt\|[hg]\|[a-fA-F0-9]+]""")
+    private val OTHER_TAG = Regex("""\[dt\|([hg])\|[a-fA-F0-9]+]""")
+    private val NUMBERED = Regex("""^[\s\-:|]*(episode|ep|e)?\.?\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)(?![0-9a-z])""")
+    private val NUMBERED_LATER = Regex("""\b(?:episode|ep)\b|^\s*-\s*[0-9]""")
+    private const val NO_PLAYER = "Browsing Dantotsu"
 
     /** [title] empty = not told. [key] null = no AniList match, the label only. */
     fun fileName(title: String, episode: String, key: EpisodeKey?): String {
@@ -144,9 +150,31 @@ object WatchPartyText {
     fun parseTag(fileName: String?): EpisodeKey? =
         fileName?.let { TAG.findAll(it).lastOrNull() }?.let { EpisodeKey.of(it.groupValues[1].toInt(), it.groupValues[2]) }
 
-    /** What another member is on, readable: tags removed. */
+    /**
+     * True for the one who opened the room, false for a guest, null without the related apps' mark.
+     * We never write that mark: their guests would then wait for our stream link instead of
+     * following along with the file they opened themselves.
+     */
+    fun parseHostTag(fileName: String?): Boolean? =
+        fileName?.let { OTHER_TAG.findAll(it).lastOrNull() }?.let { it.groupValues[1] == "h" }
+
+    /**
+     * The episode of a member whose app doesn't tell the AniList id: a readable name that starts
+     * with [title] and goes on with a number. Null when unsure, for example with another title.
+     */
+    fun guessEpisode(fileName: String?, title: String, anilistId: Int): EpisodeKey? {
+        val name = describe(fileName)?.lowercase() ?: return null
+        val start = cleanText(title, 160).lowercase().ifEmpty { return null }
+        if (!name.startsWith(start)) return null
+        val number = NUMBERED.find(name.substring(start.length)) ?: return null
+        // "Show 2 - Episode 5" is another season, not episode 2
+        if (number.groupValues[1].isEmpty() && NUMBERED_LATER.containsMatchIn(name.substring(start.length + number.range.last + 1))) return null
+        return EpisodeKey.of(anilistId, number.groupValues[2])
+    }
+
+    /** What another member is on, readable: tags removed. Null when nothing is open. */
     fun describe(fileName: String?): String? =
-        fileName?.replace(TAG, "")?.replace(OTHER_TAG, "")?.let { cleanText(it, 120) }?.takeIf { it.isNotEmpty() }
+        fileName?.replace(TAG, "")?.replace(OTHER_TAG, "")?.let { cleanText(it, 120) }?.takeIf { it.isNotEmpty() && it != NO_PLAYER }
 
     /** Remote text on one line, without control, zero-width or direction characters. */
     fun cleanText(text: String, max: Int): String {
@@ -163,19 +191,23 @@ object WatchPartyText {
 }
 
 /**
- * Collects the pieces of another app's share (chat lines "~dt1|id|index|count|data").
- * Only the show title and the episode label are kept; the stream link, headers and subtitle
- * links in it are never read into the app.
+ * What related apps tell each other inside chat lines, "~dt1|id|index|count|data". Never shown
+ * as chat. Of a shared stream only the title is kept; its link, headers and subtitle links are
+ * never read into the app. A request for play or pause counts; the rest ("the room is closed",
+ * "send me the link", travel times) doesn't concern a room without a host.
  */
 class ShareReader(private val unpack: Unpack) {
-    data class SharedTitle(val title: String, val episode: String)
+    sealed interface Side
+    data class SharedTitle(val title: String, val episode: String) : Side
+    /** A guest who can't control the room asks for it. */
+    data class Request(val playing: Boolean) : Side
 
     private class Pending(val count: Int, val startedMs: Long, val parts: MutableMap<Int, String> = HashMap())
 
     private val pending = LinkedHashMap<String, Pending>()
 
-    /** A title when this piece completed a share. */
-    fun add(sender: String, message: String, nowMs: Long): SharedTitle? {
+    /** Something of use when this piece completed a message. */
+    fun add(sender: String, message: String, nowMs: Long): Side? {
         if (!isShare(message)) return null
         val f = message.removePrefix(PREFIX).split('|', limit = 4)
         if (f.size != 4) return null
@@ -191,7 +223,11 @@ class ShareReader(private val unpack: Unpack) {
         share.parts[index] = f[3]
         if (share.parts.size < count) return null
         pending.remove(key)
-        return read((0 until count).joinToString("") { share.parts[it].orEmpty() })
+        return when (val whole = (0 until count).joinToString("") { share.parts[it].orEmpty() }) {
+            PAUSE -> Request(playing = false)
+            RESUME -> Request(playing = true)
+            else -> read(whole)
+        }
     }
 
     fun clear() = pending.clear()
@@ -202,14 +238,17 @@ class ShareReader(private val unpack: Unpack) {
             ?.takeIf { it.size <= MAX_PACKED } ?: return null
         val text = unpack.gzip(packed, MAX_TEXT)?.takeIf { it.size <= MAX_TEXT } ?: return null
         val root = SyncplayMessages.readObject(text.decodeToString()) ?: return null
-        val title = WatchPartyText.cleanText(root.text("i").orEmpty(), 120)
-        val episode = WatchPartyText.cleanText(root.text("n").orEmpty(), 40)
+        // one app sends title and episode apart, the other an id and one name
+        val title = if (root["v"] is JsonObject) "" else WatchPartyText.cleanText(root.text("i").orEmpty(), 120)
+        val episode = WatchPartyText.cleanText(root.text("n").orEmpty(), 120)
         return if (title.isEmpty() && episode.isEmpty()) null else SharedTitle(title, episode)
     }
 
     companion object {
         private const val PREFIX = "~dt1|"
-        const val MAX_PIECES = 16
+        private const val PAUSE = "R:pause"
+        private const val RESUME = "R:resume"
+        const val MAX_PIECES = 64
         const val MAX_PIECE = 400
         const val MAX_PENDING = 8
         const val PENDING_MS = 60_000L
@@ -218,5 +257,8 @@ class ShareReader(private val unpack: Unpack) {
         private val BASE64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
         fun isShare(message: String) = message.startsWith(PREFIX)
+
+        /** The chat line that asks a host who alone controls the room. [id] tells requests apart. */
+        fun request(playing: Boolean, id: Int): String = "$PREFIX${id.toString(16)}|0|1|${if (playing) RESUME else PAUSE}"
     }
 }

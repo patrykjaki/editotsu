@@ -15,20 +15,23 @@ class WatchPartyTextTest {
         assertEquals(16, room.length)
         val invite = WatchPartyText.parseInvite(WatchPartyText.inviteLink(room, server))
         assertEquals(WatchPartyText.Invite(room, server), invite)
+        assertEquals("dartotsu://together?room=$room&server=watch.example.org%3A8999", WatchPartyText.inviteLink(room, server))
         val odd = "a&b=c%d+é"
         assertEquals(odd, WatchPartyText.parseInvite(WatchPartyText.inviteLink(odd, server))?.room)
     }
 
     @Test
-    fun `other apps' links and bare names have no server`() {
-        val expected = WatchPartyText.Invite("abc", null)
-        for (text in listOf("abc", " abc\n", "dantotsu://together?room=abc", "DARTOTSU://Together/abc", "editotsu://together/?room=abc&server="))
+    fun `a link without a server means the usual one, a bare name none`() {
+        for (text in listOf("abc", " abc\n")) assertEquals(WatchPartyText.Invite("abc", null), WatchPartyText.parseInvite(text))
+        assertEquals("dartotsu://together?room=abc", WatchPartyText.inviteLink("abc", RoomServer.LINK_DEFAULT))
+        val expected = WatchPartyText.Invite("abc", RoomServer.LINK_DEFAULT)
+        for (text in listOf("dantotsu://together?room=abc", "DARTOTSU://Together/abc", "editotsu://together/?room=abc&server="))
             assertEquals(text, expected, WatchPartyText.parseInvite(text))
     }
 
     @Test
     fun `broken and foreign links are refused`() {
-        for (text in listOf(null, "", "a b", "a\u202Eb", "x".repeat(65), "https://together?room=abc", "editotsu://other?room=abc",
+        for (text in listOf(null, "", "a  b", "a\u202Eb", "x".repeat(65), "https://together?room=abc", "editotsu://other?room=abc",
             "editotsu://together", "editotsu://together?room=%zz", "editotsu://together?room=a%2", "editotsu://together?room=%0A",
             "editotsu://together?room=abc&server=a:b:c", "editotsu://together?room=" + "a".repeat(5000)))
             assertNull(text, WatchPartyText.parseInvite(text))

@@ -266,7 +266,7 @@ class RoomSession(
     private fun onChat(chat: Incoming.Chat) {
         // the link in another app's share is never read; the title helps when the file has no name
         val from = others[chat.name] ?: return
-        val title = shares.add(chat.name, chat.message, clock.nowMs) ?: return
+        val title = shares.add(chat.name, chat.message, clock.nowMs) as? ShareReader.SharedTitle ?: return
         others[chat.name] = from.with(shared = listOf(title.title, title.episode).filter { it.isNotEmpty() }.joinToString(" - "))
     }
 

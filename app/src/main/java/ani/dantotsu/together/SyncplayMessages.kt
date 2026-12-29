@@ -24,6 +24,8 @@ object SyncplayMessages {
     const val MAX_MEMBERS = 64
     const val MAX_NAME = 64
     const val MAX_CHAT = 500
+    /** The usual server cuts longer ones. */
+    const val MAX_CHAT_SENT = 150
     const val MAX_FILE_NAME = 250
     const val MAX_SECONDS = 12.0 * 60 * 60
     private const val MAX_COUNTER = 1_000_000
@@ -31,10 +33,12 @@ object SyncplayMessages {
 
     fun startTls(): String = line { put("TLS", buildJsonObject { put("startTLS", "send") }) }
 
-    fun hello(username: String, room: String): String = line {
+    /** [passwordMd5] is the hex the protocol asks for; null for a server without a password. */
+    fun hello(username: String, room: String, passwordMd5: String? = null): String = line {
         put("Hello", buildJsonObject {
             put("username", username)
             put("room", buildJsonObject { put("name", room) })
+            passwordMd5?.let { put("password", it) }
             put("version", VERSION)
             put("realversion", REAL_VERSION)
             put("features", buildJsonObject {
@@ -66,6 +70,8 @@ object SyncplayMessages {
             })
         })
     }
+
+    fun chat(message: String): String = line { put("Chat", message) }
 
     fun list(): String = line { put("List", JsonNull) }
 
