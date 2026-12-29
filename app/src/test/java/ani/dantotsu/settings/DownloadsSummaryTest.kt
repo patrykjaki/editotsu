@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.animethemes.SavedThemes
 import ani.dantotsu.media.MediaType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,6 +107,23 @@ class DownloadsSummaryTest {
         assertEquals(1, complete.mangaTitles)
         assertEquals(1, complete.novelTitles)
         assertEquals(0, complete.totalInProgress)
+    }
+
+    @Test
+    fun `saved songs count without any downloaded title`() {
+        val songs = DownloadsSummary.computeOverview(
+            animeTitleSet = emptySet(),
+            mangaTitleSet = emptySet(),
+            novelTitleSet = emptySet(),
+            sizeByKey = emptyMap(),
+            activeCount = 0,
+            queuedCount = 0,
+            savedThemes = SavedThemes(songs = 2, bytes = 300L),
+        )
+        assertEquals(300L, songs.totalDownloadedBytes)
+        assertEquals(2, songs.songs)
+        assertEquals(0, songs.totalTitles)
+        assertFalse(songs.isEmpty)
     }
 
     @Test

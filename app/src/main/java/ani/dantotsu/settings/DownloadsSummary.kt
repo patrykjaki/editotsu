@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.animethemes.SavedThemes
 import ani.dantotsu.media.MediaType
 
 /**
@@ -61,15 +62,17 @@ object DownloadsSummary {
         val animeTitles: Int,
         val mangaTitles: Int,
         val novelTitles: Int,
+        val songs: Int,
         val activeCount: Int,
         val queuedCount: Int,
     ) {
         val totalTitles: Int get() = animeTitles + mangaTitles + novelTitles
+        val isEmpty: Boolean get() = totalTitles == 0 && songs == 0
         val totalInProgress: Int get() = activeCount + queuedCount
     }
 
     /**
-     * Aggregates counts and cached byte sizes across all three download types.
+     * Aggregates counts and cached byte sizes across all three download types and the saved songs.
      * [sizesComplete] is true once every known downloaded title has a measured size in [sizeByKey].
      */
     fun computeOverview(
@@ -79,8 +82,9 @@ object DownloadsSummary {
         sizeByKey: Map<String, Long>,
         activeCount: Int,
         queuedCount: Int,
+        savedThemes: SavedThemes = SavedThemes(),
     ): Overview {
-        var totalBytes = 0L
+        var totalBytes = savedThemes.bytes
         var allMeasured = true
         fun accumulate(type: MediaType, titles: Set<String>) {
             for (title in titles) {
@@ -101,6 +105,7 @@ object DownloadsSummary {
             animeTitles = animeTitleSet.size,
             mangaTitles = mangaTitleSet.size,
             novelTitles = novelTitleSet.size,
+            songs = savedThemes.songs,
             activeCount = activeCount.coerceAtLeast(0),
             queuedCount = queuedCount.coerceAtLeast(0),
         )

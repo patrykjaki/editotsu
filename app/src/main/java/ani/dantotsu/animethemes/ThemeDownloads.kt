@@ -44,7 +44,13 @@ internal object ThemeDownloadIndex {
         found.filterKeys { it.endsWith(".webm") || it.endsWith(".ogg") }
             .map { (name, uri) -> fileKey(name) to ThemeDownloadRecord(fileName = name, uri = uri) }
             .toMap()
+
+    /** Songs among saved [fileNames]; the audio and the video of one song count once. */
+    fun songs(fileNames: List<String>): Int = fileNames.distinctBy { it.substringBeforeLast('.') }.size
 }
+
+/** What the saved theme files add up to. */
+data class SavedThemes(val songs: Int = 0, val bytes: Long = 0L)
 
 /** Pure naming rules, kept apart so they can be tested without Android. */
 object ThemeDownloadNames {
@@ -222,10 +228,16 @@ class ThemeDownloads(context: Context) {
     fun savedUri(track: ThemeTrack, kind: ThemeFileKind): Uri? =
         state(track, kind).takeIf { it.status == ThemeDownloadState.Status.SAVED }?.uri
 
-    /** Bytes of every saved theme file. */
-    fun totalBytes(): Long = read().values.sumOf { r ->
-        stateOf(r)?.takeIf { it.status == ThemeDownloadState.Status.SAVED }?.bytes ?: 0L
+    /** Every saved theme file. */
+    fun saved(): SavedThemes {
+        val files = read().values.mapNotNull { r ->
+            stateOf(r)?.takeIf { it.status == ThemeDownloadState.Status.SAVED }?.let { r.fileName to it.bytes }
+        }
+        return SavedThemes(ThemeDownloadIndex.songs(files.map { it.first }), files.sumOf { it.second })
     }
+
+    /** Bytes of every saved theme file. */
+    fun totalBytes(): Long = saved().bytes
 
     private companion object {
         val LOCK = Any()

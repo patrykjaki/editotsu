@@ -2260,6 +2260,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
         <item quantity="one">%d novel</item>
         <item quantity="other">%d novels</item>
     </plurals>
+    <plurals name="downloads_summary_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
     <plurals name="downloads_summary_titles">
         <item quantity="one">%d title</item>
         <item quantity="other">%d titles</item>

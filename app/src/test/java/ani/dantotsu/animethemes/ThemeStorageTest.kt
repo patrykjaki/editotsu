@@ -32,6 +32,12 @@ class ThemeStorageTest {
     }
 
     @Test
+    fun audioAndVideoOfASongCountOnce() {
+        assertEquals(2, ThemeDownloadIndex.songs(listOf("Show - OP 1.webm", "Show - OP 1.ogg", "Show - ED 1.ogg")))
+        assertEquals(0, ThemeDownloadIndex.songs(emptyList()))
+    }
+
+    @Test
     fun downloadAllCountsThemesWithoutAudio() {
         val tracks = listOf(track(1, "https://a/1.ogg"), track(2, null), track(3, null))
         assertEquals(2, ThemeDownloadNames.missingFiles(tracks, ThemeFileKind.AUDIO))
