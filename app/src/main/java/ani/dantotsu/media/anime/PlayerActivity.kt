@@ -1596,46 +1596,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
     }
 
-    /** The pill that offers the next episode; [UpNext] decides, this feeds it and draws the answer. */
-    private fun updateUpNext(positionMs: Long, durationMs: Long) {
-        val pill = upNextPill ?: return
-        val engine = playerManager.playbackEngine ?: return
-        val next = buildList {
-            if (PrefManager.getVal(PrefName.UpNextButton)) progressManager.nextEpisode(showToast = false) { i ->
-                add(episodeArr[currentEpisodeIndex + i])
-            }
-        }.firstOrNull()?.let { episodes[it] }
-        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        val leftMs = ((durationMs - positionMs) / engine.playbackSpeed.coerceAtLeast(0.1f)).toLong()
-        val state = upNext.stateAt(
-            selectedEpisodeKey(),
-            UpNextMoment(
-                positionMs = positionMs,
-                durationMs = durationMs,
-                endingStartsMs = model.timeStamps.value.orEmpty().filter { it.skipType == "ed" }
-                    .map { (it.interval.startTime * 1000).toLong() },
-                hasNext = next != null,
-                autoplays = interacted && PrefManager.getVal<Boolean>(PrefName.AutoPlay),
-                overlaysBlocked = inPip || gestureManager.isLocked || castManager.isCasting(),
-                sleepsBeforeNext = sleepTimer.stopsWithin(leftMs, java.lang.System.currentTimeMillis()),
-                placeTaken = exoBrightnessCont.isVisible || exoVolumeCont.isVisible,
-            ),
-        )
-        if (state !is UpNextState.Shown || next == null) return hideUpNext()
-        pill.show(PlayerDisplayFormat.episodeNumber(next.number), state.ring)
-        upNextBack.isEnabled = state.ring != null
-    }
-
-    private fun hideUpNext() {
-        upNextPill?.hide()
-        upNextBack.isEnabled = false
-    }
-
-    private fun stopUpNext() {
-        selectedEpisodeKey()?.let(upNext::stop)
-        hideUpNext()
-    }
-
     private fun notifyDiscordSeek(targetMs: Long) {
         if (!this::episode.isInitialized) return
         if (discordThrottle.onScrubStop(targetMs)) {
@@ -1677,6 +1637,46 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             progressPillHideRunnable = hide
             pill.postDelayed(hide, 2200L)
         }
+    }
+
+    /** The pill that offers the next episode; [UpNext] decides, this feeds it and draws the answer. */
+    private fun updateUpNext(positionMs: Long, durationMs: Long) {
+        val pill = upNextPill ?: return
+        val engine = playerManager.playbackEngine ?: return
+        val next = buildList {
+            if (PrefManager.getVal(PrefName.UpNextButton)) progressManager.nextEpisode(showToast = false) { i ->
+                add(episodeArr[currentEpisodeIndex + i])
+            }
+        }.firstOrNull()?.let { episodes[it] }
+        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        val leftMs = ((durationMs - positionMs) / engine.playbackSpeed.coerceAtLeast(0.1f)).toLong()
+        val state = upNext.stateAt(
+            selectedEpisodeKey(),
+            UpNextMoment(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                endingStartsMs = model.timeStamps.value.orEmpty().filter { it.skipType == "ed" }
+                    .map { (it.interval.startTime * 1000).toLong() },
+                hasNext = next != null,
+                autoplays = interacted && PrefManager.getVal<Boolean>(PrefName.AutoPlay),
+                overlaysBlocked = inPip || gestureManager.isLocked || castManager.isCasting(),
+                sleepsBeforeNext = sleepTimer.stopsWithin(leftMs, java.lang.System.currentTimeMillis()),
+                placeTaken = exoBrightnessCont.isVisible || exoVolumeCont.isVisible,
+            ),
+        )
+        if (state !is UpNextState.Shown || next == null) return hideUpNext()
+        pill.show(PlayerDisplayFormat.episodeNumber(next.number), state.ring)
+        upNextBack.isEnabled = state.ring != null
+    }
+
+    private fun hideUpNext() {
+        upNextPill?.hide()
+        upNextBack.isEnabled = false
+    }
+
+    private fun stopUpNext() {
+        selectedEpisodeKey()?.let(upNext::stop)
+        hideUpNext()
     }
 
     private fun stopTorrentBandPolling() {
