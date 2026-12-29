@@ -1710,7 +1710,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         view.setOnClickListener {
             val track = nowPlayingTrack ?: return@setOnClickListener
             val fav = ThemeFavourites.toggle(media.id, media.userPreferredName, track)
-            if (fav) toast(getString(R.string.theme_favourite_added))
+            toast(getString(if (fav) R.string.theme_favourite_added else R.string.theme_favourite_removed))
             bindNowPlaying(track)
         }
         if (media.anime == null || PrefManager.getVal<Boolean>(PrefName.OfflineMode)) return
