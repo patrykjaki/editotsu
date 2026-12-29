@@ -1,5 +1,6 @@
 package ani.dantotsu.guards
 
+import ani.dantotsu.R
 import ani.dantotsu.home.onboardingStyleSection
 import ani.dantotsu.home.ONBOARDING_STYLE_ROWS
 import ani.dantotsu.settings.AppearanceScreen
@@ -17,9 +18,9 @@ import org.junit.Test
 class OnboardingAndColorPickerGuardTest {
 
     @Test
-    fun onboardingThemeSectionMatchesSettingsPrefix() {
+    fun onboardingThemeSectionStartsTheThemeSettings() {
         val onboardingIds = AppearanceScreen.onboardingThemeSection().rows.map { it.id }
-        val settingsIds = AppearanceScreen.sections().first().rows.map { it.id }
+        val settingsIds = AppearanceScreen.sections().first { it.title == R.string.theme }.rows.map { it.id }
         assertEquals(onboardingIds, settingsIds.take(onboardingIds.size))
     }
 

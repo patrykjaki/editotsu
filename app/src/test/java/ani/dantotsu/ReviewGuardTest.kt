@@ -197,4 +197,10 @@ class ReviewGuardTest {
             .substringAfter("if (intent.data != null) {").substringBefore("private fun setupViews")
         assertTrue("finish()" in opening)
     }
+
+    @Test
+    fun `testing a broken source shows a failed result and keeps the app open`() {
+        val timed = source("parsers/ExtensionTestItem.kt").substringAfter("fun <R : Any> timed(").substringBefore("return loaded")
+        assertTrue("tryWithSuspend(snackbar = false) { load() }" in timed)
+    }
 }

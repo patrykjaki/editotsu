@@ -165,9 +165,10 @@ class MangaSourceFormatTest {
     )
 
     @Test
-    fun `a source missing a call gives an empty result and no crash`() {
+    fun `a source missing a call fails with an exception, not an error nobody catches`() {
         val broken = FakeSource(search = { throw NoSuchMethodError("setSomethingNew") })
-        assertTrue(runBlocking { parser(broken).search("q") }.isEmpty())
+        val failure = runCatching { runBlocking { parser(broken).search("q") } }.exceptionOrNull()
+        assertTrue("$failure", failure is Exception)
     }
 
     @Test

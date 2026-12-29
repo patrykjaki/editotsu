@@ -8,6 +8,7 @@ import androidx.core.view.isVisible
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemExtensionTestBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.tryWithSuspend
 import com.bumptech.glide.Glide
 import com.xwray.groupie.viewbinding.BindableItem
 import kotlinx.coroutines.CoroutineScope
@@ -116,18 +117,20 @@ class ExtensionTestItem(
             return done()
         }
         val found = timed(searchResultData, ::searchResult, { it.size }) { extension.search(searchString) }
-        if (found.isEmpty() || testType == "basic") return done()
+        if (found.isNullOrEmpty() || testType == "basic") return done()
         val entries = timed(episodeResultData, ::episodeResult, { it.size }) { list(found.first()) }
-        if (entries.isEmpty() || open == null) return done()
+        if (entries.isNullOrEmpty() || open == null) return done()
         timed(serverResultData, ::serverResult, { it }) { open(entries) }
         done()
     }
 
-    private suspend fun <R> timed(result: TestResult, show: () -> Unit, size: (R) -> Int, load: suspend () -> R): R {
+    /** Null when [load] failed, shown like nothing found: a broken source is what this page is for. */
+    private suspend fun <R : Any> timed(result: TestResult, show: () -> Unit, size: (R) -> Int, load: suspend () -> R): R? {
         val start = System.currentTimeMillis()
-        val loaded = load()
-        result.time = (System.currentTimeMillis() - start).toInt()
-        result.size = size(loaded)
+        val loaded = tryWithSuspend(snackbar = false) { load() }
+        // 0 stands for not tested yet
+        result.time = (System.currentTimeMillis() - start).toInt().coerceAtLeast(1)
+        result.size = loaded?.let(size) ?: 0
         withContext(Dispatchers.Main) { show() }
         return loaded
     }
