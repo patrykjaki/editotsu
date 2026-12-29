@@ -11,7 +11,7 @@ import ani.dantotsu.parsers.VideoServer
  *
  * No new engine path: the contained [Video] carries the raw magnet URI or
  * staged `.torrent` path exactly like extension-provided torrent URLs, so
- * `TorrentBufferingDialogFragment` and the selector download mirror resolve
+ * the player and the selector download mirror resolve
  * it through the same `addTorrent → prebuffer → localhost link` sequence.
  * Subtitles/audio stay empty — manual torrents carry no sidecar tracks, and
  * M5 subtitle fetching still applies at playback.
