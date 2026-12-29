@@ -199,6 +199,7 @@ enum class PrefName(val data: Pref) {
     AutoSkipOPED(Pref(Location.Player, Boolean::class, false)),
     AutoSkipRecap(Pref(Location.Player, Boolean::class, false)),
     AutoPlay(Pref(Location.Player, Boolean::class, true)),
+    UpNextButton(Pref(Location.Player, Boolean::class, true)),
     AutoSkipFiller(Pref(Location.Player, Boolean::class, false)),
     AskIndividualPlayer(Pref(Location.Player, Boolean::class, true)),
     ChapterZeroPlayer(Pref(Location.Player, Boolean::class, true)),

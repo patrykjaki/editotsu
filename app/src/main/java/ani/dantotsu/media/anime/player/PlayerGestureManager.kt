@@ -128,6 +128,8 @@ class PlayerGestureManager(
             // in line with the +time button it stands in for, and clear of the camera
             playerView.findViewById<View>(R.id.exo_skip_timestamp)
                 ?.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = side }
+            playerView.findViewById<View>(R.id.exo_up_next)
+                ?.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginEnd = side }
         }
     }
 

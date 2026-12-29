@@ -36,6 +36,10 @@ class SleepTimer {
     fun remainingMinutes(nowMs: Long): Int? =
         remainingMs(nowMs)?.let { ((it + 59_999L) / 60_000L).toInt() }
 
+    /** Whether playback stops before an episode with [leftMs] to go is over, or right at its end. */
+    fun stopsWithin(leftMs: Long, nowMs: Long): Boolean =
+        mode == Mode.EndOfEpisode || remainingMs(nowMs)?.let { it <= leftMs } == true
+
     /** Index in [CHOICES_MINUTES] of the running mode, so the dialog checks it. */
     fun checkedChoice(): Int = when (val m = mode) {
         Mode.Off -> CHOICES_MINUTES.indexOf(0)
