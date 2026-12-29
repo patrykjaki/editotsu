@@ -16,6 +16,16 @@ class TorrentRelayLinkTest {
     }
 
     @Test
+    fun aDownloadIsMarkedOnceAndStaysARelayLink() {
+        val link = "http://127.0.0.1:8090/stream?hash=$hash&index=3"
+        val marked = TorrentRelayLink.forDownload(link)
+        assertEquals("$link&client=download", marked)
+        assertEquals(marked, TorrentRelayLink.forDownload(marked))
+        assertEquals(TorrentRelayLink(hash.uppercase(), 3), TorrentRelayLink.parse(marked))
+        assertEquals("https://example.org/a.mp4", TorrentRelayLink.forDownload("https://example.org/a.mp4"))
+    }
+
+    @Test
     fun otherUrlsAreNotRelayLinks() {
         assertNull(TorrentRelayLink.parse("magnet:?xt=urn:btih:$hash&index=3"))
         assertNull(TorrentRelayLink.parse("https://example.org/stream?hash=$hash&index=3"))
