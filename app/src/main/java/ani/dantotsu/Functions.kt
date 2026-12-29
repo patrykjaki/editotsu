@@ -445,6 +445,7 @@ open class BottomSheetDialogFragment :
             return
         }
 
+        dialog?.keepLeftToRight()
         dialog?.window?.let { window ->
             WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -493,7 +494,18 @@ open class BottomSheetDialogFragment :
 }
 
 /** A bottom sheet for content that isn't a [BottomSheetDialogFragment]. */
-fun bottomSheetDialog(context: Context) = BottomSheetDialog(context).apply { redrawWhileSliding() }
+fun bottomSheetDialog(context: Context) = BottomSheetDialog(context).apply {
+    redrawWhileSliding()
+    keepLeftToRight()
+}
+
+/**
+ * The app is in English and lays its screens out left to right (see ThemeManager). A dialog has a window
+ * of its own, which would follow the system language instead.
+ */
+fun android.app.Dialog.keepLeftToRight() {
+    window?.decorView?.layoutDirection = View.LAYOUT_DIRECTION_LTR
+}
 
 /**
  * Some phones leave a trail of copies where a sheet slid away: they redraw the sheet, but not the place it

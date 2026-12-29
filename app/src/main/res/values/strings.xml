@@ -2261,6 +2261,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
         <item quantity="one">%d novel</item>
         <item quantity="other">%d novels</item>
     </plurals>
+    <plurals name="downloads_summary_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
     <plurals name="downloads_summary_titles">
         <item quantity="one">%d title</item>
         <item quantity="other">%d titles</item>
@@ -2576,6 +2580,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_repo_aniyomi">Aniyomi</string>
     <string name="onboarding_repo_cloudstream">Cloudstream</string>
     <string name="onboarding_repo_paste">Paste URL</string>
+    <string name="onboarding_repo_clipboard_empty">Clipboard is empty</string>
     <string name="torrents_need_extension">Torrents need an extension that finds them</string>
     <string name="own_repositories">More repositories on GitHub</string>
     <string name="onboarding_repo_add">Add repository</string>

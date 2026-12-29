@@ -40,8 +40,7 @@ class SettingsDataActivity : SettingsScreenActivity() {
     internal lateinit var folderPicker: LauncherWrapper
     internal lateinit var openBackup: ActivityResultLauncher<Array<String>>
     private var createDocumentLauncher: ActivityResultLauncher<String>? = null
-    private var pendingBackupPayload: ByteArray? = null
-    private var pendingBackupName: String? = null
+    private val pendingBackup by lazy { PendingBackup(cacheDir) }
     private var purgeDoneReceiver: android.content.BroadcastReceiver? = null
 
     /** Bytes in the app cache dirs; null until measured. */
@@ -58,22 +57,23 @@ class SettingsDataActivity : SettingsScreenActivity() {
         createDocumentLauncher =
             registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
                 // User-chosen destination; one stream write, a failure deletes nothing else.
-                if (uri != null) {
+                if (uri == null) {
+                    pendingBackup.clear()
+                } else {
                     try {
-                        val payload = pendingBackupPayload ?: throw Exception("Nothing to back up")
+                        val payload = pendingBackup.take() ?: throw Exception("Nothing to back up")
                         contentResolver.openOutputStream(uri)?.use { out -> out.write(payload) }
                             ?: throw Exception("Could not open destination")
                         toast(getString(R.string.backup_saved,
-                            DocumentFile.fromSingleUri(this, uri)?.name ?: pendingBackupName.orEmpty()))
+                            DocumentFile.fromSingleUri(this, uri)?.name.orEmpty()))
                     } catch (e: Exception) {
                         e.printStackTrace()
                         toast(getString(R.string.error_saving_settings))
-                    } finally {
-                        pendingBackupPayload = null
-                        pendingBackupName = null
                     }
                 }
             }
+        // A new screen has no picker open, so this would be a leftover.
+        if (savedInstanceState == null) pendingBackup.clear()
         calculateCacheSize()
         lifecycleScope.launch(Dispatchers.IO) { measureTorrentCache() }
         registerPurgeDoneReceivers()
@@ -81,8 +81,13 @@ class SettingsDataActivity : SettingsScreenActivity() {
 
     /** Ask where to save [payload] as [name]. */
     internal fun saveBackup(payload: ByteArray, name: String) {
-        pendingBackupPayload = payload
-        pendingBackupName = name
+        try {
+            pendingBackup.put(payload)
+        } catch (e: java.io.IOException) {
+            pendingBackup.clear()
+            toast(getString(R.string.error_saving_settings))
+            return
+        }
         createDocumentLauncher?.launch(name)
     }
 

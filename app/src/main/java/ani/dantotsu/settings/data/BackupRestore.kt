@@ -16,6 +16,8 @@ import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.animethemes.ThemeFavourites
 import ani.dantotsu.databinding.DialogBackupPasswordBinding
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.internal.BackupSection
 import ani.dantotsu.settings.saving.internal.BackupSections
 import ani.dantotsu.settings.saving.internal.RestoreReplaces
@@ -78,7 +80,6 @@ object BackupRestore {
         activity: FragmentActivity,
         uri: Uri,
         confirm: Boolean = false,
-        onBeforeRestart: (() -> Unit)? = null,
     ) {
         val appContext = activity.applicationContext
         activity.lifecycleScope.launch {
@@ -90,7 +91,7 @@ object BackupRestore {
                     data to docName
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
-                restore(activity, bytes, name, confirm = confirm, onBeforeRestart = onBeforeRestart)
+                restore(activity, bytes, name, confirm = confirm)
             } catch (e: Exception) {
                 Logger.log(e)
                 toast(R.string.error_importing_settings)
@@ -201,6 +202,8 @@ object BackupRestore {
             return
         }
         ThemeFavourites.reload()
+        // The backup does not carry this, and one without logins and repos would start the setup again.
+        PrefManager.setVal(PrefName.OnboardingDone, true)
         // Not only after the list below is confirmed: the app may be closed while it shows.
         onBeforeRestart?.invoke()
         val missing = PreferencePackager.lastMissingExtensions

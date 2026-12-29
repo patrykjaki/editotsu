@@ -45,11 +45,26 @@ abstract class TitleSearchSheet : BottomSheetDialogFragment() {
     private var job: Job? = null
     private var query: String? = null
 
+    /** What stood in the field before the screen was recreated, searched for or not. */
+    private var typed: String? = null
+
     /** Null when the search itself failed. */
     protected abstract suspend fun search(query: String): List<Result>?
 
     /** Another name worth trying when [query] found nothing. */
     protected open fun otherName(query: String): String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        query = savedInstanceState?.getString(STATE_QUERY)
+        typed = savedInstanceState?.getString(STATE_TYPED)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_QUERY, query)
+        outState.putString(STATE_TYPED, typed ?: _binding?.titleSearchText?.text?.toString())
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = SheetTitleSearchBinding.inflate(inflater, container, false)
@@ -74,6 +89,8 @@ abstract class TitleSearchSheet : BottomSheetDialogFragment() {
             keyboard().showSoftInput(binding.titleSearchText, 0)
         }
         run()
+        typed?.let { binding.titleSearchText.setText(it) }
+        typed = null
     }
 
     private fun keyboard() = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
@@ -132,6 +149,11 @@ abstract class TitleSearchSheet : BottomSheetDialogFragment() {
         job?.cancel()
         _binding = null
         super.onDestroyView()
+    }
+
+    private companion object {
+        const val STATE_QUERY = "query"
+        const val STATE_TYPED = "typed"
     }
 
     private inner class Adapter(private val results: List<Result>) : RecyclerView.Adapter<Adapter.Holder>() {

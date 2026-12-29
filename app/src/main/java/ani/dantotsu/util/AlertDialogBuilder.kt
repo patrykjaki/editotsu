@@ -16,6 +16,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import ani.dantotsu.R
+import ani.dantotsu.keepLeftToRight
 import ani.dantotsu.px
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
@@ -293,6 +294,7 @@ class AlertDialogBuilder(private val context: Context) {
             dialog: AlertDialog,
             hasCustomView: Boolean = false,
         ) {
+            dialog.keepLeftToRight()
             val screenWidth = context.resources.displayMetrics.widthPixels
             val maxCardDp = if (hasCustomView) 520f else 400f
             val maxWindowWidth = maxCardDp.px + 32f.px

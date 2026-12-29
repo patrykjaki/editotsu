@@ -21,7 +21,9 @@ class SourceSearchDialogFragment : TitleSearchSheet() {
 
     val model: MediaDetailsViewModel by activityViewModels()
     var media: Media? = null
-    var isNovel = false
+    private val isNovel get() = arguments?.getBoolean(ARG_NOVEL) == true
+
+    /** Lost with the screen: the novel page sets it again. */
     var onSourceSelected: ((ShowResponse) -> Unit)? = null
     private var source: BaseParser? = null
     private var index = 0
@@ -73,9 +75,20 @@ class SourceSearchDialogFragment : TitleSearchSheet() {
 
     private fun use(show: ShowResponse, media: Media) {
         onSourceSelected?.let { return it(show) }
+        if (isNovel) return
         requireActivity().lifecycleScope.launch(Dispatchers.IO) {
             if (media.anime != null) model.overrideEpisodes(index, show, media.id)
             else model.overrideMangaChapters(index, show, media.id)
+        }
+    }
+
+    companion object {
+        const val NOVEL_TAG = "SourceSearchDialogFragment"
+        private const val ARG_NOVEL = "novel"
+
+        fun forNovel(onSourceSelected: (ShowResponse) -> Unit) = SourceSearchDialogFragment().apply {
+            arguments = Bundle().apply { putBoolean(ARG_NOVEL, true) }
+            this.onSourceSelected = onSourceSelected
         }
     }
 }

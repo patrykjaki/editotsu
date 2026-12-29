@@ -115,11 +115,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private val openBackupLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
-            BackupRestore.restoreFromUriAsync(
-                activity = this,
-                uri = uri,
-                onBeforeRestart = { PrefManager.setVal(PrefName.OnboardingDone, true) },
-            )
+            BackupRestore.restoreFromUriAsync(this, uri)
         }
 
     private val notifPermissionLauncher =
@@ -956,6 +952,9 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingRepoInput.setSelection(clipText.length)
                 b.onboardingRepoInputLayout.error = null
                 b.onboardingRepoInputLayout.isErrorEnabled = false
+            } else {
+                b.onboardingRepoInputLayout.isErrorEnabled = true
+                b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_clipboard_empty)
             }
         }
         b.onboardingRepoInput.onDone(::submitRepo)

@@ -12,9 +12,12 @@ import ani.dantotsu.tryWithSuspend
 /** Which AniList entry a local folder is. */
 class LocalMappingSearchDialog : TitleSearchSheet() {
 
-    var folderName: String? = null
-    var searchType: String = "ANIME" // ANIME or MANGA
-    var searchFormat: String? = null // NOVEL for local novels
+    // From the arguments, so they are still there after the screen was recreated.
+    private val folderName get() = arguments?.getString(ARG_FOLDER)
+    private val searchType get() = arguments?.getString(ARG_TYPE) ?: "ANIME" // ANIME or MANGA
+    private val searchFormat get() = arguments?.getString(ARG_FORMAT) // NOVEL for local novels
+
+    /** Lost with the screen: whoever opened the sheet sets it again. */
     var onMappingSelected: ((Int) -> Unit)? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) =
@@ -43,6 +46,11 @@ class LocalMappingSearchDialog : TitleSearchSheet() {
     }
 
     companion object {
+        const val TAG = "localMapping"
+        private const val ARG_FOLDER = "folder"
+        private const val ARG_TYPE = "type"
+        private const val ARG_FORMAT = "format"
+
         fun newInstance(
             folderName: String,
             isAnime: Boolean,
@@ -50,9 +58,11 @@ class LocalMappingSearchDialog : TitleSearchSheet() {
             onMappingSelected: (Int) -> Unit
         ): LocalMappingSearchDialog {
             return LocalMappingSearchDialog().apply {
-                this.folderName = folderName
-                this.searchType = if (isAnime) "ANIME" else "MANGA"
-                this.searchFormat = if (isNovel) "NOVEL" else null
+                arguments = Bundle().apply {
+                    putString(ARG_FOLDER, folderName)
+                    putString(ARG_TYPE, if (isAnime) "ANIME" else "MANGA")
+                    putString(ARG_FORMAT, if (isNovel) "NOVEL" else null)
+                }
                 this.onMappingSelected = onMappingSelected
             }
         }

@@ -38,6 +38,7 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
 
     private var entries: List<CloudstreamPluginEntry> = emptyList()
     private var query = ""
+    private val installing = HashSet<String>()
     private val adapter = AvailableAdapter()
 
     override fun onCreateView(
@@ -104,8 +105,10 @@ class CloudstreamExtensionsFragment : Fragment(), SearchQueryHandler {
 
     private fun install(entry: CloudstreamPluginEntry) {
         val context = context ?: return
+        if (!installing.add(entry.key)) return
         viewLifecycleOwner.lifecycleScope.launch {
             runCatching { CloudstreamExtensionManager.install(entry) }
+                .also { installing -= entry.key }
                 .onSuccess {
                     snackString(context.getString(R.string.cloudstream_installed_success, CloudstreamRow.name(it.name)))
                     adapter.notifyDataSetChanged()

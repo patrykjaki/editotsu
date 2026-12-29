@@ -92,8 +92,8 @@ object BetaMigrationClient {
 
     /**
      * Reads the signed beta migration envelope off the main thread and opens the restore
-     * confirmation flow. Marks onboarding done and post-migration steps pending right before
-     * restarting after apply.
+     * confirmation flow. Marks the post-migration steps pending right before restarting
+     * after apply.
      */
     fun importFromBetaAsync(
         activity: FragmentActivity,
@@ -119,7 +119,6 @@ object BetaMigrationClient {
                     PrefManager.setVal(
                         PrefName.BetaMigrationFilesCopied, installFiles(appContext, export.staging)
                     )
-                    PrefManager.setVal(PrefName.OnboardingDone, true)
                     PrefManager.setVal(PrefName.BetaMigrationPostStepsPending, true)
                 },
             )

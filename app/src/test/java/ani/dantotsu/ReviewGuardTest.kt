@@ -144,4 +144,38 @@ class ReviewGuardTest {
             }
         assertTrue("ignored side space in ${ignored.map { it.name }}", ignored.isEmpty())
     }
+
+    @Test
+    fun `no restore starts the first setup again`() {
+        val apply = source("settings/data/BackupRestore.kt").substringAfter("private fun apply(")
+        val done = apply.indexOf("PrefName.OnboardingDone, true")
+        assertTrue(done >= 0 && done < apply.indexOf("ProcessRestart.restart("))
+    }
+
+    @Test
+    fun `sheets with a search or address field know what they are for after a rotation`() {
+        val repositories = source("settings/AddRepositoryBottomSheet.kt").substringAfter("class AddRepositoryBottomSheet")
+        assertFalse("private var mediaType" in repositories)
+        assertFalse("onRepositoryAdded?." in repositories)
+        assertTrue("STATE_TYPED, typed" in source("media/TitleSearchSheet.kt"))
+        assertFalse("var folderName" in source("media/LocalMappingSearchDialog.kt"))
+        assertFalse("var isNovel" in source("media/SourceSearchDialogFragment.kt"))
+        // The actions cannot be saved: the pages hand them to a sheet that is still open.
+        assertTrue("findFragmentByTag(LocalMappingSearchDialog.TAG)" in source("media/MediaDetailsActivity.kt"))
+        assertTrue("findFragmentByTag(SourceSearchDialogFragment.NOVEL_TAG)" in source("media/novel/NovelReadAdapter.kt"))
+    }
+
+    @Test
+    fun `a second tap on install does not start a second install`() {
+        assertTrue("if (!installingKeys.add(" in source("settings/paging/AvailableExtensionPaging.kt"))
+        assertTrue("if (!installing.add(entry.key)) return" in source("settings/CloudstreamExtensionsFragment.kt"))
+    }
+
+    @Test
+    fun `dialogs and sheets keep the direction of the app, not of the system language`() {
+        assertEquals(2, source("Functions.kt").split(Regex("(?<!Dialog\\.)keepLeftToRight\\(\\)")).size - 1)
+        listOf("util/AlertDialogBuilder.kt", "others/VideoPanel.kt").forEach {
+            assertTrue(it, "keepLeftToRight()" in source(it))
+        }
+    }
 }

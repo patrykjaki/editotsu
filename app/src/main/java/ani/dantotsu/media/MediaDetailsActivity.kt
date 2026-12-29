@@ -504,6 +504,14 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
                 // mapping button for LOCAL media
                 if (media.format?.startsWith("LOCAL") == true) {
+                    val reloadMapped: (Int) -> Unit = { _ ->
+                        // Re-trigger it
+                        val updatedMedia = media.copy(id = 0)
+                        model.loading = false
+                        model.loadMedia(updatedMedia)
+                    }
+                    (supportFragmentManager.findFragmentByTag(LocalMappingSearchDialog.TAG) as? LocalMappingSearchDialog)
+                        ?.onMappingSelected = reloadMapped
                     binding.mediaMapping?.visibility = View.VISIBLE
                     binding.mediaMapping?.setOnClickListener {
                         val isAnime = media.anime != null
@@ -512,14 +520,10 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                         val dialog = LocalMappingSearchDialog.newInstance(
                             folderName = folderName,
                             isAnime = isAnime,
-                            isNovel = isNovel
-                        ) { _ ->
-                            // Re-trigger it
-                            val updatedMedia = media.copy(id = 0)
-                            model.loading = false
-                            model.loadMedia(updatedMedia)
-                        }
-                        dialog.show(supportFragmentManager, "localMapping")
+                            isNovel = isNovel,
+                            onMappingSelected = reloadMapped,
+                        )
+                        dialog.show(supportFragmentManager, LocalMappingSearchDialog.TAG)
                     }
                 }
 

@@ -106,6 +106,12 @@ class PreferencePackager {
                     result[it.pkgName] = BackupSections.extensionEntry("novel", it.name, it.versionName)
                 }
             }
+            // Novel plugins are files of the app, not packages; their id takes the package's place.
+            runCatching {
+                Injekt.get<NovelExtensionManager>().lnReaderManager.installedPluginsFlow.value.forEach {
+                    result[it.id] = BackupSections.extensionEntry("novel", it.name, it.version)
+                }
+            }
             return result
         }
 

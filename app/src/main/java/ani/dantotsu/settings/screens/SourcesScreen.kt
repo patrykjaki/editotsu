@@ -165,19 +165,8 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
         id = repoPref(type).name, title = title, icon = R.drawable.ic_github,
         keys = listOf(repoPref(type)),
         extra = { _, list -> showRepos(list, type) },
-        onClick = { host, row ->
-            AddRepositoryBottomSheet.newInstance(
-                type,
-                PrefManager.getVal<Set<String>>(repoPref(type)).toList(),
-                onRepositoryAdded = { input, mediaType ->
-                    AddRepositoryBottomSheet.addRepo(input, mediaType)
-                    showRepos(row.extra, mediaType)
-                },
-                onRepositoryRemoved = { item, mediaType ->
-                    AddRepositoryBottomSheet.removeRepo(item, mediaType)
-                    showRepos(row.extra, mediaType)
-                }
-            ).show(host.activity.supportFragmentManager, "add_repo")
+        onClick = { host, _ ->
+            AddRepositoryBottomSheet.newInstance(type).show(host.activity.supportFragmentManager, "add_repo")
         },
     )
 

@@ -38,6 +38,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import ani.dantotsu.R
+import ani.dantotsu.animethemes.SavedThemes
+import ani.dantotsu.animethemes.ThemeDownloads
 import ani.dantotsu.databinding.ActivityDownloadQueueBinding
 import ani.dantotsu.databinding.ItemDownloadQueueBinding
 import ani.dantotsu.databinding.ItemDownloadsHeaderBinding
@@ -88,6 +90,7 @@ class DownloadsPage : Fragment(), TabScrollable {
     private var lastQueued: Set<String> = emptySet()
     private var selectedType: MediaType = MediaType.ANIME
     private val folderSizeCache = mutableMapOf<String, Long>()
+    private var savedThemes = SavedThemes()
     private val coverPathCache = mutableMapOf<String, String?>()
     private var deviceTotalBytes: Long = 0L
     private var deviceAvailableBytes: Long = 0L
@@ -363,11 +366,12 @@ class DownloadsPage : Fragment(), TabScrollable {
             sizeByKey = folderSizeCache,
             activeCount = totalActive,
             queuedCount = totalQueued,
+            savedThemes = savedThemes,
         )
 
         lastDownloadedBytes = overview.totalDownloadedBytes
         lastDownloadsLabel = when {
-            overview.totalTitles == 0 -> SizeFormatter.formatBytes(0L)
+            overview.isEmpty -> SizeFormatter.formatBytes(0L)
             !overview.sizesComplete && overview.totalDownloadedBytes == 0L -> getString(R.string.cache_calculating)
             else -> SizeFormatter.formatBytes(overview.totalDownloadedBytes)
         }
@@ -382,6 +386,9 @@ class DownloadsPage : Fragment(), TabScrollable {
             }
             if (overview.novelTitles > 0) {
                 add(resources.getQuantityString(R.plurals.downloads_summary_novel_count, overview.novelTitles, overview.novelTitles))
+            }
+            if (overview.songs > 0) {
+                add(resources.getQuantityString(R.plurals.downloads_summary_song_count, overview.songs, overview.songs))
             }
         }
         val hideEmptyLine = breakdownParts.isEmpty() && emptyStateVisible
@@ -510,6 +517,8 @@ class DownloadsPage : Fragment(), TabScrollable {
         val context = requireContext()
         measureJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val downloadsManager = Injekt.get<DownloadsManager>()
+            val themes = runCatching { ThemeDownloads(context).saved() }.getOrDefault(SavedThemes())
+            withContext(Dispatchers.Main) { savedThemes = themes }
             // Measure the currently visible type first so its sizes and covers land immediately.
             val orderedTypes = listOf(selectedType) +
                 listOf(MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL).filter { it != selectedType }

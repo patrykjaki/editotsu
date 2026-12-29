@@ -122,6 +122,11 @@ class BetaMigrationFilesTest {
     fun stagedExtensionsCountAsArriving() {
         val staging = tmp.newFolder()
         write(staging, "exts/ext.one.ext", "apk")
-        assertEquals(setOf("ext.one"), BetaMigrationFiles.stagedPackages(staging))
+        write(
+            staging, "lnreader_plugins/novel_one/meta.json",
+            """{"id":"novel one","name":"Novel","site":"","lang":"en","version":"1.0","iconUrl":"","jsFilePath":""}""",
+        )
+        write(staging, "lnreader_plugins/broken/meta.json", "{}")
+        assertEquals(setOf("ext.one", "novel one"), BetaMigrationFiles.stagedPackages(staging))
     }
 }
