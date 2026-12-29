@@ -47,6 +47,15 @@ class ReviewGuardTest {
     }
 
     @Test
+    fun `an open player keeps the look it started with`() {
+        val player = File("src/main/java/ani/dantotsu/media/anime").walkTopDown()
+            .filter { it.extension == "kt" && it.name != "PlayerLook.kt" }
+        assertEquals(emptyList<String>(), player.filter { "PlayerLook.chosen()" in it.readText() }.map { it.name }.toList())
+        val activity = source("media/anime/PlayerActivity.kt")
+        assertTrue(activity.indexOf("PlayerLook.wearChosen()") in 0 until activity.indexOf("if (PlayerLook.worn.lively)"))
+    }
+
+    @Test
     fun `an open sheet is closed before the next episode is chosen`() {
         val change = source("media/anime/PlayerActivity.kt")
             .substringAfter("private fun changeEpisode(").substringBefore("\n    }")

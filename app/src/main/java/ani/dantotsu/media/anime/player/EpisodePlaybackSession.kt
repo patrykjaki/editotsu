@@ -1,7 +1,10 @@
 package ani.dantotsu.media.anime.player
 
 /** Activity/main-thread ownership of an engine, independent of mutable selector state. */
-class EpisodePlaybackSession {
+class EpisodePlaybackSession(
+    /** The TV's place while it plays the stream of this engine; the engine itself is parked then. */
+    private val remote: (PlaybackEngine) -> RemoteProgress.Sample? = { null }
+) {
     class Binding internal constructor(val episodeKey: String, val engine: PlaybackEngine)
 
     var binding: Binding? = null
@@ -15,9 +18,11 @@ class EpisodePlaybackSession {
     fun owns(candidate: Binding, selectedKey: String?): Boolean =
         binding === candidate && candidate.episodeKey == selectedKey
 
+    private fun positionOf(engine: PlaybackEngine): Long = remote(engine)?.positionMs ?: engine.positionMs
+
     fun resumePosition(episodeKey: String, savedPositionMs: Long): Long =
         // 0 while still loading (a server that never started): keep the saved resume point
-        binding?.takeIf { it.episodeKey == episodeKey }?.engine?.positionMs?.takeIf { it > 0L } ?: savedPositionMs
+        binding?.takeIf { it.episodeKey == episodeKey }?.engine?.let(::positionOf)?.takeIf { it > 0L } ?: savedPositionMs
 
     fun acceptsEngine(engine: PlaybackEngine?, selectedKey: String?): Boolean {
         val active = binding ?: return false
@@ -27,7 +32,7 @@ class EpisodePlaybackSession {
     fun savePosition(save: (episodeKey: String, positionMs: Long) -> Unit) {
         val active = binding ?: return
         // 0 while still loading (the engine resets position on load): keep the saved resume point
-        val position = active.engine.positionMs
+        val position = positionOf(active.engine)
         if (position <= 0L) return
         save(active.episodeKey, position)
     }
@@ -36,7 +41,8 @@ class EpisodePlaybackSession {
         val active = binding ?: return null
         if (!owns(active, selectedKey)) return null
         return EpisodePlaybackProgress(
-            active.episodeKey, active.engine.positionMs, active.engine.durationMs,
+            active.episodeKey, positionOf(active.engine),
+            remote(active.engine)?.durationMs?.takeIf { it > 0L } ?: active.engine.durationMs,
             active.engine.playbackState is PlaybackState.Ended
         )
     }
@@ -51,6 +57,7 @@ class EpisodePlaybackSession {
         }
         override fun onPlaybackStateChanged(state: PlaybackState) = publish { delegate.onPlaybackStateChanged(state) }
         override fun onPositionChanged(positionMs: Long, durationMs: Long) = publish { delegate.onPositionChanged(positionMs, durationMs) }
+        override fun onBufferedPositionChanged(bufferedMs: Long) = publish { delegate.onBufferedPositionChanged(bufferedMs) }
         override fun onPlaybackSpeedChanged(speed: Float) = publish { delegate.onPlaybackSpeedChanged(speed) }
         override fun onTracksChanged(tracks: List<PlayerTrack>) = publish { delegate.onTracksChanged(tracks) }
         override fun onVideoSizeChanged(width: Int, height: Int) = publish { delegate.onVideoSizeChanged(width, height) }

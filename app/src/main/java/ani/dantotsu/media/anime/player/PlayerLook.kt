@@ -24,6 +24,17 @@ enum class PlayerLook(
     companion object {
         fun chosen(): PlayerLook = entries.getOrElse(PrefManager.getVal(PrefName.PlayerLook)) { MODERN }
 
+        /**
+         * The look the open player was dressed in. Its buttons, seekbar and springs all go by this, so
+         * a change in the settings during playback shows the next time the player opens instead of mixing the two.
+         */
+        var worn: PlayerLook = MODERN
+            private set
+
+        fun wearChosen() {
+            worn = chosen()
+        }
+
         /** Shows the looks as small players that move like the real one; [onChosen] runs for a new one. */
         fun pick(context: Context, onChosen: () -> Unit) = ChoiceSheet.tiles(
             context, context.getString(R.string.player_look), entries.size, columns = 2, chosen().ordinal,

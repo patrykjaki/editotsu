@@ -26,6 +26,7 @@ private class NoCast : PlayerCastController {
     override var onSessionEndedListener: ((PlaybackEngine?, Long, Boolean) -> Unit)? = null
     override val currentPositionMs: Long = 0L
 
+    override fun remoteProgress(engine: PlaybackEngine): RemoteProgress.Sample? = null
     override fun isCasting(): Boolean = false
     override fun isRemotePlaying(): Boolean = false
     override fun pause() {}

@@ -741,6 +741,8 @@ class Media3DrmPlaybackEngine(
             val p = player
             if (p != null && !released && (p.isPlaying || p.playbackState == Player.STATE_BUFFERING)) {
                 publishPosition()
+            } else if (p != null && !released) {
+                listeners.forEach { it.onBufferedPositionChanged(p.bufferedPosition) }
             }
             if (!released && player != null) {
                 mainHandler.postDelayed(this, 500L)

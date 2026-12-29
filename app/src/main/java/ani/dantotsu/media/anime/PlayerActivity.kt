@@ -249,7 +249,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private var playbackPosition: Long = 0
     private var torrentResolveJob: Job? = null
 
-    private val playbackSession = EpisodePlaybackSession()
+    private val playbackSession = EpisodePlaybackSession { engine ->
+        if (this::castManager.isInitialized) castManager.remoteProgress(engine) else null
+    }
     private var isFullscreen: Int = 0
 
     // Theme mode: AnimeThemes openings/endings in this player. No episode list, resume,
@@ -456,17 +458,18 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         episodeTitle.onClosed = { hideSystemBars() }
         episodeTitle.overVideo = true
         customCastButton = playerView.findViewById(R.id.exo_cast)
+        PlayerLook.wearChosen()
         PlayerButtons.apply(playerView)
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
         val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
-        timeline.wavy = PlayerLook.chosen().lively
+        timeline.wavy = PlayerLook.worn.lively
         timeline.setPlayedColor(timelineColor)
         timeline.setScrubberColor(timelineColor)
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         torrentWait = playerView.findViewById(R.id.exo_torrent_wait)
-        if (PlayerLook.chosen().lively) {
+        if (PlayerLook.worn.lively) {
             LivelyControls.dress(playerView)
             (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
                 ?.setIndicatorColor(timelineColor)
@@ -1574,6 +1577,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
     }
 
+    override fun onBufferedPositionChanged(bufferedMs: Long) {
+        timeline.setBufferedPosition(maxOf(bufferedMs, lastTorrentBandMs))
+    }
+
     private fun notifyDiscordSeek(targetMs: Long) {
         if (!this::episode.isInitialized) return
         if (discordThrottle.onScrubStop(targetMs)) {
@@ -1708,7 +1715,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         view.setOnClickListener {
             val track = nowPlayingTrack ?: return@setOnClickListener
             val fav = ThemeFavourites.toggle(media.id, media.userPreferredName, track)
-            if (fav) toast(getString(R.string.theme_favourite_added))
+            toast(getString(if (fav) R.string.theme_favourite_added else R.string.theme_favourite_removed))
             bindNowPlaying(track)
         }
         if (media.anime == null || PrefManager.getVal<Boolean>(PrefName.OfflineMode)) return
@@ -1799,7 +1806,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun setBufferingState(buffering: Boolean) {
-        if (isBuffering && !buffering && PlayerLook.chosen().lively) LivelyControls.growFromLoader(exoPlay)
+        if (isBuffering && !buffering && PlayerLook.worn.lively) LivelyControls.growFromLoader(exoPlay)
         isBuffering = buffering
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
@@ -2621,7 +2628,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun showSleepTimer(on: Boolean) {
-        if (PlayerLook.chosen().lively) exoSleepTimer.showActive(on) else exoSleepTimer.alpha = if (on) 0.6f else 1f
+        if (PlayerLook.worn.lively) exoSleepTimer.showActive(on) else exoSleepTimer.alpha = if (on) 0.6f else 1f
     }
 
     private fun showSleepTimerDialog() {
@@ -3028,6 +3035,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             if (positionMs > 0L) themeLastPositionMs = positionMs
             this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
+
+        override fun onBufferedPositionChanged(bufferedMs: Long) =
+            this@PlayerActivity.onBufferedPositionChanged(bufferedMs)
 
         override fun onIsPlayingChanged(isPlaying: Boolean) = this@PlayerActivity.onIsPlayingChanged(isPlaying)
 

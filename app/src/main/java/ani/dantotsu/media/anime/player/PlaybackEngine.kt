@@ -5,6 +5,8 @@ import android.view.Surface
 interface PlaybackListener {
     fun onPlaybackStateChanged(state: PlaybackState) {}
     fun onPositionChanged(positionMs: Long, durationMs: Long) {}
+    /** More was loaded while paused, when no [onPositionChanged] comes. */
+    fun onBufferedPositionChanged(bufferedMs: Long) {}
     fun onPlaybackSpeedChanged(speed: Float) {}
     fun onTracksChanged(tracks: List<PlayerTrack>) {}
     fun onVideoSizeChanged(width: Int, height: Int) {}

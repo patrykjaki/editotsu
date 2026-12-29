@@ -52,8 +52,7 @@ import java.io.File
  *
  * Flow: magnet text / clipboard paste / `.torrent` file pick / pending
  * system-intent receipt → engine resolve (`addTorrent`, `Dispatchers.IO`)
- * → file list → explicit file choice → Play (existing
- * `TorrentBufferingDialogFragment`) or Download (existing
+ * → file list → explicit file choice → Play or Download (existing
  * `Helper.startAnimeDownloadService` path, same rewrite + broadcast). No
  * new engine path, no new ownership: queue/purge/remembered-URL contracts
  * are exactly the ones extension-provided torrents already use.

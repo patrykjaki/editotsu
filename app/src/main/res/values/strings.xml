@@ -311,6 +311,7 @@
     <string name="theme_favourite_add">Add to favourites</string>
     <string name="theme_favourite_remove">Remove from favourites</string>
     <string name="theme_favourite_added">Added to favourite songs</string>
+    <string name="theme_favourite_removed">Removed from favourite songs</string>
     <string name="anime_themes_failed">AnimeThemes not responding</string>
     <string name="anime_themes_offline">Offline</string>
     <string name="anime_themes_none">No openings or endings listed</string>
@@ -1854,15 +1855,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="all_providers">All</string>
     <string name="time">Time</string>
 
-    <!-- Torrent Buffering Dialog -->
-    <string name="torrent_buffering_title">Buffering torrent</string>
-    <string name="torrent_buffering_cancel">Cancel</string>
+    <!-- Torrent buffering in the player -->
     <string name="torrent_buffering_connecting">Connecting…</string>
-    <string name="torrent_buffering_downloading">Buffering runway (%1$d/%2$d pieces)…</string>
-    <string name="torrent_buffering_ready">Ready to play!</string>
-    <string name="torrent_buffering_cancelled">Buffering cancelled</string>
-    <string name="torrent_buffering_speed">Speed: %1$s</string>
-    <string name="torrent_buffering_peers">%1$d peers (%2$d seeds)</string>
     <string name="torrent_nobody_sharing">No one is sharing this release. Pick another one.</string>
     <string name="torrent_buffering_failed">Failed to buffer torrent: not enough seeders</string>
 

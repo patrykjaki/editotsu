@@ -142,7 +142,7 @@ class PlayerGestureManager(
         val overshoot = AnimationUtils.loadInterpolator(activity, R.anim.over_shoot)
         val controllerDuration = (300 * PrefManager.getVal<Float>(PrefName.AnimationSpeed)).toLong()
 
-        val lively = PlayerLook.chosen().lively && controllerDuration > 0
+        val lively = PlayerLook.worn.lively && controllerDuration > 0
         // Everything goes where it belongs first, so leaving can start while the controls still come in.
         entering.forEach { if (it.isRunning) it.skipToEnd() }
         entering = emptyList()
@@ -208,7 +208,7 @@ class PlayerGestureManager(
 
         fun startAnim() {
             // The pill is already there on the next taps: it bumps with every step.
-            if (isSeeking && PlayerLook.chosen().lively) ExpressivePillHelper.popTap(text, startScale = 0.85f)
+            if (isSeeking && PlayerLook.worn.lively) ExpressivePillHelper.popTap(text, startScale = 0.85f)
             else showTextAnim.start()
             (text.compoundDrawables.firstNotNullOfOrNull { it } as? Animatable)?.apply {
                 if (!isRunning) start()

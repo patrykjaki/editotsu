@@ -19,6 +19,9 @@ interface PlayerCastController {
     var onSessionEndedListener: ((owner: PlaybackEngine?, resumePositionMs: Long, shouldPlay: Boolean) -> Unit)?
     val currentPositionMs: Long
 
+    /** The TV's place in the stream of [engine]; null when the TV does not play it (yet). */
+    fun remoteProgress(engine: PlaybackEngine): RemoteProgress.Sample?
+
     fun isCasting(): Boolean
     fun isRemotePlaying(): Boolean
     fun pause()

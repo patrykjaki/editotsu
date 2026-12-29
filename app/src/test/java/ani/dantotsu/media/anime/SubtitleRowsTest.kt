@@ -25,6 +25,20 @@ class SubtitleRowsTest {
     }
 
     @Test
+    fun `off is marked when the open episode shows no subtitle`() {
+        val audio = PlayerTrack(1, TrackType.AUDIO, selected = true)
+        val off = listOf(audio, track(1, "English", external = false))
+        val on = listOf(audio, track(1, "English", external = false, selected = true))
+        fun win(tracks: List<PlayerTrack>, savedLang: String? = null) =
+            resolveSubtitleSource(null, false, savedLang, -1, SubtitleRows.nothingShown(tracks))
+        assertEquals(SubtitleSourceWin.OFF, win(off))
+        assertEquals(SubtitleSourceWin.OFF, win(listOf(audio)))
+        assertEquals(SubtitleSourceWin.LEGACY, win(on))
+        assertEquals("still opening", SubtitleSourceWin.LEGACY, win(emptyList()))
+        assertEquals("a choice still loading", SubtitleSourceWin.LEGACY, win(off, "English"))
+    }
+
+    @Test
     fun `the same file on another server is shown once`() {
         val german = Subtitle("German", "file:///german.ass")
         val others = listOf("720p" to full, "720p" to german, "360p" to german, "360p" to captions)

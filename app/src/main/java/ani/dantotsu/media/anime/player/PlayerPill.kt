@@ -8,5 +8,5 @@ import ani.dantotsu.others.ExpressivePillHelper
 fun View.showPlayerPill() {
     if (isVisible) return
     isVisible = true
-    if (PlayerLook.chosen().lively) ExpressivePillHelper.popTap(this, startScale = 0.7f, durationMs = 260L)
+    if (PlayerLook.worn.lively) ExpressivePillHelper.popTap(this, startScale = 0.7f, durationMs = 260L)
 }
