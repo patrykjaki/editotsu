@@ -8,6 +8,13 @@ import ani.dantotsu.connections.anilist.AniMangaSearchResults
  */
 object SearchStatePolicy {
 
+    /** The "type a name" prompt is for a page that stays empty, not for one whose genre tiles still load. */
+    fun showsIdlePrompt(hasHistory: Boolean, hasGenres: Boolean, genresPending: Boolean): Boolean =
+        !hasHistory && !hasGenres && !genresPending
+
+    /** Whether results found for [found] answer [asked]; an older search may end after a newer one began. */
+    fun answers(found: String?, asked: String?): Boolean = found?.trim().orEmpty() == asked?.trim().orEmpty()
+
     /** Number of individual active filter items (matches the removable chips shown beside "Filters"). */
     fun activeFilterCount(filters: AniMangaSearchResults?): Int {
         val f = filters ?: return 0

@@ -454,6 +454,7 @@ class SearchFragment : Fragment(), SearchHost {
                 return@observe
             }
             if (uiState == UiState.IDLE) return@observe
+            if (!SearchStatePolicy.answers(it.search, model.mixedSearchResults.search)) return@observe
             model.mixedSearchResults.apply {
                 search = it.search
                 clear()
@@ -717,6 +718,7 @@ class SearchFragment : Fragment(), SearchHost {
         genresPendingLoad = false
         if (genresModel.genres != null) {
             genresModel.genres?.forEach { (k, v) -> onGenre?.invoke(k to v) }
+            headerAdaptor.onGenresLoaded()
             return
         }
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
@@ -726,6 +728,7 @@ class SearchFragment : Fragment(), SearchHost {
                     if (_binding != null) onGenre?.invoke(pair)
                 }
             }
+            activity?.runOnUiThread { if (_binding != null) headerAdaptor.onGenresLoaded() }
         }
     }
 

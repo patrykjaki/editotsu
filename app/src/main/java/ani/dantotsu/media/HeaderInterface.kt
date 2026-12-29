@@ -39,6 +39,9 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
     protected lateinit var searchHistoryAdapter: SearchHistoryAdapter
     protected var showsGenres: Boolean = false
 
+    /** The genre tiles are on their way: an empty page is not yet the answer. */
+    private var genresPending = false
+
     abstract fun bind()
 
     /** Lets go of the shared search field before another type's header takes it over. */
@@ -147,6 +150,7 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
                 updateIdleSections()
             }
         }
+        genresPending = known == null
         if (kept != null) return
         known?.filterKeys(::shown)?.let {
             adapter.genres = it.toMutableMap()
@@ -155,6 +159,12 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         val width = activity.resources.displayMetrics.run { widthPixels / density }
         binding.searchGenreList.layoutManager = GridLayoutManager(activity, genreColumns(width))
         binding.searchGenreList.adapter = adapter
+    }
+
+    /** All genre tiles there will be are there, maybe none. */
+    fun onGenresLoaded() {
+        genresPending = false
+        updateIdleSections()
     }
 
     /** The main screen stays alive when the phone turns, so the tiles are counted again. */
@@ -199,7 +209,8 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
         val hasGenres = showsGenres && (binding.searchGenreList.adapter?.itemCount ?: 0) > 0
         binding.searchGenreHeader.isVisible = hasGenres
         binding.searchGenreList.isVisible = hasGenres
-        binding.searchIdlePrompt.isVisible = !hasHistory && !hasGenres
+        binding.searchIdlePrompt.isVisible =
+            SearchStatePolicy.showsIdlePrompt(hasHistory, hasGenres, genresPending = showsGenres && genresPending)
     }
 
     fun addHistory() {
