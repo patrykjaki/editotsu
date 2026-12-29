@@ -124,8 +124,10 @@ import ani.dantotsu.themes.statusBarOverArtwork
 import ani.dantotsu.toast
 import ani.dantotsu.together.EpisodeKey
 import ani.dantotsu.together.RoomEpisode
+import ani.dantotsu.together.WatchPartyText
 import ani.dantotsu.together.android.PlayerRoomLink
 import ani.dantotsu.together.android.WatchParty
+import ani.dantotsu.together.android.WatchPartyUi
 import ani.dantotsu.together.android.personSeeksBy
 import ani.dantotsu.together.android.personSeeksTo
 import ani.dantotsu.util.Logger
@@ -695,6 +697,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             takePlayerScreenshot()
         }
         exoSleepTimer.setOnClickListener { showSleepTimerDialog() }
+        if (canWatchTogether) partyUi.button.setOnClickListener { openWatchParty() } else partyUi.button.isVisible = false
 
         // Lock button
         val container = playerView.findViewById<View>(R.id.exo_controller_cont)
@@ -1018,6 +1021,25 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private var openChoice: androidx.appcompat.app.AppCompatDialog? = null
+
+    private val partyUi by lazy { WatchPartyUi(this, binding, playerView.findViewById(R.id.exo_watch_party)) }
+    private var partySheet: androidx.appcompat.app.AppCompatDialog? = null
+    private val canWatchTogether get() = !themeMode && !PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+
+    private fun openWatchParty(invite: WatchPartyText.Invite? = null) {
+        closeChoice()
+        partySheet = partyUi.openSheet(invite) {
+            partySheet = null
+            hideSystemBars()
+        }
+        openChoice = partySheet
+    }
+
+    /** An opened invite waits for a player; the sheet then shows it before anything connects. */
+    private fun offerInvite() = playerView.post {
+        if (isFinishing || isDestroyed || !canWatchTogether || !playerView.isAttachedToWindow) return@post
+        WatchParty.takeInvite()?.let(::openWatchParty)
+    }
 
     /** The player's one list of choices: beside the video in landscape, a bottom sheet in portrait. */
     private fun choose(
@@ -1426,6 +1448,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     /** Hands the player to the watch party; without a room nothing happens until one is joined. */
     private fun joinRoomWith(engine: PlaybackEngine, coordinator: PlaybackCoordinator) {
+        if (WatchParty.inRoom) partyUi.watch()
+        offerInvite()
         coordinator.onPerson = { playing -> WatchParty.setPlaying(engine, playing) }
         WatchParty.open(
             this, roomEpisode(episode),
@@ -2336,7 +2360,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
         // Theme mode keeps playing in the background (as in onStop), so focus loss
         // (screen off, notification shade) must not pause it either.
-        if (!themeMode && PrefManager.getVal(PrefName.FocusPause) && !epChanging && !inPip) {
+        val besideParty = !hasFocus && partySheet?.isShowing == true
+        if (!themeMode && PrefManager.getVal(PrefName.FocusPause) && !epChanging && !inPip && !besideParty) {
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 playerManager.playbackCoordinator?.setLifecycleSuppressed(!hasFocus)
             }
@@ -2498,6 +2523,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         sentPipState = null
+        partyUi.pip(isInPictureInPictureMode)
         if (isInPictureInPictureMode) {
             closeChoice()
             // subtitles or servers
@@ -2558,6 +2584,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         super.onStart()
         if (themeMode) return
         WatchParty.away(this, false)
+        if (this::playerManager.isInitialized && playerManager.isInitialized) offerInvite()
         if (this::aniSkipManager.isInitialized) {
             aniSkipManager.startTracking()
         }
@@ -2742,6 +2769,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             releasePlayer()
         }
+        partySheet?.dismiss()
         WatchParty.close(this)
         if (this::castManager.isInitialized) {
             castManager.release()

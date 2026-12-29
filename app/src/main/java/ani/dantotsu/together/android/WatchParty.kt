@@ -13,6 +13,7 @@ import ani.dantotsu.together.RoomPlayer
 import ani.dantotsu.together.RoomServer
 import ani.dantotsu.together.RoomSession
 import ani.dantotsu.together.RoomStatus
+import ani.dantotsu.together.WatchPartyText
 import ani.dantotsu.together.jvm.JvmUnpack
 import ani.dantotsu.together.jvm.SocketRoomConnector
 import ani.dantotsu.together.jvm.jvmMd5
@@ -42,6 +43,23 @@ object WatchParty {
     val status: StateFlow<RoomStatus> get() = session.status
     val chat: StateFlow<List<RoomChat>> get() = session.chat
     val inRoom get() = started && session.inRoom
+
+    // ---- an opened invite, until a player can ask about it ----
+
+    private const val INVITE_MS = 10 * 60_000L
+    private var invite: WatchPartyText.Invite? = null
+    private var inviteUntilMs = 0L
+
+    /** False when the link can't be used. */
+    fun keepInvite(link: String): Boolean {
+        invite = WatchPartyText.parseInvite(link)?.takeIf { it.server != null } ?: return false
+        inviteUntilMs = SystemClock.elapsedRealtime() + INVITE_MS
+        return true
+    }
+
+    /** The kept invite, once. */
+    fun takeInvite(): WatchPartyText.Invite? =
+        invite?.takeIf { SystemClock.elapsedRealtime() < inviteUntilMs }.also { invite = null }
 
     // ---- the room ----
 

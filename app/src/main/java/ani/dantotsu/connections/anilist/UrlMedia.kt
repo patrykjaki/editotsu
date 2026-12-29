@@ -4,9 +4,12 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import ani.dantotsu.R
 import ani.dantotsu.loadMedia
 import ani.dantotsu.startMainActivity
 import ani.dantotsu.themes.ThemeManager
+import ani.dantotsu.toast
+import ani.dantotsu.together.android.WatchParty
 
 /**
  * MAX MERGE M6: deep-link router (upstream 56d67930 router slice, final form).
@@ -52,7 +55,8 @@ class UrlMedia : Activity() {
 
         try {
             when (data.scheme?.lowercase()) {
-                "editotsu", "dantotsu" -> handleCustomScheme(data)
+                "editotsu", "dantotsu", "dartotsu" ->
+                    if (data.host.equals("together", ignoreCase = true)) keepInvite(data) else handleCustomScheme(data)
                 "http", "https" -> handleHttpScheme(data)
                 else -> handleFallbackScheme(data)
             }
@@ -61,6 +65,12 @@ class UrlMedia : Activity() {
             startMainActivity(this)
         }
         finish()
+    }
+
+    /** The next opened player asks whether to join; nothing connects from here. */
+    private fun keepInvite(link: Uri) {
+        toast(if (WatchParty.keepInvite(link.toString())) R.string.watch_party_open_episode else R.string.watch_party_bad_link)
+        startMainActivity(this)
     }
 
     private fun handleCustomScheme(uri: Uri) {

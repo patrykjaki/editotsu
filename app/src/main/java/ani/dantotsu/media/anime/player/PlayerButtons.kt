@@ -20,6 +20,7 @@ import com.google.android.material.card.MaterialCardView
 enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val label: Int) {
     /** Only an icon on the title; tapping the title opens the list either way. */
     EpisodeList(R.id.exo_ep_sel, R.string.player_episode_list),
+    WatchParty(R.id.exo_watch_party, R.string.watch_party),
     Speed(androidx.media3.ui.R.id.exo_playback_speed, R.string.speed),
     Lock(R.id.exo_lock, R.string.player_cd_lock),
     VideoInfo(R.id.exo_video_info, R.string.player_video_info),

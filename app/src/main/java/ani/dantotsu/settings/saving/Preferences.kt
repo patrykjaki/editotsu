@@ -215,7 +215,7 @@ enum class PrefName(val data: Pref) {
     RotationPlayer(Pref(Location.Player, Boolean::class, true)),
     PlayerButtonBackgrounds(Pref(Location.Player, Boolean::class, false)),
     PlayerLook(Pref(Location.Player, Int::class, 0)), // ani.dantotsu.media.anime.player.PlayerLook
-    PlayerButtons(Pref(Location.Player, Set::class, setOf("EpisodeList", "Speed", "Lock", "VideoInfo", "Audio", "SleepTimer", "Screenshot", "AutoSkip", "Scaling"))),
+    PlayerButtons(Pref(Location.Player, Set::class, setOf("EpisodeList", "WatchParty", "Speed", "Lock", "VideoInfo", "Audio", "SleepTimer", "Screenshot", "AutoSkip", "Scaling"))),
     TorrentEnabled(Pref(Location.Player, Boolean::class, false)),
 
     //Reader
@@ -345,6 +345,8 @@ enum class PrefName(val data: Pref) {
     Socks5ProxyPort(Pref(Location.Protected, String::class, "")),
     Socks5ProxyUsername(Pref(Location.Protected, String::class, "")),
     Socks5ProxyPassword(Pref(Location.Protected, String::class, "")),
+    WatchPartyServer(Pref(Location.Protected, String::class, "")),
+    WatchPartyName(Pref(Location.Protected, String::class, "")),
 
     // Torrent Settings
     TorrentEncryption(Pref(Location.Player, Boolean::class, false)),
