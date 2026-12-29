@@ -360,10 +360,12 @@ class MainActivity : AppCompatActivity() {
 
         val launched = fresh && handleIncomingExtras(intent)
         val offlineMode: Boolean = PrefManager.getVal(PrefName.OfflineMode)
+        // a widget or icon shortcut asked for a title (or a profile), which offline can't be opened
+        val dropped = fresh && !launched && asksForPage(intent)
         if (!isOnline(this)) {
             val goOffline = {
-                snackString(this@MainActivity.getString(R.string.no_internet_connection))
-                startActivity(Intent(this, NoInternet::class.java))
+                // said there: this screen is gone before a message could be read
+                startActivity(Intent(this, NoInternet::class.java).putExtra(NoInternet.EXTRA_DROPPED, dropped))
                 // The online shell has loaded nothing; don't leave it under the offline one.
                 // A VIEW intent (file restore, repo link) keeps its dialog here, so that case stays.
                 if (Intent.ACTION_VIEW != intent.action) finish()
@@ -428,6 +430,8 @@ class MainActivity : AppCompatActivity() {
                     }.show(supportFragmentManager, "dialog")
                 }
             }
+        } else if (dropped) {
+            whenShown { snackString(getString(R.string.offline_mode), this) }
         }
         if (fresh) AppShortcuts.page(this, intent)?.let { startActivity(it) }
         if (PrefManager.getVal(PrefName.OC)) {
@@ -789,14 +793,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Upstream ac76c79e: notifications may carry either key.
+    private fun mediaIdOf(targetIntent: Intent): Int = targetIntent.extras?.getInt("mediaId", 0)?.takeIf { it != 0 }
+        ?: targetIntent.extras?.getInt("media", 0) ?: 0
+
+    private fun asksForPage(targetIntent: Intent): Boolean =
+        mediaIdOf(targetIntent) != 0 || targetIntent.extras?.getString("username") != null
+
     private suspend fun launchMediaFromExtras(targetIntent: Intent) {
-        // Upstream ac76c79e: notifications may carry either key.
-        val id = targetIntent.extras?.getInt("mediaId", 0)?.takeIf { it != 0 }
-            ?: targetIntent.extras?.getInt("media", 0) ?: 0
+        val id = mediaIdOf(targetIntent)
         val isMAL = targetIntent.extras?.getBoolean("mal") ?: false
         val cont = targetIntent.extras?.getBoolean("continue") ?: false
         val mediaType = targetIntent.extras?.getString("mediaType")
         if (id != 0) {
+            if (!isOnline(this)) {
+                snackString(getString(R.string.no_internet_connection), this)
+                return
+            }
             val media = withContext(Dispatchers.IO) {
                 Anilist.query.getMedia(id, isMAL, mediaType)
             }
