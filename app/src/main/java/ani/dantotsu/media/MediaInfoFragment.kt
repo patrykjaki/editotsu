@@ -51,6 +51,7 @@ import ani.dantotsu.setBaseline
 import ani.dantotsu.profile.User
 import ani.dantotsu.px
 import ani.dantotsu.setSafeOnClickListener
+import ani.dantotsu.sections.SectionOrder
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
@@ -518,6 +519,22 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
                 val screenWidth = resources.displayMetrics.run { widthPixels / density }
 
+                // the sections are added in their default order and put into the chosen one at the end
+                val b = binding
+                val sectionOrder = InfoSection.order()
+                val sectionOf = HashMap<View, InfoSection>()
+                sectionOf += listOf(b.mediaNextChapterPredictionText, b.mediaNextChapterPredictionCard)
+                    .associateWith { InfoSection.NEXT_CHAPTER }
+                sectionOf += listOf(b.mediaAnimeAdaptationText, b.mediaAnimeAdaptationCard).associateWith { InfoSection.ADAPTATION }
+                sectionOf += listOf(b.mediaInfoDescriptionText, b.mediaInfoDescription, b.mediaInfoDescriptionToggle)
+                    .associateWith { InfoSection.DESCRIPTION }
+                sectionOf += listOf(b.mediaInfoOtherTitlesTitle, b.mediaInfoOtherTitles, b.mediaInfoOtherTitlesToggle)
+                    .associateWith { InfoSection.OTHER_TITLES }
+
+                /** What was added since the last call is [section]. */
+                fun added(section: InfoSection) = parent.children.filter { it.tag == "dynamic_view" && it !in sectionOf }
+                    .toList().forEach { sectionOf[it] = section }
+
                 val mangaExtras = setOf(InfoSection.ADAPTATION, InfoSection.NEXT_CHAPTER)
                 if (media.manga != null && !offline) {
                     if (!hiddenSections.containsAll(mangaExtras)) model.loadMangaExtras(media)
@@ -578,6 +595,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         parent.addView(root)
                     }
                 }
+                added(InfoSection.FOLLOWING)
                 if (InfoSection.TRAILER !in hiddenSections && media.trailer != null && !offline) {
                     @Suppress("DEPRECATION")
                     class MyChrome : WebChromeClient() {
@@ -789,6 +807,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
+                added(InfoSection.TRAILER)
                 // Openings & endings are on the Themes tab (MediaThemesFragment).
 
                 if (InfoSection.GENRES !in hiddenSections && media.genres.isNotEmpty()) {
@@ -832,6 +851,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
+                added(InfoSection.GENRES)
                 if (InfoSection.TAGS !in hiddenSections && media.tags.isNotEmpty() && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
@@ -953,6 +973,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
+                added(InfoSection.TAGS)
                 if (InfoSection.RANKINGS !in hiddenSections && !media.rankings.isNullOrEmpty() && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
@@ -1014,6 +1035,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
+                added(InfoSection.RANKINGS)
                 if (InfoSection.LINKS !in hiddenSections && media.externalLinks?.any { it.url != null } == true && !offline) {
                     val bind = ItemTitleChipgroupBinding.inflate(
                         LayoutInflater.from(context),
@@ -1039,7 +1061,8 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(bind.root)
                 }
 
-                if (InfoSection.RELATIONS !in hiddenSections && !offline) {
+                added(InfoSection.LINKS)
+                if (InfoSection.SEQUELS !in hiddenSections && !offline) {
                     if (media.sequel != null || media.prequel != null) {
                         ItemQuelsBinding.inflate(
                             LayoutInflater.from(context),
@@ -1090,9 +1113,9 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                 }
 
                 val isAnimeMedia = media.anime != null
-                val showWatchOrder = isAnimeMedia && InfoSection.WATCH_ORDER !in hiddenSections
-                val showNews = InfoSection.NEWS !in hiddenSections
-                if ((showWatchOrder || showNews) && !offline) {
+                added(InfoSection.SEQUELS)
+                fun addSheetTiles(showWatchOrder: Boolean, showNews: Boolean) {
+                    if (offline || !showWatchOrder && !showNews) return
                     // one alone takes the whole width
                     ItemQuelsBinding.inflate(LayoutInflater.from(context), parent, false).apply {
                         val watchOrderImage = media.banner ?: media.cover
@@ -1129,6 +1152,17 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         parent.addView(root)
                     }
                 }
+
+                val showWatchOrder = isAnimeMedia && InfoSection.WATCH_ORDER !in hiddenSections
+                val showNews = InfoSection.NEWS !in hiddenSections
+                val shownOrder = sectionOrder - hiddenSections
+                // side by side unless something was put between them, or the news first
+                val apart = showWatchOrder && showNews &&
+                    shownOrder.indexOf(InfoSection.NEWS) != shownOrder.indexOf(InfoSection.WATCH_ORDER) + 1
+                addSheetTiles(showWatchOrder, showNews && !apart)
+                added(if (showWatchOrder) InfoSection.WATCH_ORDER else InfoSection.NEWS)
+                if (apart) addSheetTiles(showWatchOrder = false, showNews = true)
+                added(InfoSection.NEWS)
 
                 if (InfoSection.REVIEWS !in hiddenSections && !media.review.isNullOrEmpty()) {
                         ItemTitleRecyclerBinding.inflate(
@@ -1177,17 +1211,31 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     }
                 }
 
+                added(InfoSection.REVIEWS)
                 if (InfoSection.RELATIONS !in hiddenSections && !media.relations.isNullOrEmpty() && !offline) {
                     addHorizontalSection(null, MediaAdaptor(0, media.relations!!, requireActivity()))
                 }
+                added(InfoSection.RELATIONS)
                 if (InfoSection.CHARACTERS !in hiddenSections && !media.characters.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.characters, CharacterAdapter(media.characters!!))
                 }
+                added(InfoSection.CHARACTERS)
                 if (InfoSection.STAFF !in hiddenSections && !media.staff.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.staff, AuthorAdapter(media.staff!!))
                 }
+                added(InfoSection.STAFF)
                 if (InfoSection.RECOMMENDED !in hiddenSections && !media.recommendations.isNullOrEmpty() && !offline) {
                     addHorizontalSection(R.string.recommended, MediaAdaptor(0, media.recommendations!!, requireActivity()))
+                }
+
+                added(InfoSection.RECOMMENDED)
+
+                val placed = parent.children.filter { it in sectionOf }.toList()
+                val wanted = SectionOrder.sorted(placed, sectionOrder) { sectionOf.getValue(it) }
+                if (wanted != placed) {
+                    val top = parent.indexOfChild(placed.first())
+                    placed.forEach(parent::removeView)
+                    wanted.forEachIndexed { index, section -> parent.addView(section, top + index) }
                 }
 
                 ItemEditButtonBinding.inflate(LayoutInflater.from(context), parent, false).root.run {
@@ -1196,8 +1244,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     parent.addView(this)
                 }
 
-                val b = binding
-                val titles = listOf(b.mediaNextChapterPredictionText, b.mediaAnimeAdaptationText, b.mediaInfoOtherTitlesTitle) +
+                val titles = listOf(b.mediaNextChapterPredictionText, b.mediaAnimeAdaptationText, b.mediaInfoDescriptionText, b.mediaInfoOtherTitlesTitle) +
                     parent.children.filter { it.tag == "dynamic_view" }.mapNotNull {
                         it.findViewById<View>(R.id.itemTitle) ?: it.findViewById(R.id.mediaInfoTrailerText)
                     }

@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import ani.dantotsu.media.CoverHold
 import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.home.HomeBanner
+import ani.dantotsu.looks.LooksSheet
 import ani.dantotsu.media.CoverShape
 import ani.dantotsu.media.CoverSize
 import ani.dantotsu.media.InfoSection
@@ -61,6 +62,11 @@ class UserInterfaceSettingsActivity : SettingsScreenActivity() {
     internal fun pickBanner(onPicked: () -> Unit) {
         onBannerPicked = onPicked
         bannerPicker.show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        LooksSheet.offerUndo(this)
     }
 }
 
@@ -149,6 +155,11 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
     private val PREF_TO_SPEED = SPEED_TO_PREF.entries.associate { it.value to it.key }
 
     override fun sections() = listOf(
+        Section(0, listOf(
+            actionRow("looks", R.string.looks, R.string.looks_desc, R.drawable.ic_round_auto_awesome_24,
+                keys = listOf(PrefName.Looks, PrefName.LookBefore),
+                onClick = { host, _ -> LooksSheet(host.activity).show() }),
+        )),
         Section(R.string.theme, themeCoreRows() + listOf(
             switchRow(PrefName.UseSystemFont, R.string.use_system_font, icon = R.drawable.ic_round_font_size_24,
                 onChange = { host, _ -> reloadTheme(host) }),
@@ -171,7 +182,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 current = { c -> c.getString(HomeBanner.chosen().label) },
                 onClick = { host, _ -> (host.activity as? UserInterfaceSettingsActivity)?.pickBanner(host::refresh) }),
             actionRow(PrefName.HomeLayout.name, R.string.home_layout_show, icon = R.drawable.ic_round_playlist_add_24,
-                keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder),
+                keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder, PrefName.HomeOwnRows),
                 onClick = { host, _ -> HomeLayoutEditor.show(host.activity) { ThemeSwitch.applyBelow(host.activity) } }),
             switchRow(PrefName.ContinueWatchingPlayButton, R.string.continue_watching_play_button,
                 R.string.continue_watching_play_button_desc, R.drawable.ic_round_play_arrow_24),
@@ -209,7 +220,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 R.drawable.ic_round_play_arrow_24),
             switchRow(PrefName.NewestFirst, R.string.newest_first, R.string.newest_first_desc, R.drawable.ic_round_swipe_down_alt_24),
             actionRow(PrefName.HiddenInfoSections.name, R.string.info_sections, icon = R.drawable.ic_round_info_24,
-                keys = listOf(PrefName.HiddenInfoSections),
+                keys = listOf(PrefName.HiddenInfoSections, PrefName.InfoSectionOrder),
                 current = { c ->
                     InfoSection.hidden().takeIf { it.isNotEmpty() }
                         ?.let { hidden -> c.getString(R.string.info_sections_hidden, hidden.joinToString(", ") { c.getString(it.label) }) }

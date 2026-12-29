@@ -24,4 +24,7 @@
     <item name="forumFragmentContainer" type="id" />
     <!-- PageActivity, TabPage: fragment host container -->
     <item name="pageContainer" type="id" />
+    <!-- RowOrderEditor: what a screen reader can do instead of dragging -->
+    <item name="row_move_up" type="id" />
+    <item name="row_move_down" type="id" />
 </resources>

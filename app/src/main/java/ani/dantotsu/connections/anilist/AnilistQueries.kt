@@ -69,6 +69,8 @@ import kotlin.system.measureTimeMillis
 
 class AnilistQueries {
     companion object {
+        private val SEARCH_CACHE = AnilistCacheSpec(category = AnilistCacheCategory.SEARCH, freshTtlMs = 2 * 60_000L)
+        private val LIST_CACHE = AnilistCacheSpec(category = AnilistCacheCategory.USER_LIST, freshTtlMs = 2 * 60_000L)
 
         const val ITEMS_PER_PAGE = 25
 
@@ -1375,13 +1377,30 @@ class AnilistQueries {
         return buildMediaLists(response, anime, userId, sortOrder)
     }
 
-    private suspend fun mediaListCollection(anime: Boolean, userId: Int, bypassCache: Boolean = false) =
+    /**
+     * The custom lists of the signed-in user by name, what changed last first; null when AniList didn't answer.
+     * [cacheSpec] needs a key of its own, or the list page would get an answer as old as that one may be.
+     */
+    suspend fun customLists(anime: Boolean, cacheSpec: AnilistCacheSpec, bypassCache: Boolean): Map<String, List<Media>>? {
+        val lists = mediaListCollection(anime, Anilist.userid ?: return null, bypassCache, cacheSpec)
+            ?.data?.mediaListCollection?.lists ?: return null
+        val hidePrivate = PrefManager.getVal<Boolean>(PrefName.HidePrivate)
+        return lists.filter { it.isCustomList == true }.associate { list ->
+            list.name.toString().trim('"') to list.entries.orEmpty().map { Media(it) }
+                .filter { (Anilist.adult || !it.isAdult) && !(hidePrivate && it.isListPrivate) }
+                .sortedByDescending { it.userUpdatedAt ?: 0L }
+        }
+    }
+
+    private suspend fun mediaListCollection(
+        anime: Boolean,
+        userId: Int,
+        bypassCache: Boolean = false,
+        cacheSpec: AnilistCacheSpec = LIST_CACHE,
+    ) =
         executeQuery<Query.MediaListCollection>(
             """{ MediaListCollection(userId: $userId, type: ${if (anime) "ANIME" else "MANGA"}) { lists { name isCustomList entries { status progress progressVolumes private score(format:POINT_100) updatedAt startedAt{year month day} completedAt{year month day} media { id idMal isAdult type status chapters volumes episodes nextAiringEpisode {episode} bannerImage genres tags { name isMediaSpoiler } meanScore isFavourite format coverImage{large} startDate{year month day} title {english romaji userPreferred } } } } user { id mediaListOptions { rowOrder animeList { sectionOrder } mangaList { sectionOrder } } } } }""",
-            cacheSpec = AnilistCacheSpec(
-                category = AnilistCacheCategory.USER_LIST,
-                freshTtlMs = 2 * 60_000L,
-            ),
+            cacheSpec = cacheSpec,
             // Lists are public: another user's list opens signed out too.
             force = true,
             bypassCache = bypassCache,
@@ -1631,7 +1650,13 @@ class AnilistQueries {
     }
 
     /** Another [page] of the same search. */
-    suspend fun searchAniManga(r: AniMangaSearchResults, page: Int, adultOnly: Boolean = false) = searchAniManga(
+    suspend fun searchAniManga(
+        r: AniMangaSearchResults,
+        page: Int,
+        adultOnly: Boolean = false,
+        cacheSpec: AnilistCacheSpec = SEARCH_CACHE,
+        bypassCache: Boolean = false,
+    ) = searchAniManga(
         r.type,
         page,
         r.perPage,
@@ -1651,6 +1676,8 @@ class AnilistQueries {
         r.seasonYear,
         r.season,
         adultOnly = adultOnly,
+        cacheSpec = cacheSpec,
+        bypassCache = bypassCache,
     )
 
     suspend fun searchAniManga(
@@ -1674,7 +1701,9 @@ class AnilistQueries {
         season: String? = null,
         id: Int? = null,
         hd: Boolean = false,
-        adultOnly: Boolean = false
+        adultOnly: Boolean = false,
+        cacheSpec: AnilistCacheSpec = SEARCH_CACHE,
+        bypassCache: Boolean = false,
     ): AniMangaSearchResults? {
         val effectiveAdult = adultOnly || SearchFilterPolicy.searchesAdult(isAdult, genres)
         val variables = """{"type":"$type","isAdult":$effectiveAdult
@@ -1725,10 +1754,8 @@ class AnilistQueries {
             aniMangaSearch(perPage),
             variables,
             force = true,
-            cacheSpec = AnilistCacheSpec(
-                category = AnilistCacheCategory.SEARCH,
-                freshTtlMs = 2 * 60_000L,
-            )
+            cacheSpec = cacheSpec,
+            bypassCache = bypassCache,
         )?.data?.page
         if (response?.media != null) {
             val responseArray = arrayListOf<Media>()

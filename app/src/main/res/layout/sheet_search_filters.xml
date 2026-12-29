@@ -51,6 +51,19 @@
                 android:layout_weight="1" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/searchFiltersToHome"
+                style="@style/Widget.Editotsu.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/home_row_add_search"
+                android:tooltipText="@string/home_row_add_search"
+                android:visibility="gone"
+                app:icon="@drawable/ic_round_playlist_add_24"
+                app:iconTint="?attr/colorOnSurfaceVariant"
+                tools:ignore="UnusedAttribute"
+                tools:visibility="visible" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/searchFiltersReset"
                 style="@style/Widget.Editotsu.IconButton"
                 android:layout_width="48dp"

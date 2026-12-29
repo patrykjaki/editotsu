@@ -391,6 +391,8 @@ enum class PrefName(val data: Pref) {
     /** 0: unseen count as a badge on covers; 1: the "2 | 11" line under covers. */
     CoverEpisodeCount(Pref(Location.UI, Int::class, 0)),
     HiddenInfoSections(Pref(Location.UI, List::class, emptyList<String>())), // InfoSection ids
+    HomeOwnRows(Pref(Location.UI, String::class, "")), // ani.dantotsu.sections.OwnRows
+    InfoSectionOrder(Pref(Location.UI, String::class, "")), // ani.dantotsu.sections.SectionOrder of InfoSection ids
     CoverScore(Pref(Location.UI, Boolean::class, true)),
     TitleOpensOn(Pref(Location.UI, Int::class, 0)), // ani.dantotsu.media.MediaTabs.opening
     CoverShape(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverShape
@@ -400,4 +402,6 @@ enum class PrefName(val data: Pref) {
     CoverSize(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverSize
     /** Show a one-tap play button on anime continue-watching cards on Home. */
     ContinueWatchingPlayButton(Pref(Location.UI, Boolean::class, true)),
+    Looks(Pref(Location.UI, String::class, "")), // ani.dantotsu.looks.LookJson, the saved ones
+    LookBefore(Pref(Location.UI, String::class, "")), // what the last applied look replaced
 }
