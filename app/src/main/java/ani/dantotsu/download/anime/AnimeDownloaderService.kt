@@ -53,6 +53,7 @@ import ani.dantotsu.util.Logger
 import ani.dantotsu.util.SizeFormatter
 import com.anggrayudi.storage.file.forceDelete
 import com.anggrayudi.storage.file.openOutputStream
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -517,6 +518,13 @@ class AnimeDownloaderService : Service() {
         }
     }
 
+    /** Deletes the episode's folder and waits for it, so that a retry doesn't lose its new file. */
+    private suspend fun discardFolder(entry: DownloadedType) {
+        val removed = CompletableDeferred<Unit>()
+        downloadsManager.removeDownload(entry, toast = false) { removed.complete(Unit) }
+        withTimeoutOrNull(10_000) { removed.await() }
+    }
+
     private fun discardFailed(task: AnimeDownloadTask) {
         downloadsManager.removeDownload(DownloadedType(task.title, task.episode, MediaType.ANIME), false) {}
         Injekt.get<CrashlyticsInterface>().logException(
@@ -562,6 +570,9 @@ class AnimeDownloaderService : Service() {
                 }
                 return@withContext
             }
+            // What a failed download has to take back, while there is something
+            var discardPartial: (suspend () -> Unit)? = null
+            var savingInfo: Job? = null
             try {
                 val notifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     ContextCompat.checkSelfPermission(
@@ -593,6 +604,11 @@ class AnimeDownloaderService : Service() {
                     task.episode
                 ) ?: throw Exception("Failed to create output directory")
 
+                // A folder with files the index doesn't know may be from another install: it stays.
+                val entry = DownloadedType(task.title, task.episode, MediaType.ANIME)
+                val ownFolder = downloadsManager.queryDownload(entry) || outputDir.listFiles().isEmpty()
+                if (ownFolder) discardPartial = { discardFolder(entry) }
+
                 val extension = ffExtension!!.getFileExtension()
                 outputDir.findFile("${task.getTaskName().findValidName()}.${extension.first}")
                     ?.delete()
@@ -603,6 +619,7 @@ class AnimeDownloaderService : Service() {
                         "${task.getTaskName().findValidName()}.${extension.first}"
                     )
                         ?: throw Exception("Failed to create output file")
+                if (!ownFolder) discardPartial = { outputFile.delete() }
 
                 val percent = java.util.concurrent.atomic.AtomicInteger(0)
                 val lastPublishedPercent = java.util.concurrent.atomic.AtomicInteger(-1)
@@ -684,7 +701,7 @@ class AnimeDownloaderService : Service() {
                 currentTasks.find { it.getTaskName() == task.getTaskName() }?.sessionId =
                     ffTask
 
-                saveMediaInfo(task, baseOutputDir)
+                savingInfo = saveMediaInfo(task, baseOutputDir)
 
                 suspend fun announce(message: Int) {
                     val text = getString(message, task.title, task.episode)
@@ -702,6 +719,7 @@ class AnimeDownloaderService : Service() {
                         announce(R.string.episode_download_failed)
                         Logger.log("Download failed: ${ffExtension.getStackTrace(ffTask)}")
                         discardFailed(task)
+                        discardPartial = null
                         break
                     }
                     kotlinx.coroutines.delay(300.milliseconds)
@@ -734,6 +752,7 @@ class AnimeDownloaderService : Service() {
                     )
                     if (task.cancelled) return@withContext
                     downloadsManager.addDownload(downloadType)
+                    discardPartial = null
                     val size = downloadsManager.getSize(downloadType)
                     currentTasks.removeAll { it.getTaskName() == task.getTaskName() }
                     broadcastDownloadFinished(task.episode, task.sourceMedia?.id, size)
@@ -752,6 +771,10 @@ class AnimeDownloaderService : Service() {
                     snackString("Download failed: ${e.message}")
                     e.printStackTrace()
                     Injekt.get<CrashlyticsInterface>().logException(e)
+                    if (task.sessionId != -1L) runCatching { ffExtension?.cancelDownload(task.sessionId) }
+                    // It writes into the same folder
+                    if (discardPartial != null) runCatching { withTimeoutOrNull(10_000) { savingInfo?.join() } }
+                    runCatching { discardPartial?.invoke() }
                     if (!task.cancelled) {
                         broadcastDownloadFailed(task.episode, task.sourceMedia?.id)
                     }
@@ -770,7 +793,7 @@ class AnimeDownloaderService : Service() {
         }
     }
 
-    private fun CoroutineScope.saveMediaInfo(task: AnimeDownloadTask, directory: DocumentFile) {
+    private fun CoroutineScope.saveMediaInfo(task: AnimeDownloadTask, directory: DocumentFile): Job =
         launch(Dispatchers.IO) {
             try {
                 directory.findFile("media.json")?.forceDelete(this@AnimeDownloaderService)
@@ -827,7 +850,6 @@ class AnimeDownloaderService : Service() {
                 e.printStackTrace()
             }
         }
-    }
 
     /**
      * Reuse an existing image on disk when present; only hit the network if missing.
