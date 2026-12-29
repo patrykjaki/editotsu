@@ -54,4 +54,15 @@ class SleepTimerTest {
         assertEquals(SleepTimer.CHOICES_MINUTES.indexOf(-1), t.checkedChoice())
         assertNull(t.remainingMinutes(0L))
     }
+
+    @Test
+    fun `it knows whether this episode is the last one tonight`() {
+        val t = SleepTimer()
+        assertFalse(t.stopsWithin(60_000L, nowMs = 0L))
+        t.setMinutes(15, nowMs = 0L)
+        assertFalse(t.stopsWithin(60_000L, nowMs = 0L))
+        assertTrue(t.stopsWithin(60_000L, nowMs = 14 * 60_000L))
+        t.setEndOfEpisode()
+        assertTrue(t.stopsWithin(60_000L, nowMs = 0L))
+    }
 }
