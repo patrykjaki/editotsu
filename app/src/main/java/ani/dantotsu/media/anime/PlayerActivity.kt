@@ -458,17 +458,18 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         episodeTitle.onClosed = { hideSystemBars() }
         episodeTitle.overVideo = true
         customCastButton = playerView.findViewById(R.id.exo_cast)
+        PlayerLook.wearChosen()
         PlayerButtons.apply(playerView)
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
         val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
-        timeline.wavy = PlayerLook.chosen().lively
+        timeline.wavy = PlayerLook.worn.lively
         timeline.setPlayedColor(timelineColor)
         timeline.setScrubberColor(timelineColor)
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         torrentWait = playerView.findViewById(R.id.exo_torrent_wait)
-        if (PlayerLook.chosen().lively) {
+        if (PlayerLook.worn.lively) {
             LivelyControls.dress(playerView)
             (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
                 ?.setIndicatorColor(timelineColor)
@@ -1800,7 +1801,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun setBufferingState(buffering: Boolean) {
-        if (isBuffering && !buffering && PlayerLook.chosen().lively) LivelyControls.growFromLoader(exoPlay)
+        if (isBuffering && !buffering && PlayerLook.worn.lively) LivelyControls.growFromLoader(exoPlay)
         isBuffering = buffering
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
@@ -2622,7 +2623,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     private fun showSleepTimer(on: Boolean) {
-        if (PlayerLook.chosen().lively) exoSleepTimer.showActive(on) else exoSleepTimer.alpha = if (on) 0.6f else 1f
+        if (PlayerLook.worn.lively) exoSleepTimer.showActive(on) else exoSleepTimer.alpha = if (on) 0.6f else 1f
     }
 
     private fun showSleepTimerDialog() {

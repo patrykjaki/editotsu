@@ -34,7 +34,7 @@ enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val 
     companion object {
         /** The circle of the play button turns into a cookie while the video plays. */
         fun showPlaying(play: ImageButton, playing: Boolean) {
-            if (!PlayerLook.chosen().lively) return
+            if (!PlayerLook.worn.lively) return
             (play.parent as? MaterialCardView)?.run {
                 setCardBackgroundColor(Color.TRANSPARENT)
                 strokeWidth = 0

@@ -179,7 +179,7 @@ object LivelyControls {
 
 /** Marks a button of the icon rows whose function is on; only the lively look shows it. */
 fun ImageButton.showActive(on: Boolean) {
-    if (!PlayerLook.chosen().lively) return
+    if (!PlayerLook.worn.lively) return
     val accent = DarkOverlay.accent(context)
     backgroundTintList = null
     background = if (!on) null else InsetDrawable(
