@@ -1,6 +1,7 @@
 package ani.dantotsu.together
 
 import ani.dantotsu.together.RoomStatus.Phase
+import ani.dantotsu.together.jvm.jvmMd5
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +15,7 @@ class RoomSessionTest {
     private val address = RoomServer("watch.example.org", 8999)
 
     private inner class Person(val name: String, startMs: Long = 0, episode: String = "5", playing: Boolean = true, val wall: FakePlayer = FakePlayer(clock, startMs)) {
-        val session = RoomSession(server, clock) { _, _ -> null }
+        val session = RoomSession(server, clock, ::jvmMd5) { _, _ -> null }
         val player get() = wall
         val status get() = session.status.value
 
@@ -99,6 +100,24 @@ class RoomSessionTest {
         ann.press(false)
         bo.session.seekTo(60_000)
         clock.advance(6_000)
+        together(ann, bo)
+    }
+
+    @Test
+    fun `presses in quick succession all count`() {
+        val (ann, bo) = pair()
+        ann.press(false)
+        ann.press(true)
+        ann.session.seekTo(900_000)
+        ann.press(true)
+        clock.advance(6_000)
+        assertTrue(ann.player.playing)
+        assertTrue(ann.player.positionMs in 904_000..906_500)
+        together(ann, bo)
+        ann.press(true)
+        ann.press(false)
+        clock.advance(3_000)
+        assertFalse(ann.player.playing)
         together(ann, bo)
     }
 

@@ -118,6 +118,8 @@ class FakeServer(private val clock: FakeClock) : RoomConnector {
     var refuse: CloseReason? = null
     /** Accepts connections and never answers. */
     var silent = false
+    /** As its MD5. */
+    var password: String? = null
     var opened = 0
     val clients = mutableListOf<Client>()
     var playing = false
@@ -162,6 +164,10 @@ class FakeServer(private val clock: FakeClock) : RoomConnector {
     private fun receive(client: Client, message: JsonObject) {
         if (silent) return
         message["Hello"]?.jsonObject?.let { hello ->
+            if (password != null && hello["password"]?.jsonPrimitive?.content != password) {
+                client.give { putJsonObject("Error") { put("message", "Wrong password supplied") } }
+                return
+            }
             var name = hello["username"]!!.jsonPrimitive.content
             while (clients.any { it.name == name }) name += "_"
             client.name = name
@@ -175,6 +181,7 @@ class FakeServer(private val clock: FakeClock) : RoomConnector {
             set["file"]?.jsonObject?.let { client.file = it; tellUser(client, joined = false) }
             set["ready"]?.jsonObject?.let { client.ready = it["isReady"]!!.jsonPrimitive.booleanOrNull; tellReady(client) }
         }
+        message["Chat"]?.jsonPrimitive?.content?.let { text -> broadcast { putJsonObject("Chat") { put("message", text.take(150)); put("username", client.name) } } }
         if ("List" in message) client.give { putJsonObject("List") { putJsonObject(ROOM) {
             for (c in clients) putJsonObject(c.name) { put("file", c.file ?: buildJsonObject { }); put("isReady", c.ready?.let(::JsonPrimitive) ?: JsonNull) }
         } } }
@@ -200,15 +207,15 @@ class FakeServer(private val clock: FakeClock) : RoomConnector {
         if (seek || pauseChanged) {
             val at = client.position!!
             clients.forEach { it.position = at; it.updated = clock.nowMs }
+            // the time of the last look stays as it was, as on the real server
             roomPosition = at
-            roomUpdated = clock.nowMs
             setBy = client.name
-            clients.toList().forEach { sendState(it, seek, forced = true) }
+            clients.toList().forEach { sendState(it, seek, forced = at) }
         }
     }
 
     private fun tick(client: Client) {
-        clock.after(100) { fun next() { if (client.open) { sendState(client, seek = false, forced = false); clock.after(1_000) { next() } } }; next() }
+        clock.after(100) { fun next() { if (client.open) { sendState(client, seek = false); clock.after(1_000) { next() } } }; next() }
     }
 
     private fun position(): Double {
@@ -220,12 +227,12 @@ class FakeServer(private val clock: FakeClock) : RoomConnector {
         return roomPosition + if (playing) (clock.nowMs - roomUpdated) / 1000.0 else 0.0
     }
 
-    private fun sendState(client: Client, seek: Boolean, forced: Boolean) {
-        val at = position()
-        if (forced) client.serverIgnoring++
+    private fun sendState(client: Client, seek: Boolean, forced: Double? = null) {
+        val at = forced ?: position()
+        if (forced != null) client.serverIgnoring++
         val clientCounter = client.clientIgnoring
         client.clientIgnoring = 0
-        if (client.serverIgnoring != 0 && !forced) return
+        if (client.serverIgnoring != 0 && forced == null) return
         client.give { putJsonObject("State") {
             putJsonObject("ping") {
                 put("latencyCalculation", clock.nowMs / 1000.0)

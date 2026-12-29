@@ -11,6 +11,8 @@ data class RoomStatus(
     val waitingFor: List<String> = emptyList(),
     /** This player can't keep up with the room and was left alone; see [RoomSession.catchUp]. */
     val behind: Boolean = false,
+    /** The one person whose app takes no control from others; pause and play are only requests to them. */
+    val host: String? = null,
     /** Why the last room ended by itself. */
     val problem: Problem? = null,
 ) {
@@ -32,6 +34,9 @@ data class RoomMember(
     /** Same episode, but a file of clearly different length: scenes won't line up. */
     val otherCut: Boolean,
 )
+
+/** [id] counts up within the room. */
+data class RoomChat(val id: Long, val name: String, val text: String, val isMe: Boolean)
 
 sealed interface Problem {
     data object CannotConnect : Problem

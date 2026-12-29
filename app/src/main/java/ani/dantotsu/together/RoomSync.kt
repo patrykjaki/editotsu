@@ -13,6 +13,8 @@ class RoomSync {
     data class Update(val positionMs: Long, val playing: Boolean, val seek: Boolean, val by: String?)
 
     private var changesPending = 0
+    /** A change made here isn't confirmed yet; the server may drop another one until then. */
+    val changing get() = changesPending > 0
     private var serverCounter = 0
     private var serverTime: Double? = null
     var rttMs = 0L

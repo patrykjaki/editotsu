@@ -14,6 +14,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.zip.GZIPInputStream
@@ -198,6 +199,9 @@ internal class LineReader(private val input: InputStream, private val max: Int, 
         }
     }
 }
+
+fun jvmMd5(text: String): String =
+    MessageDigest.getInstance("MD5").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
 val JvmUnpack = Unpack { data, max ->
     runCatching {
