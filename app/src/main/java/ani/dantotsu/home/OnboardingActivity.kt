@@ -115,11 +115,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
     private val openBackupLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@registerForActivityResult
-            BackupRestore.restoreFromUriAsync(
-                activity = this,
-                uri = uri,
-                onBeforeRestart = { PrefManager.setVal(PrefName.OnboardingDone, true) },
-            )
+            BackupRestore.restoreFromUriAsync(this, uri)
         }
 
     private val notifPermissionLauncher =

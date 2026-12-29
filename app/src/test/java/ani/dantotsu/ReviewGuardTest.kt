@@ -144,4 +144,11 @@ class ReviewGuardTest {
             }
         assertTrue("ignored side space in ${ignored.map { it.name }}", ignored.isEmpty())
     }
+
+    @Test
+    fun `no restore starts the first setup again`() {
+        val apply = source("settings/data/BackupRestore.kt").substringAfter("private fun apply(")
+        val done = apply.indexOf("PrefName.OnboardingDone, true")
+        assertTrue(done >= 0 && done < apply.indexOf("ProcessRestart.restart("))
+    }
 }
