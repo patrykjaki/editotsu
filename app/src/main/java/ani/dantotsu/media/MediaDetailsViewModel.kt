@@ -46,6 +46,7 @@ import ani.dantotsu.parsers.MangaSources
 import ani.dantotsu.parsers.NovelSources
 import ani.dantotsu.parsers.OfflineAnimeParser
 import ani.dantotsu.parsers.OfflineMangaParser
+import ani.dantotsu.parsers.NovelParser
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.parsers.SourceLists
 import ani.dantotsu.parsers.VideoExtractor
@@ -1227,26 +1228,26 @@ class MediaDetailsViewModel : ViewModel() {
     suspend fun searchNovels(query: String, i: Int) {
         val position = if (i >= novelSources.list.size) 0 else i
         val source = novelSources[position]
-        tryWithSuspend(post = true) {
-            if (source != null) {
-                novelResponses.postValue(source.search(query))
-            }
-        }
+        novelResults(source) { it.search(query) }
     }
 
     suspend fun autoSearchNovels(media: Media) {
         val source = novelSources[media.selected?.sourceIndex ?: 0]
-        tryWithSuspend(post = true) {
-            if (source != null) {
-                novelResponses.postValue(source.sortedSearch(media))
-            }
-        }
+        novelResults(source) { it.sortedSearch(media) }
+    }
+
+    /** A failed search ends the loading too, and the page says that it failed. */
+    private suspend fun novelResults(source: NovelParser?, search: suspend (NovelParser) -> List<ShowResponse>) {
+        if (source == null) return
+        val found = tryWithSuspend(post = true) { search(source) }
+        source.searchFailed = found == null
+        novelResponses.postValue(found.orEmpty())
     }
 
     suspend fun loadNovelChapters(media: Media, i: Int, invalidate: Boolean = false) {
         if (!novelLoaded.containsKey(i) || invalidate) {
-            tryWithSuspend {
-                val source = novelSources[i]
+            val source = novelSources[i]
+            val done = tryWithSuspend {
                 if (source == null) {
                     novelLoaded[i] = emptyList()
                     return@tryWithSuspend
@@ -1277,6 +1278,12 @@ class MediaDetailsViewModel : ViewModel() {
                     )
                 }
                 novelLoaded[i] = chapterResponses
+            }
+            source?.searchFailed = done == null
+            if (done == null && !novelLoaded.containsKey(i)) {
+                // shown as failed but not kept, so the next visit asks again
+                novelChapters.postValue(novelLoaded.toMutableMap().apply { put(i, emptyList()) })
+                return
             }
         }
         novelChapters.postValue(novelLoaded)

@@ -50,6 +50,16 @@ class NavPillOrderTest {
     }
 
     @Test
+    fun `keyboard focus has the shape of the tab, not the system's box`() {
+        val pill = ExpressiveNavPill(ContextThemeWrapper(app, R.style.Theme_Dantotsu_Ocean))
+        val row = pill.findViewById<ViewGroup>(R.id.navPillRow)
+        (0 until row.childCount).map(row::getChildAt).forEach {
+            assertEquals(false, it.defaultFocusHighlightEnabled)
+            assertTrue(it.background.isStateful)
+        }
+    }
+
+    @Test
     fun `a tab the account doesn't have is dimmed and does nothing until it works again`() {
         PrefManager.setVal(PrefName.RescueMode, true)
         NavTab.save(listOf(NavTab.HOME, NavTab.FEED))

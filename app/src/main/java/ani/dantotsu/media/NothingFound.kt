@@ -19,21 +19,25 @@ import kotlinx.coroutines.launch
 enum class NothingFound(val message: Int, val action: Int? = null, val icon: Int? = null) {
     NO_DOWNLOADS(R.string.download_not_found),
     NO_EXTENSIONS(R.string.no_extensions_yet, R.string.open_extensions, R.drawable.ic_extension),
-    TRY_ANOTHER(R.string.source_not_found, R.string.try_another_source, R.drawable.ic_round_source_24);
+    TRY_ANOTHER(R.string.source_not_found, R.string.try_another_source, R.drawable.ic_round_source_24),
+
+    /** The source answered with an error, so it may have the title all the same. */
+    SEARCH_FAILED(R.string.source_search_failed, R.string.try_another_source, R.drawable.ic_round_source_24);
 
     companion object {
         private val BUILT_IN = setOf("Local", "Downloaded")
 
-        fun of(sources: List<String>, downloads: Boolean): NothingFound = when {
+        fun of(sources: List<String>, downloads: Boolean, failed: Boolean = false): NothingFound = when {
             downloads -> NO_DOWNLOADS
             sources.all { it in BUILT_IN } -> NO_EXTENSIONS
+            failed -> SEARCH_FAILED
             else -> TRY_ANOTHER
         }
     }
 }
 
-fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<String>, downloads: Boolean) {
-    val hasSources = sourceEmpty.show(type, sources, downloads, sourceCard)
+fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<String>, downloads: Boolean, failed: Boolean) {
+    val hasSources = sourceEmpty.show(type, sources, downloads, sourceCard, failed)
     // a bell and list options for no list; the button that helps came out behind the tab bar
     sourceListHeader.isVisible = false
     sourceCard.sourceMatchRow.isVisible = hasSources
@@ -54,8 +58,9 @@ fun ItemSourceEmptyBinding.show(
     sources: List<String>,
     downloads: Boolean,
     card: ItemSourceCardBinding,
+    failed: Boolean,
 ): Boolean {
-    val state = NothingFound.of(sources, downloads)
+    val state = NothingFound.of(sources, downloads, failed)
     root.isVisible = true
     sourceNotFound.setText(state.message)
     keepAboveTabs()

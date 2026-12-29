@@ -351,6 +351,7 @@ class MangaReadAdapter(
                     MediaType.MANGA,
                     mangaReadSources.names,
                     mangaReadSources[media.selected!!.sourceIndex] is OfflineMangaParser,
+                    mangaReadSources[media.selected!!.sourceIndex].searchFailed,
                 )
                 if (PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     // indexes into mangaReadSources.names; the dropdown list leaves out "Local"

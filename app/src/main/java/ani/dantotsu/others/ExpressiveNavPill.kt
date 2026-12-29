@@ -65,6 +65,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
     private var moving: TabMove? = null
     /** The tab let go last: the others stay faded under it until it has slid away from them. */
     private var landing = NO_SLOT
+    /** The tab dragged over the bar from the tiles; the highlight marks the place it takes. */
+    private var dragged = NO_SLOT
 
     /** A tab held and pulled along. [places] are the positions there are, [shown] who would stand there if let go now. */
     private class TabMove(val slot: Int, val places: List<Float>, var shown: List<Int>) {
@@ -132,7 +134,10 @@ class ExpressiveNavPill @JvmOverloads constructor(
         incognitoBadge = findViewById(R.id.navProfileIncognitoBadge)
 
         applyThemeSurface(d)
-        (tabs.map { it.container } + profileSlot).forEach(ExpressivePillHelper::squishOnPress)
+        (tabs.map { it.container } + profileSlot).forEach {
+            ExpressivePillHelper.squishOnPress(it)
+            ExpressivePillHelper.showFocusAsPill(it)
+        }
 
         tabs.forEachIndexed { slot, tab ->
             tab.container.setOnClickListener {
@@ -400,9 +405,17 @@ class ExpressiveNavPill @JvmOverloads constructor(
                 tab.translationX = (seenAt[slot] - left).coerceIn(room) - tab.left
                 slideTab(slot, tab.left.toFloat())
             }
-            if (selectedSlot != NO_SLOT) indicatorFollowsTab()
+            if (dragged != NO_SLOT) moveIndicatorToSlot(dragged, animate = animatorsEnabled(context))
+            else if (selectedSlot != NO_SLOT) indicatorFollowsTab()
             duckUnderHeldTab()
         }
+    }
+
+    private fun markDragged(slot: Int) {
+        if (dragged == slot) return
+        dragged = slot
+        // a tab that comes in only has its place after the next layout, see showOrder
+        if (slot == NO_SLOT || !row.isLayoutRequested) moveIndicatorToSlot(if (slot == NO_SLOT) selectedSlot else slot, animate = false)
     }
 
     /** A tab from the tiles under the bar: it already stands where it would land while it is over the bar. */
@@ -416,13 +429,18 @@ class ExpressiveNavPill @JvmOverloads constructor(
                     ViewCompat.performHapticFeedback(this, HapticFeedbackConstantsCompat.CLOCK_TICK)
                     showOrder(shown)
                 }
+                markDragged(tab.ordinal)
                 if (event.action == DragEvent.ACTION_DROP) {
+                    markDragged(NO_SLOT)
                     NavTab.save(shown.map(NavTab.entries::get))
                     onArranged?.invoke()
                 }
             }
             // dropped somewhere else, or on its way there; after a drop this is the saved order already
-            DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> showOrder(NavTab.shown().map { it.ordinal })
+            DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> {
+                markDragged(NO_SLOT)
+                showOrder(NavTab.shown().map { it.ordinal })
+            }
         }
         return true
     }

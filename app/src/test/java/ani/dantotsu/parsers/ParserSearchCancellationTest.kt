@@ -101,11 +101,16 @@ class ParserSearchCancellationTest {
     }
 
     @Test
-    fun `both paths failing keeps safe empty result`() {
+    fun `both paths failing is an error, not an empty result`() {
         val source = SearchFake(
             searchThrows = IllegalStateException("broken"),
             legacyThrows = IllegalStateException("also broken")
         )
-        assertTrue(searchNames(source).isEmpty())
+        try {
+            searchNames(source)
+            fail("expected the source's error")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message.orEmpty().contains("broken"))
+        }
     }
 }

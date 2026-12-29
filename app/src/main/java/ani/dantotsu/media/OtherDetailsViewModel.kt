@@ -25,6 +25,7 @@ import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.media.calendar.CalendarWeek
 import ani.dantotsu.media.calendar.WeeklyBroadcast
 import ani.dantotsu.media.manga.Manga
+import ani.dantotsu.others.LatestLoad
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -292,17 +293,19 @@ class OtherDetailsViewModel : ViewModel() {
     private var cachedDubAnilistIds: Set<Int>? = null
     private var cachedDubMalIds: Set<Int>? = null
     private val calendar: MutableLiveData<Map<String, MutableList<Media>>> = MutableLiveData(null)
+    private val calendarLoad = LatestLoad()
     fun getCalendar(): LiveData<Map<String, MutableList<Media>>> = calendar
     suspend fun loadCalendar(showOnlyLibrary: Boolean = false, showOnlyDubbed: Boolean = false) {
-        val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-        if (rescueMode) {
-            loadCalendarFromJikan(showOnlyLibrary, showOnlyDubbed)
-        } else {
-            loadCalendarFromAnilist(showOnlyLibrary, showOnlyDubbed)
-        }
+        calendarLoad.run(
+            load = {
+                if (PrefManager.getVal(PrefName.RescueMode)) loadCalendarFromJikan(showOnlyLibrary, showOnlyDubbed)
+                else loadCalendarFromAnilist(showOnlyLibrary, showOnlyDubbed)
+            },
+            show = calendar::postValue,
+        )
     }
 
-    private suspend fun loadCalendarFromAnilist(showOnlyLibrary: Boolean, showOnlyDubbed: Boolean) {
+    private suspend fun loadCalendarFromAnilist(showOnlyLibrary: Boolean, showOnlyDubbed: Boolean): Map<String, MutableList<Media>> {
         var fresh: Pair<Map<String, MutableList<Media>>, Map<String, MutableList<Media>>>? = null
         if (cachedAllCalendarData == null || cachedLibraryCalendarData == null) {
             val curr = System.currentTimeMillis() / 1000
@@ -355,10 +358,10 @@ class OtherDetailsViewModel : ViewModel() {
         if (showOnlyDubbed) {
             cacheToUse = applyDubFilter(cacheToUse, rescueMode = false)
         }
-        calendar.postValue(withAllDays(cacheToUse))
+        return withAllDays(cacheToUse)
     }
 
-    private suspend fun loadCalendarFromJikan(showOnlyLibrary: Boolean, showOnlyDubbed: Boolean) {
+    private suspend fun loadCalendarFromJikan(showOnlyLibrary: Boolean, showOnlyDubbed: Boolean): Map<String, MutableList<Media>> {
         var fresh: Pair<Map<String, MutableList<Media>>, Map<String, MutableList<Media>>>? = null
         if (cachedAllCalendarData == null || cachedLibraryCalendarData == null) {
             val jikan = MAL.jikan
@@ -452,7 +455,7 @@ class OtherDetailsViewModel : ViewModel() {
         if (showOnlyDubbed) {
             cacheToUse = applyDubFilter(cacheToUse, rescueMode = true)
         }
-        calendar.postValue(withAllDays(cacheToUse))
+        return withAllDays(cacheToUse)
     }
 
     /** airing times in the phone's own 12- or 24-hour setting, not the language's default */

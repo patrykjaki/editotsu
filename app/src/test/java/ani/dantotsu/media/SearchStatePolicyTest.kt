@@ -64,6 +64,21 @@ class SearchStatePolicyTest {
     }
 
     @Test
+    fun `the prompt waits for the genre tiles`() {
+        assertFalse(SearchStatePolicy.showsIdlePrompt(hasHistory = false, hasGenres = false, genresPending = true))
+        assertTrue(SearchStatePolicy.showsIdlePrompt(hasHistory = false, hasGenres = false, genresPending = false))
+        assertFalse(SearchStatePolicy.showsIdlePrompt(hasHistory = false, hasGenres = true, genresPending = false))
+        assertFalse(SearchStatePolicy.showsIdlePrompt(hasHistory = true, hasGenres = false, genresPending = false))
+    }
+
+    @Test
+    fun `results of an older search don't answer a newer one`() {
+        assertTrue(SearchStatePolicy.answers("Frieren", " Frieren "))
+        assertTrue(SearchStatePolicy.answers(null, ""))
+        assertFalse(SearchStatePolicy.answers("Frie", "Frieren"))
+    }
+
+    @Test
     fun `addHistoryEntry trims, deduplicates to newest, and evicts oldest past cap`() {
         val initial = listOf(
             SearchHistory("Oldest", 10L),

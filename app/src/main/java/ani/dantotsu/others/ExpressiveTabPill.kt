@@ -180,6 +180,7 @@ class ExpressiveTabPill @JvmOverloads constructor(
             row.addView(slot, lp)
 
             ExpressivePillHelper.squishOnPress(slot)
+            ExpressivePillHelper.showFocusAsPill(slot)
             slot.setOnClickListener {
                 ViewCompat.performHapticFeedback(slot, HapticFeedbackConstantsCompat.CLOCK_TICK)
                 if (selectedIndex == idx) {

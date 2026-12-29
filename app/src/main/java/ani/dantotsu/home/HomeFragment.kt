@@ -336,8 +336,11 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         //List Images
         model.getListImages().observe(viewLifecycleOwner) {
             if (it.isNotEmpty()) {
-                binding.homeAnimeListImage.loadImage(it.getOrNull(0) ?: "https://bit.ly/31bsIHq")
-                binding.homeMangaListImage.loadImage(it.getOrNull(1) ?: "https://bit.ly/2ZGfcuG")
+                listOf(binding.homeAnimeListImage, binding.homeMangaListImage).forEachIndexed { i, image ->
+                    val banner = it.getOrNull(i)
+                    if (banner.isNullOrEmpty()) image.setImageResource(R.drawable.linear_gradient_bg)
+                    else image.loadImage(banner)
+                }
             }
         }
 

@@ -334,6 +334,7 @@ class NovelReadAdapter(
         val names = novelReadSources.names
         val hasSources = binding.sourceEmpty.show(
             MediaType.NOVEL, names, downloads = names.getOrNull(fragment.source) == "Downloaded", binding.sourceCard,
+            failed = novelReadSources[fragment.source]?.searchFailed == true,
         )
         if (!hasSources) binding.chaptersHeaderRow.isVisible = false
     }

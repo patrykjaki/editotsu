@@ -133,6 +133,9 @@ class NoInternet : AppCompatActivity() {
         }
         navbar.setSelectedPagerIndex(selectedOption, animate = false)
         mainViewPager.setCurrentItem(selectedOption, false)
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_DROPPED, false)) {
+            binding.root.post { if (!isFinishing) snackString(getString(R.string.no_internet_connection), this) }
+        }
     }
 
     override fun onStart() {
@@ -215,6 +218,9 @@ class NoInternet : AppCompatActivity() {
 
     companion object {
         private const val STATE_TAB = "tab"
+
+        /** The app was asked for a title that can't be opened without internet: say so. */
+        const val EXTRA_DROPPED = "dropped"
 
         /** To the offline pages; the online task is replaced, so toggling doesn't stack pages. */
         fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(

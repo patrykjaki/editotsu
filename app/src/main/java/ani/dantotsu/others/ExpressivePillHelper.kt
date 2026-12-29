@@ -1,6 +1,7 @@
 package ani.dantotsu.others
 
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.View
 import android.view.animation.OvershootInterpolator
 import com.google.android.material.color.MaterialColors
@@ -59,6 +60,21 @@ internal object ExpressivePillHelper {
             )
             addState(intArrayOf(), scaleTo(1f, 260L, OvershootInterpolator(2.2f)))
         }
+    }
+
+    /** Keyboard focus in the slot's own pill shape; the system's default is a square box over the round bar. */
+    fun showFocusAsPill(slot: View) {
+        val density = slot.resources.displayMetrics.density
+        val ring = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 22f * density
+            setStroke(
+                (2f * density).toInt().coerceAtLeast(1),
+                MaterialColors.getColor(slot, com.google.android.material.R.attr.colorSecondary),
+            )
+        }
+        slot.defaultFocusHighlightEnabled = false
+        slot.background = StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_focused), ring) }
     }
 
     /** Scales the indicator pill up during thumb-scrubbing and springs it back on release. */

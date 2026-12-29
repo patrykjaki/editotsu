@@ -57,7 +57,7 @@ class LnReaderNovelParser(
             }
         } catch (e: Exception) {
             Logger.log("LnReaderNovelParser[${plugin.id}].search error: ${e.message}")
-            emptyList()
+            throw e
         }
     }
 

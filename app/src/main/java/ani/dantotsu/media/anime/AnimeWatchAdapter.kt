@@ -444,6 +444,7 @@ class AnimeWatchAdapter(
                     MediaType.ANIME,
                     watchSources.names,
                     watchSources[media.selected!!.sourceIndex] is OfflineAnimeParser,
+                    watchSources[media.selected!!.sourceIndex].searchFailed,
                 )
                 if (PrefManager.getVal(PrefName.SearchSources) && autoSelect) {
                     // indexes into watchSources.names; the dropdown list leaves out "Local"

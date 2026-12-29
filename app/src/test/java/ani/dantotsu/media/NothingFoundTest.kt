@@ -16,6 +16,13 @@ class NothingFoundTest {
     }
 
     @Test
+    fun anErrorIsNotCalledNothingFound() {
+        assertEquals(NothingFound.SEARCH_FAILED, NothingFound.of(listOf("Source"), downloads = false, failed = true))
+        assertEquals(NothingFound.NO_EXTENSIONS, NothingFound.of(listOf("Local"), downloads = false, failed = true))
+        assertEquals(NothingFound.NO_DOWNLOADS, NothingFound.of(listOf("Source"), downloads = true, failed = true))
+    }
+
+    @Test
     fun downloadsAskForNoSource() {
         assertEquals(NothingFound.NO_DOWNLOADS, NothingFound.of(listOf("Source", "Local", "Downloaded"), downloads = true))
     }
