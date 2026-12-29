@@ -253,6 +253,33 @@ class EpisodePlaybackSessionTest {
         } finally { lane.close() }
     }
 
+    @Test fun whileCastingTheTvPositionIsSavedAndCompletesTheEpisode() {
+        val a = SpeedFixture(); val b = SpeedFixture()
+        try {
+            val tv = RemoteProgress()
+            val session = EpisodePlaybackSession(tv::of)
+            val saved = mutableMapOf<String, Long>()
+            session.bind("A", a.engine)
+            tv.begin(a.engine)
+            tv.record(1300000L, 1440000L)
+            tv.record(0L, 0L) // the receiver finished and forgot the item
+            session.savePosition { key, position -> saved[key] = position }
+            assertEquals(1300000L, saved["A"])
+            assertEquals(1300000L, session.resumePosition("A", 5L))
+            assertTrue(session.progress("A")!!.isComplete(0.8f))
+
+            // the next episode never takes over the place of the one before
+            session.bind("B", b.engine)
+            assertEquals(0L, session.progress("B")!!.positionMs)
+            tv.begin(b.engine)
+            assertFalse(session.progress("B")!!.isComplete(0.8f))
+
+            tv.record(1300000L, 1440000L)
+            tv.end()
+            assertEquals(0L, session.progress("B")!!.positionMs)
+        } finally { a.close(); b.close() }
+    }
+
     @Test fun allListenerKindsAreRejectedForRetiredBinding() {
         val fixture = SpeedFixture()
         try {

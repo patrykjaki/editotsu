@@ -249,7 +249,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private var playbackPosition: Long = 0
     private var torrentResolveJob: Job? = null
 
-    private val playbackSession = EpisodePlaybackSession()
+    private val playbackSession = EpisodePlaybackSession { engine ->
+        if (this::castManager.isInitialized) castManager.remoteProgress(engine) else null
+    }
     private var isFullscreen: Int = 0
 
     // Theme mode: AnimeThemes openings/endings in this player. No episode list, resume,

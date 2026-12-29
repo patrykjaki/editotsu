@@ -5,6 +5,7 @@ import ani.dantotsu.snackString
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -60,6 +61,9 @@ class PlayerCastManager(
     // The engine whose media was handed to the receiver, not the next local episode.
     private var remotePlaybackEngine: PlaybackEngine? = null
     private var playbackCoordinator: PlaybackCoordinator? = null
+    private val remoteProgress = RemoteProgress()
+    /** The address handed to the receiver; it still reports the previous item until it loaded this one. */
+    private var remoteUri: Uri? = null
 
     override var castScreenView: CastScreenView? = null
 
@@ -90,6 +94,7 @@ class PlayerCastManager(
                     currentPositionMs = cp.currentPosition.coerceAtLeast(0L)
                     currentDurationMs = cp.duration.coerceAtLeast(0L)
                     isBuffering = cp.playbackState == Player.STATE_BUFFERING
+                    recordRemoteProgress()
                     castScreenView?.updateProgress(currentPositionMs, currentDurationMs)
                     castScreenView?.updatePlaybackState(cp.isPlaying, isBuffering)
                 }
@@ -103,6 +108,7 @@ class PlayerCastManager(
     private val remoteProgressListener = RemoteMediaClient.ProgressListener { progressMs, durationMs ->
         currentPositionMs = progressMs.coerceAtLeast(0L)
         currentDurationMs = durationMs.coerceAtLeast(0L)
+        recordRemoteProgress()
         castScreenView?.updateProgress(currentPositionMs, currentDurationMs)
     }
 
@@ -298,6 +304,19 @@ class PlayerCastManager(
         return sendToReceiver(mediaItem, startPositionMs)
     }
 
+    private fun recordRemoteProgress() {
+        val cp = castPlayer ?: return
+        if (cp.playbackState != Player.STATE_READY) return
+        val uri = cp.currentMediaItem?.localConfiguration?.uri
+        if (uri == null || uri != remoteUri) return
+        remoteProgress.record(cp.currentPosition, cp.duration)
+    }
+
+    override fun remoteProgress(engine: PlaybackEngine): RemoteProgress.Sample? {
+        recordRemoteProgress()
+        return remoteProgress.of(engine)
+    }
+
     override fun isRemotePlaying(): Boolean = castPlayer?.isPlaying == true
 
     override fun isCasting(): Boolean = castPlayer?.isCastSessionAvailable == true && castPlayer?.currentMediaItem != null
@@ -421,6 +440,8 @@ class PlayerCastManager(
         val proxiedItem = getProxiedMediaItem(item, currentVideo)
 
         remotePlaybackEngine = playbackEngine
+        remoteProgress.begin(playbackEngine)
+        remoteUri = proxiedItem.localConfiguration?.uri
         cast.setMediaItem(proxiedItem, positionMs)
         cast.prepare()
         cast.play()
@@ -482,6 +503,7 @@ class PlayerCastManager(
             playbackCoordinator?.setPlaybackTarget(PlaybackTarget.LOCAL)
         }
         onSessionEndedListener?.invoke(remotePlaybackEngine, resumePosition, wasPlaying)
+        remoteProgress.end()
     }
 
     @Volatile
@@ -491,6 +513,7 @@ class PlayerCastManager(
         isReleased = true
         pendingCastButtonSetup = null
         remotePlaybackEngine = null
+        remoteProgress.end()
         stopProgressTracking()
         try {
             castContext?.sessionManager?.currentCastSession?.remoteMediaClient
