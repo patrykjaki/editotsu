@@ -10,4 +10,7 @@
     <dimen name="progress_bar_wave">2dp</dimen>
     <dimen name="progress_wave_speed">12dp</dimen>
     <dimen name="navbar_bottom_margin">24dp</dimen>
+
+    <!-- Title page in landscape: on a phone the status button has to end above the tabs; tall screens have 288dp -->
+    <dimen name="title_banner_landscape">208dp</dimen>
 </resources>

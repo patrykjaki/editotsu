@@ -651,6 +651,12 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                         val trailerId = media.trailer!!
 
                         addJavascriptInterface(object {
+                            /** The video was deleted: no card instead of an empty one. */
+                            @android.webkit.JavascriptInterface
+                            fun trailerGone() {
+                                bind.root.post { bind.root.isVisible = false }
+                            }
+
                             @android.webkit.JavascriptInterface
                             fun loadVideo() {
                                 val trailerHtml = """
@@ -754,11 +760,22 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                                         margin-left: 4px;
                                     }
                                 </style>
+                                <script>
+                                    // a size that doesn't exist comes as a grey 120 px picture, a deleted video has no other
+                                    function missing(img) { if (!smaller(img)) Android.trailerGone(); }
+                                    // no connection says nothing about the video: the card stays
+                                    function failed(img) { smaller(img); }
+                                    function smaller(img) {
+                                        if (img.src.indexOf('maxresdefault') < 0) return false;
+                                        img.src = 'https://img.youtube.com/vi/$trailerId/hqdefault.jpg';
+                                        return true;
+                                    }
+                                </script>
                             </head>
                             <body>
                                 <div class="thumbnail-container" onclick="Android.loadVideo()">
                                     <img class="thumbnail" src="https://img.youtube.com/vi/$trailerId/maxresdefault.jpg"
-                                         onerror="this.src='https://img.youtube.com/vi/$trailerId/hqdefault.jpg'" alt="Trailer">
+                                         onload="if (this.naturalWidth <= 120) missing(this)" onerror="failed(this)" alt="Trailer">
                                     <div class="play-button">
                                         <div class="play-icon"></div>
                                     </div>

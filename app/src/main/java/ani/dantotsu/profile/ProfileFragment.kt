@@ -149,12 +149,12 @@ class ProfileFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
         favCharacter.clear()
         user.favourites?.characters?.nodes?.forEach { i ->
-            favCharacter.add(Character(i.id, i.name.full, i.image.large, i.image.large, "", i.isFavourite))
+            favCharacter.add(Character(i.id, i.name.shown, i.image.large, i.image.large, "", i.isFavourite))
         }
 
         favStaff.clear()
         user.favourites?.staff?.nodes?.forEach { i ->
-            favStaff.add(Author(i.id, i.name.full, i.image.large, "", isFav = i.isFavourite))
+            favStaff.add(Author(i.id, i.name.shown, i.image.large, "", isFav = i.isFavourite))
         }
 
         setFavPeople()

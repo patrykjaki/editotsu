@@ -176,4 +176,25 @@ class UserListFilterBehaviourTest {
         assertEquals(ListSort.DEFAULT, ListSort.fromPref("popularity"))
         ListSort.entries.forEach { assertEquals(it, ListSort.fromPref(it.prefKey)) }
     }
+
+    @Test
+    fun `a list with its own sort leaves the others on the shared one`() {
+        val items = listOf(media(1, name = "B", userScore = 90), media(2, name = "A", userScore = 50))
+        val filter = UserListFilter(sort = ListSort.SCORE)
+        filter.listSorts["Planning"] = ListSort.TITLE
+        filter.clearFilters(keepQuery = false)
+        val sorted = UserListFilterPolicy.apply(
+            mapOf("Watching" to items, "Planning" to items), filter, rescue = false, adultEnabled = false,
+        ).mapValues { (_, list) -> list.map { it.id } }
+        assertEquals(listOf(1, 2), sorted["Watching"])
+        assertEquals(listOf(2, 1), sorted["Planning"])
+        assertEquals(ListSort.SCORE, filter.sortOf(null))
+    }
+
+    @Test
+    fun `saved list sorts survive any list name`() {
+        val sorts = mapOf("Watching" to ListSort.TITLE, "a|b" to ListSort.UPDATED, "All" to ListSort.DEFAULT)
+        assertEquals(sorts, ListSort.decode(ListSort.encode(sorts)))
+        assertTrue(ListSort.decode(setOf("broken")).isEmpty())
+    }
 }

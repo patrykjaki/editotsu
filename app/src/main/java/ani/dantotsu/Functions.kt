@@ -72,6 +72,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.AttrRes
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat.getSystemService
@@ -1026,7 +1027,18 @@ fun TextView.onDone(action: () -> Unit) = setOnEditorActionListener { _, id, eve
     true
 }
 
-fun ImageView.loadImage(url: String?, size: Int = 0) {
+/** A title's cover, with the grey block of a loading page until it is there: some take seconds. */
+fun ImageView.loadCover(url: String?) {
+    if (url.isNullOrEmpty()) {
+        tryWith { Glide.with(this.context).clear(this) } // or a late load covers it
+        setImageResource(R.drawable.skeleton_cover_placeholder)
+    } else {
+        // the view's own context: the grey follows its theme
+        loadImage(url, placeholder = AppCompatResources.getDrawable(context, R.drawable.skeleton_cover_placeholder))
+    }
+}
+
+fun ImageView.loadImage(url: String?, size: Int = 0, placeholder: Drawable? = null) {
     if (isAnilistDefaultPersonImage(url)) {
         tryWith { Glide.with(this.context).clear(this) }
         setImageDrawable(createPersonPlaceholderDrawable(this.context))
@@ -1038,14 +1050,14 @@ fun ImageView.loadImage(url: String?, size: Int = 0) {
         if (localFile?.exists() == true) {
             loadLocalImage(localFile, size)
         } else {
-            loadImage(FileUrl(url), size)
+            loadImage(FileUrl(url), size, size, placeholder)
         }
     }
 }
 
 fun ImageView.loadImage(file: FileUrl?, size: Int = 0) = loadImage(file, width = size, height = size)
 
-fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
+fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0, placeholder: Drawable? = null) {
     if (isAnilistDefaultPersonImage(file?.url)) {
         tryWith { Glide.with(this.context).clear(this) }
         setImageDrawable(createPersonPlaceholderDrawable(this.context))
@@ -1059,6 +1071,7 @@ fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
             } else {
                 val glideUrl = GlideUrl(file.url) { file.headers }
                 Glide.with(this.context).load(glideUrl).transition(withCrossFade())
+                    .placeholder(placeholder)
                     .override(width, height)
                     .into(this)
             }

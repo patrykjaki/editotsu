@@ -12,6 +12,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -36,6 +37,7 @@ import ani.dantotsu.databinding.ItemMediaCompactBinding
 import ani.dantotsu.databinding.ItemMediaLargeBinding
 import ani.dantotsu.databinding.ItemMediaPageBinding
 import ani.dantotsu.databinding.ItemMediaPageSmallBinding
+import ani.dantotsu.loadCover
 import ani.dantotsu.loadImage
 import ani.dantotsu.setAnimation
 import ani.dantotsu.setSafeOnClickListener
@@ -211,7 +213,7 @@ class MediaAdaptor(
                             topMargin = 0
                         }
                         b.itemCompactProgressContainer.background = null
-                        b.itemCompactImage.loadImage(media.cover)
+                        b.itemCompactImage.loadCover(media.cover)
                         bindPlayButton(b, media)
                         b.itemCompactTitle.text = media.userPreferredName
                         val titles = PrefManager.getVal<Boolean>(PrefName.CoverTitles)
@@ -271,7 +273,7 @@ class MediaAdaptor(
                 val media = mediaList?.get(position)
                 animateOnce(b.root, position, media)
                 if (media != null) {
-                    b.itemCompactImage.loadImage(media.cover)
+                    b.itemCompactImage.loadCover(media.cover)
                     blurImage(b.itemCompactBanner, media.banner ?: media.cover)
                     b.itemCompactOngoing.isVisible =
                         media.status == b.root.context.getString(R.string.status_releasing)
@@ -858,6 +860,8 @@ class MediaAdaptor(
 
     fun getBitmapFromImageView(imageView: ImageView): Bitmap? {
         val drawable = imageView.drawable ?: return null
+        // still the grey block of [loadCover]: no colours to take from it
+        if (drawable is GradientDrawable) return null
 
         // If the drawable is a BitmapDrawable, then just get the bitmap
         if (drawable is BitmapDrawable) {

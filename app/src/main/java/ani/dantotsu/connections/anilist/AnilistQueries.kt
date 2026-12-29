@@ -299,7 +299,7 @@ class AnilistQueries {
 
                         media.trailer = fetchedMedia.trailer?.let { i ->
                             if (i.site != null && i.site.toString() == "youtube")
-                                i.id.toString().trim('"')
+                                i.id?.trim('"')?.takeIf { it.isNotBlank() }
                             else null
                         }
 
@@ -334,7 +334,7 @@ class AnilistQueries {
                                     media.characters?.add(
                                         Character(
                                             id = id,
-                                            name = i.node?.name?.userPreferred,
+                                            name = i.node?.name?.shown,
                                             image = i.node?.image?.medium,
                                             banner = media.banner ?: media.cover,
                                             isFav = i.node?.isFavourite ?: false,
@@ -1433,7 +1433,7 @@ class AnilistQueries {
         sorted["All"] = all
         val listSort: String? = if (anime) PrefManager.getVal(PrefName.AnimeListSortOrder)
         else PrefManager.getVal(PrefName.MangaListSortOrder)
-        val sort = listSort ?: sortOrder ?: options?.rowOrder
+        val sort = sortOrder ?: listSort ?: options?.rowOrder
         for (i in sorted.keys) {
             when (sort) {
                 "score" -> sorted[i]?.sortWith { b, a ->
@@ -2302,7 +2302,7 @@ Page(page:$page,perPage:50) {
         executeQuery<Query.Character>(query, force = true)?.data?.character?.let { i ->
             return Character(
                 id = i.id,
-                name = i.name?.full ?: i.name?.userPreferred,
+                name = i.name?.shown,
                 image = i.image?.large ?: i.image?.medium,
                 banner = character.banner,
                 role = character.role,
@@ -2442,7 +2442,7 @@ Page(page:$page,perPage:50) {
                     characters.add(
                         Character(
                             i.id,
-                            i.name?.userPreferred,
+                            i.name?.shown,
                             i.image?.large,
                             i.image?.medium,
                             "",
@@ -2712,7 +2712,7 @@ internal fun escapeGraphqlString(raw: String): String =
 /** Without a role: it is not shown as part of one title. */
 private fun ani.dantotsu.connections.anilist.api.Character.toCharacter() = Character(
     id,
-    name?.full,
+    name?.shown,
     image?.medium ?: image?.large,
     null,
     null.toString(),

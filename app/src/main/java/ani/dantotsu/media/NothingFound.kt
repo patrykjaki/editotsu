@@ -1,12 +1,19 @@
 package ani.dantotsu.media
 
 import android.content.Intent
+import androidx.core.view.doOnAttach
 import androidx.core.view.isVisible
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemMediaSourceBinding
 import ani.dantotsu.databinding.ItemSourceCardBinding
 import ani.dantotsu.databinding.ItemSourceEmptyBinding
 import ani.dantotsu.settings.ExtensionsActivity
+import ani.dantotsu.toPx
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the Watch and Read tabs offer when the picked source has nothing for the title. */
 enum class NothingFound(val message: Int, val action: Int? = null, val icon: Int? = null) {
@@ -51,6 +58,7 @@ fun ItemSourceEmptyBinding.show(
     val state = NothingFound.of(sources, downloads)
     root.isVisible = true
     sourceNotFound.setText(state.message)
+    keepAboveTabs()
     tryAnotherSourceButton.isVisible = state.action != null
     state.action?.let { tryAnotherSourceButton.setText(it) }
     state.icon?.let { tryAnotherSourceButton.setIconResource(it) }
@@ -65,4 +73,21 @@ fun ItemSourceEmptyBinding.show(
         }
     }
     return state != NothingFound.NO_EXTENSIONS
+}
+
+/** The button that helps can end behind the tabs at the bottom: the header makes room for it then. */
+private fun ItemSourceEmptyBinding.keepAboveTabs() = root.doOnAttach {
+    val page = root.findViewTreeLifecycleOwner() ?: return@doOnAttach
+    page.lifecycleScope.launch {
+        // another source may be tried right away, and a tab beside this one must not move the page
+        delay(500)
+        page.withResumed {
+            val details = (root.context as? MediaDetailsActivity)?.takeIf { it.bindingReady }?.binding
+            if (details != null && root.isShown && details.mediaBottomBar.isShown) {
+                val button = IntArray(2).also(faqbutton::getLocationInWindow)
+                val tabs = IntArray(2).also(details.mediaBottomBar::getLocationInWindow)
+                if (button[1] + faqbutton.height + 8.toPx > tabs[1]) details.mediaAppBar.setExpanded(false, true)
+            }
+        }
+    }
 }
