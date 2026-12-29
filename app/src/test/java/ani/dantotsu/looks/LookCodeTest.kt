@@ -138,7 +138,8 @@ class LookCodeTest {
                     LookField.Kind.FLAG -> Flag(true)
                     LookField.Kind.PICK -> Pick(1)
                     LookField.Kind.WORD -> Word("#FFFFFF")
-                    LookField.Kind.NAMES -> Names(List(20) { "a_long_name_$it" })
+                    // the rows of Home are numbers
+                    LookField.Kind.NAMES -> Names(List(20) { if (field == LookField.HOME_ROWS) "$it" else "a_long_name_$it" })
                 }
             },
         )
