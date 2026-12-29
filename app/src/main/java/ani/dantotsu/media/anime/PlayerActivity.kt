@@ -1639,20 +1639,20 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         torrentWait?.isVisible = text != null && isBuffering && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode)
     }
 
-    private var deadTorrentWatch: Pair<String, ani.dantotsu.torrent.DeadTorrentWatch>? = null
+    private var deadTorrentWatch: Pair<TorrentRelayLink, ani.dantotsu.torrent.DeadTorrentWatch>? = null
 
     private fun startTorrentBandPolling(link: TorrentRelayLink?) {
         stopTorrentBandPolling()
         activeTorrentLink = link
         if (link == null) return
         val torrentManager = Injekt.get<ani.dantotsu.torrent.TorrentServerManager>()
-        // the player's own retry starts this again for the same torrent: the clock goes on
-        if (deadTorrentWatch?.first != link.hash) deadTorrentWatch = link.hash to ani.dantotsu.torrent.DeadTorrentWatch()
+        // the player's own retry starts this again for the same file: the clock goes on
+        if (deadTorrentWatch?.first != link) deadTorrentWatch = link to ani.dantotsu.torrent.DeadTorrentWatch()
         val watch = deadTorrentWatch!!.second
         torrentBandJob = lifecycleScope.launch {
             while (isActive) {
                 val started = (playerManager.playbackEngine?.durationMs ?: 0L) > 0L
-                val life = if (started && !isBuffering) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash) }
+                val life = if (started && !isBuffering) null else withContext(Dispatchers.IO) { torrentManager.life(link.hash, link.index) }
                 showTorrentWait(life)
                 // unreadable is not the same as nobody, nor as data
                 if ((started || life != null) &&

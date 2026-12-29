@@ -7,6 +7,25 @@ import org.junit.Test
 
 class TorrentBufferBandTest {
 
+    /** The first episode of a batch was watched; the piece it shares with the second one is here. */
+    @Test
+    fun piecesSharedWithAnotherFileAreNotThisFilesProgress() {
+        fun own(bytes: Long, have: Set<Int>) = TorrentBufferBand.ownBytes(
+            fileOffset = 2_500L, fileLength = 3_000L, pieceLength = 1_000L, fileBytes = bytes, havePiece = { it in have },
+        )
+        assertEquals(0L, own(500L, setOf(0, 1, 2)))
+        assertEquals(0L, own(1_000L, setOf(2, 5)))
+        assertEquals(16L, own(516L, setOf(2)))
+        assertEquals(200L, own(200L, emptySet()))
+        assertEquals(3_000L, own(3_000L, setOf(2, 3, 4, 5)))
+    }
+
+    @Test
+    fun aFileOnPieceEdgesCountsAllItsBytes() {
+        val own = TorrentBufferBand.ownBytes(1_000L, 2_000L, 1_000L, fileBytes = 1_000L, havePiece = { it == 1 })
+        assertEquals(1_000L, own)
+    }
+
     @Test
     fun playheadMidPieceWalksFromPlayheadPiece() {
         val have = setOf(1, 2)

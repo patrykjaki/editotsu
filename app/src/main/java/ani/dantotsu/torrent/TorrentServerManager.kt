@@ -437,10 +437,10 @@ class TorrentServerManager(private val context: Context) {
         }
     }
 
-    /** How a torrent that should be playing is doing; null when it can't be read. */
+    /** How the file of a torrent that should be playing is doing; null when it can't be read. */
     data class Life(val hasData: Boolean, val peers: Int, val bytesPerSecond: Long = 0L)
 
-    fun life(hash: String): Life? {
+    fun life(hash: String, fileIndex: Int): Life? {
         val normalized = hash.uppercase()
         return try {
             val handle = sessionManager.find(Sha1Hash.parseHex(normalized)) ?: return Life(false, 0)
@@ -448,7 +448,7 @@ class TorrentServerManager(private val context: Context) {
                 if (!handle.isValid) return null
                 val status = handle.status()
                 Life(
-                    hasData = status.totalDone() > 0 || status.totalPayloadDownload() > 0,
+                    hasData = ownFileBytes(handle, fileIndex) > 0L,
                     peers = status.numPeers(),
                     bytesPerSecond = status.downloadPayloadRate().toLong(),
                 )
@@ -456,6 +456,22 @@ class TorrentServerManager(private val context: Context) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Bytes of one file, not of the whole torrent: another episode of a batch says nothing about this one. */
+    private fun ownFileBytes(handle: TorrentHandle, fileIndex: Int): Long {
+        val torrentInfo = handle.torrentFile() ?: return 0L
+        val files = torrentInfo.files()
+        if (fileIndex !in 0 until files.numFiles()) return 0L
+        val fileBytes = handle.fileProgress().getOrNull(fileIndex) ?: 0L
+        if (fileBytes <= 0L) return 0L
+        return TorrentBufferBand.ownBytes(
+            fileOffset = files.fileOffset(fileIndex),
+            fileLength = files.fileSize(fileIndex),
+            pieceLength = torrentInfo.pieceLength().toLong(),
+            fileBytes = fileBytes,
+            havePiece = handle::havePiece,
+        )
     }
 
     /**

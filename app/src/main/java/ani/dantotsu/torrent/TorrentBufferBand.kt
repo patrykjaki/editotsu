@@ -60,6 +60,33 @@ object TorrentBufferBand {
     }
 
     /**
+     * How much of a file arrived for the file itself. Its first and last piece usually hold a bit
+     * of the neighbouring files too, so they can come from another episode of the batch: whole
+     * ones don't count, unless the file is complete.
+     */
+    fun ownBytes(
+        fileOffset: Long,
+        fileLength: Long,
+        pieceLength: Long,
+        fileBytes: Long,
+        havePiece: (Int) -> Boolean,
+    ): Long {
+        if (fileOffset < 0L || fileLength <= 0L || pieceLength <= 0L) return 0L
+        if (fileBytes >= fileLength) return fileLength
+        val fileEnd = fileOffset + fileLength
+        val first = fileOffset / pieceLength
+        val last = (fileEnd - 1L) / pieceLength
+        var shared = 0L
+        if (fileOffset % pieceLength != 0L && havePiece(first.toInt())) {
+            shared += minOf(fileEnd, (first + 1) * pieceLength) - fileOffset
+        }
+        if (last != first && fileEnd % pieceLength != 0L && havePiece(last.toInt())) {
+            shared += fileEnd - last * pieceLength
+        }
+        return (fileBytes - shared).coerceAtLeast(0L)
+    }
+
+    /**
      * Linearly maps [endByte] (torrent byte coordinate) inside `[fileOffset, fileOffset + fileLength]`
      * to milliseconds in `[0, durationMs]`: `durationMs * (endByte - fileOffset) / fileLength`.
      *
