@@ -41,6 +41,10 @@ class DriftControl(private val rules: DriftRules = DriftRules()) {
     /** Right after a seek the player's position means nothing yet. */
     fun quiet(nowMs: Long) = nowMs < quietUntilMs
 
+    /** Too far off for a change of speed. */
+    fun far(positionMs: Long, desiredMs: Long) =
+        positionMs - desiredMs > rules.seekBackMs || desiredMs - positionMs > rules.seekForwardMs
+
     /** Sets [speed]; returns true when the player has to seek to [desiredMs]. */
     fun decide(positionMs: Long, desiredMs: Long, playing: Boolean, buffering: Boolean, nowMs: Long): Boolean {
         // a paused or loading player never keeps a nudged speed
@@ -48,7 +52,7 @@ class DriftControl(private val rules: DriftRules = DriftRules()) {
         // seeking a loading player only starts the loading again
         if (buffering || quiet(nowMs)) return false
         val ahead = positionMs - desiredMs
-        if (ahead > rules.seekBackMs || -ahead > rules.seekForwardMs) {
+        if (far(positionMs, desiredMs)) {
             speed = 1f
             return mayCorrect(nowMs)
         }
