@@ -25,8 +25,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import ani.dantotsu.themes.ThemeManager
-import ani.dantotsu.util.NumberConverter.Companion.toBinary
-import ani.dantotsu.util.NumberConverter.Companion.toHex
 
 class CalcActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCalcBinding
@@ -67,18 +65,14 @@ class CalcActivity : AppCompatActivity() {
             buttonDivide.setOnClickListener { stack.add('/'); updateDisplay() }
             buttonEquals.setOnClickListener {
                 try {
-                    val ans = stack.evaluate()
-                    updateDisplay()
-                    binding.displayBinary.text = ans.toBinary()
-                    binding.displayHex.text = ans.toHex()
-                } catch (e: Exception) {
-                    display.text = getString(R.string.error)
+                    stack.evaluate()
+                    showExpression()
+                } catch (e: ArithmeticException) {
+                    display.text = getString(R.string.calc_error)
                 }
             }
             buttonClear.setOnClickListener {
                 stack.clear()
-                binding.displayBinary.text = ""
-                binding.displayHex.text = ""
                 binding.display.text = "0"
             }
             if (PrefManager.getVal(PrefName.OverridePassword, false)) {
@@ -150,7 +144,13 @@ class CalcActivity : AppCompatActivity() {
         finish()
     }
 
+    /** After a key. Only typing opens the app, never a result that happens to be the PIN. */
     private fun updateDisplay() {
+        showExpression()
+        if (stack.getExpression() == code) success()
+    }
+
+    private fun showExpression() {
         if (stack.getExpression().isEmpty()) {
             binding.display.text = "0"
             return
@@ -172,10 +172,6 @@ class CalcActivity : AppCompatActivity() {
             }
         }
         binding.display.text = spannable
-        val text = binding.display.text.toString()
-        if (text == code) {
-            success()
-        }
     }
 
     companion object {

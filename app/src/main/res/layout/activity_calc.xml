@@ -49,38 +49,6 @@
                     app:autoSizeStepGranularity="2sp"
                     app:autoSizeTextType="uniform"
                     tools:ignore="ButtonStyle,HardcodedText" />
-
-                <TextView
-                    android:id="@+id/displayBinary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:fontFamily="@font/poppins"
-                    android:gravity="end"
-                    android:maxLines="2"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="22sp"
-                    app:autoSizeMaxTextSize="24sp"
-                    app:autoSizeMinTextSize="10sp"
-                    app:autoSizeStepGranularity="2sp"
-                    app:autoSizeTextType="uniform"
-                    tools:ignore="ButtonStyle,HardcodedText" />
-
-                <TextView
-                    android:id="@+id/displayHex"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="@font/poppins"
-                    android:gravity="end"
-                    android:maxLines="2"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="22sp"
-                    app:autoSizeMaxTextSize="24sp"
-                    app:autoSizeMinTextSize="10sp"
-                    app:autoSizeStepGranularity="2sp"
-                    app:autoSizeTextType="uniform"
-                    tools:ignore="ButtonStyle,HardcodedText" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -159,14 +127,17 @@
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="÷"
-                    android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="24sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/calc_divide"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_divide_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="24dp"
+                    app:iconTint="?attr/colorOnSecondaryContainer" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
@@ -230,14 +201,17 @@
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="×"
-                    android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="24sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/calc_times"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_times_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="24dp"
+                    app:iconTint="?attr/colorOnSecondaryContainer" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
@@ -301,14 +275,17 @@
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="−"
-                    android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="24sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/calc_minus"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_minus_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="24dp"
+                    app:iconTint="?attr/colorOnSecondaryContainer" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
@@ -357,14 +334,17 @@
                     android:layout_height="68dp"
                     android:layout_marginEnd="10dp"
                     android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="⌫"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="20sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/delete"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_backspace_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="24dp"
+                    app:iconTint="?attr/colorOnSurface" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonAdd"
@@ -372,14 +352,17 @@
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="1"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="+"
-                    android:textColor="?attr/colorOnSecondaryContainer"
-                    android:textSize="24sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/calc_plus"
                     app:backgroundTint="?attr/colorSecondaryContainer"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_plus_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="24dp"
+                    app:iconTint="?attr/colorOnSecondaryContainer" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
@@ -411,14 +394,17 @@
                     android:layout_width="0dp"
                     android:layout_height="68dp"
                     android:layout_weight="3"
-                    android:fontFamily="@font/poppins_bold"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="="
-                    android:textColor="?attr/colorOnPrimary"
-                    android:textSize="26sp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp"
+                    android:contentDescription="@string/calc_equals"
                     app:backgroundTint="?attr/colorPrimary"
-                    tools:ignore="HardcodedText" />
+                    app:icon="@drawable/ic_calc_equals_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="28dp"
+                    app:iconTint="?attr/colorOnPrimary" />
             </ani.dantotsu.others.ExpressiveRowLayout>
         </LinearLayout>
     </LinearLayout>

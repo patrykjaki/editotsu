@@ -2602,4 +2602,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="beta_migration_uninstall_action">Uninstall beta</string>
     <string name="beta_migration_done">Done</string>
     <string name="torrent_peers_none">0 peers</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Times</string>
+    <string name="calc_divide">Divide</string>
+    <string name="calc_error">Error</string>
+    <string name="calc_equals">Equals</string>
 </resources>
