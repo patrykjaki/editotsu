@@ -141,7 +141,20 @@ class LocalFragment : OfflinePageFragment() {
         binding.animeSearchBarText.hint = getString(currentMode.searchHint)
     }
 
-    override fun onItemClick(item: OfflineItem) = openMedia(mediaOf(item, currentMode))
+    override fun onItemClick(item: OfflineItem) {
+        // A download is not in the local folder: it opens the way the downloads pages open it.
+        val download = if (item.type == DOWNLOADED) downloadsOf(currentMode).firstOrNull { it.titleName == item.title } else null
+        if (download != null) openDownload(download) else openMedia(mediaOf(item, currentMode))
+    }
+
+    private fun downloadsOf(mode: LocalMediaType): List<DownloadedType> {
+        val downloads = Injekt.get<DownloadsManager>()
+        return when (mode) {
+            LocalMediaType.ANIME -> downloads.animeDownloadedTypes
+            LocalMediaType.MANGA -> downloads.mangaDownloadedTypes
+            LocalMediaType.NOVEL -> listOf()
+        }
+    }
 
     override fun onDestroyView() {
         bindingOrNull?.total?.removeCallbacks(scanningLabel)
@@ -201,7 +214,6 @@ class LocalFragment : OfflinePageFragment() {
             return showItems(it, fadeIn = false)
         }
         showScanning()
-        val downloads = DownloadsManager(requireContext().applicationContext)
         scanJob = Job()
         CoroutineScope(Dispatchers.IO + scanJob).launch {
             val found = try {
@@ -210,12 +222,7 @@ class LocalFragment : OfflinePageFragment() {
                     LocalMediaType.MANGA -> localBooks(localMangaSource, mode)
                     LocalMediaType.NOVEL -> localBooks(localNovelSource, mode)
                 }
-                val downloaded = when (mode) {
-                    LocalMediaType.ANIME -> downloads.animeDownloadedTypes
-                    LocalMediaType.MANGA -> downloads.mangaDownloadedTypes
-                    LocalMediaType.NOVEL -> listOf()
-                }
-                (downloadedItems(downloaded, mode) + files).distinctBy { it.title.trim().lowercase() }
+                (downloadedItems(downloadsOf(mode), mode) + files).distinctBy { it.title.trim().lowercase() }
             } catch (e: Exception) {
                 Logger.log("Error scanning local ${mode.folder}: ${e.message}")
                 Logger.log(e)
@@ -278,7 +285,7 @@ class LocalFragment : OfflinePageFragment() {
         downloads.groupBy { it.titleName }.map { (title, parts) ->
             OfflineItem(
                 title = title,
-                type = "downloaded",
+                type = DOWNLOADED,
                 unit = mode.unit,
                 total = parts.size.toString(),
                 image = savedImage("cover", title)?.let(Uri::parse),
@@ -318,6 +325,8 @@ class LocalFragment : OfflinePageFragment() {
     }
 
     companion object {
+        private const val DOWNLOADED = "downloaded"
+
         /** Finished scans, kept until the page is pulled to refresh or the folder changes. */
         private val scanned = java.util.concurrent.ConcurrentHashMap<LocalMediaType, List<OfflineItem>>()
     }

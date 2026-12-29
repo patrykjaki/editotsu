@@ -74,11 +74,7 @@ abstract class DownloadsPageFragment(
             snackString("Couldn't open this download")
             return
         }
-        val context = requireContext().applicationContext
-        viewLifecycleOwner.lifecycleScope.launch {
-            val media = withContext(Dispatchers.IO) { loadSavedMedia(context, download) }
-            if (media == null) snackString("Couldn't open this download") else openMedia(media)
-        }
+        openDownload(download)
     }
 
     override val onItemLongClick: (OfflineItem) -> Unit = { item ->
