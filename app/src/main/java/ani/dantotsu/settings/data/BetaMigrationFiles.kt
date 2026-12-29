@@ -3,6 +3,7 @@ package ani.dantotsu.settings.data
 import ani.dantotsu.home.HomeBanner
 import ani.dantotsu.Mapper
 import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
+import ani.dantotsu.parsers.novel.LnReaderInstalledPlugin
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import java.io.InputStream
@@ -69,10 +70,15 @@ internal object BetaMigrationFiles {
         }
     }
 
-    /** Private extensions (package names) and CloudStream plugins (keys) in [staging]: a restore must not call them missing. */
+    /** Private extensions (package names), CloudStream plugins (keys) and novel plugins (ids) in [staging]: a restore must not call them missing. */
     fun stagedPackages(staging: File): Set<String> =
         File(staging, PRIVATE_EXTENSIONS).listFiles().orEmpty().map { it.nameWithoutExtension }.toSet() +
-            parse(stagedRecords(staging)).map { it.key }
+            parse(stagedRecords(staging)).map { it.key } +
+            File(staging, NOVEL_PLUGINS).listFiles().orEmpty().mapNotNull { dir ->
+                runCatching {
+                    Mapper.json.decodeFromString<LnReaderInstalledPlugin>(File(dir, "meta.json").readText()).id
+                }.getOrNull()
+            }
 
     private fun stagedRecords(staging: File): String =
         File(staging, CLOUDSTREAM_RECORDS).takeIf(File::isFile)?.readText().orEmpty()

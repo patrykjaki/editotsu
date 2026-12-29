@@ -52,7 +52,7 @@ object BackupSections {
 
     /**
      * Installed extensions at backup time, one String entry per package:
-     * key = package name, value = "<type>|<name>|<versionName>". Restore never
+     * key = package name (plugin id for novel plugins), value = "<type>|<name>|<versionName>". Restore never
      * writes it; it lists what still has to be installed.
      */
     const val INSTALLED_EXTENSIONS = "installed_extensions"
