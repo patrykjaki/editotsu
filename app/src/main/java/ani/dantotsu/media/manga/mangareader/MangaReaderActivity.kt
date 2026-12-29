@@ -381,10 +381,11 @@ class MangaReaderActivity : AppCompatActivity() {
         media = if (currentMedia == null || currentMedia.manga == null)
             try {
                 //(intent.getSerialized("media")) ?: return
-                MediaSingleton.media ?: return
+                // Empty after Android ended the app: back to the title, not a blank page.
+                MediaSingleton.media ?: return finish()
             } catch (e: Exception) {
                 logError(e)
-                return
+                return finish()
             } finally {
                 MediaSingleton.media = null
             }
@@ -405,8 +406,8 @@ class MangaReaderActivity : AppCompatActivity() {
         )
         defaultSettings = loadReaderSettings("${media.id}_current_settings") ?: defaultSettings
 
-        chapters = media.manga?.chapters ?: return
-        chapter = chapters[media.manga!!.selectedChapter!!.uniqueNumber()] ?: return
+        chapters = media.manga?.chapters ?: return finish()
+        chapter = media.manga?.selectedChapter?.let { chapters[it.uniqueNumber()] } ?: return finish()
 
         model.mangaReadSources = if (media.isAdult) HMangaSources else MangaSources
         if (model.mangaReadSources!!.names.isEmpty()) {

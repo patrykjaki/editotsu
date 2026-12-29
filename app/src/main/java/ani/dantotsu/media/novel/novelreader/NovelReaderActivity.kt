@@ -224,6 +224,9 @@ class NovelReaderActivity : AppCompatActivity() {
             openPublication(intent.data!!)
         } else if (ani.dantotsu.media.novel.NovelReaderSession.isActive()) {
             loadStreamingChapter(0)
+        } else {
+            // The chapters are gone after Android ended the app: back to the title, not a blank page.
+            finish()
         }
     }
 
