@@ -32,8 +32,7 @@ class TorrentHttpServer(
     private val streamSessionCounter = AtomicLong(0L)
     private val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val activeStreamOwners = ConcurrentHashMap<Pair<String, Int>, String>()
-    /** Window planner of the current owner per stream, so a superseded owner keeps its pieces. */
-    private val activePlanners = ConcurrentHashMap<Pair<String, Int>, StreamWindowPlanner>()
+    private val streamPlanners = StreamPlanners()
     private val reannounceLimiter = ReannounceLimiter()
     /** Owner request per stream while it waits for a missing piece (see [releaseBlockedRead]). */
     private val blockedOwners = ConcurrentHashMap<Pair<String, Int>, Socket>()
@@ -81,6 +80,7 @@ class TorrentHttpServer(
         var currentHash: String? = null
         var currentFileIndex: Int? = null
         var deadlineRegistry: TorrentDeadlineRegistry? = null
+        var streamPlanner: StreamWindowPlanner? = null
 
         try {
             val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
@@ -243,22 +243,25 @@ class TorrentHttpServer(
             // except a container-tail read (mkv cues / mp4 moov) while another request owns
             // the stream: that is a side read. It raises only its own pieces and never takes
             // ownership, so the head window (and its deadlines) survives the cues probe.
+            // A download never takes ownership either: it reads beside the player with a window
+            // of its own, and several downloads of one file don't end each other.
             val streamKey = Pair(fileKey, fileIndex)
-            val sideRead = StreamWindowPlanner.isTailSideRead(
+            val download = params[TorrentRelayLink.CLIENT] == TorrentRelayLink.DOWNLOAD
+            val sideRead = !download && StreamWindowPlanner.isTailSideRead(
                 rangeStart = rangeStart,
                 fileSize = fileSize,
                 firstPiece = firstPiece,
                 protectedPieces = protectedTail,
                 streamHasOwner = activeStreamOwners[streamKey] != null,
             )
-            if (!sideRead) {
+            if (!sideRead && !download) {
                 val oldOwnerId = activeStreamOwners.put(streamKey, clientSessionId)
                 if (oldOwnerId != null && oldOwnerId != clientSessionId) {
                     deadlineRegistry?.unregisterOwner(oldOwnerId)
                 }
             }
-            fun isOwner() = !sideRead && activeStreamOwners[streamKey] == clientSessionId
-            fun superseded() = !sideRead && activeStreamOwners[streamKey] != clientSessionId
+            fun isOwner() = !sideRead && !download && activeStreamOwners[streamKey] == clientSessionId
+            fun superseded() = !sideRead && !download && activeStreamOwners[streamKey] != clientSessionId
             try { synchronized(lock) { if (handle.isValid) handle.resume() } } catch (_: Exception) {}
             val planner = StreamWindowPlanner(fileFirstPiece, fileLastPiece, pieceLen, protectedPieces = protectedTail)
             val sideRaised = HashSet<Int>()
@@ -278,15 +281,21 @@ class TorrentHttpServer(
                     deadlineRegistry?.registerDeadline(piece, clientSessionId, StreamWindowPlanner.deadlineFor(i).toLong())
                 }
             }
-            if (!sideRead) activePlanners[streamKey] = planner
+            if (!sideRead) {
+                streamPlanner = planner
+                streamPlanners.add(streamKey, planner)
+            }
             val appliedPriorities = HashMap<Int, Priority>()
             fun applyWindow(playhead: Int, headFirst: Boolean = false, forceReassert: Boolean = false) {
                 if (sideRead) {
                     applySideWindow(playhead)
                     return
                 }
-                if (!isOwner()) return
+                if (!download && !isOwner()) return
                 val plan = planner.plan(playhead, headFirst)
+                val wantedByOthers = streamPlanners.raisedByOthers(streamKey, planner)
+                // What is being watched comes first; a download takes what is left.
+                val yields = download && activeStreamOwners.keys.any { it.first == fileKey }
                 // One question for the whole window: each one waits for libtorrent's network
                 // thread, which a batch with thousands of pieces keeps busy, and the lock is held.
                 var held: PieceIndexBitfield? = null
@@ -296,16 +305,18 @@ class TorrentHttpServer(
                         if (!handle.isValid) return
                         held = handle.status(TorrentHandle.QUERY_PIECES).pieces()
                         plan.demote.forEach { piece ->
-                            if (forceReassert || appliedPriorities.remove(piece) != null) {
+                            val applied = appliedPriorities.remove(piece) != null
+                            if ((forceReassert || applied) && piece !in wantedByOthers) {
                                 handle.piecePriority(piece, Priority.IGNORE)
                             }
                         }
                         plan.raise.forEachIndexed { idx, (piece, _) ->
-                            if (has(piece)) {
+                            if (has(piece) || (yields && piece in wantedByOthers)) {
                                 appliedPriorities.remove(piece)
                                 return@forEachIndexed
                             }
                             val targetPrio = when {
+                                yields -> if (idx < StreamWindowPlanner.HEAD_FIRST_PIECES) Priority.DEFAULT else Priority.LOW
                                 idx < 3 || piece in protectedTail -> Priority.TOP_PRIORITY
                                 idx < StreamWindowPlanner.CRITICAL_PIECES -> Priority.SIX
                                 headFirst -> Priority.LOW
@@ -318,6 +329,10 @@ class TorrentHttpServer(
                         }
                     }
                 } catch (_: Exception) {}
+                if (yields) {
+                    deadlineRegistry?.unregisterOwner(clientSessionId)
+                    return
+                }
                 deadlineRegistry?.focusPieceWindow(
                     clientSessionId, planner.raisedPieces().minOrNull() ?: playhead,
                     planner.windowPieces, totalPieces, protectedTail
@@ -337,7 +352,7 @@ class TorrentHttpServer(
             var endReason = "done"
             Logger.log(
                 "TorrentRelay: req start=$rangeStart len=$contentLength piece=$firstPiece " +
-                    "pieceLen=$pieceLen have=$firstPieceIn side=$sideRead"
+                    "pieceLen=$pieceLen have=$firstPieceIn side=$sideRead download=$download"
             )
             applyWindow(firstPiece, headFirst = !firstPieceIn)
             // Headers go out at once: mpv waits on the body (network-timeout) instead of
@@ -448,12 +463,12 @@ class TorrentHttpServer(
                         "ms=${android.os.SystemClock.elapsedRealtime() - requestT0} reason=$endReason"
                 )
                 try { fileChannel?.close() } catch (_: Exception) {}
-                // Drop this request's pieces, except the ones the current owner (a newer
-                // request after a seek) also covers. Before, a superseded owner left its
+                // Drop this request's pieces, except the ones another request (a newer one after
+                // a seek, a download) also covers. Before, a superseded owner left its
                 // whole window at TOP for good, competing with the new position.
                 if (!sideRead) {
-                    activePlanners.remove(streamKey, planner)
-                    val keep = activePlanners[streamKey]?.raisedPieces() ?: emptySet()
+                    streamPlanners.remove(streamKey, planner)
+                    val keep = streamPlanners.raisedByOthers(streamKey, planner)
                     val demote = planner.release().filter { it !in protectedTail && it !in keep }
                     try {
                         synchronized(lock) {
@@ -468,6 +483,7 @@ class TorrentHttpServer(
             if (currentHash != null && currentFileIndex != null) {
                 activeStreamOwners.remove(Pair(currentHash.uppercase(), currentFileIndex), clientSessionId)
                 blockedOwners.remove(Pair(currentHash.uppercase(), currentFileIndex), socket)
+                streamPlanner?.let { streamPlanners.remove(Pair(currentHash.uppercase(), currentFileIndex), it) }
             }
             deadlineRegistry?.unregisterOwner(clientSessionId)
             try { socket.close() } catch (_: Exception) {}
@@ -542,7 +558,7 @@ class TorrentHttpServer(
     }
 
     /** Torrents with a request being served right now (player stream or download). */
-    fun busyHashes(): Set<String> = activeStreamOwners.keys.map { it.first }.toSet()
+    fun busyHashes(): Set<String> = activeStreamOwners.keys.map { it.first }.toSet() + streamPlanners.hashes()
 
     fun stop() {
         isRunning = false

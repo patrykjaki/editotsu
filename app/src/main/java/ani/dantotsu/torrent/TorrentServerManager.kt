@@ -437,10 +437,10 @@ class TorrentServerManager(private val context: Context) {
         }
     }
 
-    /** How a torrent that should be playing is doing; null when it can't be read. */
+    /** How the file of a torrent that should be playing is doing; null when it can't be read. */
     data class Life(val hasData: Boolean, val peers: Int, val bytesPerSecond: Long = 0L)
 
-    fun life(hash: String): Life? {
+    fun life(hash: String, fileIndex: Int): Life? {
         val normalized = hash.uppercase()
         return try {
             val handle = sessionManager.find(Sha1Hash.parseHex(normalized)) ?: return Life(false, 0)
@@ -448,7 +448,7 @@ class TorrentServerManager(private val context: Context) {
                 if (!handle.isValid) return null
                 val status = handle.status()
                 Life(
-                    hasData = status.totalDone() > 0 || status.totalPayloadDownload() > 0,
+                    hasData = ownFileBytes(handle, fileIndex) > 0L,
                     peers = status.numPeers(),
                     bytesPerSecond = status.downloadPayloadRate().toLong(),
                 )
@@ -456,6 +456,22 @@ class TorrentServerManager(private val context: Context) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Bytes of one file, not of the whole torrent: another episode of a batch says nothing about this one. */
+    private fun ownFileBytes(handle: TorrentHandle, fileIndex: Int): Long {
+        val torrentInfo = handle.torrentFile() ?: return 0L
+        val files = torrentInfo.files()
+        if (fileIndex !in 0 until files.numFiles()) return 0L
+        val fileBytes = handle.fileProgress().getOrNull(fileIndex) ?: 0L
+        if (fileBytes <= 0L) return 0L
+        return TorrentBufferBand.ownBytes(
+            fileOffset = files.fileOffset(fileIndex),
+            fileLength = files.fileSize(fileIndex),
+            pieceLength = torrentInfo.pieceLength().toLong(),
+            fileBytes = fileBytes,
+            havePiece = handle::havePiece,
+        )
     }
 
     /**
@@ -586,6 +602,7 @@ class TorrentServerManager(private val context: Context) {
         activePrebufferLeases.clear()
         scheduledTtls.values.forEach { ttlHandler.removeCallbacks(it) }
         scheduledTtls.clear()
+        utpTrial.clear()
         if (sessionManager.isRunning) {
             saveSessionState()
             addedAt.keys.toList().forEach { hash ->
@@ -696,15 +713,7 @@ class TorrentServerManager(private val context: Context) {
 
     /** The torrent rows in settings: read when the engine starts and again after each change. */
     private fun applyUserSettings(settings: SettingsPack) {
-        // Disable UDP (uTP) if configured
-        val disableUtp = PrefManager.getVal<Boolean>(PrefName.TorrentDisableUtp)
-        if (disableUtp) {
-            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), false)
-            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), false)
-        } else {
-            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), true)
-            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), true)
-        }
+        applyUtp(settings)
 
         // Strict Encryption Mode
         val encryption = PrefManager.getVal<Boolean>(PrefName.TorrentEncryption)
@@ -740,6 +749,59 @@ class TorrentServerManager(private val context: Context) {
         } else {
             settings.setString(org.libtorrent4j.swig.settings_pack.string_types.listen_interfaces.swigValue(), "0.0.0.0:0,[::]:0")
         }
+    }
+
+    /** UDP (uTP) as configured, or on for as long as a torrent has its try with it. */
+    private fun applyUtp(settings: SettingsPack) {
+        val tcpOnly = PrefManager.getVal<Boolean>(PrefName.TorrentDisableUtp)
+        val trial = utpTrial.isRunning(
+            tcpOnly = tcpOnly,
+            wifiOnly = PrefManager.getVal(PrefName.TorrentWifiOnly),
+            proxy = PrefManager.getVal(PrefName.EnableSocks5Proxy),
+        )
+        val utp = !tcpOnly || trial
+        settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), utp)
+        settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), utp)
+        settings.setInteger(
+            org.libtorrent4j.swig.settings_pack.int_types.min_reconnect_time.swigValue(),
+            if (trial) UtpTrial.RECONNECT_SECONDS else UtpTrial.DEFAULT_RECONNECT_SECONDS
+        )
+    }
+
+    private val utpTrial = UtpTrial()
+
+    /**
+     * Nobody answered [hash] over TCP: allow uTP until the torrent is removed or given up. The
+     * user's setting stays as it is. Not for the main thread.
+     */
+    @Synchronized
+    fun tryUtp(hash: String) {
+        if (!sessionManager.isRunning) return
+        val allowed = UtpTrial.allowed(
+            tcpOnly = PrefManager.getVal(PrefName.TorrentDisableUtp),
+            wifiOnly = PrefManager.getVal(PrefName.TorrentWifiOnly),
+            proxy = PrefManager.getVal(PrefName.EnableSocks5Proxy),
+        )
+        if (!allowed || !utpTrial.begin(hash)) return
+        Logger.log("TorrentServerManager: nobody over TCP, trying uTP for ${hash.take(8)}")
+        runCatching {
+            sessionManager.applySettings(SettingsPack().also(::applyUtp))
+            val handle = sessionManager.find(Sha1Hash.parseHex(hash.uppercase())) ?: return@runCatching
+            synchronized(getHandleLock(hash)) {
+                if (handle.isValid) {
+                    handle.forceReannounce()
+                    handle.forceDHTAnnounce()
+                }
+            }
+        }.onFailure { Logger.log("TorrentServerManager: uTP not tried: ${it.message}") }
+    }
+
+    /** The try of [hash] is over; does nothing when it had none. Not for the main thread. */
+    @Synchronized
+    fun endUtpTry(hash: String) {
+        if (!utpTrial.end(hash) || !sessionManager.isRunning) return
+        runCatching { sessionManager.applySettings(SettingsPack().also(::applyUtp)) }
+            .onFailure { Logger.log("TorrentServerManager: settings not applied: ${it.message}") }
     }
 
     /** A change in settings counts at once, also for a torrent that is running. Not for the main thread. */
@@ -1302,6 +1364,7 @@ class TorrentServerManager(private val context: Context) {
                 }
             }
         }
+        endUtpTry(normHash)
     }
 
     fun getActiveTorrentHashes(): Set<String> {

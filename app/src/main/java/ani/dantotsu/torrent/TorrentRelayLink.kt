@@ -3,8 +3,17 @@ package ani.dantotsu.torrent
 /** A link to the local torrent relay (TorrentServerManager.getLink), parsed back. */
 data class TorrentRelayLink(val hash: String, val index: Int) {
     companion object {
+        const val CLIENT = "client"
+        const val DOWNLOAD = "download"
+
         private val PATTERN =
-            Regex("""^http://127\.0\.0\.1:\d+/stream\?hash=([0-9A-Fa-f]{40})&index=(\d+)$""")
+            Regex("""^http://127\.0\.0\.1:\d+/stream\?hash=([0-9A-Fa-f]{40})&index=(\d+)(?:&$CLIENT=$DOWNLOAD)?$""")
+
+        /** [url] for the downloader: the relay then serves it beside the player. Other links stay as they are. */
+        fun forDownload(url: String): String {
+            val link = url.trim()
+            return if (parse(link) == null || link.endsWith("&$CLIENT=$DOWNLOAD")) url else "$link&$CLIENT=$DOWNLOAD"
+        }
 
         fun parse(url: String): TorrentRelayLink? {
             val m = PATTERN.matchEntire(url.trim()) ?: return null

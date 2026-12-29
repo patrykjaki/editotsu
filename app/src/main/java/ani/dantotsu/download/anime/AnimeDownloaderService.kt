@@ -701,7 +701,7 @@ class AnimeDownloaderService : Service() {
 
                 // Downloader sends percent * 1000 via statCallback
                 ffTask = ffExtension.executeFFMpeg(
-                    task.video.file.url,
+                    ani.dantotsu.torrent.TorrentRelayLink.forDownload(task.video.file.url),
                     path,
                     task.video.file.headers,
                     task.subtitle,
