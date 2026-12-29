@@ -6,4 +6,5 @@
     android:layout_weight="1"
     android:minWidth="0dp"
     android:minHeight="48dp"
-    android:paddingHorizontal="12dp" />
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp" />

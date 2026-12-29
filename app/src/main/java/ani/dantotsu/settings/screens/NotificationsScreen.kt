@@ -41,7 +41,7 @@ import java.util.Locale
 object NotificationsScreen : SettingsScreen(
     "notifications",
     R.string.notifications,
-    R.drawable.ic_round_notifications_none_24,
+    R.drawable.ic_round_notifications_24,
     R.string.settings_notifications_desc,
 ) {
 

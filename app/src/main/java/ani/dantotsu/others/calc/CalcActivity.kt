@@ -10,12 +10,11 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.MotionEvent
-import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.view.doOnAttach
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ActivityCalcBinding
@@ -46,12 +45,7 @@ class CalcActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.root.doOnAttach {
             initActivity(this)
-            binding.displayContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin += statusBarHeight
-            }
-            binding.buttonContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin += navBarHeight
-            }
+            binding.root.updatePadding(top = statusBarHeight, bottom = navBarHeight)
         }
         code = intent.getStringExtra("code") ?: "0"
 

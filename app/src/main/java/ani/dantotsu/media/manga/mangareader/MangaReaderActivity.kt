@@ -41,6 +41,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.math.MathUtils.clamp
 import androidx.core.view.GestureDetectorCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -1715,11 +1716,23 @@ class MangaReaderActivity : AppCompatActivity() {
         autoScrollHelper.speed = speed
     }
 
-    /** The page begins at the screen's edge; plain scrollToPosition left half of the chapter title above it. */
+    /**
+     * The page begins at the screen's edge: the list keeps space around its ends, and without taking that
+     * back half of the chapter title showed above it. Next to that title it begins below the camera, over
+     * the title's empty bottom.
+     */
     private fun showPageFromStart(position: Int) {
         val recycler = binding.mangaReaderRecycler
-        (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(position, 0)
-            ?: recycler.scrollToPosition(position)
+        val manager = recycler.layoutManager as? LinearLayoutManager
+            ?: return recycler.scrollToPosition(position)
+        val vertical = manager.orientation == RecyclerView.VERTICAL
+        val belowCamera = if (
+            vertical && !manager.reverseLayout && imageAdapter?.getItem(position - 1) is ReaderItem.Transition
+        ) {
+            (ViewCompat.getRootWindowInsets(recycler)?.displayCutout?.safeInsetTop ?: 0).coerceAtMost(48f.px)
+        } else 0
+        val listSpace = if (vertical) recycler.paddingTop else recycler.paddingLeft
+        manager.scrollToPositionWithOffset(position, belowCamera - listSpace)
     }
 
     fun getChapterDisplayTitle(chap: MangaChapter?): String = chap?.displayName().orEmpty()

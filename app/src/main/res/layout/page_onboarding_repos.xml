@@ -38,7 +38,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/onboarding_repo_aniyomi"
                     android:textAllCaps="false" />
 
@@ -49,7 +50,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/onboarding_repo_cloudstream"
                     android:textAllCaps="false" />
             </ani.dantotsu.others.ExpressiveSegmentGroup>
@@ -71,7 +73,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/anime"
                     android:textAllCaps="false" />
 
@@ -82,7 +85,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/manga"
                     android:textAllCaps="false" />
 
@@ -93,7 +97,8 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:minWidth="0dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/novels"
                     android:textAllCaps="false" />
             </ani.dantotsu.others.ExpressiveSegmentGroup>

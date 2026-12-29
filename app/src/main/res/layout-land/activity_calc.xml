@@ -4,386 +4,415 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg">
+    android:background="?attr/colorSurface">
 
     <LinearLayout
         android:id="@+id/mainContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
-        android:background="@color/bg"
+        android:layout_marginHorizontal="48dp"
+        android:background="?attr/colorSurface"
         android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        tools:context=".MainActivity">
 
-        <LinearLayout
-            android:id="@+id/displayContainer"
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Material3.CardView.Filled"
             android:layout_width="0dp"
-            android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:layout_gravity="top"
-            android:layout_marginTop="16dp"
-            android:orientation="vertical">
+            android:layout_marginEnd="24dp"
+            android:layout_weight="1"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="24dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
-            <TextView
-                android:id="@+id/display"
+            <LinearLayout
+                android:id="@+id/displayContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:background="@drawable/rounded_top_corners"
-                android:gravity="end"
-                android:maxLines="2"
-                app:autoSizeMaxTextSize="48sp"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeStepGranularity="2sp"
-                app:autoSizeTextType="uniform"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="48sp"
-                tools:ignore="ButtonStyle,HardcodedText" />
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingVertical="18dp">
 
-            <TextView
-                android:id="@+id/displayBinary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginTop="2dp"
-                android:background="?attr/colorSurfaceVariant"
-                android:gravity="end"
-                android:maxLines="2"
-                app:autoSizeMaxTextSize="48sp"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeStepGranularity="2sp"
-                app:autoSizeTextType="uniform"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="28sp"
-                tools:ignore="ButtonStyle,HardcodedText" />
+                <TextView
+                    android:id="@+id/display"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/poppins_bold"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="44sp"
+                    app:autoSizeMaxTextSize="44sp"
+                    app:autoSizeMinTextSize="14sp"
+                    app:autoSizeStepGranularity="2sp"
+                    app:autoSizeTextType="uniform"
+                    tools:ignore="ButtonStyle,HardcodedText" />
 
-            <TextView
-                android:id="@+id/displayHex"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginTop="2dp"
-                android:background="@drawable/rounded_bottom_corners"
-                android:gravity="end"
-                android:maxLines="2"
-                app:autoSizeMaxTextSize="48sp"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeStepGranularity="2sp"
-                app:autoSizeTextType="uniform"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="28sp"
-                tools:ignore="ButtonStyle,HardcodedText" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/displayBinary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:fontFamily="@font/poppins"
+                    android:gravity="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="22sp"
+                    app:autoSizeMaxTextSize="24sp"
+                    app:autoSizeMinTextSize="10sp"
+                    app:autoSizeStepGranularity="2sp"
+                    app:autoSizeTextType="uniform"
+                    tools:ignore="ButtonStyle,HardcodedText" />
+
+                <TextView
+                    android:id="@+id/displayHex"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="@font/poppins"
+                    android:gravity="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="22sp"
+                    app:autoSizeMaxTextSize="24sp"
+                    app:autoSizeMinTextSize="10sp"
+                    app:autoSizeStepGranularity="2sp"
+                    app:autoSizeTextType="uniform"
+                    tools:ignore="ButtonStyle,HardcodedText" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
             android:id="@+id/buttonContainer"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="vertical">
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:baselineAligned="false">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button7"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="7"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button8"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="8"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button9"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="9"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonDivide"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="÷"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textSize="24sp"
+                    app:backgroundTint="?attr/colorSecondaryContainer"
+                    tools:ignore="HardcodedText" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button4"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="4"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button5"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="5"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button6"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="6"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonMultiply"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="×"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textSize="24sp"
+                    app:backgroundTint="?attr/colorSecondaryContainer"
+                    tools:ignore="HardcodedText" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button1"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="1"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button2"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="2"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button3"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="3"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonSubtract"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="−"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textSize="24sp"
+                    app:backgroundTint="?attr/colorSecondaryContainer"
+                    tools:ignore="HardcodedText" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/button0"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="0"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonDot"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="."
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonBackspace"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:backgroundTint="?attr/colorSurfaceVariant"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="⌫"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:cornerRadius="16dp"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonAdd"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginStart="16dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="+"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textSize="24sp"
+                    app:backgroundTint="?attr/colorSecondaryContainer"
+                    tools:ignore="HardcodedText" />
             </ani.dantotsu.others.ExpressiveRowLayout>
 
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonClear"
-                    android:layout_width="70dp"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginEnd="16dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button.Tonal"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="C"
-                    android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textColor="?attr/colorOnTertiaryContainer"
+                    android:textSize="22sp"
+                    app:backgroundTint="?attr/colorTertiaryContainer"
+                    tools:ignore="HardcodedText" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonEquals"
-                    android:layout_width="match_parent"
-                    android:layout_height="52dp"
-                    android:layout_gravity="bottom|end"
-                    android:layout_marginTop="8dp"
-                    android:backgroundTint="?attr/colorPrimary"
-                    android:elegantTextHeight="true"
+                    style="@style/Widget.Editotsu.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="3"
+                    android:fontFamily="@font/poppins_bold"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
                     android:text="="
                     android:textColor="?attr/colorOnPrimary"
-                    app:cornerRadius="16dp"
-                    android:textSize="20sp"
-                    android:textStyle="bold"
-                    tools:ignore="ButtonStyle,HardcodedText" />
+                    android:textSize="26sp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    tools:ignore="HardcodedText" />
             </ani.dantotsu.others.ExpressiveRowLayout>
         </LinearLayout>
     </LinearLayout>

@@ -153,9 +153,16 @@ abstract class HeaderInterface(protected val binding: ActivitySearchBinding) {
             adapter.pos = ArrayList(it.keys)
         }
         val width = activity.resources.displayMetrics.run { widthPixels / density }
-        binding.searchGenreList.layoutManager = GridLayoutManager(activity, (width / 180f).toInt().coerceAtLeast(2))
+        binding.searchGenreList.layoutManager = GridLayoutManager(activity, genreColumns(width))
         binding.searchGenreList.adapter = adapter
     }
+
+    /** The main screen stays alive when the phone turns, so the tiles are counted again. */
+    fun onWidthChanged(widthDp: Float) {
+        (binding.searchGenreList.layoutManager as? GridLayoutManager)?.spanCount = genreColumns(widthDp)
+    }
+
+    private fun genreColumns(widthDp: Float) = (widthDp / 180f).toInt().coerceAtLeast(2)
 
     /** The chip row: type, then (anime/manga) sort and filters. Rebuilt whenever a filter changes. */
     protected fun bindChips(

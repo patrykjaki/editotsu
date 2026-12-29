@@ -108,4 +108,40 @@ class ReviewGuardTest {
         val success = source("others/calc/CalcActivity.kt").substringAfter("private fun success()").substringBefore("\n    }")
         assertTrue(success.trimEnd().endsWith("finish()"))
     }
+
+    @Test
+    fun `search counts its columns again when the phone turns`() {
+        val turned = source("media/SearchFragment.kt").substringAfter("override fun onConfigurationChanged").substringBefore("\n    }")
+        assertTrue("applyKeyline()" in turned)
+        assertTrue("headerAdaptor.onWidthChanged(screenWidth)" in turned)
+    }
+
+    @Test
+    fun `the page number is drawn over its outline`() {
+        val draw = source("others/OutlineTextView.kt").substringAfter("override fun onDraw")
+        assertTrue(draw.indexOf("setTextColor(strokeColor)") in 0 until draw.indexOf("setTextColor(letterColor)"))
+    }
+
+    @Test
+    fun `a page opens at the edge without half a chapter title above it`() {
+        val body = source("media/manga/mangareader/MangaReaderActivity.kt")
+            .substringAfter("private fun showPageFromStart").substringBefore("\n    }")
+        assertTrue("recycler.paddingTop" in body)
+        assertTrue("belowCamera - listSpace" in body)
+    }
+
+    /** Material's button style sets start and end, which win over paddingHorizontal: labels were cut with room left. */
+    @Test
+    fun `shared rows of buttons set their side space so that it counts`() {
+        val button = Regex("<com\\.google\\.android\\.material\\.button\\.MaterialButton\\b[^>]*>")
+        val ignored = File("src/main/res").listFiles { dir -> dir.name.startsWith("layout") }!!
+            .flatMap { it.listFiles()!!.toList() }
+            .filter { file ->
+                button.findAll(file.readText()).any {
+                    "Widget.Editotsu.Segment\"" in it.value && "layout_width=\"0dp\"" in it.value &&
+                        "android:paddingHorizontal" in it.value
+                }
+            }
+        assertTrue("ignored side space in ${ignored.map { it.name }}", ignored.isEmpty())
+    }
 }

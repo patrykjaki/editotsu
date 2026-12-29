@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings.System
 import android.util.Rational
 import android.view.KeyEvent
@@ -97,6 +98,7 @@ import ani.dantotsu.media.anime.player.PlayerProgressManager
 import ani.dantotsu.media.anime.player.PlayerSubtitleManager
 import ani.dantotsu.media.anime.player.PlayerTrack
 import ani.dantotsu.media.anime.player.ResizeMode
+import ani.dantotsu.media.anime.player.SeekHold
 import ani.dantotsu.media.anime.player.SubtitleLanguageMatch
 import ani.dantotsu.media.anime.player.AudioTrackChoice
 import ani.dantotsu.media.anime.player.TrackType
@@ -204,6 +206,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
     private lateinit var exoBrightness: Slider
     private lateinit var exoVolume: Slider
+    private val seekHold = SeekHold()
     private lateinit var exoBrightnessCont: View
     private lateinit var exoVolumeCont: View
     private lateinit var exoSkip: View
@@ -476,12 +479,15 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         // Setup Timeline Scrubber
         timeline.addListener(object : TimeBar.OnScrubListener {
-            override fun onScrubStart(timeBar: TimeBar, position: Long) {}
+            override fun onScrubStart(timeBar: TimeBar, position: Long) = seekHold.grab()
             override fun onScrubMove(timeBar: TimeBar, position: Long) {
                 exoPositionText.text = formatTime(position)
             }
             override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) {
+                seekHold.release(position.takeUnless { canceled }, SystemClock.elapsedRealtime())
                 if (!canceled) {
+                    timeline.setPosition(position)
+                    exoPositionText.text = formatTime(position)
                     if (activeTorrentLink != null) {
                         lastTorrentBandMs = 0L
                         lastTorrentBandPosMs = position
@@ -1538,7 +1544,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             lastDurationMs = durationMs
             playerView.findViewById<View>(R.id.exo_duration_sep)?.isVisible = true
         }
-        timeline.setPosition(positionMs)
+        val showPosition = seekHold.shows(positionMs, SystemClock.elapsedRealtime())
+        if (showPosition) timeline.setPosition(positionMs)
         timeline.setDuration(durationMs)
         // The loaded part of the bar: what the engine has read ahead of the playhead,
         // or the contiguous torrent pieces downloaded ahead of it when streaming a torrent.
@@ -1553,7 +1560,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             engineBuffered
         }
         timeline.setBufferedPosition(bufferedMs)
-        exoPositionText.text = formatTime(positionMs)
+        if (showPosition) exoPositionText.text = formatTime(positionMs)
         exoDurationText.text = formatTime(durationMs)
         // Discontinuity-based Discord re-publish: only fires on real seeks, not during normal playback.
         val currentSpeed = playerManager.playbackEngine?.playbackSpeed ?: 1.0f

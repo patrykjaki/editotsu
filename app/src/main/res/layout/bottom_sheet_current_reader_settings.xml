@@ -107,7 +107,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_layout" />
 
@@ -119,7 +120,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_navigation" />
 
@@ -131,7 +133,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_display" />
 
@@ -143,7 +146,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_data_preload" />
     </ani.dantotsu.others.ExpressiveSegmentGroup>
@@ -475,7 +479,8 @@
                             android:stepSize="1"
                             android:value="0"
                             android:valueFrom="0"
-                            android:valueTo="25" />
+                            android:valueTo="25"
+                            app:tickVisibilityMode="hidden" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/readerPadding"
@@ -609,7 +614,8 @@
                             android:stepSize="0.5"
                             android:value="2"
                             android:valueFrom="0.5"
-                            android:valueTo="10" />
+                            android:valueTo="10"
+                            app:tickVisibilityMode="hidden" />
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
@@ -1220,7 +1226,8 @@
                             android:stepSize="5"
                             android:value="80"
                             android:valueFrom="10"
-                            android:valueTo="100" />
+                            android:valueTo="100"
+                            app:tickVisibilityMode="hidden" />
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/dataSaverIgnoreJpeg"

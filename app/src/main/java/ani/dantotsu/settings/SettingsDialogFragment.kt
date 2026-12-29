@@ -145,7 +145,7 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
 
         val incognitoTile = IconTile(binding.settingsIncognito, R.drawable.ic_incognito_24, R.string.tile_incognito, R.string.incognito_mode)
         val rescueTile = IconTile(binding.settingsRescueMode, R.drawable.ic_myanimelist, R.string.tile_rescue, R.string.rescue_mode)
-        val offlineTile = IconTile(binding.settingsDownloads, R.drawable.ic_download_24, R.string.tile_offline, R.string.offline_mode)
+        val offlineTile = IconTile(binding.settingsDownloads, R.drawable.ic_round_cloud_off_24, R.string.tile_offline, R.string.offline_mode)
         modeTiles = listOf(incognitoTile, rescueTile, offlineTile)
 
         incognitoTile.show(PrefManager.getVal(PrefName.Incognito), animate = false)

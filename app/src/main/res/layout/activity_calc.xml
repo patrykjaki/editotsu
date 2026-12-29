@@ -11,7 +11,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginTop="64dp"
+        android:layout_marginTop="24dp"
         android:background="?attr/colorSurface"
         android:orientation="vertical"
         tools:context=".MainActivity">
@@ -102,7 +102,8 @@
             <ani.dantotsu.others.ExpressiveRowLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:baselineAligned="false">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button7"

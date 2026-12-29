@@ -74,16 +74,16 @@ class OutlineTextView : AppCompatTextView {
     override fun onDraw(canvas: Canvas) {
         if (strokeWidth > 0) {
             isDrawing = true
-            super.onDraw(canvas)
-
+            // The outline goes under the letters; over them it covered most of a small number.
+            val letterColor = currentTextColor
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = strokeWidth
-            val colorTmp = paint.color
             setTextColor(strokeColor)
             super.onDraw(canvas)
 
-            setTextColor(colorTmp)
             paint.style = Paint.Style.FILL
+            setTextColor(letterColor)
+            super.onDraw(canvas)
 
             isDrawing = false
         } else {

@@ -1,6 +1,7 @@
 package ani.dantotsu.media
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -364,6 +365,14 @@ class SearchFragment : Fragment(), SearchHost {
         val size = if (grid) CoverSize.chosen() else CoverSize.NORMAL
         (binding.searchRecyclerView.layoutManager as? GridLayoutManager)?.spanCount = size.columns(screenWidth)
         binding.searchLoading.coverSize = size
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (_binding == null) return
+        screenWidth = resources.displayMetrics.run { widthPixels / density }
+        applyKeyline()
+        if (this::headerAdaptor.isInitialized) headerAdaptor.onWidthChanged(screenWidth)
     }
 
     private fun setUpRecycler() {

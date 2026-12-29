@@ -47,6 +47,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** How long the volume or brightness bar stays after the last change. */
+private const val LEVEL_BAR_MS = 1000L
+
 class PlayerGestureManager(
     private val activity: AppCompatActivity,
     private val playerView: VideoPlayerView,
@@ -311,12 +314,12 @@ class PlayerGestureManager(
 
         fun brightnessHide() {
             handler.removeCallbacks(brightnessRunnable)
-            handler.postDelayed(brightnessRunnable, 3000)
+            handler.postDelayed(brightnessRunnable, LEVEL_BAR_MS)
         }
 
         fun volumeHide() {
             handler.removeCallbacks(volumeRunnable)
-            handler.postDelayed(volumeRunnable, 3000)
+            handler.postDelayed(volumeRunnable, LEVEL_BAR_MS)
         }
 
         exoBrightnessCont.visibility = View.GONE
@@ -409,6 +412,11 @@ class PlayerGestureManager(
                 // The lock blocks changing things in the player, speed included.
                 if (isLocked) return
                 val engine = getEngine() ?: return
+                // the bars of a swipe before it would stay beside the speed
+                for (hide in listOf(brightnessRunnable, volumeRunnable)) {
+                    handler.removeCallbacks(hide)
+                    hide.run()
+                }
                 isFastForwarding = true
                 fastForwardStartX = event.rawX
                 fastForwardInitialSpeed = clamp(engine.playbackSpeed * holdSpeed(), minLongPressSpeed, maxLongPressSpeed)
@@ -459,6 +467,9 @@ class PlayerGestureManager(
                         override fun onScrollYClick(y: Float) {
                             if (!isLocked && PrefManager.getVal(PrefName.Gestures)) {
                                 slider.value = clamp(slider.value + y / 100, 0f, 10f)
+                                val other = if (volume) brightnessRunnable else volumeRunnable
+                                handler.removeCallbacks(other)
+                                other.run()
                                 // beside the other hand, where the finger doesn't cover it
                                 container.updateLayoutParams<FrameLayout.LayoutParams> {
                                     gravity = Gravity.CENTER_VERTICAL or if (forward) Gravity.START else Gravity.END

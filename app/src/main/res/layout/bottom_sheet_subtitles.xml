@@ -111,7 +111,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_subtitles" />
 
@@ -123,7 +124,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_online" />
 
@@ -135,7 +137,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_local" />
 
@@ -147,7 +150,8 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:minWidth="0dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:saveEnabled="false"
             android:text="@string/tab_sync" />
     </ani.dantotsu.others.ExpressiveSegmentGroup>

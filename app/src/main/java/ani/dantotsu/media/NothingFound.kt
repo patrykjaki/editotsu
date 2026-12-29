@@ -28,7 +28,8 @@ enum class NothingFound(val message: Int, val action: Int? = null, val icon: Int
 fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<String>, downloads: Boolean) {
     val hasSources = sourceEmpty.show(type, sources, downloads, sourceCard)
     // a bell and list options for no list; the button that helps came out behind the tab bar
-    sourceListHeader.isVisible = hasSources
+    sourceListHeader.isVisible = false
+    sourceCard.sourceMatchRow.isVisible = hasSources
     // offline neither the source nor its title can be changed
     sourceCard.mediaSourceSearch.isVisible = hasSources && sourceCard.mediaSourceNameContainer.isVisible
 }
@@ -36,6 +37,7 @@ fun ItemMediaSourceBinding.showNothingFound(type: MediaType, sources: List<Strin
 fun ItemMediaSourceBinding.hideNothingFound() {
     sourceEmpty.root.isVisible = false
     sourceListHeader.isVisible = true
+    sourceCard.sourceMatchRow.isVisible = true
     sourceCard.mediaSourceSearch.isVisible = sourceCard.mediaSourceNameContainer.isVisible
 }
 
