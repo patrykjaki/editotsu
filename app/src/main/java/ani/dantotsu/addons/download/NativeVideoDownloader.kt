@@ -362,7 +362,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                         val session = activeSessions[sessionId] as? DownloadSession.Aria2Session
                         session?.currentStatus = "RUNNING"
 
-                        val client = Injekt.get<NetworkHelper>().downloadClient
+                        val client = Injekt.get<NetworkHelper>().wholeFileClient
                         val okHeaders = headers.toHeaders()
                         val req = Request.Builder().url(videoUrl).headers(okHeaders).build()
 
@@ -542,7 +542,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             val headerArguments = headerArguments(headers)
             val command = mutableListOf<String>()
             command += headerArguments
-            command += listOf("-allowed_extensions", "ALL", "-extension_picky", "0", "-allowed_segment_extensions", "ALL")
+            // No HLS options here: ffmpeg refuses them for any other kind of input.
             command += listOf("-i", videoUrl)
             (subtitleUrls + audioUrls).forEach { (url) -> command += headerArguments + listOf("-i", url) }
 

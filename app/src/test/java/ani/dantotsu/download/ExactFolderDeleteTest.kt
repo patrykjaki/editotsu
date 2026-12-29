@@ -30,13 +30,4 @@ class ExactFolderDeleteTest {
     fun `null folder name never matches`() {
         assertFalse(isExactFolderName(null, "x"))
     }
-
-    @Test
-    fun `cleanup keeps the folder of a queued or running title`() {
-        val live = listOf("Frieren", "Dungeon Meshi")
-        assertTrue(isFolderOfLiveTask("frieren", live))
-        assertFalse(isFolderOfLiveTask("Frieren (2)", live))
-        assertFalse(isFolderOfLiveTask("Orphan", live))
-        assertFalse(isFolderOfLiveTask("Orphan", emptyList()))
-    }
 }

@@ -826,7 +826,10 @@ fun Media?.deleteFromList(
                     val _id = id ?: Anilist.query.userMediaDetails(media).userListId
                     _id?.let { listId ->
                         try {
-                            Anilist.mutation.deleteList(listId)
+                            if (!Anilist.mutation.deleteList(listId)) {
+                                onError(java.io.IOException("AniList did not delete the entry"))
+                                return@withContext
+                            }
                             if (ani.dantotsu.connections.malUpdatesEnabled()) MAL.query.deleteList(media.anime != null, media.idMAL)
 
                             val removeList = PrefManager.getCustomVal<Set<String>>("removeList", emptySet())

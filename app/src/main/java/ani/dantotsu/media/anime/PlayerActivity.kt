@@ -190,11 +190,14 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private val sleepTimerHandler = Handler(Looper.getMainLooper())
     private val sleepTimerFire = Runnable {
         if (sleepTimer.onDeadline(java.lang.System.currentTimeMillis())) {
-            playerManager.playbackEngine?.let { engine ->
+            if (playerManager.playbackEngine != null) {
                 // Themes have no resume position (and no media in theme mode).
                 if (!themeMode) saveActivePosition()
-                engine.pause()
+                // Not the engine itself: a pause it only knows about ends with the next sheet or unlock.
+                playerManager.pause()
             }
+            // Whoever set it fell asleep; playing on turns this back on.
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             toast(getString(R.string.sleep_timer_paused))
             showSleepTimer(on = false)
         }
@@ -1053,6 +1056,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (!this::episodeArr.isInitialized || index !in episodeArr.indices) return
         val newEpKey = episodeArr[index]
         val targetEpisode = episodes[newEpKey] ?: return
+        // An open sheet (subtitles, servers) belongs to the last episode and would keep the next one from loading.
+        // Closed before anything changes: the server list puts its old episode back when it goes.
+        (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)?.let {
+            if (supportFragmentManager.isStateSaved) it.dismissAllowingStateLoss() else it.dismissNow()
+        }
         val prevEpKey = playbackSession.binding?.episodeKey ?: selectedEpisodeKey()
         changingServer = false
         lastPositionMs = 0L
@@ -1902,6 +1910,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (!isBuffering) {
             isPlayerPlaying = isPlaying
             updatePipActions(isPlaying)

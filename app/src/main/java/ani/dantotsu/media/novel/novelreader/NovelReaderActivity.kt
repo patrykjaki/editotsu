@@ -382,6 +382,9 @@ class NovelReaderActivity : AppCompatActivity() {
         }
     }
 
+    /** The online chapter on screen; -1 before the first one opened. */
+    private var openChapterIndex = -1
+
     private fun loadStreamingChapter(direction: Int) {
         val session = ani.dantotsu.media.novel.NovelReaderSession
         val chapter = when {
@@ -398,7 +401,9 @@ class NovelReaderActivity : AppCompatActivity() {
         chapterTransitionCooldown = 300
         endOfChapterFrames = 0
         binding.progress.visibility = View.VISIBLE
-        val chapterName = chapter.headers?.get("X-Chapter-Name") ?: "Chapter"
+        val target = session.currentIndex
+        val chapterName = session.nameOf(target)
+        val shownTitle = binding.novelReaderTitle.text
         binding.novelReaderTitle.text = chapterName
 
         scope.launch(Dispatchers.IO) {
@@ -409,11 +414,21 @@ class NovelReaderActivity : AppCompatActivity() {
                 )
                 val uri = intent.data!!
                 withContext(Dispatchers.Main) {
-                    if (!isFinishing && !isDestroyed) openPublication(uri)
+                    if (!isFinishing && !isDestroyed) {
+                        openChapterIndex = target
+                        session.rememberRead(target)
+                        openPublication(uri)
+                    }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     snackString("Failed to load chapter: ${e.message}")
+                    // Still on the old one: Next must not skip the chapter that didn't load.
+                    if (openChapterIndex >= 0) {
+                        session.currentIndex = openChapterIndex
+                        binding.novelReaderTitle.text = shownTitle
+                        updateSelectedChapterInSpinner(openChapterIndex)
+                    }
                     binding.progress.visibility = View.GONE
                     loaded = true
                     isTransitioningChapter = false
@@ -642,9 +657,7 @@ class NovelReaderActivity : AppCompatActivity() {
     private fun setupChapterSelect(pub: Publication) {
         val session = ani.dantotsu.media.novel.NovelReaderSession
         if (session.isActive()) {
-            val chapterLabels = session.chapters.mapIndexed { index, fileUrl ->
-                fileUrl.headers?.get("X-Chapter-Name") ?: "Chapter ${index + 1}"
-            }
+            val chapterLabels = session.chapters.indices.map(session::nameOf)
             chapterSelectAdapter = ChapterSelectAdapter(this, chapterLabels, session.currentIndex)
             binding.novelReaderChapterSelect.adapter = chapterSelectAdapter
             suppressChapterSpinnerEvent = true
@@ -1584,7 +1597,8 @@ class NovelReaderActivity : AppCompatActivity() {
         locatorJob?.cancel()
         currentPublication?.close()
         currentPublication = null
-        ani.dantotsu.media.novel.NovelReaderSession.clear()
+        // Turned or resized, the reader comes right back and needs its chapters.
+        if (isFinishing) ani.dantotsu.media.novel.NovelReaderSession.clear()
         goneHandler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

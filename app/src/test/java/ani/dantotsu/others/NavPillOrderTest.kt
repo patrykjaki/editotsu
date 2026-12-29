@@ -112,4 +112,25 @@ class NavPillOrderTest {
         pill.onArranged = {}
         assertEquals(0, names())
     }
+
+    /** The allowed range was built from first to last, which is upside down when the row runs right to left. */
+    @Test
+    fun `a tab can be moved in a right to left language`() {
+        NavTab.save(listOf(ANIME, SEARCH, HOME))
+        val pill = ExpressiveNavPill(ContextThemeWrapper(app, R.style.Theme_Dantotsu_Ocean))
+        pill.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        pill.onArranged = {}
+        pill.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY))
+        pill.layout(0, 0, 800, 200)
+        val row = pill.findViewById<ViewGroup>(R.id.navPillRow)
+        val held = (0 until row.childCount).map(row::getChildAt).first { it.contentDescription == app.getString(ANIME.label) }
+        val start = row.left + held.left + held.width / 2f
+        val middle = row.top + held.top + held.height / 2f
+        fun touch(action: Int, x: Float) = MotionEvent.obtain(0, 0, action, x, middle, 0).let { pill.dispatchTouchEvent(it); it.recycle() }
+        touch(MotionEvent.ACTION_DOWN, start)
+        touch(MotionEvent.ACTION_MOVE, start - 30f)
+        touch(MotionEvent.ACTION_MOVE, start - 200f)
+        assertTrue("the drag has not started", held.translationX < 0f)
+        touch(MotionEvent.ACTION_UP, start - 200f)
+    }
 }

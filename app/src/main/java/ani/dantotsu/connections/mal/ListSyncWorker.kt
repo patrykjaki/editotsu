@@ -25,23 +25,43 @@ class ListSyncWorker(appContext: Context, params: WorkerParameters) : CoroutineW
         if (!PrefManager.getVal<Boolean>(PrefName.ListSyncAuto)) return Result.success()
         val main = if (PrefManager.getVal<Int>(PrefName.ListSyncMain) == 1) MalListSync.Side.MAL else MalListSync.Side.ANILIST
         if (!Anilist.getSavedToken() || !MAL.getSavedToken()) return Result.success()
-        var written = 0
+        val run = Run()
         for (isAnime in listOf(true, false)) {
             val changes = MalListSync.load(isAnime, main) ?: return Result.retry()
-            for (change in changes) {
-                if (written >= MAX_WRITES) return Result.success()
-                // a failed write is usually a rate limit, lapsed login or no network: try later
-                if (!MalListSync.write(change, main)) return Result.retry()
-                written++
-            }
+            if (!run.write(changes) { MalListSync.tryWrite(it, main) }) return Result.retry()
         }
-        Logger.log("ListSyncWorker: wrote $written entries")
+        Logger.log("ListSyncWorker: wrote ${run.written} entries")
         return Result.success()
+    }
+
+    /** One entry that can't be written must not keep the ones after it from being written, today or ever. */
+    internal class Run {
+        var written = 0
+            private set
+        private var tried = 0
+        private var failedInARow = 0
+
+        /** False when nothing gets through any more: a rate limit, lapsed login or no network. Try later. */
+        suspend fun <T> write(changes: List<T>, send: suspend (T) -> MalListSync.Outcome): Boolean {
+            for (change in changes) {
+                if (written >= MAX_WRITES || tried >= MAX_TRIES) return true
+                tried++
+                when (send(change)) {
+                    MalListSync.Outcome.WRITTEN -> { written++; failedInARow = 0 }
+                    MalListSync.Outcome.NOT_THERE -> failedInARow = 0
+                    MalListSync.Outcome.FAILED -> if (++failedInARow >= MAX_FAILED_IN_A_ROW) return false
+                }
+            }
+            return true
+        }
     }
 
     companion object {
         private const val WORK_NAME = "ani.dantotsu.connections.mal.ListSyncWorker"
-        private const val MAX_WRITES = 60
+        internal const val MAX_WRITES = 60
+        internal const val MAX_FAILED_IN_A_ROW = 3
+        // titles the other service doesn't have cost a request too
+        private const val MAX_TRIES = 200
 
         /** schedules or cancels the daily run to match the setting */
         fun apply(context: Context) {

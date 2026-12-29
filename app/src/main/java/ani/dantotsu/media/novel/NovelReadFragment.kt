@@ -306,6 +306,7 @@ class NovelReadFragment : Fragment(),
         NovelReaderSession.chapters = currentChapterLinks
         NovelReaderSession.currentIndex = currentChapterLinks.indexOfFirst { it.url == chapter.link }.coerceAtLeast(0)
         NovelReaderSession.parser = parser
+        NovelReaderSession.mediaId = media.id
 
         val intent = Intent(requireContext(), NovelReaderActivity::class.java)
         startActivity(intent)
@@ -637,6 +638,8 @@ class NovelReadFragment : Fragment(),
         super.onResume()
         binding.mediaInfoProgressBar.visibility = progress
         binding.mediaSourceRecycler.layoutManager?.onRestoreInstanceState(state)
+        // another chapter may have been opened inside the reader
+        if (isShowingChapters) currentChapterResponses?.let(headerAdapter::updateContinue)
     }
 
     override fun onPause() {

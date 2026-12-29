@@ -1,5 +1,7 @@
 package ani.dantotsu.settings.saving.internal
 
+import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
+
 /**
  * What a backup contains, in the groups the backup dialog offers.
  *
@@ -157,4 +159,11 @@ object BackupSections {
         backedUp.filterKeys { it !in installedPackages }
             .map { (pkg, entry) -> entry.split('|').getOrNull(1)?.takeIf { it.isNotBlank() } ?: pkg }
             .sorted()
+
+    /** The same for CloudStream plugins; [arriving] holds the keys of those a move brings along. */
+    fun missingPlugins(backedUp: String?, here: String, arriving: Set<String>): List<String> {
+        val present = CloudstreamInstalledPlugin.parseList(here).map { it.key } + arriving
+        return CloudstreamInstalledPlugin.parseList(backedUp.orEmpty())
+            .filter { it.key !in present }.map { it.name }.sorted()
+    }
 }

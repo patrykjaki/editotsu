@@ -97,6 +97,7 @@ abstract class BaseParser {
             }
             saveShowResponse(mediaObj.id, response, true)
         } else {
+            val hadNone = response == null
             // The title, the romaji title and the synonyms used to be searched one
             // after another, each a full request to the source. They are asked at
             // the same time now, in two rounds, and judged in the same order as before.
@@ -161,6 +162,8 @@ abstract class BaseParser {
                 if (name == closest.name) closest else results.first()
             }
             if (response == null) setUserText(currContext()?.getString(R.string.source_nothing_found, mainName) ?: "")
+            // Picked by hand under "Wrong title?" while this was searching: that one counts.
+            if (hadNone) loadSavedShowResponse(mediaObj.id)?.let { return it }
             saveShowResponse(mediaObj.id, response)
         }
         return response

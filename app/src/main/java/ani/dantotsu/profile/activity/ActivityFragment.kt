@@ -312,7 +312,7 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             currentFilteredCount = getFilteredActivities().size
         } while (
             currentFilter != ActivityFilterType.ALL &&
-            hasMoreActivities &&
+            hasMoreActivities && !lastLoadFailed &&
             pagesFetched < maxPagesPerRequest &&
             currentFilteredCount == initialFilteredCount
         )
@@ -356,9 +356,10 @@ class ActivityFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val pageData = Anilist.query.getFeed(userId, global, page, activityId)?.data?.page
         lastLoadFailed = pageData == null
         val res = pageData?.activities
-        hasMoreActivities = pageData?.pageInfo?.hasNextPage ?: false
-        if (hasMoreActivities) {
-            page += 1
+        // A page that failed is still to come; scrolling on asks for it again.
+        if (pageData != null) {
+            hasMoreActivities = pageData.pageInfo?.hasNextPage ?: false
+            if (hasMoreActivities) page += 1
         }
         return res
             ?.filter { if (Anilist.adult) true else it.media?.isAdult != true }

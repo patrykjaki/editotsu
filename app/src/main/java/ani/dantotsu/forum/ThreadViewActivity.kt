@@ -293,8 +293,14 @@ class ThreadViewActivity : AppCompatActivity() {
                 if (refresh) {
                     binding.commentsProgressBar.visibility = View.GONE
                 }
-                val comments = res?.data?.page?.threadComments ?: emptyList()
-                val hasNext = res?.data?.page?.pageInfo?.hasNextPage ?: false
+                if (res?.data?.page == null) {
+                    // No answer is not "no replies": keep what is shown, the next scroll or refresh asks again.
+                    gate.fail(generation)
+                    snackString(getString(R.string.forum_load_failed))
+                    return@withContext
+                }
+                val comments = res.data?.page?.threadComments ?: emptyList()
+                val hasNext = res.data?.page?.pageInfo?.hasNextPage ?: false
                 if (!gate.finish(generation, page, hasNext)) return@withContext
 
                 if (refresh) {

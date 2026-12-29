@@ -21,6 +21,9 @@ internal object SelectedSource {
      */
     fun isPassing(name: String?, picked: Boolean): Boolean = name == DOWNLOADED && !picked
 
+    /** The chosen source is not in the list now, [shown] only stands in for it. */
+    fun isAway(savedName: String?, shown: String?): Boolean = !isUnnamed(savedName) && savedName != shown
+
     /** Remembers Downloaded although nothing is left there and another source could be used. */
     fun isStale(savedName: String?, names: List<String>, hasDownloads: () -> Boolean): Boolean =
         savedName == DOWNLOADED && names.any { it != LOCAL && it != DOWNLOADED } && !hasDownloads()

@@ -1,5 +1,6 @@
 package ani.dantotsu.home
 
+import ani.dantotsu.others.NavTab
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -14,7 +15,14 @@ class OfflinePagesTest {
     @Test
     fun `unknown or missing name uses the default tab clamped to the pages`() {
         assertEquals(1, OfflinePages.startPage(null, 1))
-        assertEquals(1, OfflinePages.startPage("ani.dantotsu.home.HomeFragment", 7))
+        assertEquals(1, OfflinePages.startPage("ani.dantotsu.home.HomeFragment", 99))
         assertEquals(1, OfflinePages.startPage(null, -1))
+    }
+
+    @Test
+    fun `a start tab that works offline is opened offline too`() {
+        NavTab.entries.forEach { tab ->
+            assertEquals(if (tab.needsInternet) OfflinePages.LOCAL else tab.page, OfflinePages.startPage(null, tab.page))
+        }
     }
 }

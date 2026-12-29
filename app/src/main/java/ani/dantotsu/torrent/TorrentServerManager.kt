@@ -1,5 +1,6 @@
 package ani.dantotsu.torrent
 
+import ani.dantotsu.addons.torrent.TorrentServerService
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -90,6 +91,8 @@ fun computeStreamingPiecePlan(
 internal fun isHttpFetchUrl(url: String): Boolean =
     url.startsWith("http://", ignoreCase = true) ||
         url.startsWith("https://", ignoreCase = true)
+
+private const val DEFAULT_CONNECTIONS = 80
 
 interface TorrentDeadlineAdapter {
     val isValid: Boolean
@@ -313,7 +316,6 @@ class TorrentServerManager(private val context: Context) {
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.active_downloads.swigValue(), 10)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.active_seeds.swigValue(), 10)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.active_limit.swigValue(), 50)
-            settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.connections_limit.swigValue(), 80)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.unchoke_slots_limit.swigValue(), 32)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.connection_speed.swigValue(), 60)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.torrent_connect_boost.swigValue(), 60)
@@ -343,55 +345,7 @@ class TorrentServerManager(private val context: Context) {
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.aio_threads.swigValue(), 4)
             settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.hashing_threads.swigValue(), 2)
 
-            // Disable UDP (uTP) if configured
-            val disableUtp = PrefManager.getVal<Boolean>(PrefName.TorrentDisableUtp)
-            if (disableUtp) {
-                settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), false)
-                settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), false)
-            } else {
-                settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), true)
-                settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), true)
-            }
-
-            // Strict Encryption Mode
-            val encryption = PrefManager.getVal<Boolean>(PrefName.TorrentEncryption)
-            if (encryption) {
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.in_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_forced.swigValue())
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.out_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_forced.swigValue())
-            } else {
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.in_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_enabled.swigValue())
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.out_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_enabled.swigValue())
-            }
-
-            // WiFi Only
-            val wifiOnly = PrefManager.getVal<Boolean>(PrefName.TorrentWifiOnly)
-            if (wifiOnly) {
-                settings.setString(org.libtorrent4j.swig.settings_pack.string_types.outgoing_interfaces.swigValue(), "wlan0")
-            }
-
-            // Download/Upload Limits (KB/s to B/s)
-            val downloadSpeedLimit = PrefManager.getVal<Int>(PrefName.TorrentDownloadSpeedLimit)
-            if (downloadSpeedLimit > 0) {
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.download_rate_limit.swigValue(), downloadSpeedLimit * 1024)
-            }
-            val uploadSpeedLimit = PrefManager.getVal<Int>(PrefName.TorrentUploadSpeedLimit)
-            if (uploadSpeedLimit > 0) {
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.upload_rate_limit.swigValue(), uploadSpeedLimit * 1024)
-            }
-
-            // Connection Limit
-            val maxConnections = PrefManager.getVal<Int>(PrefName.TorrentMaxConnections)
-            if (maxConnections > 0) {
-                settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.connections_limit.swigValue(), maxConnections)
-            }
-
-            // Port configuration
-            val customPort = PrefManager.getVal<Int>(PrefName.TorrentPort)
-            if (customPort > 0) {
-                settings.setString(org.libtorrent4j.swig.settings_pack.string_types.listen_interfaces.swigValue(), "0.0.0.0:$customPort,[::]:$customPort")
-            } else {
-                settings.setString(org.libtorrent4j.swig.settings_pack.string_types.listen_interfaces.swigValue(), "0.0.0.0:0,[::]:0")
-            }
+            applyUserSettings(settings)
 
             // Socks5 Proxy config
             if (PrefManager.getVal<Boolean>(PrefName.EnableSocks5Proxy)) {
@@ -740,6 +694,62 @@ class TorrentServerManager(private val context: Context) {
         }
     }
 
+    /** The torrent rows in settings: read when the engine starts and again after each change. */
+    private fun applyUserSettings(settings: SettingsPack) {
+        // Disable UDP (uTP) if configured
+        val disableUtp = PrefManager.getVal<Boolean>(PrefName.TorrentDisableUtp)
+        if (disableUtp) {
+            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), false)
+            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), false)
+        } else {
+            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_incoming_utp.swigValue(), true)
+            settings.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_outgoing_utp.swigValue(), true)
+        }
+
+        // Strict Encryption Mode
+        val encryption = PrefManager.getVal<Boolean>(PrefName.TorrentEncryption)
+        if (encryption) {
+            settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.in_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_forced.swigValue())
+            settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.out_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_forced.swigValue())
+        } else {
+            settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.in_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_enabled.swigValue())
+            settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.out_enc_policy.swigValue(), org.libtorrent4j.swig.settings_pack.enc_policy.pe_enabled.swigValue())
+        }
+
+        // WiFi Only
+        val wifiOnly = PrefManager.getVal<Boolean>(PrefName.TorrentWifiOnly)
+        settings.setString(org.libtorrent4j.swig.settings_pack.string_types.outgoing_interfaces.swigValue(), if (wifiOnly) "wlan0" else "")
+
+        // Download/Upload Limits (KB/s to B/s)
+        val downloadSpeedLimit = PrefManager.getVal<Int>(PrefName.TorrentDownloadSpeedLimit)
+        settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.download_rate_limit.swigValue(), downloadSpeedLimit.coerceAtLeast(0) * 1024)
+        val uploadSpeedLimit = PrefManager.getVal<Int>(PrefName.TorrentUploadSpeedLimit)
+        settings.setInteger(org.libtorrent4j.swig.settings_pack.int_types.upload_rate_limit.swigValue(), uploadSpeedLimit.coerceAtLeast(0) * 1024)
+
+        // Connection Limit
+        val maxConnections = PrefManager.getVal<Int>(PrefName.TorrentMaxConnections)
+        settings.setInteger(
+            org.libtorrent4j.swig.settings_pack.int_types.connections_limit.swigValue(),
+            if (maxConnections > 0) maxConnections else DEFAULT_CONNECTIONS
+        )
+
+        // Port configuration
+        val customPort = PrefManager.getVal<Int>(PrefName.TorrentPort)
+        if (customPort > 0) {
+            settings.setString(org.libtorrent4j.swig.settings_pack.string_types.listen_interfaces.swigValue(), "0.0.0.0:$customPort,[::]:$customPort")
+        } else {
+            settings.setString(org.libtorrent4j.swig.settings_pack.string_types.listen_interfaces.swigValue(), "0.0.0.0:0,[::]:0")
+        }
+    }
+
+    /** A change in settings counts at once, also for a torrent that is running. Not for the main thread. */
+    @Synchronized
+    fun settingsChanged() {
+        if (!sessionManager.isRunning) return
+        runCatching { sessionManager.applySettings(SettingsPack().also(::applyUserSettings)) }
+            .onFailure { Logger.log("TorrentServerManager: settings not applied: ${it.message}") }
+    }
+
     fun isRunning(): Boolean {
         return sessionManager.isRunning
     }
@@ -778,6 +788,8 @@ class TorrentServerManager(private val context: Context) {
             throw Exception("Battery low and not charging")
         }
         start() // Ensure running
+        // Its notification, and with it the way to stop sharing, may be gone since the app was closed.
+        if (!TorrentServerService.isRunning()) TorrentServerService.start()
 
         var claimToken: CacheClaimToken? = null
         var claimCommitted = false

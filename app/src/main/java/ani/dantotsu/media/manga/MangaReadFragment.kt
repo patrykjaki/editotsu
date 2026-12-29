@@ -591,7 +591,7 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
         selected.latest =
             media.userProgress?.toFloat()?.takeIf { selected.latest < it } ?: selected.latest
 
-        model.saveSelected(media.id, selected, media)
+        model.saveSelected(media.id, selected, media, keepSource = true)
         headerAdapter.handleChapters()
         val oldCount = chapterAdapter.arr.size
         val oldType = chapterAdapter.layoutType

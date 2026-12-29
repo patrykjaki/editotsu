@@ -195,8 +195,9 @@ class DownloadsManager(private val context: Context) {
                 return
             }
         } else {
+            // Only the index entry is left. Never sweep the folder here: what the index doesn't
+            // know may be downloads of another install.
             snackString("Already gone")
-            cleanDownloads()
         }
         val safeTitle = title.findValidName()
         when (type) {
@@ -212,88 +213,6 @@ class DownloadsManager(private val context: Context) {
                 metadataStore.transact { it.removeAll { it.titleName.findValidName() == safeTitle && it.type == MediaType.NOVEL } }
             }
         }
-    }
-
-    private fun cleanDownloads() {
-        // Fail-closed for manga: generic Anime/Novel maintenance must never
-        // physically delete Manga data or prune Manga metadata outside the Manga
-        // ownership + authoritative reconciliation path. There is no user-visible
-        // Manga-clean command routed here, so Manga maintenance is skipped
-        // entirely (see cleanDownload's own MANGA refusal).
-        cleanDownload(MediaType.ANIME)
-        cleanDownload(MediaType.NOVEL)
-    }
-
-    private fun cleanDownload(type: MediaType) {
-        // Fail-closed: Manga maintenance travels ONLY the CP5 service scope
-        // transaction + authoritative reconciliation path (title/purge commands,
-        // reconcileIncompleteDownloads). A generic Anime/Novel cleanup reaching
-        // here for MANGA — e.g. via removeMedia's missing-dir path — must neither
-        // delete Manga folders (whose live/retry owners may be absent from
-        // metadata and invisible to a lock-free check) nor prune Manga metadata
-        // on lossy-absence signals.
-        if (type == MediaType.MANGA) {
-            Logger.log("cleanDownload: refused for MANGA; use the CP5 service scope path")
-            return
-        }
-        // A folder move rewrites the base; nothing may be pruned meanwhile.
-        if (moveInProgress) {
-            Logger.log("cleanDownload($type): skipped, download folder move in progress")
-            return
-        }
-        // remove all folders that are not in the downloads list
-        val directory = getBaseDirectory(context, type)
-        val downloadsSubLists = when (type) {
-            MediaType.MANGA -> mangaDownloadedTypes
-            MediaType.ANIME -> animeDownloadedTypes
-            else -> novelDownloadedTypes
-        }
-        if (directory?.exists() == true && directory.isDirectory) {
-            val files = directory.listFiles()
-            // MAX MERGE M4B (upstream be6c4d99): an empty index with folders
-            // still on disk means the index was lost, not that every folder is
-            // orphaned - deleting here would wipe the library. Skip the sweep
-            // and point at rebuildIndexFromDisk() instead.
-            if (downloadsSubLists.isEmpty() && files.isNotEmpty()) {
-                Logger.log(
-                    "cleanDownload($type): index empty but ${files.size} folder(s) on disk " +
-                        "-- skipping delete, run rebuildIndexFromDisk()"
-                )
-            } else {
-                // A title whose first episode/chapter is queued or downloading is
-                // not in the index yet; its partial folder must survive the sweep.
-                val liveTitles = liveTaskTitles(type)
-                for (file in files) {
-                    if (!downloadsSubLists.any { it.titleName == file.name }) {
-                        if (isFolderOfLiveTask(file.name, liveTitles)) continue
-                        file.deleteRecursively(context, false)
-                    }
-                }
-            }
-        }
-        //now remove all downloads that do not have a folder. The folder probes
-        // (SAF) run against a snapshot outside the store lock; only the final
-        // removal + persistence are transacted. The doomed decision itself is
-        // the type-gated [isMaintenanceDoomed] — never an inline predicate.
-        val doomed = metadataStore.snapshot().filter { download ->
-            val downloadDir = directory?.findFolder(download.titleName)
-            isMaintenanceDoomed(download.type, type, downloadDir?.exists(), download.titleName.isBlank())
-        }
-        if (doomed.isNotEmpty()) {
-            val doomedSet = doomed.toSet()
-            metadataStore.transact { it.removeAll(doomedSet) }
-        }
-    }
-
-    /** Titles with a queued or running anime/novel download task. */
-    private fun liveTaskTitles(type: MediaType): List<String> = when (type) {
-        MediaType.ANIME -> ani.dantotsu.download.anime.AnimeServiceDataSingleton.let { d ->
-            d.downloadQueue.map { it.title } + synchronized(d.currentTasks) { d.currentTasks.map { it.title } }
-        }
-        MediaType.NOVEL -> ani.dantotsu.download.novel.NovelServiceDataSingleton.let { d ->
-            d.downloadQueue.map { it.title } + synchronized(d.currentTasks) { d.currentTasks.map { it.title } }
-        }
-        MediaType.MANGA -> emptyList()
     }
 
     fun moveDownloadsDir(
@@ -323,7 +242,14 @@ class DownloadsManager(private val context: Context) {
                     DocumentFile.fromTreeUri(context, oldUri) ?: throw Exception("Old base is null")
                 val newBase =
                     DocumentFile.fromTreeUri(context, newUri) ?: throw Exception("New base is null")
-                val folder = oldBase.downloadsFolder(oldUri) ?: throw Exception("Base folder not found")
+                val folder = oldBase.downloadsFolder(oldUri)
+                if (folder == null) {
+                    // Deleted, or its card is gone: nothing to move, and holding on to it would
+                    // leave no way to download again. The picker already saved the new folder.
+                    Logger.log("No downloads folder at the old place, using the new one")
+                    finished(true, "Nothing to move")
+                    return@launch
+                }
                 val folderName = folder.name ?: throw Exception("Base folder has no name")
                 // The picker already saved the new folder. Until everything is there the old one stays
                 // in use, so a move that fails or is cut off loses nothing.
@@ -1110,28 +1036,6 @@ fun isMoveVerified(targetHasBase: Boolean, sourceHasBase: Boolean): Boolean =
 /** Exact-name rule for destructive folder selection (no suffix or fuzzy tiers). */
 fun isExactFolderName(folderName: String?, wanted: String): Boolean =
     folderName != null && folderName.findValidName().equals(wanted.findValidName(), ignoreCase = true)
-
-/** True when [folderName] is the title folder of a queued or running download task. */
-fun isFolderOfLiveTask(folderName: String?, liveTitles: Collection<String>): Boolean =
-    folderName != null && liveTitles.any { isExactFolderName(folderName, it) }
-
-/**
- * Generic-cleanup doomed decision (pure, unit-tested).
- *
- * EVERY destructive branch is gated on the requested cleanup type: a blank
- * title alone never dooms a Manga entry during Anime/Novel maintenance (or any
- * cross-type combination). `dirExists == null` (no directory handle) never
- * dooms — only a verified `false` does.
- */
-fun isMaintenanceDoomed(
-    entryType: MediaType,
-    cleanupType: MediaType,
-    dirExists: Boolean?,
-    titleBlank: Boolean,
-): Boolean {
-    if (entryType != cleanupType) return false
-    return dirExists == false || titleBlank
-}
 
 /**
  * Parses persisted `DownloadsKeys` JSON defensively. Blank, `"null"`, or

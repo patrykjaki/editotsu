@@ -295,7 +295,7 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:screenOrientation="sensorLandscape"
             android:excludeFromRecents="true"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/video"
             android:launchMode="singleTask"
             android:supportsPictureInPicture="true"

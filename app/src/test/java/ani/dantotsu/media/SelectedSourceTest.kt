@@ -1,5 +1,7 @@
 package ani.dantotsu.media
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -48,5 +50,13 @@ class SelectedSourceTest {
         assertEquals("the last of three was removed", 0, SelectedSource.resolve("Gone", 2, before))
         assertEquals(3, SelectedSource.resolve("Downloaded", 0, before))
         assertEquals(listOf(true, true, false), listOf(null, "Local", "Loads later").map(SelectedSource::isUnnamed))
+    }
+
+    @Test
+    fun `a source that is not loaded yet stays the choice`() {
+        assertTrue(SelectedSource.isAway("Plugin", "Other"))
+        assertTrue(SelectedSource.isAway("Plugin", null))
+        assertFalse(SelectedSource.isAway("Plugin", "Plugin"))
+        assertFalse(SelectedSource.isAway(null, "Other"))
     }
 }

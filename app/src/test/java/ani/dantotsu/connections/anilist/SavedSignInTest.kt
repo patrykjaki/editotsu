@@ -77,4 +77,31 @@ class SavedSignInTest {
         assertTrue("Anilist.getSavedToken()" in start)
         assertTrue("MAL.getSavedToken()" in start)
     }
+
+    private fun signIn(payload: String) = "head." +
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray()) + ".sign"
+
+    @Test
+    fun `only the same user counts as the same account`() {
+        val me = signIn("""{"sub":"7","exp":4102444800}""")
+        assertTrue(Anilist.sameAccount(me, signIn("""{"sub":"7","exp":4102440000}""")))
+        assertFalse(Anilist.sameAccount(me, signIn("""{"sub":"8"}""")))
+        assertFalse(Anilist.sameAccount(signIn("{}"), signIn("{}")))
+        assertFalse(Anilist.sameAccount("broken", "broken"))
+        assertFalse(Anilist.sameAccount(null, me))
+        Anilist.token = me
+        assertTrue(Anilist.getTokenExpiryDays()!! > 0)
+    }
+
+    @Test
+    fun `signing in again keeps what waits to be sent, signing out does not`() {
+        val waiting = ani.dantotsu.connections.PendingProgressUpdate(
+            mediaId = 1, idMAL = null, isAnime = true, progress = 5, status = "CURRENT",
+        )
+        PrefManager.setVal(PrefName.PendingProgressUpdates, listOf(waiting))
+        Anilist.removeSavedToken(keepQueuedEdits = true)
+        assertEquals(1, PrefManager.getVal<List<Any>>(PrefName.PendingProgressUpdates).size)
+        Anilist.removeSavedToken()
+        assertEquals(0, PrefManager.getVal<List<Any>>(PrefName.PendingProgressUpdates).size)
+    }
 }

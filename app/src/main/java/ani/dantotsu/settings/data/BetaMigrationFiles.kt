@@ -69,9 +69,13 @@ internal object BetaMigrationFiles {
         }
     }
 
-    /** Package names of the staged private extensions, so a restore does not list them as missing. */
+    /** Private extensions (package names) and CloudStream plugins (keys) in [staging]: a restore must not call them missing. */
     fun stagedPackages(staging: File): Set<String> =
-        File(staging, PRIVATE_EXTENSIONS).listFiles().orEmpty().map { it.nameWithoutExtension }.toSet()
+        File(staging, PRIVATE_EXTENSIONS).listFiles().orEmpty().map { it.nameWithoutExtension }.toSet() +
+            parse(stagedRecords(staging)).map { it.key }
+
+    private fun stagedRecords(staging: File): String =
+        File(staging, CLOUDSTREAM_RECORDS).takeIf(File::isFile)?.readText().orEmpty()
 
     /**
      * Moves the staged files into [filesDir] and returns the Cloudstream records to store.
@@ -89,7 +93,7 @@ internal object BetaMigrationFiles {
             if (!path.startsWith(NOVEL_PLUGINS)) target.setReadOnly()
         }
         val current = parse(currentRecords)
-        val carried = parse(File(staging, CLOUDSTREAM_RECORDS).takeIf(File::isFile)?.readText().orEmpty())
+        val carried = parse(stagedRecords(staging))
             .mapNotNull { plugin ->
                 // Records hold the beta's absolute path.
                 val name = plugin.filePath.substringAfter("/$CLOUDSTREAM_PLUGINS/", "")
@@ -102,5 +106,5 @@ internal object BetaMigrationFiles {
     }
 
     private fun parse(json: String): List<CloudstreamInstalledPlugin> =
-        runCatching { Mapper.json.decodeFromString(records, json) }.getOrDefault(emptyList())
+        CloudstreamInstalledPlugin.parseList(json)
 }

@@ -241,7 +241,7 @@ class AnimeWatchAdapter(
                 },
                 onResetProgress = { confirmClearEpisodeProgress() },
                 onApplyLayout = { style, reversed -> fragment.onIconPressed(style, reversed) },
-                onMultiDownload = { count -> fragment.multiDownload(n = count) },
+                onMultiDownload = { count -> fragment.multiDownload(count) },
                 onRefresh = { fragment.loadEpisodes(source, true) },
             )
         }

@@ -375,6 +375,8 @@ fun syncPendingDeletions() {
                     } else {
                         deletion.mediaId
                     }
+                    // An unreadable list looks like "not on it", which would drop the deletion.
+                    if (Anilist.query.listEntry(anilistId) == ListEntry.Unknown) continue
                     val fakeMedia = emptyMedia().copy(id = anilistId, idMAL = deletion.idMAL)
                     val listId = Anilist.query.userMediaDetails(fakeMedia).userListId
                     if (listId != null) {

@@ -150,4 +150,12 @@ class PendingProgressRulesTest {
         assertTrue(PendingProgressRules.tracksProgress(rescueMode = true, malSignedIn = false, anilistSignedIn = true))
         assertTrue(PendingProgressRules.tracksProgress(rescueMode = false, malSignedIn = false, anilistSignedIn = true))
     }
+
+    @Test
+    fun `an edit by hand replaces the queued one but keeps what it did not touch`() {
+        val queued = entry(progress = 8).copy(score = 80, notes = "mine", rewatch = 2)
+        val edited = PendingProgressRules.editByHand(listOf(queued, entry(id = 2)), entry(progress = 3).copy(score = 60))
+        assertEquals(listOf(2, 1), edited.map { it.mediaId })
+        assertEquals(entry(progress = 3).copy(score = 60, notes = "mine", rewatch = 2), edited.last())
+    }
 }

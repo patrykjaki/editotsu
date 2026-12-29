@@ -92,4 +92,16 @@ class BackupSectionsTest {
         val json = """{"format":"editotsu-settings","version":1,"appVersion":"x","exportedAt":1,"payload":{"UI":{},"General":{}}}"""
         assertTrue(validateBackupPayload(json) is BackupCheck.Valid)
     }
+
+    @Test
+    fun missingPluginsAreNamedUnlessHereOrOnTheirWay() {
+        fun plugin(name: String) = """{"internalName":"$name","name":"$name","version":1,"repositoryUrl":"repo","filePath":"/x/$name.cs3"}"""
+        val backedUp = listOf("Two", "One", "Here", "Moving").joinToString(",", "[", "]", transform = ::plugin)
+        assertEquals(
+            listOf("One", "Two"),
+            BackupSections.missingPlugins(backedUp, "[${plugin("Here")}]", arriving = setOf("repo|Moving")),
+        )
+        assertEquals(emptyList<String>(), BackupSections.missingPlugins(null, "[]", emptySet()))
+        assertEquals(emptyList<String>(), BackupSections.missingPlugins("not a list", "[]", emptySet()))
+    }
 }

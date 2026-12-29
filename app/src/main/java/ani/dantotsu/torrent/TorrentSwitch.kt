@@ -8,6 +8,11 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.util.customAlertDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 /** Turning torrents on, from settings or at the moment a torrent release is picked. */
 object TorrentSwitch {
@@ -17,6 +22,11 @@ object TorrentSwitch {
         if (on != TorrentServerService.isRunning()) {
             if (on) TorrentServerService.start() else TorrentServerService.stop()
         }
+    }
+
+    /** One of the torrent settings changed; the engine that is running takes it over. */
+    fun settingsChanged() {
+        CoroutineScope(Dispatchers.IO).launch { Injekt.get<TorrentServerManager>().settingsChanged() }
     }
 
     /**

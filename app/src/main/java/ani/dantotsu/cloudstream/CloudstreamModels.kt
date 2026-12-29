@@ -1,5 +1,7 @@
 package ani.dantotsu.cloudstream
 
+import kotlinx.serialization.builtins.ListSerializer
+import ani.dantotsu.Mapper
 import android.content.Context
 import ani.dantotsu.R
 import kotlinx.serialization.SerialName
@@ -53,6 +55,11 @@ data class CloudstreamInstalledPlugin(
     val fileHash: String? = null,
 ) {
     val key: String get() = "$repositoryUrl|$internalName"
+
+    companion object {
+        fun parseList(json: String): List<CloudstreamInstalledPlugin> =
+            runCatching { Mapper.json.decodeFromString(ListSerializer(serializer()), json) }.getOrDefault(emptyList())
+    }
 }
 
 /** A plugin of a repository, together with the repository that offers it. */

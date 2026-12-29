@@ -964,17 +964,20 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                     val currentEpisodes = episodes ?: return@launch
                                     val serverSelectionScope = CoroutineScope(Dispatchers.IO)
                                     val serverSelectionTasks = mutableListOf<Deferred<Unit>>()
+                                    // One episode without this server must not cancel the others.
+                                    val failed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
                                     for (episodeName in currentEpisodes.drop(1)) {
                                         serverSelectionTasks.add(serverSelectionScope.async {
                                             if(!loadEpisodeSingleServer(episodeName, selectedServerName)){
                                                 Log.d("AnimeDownloader", "Error loading server $selectedServerName for episode $episodeName")
-                                                fail(R.string.auto_select_server_error)
+                                                failed += episodeName
                                             }
                                         })
                                     }
                                     serverSelectionTasks.awaitAll()
 
-                                    for(episodeName in currentEpisodes){
+                                    if (failed.isNotEmpty()) snackString(R.string.auto_select_server_error)
+                                    for(episodeName in currentEpisodes - failed){
                                         startEpisodeDownload(episodeName, selectedServerName, selectedSubtitles, selectedAudioTracks)
                                     }
                                     withContext(Dispatchers.Main) {

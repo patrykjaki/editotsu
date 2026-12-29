@@ -12,6 +12,8 @@ import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
+import ani.dantotsu.connections.PendingProgressRules
+import ani.dantotsu.connections.PendingProgressStore
 import ani.dantotsu.connections.PendingProgressUpdate
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
@@ -177,10 +179,7 @@ class MediaListDialogSmallFragment : BottomSheetDialogFragment() {
                             score = score,
                             isPrivate = media.isListPrivate,
                         )
-                        val existing: List<PendingProgressUpdate> =
-                            PrefManager.getVal(PrefName.PendingProgressUpdates, listOf())
-                        val updated = existing.filterNot { it.mediaId == media.id } + pending
-                        PrefManager.setVal(PrefName.PendingProgressUpdates, updated)
+                        PendingProgressStore.update { PendingProgressRules.editByHand(it, pending) }
                     } else {
                         anilistAttempted = true
                         anilistOk = Anilist.mutation.editList(

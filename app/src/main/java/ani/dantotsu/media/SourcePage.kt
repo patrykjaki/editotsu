@@ -213,6 +213,6 @@ internal fun webViewTarget(baseUrl: String, headers: () -> Headers): Pair<String
 /** Forgets how far each episode or chapter of [mediaId] was played or read. */
 internal fun clearStoredProgress(mediaId: Int) {
     val prefix = "${mediaId}_"
-    val stored = Regex("^${prefix}\\d+$")
+    val stored = Regex("^${prefix}\\d+(\\.\\d+)?(_max)?$")
     PrefManager.getAllCustomValsForMedia(prefix).keys.filter(stored::matches).forEach(PrefManager::removeCustomVal)
 }

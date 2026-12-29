@@ -129,8 +129,10 @@ class OtherDetailsViewModel : ViewModel() {
 
     private val studio: MutableLiveData<Studio> = MutableLiveData(null)
     fun getStudio(): LiveData<Studio> = studio
+    /** Its first pages are shown early; turning the phone then must not leave it at those. */
+    private var studioComplete = false
     suspend fun loadStudio(m: Studio) {
-        if (studio.value != null) return
+        if (studioComplete) return
         if (PrefManager.getVal(PrefName.RescueMode)) {
             tryWithSuspend {
                 val yearMedia = mutableMapOf<String, ArrayList<Media>>()
@@ -166,9 +168,11 @@ class OtherDetailsViewModel : ViewModel() {
                 m.yearMedia = yearMedia
             }
             studio.postValue(m)
+            studioComplete = true
             return
         }
         studio.postValue(Anilist.query.getStudioDetails(m) { studio.postValue(it) })
+        studioComplete = true
     }
 
     private val author: MutableLiveData<Author> = MutableLiveData(null)

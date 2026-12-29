@@ -17,6 +17,8 @@ import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.DatePickerFragment
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
+import ani.dantotsu.connections.PendingProgressRules
+import ani.dantotsu.connections.PendingProgressStore
 import ani.dantotsu.connections.PendingProgressUpdate
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.FuzzyDate
@@ -349,9 +351,14 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                         var saveSucceeded = true
                         withContext(Dispatchers.IO) {
                             if (media != null) {
-                                val rewatch = rewatchText?.toIntOrNull()
-                                val notes = notesText
                                 val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
+                                // In rescue mode the page comes from MAL and doesn't know AniList's notes,
+                                // rewatches and dates: what wasn't changed here must not erase them.
+                                fun <T> T.ifEdited(shown: T): T? = takeIf { !rescueMode || it != shown }
+                                val rewatch = rewatchText?.toIntOrNull()?.ifEdited(media!!.userRepeat)
+                                val notes = notesText?.ifEdited(media!!.notes.orEmpty())
+                                val startDate = startD.ifEdited(media!!.userStartedAt)
+                                val endDate = endD.ifEdited(media!!.userCompletedAt)
                                 var anilistOk = true
                                 var malOk = true
                                 var anilistAttempted = false
@@ -367,15 +374,12 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                         rewatch = rewatch,
                                         notes = notes,
                                         isPrivate = media?.isListPrivate ?: false,
-                                        startDate = startD,
-                                        endDate = endD,
+                                        startDate = startDate,
+                                        endDate = endDate,
                                         customLists = media?.inCustomListsOf
                                             ?.mapNotNull { if (it.value) it.key else null },
                                     )
-                                    val existing: List<PendingProgressUpdate> =
-                                        PrefManager.getVal(PrefName.PendingProgressUpdates, listOf())
-                                    val updated = existing.filterNot { it.mediaId == media!!.id } + pending
-                                    PrefManager.setVal(PrefName.PendingProgressUpdates, updated)
+                                    PendingProgressStore.update { PendingProgressRules.editByHand(it, pending) }
                                 } else {
                                     anilistAttempted = true
                                     anilistOk = Anilist.mutation.editList(
@@ -387,8 +391,8 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                         notes = notes,
                                         status = status,
                                         private = media?.isListPrivate ?: false,
-                                        startedAt = startD,
-                                        completedAt = endD,
+                                        startedAt = startDate,
+                                        completedAt = endDate,
                                         customList = media?.inCustomListsOf?.mapNotNull { if (it.value) it.key else null }
                                     )
                                 }
@@ -401,8 +405,8 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                         malScore,
                                         status,
                                         rewatch,
-                                        startD,
-                                        endD
+                                        startDate,
+                                        endDate
                                     )
                                 }
                                 saveSucceeded = (!anilistAttempted && !malAttempted) ||

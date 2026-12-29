@@ -95,9 +95,11 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                         .show(host.activity.supportFragmentManager, "ManualTorrentBottomSheet")
                 }),
             switchRow(PrefName.TorrentWifiOnly, R.string.torrent_wifi_only, null,
-                R.drawable.lan_24, visible = torrentsOn),
+                R.drawable.lan_24, visible = torrentsOn,
+                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
             switchRow(PrefName.TorrentEncryption, R.string.torrent_encryption, R.string.torrent_encryption_desc,
-                R.drawable.ic_shield, visible = torrentsOn),
+                R.drawable.ic_shield, visible = torrentsOn,
+                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
             switchRow(PrefName.TorrentBatterySaving, R.string.torrent_battery_saving,
                 R.string.torrent_battery_saving_desc, R.drawable.ic_lightbulb_24, visible = torrentsOn),
             numberRow(PrefName.TorrentDownloadSpeedLimit, R.string.torrent_download_speed, R.drawable.ic_download_24) { c, v ->
@@ -114,7 +116,8 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                 if (v > 0) v.toString() else c.getString(R.string.disabled)
             },
             switchRow(PrefName.TorrentDisableUtp, R.string.torrent_disable_utp, R.string.torrent_disable_utp_desc,
-                R.drawable.lan_24, advanced = true, visible = torrentsOn),
+                R.drawable.lan_24, advanced = true, visible = torrentsOn,
+                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
         )),
         Section(R.string.settings_section_network, listOf(
             choiceRow(PrefName.DohProvider, R.string.selected_dns, R.drawable.lan_24,
@@ -259,6 +262,7 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                     toast(getString(R.string.number_out_of_range, range.first, range.last))
                 } else {
                     PrefManager.setVal(key, value)
+                    ani.dantotsu.torrent.TorrentSwitch.settingsChanged()
                     row.setValue(label(this@with, value))
                 }
             })

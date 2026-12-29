@@ -1,6 +1,7 @@
 package ani.dantotsu.connections.mal
 
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.anilist.AnilistQueries
 import ani.dantotsu.connections.anilist.ScoreFormats
 import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.settings.saving.PrefManager
@@ -141,10 +142,15 @@ object MalListSync {
         return out
     }
 
+    enum class Outcome { WRITTEN, NOT_THERE, FAILED }
+
     /** Writes one change to the list that follows; false when the service did not accept it. */
-    suspend fun write(change: Change, mainSide: Side): Boolean {
+    suspend fun write(change: Change, mainSide: Side): Boolean = tryWrite(change, mainSide) == Outcome.WRITTEN
+
+    /** The same, telling a title the other service doesn't have from a failure. */
+    suspend fun tryWrite(change: Change, mainSide: Side): Outcome {
         val m = change.main
-        return if (mainSide == Side.ANILIST) {
+        val accepted = if (mainSide == Side.ANILIST) {
             val ok = MAL.query.editList(
                 m.idMal, change.isAnime, change.progress, m.score * 10, m.status,
                 m.repeat.takeIf { it > 0 }, m.start, m.end,
@@ -153,8 +159,14 @@ object MalListSync {
             ok
         } else {
             val id = change.target?.anilistId
-                ?: runCatching { Anilist.query.getMedia(m.idMal, mal = true, type = if (change.isAnime) "ANIME" else "MANGA")?.id }.getOrNull()
-                ?: return false
+                ?: when (val found = Anilist.query.lookupMediaIdByMal(m.idMal, if (change.isAnime) "ANIME" else "MANGA")) {
+                    is AnilistQueries.MalLookupResult.Found -> found.anilistId
+                    AnilistQueries.MalLookupResult.NotFound -> {
+                        delay(ANILIST_GAP_MS)
+                        return Outcome.NOT_THERE
+                    }
+                    AnilistQueries.MalLookupResult.TransientError -> return Outcome.FAILED
+                }
             val ok = runCatching {
                 Anilist.mutation.editList(
                     // MAL scores are whole points: sending one back would round a finer AniList
@@ -168,6 +180,7 @@ object MalListSync {
             delay(ANILIST_GAP_MS)
             ok
         }
+        return if (accepted) Outcome.WRITTEN else Outcome.FAILED
     }
 
     private const val PAGE = 100

@@ -78,14 +78,16 @@ class MediaDetailsViewModel : ViewModel() {
     }
 
     /** [picked]: the source was just chosen by hand. */
-    fun saveSelected(id: Int, data: Selected, of: Media? = null, picked: Boolean = false) {
+    /** [keepSource]: only the other values are new; a source that is just not loaded yet stays the choice. */
+    fun saveSelected(id: Int, data: Selected, of: Media? = null, picked: Boolean = false, keepSource: Boolean = false) {
         if (picked) showsDownloads = false
         val shown = (of ?: media.value ?: shownMedia)?.takeIf { it.id == id }
         val name = shown?.let {
             val (names, ready) = sourceNamesFor(it)
             SelectedSource.nameFor(data.sourceIndex, names, ready)
         }
-        if (SelectedSource.isPassing(name, picked)) {
+        val saved = PrefManager.getNullableCustomVal("${SelectedSource.KEY}$id", null, String::class.java)
+        if (SelectedSource.isPassing(name, picked) || keepSource && SelectedSource.isAway(saved, name)) {
             val own = PrefManager.getNullableCustomVal("Selected-$id", null, Selected::class.java) ?: Selected()
             PrefManager.setCustomVal(
                 "Selected-$id",
@@ -848,6 +850,7 @@ class MediaDetailsViewModel : ViewModel() {
     suspend fun loadEpisodes(media: Media, i: Int, invalidate: Boolean = false) {
         val isOffline = watchSources?.get(i) is OfflineAnimeParser
         if (!epsLoaded.containsKey(i) || invalidate || isOffline) {
+            val asked = watchSources?.pickedAt(i, media.id)
             var shown: Map<String, Episode>? = null
             val onCached: ((MutableMap<String, Episode>) -> Unit)? =
                 if (invalidate || isOffline) null else { cached ->
@@ -857,6 +860,7 @@ class MediaDetailsViewModel : ViewModel() {
                     updateSubDubCounts(cached)
                 }
             val fresh = watchSources?.loadEpisodesFromMedia(i, media, onCached) ?: mutableMapOf()
+            if (watchSources?.pickedAt(i, media.id) != asked) return // another title was picked meanwhile
             epsLoaded[i] = fresh
             announceNew(ListCache.newKeys(shown, fresh).size, R.plurals.new_episodes_found)
         }
@@ -887,9 +891,10 @@ class MediaDetailsViewModel : ViewModel() {
                 thumbnail_url = source.coverUrl.url
             }
         }
-        watchSources?.saveResponse(i, id, source)
-        epsLoaded[i] =
-            watchSources?.loadEpisodes(i, source.link, source.extra, source.sAnime) ?: return
+        val sources = watchSources ?: return
+        val loaded = sources.pickShow(i, id, source)
+        if (sources.savedLink(i, id).let { it != null && it != source.link }) return // and then another one
+        epsLoaded[i] = loaded
         episodes.postValue(epsLoaded)
         updateSubDubCounts(epsLoaded[i])
     }
@@ -1144,6 +1149,7 @@ class MediaDetailsViewModel : ViewModel() {
         Logger.log("Loading Manga Chapters : $mangaLoaded")
         val isOffline = mangaReadSources?.get(i) is OfflineMangaParser
         if (!mangaLoaded.containsKey(i) || invalidate || isOffline) tryWithSuspend {
+            val asked = mangaReadSources?.pickedAt(i, media.id)
             var shown: Map<String, MangaChapter>? = null
             val onCached: ((MutableMap<String, MangaChapter>) -> Unit)? =
                 if (invalidate || isOffline) null else { cached ->
@@ -1152,6 +1158,7 @@ class MediaDetailsViewModel : ViewModel() {
                     mangaChapters.postValue(mangaLoaded)
                 }
             val fresh = mangaReadSources?.loadChaptersFromMedia(i, media, onCached) ?: mutableMapOf()
+            if (mangaReadSources?.pickedAt(i, media.id) != asked) return@tryWithSuspend // another title was picked meanwhile
             mangaLoaded[i] = fresh
             announceNew(ListCache.newKeys(shown, fresh).size, R.plurals.new_chapters_found)
         }
@@ -1166,10 +1173,10 @@ class MediaDetailsViewModel : ViewModel() {
                 thumbnail_url = source.coverUrl.url
             }
         }
-        mangaReadSources?.saveResponse(i, id, source)
-        tryWithSuspend {
-            mangaLoaded[i] = mangaReadSources?.loadChapters(i, source) ?: return@tryWithSuspend
-        }
+        val sources = mangaReadSources ?: return
+        val loaded = sources.pickShow(i, id, source)
+        if (sources.savedLink(i, id).let { it != null && it != source.link }) return // and then another one
+        mangaLoaded[i] = loaded
         mangaChapters.postValue(mangaLoaded)
     }
 

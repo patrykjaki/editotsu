@@ -56,4 +56,13 @@ class AniMarkdownTest {
         val done = "<p>5 * 3 ** 2 and <strong>bold</strong> <img src=\"https://example.org/a__b__c_d_.png\"></p>"
         assertEquals(done, AniMarkdown.finishServerHtml(done))
     }
+
+    /** Forum posts and bios are written by strangers. */
+    @Test
+    fun `a script in a text is not allowed to run, only our own`() {
+        val page = AniMarkdown.getFullAniHTML("&lt;script&gt;steal()&lt;/script&gt;", 0)
+        val nonce = Regex("script-src 'nonce-([^']+)'").find(page)!!.groupValues[1]
+        assertEquals(1, Regex("<script nonce=\"$nonce\">").findAll(page).count())
+        assertEquals(2, Regex("<script").findAll(page).count())
+    }
 }

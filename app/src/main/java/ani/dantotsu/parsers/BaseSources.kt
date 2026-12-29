@@ -32,6 +32,7 @@ abstract class WatchSources : BaseSources() {
         val parser = get(i)
         val offline = parser is OfflineAnimeParser
         val key = parser.saveName.ifBlank { parser.name }
+        val asked = pickedAt(i, media.id)
         val cached = if (onCached != null && !offline) episodeCache.load(key, media.id) else null
         if (!cached.isNullOrEmpty()) onCached?.invoke(cached)
         // a source that never answers (a server that is not set up, a dead host) must end in
@@ -42,7 +43,7 @@ abstract class WatchSources : BaseSources() {
                 loadEpisodes(i, res.link, res.extra, res.sAnime)
             }
         } ?: mutableMapOf()
-        if (loaded.isNotEmpty() && !offline) episodeCache.save(key, media.id, loaded)
+        if (loaded.isNotEmpty() && !offline && pickedAt(i, media.id) == asked) episodeCache.save(key, media.id, loaded)
         return if (loaded.isEmpty() && !cached.isNullOrEmpty()) cached else loaded
     }
 
@@ -50,6 +51,18 @@ abstract class WatchSources : BaseSources() {
         val episodeCache = ListCache<Episode> {
             ani.dantotsu.App.context?.cacheDir?.let { java.io.File(it, "episode_lists") }
         }
+    }
+
+    /** The user says [show] is the title: its episodes replace what was kept from the wrong one. */
+    suspend fun pickShow(i: Int, mediaId: Int, show: ShowResponse): MutableMap<String, Episode> {
+        val pick = picked(i, mediaId, show)
+        val parser = get(i)
+        val key = parser.saveName.ifBlank { parser.name }
+        episodeCache.clear(key, mediaId)
+        ani.dantotsu.media.anime.selector.LastReleaseStore.default.forgetAll(parser.name, mediaId)
+        val loaded = loadEpisodes(i, show.link, show.extra, show.sAnime)
+        if (pickedAt(i, mediaId) == pick) episodeCache.save(key, mediaId, loaded)
+        return loaded
     }
 
     suspend fun loadEpisodes(
@@ -93,6 +106,16 @@ abstract class MangaReadSources : BaseSources() {
             ?: EmptyMangaParser()
     }
 
+    /** The user says [show] is the title: its chapters replace what was kept from the wrong one. */
+    suspend fun pickShow(i: Int, mediaId: Int, show: ShowResponse): MutableMap<String, MangaChapter> {
+        val pick = picked(i, mediaId, show)
+        val key = get(i).let { it.saveName.ifBlank { it.name } }
+        chapterCache.clear(key, mediaId)
+        val loaded = loadChapters(i, show)
+        if (pickedAt(i, mediaId) == pick) chapterCache.save(key, mediaId, loaded)
+        return loaded
+    }
+
     /** Same as [WatchSources.loadEpisodesFromMedia], for chapters. */
     suspend fun loadChaptersFromMedia(
         i: Int,
@@ -102,6 +125,7 @@ abstract class MangaReadSources : BaseSources() {
         val parser = get(i)
         val offline = parser is OfflineMangaParser
         val key = parser.saveName.ifBlank { parser.name }
+        val asked = pickedAt(i, media.id)
         val cached = if (onCached != null && !offline) chapterCache.load(key, media.id) else null
         if (!cached.isNullOrEmpty()) onCached?.invoke(cached)
         val loaded = kotlinx.coroutines.withTimeoutOrNull(LIST_LOAD_LIMIT_MS) {
@@ -110,7 +134,7 @@ abstract class MangaReadSources : BaseSources() {
                 loadChapters(i, res)
             }
         } ?: mutableMapOf()
-        if (loaded.isNotEmpty() && !offline) chapterCache.save(key, media.id, loaded)
+        if (loaded.isNotEmpty() && !offline && pickedAt(i, media.id) == asked) chapterCache.save(key, media.id, loaded)
         return if (loaded.isEmpty() && !cached.isNullOrEmpty()) cached else loaded
     }
 
@@ -185,6 +209,22 @@ abstract class BaseSources {
     fun saveResponse(i: Int, mediaId: Int, response: ShowResponse) {
         get(i)?.saveShowResponse(mediaId, response, true)
     }
+
+    /** What this title is on source [i] now. */
+    suspend fun savedLink(i: Int, mediaId: Int): String? = get(i)?.loadSavedShowResponse(mediaId)?.link
+
+    private val picks = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+    /** Goes up with every "Wrong title?" pick: a load that began before one must not replace its list. */
+    fun pickedAt(i: Int, mediaId: Int): Int = picks[pickKey(i, mediaId)] ?: 0
+
+    protected fun picked(i: Int, mediaId: Int, show: ShowResponse): Int {
+        val pick = picks.merge(pickKey(i, mediaId), 1, Int::plus) ?: 1
+        saveResponse(i, mediaId, show)
+        return pick
+    }
+
+    private fun pickKey(i: Int, mediaId: Int) = "${names.getOrNull(i)}|$mediaId"
 }
 
 /** How long a source gets to find a title and list its episodes or chapters. */

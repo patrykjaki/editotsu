@@ -751,7 +751,7 @@ class MangaReaderActivity : AppCompatActivity() {
 
             // Same logical neighbours in every direction; the layout manager
             // puts them on the matching side of the screen.
-            val nextChapter = if (defaultSettings.layout != PAGED) nextChapterOf(currentChapterIndex) else null
+            val nextChapter = nextChapterOf(currentChapterIndex)
             val prevChapter = if (defaultSettings.layout != PAGED) previousChapterOf(currentChapterIndex) else null
 
             imageAdapter =

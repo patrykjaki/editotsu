@@ -172,12 +172,15 @@ class AniMarkdown { //istg anilist has the worst api
 
         fun getFullAniHTML(html: String, textColor: Int): String {
             val basicHtml = getBasicAniHTML(html)
+            // Other people wrote this text: only our own script may run, not one hidden in it.
+            val nonce = java.util.UUID.randomUUID().toString()
 
 
             val returnHtml = """
             <html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, charset=UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'nonce-$nonce'">
         <style>
             ${poppinsFontFaceCss()}
             body {
@@ -225,7 +228,7 @@ class AniMarkdown { //istg anilist has the worst api
         </style>
 </head>
 <body>$basicHtml
-<script>
+<script nonce="$nonce">
 document.addEventListener('click', function(e) {
   var sp = e.target.closest('.markdown-spoiler');
   if (sp && !sp.classList.contains('revealed')) {

@@ -416,50 +416,14 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         )
     }
 
-    //implement Multi download
-    fun multiDownload(episodeNumber: String? = null, n: Int) {
-        val selected = media.userProgress
-        val episodes = media.anime?.episodes?.values?.toList()
-
-        val progressEpisodeIndex =
-            if(episodeNumber == null){
-                (episodes?.indexOfFirst {
-                    MediaNameAdapter.findEpisodeNumber(it.number)?.toInt() == selected
-                } ?: 0) + 1
-            }
-            else{
-                (episodes?.indexOfFirst {
-                    it.number == episodeNumber
-                } ?: 0)
-            }
-
-        if (progressEpisodeIndex < 0 || n < 1 || episodes == null) return
-
-        val endIndex = minOf(progressEpisodeIndex + n, episodes.size)
-
-        val listOfEpisodesToDownload = episodes.subList(progressEpisodeIndex, endIndex)
-
-        val episodesToDownload: ArrayList<String> = arrayListOf()
-        listOfEpisodesToDownload.forEach {
-            episodesToDownload.add(it.number)
+    /** The next [n] episodes after the last watched one. */
+    fun multiDownload(n: Int) {
+        val episodes = media.anime?.episodes?.values?.toList() ?: return
+        val watched = episodes.indexOfFirst {
+            MediaNameAdapter.findEpisodeNumber(it.number)?.toInt() == media.userProgress
         }
-
-        onAnimeEpisodesDownload(episodesToDownload)
-    }
-
-    fun multiDelete(episodeNumber: String? = null, n: Int){
-        val episodes = media.anime?.episodes?.values?.toList()
-        val progressEpisodeIndex = episodes?.indexOfFirst { it.number == episodeNumber } ?: 0
-
-        if (progressEpisodeIndex < 0 || n < 1 || episodes == null) return
-
-        val endIndex = minOf(progressEpisodeIndex + n, episodes.size)
-
-        val episodesToDelete = episodes.subList(progressEpisodeIndex, endIndex)
-
-        for (episode in episodesToDelete) {
-            onAnimeEpisodeRemoveDownloadClick(episode.number)
-        }
+        val next = episodes.drop(watched + 1).take(n).map { it.number }
+        if (next.isNotEmpty()) onAnimeEpisodesDownload(ArrayList(next))
     }
 
     fun onSourceChange(i: Int): AnimeParser {
@@ -786,7 +750,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
         selected.latest =
             media.userProgress?.toFloat()?.takeIf { selected.latest < it } ?: selected.latest
 
-        model.saveSelected(media.id, selected, media)
+        model.saveSelected(media.id, selected, media, keepSource = true)
         headerAdapter.handleEpisodes()
         val isDownloaded = model.watchSources!!.isDownloadedSource(media.selected!!.sourceIndex)
         episodeAdapter.offlineMode = isDownloaded

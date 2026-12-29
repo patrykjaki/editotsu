@@ -66,7 +66,8 @@ internal object AnilistCallback {
         if (old != token) {
             // A different account (or a new token) must not reuse the old identity, caches
             // or comments sign-in.
-            if (!old.isNullOrEmpty()) Anilist.removeSavedToken() else CommentsAPI.logout()
+            if (!old.isNullOrEmpty()) Anilist.removeSavedToken(keepQueuedEdits = Anilist.sameAccount(old, token))
+            else CommentsAPI.logout()
         }
         Anilist.token = token
         PrefManager.setVal(PrefName.AnilistToken, token)

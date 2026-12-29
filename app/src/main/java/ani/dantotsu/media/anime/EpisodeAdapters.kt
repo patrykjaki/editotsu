@@ -470,12 +470,13 @@ class EpisodeAdapter(
                             message = fragment.getString(R.string.how_many_episodes),
                             maxCount = maxCount,
                         ) { count ->
-                            val endIdx = (pos + count - 1).coerceAtMost(arr.lastIndex)
+                            // the rows as listed: newest first counts down
+                            val numbers = arr.drop(pos).take(count).map { it.number }
                             binding.root.context.customAlertDialog().apply {
                                 setTitle(R.string.delete_episodes)
-                                setMessage(if (count == 1) "Episode $episodeNumber will be deleted from your phone." else "Episodes $episodeNumber to ${arr[endIdx].number} will be deleted from your phone.")
+                                setMessage(if (count == 1) "Episode $episodeNumber will be deleted from your phone." else "Episodes $episodeNumber to ${numbers.last()} will be deleted from your phone.")
                                 setPosButton(R.string.yes) {
-                                    fragment.multiDelete(episodeNumber, count)
+                                    numbers.forEach(fragment::onAnimeEpisodeRemoveDownloadClick)
                                 }
                                 setNegButton(R.string.no)
                             }.show()
@@ -487,7 +488,7 @@ class EpisodeAdapter(
                             message = fragment.getString(R.string.how_many_episodes),
                             maxCount = maxCount,
                         ) { count ->
-                            fragment.multiDownload(episodeNumber, count)
+                            fragment.onAnimeEpisodesDownload(ArrayList(arr.drop(pos).take(count).map { it.number }))
                         }
                     }
                 }

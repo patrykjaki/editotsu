@@ -16,6 +16,7 @@ import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -339,7 +340,8 @@ object Anilist {
         return !token.isNullOrEmpty()
     }
 
-    fun removeSavedToken() {
+    /** [keepQueuedEdits]: the same account signs in again, what waits to be sent is still its own. */
+    fun removeSavedToken(keepQueuedEdits: Boolean = false) {
         token = null
         username = null
         adult = false
@@ -366,12 +368,14 @@ object Anilist {
         PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
         Anilist.unreadNotificationCount = 0
         // Clear pending AniList sync queues so a subsequent sign-in never replays old account edits.
-        ani.dantotsu.connections.PendingProgressStore.update { list ->
-            list.mapNotNull { u ->
-                if (u.malPending) u.copy(anilistDone = true) else null
+        if (!keepQueuedEdits) {
+            ani.dantotsu.connections.PendingProgressStore.update { list ->
+                list.mapNotNull { u ->
+                    if (u.malPending) u.copy(anilistDone = true) else null
+                }
             }
+            PrefManager.setVal(PrefName.PendingDeletions, emptyList<ani.dantotsu.connections.PendingDeletion>())
         }
-        PrefManager.setVal(PrefName.PendingDeletions, emptyList<ani.dantotsu.connections.PendingDeletion>())
         runCatching {
             android.webkit.CookieManager.getInstance().apply {
                 removeAllCookies(null)
@@ -389,20 +393,29 @@ object Anilist {
      * Returns a negative number if the token is already expired.
      */
     fun getTokenExpiryDays(): Long? {
-        val t = token ?: return null
+        val expSeconds = tokenPayload(token)?.get("exp")?.jsonPrimitive?.longOrNull ?: return null
+        val nowSeconds = System.currentTimeMillis() / 1000
+        return (expSeconds - nowSeconds) / 86400
+    }
+
+    /** Whether both sign-ins name the same user; false when one of them doesn't say. */
+    internal fun sameAccount(a: String?, b: String?): Boolean {
+        val user = tokenPayload(a)?.get("sub")?.jsonPrimitive?.contentOrNull ?: return false
+        return user == tokenPayload(b)?.get("sub")?.jsonPrimitive?.contentOrNull
+    }
+
+    private fun tokenPayload(token: String?): JsonObject? {
+        val parts = token.orEmpty().split(".")
+        if (parts.size != 3) return null
         return try {
-            val parts = t.split(".")
-            if (parts.size != 3) return null
             val payload = android.util.Base64.decode(
                 parts[1],
                 android.util.Base64.NO_PADDING or android.util.Base64.URL_SAFE
             )
-            val json = Json.parseToJsonElement(String(payload)).jsonObject
-            val expSeconds = json["exp"]?.jsonPrimitive?.longOrNull ?: return null
-            val nowSeconds = System.currentTimeMillis() / 1000
-            (expSeconds - nowSeconds) / 86400
+            Json.parseToJsonElement(String(payload)).jsonObject
         } catch (e: Exception) {
-            Logger.log("getTokenExpiryDays error: ${e.message}")
+            // the message could quote the token
+            Logger.log("AniList token payload is unreadable: ${e.javaClass.simpleName}")
             null
         }
     }

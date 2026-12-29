@@ -142,6 +142,26 @@ object PendingProgressRules {
     }
 
     /**
+     * Put an edit made by hand into [existing]. It replaces the queued one, progress may go down;
+     * what [new] doesn't touch (null) stays as it was queued.
+     */
+    fun editByHand(
+        existing: List<PendingProgressUpdate>,
+        new: PendingProgressUpdate,
+    ): List<PendingProgressUpdate> {
+        val old = existing.firstOrNull { it.mediaId == new.mediaId }
+        val edit = new.copy(
+            score = new.score ?: old?.score,
+            rewatch = new.rewatch ?: old?.rewatch,
+            notes = new.notes ?: old?.notes,
+            startDate = new.startDate ?: old?.startDate,
+            endDate = new.endDate ?: old?.endDate,
+            customLists = new.customLists ?: old?.customLists,
+        )
+        return existing.filterNot { it.mediaId == new.mediaId } + edit
+    }
+
+    /**
      * After a direct update to [progress] succeeded, a queued entry for the
      * same media must not later send a lower value and move the tracker back.
      */

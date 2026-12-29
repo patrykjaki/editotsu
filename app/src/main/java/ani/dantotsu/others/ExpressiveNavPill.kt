@@ -387,8 +387,8 @@ class ExpressiveNavPill @JvmOverloads constructor(
         row.doOnNextLayout {
             if (tabOrder != shown) return@doOnNextLayout // changed again since
             // the bar itself changes its width at once, so nothing may start outside of it
-            val first = tabs[shown.first()].container.left
-            val last = tabs[shown.last()].container.left
+            val places = shown.map { tabs[it].container.left.toFloat() } // right to left in RTL
+            val room = places.min()..places.max()
             shown.forEach { slot ->
                 val tab = tabs[slot].container
                 tabSprings[slot]?.cancel()
@@ -397,7 +397,7 @@ class ExpressiveNavPill @JvmOverloads constructor(
                     popTap(tabs[slot].icon)
                     return@forEach
                 }
-                tab.translationX = (seenAt[slot] - left).coerceIn(first.toFloat(), last.toFloat()) - tab.left
+                tab.translationX = (seenAt[slot] - left).coerceIn(room) - tab.left
                 slideTab(slot, tab.left.toFloat())
             }
             if (selectedSlot != NO_SLOT) indicatorFollowsTab()

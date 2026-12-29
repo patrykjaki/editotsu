@@ -154,6 +154,12 @@ object ThemeAudioSession {
     fun togglePlayPause() {
         runOnMain {
             val p = player ?: return@runOnMain
+            if (p.playbackState == Player.STATE_IDLE && loadJob?.isActive != true) {
+                // It failed and has nothing loaded: play means try again.
+                consecutiveFailures = 0
+                loadTrackAt(index)
+                return@runOnMain
+            }
             if (p.playbackState == Player.STATE_ENDED) {
                 p.seekTo(0L)
                 p.play()
@@ -490,19 +496,22 @@ object ThemeAudioSession {
         val titleForTrack = track.showTitle.ifBlank { showTitle }
         val duration = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
         val pos = exo.currentPosition.coerceAtLeast(0L)
+        val idle = exo.playbackState == Player.STATE_IDLE
+        // The player idles while the song's address is looked up, and after it failed.
+        val resolving = idle && loadJob?.isActive == true
         _state.value = ThemeAudioState(
             active = true,
             track = track,
             showTitle = titleForTrack,
             playing = exo.isPlaying,
-            buffering = exo.playbackState == Player.STATE_BUFFERING,
+            buffering = resolving || exo.playbackState == Player.STATE_BUFFERING,
             playWhenReady = exo.playWhenReady,
             positionMs = pos,
             durationMs = duration,
             hasNext = canGoNext(index, queue.size, radio),
             hasPrev = index > 0,
             radio = radio,
-            error = null,
+            error = _state.value.error.takeIf { idle && !resolving },
             artworkUrl = currentArtworkUrl,
         )
     }

@@ -256,7 +256,9 @@ object AppUpdater {
                     }
                 }
             }, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            // The download manager is another app to Android 14+; its broadcast needs an open receiver.
+            // Only the id of our own download is acted on.
+            ContextCompat.RECEIVER_EXPORTED
         )
     }
 

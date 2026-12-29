@@ -256,13 +256,18 @@ class PreferencePackager {
         ): Boolean {
             val context = Injekt.get<Application>()
             var success = true
-            lastMissingExtensions = emptyList()
+            // CloudStream plugins are files of the app that made the backup, listed in its settings.
+            lastMissingExtensions = BackupSections.missingPlugins(
+                backedUp = map[Location.General.name]?.get(PrefName.CloudstreamInstalledPlugins.name) as? String,
+                here = PrefManager.getVal(PrefName.CloudstreamInstalledPlugins),
+                arriving = arrivingPackages,
+            )
             mergeSharedFiles(map).forEach { (location, prefMap) ->
                 val locationEnum = Location.entries.find { it.name == location }
                 when {
                     location == BackupSections.INSTALLED_EXTENSIONS -> {
                         val backedUp = prefMap.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
-                        lastMissingExtensions =
+                        lastMissingExtensions +=
                             BackupSections.missingExtensions(backedUp, installedPackages() + arrivingPackages)
                     }
                     location == BackupSections.APP_PREFS -> {

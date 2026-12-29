@@ -66,9 +66,11 @@ open class ImageAdapter(
         items.addAll(buildChapterItems(chap, allowReverse = true))
 
         if (hasTransition()) {
-            val isLoading = nextChap != null && nextChap.images().isEmpty()
+            // Page by page the next chapter is only named here; it opens on its own.
+            val continuous = settings.layout != PAGED
+            val isLoading = continuous && nextChap != null && nextChap.images().isEmpty()
             items.add(ReaderItem.Transition(chap, nextChap, isLoading = isLoading, isPrevious = false))
-            if (nextChap != null && nextChap.images().isNotEmpty()) {
+            if (continuous && nextChap != null && nextChap.images().isNotEmpty()) {
                 items.addAll(buildChapterItems(nextChap))
             }
         }

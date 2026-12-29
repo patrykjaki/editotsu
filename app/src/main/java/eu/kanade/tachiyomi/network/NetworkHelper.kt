@@ -153,6 +153,14 @@ private fun setupSocks5Proxy() {
         .callTimeout(20, TimeUnit.MINUTES)
         .build()
 
+    /** For one big file: it may take hours, only a connection that went silent ends it. */
+    val wholeFileClient by lazy {
+        downloadClient.newBuilder()
+            .callTimeout(0, TimeUnit.SECONDS)
+            .readTimeout(2, TimeUnit.MINUTES)
+            .build()
+    }
+
     /**
      * @deprecated Since extension-lib 1.5
      */

@@ -54,6 +54,9 @@ class LastReleaseStore(private val cache: ListCache<LastRelease>) {
         if (kept.isEmpty()) cache.clear(source, mediaId) else cache.save(source, mediaId, kept)
     }
 
+    @Synchronized
+    fun forgetAll(source: String, mediaId: Int) = cache.clear(source, mediaId)
+
     companion object {
         const val EPISODES = 5
 

@@ -387,6 +387,7 @@ class MangaReadAdapter(
         ) {
             clearCustomValsForMedia("${media.id}", "_Chapter")
             clearCustomValsForMedia("${media.id}", "_Vol")
+            ani.dantotsu.media.clearStoredProgress(media.id)
             snackString("Progress cleared")
         }
     }

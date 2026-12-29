@@ -56,7 +56,7 @@ class AnilistNotificationTask : Task {
                         newNotifications?.forEach {
                             if (!filteredTypes.contains(it.notificationType)) {
                                 val content = ActivityItemBuilder.getContent(context, it)
-                                val notification = createNotification(context, content, it.id, it.media?.id)
+                                val notification = createNotification(context, content, it.id, it.media?.id, it.media?.type?.name)
                                 if (ani.dantotsu.hasNotificationPermission(context)) {
                                     NotificationManagerCompat.from(context)
                                         .notify(
@@ -106,7 +106,8 @@ class AnilistNotificationTask : Task {
         context: Context,
         content: String,
         notificationId: Int? = null,
-        mediaId: Int? = null
+        mediaId: Int? = null,
+        mediaType: String? = null,
     ): android.app.Notification {
         val title = "New Anilist Notification"
         // about a show: open that show; its page loads without an AniList sign-in
@@ -114,6 +115,7 @@ class AnilistNotificationTask : Task {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra("mediaId", mediaId)
             putExtra("media", mediaId)
+            putExtra("mediaType", mediaType)
             action = "anilist-$mediaId-$notificationId"
         } else Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

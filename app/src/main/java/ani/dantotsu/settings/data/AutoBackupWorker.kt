@@ -84,7 +84,8 @@ class AutoBackupWorker(appContext: Context, workerParams: WorkerParameters) :
         val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val pending = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            // Not json: Android would add ".json" to the name.
+            put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
             put(MediaStore.Downloads.RELATIVE_PATH, "Download/Editotsu/Backups")
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
@@ -117,7 +118,7 @@ class AutoBackupWorker(appContext: Context, workerParams: WorkerParameters) :
                 MediaStore.Downloads.RELATIVE_PATH
             ),
             "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? AND ${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
-            arrayOf("%Editotsu/Backups%", "editotsu_autobackup_%.ani"),
+            arrayOf("%Editotsu/Backups%", AUTO_BACKUP_NAMES),
             null
         )?.use { cursor ->
             val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
@@ -180,6 +181,9 @@ class AutoBackupWorker(appContext: Context, workerParams: WorkerParameters) :
     }
 
     companion object {
+        /** Also the ".ani.json" files of versions before 1.0. */
+        private const val AUTO_BACKUP_NAMES = "editotsu_autobackup_%.ani%"
+
         const val WORK_NAME = "ani.dantotsu.settings.data.AutoBackupWorker"
 
         fun getIntervalHours(index: Int): Long = autoBackupIntervalHours(index)
