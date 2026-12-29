@@ -952,6 +952,9 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
                 b.onboardingRepoInput.setSelection(clipText.length)
                 b.onboardingRepoInputLayout.error = null
                 b.onboardingRepoInputLayout.isErrorEnabled = false
+            } else {
+                b.onboardingRepoInputLayout.isErrorEnabled = true
+                b.onboardingRepoInputLayout.error = getString(R.string.onboarding_repo_clipboard_empty)
             }
         }
         b.onboardingRepoInput.onDone(::submitRepo)
