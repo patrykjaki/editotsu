@@ -47,6 +47,7 @@ class ListActivity : AppCompatActivity() {
     private var isOtherUser = false
     private var rescue = false
     private var syncingSearchField = false
+    private val listSortsPref get() = if (anime) PrefName.AnimeListSorts else PrefName.MangaListSorts
     private val lastTabKey get() = if (anime) "lastListTabAnime" else "lastListTabManga"
 
     private val pageCallback = object : ViewPager2.OnPageChangeCallback() {
@@ -54,6 +55,8 @@ class ListActivity : AppCompatActivity() {
             selectedTabIdx = position
             selectStatusChip(position)
             if (!isOtherUser) statusKeys.getOrNull(position)?.let { PrefManager.setCustomVal(lastTabKey, it) }
+            // each list has its own sort
+            if (statusKeys.isNotEmpty()) renderFilterBar()
         }
     }
 
@@ -93,6 +96,7 @@ class ListActivity : AppCompatActivity() {
                 if (anime) PrefName.AnimeListSortOrder else PrefName.MangaListSortOrder,
             )
             model.filter.sort = ListSort.fromPref(savedSort)
+            model.filter.listSorts.putAll(ListSort.decode(PrefManager.getVal(listSortsPref)))
         }
 
         model.grid.observe(this) { isGrid ->
@@ -157,7 +161,8 @@ class ListActivity : AppCompatActivity() {
             if (it) {
                 scope.launch {
                     withContext(Dispatchers.IO) {
-                        model.loadLists(anime, userId)
+                        // your own lists are sorted one by one here, so they come in AniList's order
+                        model.loadLists(anime, userId, if (isOtherUser) null else ListSort.DEFAULT.prefKey)
                     }
                     live.postValue(false)
                 }
@@ -186,17 +191,21 @@ class ListActivity : AppCompatActivity() {
         }
     }
 
+    /** Sorts the list on screen; the others keep theirs. */
+    private fun setSort(sort: ListSort) {
+        val list = statusKeys.getOrNull(selectedTabIdx) ?: return
+        model.filter.listSorts[list] = sort
+        persistSortIfOwnList()
+        model.applyFilter()
+    }
+
     private fun persistSortIfOwnList() {
         if (!isOtherUser && !rescue) {
-            PrefManager.setVal(
-                if (anime) PrefName.AnimeListSortOrder else PrefName.MangaListSortOrder,
-                model.filter.sort.prefKey,
-            )
+            PrefManager.setVal(listSortsPref, ListSort.encode(model.filter.listSorts))
         }
     }
 
     private fun onFiltersChanged() {
-        persistSortIfOwnList()
         model.applyFilter()
     }
 
@@ -287,23 +296,18 @@ class ListActivity : AppCompatActivity() {
             )
         }
 
-        val sortActive = filter.sort != ListSort.DEFAULT
+        val sort = filter.sortOf(statusKeys.getOrNull(selectedTabIdx))
+        val sortActive = sort != ListSort.DEFAULT
         SearchFiltersSheet.bindDropdown(
             chip = chip("sort", R.layout.item_filter_row_dropdown_chip),
             facetName = getString(R.string.chip_sort),
-            label = SearchFiltersSheet.listSortLabel(this, filter.sort),
+            label = SearchFiltersSheet.listSortLabel(this, sort),
             selected = sortActive,
             unselectedIcon = R.drawable.ic_round_sort_24,
             onTap = {
-                SearchFiltersSheet.openListSort(this, filter.sort, rescue) { picked ->
-                    filter.sort = picked
-                    onFiltersChanged()
-                }
+                SearchFiltersSheet.openListSort(this, sort, rescue, ::setSort)
             },
-            onClear = if (sortActive) ({
-                filter.sort = ListSort.DEFAULT
-                onFiltersChanged()
-            }) else null,
+            onClear = if (sortActive) ({ setSort(ListSort.DEFAULT) }) else null,
         )
 
         fun active(text: String, clear: () -> Unit) =

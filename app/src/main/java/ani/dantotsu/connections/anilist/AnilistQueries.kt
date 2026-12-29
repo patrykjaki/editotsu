@@ -1433,7 +1433,7 @@ class AnilistQueries {
         sorted["All"] = all
         val listSort: String? = if (anime) PrefManager.getVal(PrefName.AnimeListSortOrder)
         else PrefManager.getVal(PrefName.MangaListSortOrder)
-        val sort = listSort ?: sortOrder ?: options?.rowOrder
+        val sort = sortOrder ?: listSort ?: options?.rowOrder
         for (i in sorted.keys) {
             when (sort) {
                 "score" -> sorted[i]?.sortWith { b, a ->

@@ -12,6 +12,13 @@ enum class ListSort(val prefKey: String) {
     companion object {
         fun fromPref(raw: String?): ListSort =
             entries.firstOrNull { it.prefKey == raw } ?: DEFAULT
+
+        /** One entry per list, `sort|list name`; the name comes last as it can hold any character. */
+        fun encode(sorts: Map<String, ListSort>): Set<String> =
+            sorts.mapTo(LinkedHashSet()) { (list, sort) -> "${sort.prefKey}|$list" }
+
+        fun decode(saved: Set<String>): Map<String, ListSort> =
+            saved.filter { '|' in it }.associate { it.substringAfter('|') to fromPref(it.substringBefore('|')) }
     }
 }
 
@@ -21,7 +28,9 @@ enum class ListSort(val prefKey: String) {
  */
 data class UserListFilter(
     var query: String = "",
+    /** For every list without a sort of its own in [listSorts]. */
     var sort: ListSort = ListSort.DEFAULT,
+    val listSorts: MutableMap<String, ListSort> = mutableMapOf(),
     var genres: MutableList<String> = mutableListOf(),
     var excludedGenres: MutableList<String> = mutableListOf(),
     var tags: MutableList<String> = mutableListOf(),
@@ -31,6 +40,8 @@ data class UserListFilter(
     var year: Int? = null,
     var adultOnly: Boolean = false,
 ) {
+    fun sortOf(list: String?): ListSort = list?.let { listSorts[it] } ?: sort
+
     /** The sort stays: it never hides anything. */
     fun clearFilters(keepQuery: Boolean = true) {
         if (!keepQuery) query = ""
@@ -100,7 +111,7 @@ object UserListFilterPolicy {
                     adultEnabled = adultEnabled,
                 )
             }
-            sortInPlace(filtered, filter.sort)
+            sortInPlace(filtered, filter.sortOf(key))
             out[key] = filtered
         }
         return out

@@ -162,6 +162,9 @@ enum class PrefName(val data: Pref) {
     PopularAnimeList(Pref(Location.UI, Boolean::class, true)),
     AnimeListSortOrder(Pref(Location.UI, String::class, "score")),
     MangaListSortOrder(Pref(Location.UI, String::class, "score")),
+    /** The lists with a sort of their own, as `sort|list name`; the others use the two above. */
+    AnimeListSorts(Pref(Location.UI, Set::class, setOf<String>())),
+    MangaListSorts(Pref(Location.UI, Set::class, setOf<String>())),
     CommentSortOrder(Pref(Location.UI, String::class, "newest")),
     FollowerLayout(Pref(Location.UI, Int::class, 0)),
     ShowNotificationRedDot(Pref(Location.UI, Boolean::class, true)),
