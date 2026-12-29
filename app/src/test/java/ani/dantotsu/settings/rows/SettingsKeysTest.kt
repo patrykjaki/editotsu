@@ -42,6 +42,7 @@ class SettingsKeysTest {
         g(PrefName.AutoHideTimeStamps, Location.Player, Boolean::class, true),
         g(PrefName.AutoPlay, Location.Player, Boolean::class, true),
         g(PrefName.AutoSelectResolutionPriority, Location.General, Boolean::class, true),
+        g(PrefName.UpNextButton, Location.Player, Boolean::class, true),
         g(PrefName.AutoSkipFiller, Location.Player, Boolean::class, false),
         g(PrefName.AutoSkipOPED, Location.Player, Boolean::class, false),
         g(PrefName.AutoSkipRecap, Location.Player, Boolean::class, false),

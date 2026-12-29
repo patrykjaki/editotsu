@@ -347,6 +347,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 R.drawable.ic_round_play_disabled_24, enabled = timestampsOn),
             switchRow(PrefName.AutoPlay, R.string.auto_play_next_episode, R.string.auto_play_next_episode_info,
                 R.drawable.ic_round_skip_next_24),
+            switchRow(PrefName.UpNextButton, R.string.up_next_button, icon = R.drawable.ic_round_skip_next_24),
             switchRow(PrefName.AutoSkipFiller, R.string.auto_skip_fillers, null,
                 R.drawable.ic_round_play_disabled_24),
             // Routes segment requests through a proxy, for networks where the handshake fails.

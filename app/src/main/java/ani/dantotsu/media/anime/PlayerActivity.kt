@@ -78,7 +78,11 @@ import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.continueListWith
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.torrent.TorrentRelayLink
+import ani.dantotsu.media.anime.nextup.UpNext
+import ani.dantotsu.media.anime.nextup.UpNextMoment
+import ani.dantotsu.media.anime.nextup.UpNextState
 import ani.dantotsu.media.anime.player.CastScreenView
+import ani.dantotsu.media.anime.player.UpNextPill
 import ani.dantotsu.media.anime.player.PlayerManager
 import ani.dantotsu.media.anime.player.VideoPlayerView
 import ani.dantotsu.media.anime.player.EpisodeResumeKeys
@@ -297,6 +301,12 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private val autoplayIdleHandler = Handler(Looper.getMainLooper())
     private val autoplayIdleReset = Runnable { interacted = false }
     private val autoplayEndGate = AutoplayEndGate()
+    private val upNext = UpNext()
+    private var upNextPill: UpNextPill? = null
+    /** On only while the ring runs: back then stops the next episode instead of leaving. */
+    private val upNextBack = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = stopUpNext()
+    }
     private var pipEnabled = false
     private var aspectRatio = Rational(16, 9)
     private var isBuffering = true
@@ -596,6 +606,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             castScreenView.updateDeviceName(deviceName)
             castScreenView.show(true)
+            hideUpNext()
         }
 
         castManager.onSessionEndedListener = { owner, resumePositionMs, shouldPlay ->
@@ -641,6 +652,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
         // UI Controls
         playerView.findViewById<ImageButton>(R.id.exo_back).setOnClickListener {
+            upNextBack.isEnabled = false // this arrow always leaves
             onBackPressedDispatcher.onBackPressed()
         }
 
@@ -691,6 +703,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val lockCard = playerView.findViewById<View>(R.id.exo_unlock_card)
         playerView.findViewById<ImageButton>(R.id.exo_lock).setOnClickListener {
             gestureManager.isLocked = true
+            hideUpNext()
             playerView.controlsLocked = true
             screen.visibility = View.GONE
             container.visibility = View.GONE
@@ -835,6 +848,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 snackString(getString(R.string.first_episode), this)
             }
         }
+
+        upNextPill = UpNextPill(
+            playerView,
+            onPlay = { progressManager.nextEpisode { i -> changeEpisode(currentEpisodeIndex + i) } },
+            onClose = ::stopUpNext,
+        )
+        onBackPressedDispatcher.addCallback(this, upNextBack)
 
         // Episode Observer
         model.getEpisode().observe(this) { ep ->
@@ -1440,6 +1460,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             playbackPosition = engine.positionMs
         }
         playbackSession.invalidate()
+        hideUpNext()
         gestureManager.stopTemporarySpeed()
         progressManager.resetForNewEpisode()
         aniSkipManager.stopTracking()
@@ -1568,10 +1589,51 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             discordManager.updatePresence(media, episode, positionMs, durationMs, true)
         }
         if (!themeMode) updateNowPlaying(positionMs)
+        updateUpNext(positionMs, durationMs)
         if (askOncePlaying && isPlayerPlaying) {
             askOncePlaying = false
             playerView.postDelayed({ askToTrackProgress() }, ASK_AFTER_MS)
         }
+    }
+
+    /** The pill that offers the next episode; [UpNext] decides, this feeds it and draws the answer. */
+    private fun updateUpNext(positionMs: Long, durationMs: Long) {
+        val pill = upNextPill ?: return
+        val engine = playerManager.playbackEngine ?: return
+        val next = buildList {
+            if (PrefManager.getVal(PrefName.UpNextButton)) progressManager.nextEpisode(showToast = false) { i ->
+                add(episodeArr[currentEpisodeIndex + i])
+            }
+        }.firstOrNull()?.let { episodes[it] }
+        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        val leftMs = ((durationMs - positionMs) / engine.playbackSpeed.coerceAtLeast(0.1f)).toLong()
+        val state = upNext.stateAt(
+            selectedEpisodeKey(),
+            UpNextMoment(
+                positionMs = positionMs,
+                durationMs = durationMs,
+                endingStartsMs = model.timeStamps.value.orEmpty().filter { it.skipType == "ed" }
+                    .map { (it.interval.startTime * 1000).toLong() },
+                hasNext = next != null,
+                autoplays = interacted && PrefManager.getVal<Boolean>(PrefName.AutoPlay),
+                overlaysBlocked = inPip || gestureManager.isLocked || castManager.isCasting(),
+                sleepsBeforeNext = sleepTimer.stopsWithin(leftMs, java.lang.System.currentTimeMillis()),
+                placeTaken = exoBrightnessCont.isVisible || exoVolumeCont.isVisible,
+            ),
+        )
+        if (state !is UpNextState.Shown || next == null) return hideUpNext()
+        pill.show(PlayerDisplayFormat.episodeNumber(next.number), state.ring)
+        upNextBack.isEnabled = state.ring != null
+    }
+
+    private fun hideUpNext() {
+        upNextPill?.hide()
+        upNextBack.isEnabled = false
+    }
+
+    private fun stopUpNext() {
+        selectedEpisodeKey()?.let(upNext::stop)
+        hideUpNext()
     }
 
     private fun notifyDiscordSeek(targetMs: Long) {
@@ -1842,7 +1904,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     return
                 }
                 val decision = AutoplayPolicy.decide(
-                    autoPlayOn = PrefManager.getVal<Boolean>(PrefName.AutoPlay),
+                    autoPlayOn = PrefManager.getVal<Boolean>(PrefName.AutoPlay) && !upNext.isStopped(selectedEpisodeKey()),
                     nearPhysicalEnd = nearPhysicalEnd,
                     interactedRecently = interacted
                 )
@@ -2464,6 +2526,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         sentPipState = null
         if (isInPictureInPictureMode) {
             closeChoice()
+            hideUpNext()
             // subtitles or servers
             (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)
                 ?.dismissAllowingStateLoss()

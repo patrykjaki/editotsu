@@ -30,6 +30,7 @@ import ani.dantotsu.others.ExpressivePillHelper
 import ani.dantotsu.others.animatorsEnabled
 import ani.dantotsu.px
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.progressindicator.CircularProgressIndicator
 
 /** What a [PlayerLook.lively] player adds to the controls. The other looks never come here. */
 object LivelyControls {
@@ -59,6 +60,13 @@ object LivelyControls {
                     is ImageView -> it.imageTintList = ColorStateList.valueOf(onAccent)
                 }
             }
+            ExpressivePillHelper.squishOnPress(this)
+        }
+
+        player.findViewById<MaterialCardView>(R.id.exo_up_next)?.run {
+            strokeColor = accent
+            strokeWidth = 1.5f.px
+            findViewById<CircularProgressIndicator>(R.id.exo_up_next_ring).setIndicatorColor(accent)
             ExpressivePillHelper.squishOnPress(this)
         }
 
@@ -111,6 +119,7 @@ object LivelyControls {
         player.margins(R.id.exo_bottom_row) { bottomMargin = 4f.px; marginEnd = 8f.px }
         player.margins(R.id.exo_timeline_cont) { bottomMargin = 54f.px }
         player.margins(R.id.exo_skip_cont) { bottomMargin = 34f.px; marginEnd = 8f.px }
+        player.margins(R.id.exo_up_next) { marginEnd = 8f.px }
         player.margins(R.id.exo_skip_timestamp) { bottomMargin = 86f.px; marginEnd = 8f.px }
     }
 

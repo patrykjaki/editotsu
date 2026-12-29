@@ -272,6 +272,105 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+    <!-- Up here because dialogue, the skip button and the seekbar are at the bottom; under the top buttons. -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/exo_up_next"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="68dp"
+        android:layout_marginEnd="16dp"
+        android:accessibilityLiveRegion="polite"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:cardBackgroundColor="#CC141414"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="0dp"
+        app:rippleColor="#40FFFFFF"
+        app:strokeColor="#38FFFFFF"
+        app:strokeWidth="1dp"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:paddingStart="8dp">
+
+            <FrameLayout
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:importantForAccessibility="noHideDescendants">
+
+                <com.google.android.material.progressindicator.CircularProgressIndicator
+                    android:id="@+id/exo_up_next_ring"
+                    style="@style/Widget.Material3.CircularProgressIndicator"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:max="1000"
+                    app:indicatorColor="#FFFFFF"
+                    app:indicatorInset="0dp"
+                    app:indicatorSize="32dp"
+                    app:trackColor="#38FFFFFF"
+                    app:trackThickness="3dp"
+                    tools:progress="400" />
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    app:srcCompat="@drawable/ic_round_play_arrow_24"
+                    app:tint="#FFFFFF"
+                    tools:ignore="ContentDescription" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="noHideDescendants"
+                android:orientation="vertical"
+                android:paddingVertical="6dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/poppins"
+                    android:includeFontPadding="false"
+                    android:maxWidth="92dp"
+                    android:text="@string/up_next"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/exo_up_next_episode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/poppins_bold"
+                    android:includeFontPadding="false"
+                    android:maxWidth="92dp"
+                    android:maxLines="2"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    tools:text="Episode 5" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/exo_up_next_close"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/up_next_stop"
+                android:src="@drawable/ic_round_close_24"
+                app:tint="#FFFFFF" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <LinearLayout
         android:id="@+id/exo_brightness_cont"
         android:layout_width="64dp"
