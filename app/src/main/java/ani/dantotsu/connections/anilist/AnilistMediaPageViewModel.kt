@@ -59,8 +59,9 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
     private val railData = rails.associateWith { MutableLiveData<MutableList<Media>>(null) }
     fun rail(rail: HomeRail): LiveData<MutableList<Media>> = railData.getValue(rail)
 
-    suspend fun loadPopular(onList: Boolean) {
-        popularData.postValue(
+    /** False when nothing could be loaded; what is shown stays. */
+    suspend fun loadPopular(onList: Boolean): Boolean {
+        return showPopular(
             if (rescueMode) popularFromMAL(page = 1, onList = onList)
             else Anilist.query.searchAniManga(
                 type,
@@ -71,28 +72,34 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
         )
     }
 
-    suspend fun loadNextPage() {
+    /** False when the page could not be loaded. */
+    suspend fun loadNextPage(): Boolean {
         val next = popularShown.page + 1
-        popularData.postValue(
+        return showPopular(
             if (rescueMode) popularFromMAL(next, popularShown.onList)
             else Anilist.query.searchAniManga(popularShown, next, adultOnly)
         )
     }
 
+    private fun showPopular(found: AniMangaSearchResults?): Boolean {
+        if (found != null) popularData.postValue(found)
+        return found != null
+    }
+
     private suspend fun ranking(name: String, limit: Int, offset: Int = 0) =
         if (isAnime) MAL.query.getAnimeRanking(name, limit, offset) else MAL.query.getMangaRanking(name, limit, offset)
 
-    private suspend fun popularFromMAL(page: Int, onList: Boolean?): AniMangaSearchResults {
+    private suspend fun popularFromMAL(page: Int, onList: Boolean?): AniMangaSearchResults? {
         val limit = 50
-        val answer = ranking("bypopularity", limit, offset = (page - 1) * limit)
-        val found = answer?.data?.map { Media(it.node, isAnime) }.orEmpty()
+        val answer = ranking("bypopularity", limit, offset = (page - 1) * limit) ?: return null
+        val found = answer.data.map { Media(it.node, isAnime) }
         return AniMangaSearchResults(
             type = type,
             isAdult = false,
             page = page,
             onList = onList,
             results = (if (onList == false) found.filter { it.userStatus == null } else found).toMutableList(),
-            hasNextPage = answer?.paging?.next != null,
+            hasNextPage = answer.paging?.next != null,
         )
     }
 
@@ -152,7 +159,10 @@ abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeR
                 }
             }
         }
-        tryWithSuspend { loadPopular(onList) }
+        // Nothing to show: an empty last page ends the loading.
+        if (tryWithSuspend { loadPopular(onList) } != true && popularShown.results.isEmpty()) {
+            popularData.postValue(AniMangaSearchResults(type, isAdult = false, onList = onList, results = mutableListOf(), hasNextPage = false))
+        }
     }
 }
 

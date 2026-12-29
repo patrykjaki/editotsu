@@ -179,4 +179,11 @@ class ReviewGuardTest {
         val listener = player.substringAfter("private val themeListener").substringBefore("private fun formatTime")
         assertTrue(listener.indexOf("if (themeSwitching) return") in 0 until listener.indexOf("themeLastPositionMs = positionMs"))
     }
+
+    @Test
+    fun `a page of Popular that failed can be asked for again`() {
+        val body = source("home/MediaPageFragment.kt")
+            .substringAfter("LifecycleCoroutineScope.loadPopular(").substringBefore("\n    }")
+        assertTrue("loadingMore = false" in body)
+    }
 }
