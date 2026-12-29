@@ -22,6 +22,8 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistSearch.SearchType
 import ani.dantotsu.databinding.ItemFilterInlineSectionBinding
 import ani.dantotsu.databinding.SheetSearchFiltersBinding
+import ani.dantotsu.home.OwnRowPrefs
+import ani.dantotsu.home.toRowSearch
 import ani.dantotsu.media.SearchFilterPolicy.Facet
 import ani.dantotsu.media.user.ListSort
 import ani.dantotsu.media.user.UserListFilter
@@ -31,8 +33,13 @@ import ani.dantotsu.others.fadeInContent
 import ani.dantotsu.others.setClearableText
 import ani.dantotsu.others.setDropdownText
 import ani.dantotsu.others.useChoiceChips
+import ani.dantotsu.sections.OwnRow
+import ani.dantotsu.sections.OwnRows
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.toast
+import ani.dantotsu.util.askText
+import ani.dantotsu.util.findActivity
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.chip.Chip
@@ -268,6 +275,7 @@ object SearchFiltersSheet {
                 context.resources.getQuantityString(R.plurals.search_filters_active_count_cd, activeCount, activeCount),
             )
             b.searchFiltersReset.isVisible = activeCount > 0 || SearchStatePolicy.activeFilterCount(filters) > 0
+            b.searchFiltersToHome.isVisible = activeCount > 0 && signedIn && !rescue
 
             b.searchFiltersPickers.removeAllViews()
             SearchFilterPolicy.visiblePickerFacets(hasGenreData(), rescue, adultEnabled).forEach { facet ->
@@ -276,6 +284,8 @@ object SearchFiltersSheet {
 
             inlineRows.forEach { it.sync() }
         }
+
+        b.searchFiltersToHome.setOnClickListener { addToHome(context, anime, filters) }
 
         b.searchFiltersReset.setOnClickListener {
             val sort = filters.sort
@@ -300,6 +310,19 @@ object SearchFiltersSheet {
         sync()
 
         return dialog.showExpanded(container, b)
+    }
+
+    /** Keeps the search as a row of Home, under a name that starts as the filters. */
+    private fun addToHome(context: Context, anime: Boolean, filters: AniMangaSearchResults) {
+        val activity = context.findActivity<Activity>() ?: return
+        val suggested = filters.toChipList().filter { it.type != "SORT" }.joinToString { it.text }
+        activity.askText(R.string.home_row_add_search, R.string.label_name, OwnRows.MAX_NAME, suggested.take(OwnRows.MAX_NAME)) { typed ->
+            val name = typed.trim()
+            if (name.isEmpty()) return@askText activity.getString(R.string.look_name_missing)
+            val row = OwnRow(id = 0, name = name, anime = anime, search = filters.toRowSearch())
+            if (OwnRowPrefs.add(activity, row)) toast(activity.getString(R.string.home_row_added, name))
+            null
+        }
     }
 
     /** Opens the filled sheet at full height, its end above the navigation bar. */

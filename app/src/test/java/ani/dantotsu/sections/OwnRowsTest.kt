@@ -58,6 +58,11 @@ class OwnRowsTest {
     }
 
     @Test
+    fun `saving an older order doesn't lose a row`() {
+        assertEquals(listOf(1, 0) to listOf(list.copy(place = 1), search), OwnRows.split(listOf(1, 100, 0), listOf(list, search)))
+    }
+
+    @Test
     fun `every order survives being saved`() {
         fun permutations(of: List<Int>): List<List<Int>> =
             if (of.isEmpty()) listOf(of) else of.flatMap { first -> permutations(of - first).map { listOf(first) + it } }

@@ -8,16 +8,20 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ItemChoiceGroupBinding
+import ani.dantotsu.databinding.ItemEditButtonBinding
 import ani.dantotsu.databinding.ItemHomeLayoutBinding
 import ani.dantotsu.px
 import ani.dantotsu.sections.RowList
@@ -36,11 +40,18 @@ class RowOrderEditor(
     private val save: (RowList<Int>) -> Unit,
     private val pinned: Pinned? = null,
     private val canHide: (Int) -> Boolean = { true },
+    /** Rows that can be removed, which takes the place of hiding them. */
+    private val canRemove: (Int) -> Boolean = { false },
+    private val onRemove: (row: Int, reload: () -> Unit) -> Unit = { _, _ -> },
+    /** The button at the end of the list that makes a new row. */
+    private val add: Add? = null,
 ) {
+    class Add(@param:StringRes val label: Int, val onClick: (reload: () -> Unit) -> Unit)
+
     /** A row that is always first and can only be switched on and off. */
     class Pinned(val row: Int, val isOn: () -> Boolean, val set: (Boolean) -> Unit)
 
-    fun show(activity: Activity, title: String, onReset: () -> Unit, onClose: () -> Unit) {
+    fun show(activity: Activity, title: String, onReset: () -> Unit, onClose: () -> Unit): AppCompatDialog? {
         val adapter = Adapter()
         val list = RecyclerView(activity).apply {
             layoutManager = LinearLayoutManager(activity)
@@ -49,7 +60,7 @@ class RowOrderEditor(
             clipToPadding = false
         }
         adapter.touch.attachToRecyclerView(list)
-        ChoiceSheet.custom(
+        return ChoiceSheet.custom(
             activity, title, note = null, list,
             onReset = {
                 onReset()
@@ -61,6 +72,7 @@ class RowOrderEditor(
 
     private class Holder(val b: ItemHomeLayoutBinding) : RecyclerView.ViewHolder(b.root)
     private class HeaderHolder(b: ItemChoiceGroupBinding) : RecyclerView.ViewHolder(b.root)
+    private class AddHolder(b: ItemEditButtonBinding) : RecyclerView.ViewHolder(b.root)
 
     private inner class Adapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private var rows = load()
@@ -68,7 +80,7 @@ class RowOrderEditor(
         private val above = if (pinned == null) 0 else 1
 
         private fun layout() = listOfNotNull(pinned?.row) + rows.shown +
-            rows.hidden.let { if (it.isEmpty()) emptyList() else listOf(HEADER) + it }
+            rows.hidden.let { if (it.isEmpty()) emptyList() else listOf(HEADER) + it } + listOfNotNull(ADD.takeIf { add != null })
 
         private fun movable(position: Int) = position - above in rows.shown.indices
 
@@ -139,11 +151,21 @@ class RowOrderEditor(
 
         override fun getItemCount() = items.size
 
-        override fun getItemViewType(position: Int) = if (items[position] == HEADER) 1 else 0
+        override fun getItemViewType(position: Int) = when (items[position]) {
+            HEADER -> 1
+            ADD -> 2
+            else -> 0
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val inflater = LayoutInflater.from(parent.context)
             if (viewType == 0) return Holder(ItemHomeLayoutBinding.inflate(inflater, parent, false))
+            if (viewType == 2) return AddHolder(ItemEditButtonBinding.inflate(inflater, parent, false).apply {
+                root.layoutParams.width = ViewGroup.LayoutParams.MATCH_PARENT
+                root.setText(add!!.label)
+                root.setIconResource(R.drawable.ic_add)
+                root.setOnClickListener { add.onClick(::reload) }
+            })
             return HeaderHolder(ItemChoiceGroupBinding.inflate(inflater, parent, false).apply { groupTitle.setText(R.string.home_rows_hidden) })
         }
 
@@ -154,14 +176,21 @@ class RowOrderEditor(
             SettingsCards.apply(
                 b.root, onSheet = true,
                 first = position == 0 || items[position - 1] == HEADER,
-                last = position == items.lastIndex || items[position + 1] == HEADER,
+                last = position == items.lastIndex || items[position + 1] < 0,
             )
             b.itemHomeLayoutTitle.text = name(row)
             b.itemHomeLayoutSwitch.contentDescription = name(row)
             b.itemHomeLayoutSwitch.setOnCheckedChangeListener(null)
             b.itemHomeLayoutSwitch.isChecked = isOn(row)
             b.itemHomeLayoutSwitch.setOnCheckedChangeListener { _, on -> set(row, on) }
-            b.itemHomeLayoutSwitch.isInvisible = !canHide(row)
+            b.itemHomeLayoutSwitch.visibility = when {
+                canRemove(row) -> View.GONE
+                canHide(row) -> View.VISIBLE
+                else -> View.INVISIBLE
+            }
+            b.itemHomeLayoutRemove.isVisible = canRemove(row)
+            b.itemHomeLayoutRemove.contentDescription = "${b.root.context.getString(R.string.remove)}, ${name(row)}"
+            b.itemHomeLayoutRemove.setOnClickListener { onRemove(row, ::reload) }
             b.root.setOnClickListener { if (canHide(row)) b.itemHomeLayoutSwitch.toggle() }
             b.root.isClickable = canHide(row)
             // the row is read by its switch, or by its title when it has none
@@ -207,6 +236,7 @@ class RowOrderEditor(
 
     private companion object {
         const val HEADER = -1
+        const val ADD = -2
 
         /** A payload: the row on the screen is bound again in place, without a cross-fade. */
         val REBIND = Any()

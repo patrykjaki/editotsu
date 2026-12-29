@@ -112,6 +112,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     }
 
     val model: AnilistHomeViewModel by activityViewModels()
+    private val ownRowsModel: OwnRowsViewModel by activityViewModels()
 
     // the user's banner sits under the status bar until the page scrolls past it
     private var hasBanner = false
@@ -670,33 +671,37 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
 
         // Also when the page is made again over lists it already holds, and nothing is refreshed.
+        lateinit var ownRows: OwnHomeRows
+        fun rowView(id: Int): View? = layoutRows.getOrNull(id) ?: ownRows.view(id)
         fun applyOrder() {
+            ownRows.sync()
             var insertIndex = binding.homeContainer.indexOfChild(binding.homeHiddenItemsContainer) + 1
-            HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder)).forEach { i ->
-                val container = layoutRows.getOrNull(i) ?: return@forEach
+            OwnRowPrefs.order().forEach { i ->
+                val container = rowView(i) ?: return@forEach
                 binding.homeContainer.removeView(container)
                 binding.homeContainer.addView(container, insertIndex++)
             }
         }
-        applyOrder()
 
         // Holding a row's title and dragging moves the row. Continue watching held and let go in place
         // shows the entries hidden from Home, when there are some.
         fun editRows() = HomeLayoutEditor.show(requireActivity()) { if (_binding != null) applyOrder() }
-        fun order() = HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))
         val rowDrag = HomeRowDrag(
             binding.homeScroll,
-            rows = { order().mapNotNull(layoutRows::getOrNull).filter { it.isVisible }.filterIsInstance<ViewGroup>() },
+            rows = { OwnRowPrefs.order().mapNotNull(::rowView).filter { it.isVisible }.filterIsInstance<ViewGroup>() },
             onDropped = { rows ->
                 if (_binding != null) {
-                    PrefManager.setVal(
-                        PrefName.HomeLayoutOrder,
-                        HomeLayoutDefaults.reorderVisible(order(), rows.map(layoutRows::indexOf)),
-                    )
+                    val moved = rows.map { ownRows.idOf(it) ?: layoutRows.indexOf(it) }
+                    OwnRowPrefs.saveOrder(HomeLayoutDefaults.reorderVisible(OwnRowPrefs.order(), moved))
                     applyOrder()
                 }
             },
         )
+        ownRows = OwnHomeRows(requireActivity(), binding.homeContainer, ownRowsModel, ::fill) { row ->
+            rowDrag.attach(row.homeRowTitle, row.root, edit = ::editRows)
+        }
+        applyOrder()
+        ownRows.observe(viewLifecycleOwner)
         showHiddenItems = null
         rowDrag.attach(binding.homeContinueWatch, binding.homeContinueWatchingContainer, edit = ::editRows) {
             showHiddenItems?.invoke()
@@ -864,6 +869,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             updateWatchNextVisibility(model.getWatchNext().value)
 
                             applyOrder()
+                            if (ownRows.anyShown) empty = false
                         }
 
                         val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
@@ -879,10 +885,15 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             model.initHomePage(forceRefresh = isPullToRefresh)
                         }
                         model.loaded = homeLoaded
+                        // after the rows of the app, so theirs are never the requests that have to wait
+                        val ownRowsJob = if (!rescueMode) {
+                            async(Dispatchers.IO) { ownRowsModel.load(pulled = isPullToRefresh) }
+                        } else null
                         // Run after initHomePage so seeded banners reuse already-fetched home data.
                         val bannerJob = async(Dispatchers.IO) { model.setListImages() }
                         bannerJob.await()
                         statusJob?.await()
+                        ownRowsJob?.await()
 
                         withContext(Dispatchers.Main) {
                             model.empty.postValue(empty)

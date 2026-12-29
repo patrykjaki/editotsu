@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.text.InputFilter
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -15,7 +13,6 @@ import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.databinding.DialogEdittextBinding
 import ani.dantotsu.databinding.ItemChoiceOptionBinding
 import ani.dantotsu.databinding.ItemSheetRowBinding
 import ani.dantotsu.databinding.ItemThemeSwatchBinding
@@ -34,8 +31,8 @@ import ani.dantotsu.snackString
 import ani.dantotsu.themes.ThemeManager
 import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.toast
+import ani.dantotsu.util.askText
 import ani.dantotsu.util.customAlertDialog
-import com.google.android.material.textfield.TextInputLayout
 
 /** Settings > Appearance > Looks: the whole look as one tile, with a preview before it is applied. */
 class LooksSheet(private val activity: Activity) {
@@ -175,7 +172,7 @@ class LooksSheet(private val activity: Activity) {
         setNegButton(R.string.cancel)
     }.show()
 
-    private fun saveCurrent() = ask(R.string.look_save, R.string.label_name, LookJson.MAX_NAME) { typed ->
+    private fun saveCurrent() = activity.askText(R.string.look_save, R.string.label_name, LookJson.MAX_NAME) { typed ->
         val name = LookJson.cleanName(typed)
         val saved = LookPrefs.saved
         when {
@@ -191,7 +188,7 @@ class LooksSheet(private val activity: Activity) {
     }
 
     // one more than is read, so a text that is too long is refused and not cut
-    private fun importCode() = ask(R.string.look_import, R.string.look_code, LookCode.MAX_TEXT + 1) { typed ->
+    private fun importCode() = activity.askText(R.string.look_import, R.string.look_code, LookCode.MAX_TEXT + 1) { typed ->
         when (val result = LookCode.decode(typed, LookPrefs.RULES)) {
             is LookCode.Result.Failed -> activity.getString(problem(result.problem))
             is LookCode.Result.Found -> {
@@ -208,25 +205,6 @@ class LooksSheet(private val activity: Activity) {
         LookCode.Problem.TOO_LONG -> R.string.look_too_long
         LookCode.Problem.DAMAGED -> R.string.look_damaged
         LookCode.Problem.NEWER -> R.string.look_newer
-    }
-
-    /** A dialog with one text field; [accept] returns what is wrong with the text, or null when it was fine. */
-    private fun ask(@StringRes title: Int, @StringRes hint: Int, maxLength: Int, accept: (String) -> String?) {
-        val field = DialogEdittextBinding.inflate(LayoutInflater.from(activity))
-        field.dialogEditText.filters = arrayOf(InputFilter.LengthFilter(maxLength))
-        field.dialogEditText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        field.dialogEditTextLayout.hint = activity.getString(hint)
-        field.dialogEditTextLayout.endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
-        activity.customAlertDialog().apply {
-            setTitle(title)
-            setCustomView(field.root)
-            setPosButtonIf(R.string.ok) {
-                val problem = accept(field.dialogEditText.text?.toString().orEmpty())
-                field.dialogEditTextLayout.error = problem
-                problem == null
-            }
-            setNegButton(R.string.cancel)
-        }.show()
     }
 
     companion object {

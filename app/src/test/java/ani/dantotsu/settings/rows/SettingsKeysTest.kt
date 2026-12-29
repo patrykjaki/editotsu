@@ -117,6 +117,7 @@ class SettingsKeysTest {
         g(PrefName.LayoutReader, Location.Reader, Int::class, 2),
         g(PrefName.LineHeight, Location.NovelReader, Float::class, 1.4f),
         g(PrefName.LogToFile, Location.Irrelevant, Boolean::class, false),
+        g(PrefName.HomeOwnRows, Location.UI, String::class, ""),
         g(PrefName.InfoSectionOrder, Location.UI, String::class, ""),
         g(PrefName.LookBefore, Location.UI, String::class, ""),
         g(PrefName.Looks, Location.UI, String::class, ""),

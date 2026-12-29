@@ -182,7 +182,7 @@ object AppearanceScreen : SettingsScreen("appearance", R.string.settings_appeara
                 current = { c -> c.getString(HomeBanner.chosen().label) },
                 onClick = { host, _ -> (host.activity as? UserInterfaceSettingsActivity)?.pickBanner(host::refresh) }),
             actionRow(PrefName.HomeLayout.name, R.string.home_layout_show, icon = R.drawable.ic_round_playlist_add_24,
-                keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder),
+                keys = listOf(PrefName.HomeLayout, PrefName.HomeLayoutOrder, PrefName.HomeOwnRows),
                 onClick = { host, _ -> HomeLayoutEditor.show(host.activity) { ThemeSwitch.applyBelow(host.activity) } }),
             switchRow(PrefName.ContinueWatchingPlayButton, R.string.continue_watching_play_button,
                 R.string.continue_watching_play_button_desc, R.drawable.ic_round_play_arrow_24),

@@ -87,13 +87,16 @@ object OwnRows {
         }
     }
 
-    /** The reverse of [arrange]: the order of the app's own rows, and [own] with their new places. */
+    /**
+     * The reverse of [arrange]: the order of the app's own rows, and [own] with their new places. One that
+     * isn't in [order] was made after that was read, and stays.
+     */
     fun split(order: List<Int>, own: List<OwnRow>): Pair<List<Int>, List<OwnRow>> {
         val builtIn = order.filterNot(::isOwn)
         val placed = order.withIndex().mapNotNull { (at, id) ->
             own.firstOrNull { it.id == id }?.copy(place = order.take(at).count { !isOwn(it) })
         }
-        return builtIn to placed
+        return builtIn to placed + own.filter { it.id !in order }
     }
 
     /** Whether pulling Home down asks for the rows again; the time in between spares AniList's limit. */
