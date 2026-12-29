@@ -96,4 +96,11 @@ class ChapterTransitionPolicyTest {
         assertTrue(isForwardChapterTransition(0, 2))
         assertFalse(isForwardChapterTransition(2, 0))
     }
+
+    @Test
+    fun `a rebuilt reader stays on the chapter it was scrolled to`() {
+        assertTrue(isChapterLeftByScrolling("1", "2", selectedHasPages = true))
+        assertFalse(isChapterLeftByScrolling("2", "2", selectedHasPages = true))
+        assertFalse(isChapterLeftByScrolling("1", "2", selectedHasPages = false))
+    }
 }

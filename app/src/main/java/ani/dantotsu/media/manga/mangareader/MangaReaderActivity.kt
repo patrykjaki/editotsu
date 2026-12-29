@@ -587,8 +587,14 @@ class MangaReaderActivity : AppCompatActivity() {
             }
         }
 
-        model.getMangaChapter().observe(this) { chap ->
-            if (chap != null) {
+        var recreated = savedInstanceState != null
+        model.getMangaChapter().observe(this) { delivered ->
+            if (delivered != null) {
+                val stale = recreated && isChapterLeftByScrolling(
+                    delivered.uniqueNumber(), chapter.uniqueNumber(), chapter.images().isNotEmpty()
+                )
+                recreated = false
+                val chap = if (stale) chapter else delivered
                 chapter = chap
                 media.manga!!.selectedChapter = chapter
                 PrefManager.setCustomVal("${media.id}_current_chp", chap.number)
