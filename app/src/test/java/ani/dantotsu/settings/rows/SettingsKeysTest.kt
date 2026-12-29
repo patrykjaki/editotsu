@@ -146,7 +146,7 @@ class SettingsKeysTest {
         g(PrefName.Resize, Location.Player, Int::class, 0),
         g(PrefName.Rotation, Location.Reader, Boolean::class, true),
         g(PrefName.RotationPlayer, Location.Player, Boolean::class, true),
-        g(PrefName.PlayerButtons, Location.Player, Set::class, setOf("EpisodeList", "Speed", "Lock", "VideoInfo", "Audio", "SleepTimer", "Screenshot", "AutoSkip", "Scaling")),
+        g(PrefName.PlayerButtons, Location.Player, Set::class, setOf("EpisodeList", "WatchParty", "Speed", "Lock", "VideoInfo", "Audio", "SleepTimer", "Screenshot", "AutoSkip", "Scaling")),
         g(PrefName.PlayerButtonBackgrounds, Location.Player, Boolean::class, false),
         g(PrefName.PlayerLook, Location.Player, Int::class, 0),
         g(PrefName.SearchSources, Location.General, Boolean::class, false),

@@ -604,6 +604,15 @@
                             app:tint="#fff" />
 
                         <ImageButton
+                            android:id="@+id/exo_watch_party"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:backgroundTint="#00FFFFFF"
+                            android:contentDescription="@string/watch_party"
+                            android:src="@drawable/ic_round_group_24"
+                            app:tint="#fff" />
+
+                        <ImageButton
                             android:id="@id/exo_playback_speed"
                             android:contentDescription="@string/speed"
                             android:layout_width="48dp"

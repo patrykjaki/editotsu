@@ -411,6 +411,19 @@
                 <data android:host="u" />
                 <data android:host="profile" />
             </intent-filter>
+            <!-- Watch party invites, also those written by the related apps. Nothing connects
+                 before the person has seen the server and pressed Join. -->
+            <intent-filter android:label="@string/watch_party">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="editotsu" />
+                <data android:scheme="dantotsu" />
+                <data android:scheme="dartotsu" />
+                <data android:host="together" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".MainActivity"

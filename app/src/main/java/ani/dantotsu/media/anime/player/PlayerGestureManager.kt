@@ -39,6 +39,7 @@ import ani.dantotsu.others.ResettableTimer
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toPx
+import ani.dantotsu.together.android.personSeeksBy
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -89,6 +90,8 @@ class PlayerGestureManager(
             showPlayerPill()
         }
     }
+
+    val holdsSpeed get() = isFastForwarding
 
     fun stopTemporarySpeed() {
         isFastForwarding = false
@@ -196,12 +199,12 @@ class PlayerGestureManager(
         val (card, text) = if (forward) {
             val t = "+${seekTime * ++seekTimesF}"
             forwardText.text = t
-            handler.post { engine.seekRelative(seekTime * 1000L) }
+            handler.post { engine.personSeeksBy(seekTime * 1000L) }
             fastForwardCard to forwardText
         } else {
             val t = "-${seekTime * ++seekTimesR}"
             rewindText.text = t
-            handler.post { engine.seekRelative(-seekTime * 1000L) }
+            handler.post { engine.personSeeksBy(-seekTime * 1000L) }
             fastRewindCard to rewindText
         }
 
