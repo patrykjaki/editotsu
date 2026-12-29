@@ -544,6 +544,7 @@
     <string name="up_next">Up next</string>
     <string name="up_next_cd">Up next: %1$s. Play now</string>
     <string name="up_next_stop">Don\'t play the next episode</string>
+    <string name="finale_title">You finished %1$s</string>
     <string name="up_next_button">Show \"Up next\" at the end of an episode</string>
     <string name="auto_skip_fillers">Auto-skip fillers</string>
 

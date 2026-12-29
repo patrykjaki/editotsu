@@ -82,6 +82,7 @@ import ani.dantotsu.media.anime.nextup.UpNext
 import ani.dantotsu.media.anime.nextup.UpNextMoment
 import ani.dantotsu.media.anime.nextup.UpNextState
 import ani.dantotsu.media.anime.player.CastScreenView
+import ani.dantotsu.media.anime.player.FinaleSheet
 import ani.dantotsu.media.anime.player.UpNextPill
 import ani.dantotsu.media.anime.player.PlayerManager
 import ani.dantotsu.media.anime.player.VideoPlayerView
@@ -301,6 +302,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private val autoplayIdleHandler = Handler(Looper.getMainLooper())
     private val autoplayIdleReset = Runnable { interacted = false }
     private val autoplayEndGate = AutoplayEndGate()
+    private var finaleSheet: FinaleSheet? = null
+    /** The last episode ended while something else had the screen; the sheet follows it. */
+    private var finaleWaits = false
     private val upNext = UpNext()
     private var upNextPill: UpNextPill? = null
     /** On only while the ring runs: back then stops the next episode instead of leaving. */
@@ -855,6 +859,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             onClose = ::stopUpNext,
         )
         onBackPressedDispatcher.addCallback(this, upNextBack)
+        finaleSheet = FinaleSheet(this, media, onOpen = ::openAndLeave, onClosed = { hideSystemBars() })
 
         // Episode Observer
         model.getEpisode().observe(this) { ep ->
@@ -1021,7 +1026,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val card = binding.progressQuestion
         card.removeCallbacks(hideProgressQuestion)
         card.animate().cancel()
-        card.animate().alpha(0f).setDuration(150L).withEndAction { card.isVisible = false }.start()
+        card.animate().alpha(0f).setDuration(150L).withEndAction {
+            card.isVisible = false
+            showWaitingFinale()
+        }.start()
     }
 
     private var openChoice: androidx.appcompat.app.AppCompatDialog? = null
@@ -1461,6 +1469,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
         playbackSession.invalidate()
         hideUpNext()
+        finaleWaits = false
+        finaleSheet?.close()
         gestureManager.stopTemporarySpeed()
         progressManager.resetForNewEpisode()
         aniSkipManager.stopTracking()
@@ -1677,6 +1687,30 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun stopUpNext() {
         selectedEpisodeKey()?.let(upNext::stop)
         hideUpNext()
+    }
+
+    /** After the last episode of a finished show; true when the sheet shows now or in a moment. */
+    private fun offerFinale(): Boolean {
+        val sheet = finaleSheet ?: return false
+        if (!this::episode.isInitialized) return false
+        val offer = sheet.offer(episode.number, moreInList = currentEpisodeIndex + 1 < episodeArr.size) ?: return false
+        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        finaleWaits = inPip || binding.progressQuestion.isVisible
+        if (!finaleWaits) sheet.show(offer, episode.number)
+        return true
+    }
+
+    private fun showWaitingFinale() {
+        if (!finaleWaits) return
+        finaleWaits = false
+        // Watching again meanwhile: the end comes once more.
+        if (playerManager.playbackEngine?.playbackState is PlaybackState.Ended) offerFinale()
+    }
+
+    private fun openAndLeave(title: Media) {
+        beginChildScreen()
+        startActivity(Intent(this, ani.dantotsu.media.MediaDetailsActivity::class.java).putExtra("media", title as java.io.Serializable))
+        finish()
     }
 
     private fun stopTorrentBandPolling() {
@@ -1903,6 +1937,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     toast(getString(R.string.sleep_timer_stopped))
                     return
                 }
+                if (nearPhysicalEnd && offerFinale()) return
                 val decision = AutoplayPolicy.decide(
                     autoPlayOn = PrefManager.getVal<Boolean>(PrefName.AutoPlay) && !upNext.isStopped(selectedEpisodeKey()),
                     nearPhysicalEnd = nearPhysicalEnd,
@@ -2527,6 +2562,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (isInPictureInPictureMode) {
             closeChoice()
             hideUpNext()
+            finaleSheet?.close()
             // subtitles or servers
             (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)
                 ?.dismissAllowingStateLoss()
@@ -2567,6 +2603,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             unregisterPipReceiver()
             hideSystemBars()
+            showWaitingFinale()
             if (!themeMode && this::aniSkipManager.isInitialized && PrefManager.getVal(PrefName.TimeStampsEnabled)) {
                 aniSkipManager.startTracking()
             }
