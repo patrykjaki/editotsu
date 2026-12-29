@@ -170,4 +170,12 @@ class ReviewGuardTest {
         assertTrue("if (!installingKeys.add(" in source("settings/paging/AvailableExtensionPaging.kt"))
         assertTrue("if (!installing.add(entry.key)) return" in source("settings/CloudstreamExtensionsFragment.kt"))
     }
+
+    @Test
+    fun `dialogs and sheets keep the direction of the app, not of the system language`() {
+        assertEquals(2, source("Functions.kt").split(Regex("(?<!Dialog\\.)keepLeftToRight\\(\\)")).size - 1)
+        listOf("util/AlertDialogBuilder.kt", "others/VideoPanel.kt").forEach {
+            assertTrue(it, "keepLeftToRight()" in source(it))
+        }
+    }
 }

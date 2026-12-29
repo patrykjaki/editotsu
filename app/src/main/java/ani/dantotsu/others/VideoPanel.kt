@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import ani.dantotsu.keepLeftToRight
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.sidesheet.SideSheetDialog
 
@@ -25,6 +26,7 @@ object VideoPanel {
 
     fun create(context: Context): SideSheetDialog = SideSheetDialog(context).apply {
         setFitsSystemWindows(false)
+        keepLeftToRight()
         window?.let { window ->
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             // no system bars sliding in over the player
