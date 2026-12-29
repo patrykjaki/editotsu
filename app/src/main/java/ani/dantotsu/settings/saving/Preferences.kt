@@ -395,4 +395,6 @@ enum class PrefName(val data: Pref) {
     CoverSize(Pref(Location.UI, Int::class, 1)), // ani.dantotsu.media.CoverSize
     /** Show a one-tap play button on anime continue-watching cards on Home. */
     ContinueWatchingPlayButton(Pref(Location.UI, Boolean::class, true)),
+    Looks(Pref(Location.UI, String::class, "")), // ani.dantotsu.looks.LookJson, the saved ones
+    LookBefore(Pref(Location.UI, String::class, "")), // what the last applied look replaced
 }

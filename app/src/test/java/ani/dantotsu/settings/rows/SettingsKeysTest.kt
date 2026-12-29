@@ -117,6 +117,8 @@ class SettingsKeysTest {
         g(PrefName.LayoutReader, Location.Reader, Int::class, 2),
         g(PrefName.LineHeight, Location.NovelReader, Float::class, 1.4f),
         g(PrefName.LogToFile, Location.Irrelevant, Boolean::class, false),
+        g(PrefName.LookBefore, Location.UI, String::class, ""),
+        g(PrefName.Looks, Location.UI, String::class, ""),
         g(PrefName.LongClickImage, Location.Reader, Boolean::class, true),
         g(PrefName.MangaDefaultView, Location.UI, Int::class, 0),
         g(PrefName.MangaExtensionRepos, Location.General, Set::class, setOf<String>()),

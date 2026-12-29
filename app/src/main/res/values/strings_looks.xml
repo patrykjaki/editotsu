@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="looks">Looks</string>
+    <string name="looks_desc">Colors, covers, Home and more in one tap</string>
+    <string name="look_default">Default</string>
+    <string name="look_midnight">Midnight</string>
+    <string name="look_gallery">Gallery</string>
+    <string name="look_before">Look before</string>
+    <string name="look_unnamed">Shared look</string>
+    <string name="look_save">Save the current look</string>
+    <string name="look_import">Import a look</string>
+    <string name="look_code">Look code</string>
+    <string name="look_now">Now</string>
+    <string name="look_in_use">You already use this look.</string>
+    <string name="look_all_shown">All shown</string>
+    <string name="look_applied">%1$s applied</string>
+    <string name="look_delete">Delete %1$s?</string>
+    <string name="look_name_missing">Give it a name</string>
+    <string name="look_name_taken">You already have a look with this name</string>
+    <string name="looks_full">You can keep up to %1$d looks</string>
+    <string name="look_no_code">There is no look code in this text</string>
+    <string name="look_too_long">This is too long to be a look code</string>
+    <string name="look_damaged">This code is damaged or incomplete. Copy all of it again.</string>
+    <string name="look_newer">This look needs a newer version of Editotsu</string>
+    <!-- 1: name of the look, 2: its code -->
+    <string name="look_share_text">%1$s, a look for Editotsu. Import it in Settings &gt; Appearance &gt; Looks:\n%2$s</string>
+    <string name="undo">Undo</string>
+</resources>

@@ -305,6 +305,38 @@ object ThemeSwatchPicker {
         }
     }
 
+    /**
+     * Draws a look on [view], an item_theme_swatch: [option] in the light or dark it asks for
+     * ([darkMode] as in the settings) with covers of [coverCornerDp].
+     */
+    internal fun drawLook(
+        view: View,
+        name: String,
+        selected: Boolean,
+        option: Option,
+        customColor: Int,
+        darkMode: Int,
+        black: Boolean,
+        coverCornerDp: Float,
+    ) {
+        val context = view.context
+        val system = context.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val night = when (darkMode) {
+            2 -> Configuration.UI_MODE_NIGHT_YES
+            1 -> Configuration.UI_MODE_NIGHT_NO
+            else -> system
+        }
+        val config = Configuration(context.resources.configuration)
+        config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        val themed = ContextThemeWrapper(context.createConfigurationContext(config), R.style.Theme_Dantotsu)
+        val useOLED = black && night == Configuration.UI_MODE_NIGHT_YES
+        Holder(view).run {
+            // the card of a swatch is about 0.6 of a cover
+            paint(resolvePreview(themed, option, useOLED, customColor), selected, custom = false, coverCornerDp * 0.625f)
+            name(name, selected)
+        }
+    }
+
     private fun resolvePreview(
         context: Context,
         option: Option,
@@ -353,7 +385,7 @@ object ThemeSwatchPicker {
 
     private class SwatchAdapter(
         private val onSelect: (Option, View) -> Unit,
-    ) : RecyclerView.Adapter<SwatchAdapter.Holder>() {
+    ) : RecyclerView.Adapter<Holder>() {
 
         private var items: List<Option> = emptyList()
         private var previews: List<PalettePreview> = emptyList()
@@ -397,59 +429,69 @@ object ThemeSwatchPicker {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val option = items[position]
-            val p = previews[position]
             val selected = option == active
-            val ctx = holder.itemView.context
-            val d = ctx.resources.displayMetrics.density
+            holder.paint(previews[position], selected, custom = option == Option.Custom)
+            holder.name(optionLabel(holder.itemView.context, option), selected)
+            holder.card.setOnClickListener { onSelect(option, it) }
+        }
+    }
 
-            holder.card.setCardBackgroundColor(p.background)
-            holder.card.strokeWidth = ((if (selected) 2.5f else 1f) * d).toInt()
-            holder.card.strokeColor = if (selected) p.primary else p.outlineVariant
+    /** One theme drawn as a small screen in its own colours. */
+    private class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val card: MaterialCardView = view.findViewById(R.id.swatchCard)
+        private val topTitle: View = view.findViewById(R.id.swatchTopTitle)
+        private val topDot: View = view.findViewById(R.id.swatchTopDot)
+        private val miniCard: View = view.findViewById(R.id.swatchMiniCard)
+        private val primaryBar: View = view.findViewById(R.id.swatchPrimaryBar)
+        private val subBar: View = view.findViewById(R.id.swatchSubBar)
+        private val chipActive: View = view.findViewById(R.id.swatchChipActive)
+        private val chipIdle: View = view.findViewById(R.id.swatchChipIdle)
+        private val navPill: View = view.findViewById(R.id.swatchNavPill)
+        private val navActive: View = view.findViewById(R.id.swatchNavActive)
+        private val badge: ImageView = view.findViewById(R.id.swatchBadge)
+        private val label: TextView = view.findViewById(R.id.swatchLabel)
 
-            holder.topTitle.background = pill(ColorUtils.setAlphaComponent(p.onSurface, 190), 3f * d)
-            holder.topDot.background = oval(p.tertiary)
-            holder.miniCard.background = pill(p.surfaceHigh, 10f * d)
-            holder.primaryBar.background = pill(p.primary, 3f * d)
-            holder.subBar.background = pill(ColorUtils.setAlphaComponent(p.onSurfaceVariant, 140), 2f * d)
-            holder.chipActive.background = pill(p.secondaryContainer, 5f * d)
-            holder.chipIdle.background = pill(p.surfaceHighest, 5f * d)
-            holder.navPill.background = pill(p.surfaceHigh, 5f * d)
-            holder.navActive.background = pill(p.primary, 2f * d)
+        fun paint(p: PalettePreview, selected: Boolean, custom: Boolean, cardCornerDp: Float = 10f) {
+            val d = itemView.resources.displayMetrics.density
+            card.setCardBackgroundColor(p.background)
+            card.strokeWidth = ((if (selected) 2.5f else 1f) * d).toInt()
+            card.strokeColor = if (selected) p.primary else p.outlineVariant
 
-            when {
-                selected -> {
-                    holder.badge.isVisible = true
-                    holder.badge.setImageResource(
-                        if (option == Option.Custom) R.drawable.ic_palette else R.drawable.ic_chip_check
-                    )
-                    holder.badge.background = oval(p.primary)
-                    ImageViewCompat.setImageTintList(holder.badge, ColorStateList.valueOf(p.onPrimary))
-                }
-                option == Option.Custom -> {
-                    holder.badge.isVisible = true
-                    holder.badge.setImageResource(R.drawable.ic_palette)
-                    holder.badge.background = oval(p.secondaryContainer)
-                    ImageViewCompat.setImageTintList(holder.badge, ColorStateList.valueOf(p.onSecondaryContainer))
-                }
-                else -> holder.badge.isVisible = false
+            topTitle.background = pill(ColorUtils.setAlphaComponent(p.onSurface, 190), 3f * d)
+            topDot.background = oval(p.tertiary)
+            miniCard.background = pill(p.surfaceHigh, cardCornerDp * d)
+            primaryBar.background = pill(p.primary, 3f * d)
+            subBar.background = pill(ColorUtils.setAlphaComponent(p.onSurfaceVariant, 140), 2f * d)
+            chipActive.background = pill(p.secondaryContainer, 5f * d)
+            chipIdle.background = pill(p.surfaceHighest, 5f * d)
+            navPill.background = pill(p.surfaceHigh, 5f * d)
+            navActive.background = pill(p.primary, 2f * d)
+
+            badge.isVisible = selected || custom
+            if (selected || custom) {
+                badge.setImageResource(if (custom) R.drawable.ic_palette else R.drawable.ic_chip_check)
+                badge.background = oval(if (selected) p.primary else p.secondaryContainer)
+                ImageViewCompat.setImageTintList(
+                    badge, ColorStateList.valueOf(if (selected) p.onPrimary else p.onSecondaryContainer),
+                )
             }
+        }
 
-            val label = optionLabel(ctx, option)
-            holder.label.text = label
-            holder.label.typeface = ResourcesCompat.getFont(
-                ctx,
+        fun name(text: String, selected: Boolean) {
+            label.text = text
+            label.typeface = ResourcesCompat.getFont(
+                label.context,
                 if (selected) R.font.poppins_semi_bold else R.font.poppins,
             )
-            holder.label.setTextColor(
+            label.setTextColor(
                 MaterialColors.getColor(
-                    holder.label,
+                    label,
                     if (selected) androidx.appcompat.R.attr.colorPrimary
                     else com.google.android.material.R.attr.colorOnSurfaceVariant,
                 )
             )
-            holder.card.contentDescription = label
-            holder.card.isSelected = selected
-            holder.card.setOnClickListener { onSelect(option, it) }
+            card.contentDescription = text
+            card.isSelected = selected
         }
 
         private fun pill(color: Int, radiusPx: Float) = GradientDrawable().apply {
@@ -461,21 +503,6 @@ object ThemeSwatchPicker {
         private fun oval(color: Int) = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(color)
-        }
-
-        class Holder(view: View) : RecyclerView.ViewHolder(view) {
-            val card: MaterialCardView = view.findViewById(R.id.swatchCard)
-            val topTitle: View = view.findViewById(R.id.swatchTopTitle)
-            val topDot: View = view.findViewById(R.id.swatchTopDot)
-            val miniCard: View = view.findViewById(R.id.swatchMiniCard)
-            val primaryBar: View = view.findViewById(R.id.swatchPrimaryBar)
-            val subBar: View = view.findViewById(R.id.swatchSubBar)
-            val chipActive: View = view.findViewById(R.id.swatchChipActive)
-            val chipIdle: View = view.findViewById(R.id.swatchChipIdle)
-            val navPill: View = view.findViewById(R.id.swatchNavPill)
-            val navActive: View = view.findViewById(R.id.swatchNavActive)
-            val badge: ImageView = view.findViewById(R.id.swatchBadge)
-            val label: TextView = view.findViewById(R.id.swatchLabel)
         }
     }
 }
