@@ -134,7 +134,10 @@ class ExpressiveNavPill @JvmOverloads constructor(
         incognitoBadge = findViewById(R.id.navProfileIncognitoBadge)
 
         applyThemeSurface(d)
-        (tabs.map { it.container } + profileSlot).forEach(ExpressivePillHelper::squishOnPress)
+        (tabs.map { it.container } + profileSlot).forEach {
+            ExpressivePillHelper.squishOnPress(it)
+            ExpressivePillHelper.showFocusAsPill(it)
+        }
 
         tabs.forEachIndexed { slot, tab ->
             tab.container.setOnClickListener {
