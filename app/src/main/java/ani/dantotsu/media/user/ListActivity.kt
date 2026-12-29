@@ -305,7 +305,7 @@ class ListActivity : AppCompatActivity() {
             selected = sortActive,
             unselectedIcon = R.drawable.ic_round_sort_24,
             onTap = {
-                SearchFiltersSheet.openListSort(this, sort, rescue, ::setSort)
+                SearchFiltersSheet.openListSort(this, sort, rescue, onPick = ::setSort)
             },
             onClear = if (sortActive) ({ setSort(ListSort.DEFAULT) }) else null,
         )
