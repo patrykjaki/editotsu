@@ -2223,6 +2223,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="search_empty_title">No results</string>
     <string name="search_empty_query">Try a different spelling or another search type.</string>
     <string name="search_empty_filtered">Try different keywords or reset your filters.</string>
+    <string name="book_page_failed">Couldn\'t show this page</string>
     <string name="search_failed">Couldn\'t load results</string>
     <string name="search_idle_subtitle">Type a name to start searching.</string>
     <string name="watch_order_role_coming">%1$s, %2$s</string>
