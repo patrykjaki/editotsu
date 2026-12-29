@@ -45,7 +45,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -59,7 +58,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 import okio.buffer
 import okio.sink
-import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
@@ -561,6 +559,8 @@ class NovelDownloaderService : Service() {
                 broadcastDownloadFinished(task.originalLink)
                 snackOnMain("${task.title} - ${task.chapter} Download finished")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.log("HTML chapter download failed: ${e.message}")
             snackString("Download failed: ${e.message}")
@@ -693,35 +693,38 @@ class NovelDownloaderService : Service() {
                     PackageManager.PERMISSION_GRANTED
         else true
 
-    @OptIn(DelicateCoroutinesApi::class)
-    private fun saveMediaInfo(task: DownloadTask, directory: DocumentFile) {
-        launchIO {
-            try {
-                directory.findFile("media.json")?.forceDelete(this@NovelDownloaderService)
-                val file = directory.createFile("application/json", "media.json") ?: return@launchIO
-                val mediaJson = savedMediaGson.toJson(task.sourceMedia)
-                val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
-                if (media != null) {
-                    media.cover  = media.cover?.let  { downloadImage(it, directory, "cover.jpg") }
-                    media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
-                    val jsonString = savedMediaGson.toJson(media)
-                    try {
-                        file.openOutputStream(this@NovelDownloaderService, false).use { output ->
-                            if (output == null) return@launchIO
-                            output.write(jsonString.toByteArray())
-                        }
-                    } catch (e: android.system.ErrnoException) {
-                        e.printStackTrace()
-                        withContext(Dispatchers.Main) {
-                            Toast.makeText(this@NovelDownloaderService, "Error while saving: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                        }
+    /** Part of the download's own job: "delete all" waits for that before it deletes the folder. */
+    private fun CoroutineScope.saveMediaInfo(task: DownloadTask, directory: DocumentFile) {
+        // Not cut off half way: an empty media.json would hide the title's other chapters
+        launch(Dispatchers.IO) { withContext(NonCancellable) { writeMediaInfo(task, directory) } }
+    }
+
+    private suspend fun writeMediaInfo(task: DownloadTask, directory: DocumentFile) {
+        try {
+            directory.findFile("media.json")?.forceDelete(this@NovelDownloaderService)
+            val file = directory.createFile("application/json", "media.json") ?: return
+            val mediaJson = savedMediaGson.toJson(task.sourceMedia)
+            val media = savedMediaGson.fromJson(mediaJson, Media::class.java)
+            if (media != null) {
+                media.cover  = media.cover?.let  { downloadImage(it, directory, "cover.jpg") }
+                media.banner = media.banner?.let { downloadImage(it, directory, "banner.jpg") }
+                val jsonString = savedMediaGson.toJson(media)
+                try {
+                    file.openOutputStream(this@NovelDownloaderService, false).use { output ->
+                        if (output == null) return
+                        output.write(jsonString.toByteArray())
+                    }
+                } catch (e: android.system.ErrnoException) {
+                    e.printStackTrace()
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@NovelDownloaderService, "Error while saving: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                     }
                 }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.log("NovelDownloaderService.saveMediaInfo failed: ${e.message}")
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.log("NovelDownloaderService.saveMediaInfo failed: ${e.message}")
         }
     }
 

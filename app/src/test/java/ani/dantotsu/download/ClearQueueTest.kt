@@ -36,4 +36,12 @@ class ClearQueueTest {
             assertFalse("downloadQueue.isEmpty()" in settle)
         }
     }
+
+    /** On a scope of its own it still wrote into the folder that "delete all" was deleting. */
+    @Test
+    fun `a novel download saves its details inside its own job`() {
+        val novel = source("download/novel/NovelDownloaderService.kt")
+        assertTrue("private fun CoroutineScope.saveMediaInfo(" in novel)
+        assertFalse("launchIO" in novel)
+    }
 }
