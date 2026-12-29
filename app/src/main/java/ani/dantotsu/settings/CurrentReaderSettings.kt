@@ -41,7 +41,8 @@ data class CurrentReaderSettings(
     var imageQuality: ImageQuality = ImageQuality[PrefManager.getVal(PrefName.ImageQuality)]
         ?: ImageQuality.FAST,
     var preloadAmount: Int = PrefManager.getVal(PrefName.PagePreloadAmount),
-    var alwaysShowChapterTransition: Boolean = PrefManager.getVal(PrefName.AlwaysShowChapterTransition)
+    var alwaysShowChapterTransition: Boolean = PrefManager.getVal(PrefName.AlwaysShowChapterTransition),
+    var tapZones: Int = PrefManager.getVal(PrefName.ReaderTapZones), // ani.dantotsu.media.manga.mangareader.TapZones
 ) : Serializable {
 
     enum class Directions {

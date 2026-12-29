@@ -1220,10 +1220,6 @@ class MangaReaderActivity : AppCompatActivity() {
         goneHandler.postDelayed(goneRunnable, controllerDuration)
     }
 
-    enum class PressPos {
-        LEFT, RIGHT, CENTER
-    }
-
     private fun placeSlider() {
         // Hide or orient the page slider pill
         if (defaultSettings.hideScrollBar) {
@@ -1294,25 +1290,13 @@ class MangaReaderActivity : AppCompatActivity() {
         if (!sliding) {
             if (event != null && defaultSettings.layout == PAGED) {
                 if (event.action != MotionEvent.ACTION_UP) return
-                val x = event.rawX.toInt()
-                val y = event.rawY.toInt()
-                val screenWidth = Resources.getSystem().displayMetrics.widthPixels
-                //if in the 1st 1/5th of the screen width, left and lower than 1/5th of the screen height, left
-                if (screenWidth / 5 in x + 1..<y) {
-                    pressLocation = if (defaultSettings.direction == RIGHT_TO_LEFT) {
-                        PressPos.RIGHT
-                    } else {
-                        PressPos.LEFT
-                    }
-                }
-                //if in the last 1/5th of the screen width, right and lower than 1/5th of the screen height, right
-                else if (x > screenWidth - screenWidth / 5 && y > screenWidth / 5) {
-                    pressLocation = if (defaultSettings.direction == RIGHT_TO_LEFT) {
-                        PressPos.LEFT
-                    } else {
-                        PressPos.RIGHT
-                    }
-                }
+                pressLocation = tapZone(
+                    zones = TapZones[defaultSettings.tapZones] ?: TapZones.EDGES,
+                    x = event.rawX.toInt(),
+                    y = event.rawY.toInt(),
+                    screenWidth = Resources.getSystem().displayMetrics.widthPixels,
+                    direction = defaultSettings.direction,
+                )
             }
 
             // if pressLocation is left or right go to previous or next page (paged mode only)

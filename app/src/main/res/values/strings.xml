@@ -1601,6 +1601,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="continuous_side_padding">Side margins</string>
     <string name="e_ink_flash">E-ink screen flash</string>
     <string name="e_ink_flash_info">Briefly flash screen on page change to eliminate e-ink ghosting</string>
+    <string name="reader_tap_zones">Tap to turn pages</string>
+    <string name="tap_zones_edges">Edges</string>
+    <string name="tap_zones_wide">Wide</string>
+    <string name="tap_zones_both_next">Both next</string>
     <string name="image_quality">Image quality</string>
     <string name="image_quality_info">Controls the algorithm used to scale manga pages. Higher quality takes more CPU time on first load but is cached afterwards.</string>
     <string name="image_quality_fast">Fast (bilinear)</string>

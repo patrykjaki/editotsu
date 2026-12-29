@@ -136,6 +136,7 @@ class SettingsKeysTest {
         g(PrefName.PlayerBufferSize, Location.Player, Int::class, 0),
         g(PrefName.Pip, Location.Player, Boolean::class, true),
         g(PrefName.PrimaryColor, Location.Player, Int::class, Color.WHITE),
+        g(PrefName.ReaderTapZones, Location.Reader, Int::class, 0),
         g(PrefName.RecentlyListOnly, Location.General, Boolean::class, false),
         g(PrefName.Resize, Location.Player, Int::class, 0),
         g(PrefName.Rotation, Location.Reader, Boolean::class, true),
