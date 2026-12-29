@@ -25,7 +25,7 @@ class BasePreferences(
 
     enum class ExtensionInstaller(val titleResId: String) {
         LEGACY("Legacy"),
-        PACKAGEINSTALLER("PackageInstaller"),
+        PACKAGEINSTALLER("Android installer"),
         SHIZUKU("Shizuku"),
         PRIVATE("Private"),
     }

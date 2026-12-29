@@ -137,7 +137,7 @@ object NotificationsScreen : SettingsScreen(
     private fun setAlarmManager(host: SettingsHost, on: Boolean) = with(host.activity) {
         if (on) {
             customAlertDialog().apply {
-                setTitle(R.string.use_alarm_manager)
+                setTitle(R.string.use_alarm_manager_reliable)
                 setMessage(R.string.use_alarm_manager_confirm)
                 setPosButton(R.string.use) {
                     PrefManager.setVal(PrefName.UseAlarmManager, true)

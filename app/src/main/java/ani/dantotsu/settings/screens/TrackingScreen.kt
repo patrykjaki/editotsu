@@ -87,20 +87,20 @@ object TrackingScreen : SettingsScreen("tracking", R.string.settings_tracking, R
         )),
         Section(R.string.settings_section_progress,
             progressRows(PrefName.AskIndividualPlayer, R.string.ask_update_progress_anime,
-                R.string.ask_update_progress_info_ep, PrefName.ChapterZeroPlayer,
+                R.string.ask_update_progress_info_ep, PrefName.ChapterZeroPlayer, R.string.ask_update_progress_episode_zero,
                 PrefName.UpdateForHPlayer, R.string.ask_update_progress_hentai) +
             progressRows(PrefName.AskIndividualReader, R.string.ask_update_progress_manga,
-                R.string.ask_update_progress_info_chap, PrefName.ChapterZeroReader,
+                R.string.ask_update_progress_info_chap, PrefName.ChapterZeroReader, R.string.ask_update_progress_chapter_zero,
                 PrefName.UpdateForHReader, R.string.ask_update_progress_doujin)
         ),
     )
 
-    /** Ask, chapter zero (off-limits while asking) and the adult switch for one media type. */
+    /** Ask, add when started (off-limits while asking) and the adult switch for one media type. */
     private fun progressRows(
-        ask: PrefName, askName: Int, askDesc: Int, zero: PrefName, adult: PrefName, adultName: Int,
+        ask: PrefName, askName: Int, askDesc: Int, zero: PrefName, zeroName: Int, adult: PrefName, adultName: Int,
     ) = listOf(
         switchRow(ask, askName, askDesc, R.drawable.ic_round_sync_24, visible = loggedIn, refresh = true),
-        switchRow(zero, R.string.ask_update_progress_chapter_zero, R.string.ask_update_progress_info_zero,
+        switchRow(zero, zeroName, R.string.ask_update_progress_info_zero,
             R.drawable.ic_round_sync_24, visible = loggedIn, enabled = { !PrefManager.getVal<Boolean>(ask) }),
         switchRow(adult, adultName, icon = R.drawable.ic_round_nsfw_24, visible = loggedIn,
             onChange = { host, on -> if (on) snackString(host.activity.getString(R.string.very_bold)) }),

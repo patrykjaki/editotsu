@@ -483,7 +483,7 @@
     <string-array name="tips">
         <item>You can Long Click an episode/chapter to Mark it as Read.</item>
         <item>Long Clicking Shows can directly open List Editor.</item>
-        <item>There are few more easter eggs hidden in the App.</item>
+        <item>There are a few more easter eggs hidden in the App.</item>
         <item>Challenge: Go to the very bottom of the Popular Anime &amp; Manga</item>
         <item>Try Long Clicking the Show\'s Title.</item>
         <item>Damn, why are you wasting your Time?</item>
@@ -548,8 +548,9 @@
     <string name="ask_update_progress_manga">Ask before updating manga</string>
     <string name="ask_update_progress_info_ep">When off, finished episodes update your list automatically</string>
     <string name="ask_update_progress_info_chap">When off, finished chapters update your list automatically</string>
-    <string name="ask_update_progress_chapter_zero">Update progress for chapter 0</string>
-    <string name="ask_update_progress_info_zero">Adds newly started items to AniList at chapter 0. Turn off asking individually to use this.</string>
+    <string name="ask_update_progress_episode_zero">Add an anime when you start it</string>
+    <string name="ask_update_progress_chapter_zero">Add a manga when you start it</string>
+    <string name="ask_update_progress_info_zero">Adds it to your list before you finish episode or chapter 1. Works only when asking is off</string>
     <string name="ask_update_progress_hentai">Update progress for hentai</string>
     <string name="ask_update_progress_doujin">Update progress for doujins</string>
     <string name="very_bold">very bold of you sar</string>
@@ -624,7 +625,7 @@
     <string name="custom_anime_list">Custom anime lists</string>
     <string name="custom_manga_list">Custom manga lists</string>
     <string name="delete_custom_list">Delete custom list</string>
-    <string name="delete_custom_list_confirm">Are you sure you want to delete %1$s ?</string>
+    <string name="delete_custom_list_confirm">Are you sure you want to delete %1$s?</string>
     <string name="keep_screen_on">Keep screen on</string>
     <string name="layout">Layout</string>
     <string name="spaced_pages">Spaced pages</string>
@@ -730,9 +731,8 @@
     </string>
     <string name="notification_for_checking_subscriptions">Show a notification while checking</string>
     <string name="subscription_prompt_at_end">Offer to subscribe after the last episode</string>
-    <string name="use_alarm_manager">Use alarm manager</string>
     <string name="use_alarm_manager_reliable">Use exact alarms</string>
-    <string name="use_alarm_manager_confirm">Using Alarm Manager can help fight against battery optimization, but may consume more battery. It also requires the Alarm Manager permission.</string>
+    <string name="use_alarm_manager_confirm">Notifications arrive more reliably, at the cost of some battery. Android will ask for alarm permission.</string>
     <string name="use">Use</string>
     <string name="remove_all_subscriptions">Remove all subscriptions</string>
     <string name="remove_all_subscriptions_desc">Are you sure you want to remove all subscriptions for %1$s?</string>
@@ -839,7 +839,7 @@
     <string name="anilist_down">AniList seems down. Try a VPN or check back later.</string>
     <string name="rescue_mode">Rescue mode (MAL)</string>
     <string name="rescue_mode_prompt_title">AniList unavailable</string>
-    <string name="rescue_mode_prompt_message">AniList seems to be disabled or unavailable. Would you like to enable Rescue Mode and use MAL/Jikan as a fallback? Your progress will be cached and synced back to AniList when it comes back online.</string>
+    <string name="rescue_mode_prompt_message">AniList seems to be down. Turn on Rescue mode and use MyAnimeList until it\'s back? Your progress is kept and sent to AniList later.</string>
     <string name="rescue_mode_enable">Enable rescue mode</string>
     <string name="rescue_mode_active">Rescue mode active (MAL)</string>
     <string name="syncing_progress">Syncing %1$d pending updates to AniList…</string>
@@ -997,10 +997,10 @@
     <string name="answer_6">AniList only recalculates stats every 48 hours, so it\'s not ignoring you personally. If you\'re impatient, you can poke it manually on [AniList](https://anilist.co/settings/lists).</string>
 
     <string name="question_7">How do I download episodes or chapters?</string>
-    <string name="answer_7">You can download **internally** (plays right inside Editotsu with tracking intact) or hand off to an **external** download manager like 1DM or ADM.\n\n• **Internal:** tap the download icon on an episode or chapter, pick a folder the first time, pick a quality, done. Saved under `{your folder}/Editotsu/`, or `Dantotsu/` if you already had downloads there.\n• **External:** pick your **Download manager** under `Settings &gt; Data and storage` (or long-press any server in the source picker to send it straight to another app).\n\nNote: if you change your download folder later, previously downloaded files stay in the old folder unless you move them.</string>
+    <string name="answer_7">You can download **internally** (plays right inside Editotsu with tracking intact) or hand off to an **external** download manager like 1DM or ADM.\n\n• **Internal:** tap the download icon on an episode or chapter, pick a folder the first time, pick a quality, done. Saved under `{your folder}/Editotsu/`, or `Dantotsu/` if you already had downloads there.\n• **External:** pick your **Download manager** under `Settings &gt; Data and storage` (or long-press any server in the source picker to send it straight to another app).\n\nIf you change your download folder later, your downloads move to the new one.</string>
 
     <string name="question_9">How do I enable 18+ content?</string>
-    <string name="answer_9">Two switches, no judgment: turn on 18+ content in your [AniList media settings](https://anilist.co/settings/media), then toggle NSFW extensions under `Settings &gt; Sources` if your extensions need it.</string>
+    <string name="answer_9">Two switches, no judgment: turn on 18+ content in your [AniList media settings](https://anilist.co/settings/media), then turn on **18+ extensions** under `Settings &gt; Sources` if your extensions need it.</string>
 
     <string name="question_10">How do I move my MAL or Kitsu list to AniList?</string>
     <string name="answer_10">1. Export your list as XML (MAL has a built-in export; for Kitsu you can use an exporter like MALScraper).\n2. Open [AniList Import](https://anilist.co/settings/import) and drop the anime and manga XML files into the boxes.\n3. Wait a moment while AniList judges your taste.</string>
@@ -1018,10 +1018,10 @@
     <string name="answer_14">Only a handful of manga have official or fan coloured editions. If your source carries one:\n\n1. Open the manga and go to **Read**.\n2. Tap **Wrong title?**.\n3. Pick the coloured edition from the search results.\n\nIf none of your sources have it, someone hasn\'t coloured it yet (feel free to grab some crayons).</string>
 
     <string name="question_15">Why aren\'t OP/ED skip timestamps loading?</string>
-    <string name="answer_15">Make sure they are enabled under **Segments** in `Settings &gt; Player`. If a brand-new episode has no skip buttons yet, nobody has submitted timestamps for it yet. Give it a few hours or skip manually like our ancestors did.</string>
+    <string name="answer_15">Make sure they are on under **Skip segments** in `Settings &gt; Player`. If a brand-new episode has no skip buttons yet, nobody has submitted timestamps for it yet. Give it a few hours or skip manually like our ancestors did.</string>
 
     <string name="question_16">A source isn\'t loading anything. What do I try?</string>
-    <string name="answer_16">The usual suspects:\n\n• Check for extension updates (Editotsu pops a pill on Home when updates are ready).\n• Open WebView inside the source to pass any security check, then come back.\n• Try a different DNS under `Settings &gt; Sources` (or a VPN if your ISP is being nosy).\n• If it returns 404/503, the site itself is probably taking a nap, so switch to another source.</string>
+    <string name="answer_16">The usual suspects:\n\n• Check for extension updates (Editotsu pops a pill on Home when updates are ready).\n• Tap **Browser check** on the source to pass any security check, then come back.\n• Try a different DNS under `Settings &gt; Sources` (or a VPN if your ISP is being nosy).\n• If it returns 404/503, the site itself is probably taking a nap, so switch to another source.</string>
 
     <string name="question_17">Tips and hidden shortcuts</string>
     <string name="answer_17">Stuff we didn\'t put giant flashing arrows on:\n\n• **Slide your thumb** across the floating bottom pill to scrub between tabs.\n• **Hold the bottom-right avatar** on Home to jump straight into Settings.\n• **Tap your username** on Home to open your Profile.\n• **Long-press any server** in the source picker to open it in an external player or downloader.\n• **Long-press a title, synonym, or tag** to copy it.\n• **Long-press a cover or banner** to see it in full size.\n• **Long-press a song** on the Songs tab for its download options.\n• **Tap any active tab again** to scroll smoothly back to the top.</string>
@@ -1054,10 +1054,11 @@
     <string name="faq_open">Answer open</string>
     <string name="faq_closed">Answer closed</string>
 
-    <string name="question_20">How do AnimeThemes and radio work?</string>
+    <string name="question_20">How does the Songs tab work?</string>
     <string name="answer_20">Open any anime and switch to the **Songs** tab to play its openings and endings. The two buttons at the top choose between **video** and **audio only**; audio keeps playing with the screen off.\n\nTap the heart to keep a song. Your favourites, and a shuffle radio of every show you finished, are under **Songs** in the account sheet (tap your avatar).</string>
 
-    <string name="subscribed_notification">Subscribed! Receiving notifications, when new episodes are released on %1$s.</string>
+    <string name="subscribed_notification">Subscribed! You\'ll get a notification when something new is out on %1$s.</string>
+    <string name="subscribed_any_source">Subscribed! You\'ll get a notification when something new is out.</string>
     <string name="subscribe_prompt_title">Subscribe for updates?</string>
     <string name="subscribe_prompt_anime_message">You finished this episode. Subscribe to %1$s updates?</string>
     <string name="subscribe_prompt_manga_message">You finished this chapter. Subscribe to %1$s updates?</string>
@@ -1225,6 +1226,7 @@
     <string name="episode_n">Episode %1$s</string>
     <string name="post_failed">Could not post to AniList</string>
     <string name="error">Some error occurred</string>
+    <string name="vote_not_sent">Your vote wasn\'t sent. Try again</string>
     <string name="error_msg">Error: %1$s</string>
     <string name="please_wait">Please wait</string>
     <string name="upcoming">Upcoming</string>
@@ -1358,7 +1360,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="trending_movies">Trending movies</string>
     <string name="include_list">Include my list in browse</string>
     <string name="top_rated">Top rated</string>
-    <string name="most_favourite">Most favourite</string>
+    <string name="most_favourite">Most favourited</string>
     <string name="trending_manhwa">Trending manhwa</string>
     <string name="liked_by">Liked by</string>
     <string name="adult_only_content">18+ content only</string>
@@ -1615,7 +1617,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="copy_translation">Copy translation</string>
     <string name="translating_page">Recognizing &amp; translating page text…</string>
     <string name="ocr_notice_title">Translate page text</string>
-    <string name="ocr_notice_message">Text is recognised on this device. Text that needs translating is sent to translate.googleapis.com (unofficial endpoint), or to api.mymemory.translated.net if that fails. It leaves the device.</string>
+    <string name="ocr_notice_message">Your device reads the text on the page. To translate it, that text is sent to Google Translate (translate.googleapis.com, unofficial), or to MyMemory (api.mymemory.translated.net) if that fails.</string>
     <string name="ocr_notice_confirm">Send text</string>
     <string name="no_text_detected">No text detected on page</string>
     <string name="translation_failed_fallback">Translation failed. Showing detected text.</string>
@@ -1801,7 +1803,6 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="clear_queue_confirm">Are you sure you want to clear the download queue?</string>
     <string name="no_active_downloads">No active downloads</string>
     <string name="auto_delete_downloads">Delete after watching or reading</string>
-    <string name="auto_delete_downloads_desc">Automatically clean up downloaded anime or manga once you’ve watched or read it</string>
     <string name="download_insights_header">Downloaded content</string>
     <string name="download_queue_header">Queue</string>
     <string name="clear_media_confirm">Delete all downloads for %s from this device?</string>
@@ -2011,7 +2012,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="restore_backup">Restore backup</string>
     <string name="change_download_directory">Downloads folder</string>
     <string name="change_download_directory_desc">Choose a directory to store downloads</string>
-    <string name="change_download_directory_confirm">Are you sure you want to change the download directory? Existing downloads will remain in the old directory.</string>
+    <string name="change_download_directory_confirm">Are you sure you want to change the download folder? Existing downloads will be moved to the new folder.</string>
     <string name="download_paused_fgs_limit">Downloads paused: Android\'s daily background limit</string>
     <string name="download_dir_busy">Downloads are running. Change the folder after they finish</string>
     <string name="download_dir_not_changed">Download folder not changed: %1$s</string>
@@ -2394,7 +2395,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="years_active_present">%1$d–present</string>
     <string name="list_remove">Remove from list</string>
     <string name="list_remove_title">Remove from your list?</string>
-    <string name="list_remove_message">Your progress, score, dates and notes for %1$s are deleted.</string>
+    <string name="list_remove_message">Your progress, score, dates and notes for %1$s will be deleted.</string>
     <string name="info_stat_runtime">Runtime</string>
     <string name="title_search_heading">Pick the right title</string>
     <string name="title_search_map_heading">Link to AniList</string>
@@ -2547,7 +2548,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_perm_notif_title">Notifications</string>
     <string name="onboarding_perm_notif_desc">Alerts for new episodes, downloads, and updates.</string>
     <string name="onboarding_perm_install_title">Install extensions</string>
-    <string name="onboarding_perm_install_desc">Install extension packages directly inside Editotsu.</string>
+    <string name="onboarding_perm_install_desc">Android needs permission once before Editotsu can install them</string>
     <string name="onboarding_perm_links_title">AniList and MAL links</string>
     <string name="onboarding_perm_links_desc">Open their pages in Editotsu instead of the browser.</string>
     <string name="onboarding_perm_links_hint">Add or turn on the AniList and MAL links</string>
@@ -2586,7 +2587,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="onboarding_next_player_desc">Upscaling, subtitles, skips</string>
     <string name="onboarding_next_reader_desc">Direction, layout, scaling</string>
     <string name="onboarding_next_sources_desc">Repositories, DNS, sources</string>
-    <string name="onboarding_next_faq_desc">Gestures, radio, rescue mode</string>
+    <string name="onboarding_next_faq_desc">Gestures, songs, Rescue mode</string>
     <string name="onboarding_setup_guide">Setup guide</string>
     <string name="beta_migration_failed">Couldn\'t import from Editotsu β</string>
     <string name="beta_migration_finish_title">You\'re all moved in</string>

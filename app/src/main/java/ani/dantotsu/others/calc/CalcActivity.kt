@@ -144,6 +144,11 @@ class CalcActivity : AppCompatActivity() {
         finish()
     }
 
+    override fun onDestroy() {
+        handler.removeCallbacks(runnable)
+        super.onDestroy()
+    }
+
     /** After a key. Only typing opens the app, never a result that happens to be the PIN. */
     private fun updateDisplay() {
         showExpression()

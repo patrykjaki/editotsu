@@ -188,7 +188,7 @@ class ReviewViewActivity : AppCompatActivity() {
             } else {
                 withContext(Dispatchers.Main) {
                     toast(
-                        getString(R.string.error_message, "response is null")
+                        getString(R.string.vote_not_sent)
                     )
                     enableVote()
                 }

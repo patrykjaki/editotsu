@@ -223,7 +223,7 @@ class DownloadsManager(private val context: Context) {
     ) {
         if (oldUri == newUri) {
             Logger.log("Source and destination are the same")
-            finished(false, "Source and destination are the same")
+            finished(false, "it's the same folder")
             return
         }
         if (oldUri == Uri.EMPTY) {
@@ -232,7 +232,7 @@ class DownloadsManager(private val context: Context) {
             return
         }
         if (isAnyDownloadActive()) {
-            finished(false, "Downloads are running")
+            finished(false, "downloads are still running")
             return
         }
         moveInProgress = true
@@ -276,12 +276,12 @@ class DownloadsManager(private val context: Context) {
                         useNewFolder()
                         finished(true, "Successfully moved downloads")
                     }
-                    is TransferResult.Skipped -> finished(false, "Move skipped: target already exists")
+                    is TransferResult.Skipped -> finished(false, "the new place already has a downloads folder")
                     is TransferResult.Failure -> {
                         when (result.errorCode) {
-                            TransferErrorCode.CANCELED -> finished(false, "Move canceled")
+                            TransferErrorCode.CANCELED -> finished(false, "the move was cancelled")
                             TransferErrorCode.CANNOT_CREATE_FILE_IN_TARGET ->
-                                finished(false, "Cannot create file in target")
+                                finished(false, "files can't be saved in the new folder")
                             // Some providers report this after a move that worked:
                             // accept it only when the folder is at the target and
                             // gone from the source.
@@ -293,28 +293,27 @@ class DownloadsManager(private val context: Context) {
                                 if (moved) {
                                     useNewFolder()
                                     finished(true, "Successfully moved downloads")
-                                } else finished(false, "Invalid target folder")
+                                } else finished(false, "that folder can't be used")
                             }
                             TransferErrorCode.NO_SPACE_LEFT_ON_TARGET ->
-                                finished(false, "No space left on target path")
-                            TransferErrorCode.UNKNOWN_IO_ERROR -> finished(false, "Unknown IO error")
-                            TransferErrorCode.SOURCE_NOT_FOUND -> finished(false, "Source folder not found")
+                                finished(false, "there isn't enough space")
+                            TransferErrorCode.UNKNOWN_IO_ERROR -> finished(false, "the files couldn't be moved")
+                            TransferErrorCode.SOURCE_NOT_FOUND -> finished(false, "the old folder is gone")
                             TransferErrorCode.STORAGE_PERMISSION_DENIED ->
-                                finished(false, "Storage permission denied")
+                                finished(false, "Editotsu isn't allowed to use that folder")
                             TransferErrorCode.TARGET_SAME_AS_SOURCE ->
-                                finished(false, "Target folder cannot have same path with source folder")
-                            else -> finished(false, "Failed to move downloads: ${result.errorCode}")
+                                finished(false, "it's the same folder")
+                            else -> finished(false, "the files couldn't be moved")
                         }
                         Logger.log("Failed to move downloads: ${result.errorCode} ${result.message.orEmpty()}")
                     }
                 }
 
             } catch (e: Exception) {
-                snackString("Error: ${e.message}")
                 Logger.log("Failed to move downloads: ${e.message}")
                 Logger.log(e)
                 Logger.log("oldUri: $oldUri, newUri: $newUri")
-                finished(false, "Failed to move downloads: ${e.message}")
+                finished(false, "the files couldn't be moved")
                 return@launch
             } finally {
                 moveInProgress = false

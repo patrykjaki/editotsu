@@ -35,7 +35,7 @@ class SeekHold {
 
     // A seek lands on a key frame, so it may end some seconds beside the target.
     private fun arrived(position: Long, before: Long) =
-        before == NONE || position < before || position - before > JUMP_MS || abs(position - target) <= NEAR_MS
+        before == NONE || before - position > NEAR_MS || position - before > JUMP_MS || abs(position - target) <= NEAR_MS
 
     private companion object {
         const val NONE = -1L

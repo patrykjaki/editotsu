@@ -122,7 +122,7 @@ class ReviewAdapter(
                     enableVote()
                 } else {
                     toast(
-                        binding.root.context.getString(R.string.error_message, "response is null")
+                        binding.root.context.getString(R.string.vote_not_sent)
                     )
                     enableVote()
                 }

@@ -64,15 +64,6 @@
                 android:text="@string/auto_delete_downloads"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="16sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:fontFamily="@font/poppins"
-                android:text="@string/auto_delete_downloads_desc"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textSize="14sp" />
         </LinearLayout>
 
         <com.google.android.material.materialswitch.MaterialSwitch

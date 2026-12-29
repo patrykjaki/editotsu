@@ -94,6 +94,10 @@ class MangaSourceFormatTest {
         chapter.number = "12a"
         assertEquals("12a", chapter.number)
         assertEquals(12.1f, chapter.chapter_number)
+        chapter.number = "12B"
+        assertEquals(12.2f, chapter.chapter_number)
+        chapter.number = "12z"
+        assertEquals(12f, chapter.chapter_number)
         chapter.chapter_number = 7f
         assertEquals("7", chapter.number)
         chapter.number = "nan"
@@ -182,5 +186,36 @@ class MangaSourceFormatTest {
         val update = SMangaUpdate(manga, listOf(fullChapter()))
         assertEquals("T", runBlocking { update.manga() }.title)
         assertNull(update.related)
+    }
+
+    @Test
+    fun `a source that answers neither way fails instead of calling itself for ever`() {
+        val silent = object : CatalogueSource {
+            override val id = 1L
+            override val name = "Silent"
+            override val lang = "en"
+            override val supportsLatest = false
+        }
+        val manga = SManga.create().apply { url = "/m" }
+        val details = runCatching { runBlocking { silent.getMangaDetails(manga) } }.exceptionOrNull()
+        val chapters = runCatching { runBlocking { silent.getChapterList(manga) } }.exceptionOrNull()
+        assertTrue("$details", details is IllegalStateException)
+        assertTrue("$chapters", chapters is IllegalStateException)
+    }
+
+    @Test
+    fun `a source with only the older calls still answers`() {
+        val older = object : CatalogueSource {
+            override val id = 2L
+            override val name = "Older"
+            override val lang = "en"
+            override val supportsLatest = false
+            override suspend fun getMangaDetails(manga: SManga) = SManga.create().apply { title = "T" }
+            override suspend fun getChapterList(manga: SManga) = listOf(fullChapter())
+        }
+        val manga = SManga.create().apply { url = "/m" }
+        val update = runBlocking { older.getMangaUpdate(manga, emptyList(), fetchDetails = true, fetchChapters = true) }
+        assertEquals("T", runBlocking { update.manga() }.title)
+        assertEquals(listOf("/c/1"), runBlocking { update.chapters() }.map { it.url })
     }
 }

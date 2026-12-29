@@ -8,7 +8,7 @@ This Privacy Policy describes how we collect, use, and handle your information w
 ## Information We Collect
 
 ### Crash Reports and Analytics
-**Editotsu currently ships with Firebase telemetry DISABLED in all flavors.** No crash reports,
+**Firebase telemetry is off in every version of Editotsu.** No crash reports,
 analytics events, or usage data are transmitted to any remote service by this app. Crash handling
 is local-only: exceptions are written to an on-device log file that never leaves your device unless
 you explicitly share it yourself.
@@ -35,7 +35,7 @@ Editotsu has no backend. It requests data directly from these services, which se
 - Extensions and torrents: extensions you install contact the sites they are written for; torrent features contact BitTorrent trackers and peers. Editotsu does not run or control any of them.
 
 ### Comments (off by default)
-Comments are off until you turn them on (Comments tab on a show's page, or Settings > Tracking). The comments server, `api.dantotsu.app`, is run by the Dantotsu project, not by Editotsu. Editotsu does not control it or the data stored there.
+Comments are off until you turn them on (Comments tab on a show's page, or Settings > Accounts & tracking). The comments server, `api.dantotsu.app`, is run by the Dantotsu project, not by Editotsu. Editotsu does not control it or the data stored there.
 
 While comments are off, Editotsu sends nothing to that server.
 
@@ -57,7 +57,7 @@ We do not sell or share your personal information with third parties except:
 
 ## Your Rights and Data Protection
 Under the General Data Protection Regulation (GDPR) and other data protection laws, you have certain rights regarding your personal data. You can:
-- Access the data Editotsu keeps on your device (Settings > Data lets you back it up)
+- Access the data Editotsu keeps on your device (Settings > Data and storage lets you back it up)
 - Request deletion of your comments from the comments server; this has to be sent to the Dantotsu project, which runs it
 
 For questions about Editotsu itself, contact:

@@ -41,6 +41,15 @@ class SeekHoldTest {
     }
 
     @Test
+    fun `a clock that slips back a little is not a landed seek`() {
+        hold.shows(23_000, 0)
+        hold.grab()
+        hold.release(54_000, 100)
+        assertFalse(hold.shows(22_990, 200))
+        assertTrue(hold.shows(54_000, 400))
+    }
+
+    @Test
     fun `a seek that never lands lets the bar go`() {
         hold.shows(23_000, 0)
         hold.grab()

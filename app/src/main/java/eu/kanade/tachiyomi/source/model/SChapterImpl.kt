@@ -94,8 +94,8 @@ class SChapterImpl : SChapter {
             if (text.isNullOrEmpty()) return -1f
             val letter = text.last().takeIf { it.isLetter() }
             val value = text.removeSuffix(letter?.toString().orEmpty()).toFloatOrNull() ?: return -1f
-            val tenths = letter?.let { it - 'a' + 1 }
-            return if (tenths != null && tenths < 10 && '.' !in text) value + tenths / 10f else value
+            val tenths = letter?.let { it.lowercaseChar() - 'a' + 1 } ?: 0
+            return if (tenths in 1..9 && '.' !in text) value + tenths / 10f else value
         }
     }
 }

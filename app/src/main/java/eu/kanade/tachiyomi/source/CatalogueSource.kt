@@ -7,9 +7,13 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import rx.Observable
 import tachiyomi.core.util.lang.awaitSingle
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 interface CatalogueSource : Source {
 
@@ -59,14 +63,14 @@ interface CatalogueSource : Source {
             try {
                 fetchMangaDetails(manga).awaitSingle()
             } catch (e: Throwable) {
-                getMangaDetails(manga)
+                orElse(e) { getMangaDetails(manga) }
             }
         } else null
         val asyncChapters = if (fetchChapters) async {
             try {
                 fetchChapterList(manga).awaitSingle()
             } catch (e: Throwable) {
-                getChapterList(manga)
+                orElse(e) { getChapterList(manga) }
             }
         } else null
         SMangaUpdate(asyncManga?.await() ?: manga, asyncChapters?.await() ?: chapters)
@@ -104,4 +108,17 @@ interface CatalogueSource : Source {
     )
     fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
         throw IllegalStateException("Not used")
+}
+
+/** Marks a call made because the one before failed. */
+private object Fallback : AbstractCoroutineContextElement(FallbackKey)
+
+private object FallbackKey : CoroutineContext.Key<Fallback>
+
+/**
+ * [call] after [failure], once: a source that answers neither way calls back here, and would do so without end.
+ */
+private suspend fun <T> orElse(failure: Throwable, call: suspend () -> T): T {
+    if (currentCoroutineContext()[FallbackKey] != null) throw failure
+    return withContext(Fallback) { call() }
 }

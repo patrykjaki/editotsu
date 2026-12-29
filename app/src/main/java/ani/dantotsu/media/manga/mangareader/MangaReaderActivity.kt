@@ -1526,7 +1526,7 @@ class MangaReaderActivity : AppCompatActivity() {
             setMessage(getString(R.string.subscribe_prompt_manga_message, media.userPreferredName))
             setPosButton(R.string.yes) {
                 SubscriptionHelper.saveSubscription(media, true)
-                snackString(getString(R.string.subscribed_notification, getString(R.string.manga)))
+                snackString(getString(R.string.subscribed_any_source))
             }
             setNegButton(R.string.no) {
                 PrefManager.setCustomVal("${media.id}_subscription_declined", true)

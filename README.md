@@ -27,7 +27,7 @@ Some of what Editotsu adds:
 - **Player**: our own, built on mpv, with styled subtitles, upscaling and a skip button for openings
 - **Songs**: play, favourite and download anime openings and endings
 - **Lists**: sync between AniList and MyAnimeList, plus Rescue mode when AniList is down
-- **Extensions**: CloudStream extensions alongside Aniyomi
+- **Extensions**: Cloudstream extensions alongside Aniyomi
 
 <img src=".github/assets/screens-themes.webp" alt="The theme picker, an anime list, the songs of an anime and the calendar in pure black" width="100%">
 
@@ -67,7 +67,7 @@ cd editotsu
 ## Credits
 
 - [Dantotsu](https://github.com/rebelonion/Dantotsu) by rebelonion and contributors: the app Editotsu is a fork of
-- [Aniyomi](https://github.com/aniyomiorg/aniyomi) and [CloudStream](https://github.com/recloudstream/cloudstream): extension support
+- [Aniyomi](https://github.com/aniyomiorg/aniyomi) and [Cloudstream](https://github.com/recloudstream/cloudstream): extension support
 - [mpv](https://mpv.io): video playback
 - [CuNNy](https://github.com/funnyplanter/CuNNy) by funnyplanter: upscaling
 - [AnimeThemes](https://animethemes.moe): openings and endings

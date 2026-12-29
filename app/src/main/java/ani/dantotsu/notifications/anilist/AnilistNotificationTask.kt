@@ -109,7 +109,7 @@ class AnilistNotificationTask : Task {
         mediaId: Int? = null,
         mediaType: String? = null,
     ): android.app.Notification {
-        val title = "New Anilist Notification"
+        val title = "New AniList notification"
         // about a show: open that show; its page loads without an AniList sign-in
         val intent = if (mediaId != null) Intent(context, ani.dantotsu.connections.anilist.UrlMedia::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

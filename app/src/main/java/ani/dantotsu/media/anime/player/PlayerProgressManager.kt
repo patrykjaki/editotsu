@@ -194,7 +194,7 @@ class PlayerProgressManager(
             setMessage(activity.getString(R.string.subscribe_prompt_anime_message, m.userPreferredName))
             setPosButton(R.string.yes) {
                 SubscriptionHelper.saveSubscription(m, true)
-                toast(activity.getString(R.string.subscribed_notification, activity.getString(R.string.anime)))
+                toast(activity.getString(R.string.subscribed_any_source))
             }
             setNegButton(R.string.no) {
                 PrefManager.setCustomVal("${m.id}_subscription_declined", true)

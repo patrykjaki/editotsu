@@ -126,8 +126,8 @@ class CommentNotificationTask : Task {
                         }
 
                         CommentNotificationWorker.NotificationType.DANTOTSU_UPDATE -> {
-                            val title = "Update from Dantotsu"
-                            val message = it.content ?: "New feature available"
+                            val title = "News from the comments server"
+                            val message = it.content ?: "Something new is available"
 
                             val commentStore = CommentStore(
                                 title,
