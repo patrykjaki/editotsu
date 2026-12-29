@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+import org.json.JSONArray
 import org.json.JSONObject
 import org.readium.adapter.pdfium.document.PdfiumDocumentFactory
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
@@ -113,6 +114,10 @@ data class NovelReaderTheme(
     val darkFg: Int,
     val darkBg: Int
 )
+
+private const val PAGE_SCROLL_JS =
+    "(function(){var e=document.scrollingElement;" +
+        "return [e.scrollLeft,e.clientWidth,e.scrollWidth,e.scrollTop,e.clientHeight,e.scrollHeight];})()"
 
 @OptIn(ExperimentalReadiumApi::class)
 class NovelReaderActivity : AppCompatActivity() {
@@ -781,6 +786,36 @@ class NovelReaderActivity : AppCompatActivity() {
         }
     }
 
+    private fun showProgress(progression: Double) {
+        if (!isSliderDragging && !isNavigatingFromSlider) {
+            binding.novelReaderSlider.value = progression.toFloat().coerceIn(0f, 1f)
+        }
+        binding.novelReaderPageNumber.text = progressText(progression)
+        readerOverlay.progressFraction = progression.toFloat()
+    }
+
+    private var endJob: Job? = null
+
+    private fun isInLastFile(pub: Publication, locator: Locator): Boolean {
+        val session = ani.dantotsu.media.novel.NovelReaderSession
+        return !(session.isActive() && session.hasNext()) &&
+            pub.readingOrder.lastOrNull()?.href?.toString() == locator.href.toString()
+    }
+
+    /** A locator tells where the page begins, so on the last page it still is short of the end. */
+    private suspend fun standsAtTheEnd(locator: Locator): Boolean {
+        val scroll = epubNavigator?.evaluateJavascript(PAGE_SCROLL_JS)
+            ?.let { runCatching { JSONArray(it) }.getOrNull() }
+            ?.takeIf { it.length() == 6 }
+            // PDFs and comics have one position for every page.
+            ?: return totalPositionsCount > 0 && locator.locations.position == totalPositionsCount
+        return isScrolledToEnd(
+            x = scroll.optDouble(0), width = scroll.optDouble(1), fullWidth = scroll.optDouble(2),
+            y = scroll.optDouble(3), height = scroll.optDouble(4), fullHeight = scroll.optDouble(5),
+            paged = defaultSettings.layout == CurrentNovelReaderSettings.Layouts.PAGED,
+        )
+    }
+
     private fun setupNavigatorObservers() {
         locatorJob?.cancel()
         locatorJob = visualNavigator?.currentLocator?.onEach { locator ->
@@ -829,11 +864,11 @@ class NovelReaderActivity : AppCompatActivity() {
                 locator.locations.progression ?: return@onEach
             }
 
-            if (!isSliderDragging && !isNavigatingFromSlider) {
-                binding.novelReaderSlider.value = progression.toFloat().coerceIn(0f, 1f)
+            showProgress(progression)
+            endJob?.cancel()
+            if (pub != null && isInLastFile(pub, locator)) {
+                endJob = scope.launch { if (standsAtTheEnd(locator)) showProgress(1.0) }
             }
-            binding.novelReaderPageNumber.text = progressText(progression)
-            readerOverlay.progressFraction = progression.toFloat()
             PrefManager.setCustomVal("${sanitizedBookId}_locator", locator.toJSON().toString())
         }?.launchIn(scope)
 

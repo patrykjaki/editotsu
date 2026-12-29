@@ -1,6 +1,8 @@
 package ani.dantotsu.media.novel.novelreader
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterPositionTest {
@@ -44,5 +46,23 @@ class ChapterPositionTest {
             assertEquals(chapter, chapterAt((chapter.toFloat() / count).toDouble(), count))
         }
         assertEquals(99, chapterAt(1.0, 100))
+    }
+
+    @Test
+    fun `the last page is the end of the book`() {
+        fun paged(x: Double) = isScrolledToEnd(x, 400.0, 2000.0, 0.0, 800.0, 830.0, paged = true)
+        assertTrue(paged(1600.0))
+        assertTrue(paged(1598.7)) // rounded to the screen's pixels
+        assertTrue(paged(-1600.0)) // right to left
+        assertFalse(paged(1200.0))
+    }
+
+    @Test
+    fun `a scrolled book ends at its last line`() {
+        fun scrolled(y: Double) = isScrolledToEnd(0.0, 400.0, 400.0, y, 800.0, 8000.0, paged = false)
+        assertTrue(scrolled(7200.0))
+        assertTrue(scrolled(7198.5))
+        assertFalse(scrolled(6900.0))
+        assertFalse(isScrolledToEnd(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, paged = false))
     }
 }
