@@ -805,7 +805,10 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                     // presence and no legacy selection (previous
                     // selectedSubtitle semantics preserved).
                     val isSelected = resolveSubtitleSource(
-                        activeOnlineId, savedEpSub != null, savedLang, episode.selectedSubtitle
+                        activeOnlineId, savedEpSub != null, savedLang, episode.selectedSubtitle,
+                        SubtitleRows.nothingShown(
+                            exoActivity?.playerManager?.playbackEngine?.availableTracks.orEmpty()
+                        )
                     ) == SubtitleSourceWin.OFF
                     if (isSelected) {
                         itemBinding.subtitleCardRoot.setCardBackgroundColor(highlightColor)

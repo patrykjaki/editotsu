@@ -323,17 +323,20 @@ enum class SubtitleSourceWin {
 /**
  * Single precedence rule shared by badge, list, highlight and restore
  * (HOLD1 items 1+4): live active beats saved record beats legacy state,
- * and Off requires both no-online and no-legacy selection. Pure, tested.
+ * and Off requires both no-online and no-legacy selection. Without any
+ * choice, Off is also what an episode showing no subtitle has. Pure, tested.
  */
 fun resolveSubtitleSource(
     activeId: String?,
     savedPresent: Boolean,
     savedLang: String?,
     selectedSubtitle: Int?,
+    /** The episode is open and shows no subtitle track. */
+    nothingShown: Boolean = false,
 ): SubtitleSourceWin = when {
     activeId != null -> SubtitleSourceWin.ACTIVE_ONLINE
     savedPresent -> SubtitleSourceWin.SAVED_RECORD
-    savedLang == "None" || (savedLang == null && selectedSubtitle == null) ->
+    savedLang == "None" || (savedLang == null && (selectedSubtitle == null || nothingShown)) ->
         SubtitleSourceWin.OFF
     else -> SubtitleSourceWin.LEGACY
 }
