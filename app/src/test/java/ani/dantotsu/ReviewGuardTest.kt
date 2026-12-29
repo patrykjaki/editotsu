@@ -102,4 +102,10 @@ class ReviewGuardTest {
         val body = source("home/OnboardingActivity.kt").substringAfter("if (!logoAnimated) {")
         assertTrue(body.indexOf("} else {") in 0 until body.indexOf("onboardingLogo.showFinished()"))
     }
+
+    @Test
+    fun `the lock page is gone after unlocking`() {
+        val success = source("others/calc/CalcActivity.kt").substringAfter("private fun success()").substringBefore("\n    }")
+        assertTrue(success.trimEnd().endsWith("finish()"))
+    }
 }

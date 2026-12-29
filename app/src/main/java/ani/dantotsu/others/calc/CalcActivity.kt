@@ -152,6 +152,8 @@ class CalcActivity : AppCompatActivity() {
             // e.g. the file's read grant is gone: open the app without it.
             ContextCompat.startActivity(this, plain, null)
         }
+        // Left behind, it would open the app again on every way out with back.
+        finish()
     }
 
     private fun updateDisplay() {
