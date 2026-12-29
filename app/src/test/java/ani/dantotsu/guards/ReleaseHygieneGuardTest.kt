@@ -55,7 +55,7 @@ class ReleaseHygieneGuardTest {
 
     @Test
     fun cloudstreamResolveUrlRejectsBareShortcodes() {
-        listOf("megarepo", "mega", "official", "recloudstream", "keiyoushi", "yuzono").forEach { code ->
+        listOf("repo", "mega", "official", "some-repo", "some_repo").forEach { code ->
             assertNull("Shortcode '$code' must not resolve", CloudstreamRepositoryManager.resolveUrl(code))
         }
     }

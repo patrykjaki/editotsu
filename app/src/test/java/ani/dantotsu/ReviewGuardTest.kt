@@ -53,4 +53,21 @@ class ReviewGuardTest {
         val closed = change.indexOf("dismissNow()")
         assertTrue(closed >= 0 && closed < change.indexOf("selectedEpisode = newEpKey"))
     }
+
+    @Test
+    fun `the start page is chosen before the pages are laid out`() {
+        val main = source("MainActivity.kt")
+        assertTrue("\n            mainViewPager.setCurrentItem(selectedOption, false)" in main)
+    }
+
+    @Test
+    fun `the player is never empty between two songs`() {
+        val session = source("animethemes/ThemeAudioSession.kt")
+        assertFalse("clearMediaItems()" in session)
+        listOf("loadTrackAt(targetIndex", "loadNextRadioTrack()").forEach { name ->
+            val body = session.substringAfter("private fun $name").substringBefore("\n    }")
+            assertTrue(name, "holdWithSilence(" in body)
+            assertFalse(name, ".stop()" in body)
+        }
+    }
 }

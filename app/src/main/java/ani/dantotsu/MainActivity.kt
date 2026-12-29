@@ -323,14 +323,8 @@ class MainActivity : AppCompatActivity() {
             PrefManager.getLiveVal(PrefName.Incognito, false).observe(this) {
                 navbar.setIncognito(it == true)
             }
-            if (mainViewPager.currentItem != selectedOption) {
-                mainViewPager.post {
-                    mainViewPager.setCurrentItem(
-                        selectedOption,
-                        false
-                    )
-                }
-            }
+            // Before the first layout: afterwards the first page would be built and shown for a moment.
+            mainViewPager.setCurrentItem(selectedOption, false)
             var lastEffectiveBottom = navBarHeight
             var miniBarVisible = false
             fun updateFloatingBottomMargins() {

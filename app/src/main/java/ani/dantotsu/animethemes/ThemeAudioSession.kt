@@ -16,6 +16,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.media3.session.MediaSession
 import ani.dantotsu.R
 import ani.dantotsu.isOnline
@@ -65,6 +66,9 @@ data class ThemeAudioState(
 object ThemeAudioSession {
     internal const val MAX_CONSECUTIVE_FAILURES = 3
 
+    /** Longer than any lookup takes, waits between retries included. */
+    private const val SILENCE_US = 10 * 60 * 1_000_000L
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -79,6 +83,9 @@ object ThemeAudioSession {
     private var showTitle: String = ""
     private var radio: Boolean = false
     private var consecutiveFailures: Int = 0
+
+    /** The next song's address is still being looked up and [holdWithSilence] fills the wait. */
+    private var resolving: Boolean = false
     private var loadJob: Job? = null
     private var artworkJob: Job? = null
     private var progressJob: Job? = null
@@ -187,7 +194,7 @@ object ThemeAudioSession {
     fun previous() {
         runOnMain {
             val p = player
-            if (p != null && p.currentPosition > 3_000L) {
+            if (p != null && !resolving && p.currentPosition > 3_000L) {
                 p.seekTo(0L)
                 syncState()
                 return@runOnMain
@@ -288,6 +295,8 @@ object ThemeAudioSession {
                     else -> super.isCommandAvailable(command)
                 }
 
+                // Not the length of the silence while a song loads.
+                override fun getDuration(): Long = if (resolving) C.TIME_UNSET else super.getDuration()
                 override fun hasNextMediaItem(): Boolean = canGoNext(index, queue.size, radio)
                 override fun hasPreviousMediaItem(): Boolean = index > 0
                 override fun seekToNext() = next()
@@ -332,15 +341,12 @@ object ThemeAudioSession {
         val track = queue.getOrNull(targetIndex) ?: return
         loadJob?.cancel()
         artworkJob?.cancel()
-        // Stop the old track immediately so it cannot keep playing or fire STATE_ENDED while ThemeReach checks.
-        player?.let { exo ->
-            exo.stop()
-            exo.clearMediaItems()
-            // Said now and not once the address is found: a pause pressed meanwhile stays one.
-            exo.playWhenReady = true
-        }
         val titleForTrack = track.showTitle.ifBlank { showTitle }
         currentArtworkUrl = track.coverUrl?.takeIf { it.isNotBlank() }
+        // The old track stops at once, so it cannot play on or end while the address is checked.
+        holdWithSilence(mediaItem(track, titleForTrack, uri = null))
+        // Said now and not once the address is found: a pause pressed meanwhile stays one.
+        player?.playWhenReady = true
         _state.value = ThemeAudioState(
             active = true,
             track = track,
@@ -414,30 +420,44 @@ object ThemeAudioSession {
                 return@launch
             }
 
-            val metadataBuilder = MediaMetadata.Builder()
-                .setTitle(track.songTitle.ifBlank { track.tag })
-                .setArtist(track.artist.ifBlank { titleForTrack })
-                .setAlbumTitle(titleForTrack)
-                .setDisplayTitle(ThemeQueue.label(track))
-            currentArtworkUrl?.let { metadataBuilder.setArtworkUri(Uri.parse(it)) }
-            val metadata = metadataBuilder.build()
-            val item = MediaItem.Builder()
-                .setUri(Uri.parse(chosenUrl))
-                .setMediaId("${track.themeId}:${track.entryId}")
-                .setMediaMetadata(metadata)
-                .build()
-            exo.setMediaItem(item)
+            resolving = false
+            exo.setMediaItem(mediaItem(track, titleForTrack, Uri.parse(chosenUrl)))
             exo.prepare()
             syncState()
         }
     }
 
+    private fun mediaItem(track: ThemeTrack, title: String, uri: Uri?): MediaItem {
+        val metadata = MediaMetadata.Builder()
+            .setTitle(track.songTitle.ifBlank { track.tag })
+            .setArtist(track.artist.ifBlank { title })
+            .setAlbumTitle(title)
+            .setDisplayTitle(ThemeQueue.label(track))
+        currentArtworkUrl?.let { metadata.setArtworkUri(Uri.parse(it)) }
+        return MediaItem.Builder()
+            .setUri(uri)
+            .setMediaId("${track.themeId}:${track.entryId}")
+            .setMediaMetadata(metadata.build())
+            .build()
+    }
+
+    /**
+     * Plays silence under the name of [item] until the next song is found. A player that is stopped or
+     * empty between two songs takes the service out of the foreground; with the screen off it can't go
+     * back, and Android ends the music a minute later.
+     */
+    private fun holdWithSilence(item: MediaItem?) {
+        val exo = player ?: return
+        resolving = true
+        val silence = SilenceMediaSource(SILENCE_US)
+        if (item != null) silence.updateMediaItem(item)
+        exo.setMediaSource(silence)
+        exo.prepare()
+    }
+
     private fun loadNextRadioTrack() {
         loadJob?.cancel()
-        player?.let { exo ->
-            exo.stop()
-            exo.clearMediaItems()
-        }
+        holdWithSilence(player?.currentMediaItem)
         _state.value = _state.value.copy(playing = false, buffering = true, error = null)
         loadJob = scope.launch {
             val nextTrack = ThemeRadioSession.next()
@@ -455,7 +475,9 @@ object ThemeAudioSession {
     private fun handleTrackFailure(reason: String) {
         consecutiveFailures++
         if (shouldStopAfterFailure(consecutiveFailures) || !canGoNext(index, queue.size, radio)) {
+            resolving = false
             player?.pause()
+            player?.stop()
             _state.value = _state.value.copy(
                 playing = false,
                 buffering = false,
@@ -468,10 +490,10 @@ object ThemeAudioSession {
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_READY) {
+            if (playbackState == Player.STATE_READY && !resolving) {
                 consecutiveFailures = 0
             }
-            if (playbackState == Player.STATE_ENDED) {
+            if (playbackState == Player.STATE_ENDED && !resolving) {
                 if (canGoNext(index, queue.size, radio)) {
                     next()
                     return
@@ -481,7 +503,7 @@ object ThemeAudioSession {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) consecutiveFailures = 0
+            if (isPlaying && !resolving) consecutiveFailures = 0
             syncState()
         }
 
@@ -494,16 +516,15 @@ object ThemeAudioSession {
         val exo = player ?: return
         val track = queue.getOrNull(index) ?: return
         val titleForTrack = track.showTitle.ifBlank { showTitle }
-        val duration = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
-        val pos = exo.currentPosition.coerceAtLeast(0L)
+        val duration = exo.duration.takeIf { !resolving && it > 0L && it != C.TIME_UNSET } ?: 0L
+        val pos = if (resolving) 0L else exo.currentPosition.coerceAtLeast(0L)
+        // Only after a song failed: while one is looked up, silence plays.
         val idle = exo.playbackState == Player.STATE_IDLE
-        // The player idles while the song's address is looked up, and after it failed.
-        val resolving = idle && loadJob?.isActive == true
         _state.value = ThemeAudioState(
             active = true,
             track = track,
             showTitle = titleForTrack,
-            playing = exo.isPlaying,
+            playing = exo.isPlaying && !resolving,
             buffering = resolving || exo.playbackState == Player.STATE_BUFFERING,
             playWhenReady = exo.playWhenReady,
             positionMs = pos,
@@ -511,7 +532,7 @@ object ThemeAudioSession {
             hasNext = canGoNext(index, queue.size, radio),
             hasPrev = index > 0,
             radio = radio,
-            error = _state.value.error.takeIf { idle && !resolving },
+            error = _state.value.error.takeIf { idle },
             artworkUrl = currentArtworkUrl,
         )
     }
@@ -521,7 +542,7 @@ object ThemeAudioSession {
         progressJob = scope.launch {
             while (player != null) {
                 val exo = player
-                if (exo != null && exo.isPlaying) {
+                if (exo != null && exo.isPlaying && !resolving) {
                     val duration = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
                     _state.value = _state.value.copy(
                         positionMs = exo.currentPosition.coerceAtLeast(0L),
@@ -556,6 +577,7 @@ object ThemeAudioSession {
         queue.clear()
         index = 0
         consecutiveFailures = 0
+        resolving = false
         _state.value = ThemeAudioState()
     }
 
