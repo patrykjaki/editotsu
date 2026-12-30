@@ -165,7 +165,7 @@ class CommentsFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 
         val model: MediaDetailsViewModel by activityViewModels()
         model.getMedia().observe(viewLifecycleOwner) { newMedia ->
-            if (newMedia != null && newMedia.id != 0) {
+            if (newMedia != null && newMedia.id > 0) {
                 isAnime = newMedia.anime != null
                 userProgress = newMedia.userProgress
                 totalEpisodesOrChapters = if (isAnime)

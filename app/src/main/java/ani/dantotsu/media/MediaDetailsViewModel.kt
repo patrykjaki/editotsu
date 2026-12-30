@@ -210,12 +210,13 @@ class MediaDetailsViewModel : ViewModel() {
             loading = true
             val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                if (m.id == 0 && m.format?.startsWith("LOCAL") == true) {
+                if (m.id <= 0 && m.format?.startsWith("LOCAL") == true) {
                     m.folderName = m.folderName ?: m.name
-                    media.postValue(m)
-
                     val mapKeyStr = m.folderName ?: m.name
                     var mappedId = PrefManager.getCustomVal<Int>("local_mapping_$mapKeyStr", 0)
+                    media.postValue(
+                        m.copy(id = mappedId.takeIf { it != 0 } ?: localMediaId("$mapKeyStr", m.anime != null))
+                    )
                     if (mappedId == 0) {
                         try {
                             val searchType = if (m.manga != null) "MANGA" else "ANIME"
@@ -1735,7 +1736,7 @@ class MediaDetailsViewModel : ViewModel() {
                 "Accept" to "application/json, text/plain, */*"
             )
             suspend fun getBakaId(): Int? {
-                if (media.id != 0) {
+                if (media.id > 0) {
                     val id = runCatching {
                         val res = client.get("$bakaBase/source/anilist/${media.id}", headers = headers)
                         if (!res.isSuccessful) return@runCatching null

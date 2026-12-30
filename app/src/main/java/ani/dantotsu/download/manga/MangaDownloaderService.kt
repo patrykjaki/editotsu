@@ -1,5 +1,6 @@
 package ani.dantotsu.download.manga
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.download.showPendingDownloads
 import ani.dantotsu.download.startDownloadForeground
 import ani.dantotsu.media.DownloadBroadcast
@@ -642,7 +643,7 @@ class MangaDownloaderService : Service() {
                 -> putExtra(EXTRA_MANGA_DELETE_FAILED, true)
             }
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
         when (outcome) {
             is MangaChapterDeleteResult.Deleted,
             is MangaChapterDeleteResult.AlreadyAbsent,
@@ -1015,21 +1016,21 @@ class MangaDownloaderService : Service() {
         val intent = Intent(DownloadBroadcast.STARTED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private fun broadcastDownloadFinished(chapterNumber: String) {
         val intent = Intent(DownloadBroadcast.FINISHED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private fun broadcastDownloadFailed(chapterNumber: String) {
         val intent = Intent(DownloadBroadcast.FAILED).apply {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     /**
@@ -1046,7 +1047,7 @@ class MangaDownloaderService : Service() {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
             putExtra(EXTRA_MANGA_DELETED, true)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     /**
@@ -1060,7 +1061,7 @@ class MangaDownloaderService : Service() {
             putExtra(EXTRA_CHAPTER_NUMBER, chapterNumber)
             putExtra(EXTRA_MANGA_DELETE_FAILED, true)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private fun broadcastDownloadProgress(
@@ -1075,7 +1076,7 @@ class MangaDownloaderService : Service() {
             putExtra(DownloadBroadcast.EXTRA_DOWNLOADED_BYTES, downloadedBytes)
             putExtra(DownloadBroadcast.EXTRA_ESTIMATED_TOTAL_BYTES, estimatedTotalBytes)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private val cancelReceiver = object : BroadcastReceiver() {

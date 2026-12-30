@@ -1,5 +1,6 @@
 package ani.dantotsu.download.novel
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.download.showPendingDownloads
 import ani.dantotsu.download.startDownloadForeground
 import ani.dantotsu.media.DownloadBroadcast
@@ -278,7 +279,7 @@ class NovelDownloaderService : Service() {
                 )
                 val done = outcome == PurgeOutcome.DONE
                 Logger.log("Novel purge ${if (done) "DONE" else "TIMEOUT"}")
-                sendBroadcast(Intent(ACTION_PURGE_ALL_NOVEL_DONE).apply {
+                sendToApp(Intent(ACTION_PURGE_ALL_NOVEL_DONE).apply {
                     putExtra(EXTRA_PURGE_SUCCESS, done)
                 })
             } finally {
@@ -736,16 +737,16 @@ class NovelDownloaderService : Service() {
         }
 
     private fun broadcastDownloadStarted(link: String) =
-        sendBroadcast(Intent(DownloadBroadcast.STARTED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendToApp(Intent(DownloadBroadcast.STARTED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadFinished(link: String) =
-        sendBroadcast(Intent(DownloadBroadcast.FINISHED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendToApp(Intent(DownloadBroadcast.FINISHED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadFailed(link: String) =
-        sendBroadcast(Intent(DownloadBroadcast.FAILED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
+        sendToApp(Intent(DownloadBroadcast.FAILED).apply { putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link) })
 
     private fun broadcastDownloadProgress(link: String, progress: Int) =
-        sendBroadcast(Intent(DownloadBroadcast.PROGRESS).apply {
+        sendToApp(Intent(DownloadBroadcast.PROGRESS).apply {
             putExtra(NovelReadFragment.EXTRA_NOVEL_LINK, link)
             putExtra("progress", progress)
         })

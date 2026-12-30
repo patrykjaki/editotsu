@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.media.DownloadBroadcast
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -643,7 +644,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                             )
                                             putExtra("mediaId", media?.id)
                                         }
-                                    act.sendBroadcast(intent)
+                                    act.sendToApp(intent)
                                 } else if (downloadVideo == null) {
                                     snackString(R.string.no_video_selected)
                                 }

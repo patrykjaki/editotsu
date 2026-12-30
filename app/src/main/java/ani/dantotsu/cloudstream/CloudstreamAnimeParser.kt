@@ -2,6 +2,7 @@ package ani.dantotsu.cloudstream
 
 import ani.dantotsu.FileUrl
 import ani.dantotsu.others.LanguageMapper
+import ani.dantotsu.torrent.TorrentLinks
 import ani.dantotsu.util.Logger
 import ani.dantotsu.parsers.AnimeParser
 import ani.dantotsu.parsers.Episode
@@ -190,7 +191,7 @@ class CloudstreamAnimeParser(
     private fun servers(links: List<ExtractorLink>): List<Pair<String, List<ExtractorLink>>> =
         links.filter { it.url.isNotBlank() }
             .distinctBy { it.url }
-            .groupBy { it.name.ifBlank { it.source.ifBlank { name } } }
+            .groupBy { link -> link.name.ifBlank { link.source.ifBlank { name } }.let { if (link.isTorrent()) torrentRowName(it) else it } }
             .flatMap { (name, sameName) ->
                 val servers = mutableListOf<MutableList<ExtractorLink>>()
                 sameName.forEach { link ->
@@ -291,6 +292,9 @@ class CloudstreamAnimeParser(
         )
     }
 }
+
+private fun ExtractorLink.isTorrent(): Boolean =
+    type == ExtractorLinkType.TORRENT || type == ExtractorLinkType.MAGNET || TorrentLinks.isTorrentSource(url)
 
 /** "Unknown" is a number too. */
 private fun ExtractorLink.knownQuality(): Int? = quality.takeIf { it > 0 && it != Qualities.Unknown.value }

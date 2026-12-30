@@ -8,16 +8,16 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * What the AnimeThemes CDN answered to a one-byte request, checked before mpv opens
- * the video. mpv waits 20 s per attempt on a dead host and reports nothing useful;
+ * What the AnimeThemes CDN answered to a one-byte request, for a song that does not start.
+ * mpv waits 20 s per attempt on a dead host and reports nothing useful;
  * this check answers in at most [ThemeReach.TIMEOUT_S] seconds and tells a rate limit
  * from an outage.
  */
 sealed interface ThemeReachResult {
     data object Ok : ThemeReachResult
-    /** 429, or 503 with Retry-After: the CDN asks to come back later. */
+    /** 429 or 503: the CDN had about ten requests within seconds and asks to come back later. */
     data class RateLimited(val retryAfterS: Int) : ThemeReachResult
-    /** Any other HTTP error (404, 5xx). */
+    /** Any other HTTP error (404, 500). */
     data class HttpError(val code: Int) : ThemeReachResult
     /** No answer in time, DNS failure, connection reset. */
     data object Unreachable : ThemeReachResult
@@ -26,6 +26,10 @@ sealed interface ThemeReachResult {
 object ThemeReach {
     const val TIMEOUT_S = 8L
     const val DEFAULT_RETRY_AFTER_S = 10
+    const val BUSY_RETRY_AFTER_S = 5
+
+    /** How long a song may load before it is checked: every check is one more request to a CDN that counts them. */
+    const val CHECK_AFTER_MS = 4_000L
     const val MAX_RETRY_AFTER_S = 60
 
     private val client by lazy {
@@ -56,7 +60,7 @@ object ThemeReach {
     fun classify(code: Int, retryAfter: String?): ThemeReachResult = when {
         code in 200..299 -> ThemeReachResult.Ok
         code == 429 -> ThemeReachResult.RateLimited(retryAfterSeconds(retryAfter) ?: DEFAULT_RETRY_AFTER_S)
-        code == 503 && retryAfterSeconds(retryAfter) != null -> ThemeReachResult.RateLimited(retryAfterSeconds(retryAfter)!!)
+        code == 503 -> ThemeReachResult.RateLimited(retryAfterSeconds(retryAfter) ?: BUSY_RETRY_AFTER_S)
         else -> ThemeReachResult.HttpError(code)
     }
 

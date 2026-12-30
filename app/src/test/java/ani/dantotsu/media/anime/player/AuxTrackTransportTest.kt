@@ -181,6 +181,28 @@ class AuxTrackTransportTest {
     }
 
     @Test
+    fun `hundreds of subtitle files do not all load with the video`() {
+        val subs = (1..200).map { ExternalSubtitle("https://cdn.example/subs/$it.ass", "Language $it", selected = it == 40) }
+        loadAndBind(sourceZedLikeRequest().copy(externalSubtitles = subs, externalAudioTracks = emptyList()))
+
+        val adds = fakeClient.executedCommands.filter { it.firstOrNull() == "sub-add" }
+        assertEquals("https://cdn.example/subs/40.ass", adds.first()[1])
+        assertEquals(1, adds.count { it[2] == "select" })
+        assertEquals(9, adds.size)
+    }
+
+    @Test
+    fun `one of many files in the same language starts, the picked one if there is one`() {
+        fun sub(language: String, name: String) = ani.dantotsu.parsers.Subtitle(language, "https://cdn.example/$name.vtt")
+        val subs = listOf(sub("Arabic", "a"), sub("English", "b"), sub("english", "c"))
+        assertEquals(subs[1], subtitleToStartWith(subs, "English", null))
+        assertEquals(subs[2], subtitleToStartWith(subs, "English", subs[2]))
+        assertEquals(subs[1], subtitleToStartWith(subs, "English", subs[0]))
+        assertEquals(null, subtitleToStartWith(subs, "None", null))
+        assertEquals(null, subtitleToStartWith(subs, null, null))
+    }
+
+    @Test
     fun `play before file loaded holds pause until external audio attaches`() {
         engine.loadMedia(sourceZedLikeRequest())
         engine.play()

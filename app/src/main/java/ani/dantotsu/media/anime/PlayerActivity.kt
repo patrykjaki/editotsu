@@ -267,6 +267,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** The song only gets ready: the list ended, or the sleep timer stopped it. */
     private var themeWaits = false
 
+    /** When a song was last chosen; skipping on quickly loads only the one it stops at. */
+    private var themeChosenAtMs = 0L
+
     // mpv clears time-pos and duration when the file unloads, often before it reports the end,
     // so the end handler falls back to the last values the episode actually reached.
     private var lastPositionMs = 0L
@@ -355,6 +358,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         const val EXTRA_RETURN_TO_PLAYER = "returnToPlayer"
         private const val MAX_PLAYER_ERROR_RETRIES = 1
         private const val ASK_AFTER_MS = 4_000L
+        private const val THEME_SKIP_MS = 700L
 
         const val ACTION_PIP_PREV_EP = "ani.dantotsu.PIP_PREV_EP"
         const val ACTION_PIP_REWIND = "ani.dantotsu.PIP_REWIND"
@@ -1126,9 +1130,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         media.anime!!.selectedEpisode = selEp
         // M7A G2: unlinked playback records no resume anchor and never
         // enters continue-watching — per-id prefs stay synthetic-free.
-        if (!media.isUnlinkedPlayback()) {
+        if (!media.isUnlinkedPlayback() || media.format == "LOCAL") {
             PrefManager.setCustomVal("${media.id}_current_ep", selEp)
-
+        }
+        if (!media.isUnlinkedPlayback()) {
             val list = (PrefManager.getNullableCustomVal("continueAnimeList", listOf<Int>(), List::class.java) as List<Int>).toMutableList()
             val updated = continueListWith(list, media.id)
             PrefManager.setCustomVal("continueAnimeList", updated)
@@ -1384,6 +1389,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             coverUrl = media.cover,
             preferredSubLang = savedSubLang,
             fallbackSubLang = settingsSubtitleLanguage(),
+            chosenSubtitle = subtitle,
             embedUrl = extractor?.server?.embed?.url,
             audioTracks = extractor?.audioTracks ?: emptyList(),
             // Beta03: validated extension mpv per-file options (SourceKay etc.).
@@ -1830,6 +1836,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
         if (!buffering) showTorrentWait(null)
+        // Paused while it loaded: that was not shown then.
+        if (!buffering && playIconPlaying == true && this::playerManager.isInitialized &&
+            playerManager.playbackEngine?.playWhenReady == false
+        ) onIsPlayingChanged(false)
     }
 
     override fun onPlaybackStateChanged(state: PlaybackState) {
@@ -2904,13 +2914,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         themeCenter.visibility = if (show) View.INVISIBLE else View.VISIBLE
         // the song before must not play on under the name of one that failed
         if (show && themeSwitching && this::playerManager.isInitialized) playerManager.playbackEngine?.pause()
-        if (show) playerView.showController()
+        if (show) {
+            setBufferingState(false)
+            playerView.showController()
+        }
     }
 
     /**
      * Starts theme [index] at its first attempt, or at [attempt] when retrying it.
-     * Network attempts are checked with a one-byte request while they load, so a dead or
-     * rate-limiting CDN shows up in seconds instead of after mpv's 20 s timeout.
+     * A song that doesn't start is checked with a one-byte request, so a dead or rate-limiting
+     * CDN shows up in seconds instead of after mpv's 20 s timeout.
      */
     private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L, wait: Boolean = false) {
         if (index == themeTracks.size && themeRadio) return radioNext(play = true)
@@ -2925,12 +2938,17 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         // Paused now and not once it is loaded: play pressed meanwhile counts.
         if (wait && attempt == 0) playerManager.playbackCoordinator?.pause()
         themeLastPositionMs = startMs
+        val now = android.os.SystemClock.elapsedRealtime()
+        val skipping = attempt == 0 && now - themeChosenAtMs < THEME_SKIP_MS
+        if (attempt == 0) themeChosenAtMs = now
+        if (newTheme) clearTimes()
         val track = themeTracks[index]
         if (episodeTitle.selectedItemPosition != index) episodeTitle.setSelection(index)
         animeTitle.text = track.showTitle.ifBlank { themeAnime }
         bindThemeButtons()
         if (themeRadio && index >= themeTracks.lastIndex) radioNext(play = false)
         themeJob = lifecycleScope.launch {
+            if (skipping) delay(THEME_SKIP_MS)
             if (attempt == 0) {
                 // Audio only is chosen in the theme lists (Themes tab, Themes screen),
                 // unless the user explicitly tapped "Watch video" from the audio player.
@@ -2963,12 +2981,37 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             if (isFinishing || isDestroyed) return@launch
             loadTheme(track, next.url, startMs)
             if (!ThemeReach.needsCheck(next.url)) return@launch
+            fun started() = themeLastPositionMs > startMs || playerManager.playbackEngine?.playbackState is PlaybackState.Ready
+            delay(ThemeReach.CHECK_AFTER_MS)
+            if (started()) return@launch
             val reach = ThemeReach.check(next.url, defaultHeaders)
             // Playing already: whatever the check says, the song is there.
-            if (reach == ThemeReachResult.Ok || themeLastPositionMs > startMs) return@launch
+            if (reach == ThemeReachResult.Ok || started()) return@launch
             // What this load still reports no longer counts.
             themeSwitching = true
             onThemeFailed("check: $reach", reach)
+        }
+    }
+
+    /** The times and the bar still belong to the song before; the new one brings its own once it is loaded. */
+    private fun clearTimes() {
+        timeline.setPosition(0L)
+        timeline.setDuration(0L)
+        timeline.setBufferedPosition(0L)
+        exoPositionText.text = formatTime(0L)
+        exoDurationText.text = ""
+        playerView.findViewById<View>(R.id.exo_duration_sep)?.isVisible = false
+    }
+
+    /** mpv gave up without saying why; the answer decides how long the next attempt waits. */
+    private fun onThemeError(reason: String?) {
+        val url = themePlan.getOrNull(themeAttempt)?.url
+        if (url == null || !ThemeReach.needsCheck(url)) return onThemeFailed(reason)
+        themeSwitching = true
+        setBufferingState(true)
+        themeJob?.cancel()
+        themeJob = lifecycleScope.launch {
+            onThemeFailed(reason, ThemeReach.check(url, defaultHeaders).takeUnless { it == ThemeReachResult.Ok })
         }
     }
 
@@ -3036,6 +3079,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             return
         }
         setThemeStatus(next, reach)
+        setBufferingState(true)
         val resumeAt = themeLastPositionMs
         themeJob = lifecycleScope.launch {
             delay(ThemeQueue.delayFor(next, reach))
@@ -3103,7 +3147,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     else if (nextThemeIndex() in themeTracks.indices || themeRadio) playTheme(nextThemeIndex())
                     else endThemes()
                 }
-                is PlaybackState.Error -> onThemeFailed(state.error.message)
+                is PlaybackState.Error -> onThemeError(state.error.message)
                 else -> Unit
             }
         }

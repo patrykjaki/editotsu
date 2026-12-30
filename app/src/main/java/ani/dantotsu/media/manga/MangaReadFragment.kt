@@ -640,6 +640,8 @@ open class MangaReadFragment : Fragment(), ScanlatorSelectionListener, ani.danto
 
         if (this::media.isInitialized && this::headerAdapter.isInitialized) {
             subscribed = headerAdapter.subscribe.refreshed(media.id, currentSourceName(), subscribed)
+            // back from the reader: another chapter may be the one to continue
+            if (!continueEp && !media.manga?.chapters.isNullOrEmpty()) headerAdapter.handleChapters()
         }
     }
 

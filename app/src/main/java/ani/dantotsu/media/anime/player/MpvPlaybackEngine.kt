@@ -142,6 +142,8 @@ class MpvPlaybackEngine(
          * finish before calling `create()`. Prevents overlapping cores and ghost audio after close.
          */
         private val lastNativeDestroyLatch = AtomicReference<CountDownLatch?>(null)
+        /** Some sources send hundreds of files; the subtitle list loads any other one when it is picked. */
+        private const val MAX_SPARE_SUBTITLES = 8
         private const val NATIVE_HANDOFF_TIMEOUT_MS = 2_500L
         private const val SURFACE_DETACH_TIMEOUT_MS = 1_500L
         private const val RELEASE_SYNC_TIMEOUT_MS = 2_000L
@@ -600,17 +602,20 @@ class MpvPlaybackEngine(
         deferredAudio: List<ExternalAudioTrack>,
         deferredSubs: List<ExternalSubtitle>
     ) {
-        deferredAudio.forEach { audio ->
-            engineDispatcher.post {
-                if (!isOperationActiveForDeferredAttach(op)) return@post
-                attachExternalAudioTrack(audio, "auto")
-            }
-        }
-        deferredSubs.forEach { sub ->
-            engineDispatcher.post {
-                if (!isOperationActiveForDeferredAttach(op)) return@post
-                attachExternalSubtitleTrack(sub, "auto")
-            }
+        attachNext(
+            op,
+            deferredAudio.map { { attachExternalAudioTrack(it, "auto") } } +
+                deferredSubs.take(MAX_SPARE_SUBTITLES).map { { attachExternalSubtitleTrack(it, "auto") } }
+        )
+    }
+
+    /** mpv fetches each file before it does anything else, so the next one queues up behind waiting taps. */
+    private fun attachNext(op: LoadOperation, waiting: List<() -> Unit>) {
+        val attach = waiting.firstOrNull() ?: return
+        engineDispatcher.post {
+            if (!isOperationActiveForDeferredAttach(op)) return@post
+            attach()
+            attachNext(op, waiting.drop(1))
         }
     }
 
@@ -1066,6 +1071,8 @@ class MpvPlaybackEngine(
             error = null
         ))
         notifyPlaybackStateChanged(PlaybackState.Buffering)
+        // The end of the file before may not be reported any more: it no longer plays.
+        computeAndPublishPlayingState()
 
         try {
             // Build per-file options with source-scoped profile

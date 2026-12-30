@@ -1,5 +1,6 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.others.labelWithCount
 import ani.dantotsu.bottomSheetDialog
 import ani.dantotsu.others.smoothScrollToTop
@@ -681,7 +682,7 @@ class DownloadsPage : Fragment(), TabScrollable {
                 val intent = Intent(AnimeDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                     putExtra(AnimeDownloaderService.EXTRA_TASK_NAME, item.uniqueId)
                 }
-                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
+                requireContext().sendToApp(intent)
             }
             is QueueItem.Manga -> {
                 // Exact physical-key contract: the service receiver requires BOTH
@@ -692,13 +693,13 @@ class DownloadsPage : Fragment(), TabScrollable {
                     putExtra(MangaDownloaderService.EXTRA_CHAPTER, command.chapter)
                     putExtra(MangaDownloaderService.EXTRA_TITLE, command.title)
                 }
-                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
+                requireContext().sendToApp(intent)
             }
             is QueueItem.Novel -> {
                 val intent = Intent(NovelDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                     putExtra(NovelDownloaderService.EXTRA_TASK_KEY, item.uniqueId)
                 }
-                requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
+                requireContext().sendToApp(intent)
             }
         }
         startUpdating()
@@ -761,7 +762,7 @@ class DownloadsPage : Fragment(), TabScrollable {
             val intent = Intent(AnimeDownloaderService.ACTION_CANCEL_DOWNLOAD).apply {
                 putExtra(AnimeDownloaderService.EXTRA_TASK_NAME, task.getTaskName())
             }
-            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
+            requireContext().sendToApp(intent)
         }
 
         val novelActive = synchronized(NovelServiceDataSingleton.currentTasks) {
@@ -774,7 +775,7 @@ class DownloadsPage : Fragment(), TabScrollable {
                     ani.dantotsu.download.novel.novelTaskKey(task.title, task.chapter),
                 )
             }
-            requireContext().run { sendBroadcast(intent.setPackage(packageName)) }
+            requireContext().sendToApp(intent)
         }
 
         startUpdating()

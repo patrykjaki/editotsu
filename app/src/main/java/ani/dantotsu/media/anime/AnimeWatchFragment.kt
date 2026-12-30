@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.media.EpisodeOrder
 import ani.dantotsu.media.refreshed
 import ani.dantotsu.media.DownloadBroadcast
@@ -576,7 +577,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 AnimeDownloaderService.AnimeDownloadTask.getTaskName(media.mainName(), i)
             )
         }
-        requireContext().sendBroadcast(cancelIntent)
+        requireContext().sendToApp(cancelIntent)
 
         // Remove partial files from the manager
         downloadManager.removeDownload(
@@ -805,6 +806,11 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
         if (this::media.isInitialized && this::headerAdapter.isInitialized) {
             subscribed = headerAdapter.subscribe.refreshed(media.id, currentSourceName(), subscribed)
+            // back from the player: another episode may be the one to continue, further along
+            if (!continueEp && episodeAdapter.arr.isNotEmpty() && !media.anime?.episodes.isNullOrEmpty()) {
+                headerAdapter.handleEpisodes()
+                episodeAdapter.notifyItemRangeChanged(0, episodeAdapter.arr.size, EpisodeAdapter.PAYLOAD_REBIND)
+            }
         }
     }
 

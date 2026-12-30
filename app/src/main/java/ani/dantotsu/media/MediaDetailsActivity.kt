@@ -79,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -104,12 +105,22 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
     private var pendingId = -1
     private var pendingMalId = 0
 
+    private var keptKey: String? = null
+
+    /** The tabs are built again after Android dropped the page. */
+    private var startsAnew = false
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("home_button", homeButton)
         // Batch 2 correction (review HOLD, Blocker 2): retain ONLY lightweight
         // identity (two ints) across recreation — never the serialized Media
         // graph (Assist/binder risk). The intent "media" extra stays removed.
+        if (::media.isInitialized) {
+            val key = keptKey ?: UUID.randomUUID().toString().also { keptKey = it }
+            keptMedia[key] = media
+            outState.putString("kept_media", key)
+        }
         if (::media.isInitialized && media.name != "No media found") {
             outState.putInt("saved_media_id", media.id)
             outState.putInt("saved_media_mal_id", media.idMAL ?: 0)
@@ -117,6 +128,11 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
             outState.putInt("saved_media_id", pendingId)
             outState.putInt("saved_media_mal_id", pendingMalId)
         }
+    }
+
+    /** The saved views name tab fragments that new tabs do not have, which would crash the pager. */
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        if (!startsAnew) super.onRestoreInstanceState(savedInstanceState)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -138,14 +154,19 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // A configuration change keeps the ViewModel, so the media already on
         // screen is reused and nothing is fetched again.
         val retained = if (savedInstanceState != null) model.shownMedia else null
+        // Android may drop this page while the player is open. Titles from the phone's files have
+        // no id to fetch them by, and without internet nothing can be fetched.
+        keptKey = savedInstanceState?.getString("kept_media")
+        val kept = if (retained == null) keptKey?.let { keptMedia[it] } else null
         val id = intentId ?: savedId ?: -1
         val needsFetch = retained == null && id != -1
+        startsAnew = needsFetch || kept != null
         // When a fetch is needed after process death, the restored tab fragments
         // would start before the views exist; drop them; the pager recreates them.
-        super.onCreate(if (needsFetch) null else savedInstanceState)
+        super.onCreate(if (startsAnew) null else savedInstanceState)
         // This page can be the first one of a new process; without the account every title looks unlisted.
         if (Anilist.token == null) Anilist.getSavedToken()
-        val pageId = intentMedia?.id ?: intentId ?: savedId
+        val pageId = kept?.id ?: intentMedia?.id ?: intentId ?: savedId
         if (pageId != null) MediaSingleton.keepCover(pageId, MediaSingleton.bitmap)
         ThemeManager(this).applyTheme(MediaSingleton.coverOf(pageId))
         statusBarOverArtwork(true)
@@ -153,8 +174,8 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
         // so this cannot wait for an async load.
         launcher = LauncherWrapper(this, ActivityResultContracts.OpenDocumentTree())
 
-        if (!needsFetch) {
-            setUp(retained ?: intentMedia ?: emptyMedia())
+        if (!needsFetch || kept != null) {
+            setUp(retained ?: kept ?: intentMedia ?: emptyMedia())
             return
         }
         pendingId = id
@@ -489,7 +510,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
         model.getMedia().observe(this) {
             if (it != null) {
-                val oldId = media.id
+                val oldCover = media.cover
                 media = it
                 model.shownMedia = it
 
@@ -544,11 +565,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
                     openLinkInBrowser(media.shareLink)
                 }
 
-                if (oldId == 0 && media.id != 0) {
-                    if (media.format?.startsWith("LOCAL") == true) {
-                        binding.mediaCoverImage.loadImage(media.cover)
-                        blurImage(if (bannerAnimations) binding.mediaBanner else binding.mediaBannerNoKen, media.banner ?: media.cover)
-                    }
+                if (media.cover != oldCover && media.format?.startsWith("LOCAL") == true) {
+                    binding.mediaCoverImage.loadImage(media.cover)
+                    blurImage(if (bannerAnimations) binding.mediaBanner else binding.mediaBannerNoKen, media.banner ?: media.cover)
                 }
                 progress()
             }
@@ -684,6 +703,7 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
     override fun onDestroy() {
         Refresh.activity.remove(this.hashCode())
         openPages -= this
+        if (isFinishing) keptKey?.let { keptMedia -= it }
         super.onDestroy()
     }
 
@@ -915,6 +935,9 @@ class MediaDetailsActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedLi
 
         /** The title pages that exist right now; a new one opened over another shows the home button. */
         private val openPages = mutableSetOf<MediaDetailsActivity>()
+
+        /** What pages in the background show, for when Android drops them to free memory. */
+        private val keptMedia = mutableMapOf<String, Media>()
         const val EXTRA_OPEN_PICKER = "openPicker"
         const val EXTRA_PAGE_ONLY = "pageOnly"
 
