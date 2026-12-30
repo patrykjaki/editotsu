@@ -10,7 +10,6 @@
 
   <p>
     <a href="https://github.com/patrykjaki/editotsu/releases/latest"><img src="https://img.shields.io/github/v/release/patrykjaki/editotsu?label=download&style=for-the-badge&labelColor=162129&color=00AE9F" alt="Download the latest release"/></a>
-    <a href="https://discord.gg/eSbwDzfHSH"><img src="https://img.shields.io/badge/discord-join-1b2a33?labelColor=162129&style=for-the-badge&logo=discord&logoColor=white" alt="Join the Discord"/></a>
   </p>
 </div>
 
@@ -28,6 +27,8 @@ Some of what Editotsu adds:
 - **Songs**: play, favorite and download anime openings and endings
 - **Lists**: sync between AniList and MyAnimeList, plus Rescue mode when AniList is down
 - **Extensions**: Cloudstream extensions alongside Aniyomi
+
+## See it in action
 
 <p align="center">
   <img src=".github/assets/screens-tour.webp" alt="A short tour: the welcome page, Home, the calendar, choosing the navigation bar, a title page and three themes" width="300">
