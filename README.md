@@ -6,7 +6,7 @@
 
   <h3>Anime, manga and novels on Android.</h3>
 
-  <p>A free app that keeps your AniList and MyAnimeList up to date while you watch and read.</p>
+  <p>A free app that keeps your <a href="https://anilist.co">AniList</a> and <a href="https://myanimelist.net">MyAnimeList</a> up to date while you watch and read.</p>
 
   <p>
     <a href="https://github.com/patrykjaki/editotsu/releases/latest"><img src="https://img.shields.io/github/v/release/patrykjaki/editotsu?label=download&style=for-the-badge&labelColor=162129&color=00AE9F" alt="Download the latest release"/></a>
@@ -25,7 +25,7 @@ Some of what Editotsu adds:
 - **Customization**: choose your navigation bar, Home rows and banner, cover shapes and player buttons
 - **Design**: every screen redesigned in Material 3 Expressive
 - **Player**: our own, built on mpv, with styled subtitles, upscaling and a skip button for openings
-- **Songs**: play, favourite and download anime openings and endings
+- **Songs**: play, favorite and download anime openings and endings
 - **Lists**: sync between AniList and MyAnimeList, plus Rescue mode when AniList is down
 - **Extensions**: Cloudstream extensions alongside Aniyomi
 
@@ -44,6 +44,8 @@ Get the APK from [Releases](https://github.com/patrykjaki/editotsu/releases/late
 | `google-arm64-v8a` | Almost everyone |
 | `google-universal` | Older phones |
 | `fdroid-arm64-v8a`, `fdroid-universal` | Phones without Google services |
+
+You can also get updates with [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/patrykjaki/editotsu).
 
 > [!IMPORTANT]
 > Editotsu does not host, provide, distribute or index any media, and it comes with no content sources. Watching and reading only work through extensions that you install yourself. Other people make them, and they are not part of Editotsu. Only use them for media you are allowed to access, such as your own media server. You are responsible for what you install and for following the law and the terms of the services you use.
