@@ -3,6 +3,7 @@ package ani.dantotsu.settings
 import android.os.Bundle
 import android.view.View
 import ani.dantotsu.R
+import ani.dantotsu.connections.github.DANTOTSU_REPO
 
 class ForksDialogFragment : DevelopersSheet() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -14,7 +15,7 @@ class ForksDialogFragment : DevelopersSheet() {
                     "Dantotsu",
                     "https://avatars.githubusercontent.com/u/103079085?v=4",
                     "rebelonion",
-                    "https://github.com/rebelonion/Dantotsu"
+                    DANTOTSU_REPO
                 ),
                 Developer(
                     "Awery",

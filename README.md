@@ -18,7 +18,7 @@
 
 ## Features
 
-As a fork of [Dantotsu](https://github.com/rebelonion/Dantotsu), Editotsu keeps its core features: anime, manga and novels through extensions, AniList and MyAnimeList tracking, downloads, a calendar, widgets and themes.
+As a fork of [Dantotsu](https://git.rebelonion.dev/rebelonion/Dantotsu), Editotsu keeps its core features: anime, manga and novels through extensions, AniList and MyAnimeList tracking, downloads, a calendar, widgets and themes.
 
 Some of what Editotsu adds:
 
@@ -70,7 +70,7 @@ cd editotsu
 
 ## Credits
 
-- [Dantotsu](https://github.com/rebelonion/Dantotsu) by rebelonion and contributors: the app Editotsu is a fork of
+- [Dantotsu](https://git.rebelonion.dev/rebelonion/Dantotsu) by rebelonion and contributors: the app Editotsu is a fork of
 - [Aniyomi](https://github.com/aniyomiorg/aniyomi) and [Cloudstream](https://github.com/recloudstream/cloudstream): extension support
 - [mpv](https://mpv.io): video playback
 - [CuNNy](https://github.com/funnyplanter/CuNNy) by funnyplanter: upscaling

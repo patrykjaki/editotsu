@@ -2,6 +2,9 @@ package ani.dantotsu.connections.github
 
 import ani.dantotsu.settings.Developer
 
+/** Dantotsu's own page; its GitHub one is no longer reachable. */
+internal const val DANTOTSU_REPO = "https://git.rebelonion.dev/rebelonion/Dantotsu"
+
 /**
  * The people behind the app. A fixed list: Editotsu's maintainer, then the authors of
  * Dantotsu, the app Editotsu is built on. No network request, so the list cannot fail
@@ -21,8 +24,8 @@ class Contributors {
         Developer(
             "Everyone else who built Dantotsu",
             "https://github.com/rebelonion.png",
-            "Full contributor list",
-            "https://github.com/rebelonion/Dantotsu/graphs/contributors",
+            "The original project",
+            DANTOTSU_REPO,
         ),
     )
 
