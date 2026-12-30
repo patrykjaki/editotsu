@@ -9,6 +9,7 @@ import androidx.core.graphics.ColorUtils
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ViewThemeMiniPlayerBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.messageAccent
 import ani.dantotsu.others.COUNT_ALPHA
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -96,6 +97,18 @@ class EveryThemeTest : ScreenshotTest() {
                 if (contrast < 4.5) bad += "$name ${activity.resources.getResourceEntryName(front)} on " +
                     "${activity.resources.getResourceEntryName(back)}: %.2f".format(contrast)
             }
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
+    /** "Go offline" in a message (snackString). */
+    @Test fun messageButtonsAreReadable() {
+        val bad = mutableListOf<String>()
+        inEach { name, activity ->
+            val contrast = ColorUtils.calculateContrast(
+                activity.messageAccent(), activity.getThemeColor(M3.attr.colorSurfaceContainerHighest)
+            )
+            if (contrast < 4.5) bad += "$name: %.2f".format(contrast)
         }
         assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
     }

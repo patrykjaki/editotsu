@@ -690,7 +690,8 @@ class AnilistQueries {
 
         if (pages.isEmpty() && response == null) {
             if (!Anilist.isRateLimited()) {
-                snackString(currContext()?.getString(R.string.error_loading_data, "stories"))
+                // Without internet the page says so itself, with the way to the offline pages.
+                currContext()?.takeIf { isOnline(it) }?.let { snackString(it.getString(R.string.error_loading_data, "stories")) }
             }
             return arrayListOf()
         }
