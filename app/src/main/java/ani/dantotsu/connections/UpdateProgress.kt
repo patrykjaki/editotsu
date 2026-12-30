@@ -128,14 +128,9 @@ fun updateProgress(media: Media, number: String) {
                         // Upstream aa98472a anti-regression: userProgress advances
                         // only after the primary tracker accepted the update.
                         media.userProgress = a
-                        val active = currActivity()
-                        if (active is ani.dantotsu.media.anime.PlayerActivity) {
-                            active.showProgressSavedBadge(a)
-                        } else {
-                            toast(currContext()?.getString(R.string.setting_progress, a))
-                        }
+                        tellProgress(R.string.progress_saved_episode, R.string.setting_progress, a)
                     } else if (!known) {
-                        toast(currContext()?.getString(R.string.progress_sync_later, a))
+                        tellProgress(R.string.progress_sync_later, R.string.progress_sync_later, a)
                     }
                     if (decision.queue != null && !(rescueMode && malOk)) {
                         PendingProgressRetry.arm()
@@ -153,6 +148,13 @@ fun updateProgress(media: Media, number: String) {
     } else {
         toast("Sneaky sneaky :3")
     }
+}
+
+/** What happened to the progress: on the player's own pill while it is open, elsewhere as a toast. */
+private fun tellProgress(inPlayer: Int, elsewhere: Int, progress: Int) {
+    val player = (currActivity() as? ani.dantotsu.media.anime.PlayerActivity)?.takeUnless { it.isFinishing }
+    if (player != null) player.showProgressPill(player.getString(inPlayer, progress))
+    else toast(currContext()?.getString(elsewhere, progress))
 }
 
 /**

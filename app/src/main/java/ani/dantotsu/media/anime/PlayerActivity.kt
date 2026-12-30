@@ -1607,11 +1607,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     private var progressPillHideRunnable: Runnable? = null
 
-    fun showProgressSavedBadge(episodeNumber: Int) {
+    fun showProgressPill(message: String) {
         runOnUiThread {
             if (isFinishing || isDestroyed || !this::binding.isInitialized) return@runOnUiThread
             val pill = binding.progressSavedPill
-            binding.progressSavedText.text = getString(R.string.progress_saved_episode, episodeNumber)
+            binding.progressSavedText.text = message
             progressPillHideRunnable?.let { pill.removeCallbacks(it) }
             pill.animate().cancel()
             pill.alpha = 0f
