@@ -97,7 +97,7 @@ abstract class HomePageAdapter<B : ViewBinding>(
         TrendingPageChrome.bindHorizontalRail(
             adaptor, views.list, views.skeleton, views.title, views.more, getAppString(rail.title), media,
         )
-        if (rail == popularHeadingWith) {
+        if (rail == popularHeadingWith && binding.popularHeading().visibility != View.VISIBLE) {
             binding.popularHeading().visibility = View.VISIBLE
             binding.popularHeading().startAnimation(setSlideUp())
         }

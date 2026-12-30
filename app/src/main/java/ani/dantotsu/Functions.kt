@@ -1035,8 +1035,7 @@ fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0) {
                 Glide.with(this.context).load(file.url.toUri()).transition(withCrossFade())
                     .override(width, height).into(this)
             } else {
-                val glideUrl = GlideUrl(file.url) { file.headers }
-                Glide.with(this.context).load(glideUrl).transition(withCrossFade())
+                Glide.with(this.context).load(file.toGlideUrl()).transition(withCrossFade())
                     .override(width, height)
                     .into(this)
             }
@@ -1521,7 +1520,13 @@ fun toast(res: Int) {
     toast(getAppString(res))
 }
 
-fun snackString(s: String?, activity: Activity? = null, clipboard: String? = null): Snackbar? {
+fun snackString(
+    s: String?,
+    activity: Activity? = null,
+    clipboard: String? = null,
+    /** A button beside the text: its label and what it does. */
+    action: Pair<Int, () -> Unit>? = null,
+): Snackbar? {
     try { //I have no idea why this sometimes crashes for some people...
         if (s != null) {
             (activity ?: currActivity())?.apply {
@@ -1529,9 +1534,10 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
                 val snackBar = Snackbar.make(
                     contentView,
                     s,
-                    Snackbar.LENGTH_SHORT
+                    if (action == null) Snackbar.LENGTH_SHORT else Snackbar.LENGTH_LONG
                 )
                 runOnUiThread {
+                    action?.let { (label, run) -> snackBar.setAction(label) { run() } }
                     val inverseSurface = com.google.android.material.color.MaterialColors.getColor(
                         this,
                         com.google.android.material.R.attr.colorSurfaceInverse,

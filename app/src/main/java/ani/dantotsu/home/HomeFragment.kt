@@ -417,15 +417,12 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                     if (it.isNotEmpty()) {
                         empty.visibility = View.GONE
                         recyclerView.visibility = View.VISIBLE
-                        val currentAdapter = recyclerView.adapter as? MediaAdaptor
-                        if (currentAdapter != null && currentAdapter.type == 0 && currentAdapter.mediaList === it && recyclerView.tag == "loaded") {
-                            if (onPlayClick != null) {
-                                currentAdapter.setShowPlayButton(PrefManager.getVal(PrefName.ContinueWatchingPlayButton))
-                                currentAdapter.setLoadingPlayMediaId(oneTapPlay.loadingMediaId)
+                        if (MediaAdaptor.update(recyclerView, it)) {
+                            if (onPlayClick != null) (recyclerView.adapter as MediaAdaptor).apply {
+                                setShowPlayButton(PrefManager.getVal(PrefName.ContinueWatchingPlayButton))
+                                setLoadingPlayMediaId(oneTapPlay.loadingMediaId)
                             }
-                            currentAdapter.notifyDataSetChanged()
                         } else {
-                            recyclerView.tag = "loaded"
                             val showPlay = onPlayClick != null &&
                                 PrefManager.getVal<Boolean>(PrefName.ContinueWatchingPlayButton)
                             val adapter = MediaAdaptor(
@@ -507,13 +504,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             updateWatchNextVisibility(items)
             if (!items.isNullOrEmpty()) {
                 val rv = binding.homeWatchNextRecyclerView
-                val currentAdapter = rv.adapter as? MediaAdaptor
-                if (currentAdapter != null && currentAdapter.type == 0 && currentAdapter.mediaList === items && rv.tag == "loaded") {
-                    currentAdapter.notifyDataSetChanged()
-                } else {
-                    rv.tag = "loaded"
-                    fill(rv, MediaAdaptor(0, items, requireActivity()))
-                }
+                if (!MediaAdaptor.update(rv, items)) fill(rv, MediaAdaptor(0, items, requireActivity()))
                 binding.homeWatchNextMore.setOnClickListener { i ->
                     MediaListViewActivity.passedMedia = items
                     val intent = Intent(i.context, MediaListViewActivity::class.java)
