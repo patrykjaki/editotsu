@@ -2599,7 +2599,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="beta_migration_folder_connected">Folder connected</string>
     <string name="beta_migration_uninstall_title">Remove Editotsu β</string>
     <string name="beta_migration_uninstall_desc">This app takes over from here, so you no longer need the beta.</string>
-    <string name="beta_migration_uninstall_desc_partial">Some extensions didn\'t transfer. Install them here first.</string>
+    <string name="beta_migration_uninstall_desc_partial">Check that your extensions work here first.</string>
     <string name="beta_migration_uninstall_action">Uninstall beta</string>
     <string name="beta_migration_done">Done</string>
     <string name="torrent_peers_none">0 peers</string>
