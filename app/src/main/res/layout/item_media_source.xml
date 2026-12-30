@@ -231,10 +231,10 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="@string/subbed"
-                app:icon="@drawable/ic_sub_cc_outline_24"
+                app:icon="@drawable/ic_round_subtitles_24"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
-                app:iconSize="18dp" />
+                app:iconSize="20dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/animeSourceDub"
@@ -247,10 +247,10 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="@string/dubbed"
-                app:icon="@drawable/ic_dub_mic_outline_24"
+                app:icon="@drawable/ic_round_mic_24"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
-                app:iconSize="18dp" />
+                app:iconSize="20dp" />
         </ani.dantotsu.others.ExpressiveSegmentGroup>
 
         <LinearLayout
