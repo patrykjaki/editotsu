@@ -208,4 +208,14 @@ class PendingProgressRulesTest {
         val queued = entry(progress = 8).copy(notes = "mine")
         assertEquals(listOf(entry(progress = 3).copy(notes = "mine")), afterEdit(listOf(queued), anilist = true))
     }
+
+    @Test
+    fun `the same episode again is not news`() {
+        val queue = listOf(entry(progress = 3))
+        assertTrue(PendingProgressRules.alreadyQueued(queue, entry(progress = 3)))
+        assertTrue(PendingProgressRules.alreadyQueued(queue, entry(progress = 2)))
+        assertFalse(PendingProgressRules.alreadyQueued(queue, entry(progress = 4)))
+        assertFalse(PendingProgressRules.alreadyQueued(queue, entry(progress = 3).copy(mediaId = 999)))
+        assertFalse(PendingProgressRules.alreadyQueued(emptyList(), entry(progress = 3)))
+    }
 }

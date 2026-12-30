@@ -28,6 +28,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.MainActivity
+import ani.dantotsu.isOnline
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
 import ani.dantotsu.blurImage
@@ -864,6 +865,7 @@ class HomeFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             model.initHomePage(forceRefresh = isPullToRefresh)
                         }
                         model.loaded = homeLoaded
+                        if (isPullToRefresh && context?.let { isOnline(it) } == false) MainActivity.showNoInternet(asked = true)
                         // Run after initHomePage so seeded banners reuse already-fetched home data.
                         val bannerJob = async(Dispatchers.IO) { model.setListImages() }
                         bannerJob.await()

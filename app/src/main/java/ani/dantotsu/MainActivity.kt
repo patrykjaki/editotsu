@@ -655,11 +655,17 @@ class MainActivity : AppCompatActivity() {
         private const val STATE_TAB = "tab"
         private const val STATE_ACCOUNT = "account"
 
-        /** "No internet connection"; on the main pages with a button to what is saved on the device. */
-        fun showNoInternet() {
-            val activity = currActivity()
+        val noInternet = ani.dantotsu.home.NoInternetNotice()
+
+        /**
+         * "No internet connection"; on the main pages with a button to what is saved on the device.
+         * [asked]: the page was pulled down, otherwise it is said once.
+         */
+        fun showNoInternet(asked: Boolean = false) {
+            val activity = currActivity() ?: return
+            if (!noInternet.due(asked, activity is MainActivity, android.os.SystemClock.elapsedRealtime())) return
             snackString(
-                (activity ?: return).getString(R.string.no_internet_connection),
+                activity.getString(R.string.no_internet_connection),
                 activity,
                 action = (activity as? MainActivity)?.let { main -> R.string.go_offline to { main.goOffline() } },
             )

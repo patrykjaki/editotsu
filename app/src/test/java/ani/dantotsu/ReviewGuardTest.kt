@@ -211,7 +211,7 @@ class ReviewGuardTest {
 
     @Test
     fun `the main pages offer the offline pages when there is no internet`() {
-        assertTrue("MainActivity.showNoInternet()" in source("home/MediaPageFragment.kt"))
+        assertTrue("MainActivity.showNoInternet(asked = pulled)" in source("home/MediaPageFragment.kt"))
         assertTrue("MainActivity.showNoInternet()" in source("connections/anilist/Anilist.kt"))
         val stories = source("connections/anilist/AnilistQueries.kt").lines().single { "\"stories\"" in it }
         assertTrue("the stories don't cover that message", "isOnline(it)" in stories)

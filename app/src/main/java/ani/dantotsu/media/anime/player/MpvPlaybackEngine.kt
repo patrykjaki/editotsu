@@ -771,6 +771,17 @@ class MpvPlaybackEngine(
         }
     }
 
+    override fun setLoop(on: Boolean) {
+        engineDispatcher.post {
+            if (!isInitialized || releaseRequested.get()) return@post
+            try {
+                mpvClient.setPropertyString("loop-file", if (on) "inf" else "no")
+            } catch (e: Exception) {
+                ani.dantotsu.util.Logger.log("MpvPlaybackEngine: setLoop failed: ${e.message}")
+            }
+        }
+    }
+
     private fun setPlaybackSpeedInternal(speed: Float) {
         try {
             mpvClient.setPropertyDouble("speed", speed.toDouble())

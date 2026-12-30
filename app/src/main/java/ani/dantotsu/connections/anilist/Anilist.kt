@@ -588,6 +588,7 @@ object Anilist {
             }
 
             anilistDisabledSignal = false
+            ani.dantotsu.MainActivity.noInternet.online()
             val hasGraphQlError = response.text.contains("\"errors\":[") ||
                 response.text.contains("\"data\":null")
             if (!isMutation && !hasGraphQlError && cacheSpec != null && cacheKey != null) {

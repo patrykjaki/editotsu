@@ -192,6 +192,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** Theme mode: what happens when a theme ends. */
     private enum class ThemeRepeat { OFF, ALL, ONE }
     private var themeRepeat = ThemeRepeat.OFF
+    private var themeLoops = false
+    /** Where the loaded song was started; the player's own loop would go back to there. */
+    private var themeStartMs = 0L
     private val sleepTimerHandler = Handler(Looper.getMainLooper())
     private val sleepTimerFire = Runnable {
         if (sleepTimer.onDeadline(java.lang.System.currentTimeMillis())) {
@@ -2874,6 +2877,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         ThemeRepeat.OFF -> themeIndex + 1
     }
 
+    /**
+     * Repeating one song goes back to the start inside the player, without loading it again. Only
+     * switched on for its last seconds: a connection lost before that still ends it and is noticed.
+     */
+    private fun loopTheme(on: Boolean) {
+        if (on == themeLoops) return
+        themeLoops = on
+        playerManager.playbackEngine?.setLoop(on)
+    }
+
     /** The next button: after the last song comes the first. */
     private fun skipTheme() = playTheme(if (themeIndex < themeTracks.lastIndex || themeRadio) themeIndex + 1 else 0)
 
@@ -3028,6 +3041,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             else -> ""
         }
         themeSwitching = false
+        themeStartMs = startMs
+        loopTheme(false)
         engine.loadMedia(
             PlaybackRequest(
                 uri = url,
@@ -3109,6 +3124,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         override fun onPositionChanged(positionMs: Long, durationMs: Long) {
             if (themeSwitching) return
             if (positionMs > 0L) themeLastPositionMs = positionMs
+            loopTheme(
+                themeRepeat == ThemeRepeat.ONE && sleepTimer.mode != SleepTimer.Mode.EndOfEpisode &&
+                    themeStartMs == 0L && ThemeQueue.nearEnd(positionMs, durationMs)
+            )
             this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
 

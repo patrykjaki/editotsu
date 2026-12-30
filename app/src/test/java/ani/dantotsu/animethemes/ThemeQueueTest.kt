@@ -196,4 +196,11 @@ class ThemeQueueTest {
         assertEquals(listOf(2, 1), queue.map { it.version })
         assertEquals("https://v/v2-nc.webm", queue[0].url)
     }
+
+    @Test
+    fun `one song repeats inside the player only from its last seconds`() {
+        assertFalse(ThemeQueue.nearEnd(40_000, 90_000))
+        assertTrue(ThemeQueue.nearEnd(88_000, 90_000))
+        assertFalse(ThemeQueue.nearEnd(0, 0))
+    }
 }

@@ -568,7 +568,7 @@
     <string name="pip_rewind">Rewind %1$d s</string>
     <string name="pip_forward">Forward %1$d s</string>
     <string name="skip_time">Skip button time</string>
-    <string name="skip_time_info">How far the skip button jumps. 0 hides it.</string>
+    <string name="skip_time_info">How far the skip button jumps</string>
     <string name="show_cast_button">Show Cast button</string>
     <string name="show_cast_button_info">Requires \"Web Video Caster\" app to cast.</string>
     <string name="picture_in_picture">Picture in picture</string>
@@ -782,7 +782,7 @@
     <string name="mark_read_up_to">Mark read up to chapter %1$s?</string>
     <string name="mark_read">Mark read</string>
     <string name="setting_progress">Setting progress to %1$d</string>
-    <string name="progress_sync_later">Progress %1$d not saved to the tracker. It will sync when online</string>
+    <string name="progress_sync_later">Progress %1$d saved, syncs later</string>
     <string name="congrats_vro">Congrats vro</string>
     <string name="please_reload">Try reloading</string>
     <string name="copied_text">Copied "%1$s"</string>

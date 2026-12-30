@@ -117,6 +117,7 @@ fun updateProgress(media: Media, number: String) {
                         anilistOk = anilistOk,
                         malOk = malOk,
                     )
+                    val known = decision.queue?.let { PendingProgressRules.alreadyQueued(PendingProgressStore.read(), it) } == true
                     PendingProgressStore.update { list ->
                         val raised = if (decision.advanceLocal) {
                             PendingProgressRules.raiseQueuedProgress(list, media.id, a)
@@ -133,7 +134,7 @@ fun updateProgress(media: Media, number: String) {
                         } else {
                             toast(currContext()?.getString(R.string.setting_progress, a))
                         }
-                    } else {
+                    } else if (!known) {
                         toast(currContext()?.getString(R.string.progress_sync_later, a))
                     }
                     if (decision.queue != null && !(rescueMode && malOk)) {

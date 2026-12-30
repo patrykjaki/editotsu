@@ -66,6 +66,10 @@ object PendingProgressRules {
         ListEntry.Unknown -> target > 0
     }
 
+    /** Leaving the player or opening a menu saves the same episode again; that is said only once. */
+    fun alreadyQueued(queue: List<PendingProgressUpdate>, update: PendingProgressUpdate): Boolean =
+        queue.any { it.mediaId == update.mediaId && it.isAnime == update.isAnime && (it.progress ?: -1) >= (update.progress ?: -1) }
+
     data class Decision(
         /** Set media.userProgress and show "Setting progress to N". */
         val advanceLocal: Boolean,

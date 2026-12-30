@@ -177,6 +177,9 @@ object ThemeQueue {
     fun endedEarly(positionMs: Long, durationMs: Long): Boolean =
         durationMs > 0L && positionMs < durationMs - 3_000L
 
+    /** The last seconds, where stopping is a normal end. */
+    fun nearEnd(positionMs: Long, durationMs: Long): Boolean = durationMs > 0L && !endedEarly(positionMs, durationMs)
+
     data class Attempt(val url: String, val delayMs: Long)
 
     /**

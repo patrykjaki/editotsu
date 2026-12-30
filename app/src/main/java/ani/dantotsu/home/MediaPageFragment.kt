@@ -211,7 +211,7 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
         }
         if (pulled) header.restoreLoadedSkeletons()
         model.loaded = loaded
-        if ((pulled || !loaded) && !isOnline(context)) MainActivity.showNoInternet()
+        if ((pulled || !loaded) && !isOnline(context)) MainActivity.showNoInternet(asked = pulled)
     }
 
     override fun onResume() {
