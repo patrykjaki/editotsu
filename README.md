@@ -50,6 +50,12 @@ Get the APK from [Releases](https://github.com/patrykjaki/editotsu/releases/late
 >
 > Editotsu has no server of its own and comes without warranty. Crash reports and analytics are off. The services it talks to are in the [privacy policy](privacy_policy.md).
 
+## Join the community
+
+Get help, share your setup and see what's coming next.
+
+<a href="https://discord.gg/eSbwDzfHSH"><img src=".github/assets/discord.svg" alt="Discord" height="40"></a>
+
 ## Contribute
 
 Report bugs and suggest ideas in the [issues](https://github.com/patrykjaki/editotsu/issues) or on [Discord](https://discord.gg/eSbwDzfHSH). Please open an issue before you start on a large pull request.
