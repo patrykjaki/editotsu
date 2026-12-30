@@ -333,4 +333,21 @@ class ReviewGuardTest {
         assertTrue("tellProgress(R.string.progress_sync_later," in update)
         assertFalse("toast(currContext()?.getString(R.string.progress_sync_later" in update)
     }
+
+    /** Leaving the player laid out the title page again after its Songs tab was gone: the posted work crashed the app. */
+    @Test
+    fun `the songs tab asks nothing of itself in posted work`() {
+        val place = source("animethemes/MediaThemesFragment.kt").substringAfter("val placeMiniBar = {").substringBefore("val pillMoved")
+        assertFalse("resources" in place || "requireContext" in place || "requireActivity" in place)
+        assertTrue("_binding?." in place)
+    }
+
+    /** Subtitles stopped at the first text with an empty line in it, saved and streamed. */
+    @Test
+    fun `subtitle files are repaired before ffmpeg reads them`() {
+        val downloader = source("addons/download/NativeVideoDownloader.kt")
+        assertTrue("WebVttRepair.repair(" in downloader.substringAfter("private fun saveSubtitle("))
+        assertEquals(3, downloader.split("saveSubtitle(").size - 1)
+        assertTrue("repaired = content != original" in source("media/anime/player/PlayerSubtitleManager.kt"))
+    }
 }

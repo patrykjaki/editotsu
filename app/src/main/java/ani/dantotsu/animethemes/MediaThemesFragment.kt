@@ -65,14 +65,16 @@ class MediaThemesFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val activity = requireActivity() as MediaDetailsActivity
         val anchor = activity.binding.mediaBottomBarContainer ?: activity.binding.commentMessageContainer
         binding.themesScroll.setBaseline(anchor, includeSystemNavBar = anchor != activity.binding.mediaBottomBarContainer)
-        val extraMiniPad = (84 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val extraMiniPad = (84 * density).toInt()
         // The space from the bottom up to the navigation pill. The comment box above the pill comes and
         // goes in the same container, so the container's own height doesn't tell.
         val placeMiniBar = {
-            // on wide screens the pill stands at the side, outside this container
-            val pillTop = activity.navBar.takeIf { it.parent === anchor }?.top ?: 0
-            val space = anchor.height - pillTop + (8 * resources.displayMetrics.density).toInt()
+            // Posted: the page may be gone by the time this runs, so nothing here asks the fragment.
             _binding?.themeMiniBar?.root?.let { bar ->
+                // on wide screens the pill stands at the side, outside this container
+                val pillTop = activity.navBar.takeIf { it.parent === anchor }?.top ?: 0
+                val space = anchor.height - pillTop + (8 * density).toInt()
                 if (bar.marginBottom != space) {
                     bar.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = space }
                 }
