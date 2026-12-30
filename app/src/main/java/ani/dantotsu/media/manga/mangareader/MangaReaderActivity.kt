@@ -1413,7 +1413,7 @@ class MangaReaderActivity : AppCompatActivity() {
             val nextKey = chaptersArr.getOrNull(currentChapterIndex + 1)
             val nextChapter = nextKey?.let { chapters[it] }
             val selected = media.selected
-            if (nextChapter != null && selected != null) {
+            if (nextChapter != null && selected != null && mayLoad(nextChapter)) {
                 scope.launch(Dispatchers.IO) {
                     loading = true
                     try {
@@ -1755,10 +1755,29 @@ class MangaReaderActivity : AppCompatActivity() {
         previousChapterIndex(index, chaptersArr.size)?.let { chapters[chaptersArr[it]] }
 
     private val loadingChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val failedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Scrolling doesn't ask again for a chapter that failed while there is still no internet. */
+    private fun mayLoad(target: MangaChapter): Boolean =
+        target.uniqueNumber() !in failedChapters || isOnline(this)
+
+    private fun showLoad(target: MangaChapter, failed: Boolean) {
+        val key = target.uniqueNumber()
+        if (failed) failedChapters.add(key) else failedChapters.remove(key)
+        // not from inside a scroll or a layout, where the list can't change
+        binding.mangaReaderRecycler.post {
+            if (!isFinishing && !isDestroyed) imageAdapter?.showLoad(target, failed)
+        }
+    }
+
+    fun retryChapter(target: MangaChapter, previous: Boolean) {
+        failedChapters.remove(target.uniqueNumber())
+        if (previous) preloadChapterAndPrepend(target) else preloadChapterAndAppend(target)
+    }
 
     private fun preloadChapterAndAppend(targetChapter: MangaChapter) {
         val chapterKey = targetChapter.uniqueNumber()
-        if (loadingChapters.contains(chapterKey)) return
+        if (loadingChapters.contains(chapterKey) || !mayLoad(targetChapter)) return
 
         val afterNextChapter = nextChapterOf(chaptersArr.indexOf(chapterKey))
 
@@ -1772,9 +1791,11 @@ class MangaReaderActivity : AppCompatActivity() {
         }
 
         loadingChapters.add(chapterKey)
+        showLoad(targetChapter, failed = false)
         scope.launch(Dispatchers.IO) {
             try {
                 model.loadMangaChapterImages(targetChapter, media.selected!!, false)
+                showLoad(targetChapter, failed = targetChapter.images().isEmpty())
                 withContext(Dispatchers.Main) {
                     if (targetChapter.images().isNotEmpty()) {
                         imageAdapter?.appendChapter(targetChapter, afterNextChapter)
@@ -1790,7 +1811,7 @@ class MangaReaderActivity : AppCompatActivity() {
 
     private fun preloadChapterAndPrepend(targetChapter: MangaChapter) {
         val chapterKey = targetChapter.uniqueNumber()
-        if (loadingChapters.contains(chapterKey)) return
+        if (loadingChapters.contains(chapterKey) || !mayLoad(targetChapter)) return
 
         val beforePrevChapter = previousChapterOf(chaptersArr.indexOf(chapterKey))
 
@@ -1826,9 +1847,11 @@ class MangaReaderActivity : AppCompatActivity() {
         }
 
         loadingChapters.add(chapterKey)
+        showLoad(targetChapter, failed = false)
         scope.launch(Dispatchers.IO) {
             try {
                 model.loadMangaChapterImages(targetChapter, media.selected!!, false)
+                showLoad(targetChapter, failed = targetChapter.images().isEmpty())
                 withContext(Dispatchers.Main) {
                     if (targetChapter.images().isNotEmpty()) {
                         applyPrepend()
