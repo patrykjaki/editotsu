@@ -372,6 +372,7 @@
     <string name="downloads">Downloads</string>
     <string name="offline_mode">Offline mode</string>
     <string name="go_online">Go online</string>
+    <string name="go_offline">Go offline</string>
     <string name="settings">Settings</string>
     <string name="extensions">Extensions</string>
     <!-- Extensions screen redesign (feature/extensions-redesign) -->
@@ -842,10 +843,12 @@
     <string name="rescue_mode_prompt_message">AniList seems to be down. Turn on Rescue mode and use MyAnimeList until it\'s back? Your progress is kept and sent to AniList later.</string>
     <string name="rescue_mode_enable">Enable rescue mode</string>
     <string name="rescue_mode_active">Rescue mode active (MAL)</string>
-    <string name="syncing_progress">Syncing %1$d pending updates to AniList…</string>
+    <string name="syncing_progress">Syncing your progress…</string>
+    <string name="progress_synced">Progress synced</string>
+    <string name="progress_sync_failed">Couldn\'t sync progress. Retrying soon.</string>
     <string name="syncing_deletions">Syncing %1$d pending deletions to AniList…</string>
     <string name="sync_complete">All progress synced to AniList!</string>
-    <string name="sync_partial">%1$d updates could not be synced yet</string>
+    <string name="sync_partial">Couldn\'t sync some changes yet</string>
     <string name="failed_to_load_data">Failed to load saved data of %1$d</string>
     <string name="access_not_available">Wasn\'t able to get access</string>
     <string name="mal_login_uri_not_found">MAL login link didn\'t open correctly</string>
@@ -1529,11 +1532,10 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="settings_section_covers">Covers</string>
     <string name="settings_section_title_pages">Anime and manga pages</string>
     <string name="player_swipes">Swipe controls</string>
-    <string name="player_swipes_where">Where you swipe</string>
-    <string name="player_swipes_brightness_volume">Left half: brightness, right half: volume</string>
-    <string name="player_swipes_volume_brightness">Left half: volume, right half: brightness</string>
-    <string name="player_swipes_volume">Both halves: volume</string>
-    <string name="player_swipes_brightness">Both halves: brightness</string>
+    <string name="player_swipes_brightness_volume">Brightness bar left, volume bar right</string>
+    <string name="player_swipes_volume_brightness">Volume bar left, brightness bar right</string>
+    <string name="player_swipes_volume">Volume on both sides</string>
+    <string name="player_swipes_brightness">Brightness on both sides</string>
     <string name="player_swipes_short_brightness_volume">Brightness · volume</string>
     <string name="player_swipes_short_volume_brightness">Volume · brightness</string>
     <string name="player_swipes_short_volume">Volume (both)</string>

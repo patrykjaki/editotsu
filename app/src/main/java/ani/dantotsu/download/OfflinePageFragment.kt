@@ -19,6 +19,7 @@ import androidx.core.view.marginBottom
 import androidx.core.view.updatePadding
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import ani.dantotsu.R
 import ani.dantotsu.bottomBarOrNull
 import ani.dantotsu.databinding.FragmentOfflinePageBinding
@@ -35,6 +36,9 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.statusBarHeight
 import com.google.android.material.color.MaterialColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A page of titles that are on the device: search, grid or list, pull to refresh, empty state.
@@ -208,6 +212,15 @@ abstract class OfflinePageFragment : Fragment(), TabScrollable {
         R.string.offline_empty_search_title,
         getString(R.string.offline_empty_search_body, query),
     )
+
+    /** Opens a download as the title it was saved from: its list entry, progress and pictures come along. */
+    protected fun openDownload(download: DownloadedType, unreadable: () -> Unit) {
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val media = withContext(Dispatchers.IO) { loadSavedMedia(context, download) }
+            if (media == null) unreadable() else openMedia(media)
+        }
+    }
 
     protected fun openMedia(media: Media) {
         val act = activity ?: return

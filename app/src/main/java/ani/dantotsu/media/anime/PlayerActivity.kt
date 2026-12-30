@@ -740,7 +740,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
         episodes = eps.toMutableMap()
         videoInfo = playerView.findViewById(R.id.exo_video_info)
-        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
+        videoInfo.doAfterTextChanged { PlayerButtons.showInfoDot(playerView) }
         model.watchSources = if (media.isAdult) HAnimeSources else AnimeSources
 
         model.epChanged.observe(this) {
@@ -1704,11 +1704,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 delay(1_000L)
             }
         }
-    }
-
-    /** Shows [dot] only while this has something to say. */
-    private fun TextView.dotBefore(dot: View) {
-        doAfterTextChanged { dot.isVisible = isVisible && !it.isNullOrEmpty() && animeTitle.text.isNotEmpty() }
     }
 
     /** Looks up the show's themes (cache first) for the now-playing chip; no lookup offline. */
@@ -2757,7 +2752,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         title = themeAnime
         animeTitle.text = themeAnime
         videoInfo = playerView.findViewById(R.id.exo_video_info)
-        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
+        videoInfo.doAfterTextChanged { PlayerButtons.showInfoDot(playerView) }
         videoInfo.isVisible = true // songs report loading and errors here
         // Episode-only controls.
         listOf<View>(
@@ -2882,8 +2877,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** The next button: after the last song comes the first. */
     private fun skipTheme() = playTheme(if (themeIndex < themeTracks.lastIndex || themeRadio) themeIndex + 1 else 0)
 
-    /** The list is over: back to its first song, ready to play. The ended one is unloaded and would stay black. */
-    private fun endThemes() = playTheme(0, wait = true)
+    /** Shuffle ran dry: back to the first song, ready to play. The ended one is unloaded and would stay black. */
+    private fun backToFirstTheme() = playTheme(0, wait = true)
 
     private fun bindThemeButtons(animate: Boolean = false) {
         val track = themeTracks.getOrNull(themeIndex) ?: return
@@ -3107,7 +3102,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     /** Shuffle found nothing more; a song that still plays goes on. */
     private fun radioOver() {
-        if (playerManager.playbackEngine?.playbackState is PlaybackState.Ended) endThemes()
+        if (playerManager.playbackEngine?.playbackState is PlaybackState.Ended) backToFirstTheme()
     }
 
     private val themeListener = object : PlaybackListener {
@@ -3137,7 +3132,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                         playTheme(nextThemeIndex().takeIf { it in themeTracks.indices } ?: 0, wait = true)
                     }
                     else if (nextThemeIndex() in themeTracks.indices || themeRadio) playTheme(nextThemeIndex())
-                    else endThemes()
+                    // Repeat is off and the list is over.
+                    else finish()
                 }
                 is PlaybackState.Error -> onThemeError(state.error.message)
                 else -> Unit

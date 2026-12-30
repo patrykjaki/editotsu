@@ -361,14 +361,11 @@ class MainActivity : AppCompatActivity() {
         val launched = fresh && handleIncomingExtras(intent)
         val offlineMode: Boolean = PrefManager.getVal(PrefName.OfflineMode)
         if (!isOnline(this)) {
-            val goOffline = {
+            val startOffline = {
                 snackString(this@MainActivity.getString(R.string.no_internet_connection))
-                startActivity(Intent(this, NoInternet::class.java))
-                // The online shell has loaded nothing; don't leave it under the offline one.
-                // A VIEW intent (file restore, repo link) keeps its dialog here, so that case stays.
-                if (Intent.ACTION_VIEW != intent.action) finish()
+                goOffline()
             }
-            if (fresh) goOffline() else whenShown(goOffline)
+            if (fresh) startOffline() else whenShown(startOffline)
         } else if (!offlineMode) {
             val model: AnilistHomeViewModel by viewModels()
 
@@ -645,9 +642,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * To the offline pages. They come back by themselves once there is internet, so nothing stays under
+     * them; only a VIEW intent (file restore, repo link) keeps its dialog here.
+     */
+    fun goOffline() {
+        startActivity(Intent(this, NoInternet::class.java))
+        if (Intent.ACTION_VIEW != intent.action) finish()
+    }
+
     companion object {
         private const val STATE_TAB = "tab"
         private const val STATE_ACCOUNT = "account"
+
+        /** "No internet connection"; on the main pages with a button to what is saved on the device. */
+        fun showNoInternet() {
+            val activity = currActivity()
+            snackString(
+                (activity ?: return).getString(R.string.no_internet_connection),
+                activity,
+                action = (activity as? MainActivity)?.let { main -> R.string.go_offline to { main.goOffline() } },
+            )
+        }
 
         /** Back to the online app; the offline task is replaced, so toggling doesn't stack pages. */
         fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(

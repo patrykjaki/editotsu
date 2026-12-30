@@ -121,6 +121,17 @@ class PendingProgressRulesTest {
     }
 
     @Test
+    fun `a tracker that could not be reached never uses up the tries`() {
+        val e = entry().copy(failedAttempts = PendingProgressRules.MAX_FAILED_ATTEMPTS - 1)
+        val unreached = PendingProgressRules.answer(false, reachable = false)
+        assertEquals(e, PendingProgressRules.afterSyncRun(e, anilistOk = unreached, malOk = null))
+        assertEquals(false, PendingProgressRules.answer(false, reachable = true))
+        assertEquals(true, PendingProgressRules.answer(true, reachable = false))
+        // neither do the quick retries after a failed run
+        assertEquals(e, PendingProgressRules.afterSyncRun(e, anilistOk = false, malOk = null, countFailure = false))
+    }
+
+    @Test
     fun `entry is dropped after too many failed runs`() {
         val e = entry().copy(failedAttempts = PendingProgressRules.MAX_FAILED_ATTEMPTS - 1)
         assertNull(PendingProgressRules.afterSyncRun(e, anilistOk = false, malOk = null))

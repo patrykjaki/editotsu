@@ -204,18 +204,25 @@ object PendingProgressRules {
         if (results.containsKey(entry)) results[entry] else entry
     }
 
-    /** What is left of [update] after one sync run; null when nothing is left or it gave up. */
+    /** A tracker that could not be reached did not refuse the edit: as if it was not asked. */
+    fun answer(ok: Boolean?, reachable: Boolean): Boolean? = ok.takeUnless { it == false && !reachable }
+
+    /**
+     * What is left of [update] after one sync run; null when nothing is left or it gave up.
+     * [countFailure] is false for the quick retries after a run.
+     */
     fun afterSyncRun(
         update: PendingProgressUpdate,
         anilistOk: Boolean?,
         malOk: Boolean?,
+        countFailure: Boolean = true,
     ): PendingProgressUpdate? {
         var u = update
         if (anilistOk == true) u = u.copy(anilistDone = true)
         if (malOk == true) u = u.copy(malPending = false)
         if (u.isComplete) return null
         val failed = anilistOk == false || malOk == false
-        if (failed) u = u.copy(failedAttempts = u.failedAttempts + 1)
+        if (failed && countFailure) u = u.copy(failedAttempts = u.failedAttempts + 1)
         return if (u.failedAttempts >= MAX_FAILED_ATTEMPTS) null else u
     }
 }

@@ -26,6 +26,7 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistMediaPageViewModel
 import ani.dantotsu.connections.anilist.getUserId
 import ani.dantotsu.databinding.FragmentMediaPageBinding
+import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.ProgressAdapter
@@ -210,6 +211,7 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
         }
         if (pulled) header.restoreLoadedSkeletons()
         model.loaded = loaded
+        if ((pulled || !loaded) && !isOnline(context)) MainActivity.showNoInternet()
     }
 
     override fun onResume() {

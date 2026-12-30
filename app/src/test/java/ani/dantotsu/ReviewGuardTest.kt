@@ -200,12 +200,36 @@ class ReviewGuardTest {
         assertTrue("whatever happened", "restoreRows(b" in end)
     }
 
+    /** As a file of its own it had another id: no list entry, no cover, and every episode started at 0:00. */
     @Test
-    fun `the last song of a list does not leave a black screen`() {
+    fun `a download opened from the local page is the title it was saved from`() {
+        val local = source("offline/LocalFragment.kt")
+        val click = local.substringAfter("override fun onItemClick(").substringBefore("\n    }")
+        assertTrue("openDownload(download, asFiles)" in click)
+        assertTrue("loadOfflineItem(" in local.substringAfter("private fun downloadedItems("))
+    }
+
+    @Test
+    fun `the main pages offer the offline pages when there is no internet`() {
+        assertTrue("MainActivity.showNoInternet()" in source("home/MediaPageFragment.kt"))
+        assertTrue("MainActivity.showNoInternet()" in source("connections/anilist/Anilist.kt"))
+        val main = source("MainActivity.kt")
+        assertTrue("R.string.go_offline to { main.goOffline() }" in main)
+        assertTrue("NoInternet::class.java" in main.substringAfter("fun goOffline()").substringBefore("companion object"))
+    }
+
+    @Test
+    fun `a saved episode keeps its description`() {
+        val row = source("media/anime/EpisodeAdapters.kt").substringAfterLast("downloadedEpisodes.contains(episodeNumber)) {")
+        assertTrue("itemEpisodeDesc.isVisible = !desc.isNullOrBlank()" in row.substringBefore("setImageResource"))
+    }
+
+    @Test
+    fun `after the last song the player closes and leaves no black screen`() {
         val player = source("media/anime/PlayerActivity.kt")
         val end = player.substringAfter("private val themeListener").substringAfter("is PlaybackState.Ended ->")
             .substringBefore("is PlaybackState.Error")
-        assertTrue("back to the first song", "else endThemes()" in end)
+        assertTrue("repeat off ends the list", "else finish()" in end)
         assertTrue("the sleep timer leaves one ready too", "wait = true" in end.substringAfter("sleep_timer_stopped"))
         val load = player.substringAfter("private fun loadTheme(").substringBefore("\n    }")
         assertTrue("it waits for play", "if (themeWaits)" in load)

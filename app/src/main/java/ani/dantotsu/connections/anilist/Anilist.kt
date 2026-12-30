@@ -8,6 +8,7 @@ import ani.dantotsu.R
 import ani.dantotsu.client
 import ani.dantotsu.connections.comments.CommentsAPI
 import ani.dantotsu.currContext
+import ani.dantotsu.isOnline
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -621,13 +622,18 @@ object Anilist {
         } catch (e: Exception) {
             // Upstream edb1a9eb: timeouts are transient; only host/connect
             // failures mean Anilist is down.
-            if (shouldSignalAnilistDown(e)) {
+            // Without internet nothing is known about AniList.
+            val online = currContext()?.let { isOnline(it) } != false
+            if (shouldSignalAnilistDown(e) && online) {
                 anilistDisabledSignal = true
             }
             if (lastError == null) {
                 lastError = e.message
             }
-            if (show) snackString(anilistErrorMessage(e.message.orEmpty()))
+            if (show) {
+                if (online) snackString(anilistErrorMessage(e.message.orEmpty()))
+                else ani.dantotsu.MainActivity.showNoInternet()
+            }
             Logger.log("Anilist Query Error: ${e.message}")
             null
         }

@@ -72,15 +72,8 @@ abstract class DownloadsPageFragment(
         // A manga and a novel often share their title.
         val type = MediaType.fromText(item.type)
         val download = downloads().firstOrNull { it.type == type && it.titleName.compareName(item.title) }
-        if (download == null) {
-            snackString("Couldn't open this download")
-            return
-        }
-        val context = requireContext().applicationContext
-        viewLifecycleOwner.lifecycleScope.launch {
-            val media = withContext(Dispatchers.IO) { loadSavedMedia(context, download) }
-            if (media == null) snackString("Couldn't open this download") else openMedia(media)
-        }
+        val unreadable = { snackString("Couldn't open this download"); Unit }
+        if (download == null) unreadable() else openDownload(download, unreadable)
     }
 
     override val onItemLongClick: (OfflineItem) -> Unit = { item ->

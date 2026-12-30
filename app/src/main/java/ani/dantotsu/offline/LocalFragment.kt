@@ -1,6 +1,7 @@
 package ani.dantotsu.offline
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -14,6 +15,7 @@ import ani.dantotsu.download.DownloadedType
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.OfflineItem
 import ani.dantotsu.download.OfflinePageFragment
+import ani.dantotsu.download.loadOfflineItem
 import ani.dantotsu.download.savedImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaTabs
@@ -141,7 +143,21 @@ class LocalFragment : OfflinePageFragment() {
         binding.animeSearchBarText.hint = getString(currentMode.searchHint)
     }
 
-    override fun onItemClick(item: OfflineItem) = openMedia(mediaOf(item, currentMode))
+    override fun onItemClick(item: OfflineItem) {
+        val mode = currentMode
+        val asFiles = { openMedia(mediaOf(item, mode)) }
+        val download = item.takeIf { it.type == DOWNLOADED }?.let { downloaded ->
+            downloads(DownloadsManager(requireContext().applicationContext), mode)
+                .firstOrNull { it.titleName == downloaded.folderName }
+        }
+        if (download == null) asFiles() else openDownload(download, asFiles)
+    }
+
+    private fun downloads(manager: DownloadsManager, mode: LocalMediaType): List<DownloadedType> = when (mode) {
+        LocalMediaType.ANIME -> manager.animeDownloadedTypes
+        LocalMediaType.MANGA -> manager.mangaDownloadedTypes
+        LocalMediaType.NOVEL -> listOf()
+    }
 
     override fun onDestroyView() {
         bindingOrNull?.total?.removeCallbacks(scanningLabel)
@@ -201,7 +217,8 @@ class LocalFragment : OfflinePageFragment() {
             return showItems(it, fadeIn = false)
         }
         showScanning()
-        val downloads = DownloadsManager(requireContext().applicationContext)
+        val context = requireContext().applicationContext
+        val manager = DownloadsManager(context)
         scanJob = Job()
         CoroutineScope(Dispatchers.IO + scanJob).launch {
             val found = try {
@@ -210,12 +227,7 @@ class LocalFragment : OfflinePageFragment() {
                     LocalMediaType.MANGA -> localBooks(localMangaSource, mode)
                     LocalMediaType.NOVEL -> localBooks(localNovelSource, mode)
                 }
-                val downloaded = when (mode) {
-                    LocalMediaType.ANIME -> downloads.animeDownloadedTypes
-                    LocalMediaType.MANGA -> downloads.mangaDownloadedTypes
-                    LocalMediaType.NOVEL -> listOf()
-                }
-                (downloadedItems(downloaded, mode) + files).distinctBy { it.title.trim().lowercase() }
+                (downloadedItems(context, downloads(manager, mode), mode) + files).distinctBy { it.title.trim().lowercase() }
             } catch (e: Exception) {
                 Logger.log("Error scanning local ${mode.folder}: ${e.message}")
                 Logger.log(e)
@@ -274,14 +286,16 @@ class LocalFragment : OfflinePageFragment() {
         author = author,
     )
 
-    private fun downloadedItems(downloads: List<DownloadedType>, mode: LocalMediaType) =
+    private fun downloadedItems(context: Context, downloads: List<DownloadedType>, mode: LocalMediaType) =
         downloads.groupBy { it.titleName }.map { (title, parts) ->
+            val saved = loadOfflineItem(context, parts.first())
             OfflineItem(
                 title = title,
-                type = "downloaded",
+                type = DOWNLOADED,
                 unit = mode.unit,
                 total = parts.size.toString(),
-                image = savedImage("cover", title)?.let(Uri::parse),
+                image = saved.image ?: savedImage("cover", title)?.let(Uri::parse),
+                banner = saved.banner,
                 folderName = title,
             )
         }
@@ -318,6 +332,8 @@ class LocalFragment : OfflinePageFragment() {
     }
 
     companion object {
+        private const val DOWNLOADED = "downloaded"
+
         /** Finished scans, kept until the page is pulled to refresh or the folder changes. */
         private val scanned = java.util.concurrent.ConcurrentHashMap<LocalMediaType, List<OfflineItem>>()
     }
