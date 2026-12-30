@@ -455,6 +455,8 @@ class MangaReaderActivity : AppCompatActivity() {
                 "${media.id}_${chaptersArr[currentChapterIndex]}",
                 currentChapterPage
             )
+            // still here until the other chapter has loaded
+            binding.mangaReaderChapterSelect.setSelection(currentChapterIndex)
             ChapterLoaderDialog.newInstance(chapters[chaptersArr[index]]!!)
                 .show(supportFragmentManager, "dialog")
         }

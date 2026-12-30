@@ -70,12 +70,16 @@ object AniSkip {
  * negative or non-finite ranges and order deterministically by start.
  * Valid data passes through unchanged.
  */
-internal fun List<AniSkip.Stamp>.sanitizedStamps(): List<AniSkip.Stamp> =
+internal fun List<AniSkip.Stamp>.sanitizedStamps(durationSec: Long? = null): List<AniSkip.Stamp> =
     filter {
         val s = it.interval.startTime
         val e = it.interval.endTime
-        s.isFinite() && e.isFinite() && s >= 0 && e > s
+        s.isFinite() && e.isFinite() && s >= 0 && e > s && !isMisplacedEnding(it.skipType, s, durationSec)
     }.sortedBy { it.interval.startTime }
+
+/** An "ending" in the first half is a wrong entry: skipping it would jump over the story. */
+internal fun isMisplacedEnding(type: String, start: Double, durationSec: Long?): Boolean =
+    (type == "ed" || type == "mixed-ed") && durationSec != null && durationSec > 0 && start < durationSec / 2.0
 
 /**
  * MAX MERGE M5 correction: silent null-on-error for suspend mapper

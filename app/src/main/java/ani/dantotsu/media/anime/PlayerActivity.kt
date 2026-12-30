@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.download.playableVideo
 import ani.dantotsu.media.anime.player.LivelyControls
 import ani.dantotsu.media.anime.player.PlayerDress
 import ani.dantotsu.media.anime.player.PlayerLook
@@ -1232,16 +1233,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             val episodeName = ext.server.name.split("/").last()
             val directory = ani.dantotsu.download.DownloadsManager.getSubDirectory(this, ani.dantotsu.media.MediaType.ANIME, false, titleName, episodeName)
             if (directory != null) {
-                val file = directory.listFiles()?.firstOrNull {
-                    it.isFile && !it.name.orEmpty().contains("subtitle", ignoreCase = true) && !it.name.orEmpty().startsWith(".") &&
-                    (it.name?.endsWith(".mp4", ignoreCase = true) == true ||
-                     it.name?.endsWith(".mkv", ignoreCase = true) == true ||
-                     it.name?.endsWith(".webm", ignoreCase = true) == true ||
-                     it.name?.endsWith(".ts", ignoreCase = true) == true ||
-                     it.type?.startsWith("video/") == true)
-                } ?: directory.listFiles()?.firstOrNull {
-                    it.isFile && !it.name.orEmpty().contains("subtitle", ignoreCase = true) && !it.name.orEmpty().startsWith(".")
-                }
+                val file = directory.playableVideo()
                 if (file != null) {
                     video?.file?.url = file.uri.toString()
                 }

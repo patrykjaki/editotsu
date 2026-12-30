@@ -2,7 +2,9 @@ package ani.dantotsu.parsers
 
 import android.content.Context
 import ani.dantotsu.FileUrl
+import ani.dantotsu.R
 import ani.dantotsu.currContext
+import ani.dantotsu.isOnline
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.SubtitleDownloader
 import ani.dantotsu.media.anime.player.ExtensionMpvArgs
@@ -604,6 +606,7 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             try {
                 Logger.log("source.name " + source.name)
                 val res = source.getPageList(sChapter)
+                if (res.isEmpty()) snackString(currContext()?.getString(R.string.error_loading_data, sChapter.name))
                 val reIndexedPages =
                     res.mapIndexed { index, page -> Page(index, page.url, page.imageUrl, page.uri) }
 
@@ -630,11 +633,18 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             } catch (e: Throwable) {
                 currentCoroutineContext().ensureActive()
                 Logger.log("loadImages Exception: $e")
-                snackString("Failed to load images: $e")
+                snackString(pagesFailed(e))
                 emptyList()
             }
         }
         return ret
+    }
+
+    /** Why a chapter has no pages, in words for the reader. The source's own message can say what to do. */
+    private fun pagesFailed(e: Throwable): String? {
+        val context = currContext() ?: return e.localizedMessage
+        return if (!isOnline(context)) context.getString(R.string.no_internet_connection)
+        else context.getString(R.string.error_loading_data, e.localizedMessage ?: e.javaClass.simpleName)
     }
 
     suspend fun imageList(sChapter: SChapter): List<ImageData> {
@@ -671,7 +681,7 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             } catch (e: Throwable) {
                 currentCoroutineContext().ensureActive()
                 Logger.log("loadImages Exception: $e")
-                snackString("Failed to load images: $e")
+                snackString(pagesFailed(e))
                 emptyList()
             }
         }

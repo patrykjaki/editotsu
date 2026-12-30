@@ -75,7 +75,7 @@ class AniskipCsvFallback(context: Context) {
 
         /**
          * Deterministic per-type selection over raw provider rows:
-         * 1. discard invalid ranges (reversed/negative/non-finite);
+         * 1. discard invalid ranges (reversed/negative/non-finite) and endings in the first half;
          * 2. when any non-negative-vote row exists, negative rows lose;
          * 3. prefer the candidate whose episode_length is closest to the
          *    known playback duration (unknown lengths rank last);
@@ -93,7 +93,8 @@ class AniskipCsvFallback(context: Context) {
             return rows.groupBy { it.skipType }.values.mapNotNull { group ->
                 var pool = group.filter {
                     it.start.isFinite() && it.end.isFinite() &&
-                        it.start >= 0 && it.end > it.start
+                        it.start >= 0 && it.end > it.start &&
+                        !isMisplacedEnding(it.skipType, it.start, durationSec)
                 }
                 if (pool.isEmpty()) return@mapNotNull null
                 if (pool.any { it.votes >= 0 }) {

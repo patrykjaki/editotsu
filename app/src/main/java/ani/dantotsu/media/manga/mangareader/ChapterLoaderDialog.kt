@@ -18,6 +18,7 @@ import ani.dantotsu.media.MediaDetailsViewModel
 import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.manga.MangaChapter
 import ani.dantotsu.others.getSerialized
+import ani.dantotsu.parsers.DynamicMangaParser
 import ani.dantotsu.tryWith
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -65,7 +66,8 @@ class ChapterLoaderDialog : BottomSheetDialogFragment() {
                                 )
                                 activity.startActivity(intent)
                             }
-                        } else {
+                        } else if (model.mangaReadSources?.get(selected.sourceIndex) !is DynamicMangaParser) {
+                            // an extension has already said why
                             ani.dantotsu.snackString(activity.getString(R.string.error_loading_data, chp.title ?: chp.number))
                         }
                     }

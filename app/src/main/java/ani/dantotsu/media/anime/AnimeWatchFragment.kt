@@ -33,6 +33,7 @@ import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
 import ani.dantotsu.databinding.FragmentMediaSourceBinding
 import ani.dantotsu.download.DownloadedType
+import ani.dantotsu.download.SavedCopy
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.download.DownloadsManager.Companion.getSubDirectory
@@ -413,7 +414,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
             media = media,
             i = targetKey,
             manager = fm,
-            forcePicker = forcePicker,
+            // nothing remembered to stream is no reason to ask when the file is here
+            forcePicker = forcePicker && episodes[targetKey]?.let { SavedCopy.of(media, it) } == null,
         )
     }
 
