@@ -851,23 +851,11 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, ani.dantotsu.connections.anilist.UrlMedia::class.java).setData(uri))
                 return
             }
-            if ((uri.scheme == "tachiyomi" || uri.scheme == "aniyomi" || uri.scheme == "novelyomi" ||
-                        uri.scheme == "editotsu" || uri.scheme == "dantotsu") &&
-                (uri.host == "add-repo" || uri.host == "extension-store")
-            ) {
+            if (ani.dantotsu.settings.RepoLink.matches(uri.scheme, uri.host)) {
                 val url = uri.getQueryParameter("url") ?: throw Exception("No url for repo import")
-                val (mediaType, name) = when (uri.scheme) {
-                    "tachiyomi" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
-                    "aniyomi" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
-                    "novelyomi" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
-                    "editotsu", "dantotsu" -> when (uri.getQueryParameter("type")?.lowercase()) {
-                        "anime" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
-                        "manga" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
-                        "novel" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
-                        else -> throw Exception("Repo import needs type=anime|manga|novel")
-                    }
-                    else -> throw Exception("Invalid scheme")
-                }
+                val mediaType = ani.dantotsu.settings.RepoLink.mediaType(uri.scheme, uri.getQueryParameter("type"))
+                    ?: throw Exception("Repo import needs type=anime|manga|novel")
+                val name = mediaType.name.lowercase().replaceFirstChar { it.uppercase() }
                 AddRepositoryBottomSheet.isValidUrl(url, mediaType)?.let { error ->
                     toast(error)
                     return

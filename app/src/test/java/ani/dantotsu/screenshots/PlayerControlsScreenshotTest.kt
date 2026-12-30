@@ -1,5 +1,7 @@
 package ani.dantotsu.screenshots
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.view.LayoutInflater
@@ -11,8 +13,15 @@ import android.widget.TextView
 import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
 import ani.dantotsu.media.anime.player.LivelyControls
+import ani.dantotsu.media.anime.player.PlayerButtons
+import ani.dantotsu.media.anime.player.PlayerDress
+import ani.dantotsu.media.anime.player.PlayerLook
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.media.anime.player.showActive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
@@ -131,4 +140,40 @@ class PlayerControlsScreenshotTest : ScreenshotTest() {
 
     @Test @Config(fontScale = LARGE_FONT)
     fun episode_largeFont() = shot(controls(::episodeMode), "player/episode_font130")
+
+    /** Changing the look in the settings of an open player used to reach only the play button. */
+    @Test fun aLookChangedWhileThePlayerIsOpenLooksLikeOneItOpenedWith() {
+        fun wear(vararg looks: PlayerLook): Bitmap {
+            val frame = controls { v ->
+                episodeMode(v)
+                val dress = PlayerDress(v)
+                looks.forEach { look ->
+                    PrefManager.setVal(PrefName.PlayerLook, look.ordinal)
+                    dress.wear()
+                    PlayerButtons.showPlaying(v.findViewById(androidx.media3.ui.R.id.exo_play), false)
+                    v.findViewById<ImageButton>(R.id.exo_skip_op_ed).showActive(true)
+                }
+            }
+            frame.measure(
+                View.MeasureSpec.makeMeasureSpec(2392, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            )
+            frame.layout(0, 0, 2392, 1080)
+            return Bitmap.createBitmap(2392, 1080, Bitmap.Config.ARGB_8888).also { frame.draw(Canvas(it)) }
+        }
+        val original = wear(PlayerLook.ORIGINAL)
+        val modern = wear(PlayerLook.MODERN)
+        assertFalse("the looks differ", original.sameAs(modern))
+        assertEquals("to modern", "", difference(modern, wear(PlayerLook.ORIGINAL, PlayerLook.MODERN)))
+        assertEquals("to original", "", difference(original, wear(PlayerLook.MODERN, PlayerLook.ORIGINAL)))
+        assertEquals("there and back", "", difference(modern, wear(PlayerLook.MODERN, PlayerLook.ORIGINAL, PlayerLook.MODERN)))
+    }
+
+    /** Where two pictures differ, or nothing. */
+    private fun difference(a: Bitmap, b: Bitmap): String {
+        val area = Rect()
+        val (one, other) = listOf(a, b).map { IntArray(it.width * it.height).also { px -> it.getPixels(px, 0, a.width, 0, 0, a.width, a.height) } }
+        for (i in one.indices) if (one[i] != other[i]) area.union(Rect(i % a.width, i / a.width, i % a.width + 1, i / a.width + 1))
+        return if (area.isEmpty) "" else area.toShortString()
+    }
 }

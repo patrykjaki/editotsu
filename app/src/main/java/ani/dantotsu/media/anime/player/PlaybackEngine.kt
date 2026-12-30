@@ -44,6 +44,10 @@ interface PlaybackEngine {
     fun seekRelative(offsetMs: Long)
     fun setPlaybackSpeed(speed: Float)
 
+    /** For sound that goes on with the screen off: the picture stays loaded, so coming back needs no new download. */
+    var keepVideoWhenHidden: Boolean
+        get() = false
+        set(_) {}
     fun setVideoSurface(surface: Surface?)
     fun setVideoSurfaceSize(width: Int, height: Int)
 

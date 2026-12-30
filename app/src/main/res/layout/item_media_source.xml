@@ -209,41 +209,49 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <FrameLayout
+        <ani.dantotsu.others.ExpressiveSegmentGroup
+            android:id="@+id/animeSourceSubDub"
+            style="@style/Widget.Editotsu.SegmentGroup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp">
+            android:layout_marginTop="8dp"
+            android:visibility="gone"
+            app:selectionRequired="true"
+            app:singleSelection="true"
+            tools:visibility="visible">
 
-            <ani.dantotsu.others.ExpressiveSegmentGroup
-                android:id="@+id/animeSourceSubDub"
-                style="@style/Widget.Editotsu.SegmentGroup"
-                android:layout_width="wrap_content"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/animeSourceSub"
+                style="@style/Widget.Editotsu.Segment"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_gravity="start|center_vertical"
-                android:visibility="gone"
-                app:selectionRequired="true"
-                app:singleSelection="true"
-                tools:visibility="visible">
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/subbed"
+                app:icon="@drawable/ic_sub_cc_outline_24"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="18dp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/animeSourceSub"
-                    style="@style/Widget.Editotsu.Segment"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="16dp"
-                    android:text="@string/subbed" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/animeSourceDub"
-                    style="@style/Widget.Editotsu.Segment"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
-                    android:paddingHorizontal="16dp"
-                    android:text="@string/dubbed" />
-            </ani.dantotsu.others.ExpressiveSegmentGroup>
-        </FrameLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/animeSourceDub"
+                style="@style/Widget.Editotsu.Segment"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/dubbed"
+                app:icon="@drawable/ic_dub_mic_outline_24"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp"
+                app:iconSize="18dp" />
+        </ani.dantotsu.others.ExpressiveSegmentGroup>
 
         <LinearLayout
             android:id="@+id/sourceListHeader"

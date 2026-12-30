@@ -26,4 +26,6 @@
     <item name="pageContainer" type="id" />
     <!-- Functions.kt setBaseline: what follows the bottom bar for this view -->
     <item name="baseline_follower" type="id" />
+    <!-- Player button: whether its function is on, for when the look changes -->
+    <item name="player_button_active" type="id" />
 </resources>

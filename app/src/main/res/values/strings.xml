@@ -809,7 +809,7 @@
     <string name="getting_user_data">Getting user data</string>
     <string name="no_next_episode">No next episode found!</string>
     <string name="enable_banner_animations">Try enabling \"Banner animations\" in settings</string>
-    <string name="auto_update_reset">You\'ll be asked again on the next episode</string>
+    <string name="auto_update_reset">You\'ll be asked again next time</string>
     <string name="cant_wait">Can\'t wait, huh? fine X(</string>
     <string name="downloading">Downloading…</string>
     <string name="next_chapter_not_found">Next chapter not found</string>
@@ -916,10 +916,9 @@
     <string name="sleep_timer_title_remaining">Sleep timer: %1$d min left</string>
     <string name="sleep_timer_title_episode">Sleep timer: stops after this episode</string>
     <string name="auto_update">Update your list as you watch?</string>
+    <string name="auto_update_reader">Update your list as you read?</string>
     <string name="continue_from">Continue from %1$s?</string>
-    <string name="title_update_progress">Update progress on AniList?</string>
     <string name="incognito_will_not_update">Incognito mode will still ignore progress.</string>
-    <string name="dont_ask_again">"Don\'t ask again for %1$s"</string>
     <string name="default_speed">Default speed</string>
     <string name="default_resize_mode">Default video scaling</string>
     <string name="primary_sub_color">Primary sub color</string>
@@ -1530,10 +1529,11 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="settings_section_covers">Covers</string>
     <string name="settings_section_title_pages">Anime and manga pages</string>
     <string name="player_swipes">Swipe controls</string>
-    <string name="player_swipes_brightness_volume">Brightness left, volume right</string>
-    <string name="player_swipes_volume_brightness">Volume left, brightness right</string>
-    <string name="player_swipes_volume">Volume on both sides</string>
-    <string name="player_swipes_brightness">Brightness on both sides</string>
+    <string name="player_swipes_where">Where you swipe</string>
+    <string name="player_swipes_brightness_volume">Left half: brightness, right half: volume</string>
+    <string name="player_swipes_volume_brightness">Left half: volume, right half: brightness</string>
+    <string name="player_swipes_volume">Both halves: volume</string>
+    <string name="player_swipes_brightness">Both halves: brightness</string>
     <string name="player_swipes_short_brightness_volume">Brightness · volume</string>
     <string name="player_swipes_short_volume_brightness">Volume · brightness</string>
     <string name="player_swipes_short_volume">Volume (both)</string>

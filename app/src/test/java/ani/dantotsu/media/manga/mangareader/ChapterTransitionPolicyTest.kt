@@ -1,6 +1,8 @@
 package ani.dantotsu.media.manga.mangareader
 
+import ani.dantotsu.media.manga.MangaChapter
 import ani.dantotsu.settings.CurrentReaderSettings.Directions
+import eu.kanade.tachiyomi.source.model.SChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -95,5 +97,37 @@ class ChapterTransitionPolicyTest {
     fun `chapter picker jump to a later chapter is forward`() {
         assertTrue(isForwardChapterTransition(0, 2))
         assertFalse(isForwardChapterTransition(2, 0))
+    }
+
+    private fun chapter(name: String, group: String?) =
+        MangaChapter(name, "/$name/$group", sChapter = SChapter.create(), scanlator = group)
+
+    private fun List<MangaChapter>.names() = map { "${it.number}/${it.scanlator}" }
+
+    /** Chapter 2 came twice, once per group, before chapter 3. */
+    @Test
+    fun `every chapter is read once, in the version being read`() {
+        val list = (1..3).flatMap { listOf(chapter("Ch. $it", "Unofficial"), chapter("Ch. $it - (1r0n)", "Official")) }
+        assertEquals(listOf("Ch. 1/Unofficial", "Ch. 2/Unofficial", "Ch. 3/Unofficial"), list.readOnce(list[0]).names())
+        assertEquals(listOf("Ch. 1 - (1r0n)/Official", "Ch. 2 - (1r0n)/Official", "Ch. 3 - (1r0n)/Official"), list.readOnce(list[3]).names())
+        assertEquals(list.readOnce(list[0]), list.readOnce(null))
+    }
+
+    @Test
+    fun `a chapter only the other group has is not skipped`() {
+        val list = listOf(chapter("Ch. 1", "A"), chapter("Ch. 2", "B"), chapter("Ch. 3", "A"), chapter("Ch. 3", "B"))
+        assertEquals(listOf("Ch. 1/A", "Ch. 2/B", "Ch. 3/A"), list.readOnce(list[0]).names())
+    }
+
+    @Test
+    fun `different chapters with the same number all stay`() {
+        val list = listOf(
+            chapter("Ch. 1", "A"), chapter("Ch. 1 - Extra", "A"),
+            chapter("Ch. 2 Part 1", "A"), chapter("Ch. 2 Part 2", "B"),
+            chapter("Vol. 1 Ch. 3", "A"), chapter("Vol. 2 Ch. 3", "B"),
+            chapter("Ch. 4", "A"), chapter("Ch. 4.5", "B"),
+            chapter("Oneshot", "A"), chapter("Afterword", "B"),
+        )
+        assertEquals(list, list.readOnce(list[0]))
     }
 }

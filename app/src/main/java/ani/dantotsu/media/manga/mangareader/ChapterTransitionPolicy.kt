@@ -1,5 +1,7 @@
 package ani.dantotsu.media.manga.mangareader
 
+import ani.dantotsu.media.MediaNameAdapter
+import ani.dantotsu.media.manga.MangaChapter
 import ani.dantotsu.settings.CurrentReaderSettings.Directions
 
 /*
@@ -26,6 +28,34 @@ fun nextChapterIndex(currentIndex: Int, chapterCount: Int): Int? =
 fun previousChapterIndex(currentIndex: Int, chapterCount: Int): Int? =
     if (currentIndex !in 0 until chapterCount) null
     else (currentIndex - 1).takeIf { it >= 0 }
+
+private val CHAPTER_PART = Regex("""\b(?:part|pt)\.?\s*(\d+)""", RegexOption.IGNORE_CASE)
+private val CHAPTER_VOLUME = Regex("""\b(?:volume|vol)\.?\s*(\d+)""", RegexOption.IGNORE_CASE)
+
+/** The same chapter from another group. What one group lists twice are two different things. */
+private fun isOtherVersion(a: MangaChapter, b: MangaChapter): Boolean {
+    val number = MediaNameAdapter.findChapterNumber(a.number) ?: return false
+    if (number != MediaNameAdapter.findChapterNumber(b.number) || a.scanlator == b.scanlator) return false
+    fun MangaChapter.has(what: Regex) = what.find(this.number)?.groupValues?.get(1)?.toInt()
+    if (a.has(CHAPTER_PART) != b.has(CHAPTER_PART)) return false
+    val volumes = listOfNotNull(a.has(CHAPTER_VOLUME), b.has(CHAPTER_VOLUME))
+    return volumes.distinct().size < 2
+}
+
+/**
+ * The chapters to read one after the other: a source may list a chapter once per group, and only one of
+ * those is wanted. That is [current] itself, else the one from its group, else the first.
+ */
+fun List<MangaChapter>.readOnce(current: MangaChapter?): List<MangaChapter> {
+    val versions = mutableListOf<MutableList<MangaChapter>>()
+    for (chapter in this) {
+        val last = versions.lastOrNull()
+        if (last != null && last.all { isOtherVersion(it, chapter) }) last += chapter else versions += mutableListOf(chapter)
+    }
+    return versions.map { same ->
+        same.find { it === current } ?: same.find { it.scanlator == current?.scanlator } ?: same.first()
+    }
+}
 
 /**
  * Continuous mode preloads both neighbours, so a chapter change is not proof

@@ -44,8 +44,8 @@ enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val 
             play.showCookie(playing, active = color, idle = color)
         }
 
-        /** Shows the chosen buttons, and the centre ones with or without their circle. */
-        fun apply(controls: View) {
+        /** Shows or hides the buttons [changed] is true for, and the centre ones with or without their circle. */
+        fun apply(controls: View, changed: (PlayerButtons) -> Boolean = { true }) {
             entries.forEach { button ->
                 val view = controls.findViewById<View>(button.id) ?: return@forEach
                 if (button == EpisodeList) {
@@ -55,6 +55,7 @@ enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val 
                     }
                     return@forEach
                 }
+                if (!changed(button)) return@forEach
                 // Auto skip needs times to skip and audio more than one track, so they are only ever hidden here.
                 if (!button.shown) view.isVisible = false else if (button != AutoSkip && button != Audio) view.isVisible = true
             }

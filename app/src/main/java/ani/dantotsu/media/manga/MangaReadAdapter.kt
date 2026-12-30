@@ -27,6 +27,7 @@ import ani.dantotsu.loadImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaNameAdapter
+import ani.dantotsu.media.manga.mangareader.readOnce
 import ani.dantotsu.media.SourceSearchDialogFragment
 import ani.dantotsu.media.anime.handleProgress
 import ani.dantotsu.openSettings
@@ -279,12 +280,17 @@ class MangaReadAdapter(
                     return
                 }
 
+                // One version of each chapter, from the group that was read last.
+                val saved = PrefManager.getNullableCustomVal("${media.id}_current_chp", null, String::class.java)
+                val toRead = filteredChapters.values.toList().let { all ->
+                    all.readOnce(MediaNameAdapter.findSaved(saved, all, { it.number }, MediaNameAdapter::findChapterNumber))
+                }
                 val targetChpNum = (if (anilistEp > appEp) anilistEp else appEp).toFloat()
 
-                var continueChap = filteredChapters.values.find { ch ->
+                var continueChap = toRead.find { ch ->
                     val num = MediaNameAdapter.findChapterNumber(ch.number)
                     num != null && (num == targetChpNum || num.toInt() == targetChpNum.toInt())
-                } ?: filteredChapters.values.elementAtOrNull(targetChpNum.toInt() - 1)
+                } ?: toRead.elementAtOrNull(targetChpNum.toInt() - 1)
 
                 if (continueChap != null) {
                     handleProgress(
@@ -296,10 +302,9 @@ class MangaReadAdapter(
                     )
                     val progressWeight = (binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams).weight
                     if (progressWeight > 0.8f) {
-                        val chapterList = filteredChapters.values.toList()
-                        val currIdx = chapterList.indexOf(continueChap)
-                        if (currIdx != -1 && currIdx + 1 < chapterList.size) {
-                            continueChap = chapterList[currIdx + 1]
+                        val currIdx = toRead.indexOf(continueChap)
+                        if (currIdx != -1 && currIdx + 1 < toRead.size) {
+                            continueChap = toRead[currIdx + 1]
                             handleProgress(
                                 binding.itemMediaProgressCont,
                                 binding.itemMediaProgress,

@@ -36,7 +36,7 @@ enum class PlayerSwipes(
 
         /** Shows the choices as phones held sideways; [onChosen] runs for a new one. */
         fun pick(context: Context, onChosen: () -> Unit) = ChoiceSheet.tiles(
-            context, context.getString(R.string.player_swipes), entries.size, columns = 2, chosen().ordinal,
+            context, context.getString(R.string.player_swipes_where), entries.size, columns = 2, chosen().ordinal,
             tile = { grid, index ->
                 val swipes = entries[index]
                 ItemPlayerSwipesBinding.inflate(LayoutInflater.from(context), grid, false).run {

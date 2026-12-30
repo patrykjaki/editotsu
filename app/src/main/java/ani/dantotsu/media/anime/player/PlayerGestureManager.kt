@@ -176,6 +176,14 @@ class PlayerGestureManager(
         }
     }
 
+    /** Buttons to seek with, for those who switched double tap off. */
+    fun showSeekButtons() {
+        val shown = if (PrefManager.getVal(PrefName.DoubleTap)) View.GONE else View.VISIBLE
+        for (id in listOf(R.id.exo_fast_forward_button_cont, R.id.exo_fast_rewind_button_cont)) {
+            playerView.findViewById<View>(id)?.visibility = shown
+        }
+    }
+
     fun seek(forward: Boolean, event: MotionEvent? = null) {
         val engine = getEngine() ?: return
         val seekTime = PrefManager.getVal<Int>(PrefName.SeekTime)
@@ -337,18 +345,16 @@ class PlayerGestureManager(
             handleController()
         }
 
-        if (!PrefManager.getVal<Boolean>(PrefName.DoubleTap)) {
-            playerView.findViewById<View>(R.id.exo_fast_forward_button_cont)?.visibility = View.VISIBLE
-            playerView.findViewById<View>(R.id.exo_fast_rewind_button_cont)?.visibility = View.VISIBLE
-            playerView.findViewById<View>(R.id.exo_fast_forward_button)?.setOnClickListener {
-                if (isPlayerInitialized()) seek(true)
-            }
-            playerView.findViewById<View>(R.id.exo_fast_rewind_button)?.setOnClickListener {
-                if (isPlayerInitialized()) seek(false)
-            }
+        showSeekButtons()
+        playerView.findViewById<View>(R.id.exo_fast_forward_button)?.setOnClickListener {
+            if (isPlayerInitialized()) seek(true)
+        }
+        playerView.findViewById<View>(R.id.exo_fast_rewind_button)?.setOnClickListener {
+            if (isPlayerInitialized()) seek(false)
         }
 
-        if (PrefManager.getVal<Boolean>(PrefName.Gestures) || PrefManager.getVal<Boolean>(PrefName.DoubleTap)) {
+        // The settings can change while the player is open, so each gesture asks for its own.
+        run {
             fun doubleTap(forward: Boolean, event: MotionEvent) {
                 if (!isLocked && isPlayerInitialized() && PrefManager.getVal<Boolean>(PrefName.DoubleTap)) {
                     seek(forward, event)
@@ -449,10 +455,6 @@ class PlayerGestureManager(
                 areaId: Int,
                 forward: Boolean,
             ) {
-                val volume = PlayerSwipes.chosen().changesVolume(right = forward)
-                val slider = if (volume) exoVolume else exoBrightness
-                val container: View = if (volume) exoVolumeCont else exoBrightnessCont
-                val hideOverlay: () -> Unit = if (volume) ::volumeHide else ::brightnessHide
                 val detector = GestureDetector(
                     activity,
                     object : GesturesListener() {
@@ -466,6 +468,9 @@ class PlayerGestureManager(
 
                         override fun onScrollYClick(y: Float) {
                             if (!isLocked && PrefManager.getVal(PrefName.Gestures)) {
+                                val volume = PlayerSwipes.chosen().changesVolume(right = forward)
+                                val slider = if (volume) exoVolume else exoBrightness
+                                val container = if (volume) exoVolumeCont else exoBrightnessCont
                                 slider.value = clamp(slider.value + y / 100, 0f, 10f)
                                 val other = if (volume) brightnessRunnable else volumeRunnable
                                 handler.removeCallbacks(other)
@@ -478,7 +483,7 @@ class PlayerGestureManager(
                                 if (container.visibility != View.VISIBLE) {
                                     container.visibility = View.VISIBLE
                                 }
-                                hideOverlay()
+                                if (volume) volumeHide() else brightnessHide()
                             }
                         }
 
@@ -494,7 +499,8 @@ class PlayerGestureManager(
                         MotionEvent.ACTION_MOVE -> updateFastForwardSpeed(event)
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             stopFastForward()
-                            if (container.visibility == View.VISIBLE) hideOverlay()
+                            if (exoVolumeCont.visibility == View.VISIBLE) volumeHide()
+                            if (exoBrightnessCont.visibility == View.VISIBLE) brightnessHide()
                         }
                     }
                     v.performClick()

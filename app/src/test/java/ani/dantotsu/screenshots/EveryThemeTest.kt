@@ -133,7 +133,7 @@ class EveryThemeTest : ScreenshotTest() {
     /** Every sheet and dialog layout inflates; the pictures are for looking over the rarely opened ones. */
     @Test fun sheetsAndDialogs() {
         val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
-        val prefixes = listOf("bottom_sheet_", "sheet_", "dialog_", "item_custom_dialog")
+        val prefixes = listOf("bottom_sheet_", "sheet_", "dialog_", "item_tracking_question")
         val layouts = R.layout::class.java.fields.filter { f -> prefixes.any(f.name::startsWith) }
         assertTrue(layouts.size > 30)
         for (field in layouts) {

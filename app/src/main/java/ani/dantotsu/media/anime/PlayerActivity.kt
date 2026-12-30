@@ -1,6 +1,7 @@
 package ani.dantotsu.media.anime
 
 import ani.dantotsu.media.anime.player.LivelyControls
+import ani.dantotsu.media.anime.player.PlayerDress
 import ani.dantotsu.media.anime.player.PlayerLook
 import ani.dantotsu.media.anime.player.showActive
 import ani.dantotsu.media.anime.player.ExtendedTimeBar
@@ -180,6 +181,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private lateinit var exoScreen: ImageButton
     private lateinit var exoNext: ImageButton
     private lateinit var exoPrev: ImageButton
+    private lateinit var playerDress: PlayerDress
     private lateinit var exoSkipOpEd: ImageButton
     private lateinit var exoPip: ImageButton
     private lateinit var exoScreenshot: ImageButton
@@ -329,6 +331,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private val onChangeSettings = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { _: ActivityResult ->
+        refreshControls()
+        applyChangedSettings()
         if (this::subtitleManager.isInitialized) {
             subtitleManager.applySubtitlePreferences()
         }
@@ -351,7 +355,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         const val EXTRA_RETURN_TO_PLAYER = "returnToPlayer"
         private const val MAX_PLAYER_ERROR_RETRIES = 1
         private const val ASK_AFTER_MS = 4_000L
-        private const val ASK_FOR_MS = 10_000L
 
         const val ACTION_PIP_PREV_EP = "ani.dantotsu.PIP_PREV_EP"
         const val ACTION_PIP_REWIND = "ani.dantotsu.PIP_REWIND"
@@ -462,21 +465,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         episodeTitle.onClosed = { hideSystemBars() }
         episodeTitle.overVideo = true
         customCastButton = playerView.findViewById(R.id.exo_cast)
-        PlayerButtons.apply(playerView)
+        playerDress = PlayerDress(playerView)
+        playerDress.wear()
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
-        val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
-        timeline.wavy = PlayerLook.chosen().lively
-        timeline.setPlayedColor(timelineColor)
-        timeline.setScrubberColor(timelineColor)
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         torrentWait = playerView.findViewById(R.id.exo_torrent_wait)
-        if (PlayerLook.chosen().lively) {
-            LivelyControls.dress(playerView)
-            (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
-                ?.setIndicatorColor(timelineColor)
-        }
         // Dressed before the first frame, or the bare icon flashes until playback starts.
         PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)
         exoPlay.visibility = if (exoBufferingIndicator.isVisible) View.INVISIBLE else View.VISIBLE
@@ -613,33 +608,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Sensor & Orientation
-        if (System.getInt(contentResolver, System.ACCELEROMETER_ROTATION, 0) != 1) {
-            if (PrefManager.getVal(PrefName.RotationPlayer)) {
-                orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_UI) {
-                    override fun onOrientationChanged(orientation: Int) {
-                        when (orientation) {
-                            in 45..135 -> {
-                                if (rotation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
-                                    exoRotate.visibility = View.VISIBLE
-                                }
-                                rotation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-                            }
-                            in 225..315 -> {
-                                if (rotation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
-                                    exoRotate.visibility = View.VISIBLE
-                                }
-                                rotation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                            }
-                        }
-                    }
-                }
-                orientationListener?.enable()
-            }
-            exoRotate.setOnClickListener {
-                requestedOrientation = rotation
-                it.visibility = View.GONE
-            }
+        exoRotate.setOnClickListener {
+            requestedOrientation = rotation
+            it.visibility = View.GONE
         }
+        followRotation()
         // Landscape only (either side), with or without system auto-rotate: portrait
         // squeezed the video and left the controls laid out for the wrong orientation.
         // The manifest sets the same, so the player never opens in portrait first.
@@ -673,16 +646,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // PiP
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            pipEnabled = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-                    PrefManager.getVal(PrefName.Pip)
-            if (pipEnabled) {
-                exoPip.visibility = View.VISIBLE
-                exoPip.setOnClickListener { enterPipMode() }
-            } else {
-                exoPip.visibility = View.GONE
-            }
-        }
+        exoPip.setOnClickListener { enterPipMode() }
+        showPipButton()
 
         // Screenshot button (bottom right): see takePlayerScreenshot.
         exoScreenshot.setOnClickListener {
@@ -715,42 +680,37 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Skip Time
-        var skipTime = PrefManager.getVal<Int>(PrefName.SkipTime)
-        if (skipTime > 0) {
-            exoSkip.findViewById<TextView>(R.id.exo_skip_time).text = skipTime.toString()
-            exoSkip.setOnClickListener {
-                playerManager.playbackEngine?.seekRelative(skipTime * 1000L)
+        showSkipTime()
+        exoSkip.setOnClickListener {
+            playerManager.playbackEngine?.seekRelative(PrefManager.getVal<Int>(PrefName.SkipTime) * 1000L)
+        }
+        exoSkip.setOnLongClickListener {
+            val skipTime = PrefManager.getVal<Int>(PrefName.SkipTime)
+            val dialog = Dialog(this, R.style.MyPopup)
+            dialog.setContentView(R.layout.item_seekbar_dialog)
+            dialog.setCancelable(true)
+            dialog.setCanceledOnTouchOutside(true)
+            dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val slider = dialog.findViewById<Slider>(R.id.seekbar)
+            // Same range and step as Settings > Player > Skip time.
+            slider.valueFrom = 0f
+            slider.valueTo = SKIP_TIME_MAX
+            slider.stepSize = SKIP_TIME_STEP
+            slider.value = snapSkipSliderValue(skipTime, step = SKIP_TIME_STEP, max = SKIP_TIME_MAX)
+            slider.addOnChangeListener { _, value, _ ->
+                PrefManager.setVal(PrefName.SkipTime, value.toInt())
+                showSkipTime()
+                dialog.findViewById<TextView>(R.id.seekbar_value).text = value.toInt().toString()
             }
-            exoSkip.setOnLongClickListener {
-                val dialog = Dialog(this, R.style.MyPopup)
-                dialog.setContentView(R.layout.item_seekbar_dialog)
-                dialog.setCancelable(true)
-                dialog.setCanceledOnTouchOutside(true)
-                dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                val slider = dialog.findViewById<Slider>(R.id.seekbar)
-                // Same range and step as Settings > Player > Skip time.
-                slider.valueFrom = 0f
-                slider.valueTo = SKIP_TIME_MAX
-                slider.stepSize = SKIP_TIME_STEP
-                slider.value = snapSkipSliderValue(skipTime, step = SKIP_TIME_STEP, max = SKIP_TIME_MAX)
-                slider.addOnChangeListener { _, value, _ ->
-                    skipTime = value.toInt()
-                    PrefManager.setVal(PrefName.SkipTime, skipTime)
-                    playerView.findViewById<TextView>(R.id.exo_skip_time).text = skipTime.toString()
-                    dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
-                }
-                slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
-                    override fun onStartTrackingTouch(s: Slider) {}
-                    override fun onStopTrackingTouch(s: Slider) { dialog.dismiss() }
-                })
-                dialog.findViewById<TextView>(R.id.seekbar_title).text = getString(R.string.skip_time)
-                dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
-                dialog.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                dialog.show()
-                true
-            }
-        } else {
-            exoSkip.visibility = View.GONE
+            slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(s: Slider) {}
+                override fun onStopTrackingTouch(s: Slider) { dialog.dismiss() }
+            })
+            dialog.findViewById<TextView>(R.id.seekbar_title).text = getString(R.string.skip_time)
+            dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
+            dialog.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            dialog.show()
+            true
         }
 
         // Initialize Gestures
@@ -890,8 +850,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // FullScreen / Resize
-        isFullscreen = PrefManager.getCustomVal("${media.id}_fullscreenInt", PrefManager.getVal<Int>(PrefName.Resize))
-        applyResizeMode(isFullscreen)
+        applySavedResizeMode()
 
         // Scaling button (bottom right): cycles fit -> zoom (crop) -> stretch, remembered per show.
         exoScreen.setOnClickListener {
@@ -925,19 +884,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Speed Dialog
-        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
-        val speedsName = speeds.map { PlayerDisplayFormat.speed(it) }.toTypedArray()
-        val savedIndex = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
-        var curSpeed = savedIndex.coerceIn(0, speeds.size - 1)
-
-        exoSpeed.showActive(speeds.getOrNull(curSpeed) != 1f)
+        exoSpeed.showActive(savedSpeed() != 1f)
         exoSpeed.setOnClickListener {
-            choose(getString(R.string.speed), speedsName.map { ChoiceOption(it) }, curSpeed, stayOpen = true) { i ->
-                PrefManager.setCustomVal("${media.id}_speed", i)
-                val speed = speeds.getOrNull(i) ?: 1f
-                curSpeed = i
-                playerManager.playbackEngine?.setPlaybackSpeed(speed)
-                exoSpeed.showActive(speed != 1f)
+            val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
+            val options = speeds.map { ChoiceOption(PlayerDisplayFormat.speed(it)) }
+            choose(getString(R.string.speed), options, speeds.indexOf(savedSpeed()), stayOpen = true) { i ->
+                PrefManager.setCustomVal(speedKey(), i)
+                applySavedSpeed()
                 discordThrottle.onPlaybackSpeedChanged()
             }
         }
@@ -976,38 +929,16 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     /** The progress question waits for the picture, however long the server takes. */
     private var askOncePlaying = false
-    private val hideProgressQuestion = Runnable { closeProgressQuestion() }
-
-    /**
-     * Asks once per title whether finished episodes go to the list, on a card over the playing
-     * video. Left alone it goes away and nothing is saved; it comes back when an episode is finished.
-     */
-    private fun askToTrackProgress(onYes: () -> Unit = {}) {
-        if (isFinishing || isDestroyed || isInPictureInPictureMode || !progressManager.askBeforeSaving) return
-        val card = binding.progressQuestion
-        fun answer(save: Boolean) {
+    private val trackingQuestion by lazy {
+        ani.dantotsu.others.TrackingQuestion(binding.trackingQuestion, media.id, R.string.auto_update) {
             progressManager.askBeforeSaving = false
-            PrefManager.setCustomVal("${media.id}_progressDialog", false)
-            PrefManager.setCustomVal("${media.id}_save_progress", save)
-            closeProgressQuestion()
-            if (save) onYes() else toast(getString(R.string.reset_auto_update))
         }
-        binding.progressQuestionYes.setOnClickListener { answer(true) }
-        binding.progressQuestionNo.setOnClickListener { answer(false) }
-        card.removeCallbacks(hideProgressQuestion)
-        card.animate().cancel()
-        card.isVisible = true
-        card.alpha = 0f
-        card.translationY = -card.resources.displayMetrics.density * 24
-        card.animate().alpha(1f).translationY(0f).setDuration(250L).withEndAction(null).start()
-        card.postDelayed(hideProgressQuestion, ASK_FOR_MS)
     }
 
-    private fun closeProgressQuestion() {
-        val card = binding.progressQuestion
-        card.removeCallbacks(hideProgressQuestion)
-        card.animate().cancel()
-        card.animate().alpha(0f).setDuration(150L).withEndAction { card.isVisible = false }.start()
+    /** Asked over the playing video, and again when an episode is finished: yes then also saves that one. */
+    private fun askToTrackProgress(onYes: () -> Unit = {}) {
+        if (isFinishing || isDestroyed || isInPictureInPictureMode || !progressManager.askBeforeSaving) return
+        trackingQuestion.ask(onYes)
     }
 
     private var openChoice: androidx.appcompat.app.AppCompatDialog? = null
@@ -1040,6 +971,92 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         1 -> ResizeMode.ZOOM
         2 -> ResizeMode.STRETCH
         else -> ResizeMode.FIT
+    }
+
+    private fun setupCastButton() = castManager.setupCastButton(
+        customCastButton, media, video, subtitle, hasExtSubtitles,
+        episodeTitleArr.getOrNull(currentEpisodeIndex) ?: episode.number
+    )
+
+    /** What this title was last scaled to, else what the settings say. */
+    private fun applySavedResizeMode() {
+        isFullscreen = PrefManager.getCustomVal("${media.id}_fullscreenInt", PrefManager.getVal<Int>(PrefName.Resize))
+        applyResizeMode(isFullscreen)
+    }
+
+    private fun speedKey() = PlaybackSpeedSelection.key(media.id, PrefManager.getVal(PrefName.CursedSpeeds))
+
+    /** This title's own speed, else what the settings say. */
+    private fun savedSpeed(): Float {
+        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
+        val index = PrefManager.getCustomVal(speedKey(), PrefManager.getVal<Int>(PrefName.DefaultSpeed))
+        return speeds[index.coerceIn(speeds.indices)]
+    }
+
+    private fun applySavedSpeed() {
+        playerManager.playbackEngine?.setPlaybackSpeed(savedSpeed())
+        exoSpeed.showActive(savedSpeed() != 1f)
+    }
+
+    private fun showPipButton() {
+        pipEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+                PrefManager.getVal(PrefName.Pip)
+        exoPip.isVisible = pipEnabled
+    }
+
+    /** The skip button of an opening stands in for +time while it shows. */
+    private fun showSkipTime() {
+        val seconds = PrefManager.getVal<Int>(PrefName.SkipTime)
+        exoSkip.findViewById<TextView>(R.id.exo_skip_time).text = seconds.toString()
+        exoSkip.isVisible = seconds > 0 && !skipTimeButton.isVisible
+    }
+
+    /** Offers to turn the picture when the phone is turned and Android doesn't do it by itself. */
+    private fun followRotation() {
+        val follows = System.getInt(contentResolver, System.ACCELEROMETER_ROTATION, 0) != 1 &&
+                PrefManager.getVal(PrefName.RotationPlayer)
+        if (!follows) {
+            orientationListener?.disable()
+            exoRotate.isVisible = false
+            return
+        }
+        if (orientationListener == null) {
+            orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_UI) {
+                override fun onOrientationChanged(orientation: Int) {
+                    when (orientation) {
+                        in 45..135 -> {
+                            if (rotation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
+                                exoRotate.visibility = View.VISIBLE
+                            }
+                            rotation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        }
+                        in 225..315 -> {
+                            if (rotation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+                                exoRotate.visibility = View.VISIBLE
+                            }
+                            rotation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        }
+                    }
+                }
+            }
+        }
+        orientationListener?.enable()
+    }
+
+    /** What the player asks its settings for only once. The rest is read when it is needed. */
+    private fun applyChangedSettings() {
+        if (themeMode || !this::gestureManager.isInitialized || !this::media.isInitialized) return
+        gestureManager.showSeekButtons()
+        followRotation()
+        showPipButton()
+        showSkipTime()
+        if (!this::playerManager.isInitialized || !playerManager.isInitialized) return
+        applySavedResizeMode()
+        applySavedSpeed()
+        setupCastButton()
+        aniSkipManager.settingsChanged()
+        checkAndLoadTimestamps()
     }
 
     private fun applyResizeMode(mode: Int) {
@@ -1225,10 +1242,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 }
             }
         }
-        castManager.setupCastButton(
-            customCastButton, media, video, subtitle, hasExtSubtitles,
-            episodeTitleArr.getOrNull(currentEpisodeIndex) ?: episode.number
-        )
+        setupCastButton()
 
         torrentResolveJob?.cancel()
         torrentResolveJob = null
@@ -1316,10 +1330,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val savedPosition = ani.dantotsu.media.anime.player.ResumeStart.startPosition(playbackPosition, savedMax)
         playbackPosition = savedPosition
 
-        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
-        val savedSpeedIndex = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
-            .coerceIn(0, speeds.size - 1)
-        val currentSpeed = speeds[savedSpeedIndex]
+        val currentSpeed = savedSpeed()
 
         // HOLD3 D4 + HOLD4 B5 fail-closed: explicit DRM signals (valid or
         // malformed) never reach MPV; only the total absence of DRM means
@@ -1759,6 +1770,20 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** The saved audio pick was applied (or the user picked) for the current engine. */
     private var audioChoiceRestored = false
 
+    private fun showAudioButton() {
+        exoAudioTrack.isVisible = currentTracks.count { it.type == TrackType.AUDIO } > 1 && PlayerButtons.Audio.shown
+    }
+
+    /** The look and the buttons can be changed in the settings while the video waits. */
+    private fun refreshControls() {
+        if (!this::playerDress.isInitialized || !playerDress.wear()) return
+        PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)
+        exoSleepTimer.alpha = 1f
+        showSleepTimer(on = sleepTimer.mode != SleepTimer.Mode.Off)
+        showAudioButton()
+        if (this::aniSkipManager.isInitialized) aniSkipManager.showSkipButton()
+    }
+
     override fun onTracksChanged(tracks: List<PlayerTrack>) {
         currentTracks = tracks
         if (!themeMode && !audioChoiceRestored && this::media.isInitialized) {
@@ -1771,7 +1796,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val audioTracks = tracks.filter { it.type == TrackType.AUDIO }
         val subTracks = tracks.filter { it.type == TrackType.SUBTITLE }
 
-        exoAudioTrack.isVisible = audioTracks.size > 1 && PlayerButtons.Audio.shown
+        showAudioButton()
         exoAudioTrack.setOnClickListener {
             // Entry 0 turns the sound track off.
             val choices = listOf<PlayerTrack?>(null) + audioTracks
@@ -2473,7 +2498,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // subtitles or servers
             (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)
                 ?.dismissAllowingStateLoss()
-            closeProgressQuestion()
+            if (!themeMode) trackingQuestion.hide()
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 playerManager.playbackCoordinator?.setLifecycleSuppressed(false)
             }
@@ -2487,6 +2512,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 aniSkipManager.buttonsSuppressed = true
             }
         } else {
+            if (!themeMode) trackingQuestion.askAgain()
             // PiP closed while the activity is no longer visible: the user swiped the window
             // away (or tapped its close button), not "expand". Pause and keep the player, like
             // YouTube: opening the app again shows it paused where it was. Before, the sound
@@ -2883,7 +2909,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     /**
      * Starts theme [index] at its first attempt, or at [attempt] when retrying it.
-     * Network attempts are checked with a one-byte request first, so a dead or
+     * Network attempts are checked with a one-byte request while they load, so a dead or
      * rate-limiting CDN shows up in seconds instead of after mpv's 20 s timeout.
      */
     private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L, wait: Boolean = false) {
@@ -2926,10 +2952,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             val next = themePlan.getOrNull(attempt) ?: return@launch showThemeFailed(true)
             setThemeStatus(next, null)
-            if (ThemeReach.needsCheck(next.url)) {
-                val reach = ThemeReach.check(next.url, defaultHeaders)
-                if (reach != ThemeReachResult.Ok) return@launch onThemeFailed("check: $reach", reach)
-            }
             if (!(this@PlayerActivity::playerManager.isInitialized && playerManager.isInitialized)) {
                 // Nothing plays yet: when the player was left while the first theme was still
                 // loading, the media service can't start from the background, so it would play
@@ -2940,6 +2962,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // until its exit ends, and a theme started now would keep playing with no screen.
             if (isFinishing || isDestroyed) return@launch
             loadTheme(track, next.url, startMs)
+            if (!ThemeReach.needsCheck(next.url)) return@launch
+            val reach = ThemeReach.check(next.url, defaultHeaders)
+            // Playing already: whatever the check says, the song is there.
+            if (reach == ThemeReachResult.Ok || themeLastPositionMs > startMs) return@launch
+            // What this load still reports no longer counts.
+            themeSwitching = true
+            onThemeFailed("check: $reach", reach)
         }
     }
 
@@ -2960,6 +2989,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         // so the media session (and its notification) stays the same.
         val running = playerManager.playbackEngine.takeIf { playerManager.isInitialized }
         val engine = running ?: playerManager.initPlayer(startMs, 1f, themeListener)
+        engine.keepVideoWhenHidden = true
         if (running == null) startThemeService()
         val audio = ThemeQueue.isAudio(url)
         videoInfo.text = when {

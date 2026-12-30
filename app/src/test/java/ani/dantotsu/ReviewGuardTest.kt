@@ -207,4 +207,27 @@ class ReviewGuardTest {
         val load = player.substringAfter("private fun loadTheme(").substringBefore("\n    }")
         assertTrue("it waits for play", "if (themeWaits)" in load)
     }
+
+    /** It left after ten seconds, before it was read, and nothing was tracked. */
+    @Test
+    fun `the tracking question waits for its answer`() {
+        val card = source("others/TrackingQuestion.kt")
+        assertFalse("postDelayed" in card)
+        for (screen in listOf("media/anime/PlayerActivity.kt", "media/manga/mangareader/MangaReaderActivity.kt")) {
+            assertTrue(screen, "trackingQuestion.ask(" in source(screen))
+        }
+    }
+
+    /** Swipes, seek buttons, +time and more kept their old setting until the player was opened again. */
+    @Test
+    fun `changed settings reach the open player`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        assertTrue("applyChangedSettings()" in player.substringAfter("private val onChangeSettings").substringBefore("companion object"))
+        val gestures = source("media/anime/player/PlayerGestureManager.kt")
+        assertTrue("PlayerSwipes.chosen()" in gestures.substringAfter("override fun onScrollYClick").substringBefore("override fun onSingleClick"))
+        val setup = player.substringAfter("override fun onCreate(").substringBefore("private fun applyChangedSettings()")
+        for (once in listOf("SkipTime", "RotationPlayer", "Pip", "CursedSpeeds")) {
+            assertFalse(once, Regex("va[lr] \\w+ = PrefManager\\.getVal(<\\w+>)?\\(PrefName\\.$once\\)\\n\\s+if").containsMatchIn(setup))
+        }
+    }
 }

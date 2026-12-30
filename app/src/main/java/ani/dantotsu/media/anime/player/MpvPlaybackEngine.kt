@@ -774,6 +774,12 @@ class MpvPlaybackEngine(
         }
     }
 
+    @Volatile
+    override var keepVideoWhenHidden = false
+
+    /** Engine thread. The track is on with no window, see [hideVideo]. */
+    private var videoHidden = false
+
     override fun setVideoSurface(surface: Surface?) {
         if (surface == null) {
             // SurfaceHolder.surfaceDestroyed requires native rendering to stop touching the
@@ -802,12 +808,29 @@ class MpvPlaybackEngine(
      */
     private fun applyOutput(output: VideoOutputPolicy.Output) {
         if (output.gpuApi != null || output.gpuContext != null) {
-            turnOutputOff()
+            if (!videoHidden) turnOutputOff()
             output.gpuApi?.let { mpvClient.setPropertyString("gpu-api", it) }
             output.gpuContext?.let { mpvClient.setPropertyString("gpu-context", it) }
         }
         mpvClient.setPropertyString("vo", output.vo)
         mpvClient.setPropertyString("vid", "auto")
+        if (videoHidden) {
+            videoHidden = false
+            mpvClient.setPropertyString("vd-lavc-skipframe", "default")
+            mpvClient.setPropertyString("hwdec", "auto")
+        }
+    }
+
+    /**
+     * Engine thread. Turning the track off drops what mpv loaded of it, and turning it on again
+     * asks the server for it once more. Here it stays on: the software decoder needs no window,
+     * and with key frames only it has almost nothing to do.
+     */
+    private fun hideVideo() {
+        mpvClient.setPropertyString("vd-lavc-skipframe", "nokey")
+        mpvClient.setPropertyString("hwdec", "no")
+        mpvClient.setPropertyString("vo", "null")
+        videoHidden = true
     }
 
     /**
@@ -848,7 +871,7 @@ class MpvPlaybackEngine(
             } catch (_: Exception) {}
         } else {
             try {
-                turnOutputOff()
+                if (keepVideoWhenHidden && surfaceAttached) hideVideo() else if (!videoHidden) turnOutputOff()
                 mpvClient.setPropertyString("force-window", "no")
             } catch (_: Exception) {}
             try {
@@ -1028,6 +1051,7 @@ class MpvPlaybackEngine(
         // Clean up any old cancelled operations that never started
         cleanupSupersededOperations(exceptGenId = genId)
 
+        hideSubtitles(false)
         // Reset media-scoped snapshot
         updateSnapshot(currentSnapshot.copy(
             generationId = genId,
@@ -1192,13 +1216,33 @@ class MpvPlaybackEngine(
             if (op != null && op.state < LoadOperationState.LOADED) {
                 return@post
             }
-            if (isInitialized) {
-                selectSubtitleTrackInternal(id)
-            }
+            if (!isInitialized) return@post
+            val hidden = subtitlesHidden
+            val shown = currentSnapshot.selectedSubtitleTrackId
+            val inFile = currentSnapshot.tracks.any { it.type == TrackType.SUBTITLE && it.id == shown && !it.external }
+            if (id == null && inFile) hideSubtitles(true) else selectSubtitleTrackInternal(id)
+            // mpv says nothing when only their visibility changed
+            if (hidden != subtitlesHidden) handlePropertyDirty("track-list")
         }
     }
 
+    /** Engine thread. Off by the viewer, see [hideSubtitles]; everything outside sees no track selected. */
+    private var subtitlesHidden = false
+
+    /**
+     * Engine thread. Turning off a track of the file drops what mpv loaded of it, and turning it on
+     * again reads that part of the file once more, seconds on a torrent. So it stays on, unseen.
+     */
+    private fun hideSubtitles(hide: Boolean) {
+        if (subtitlesHidden == hide) return
+        subtitlesHidden = hide
+        try {
+            mpvClient.setPropertyString("sub-visibility", if (hide) "no" else "yes")
+        } catch (_: Exception) {}
+    }
+
     private fun selectSubtitleTrackInternal(id: Int?) {
+        hideSubtitles(false)
         try {
             if (id == null) {
                 mpvClient.setPropertyString("sid", "no")
@@ -1304,6 +1348,7 @@ class MpvPlaybackEngine(
                 op?.pendingExternalBaselineExternalIds = op?.knownExternalTrackIds ?: emptySet()
             }
             val flag = if (select) "select" else "auto"
+            if (select) hideSubtitles(false)
             stageExtensionFonts()
             try {
                 mpvClient.command("sub-add", uri, flag, title ?: "", language ?: "")
@@ -1829,7 +1874,9 @@ class MpvPlaybackEngine(
                     }
                     convertedMap
                 } ?: emptyList()
-                val parsedTracks = MpvTrackMapper.parseTrackList(rawList)
+                val parsedTracks = MpvTrackMapper.parseTrackList(rawList).map {
+                    if (subtitlesHidden && it.type == TrackType.SUBTITLE) it.copy(selected = false) else it
+                }
                 val audioId = parsedTracks.firstOrNull { it.type == TrackType.AUDIO && it.selected }?.id
                 var subId = parsedTracks.firstOrNull { it.type == TrackType.SUBTITLE && it.selected }?.id
 
@@ -1941,7 +1988,7 @@ class MpvPlaybackEngine(
                 updateSnapshot(currentSnapshot.copy(selectedAudioTrackId = aid))
             }
             "sid" -> {
-                val sid = mpvClient.getPropertyInt("sid")
+                val sid = mpvClient.getPropertyInt("sid").takeUnless { subtitlesHidden }
                 updateSnapshot(currentSnapshot.copy(selectedSubtitleTrackId = sid))
             }
             "video-params/w", "video-params/h" -> {
