@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
@@ -41,12 +42,16 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -62,9 +68,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -75,7 +83,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
-val COVER_WIDTH = 148.dp
+/** The width of covers, which a pinch changes. */
+val LocalCoverWidth = compositionLocalOf { 148.dp }
 private val COVER_CORNER = 14.dp
 private const val COVER_RATIO = 0.7f
 private val COVER_SHAPE = RoundedCornerShape(COVER_CORNER)
@@ -85,12 +94,13 @@ typealias Open = (Media, String) -> Unit
 
 /** [place] tells this row's covers from the same ones elsewhere. */
 @Composable
-fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, note: (Media) -> String? = { null }) {
+fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, note: (Media) -> Note? = { null }) {
     if (media.isEmpty()) return
     Heading(heading)
-    ArrowRow(COVER_WIDTH / COVER_RATIO) {
+    val width = LocalCoverWidth.current
+    ArrowRow(width / COVER_RATIO) {
         itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it ->
-            CoverCard(it, place, open, Modifier.width(COVER_WIDTH).arrives(index), note(it))
+            CoverCard(it, place, open, Modifier.width(width).arrives(index), note(it))
         }
     }
 }
@@ -103,6 +113,12 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
     val hovered by mouse.collectIsHoveredAsState()
+    val chrome = LocalChrome.current
+    val holds = hovered && row.canScrollBackward
+    DisposableEffect(holds) {
+        if (holds) chrome?.holdSwipe(true)
+        onDispose { if (holds) chrome?.holdSwipe(false) }
+    }
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
             Modifier.hazeSource(behind),
@@ -116,7 +132,7 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
         }
         val middle = pictures / 2 - 16.dp
         Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = PAGE_START + 8.dp, top = middle)) { page(-1) }
-        Arrow(Icons.Forward, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = PAGE_END, top = middle)) { page(1) }
+        Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = PAGE_END, top = middle), turned = true) { page(1) }
     }
 }
 
@@ -125,16 +141,19 @@ fun Heading(text: String) =
     Text(text, Modifier.padding(start = PAGE_START, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
 
 @Composable
-private fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, modifier: Modifier, onClick: () -> Unit) =
+fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, modifier: Modifier, turned: Boolean = false, onClick: () -> Unit) =
     AnimatedVisibility(shown, modifier, fadeIn(fading()) + scaleIn(wobbling(), 0.4f), fadeOut(fading()) + scaleOut(fading(), 0.6f)) {
         val mouse = remember { MutableInteractionSource() }
         Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).glass(behind).clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
-            Icon(icon, label, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+            Icon(icon, label, Modifier.size(18.dp).rotate(if (turned) 180f else 0f), tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 
+/** A few words above a title, with an icon that says what they are about. */
+data class Note(val icon: ImageVector, val words: String)
+
 @Composable
-fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: String? = null) {
+fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: Note? = null) {
     val mouse = remember { MutableInteractionSource() }
     val focused by mouse.collectIsFocusedAsState()
     val light by animateFloatAsState(if (focused) 0.16f else 0f, fading())
@@ -142,33 +161,36 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     val calm = LocalCalm.current
     val name = "$place ${media.id}"
     val press = pressed(mouse)
-    Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
-        // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
-        Box(Modifier.leansTo(lean).graphicsLayer {
-            if (!calm) {
-                rotationY = lean.at.value.x * 5f
-                rotationX = -lean.at.value.y * 4f
-                cameraDistance = 14f
+    TitleMenu(media, { open(media, name) }) {
+        Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
+            // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
+            Box(Modifier.leansTo(lean).graphicsLayer {
+                if (!calm) {
+                    rotationY = lean.at.value.x * 5f
+                    rotationX = -lean.at.value.y * 4f
+                    cameraDistance = 14f
+                }
+                shadowElevation = 20.dp.toPx() * lean.amount.value
+                clip = true
+                shape = RoundedCornerShape(COVER_CORNER.toPx() * (1f + press().coerceAtLeast(0f)))
+            }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
+                Cover(media, name, Modifier.fillMaxWidth())
+                Box(Modifier.matchParentSize().drawBehind {
+                    drawRect(Color.White, alpha = light)
+                    // the shine lies where the mouse is
+                    val at = Offset(size.width * (lean.at.value.x + 1) / 2, size.height * (lean.at.value.y + 1) / 2)
+                    val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
+                    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
+                })
+                Score(media, Modifier.align(Alignment.BottomEnd))
+                if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
-            shadowElevation = 20.dp.toPx() * lean.amount.value
-            clip = true
-            shape = RoundedCornerShape(COVER_CORNER.toPx() * (1f + press().coerceAtLeast(0f)))
-        }) {
-            Cover(media, name, Modifier.fillMaxWidth())
-            Box(Modifier.matchParentSize().drawBehind {
-                drawRect(Color.White, alpha = light)
-                // the shine lies where the mouse is
-                val at = Offset(size.width * (lean.at.value.x + 1) / 2, size.height * (lean.at.value.y + 1) / 2)
-                val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
-                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
-            })
-            Score(media, Modifier.align(Alignment.BottomEnd))
-        }
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-            note?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                note?.let {
+                    IconText(it.icon, it.words, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                }
+                Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -196,18 +218,20 @@ private fun Score(media: Media, modifier: Modifier) {
     val score = if (mine) media.userScore else media.meanScore ?: return
     if (score == 0) return
     val colors = MaterialTheme.colorScheme
-    Text(
-        "${score / 10}.${score % 10}",
+    val content = if (mine) colors.onTertiary else colors.onPrimary
+    Row(
         modifier.background(if (mine) colors.tertiary else colors.primary, RoundedCornerShape(topStart = COVER_CORNER, bottomEnd = COVER_CORNER))
             .padding(horizontal = 10.dp, vertical = 4.dp),
-        color = if (mine) colors.onTertiary else colors.onPrimary,
-        style = MaterialTheme.typography.labelMedium,
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("${score / 10}.${score % 10}", color = content, style = MaterialTheme.typography.labelMedium)
+        Icon(Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
+    }
 }
 
 @Composable
 fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
-    GridCells.Adaptive(COVER_WIDTH),
+    GridCells.Adaptive(LocalCoverWidth.current),
     Modifier.fillMaxSize(),
     state,
     contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END, top = 8.dp, bottom = 24.dp),
@@ -238,7 +262,7 @@ fun WaitingRows() {
         Box(Modifier.fillMaxWidth().height(BANNER_HEIGHT).fadesDown(0f to 1f, 1f to 0f).background(color))
         Box(Modifier.padding(start = PAGE_START, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
         Row(Modifier.padding(start = PAGE_START), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            repeat(12) { Box(Modifier.width(COVER_WIDTH).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
+            repeat(12) { Box(Modifier.width(LocalCoverWidth.current).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
         }
     }
 }
@@ -246,3 +270,14 @@ fun WaitingRows() {
 /** SEQUEL: "Sequel"; NOT_YET_RELEASED: "Not yet released"; TV, OVA and ONA stay. */
 fun words(name: String): String =
     if (name.length <= 3) name else name.replace('_', ' ').lowercase().replaceFirstChar(Char::uppercase).replace("Tv ", "TV ")
+
+/** The green dot of the Android app: new episodes or chapters still come out. */
+@Composable
+private fun Releasing(modifier: Modifier) = Box(modifier.size(14.dp).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
+
+@Composable
+fun IconText(icon: ImageVector, words: String, modifier: Modifier = Modifier, color: Color, style: TextStyle = LocalTextStyle.current) =
+    Row(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = color)
+        Text(words, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }

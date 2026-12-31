@@ -1,17 +1,6 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.ApplicationScope
-import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.application
-import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,18 +8,54 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyShortcut
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.FrameWindowScope
+import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import ani.dantotsu.R
 import ani.dantotsu.extensions.AndroidLayer
-import java.io.File
+import ani.dantotsu.settings.saving.PrefManager
 import java.awt.Dimension
+import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 fun main() {
     // Dark window parts with the dark theme. Read once, before the first window.
     System.setProperty("apple.awt.application.appearance", "system")
+    System.setProperty("apple.laf.useScreenMenuBar", "true")
     AndroidLayer.start(dataFolder())
     application { Editotsu() }
 }
+
+private val arrows = mapOf(
+    Key.DirectionLeft to FocusDirection.Left, Key.DirectionRight to FocusDirection.Right,
+    Key.DirectionUp to FocusDirection.Up, Key.DirectionDown to FocusDirection.Down,
+)
+
+private const val WINDOW_WIDTH = "desktop_window_width"
+private const val WINDOW_HEIGHT = "desktop_window_height"
 
 /** One key per page, in the order of the sidebar. */
 private val numbers = listOf(Key.One, Key.Two, Key.Three)
@@ -51,23 +76,44 @@ private fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
+    var focus by remember { mutableStateOf<FocusManager?>(null) }
     var chrome by remember { mutableStateOf<MacChrome?>(null) }
+    val place = rememberWindowState(
+        size = DpSize(PrefManager.getCustomVal(WINDOW_WIDTH, 1180).dp, PrefManager.getCustomVal(WINDOW_HEIGHT, 780).dp),
+    )
+    LaunchedEffect(place) {
+        // Not each step of a resize, and not the size of the whole screen.
+        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating } }.collectLatest { size ->
+            delay(500)
+            if (size == null || !size.isSpecified) return@collectLatest
+            PrefManager.setCustomVal(WINDOW_WIDTH, size.width.value.toInt())
+            PrefManager.setCustomVal(WINDOW_HEIGHT, size.height.value.toInt())
+        }
+    }
     Window(
         onCloseRequest = ::exitApplication,
-        state = rememberWindowState(size = DpSize(1180.dp, 780.dp)),
+        state = place,
         title = "Editotsu",
         onPreviewKeyEvent = { event ->
             val shortcut = when {
                 event.key == Key.Escape -> state::back
-                !event.isMetaPressed -> null
+                // On a Mac the menu bar has the others.
+                chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
                     Key.LeftBracket -> state::back
                     in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
+                    Key.Equals, Key.Plus -> fun(): Boolean { state.resizeCovers(1.1f); return true }
+                    Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
                     Key.F -> fun(): Boolean { chrome?.focusSearch() ?: state.select(Tab.SEARCH); return true }
                     else -> null
                 }
             }
             event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
+        },
+        // What nothing on the page wanted: the arrows go from cover to cover.
+        onKeyEvent = { event ->
+            val way = arrows[event.key]
+            way != null && event.type == KeyEventType.KeyDown && focus?.moveFocus(way) == true
         },
     ) {
         remember(window) {
@@ -76,6 +122,7 @@ private fun ApplicationScope.Editotsu() {
             listOf("fullWindowContent", "transparentTitleBar").forEach { window.rootPane.putClientProperty("apple.awt.$it", true) }
             window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
         }
+        chrome?.let { Menus(state, place, it) }
         // The window has to be on screen before macOS can add to it.
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
@@ -86,11 +133,14 @@ private fun ApplicationScope.Editotsu() {
                 onSelect = { state.select(Tab.entries[it]) },
                 onBack = { state.back() },
                 onSearch = { state.searchAnywhere(it) },
+                onSwipe = state::swipe,
+                onPinch = { state.resizeCovers(1f + it) },
             )
         }
         LaunchedEffect(chrome, state.tab, state.opened.isEmpty()) {
             chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
         }
+        focus = LocalFocusManager.current
         EditotsuTheme(mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
             val surface = MaterialTheme.colorScheme.surface
@@ -100,7 +150,37 @@ private fun ApplicationScope.Editotsu() {
                 val behind = java.awt.Color(surface.toArgb())
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
-            CompositionLocalProvider(LocalCalm provides calm) { App(state, systemSidebar = chrome != null) }
+            CompositionLocalProvider(LocalCalm provides calm, LocalChrome provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
+                LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: LocalContextMenuRepresentation.current),
+            ) { App(state, systemSidebar = chrome != null) }
         }
+    }
+}
+
+/** The menu bar: everything the app can do, with its keys. */
+@Composable
+private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: MacChrome) = MenuBar {
+    fun command(key: Key, control: Boolean = false) = KeyShortcut(key, meta = true, ctrl = control)
+    Menu("View") {
+        Tab.entries.filter { it != Tab.SEARCH }.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { state.select(tab) } }
+        Separator()
+        Item(text(R.string.refresh), shortcut = command(Key.R)) { state.refresh() }
+        Separator()
+        Item("Larger Covers", shortcut = command(Key.Equals)) { state.resizeCovers(1.1f) }
+        Item("Smaller Covers", shortcut = command(Key.Minus)) { state.resizeCovers(1 / 1.1f) }
+        Item("Actual Size", shortcut = command(Key.Zero)) { state.usualCoverSize() }
+        Separator()
+        val full = place.placement == WindowPlacement.Fullscreen
+        Item(if (full) "Exit Full Screen" else "Enter Full Screen", shortcut = command(Key.F, control = true)) {
+            place.placement = if (full) WindowPlacement.Floating else WindowPlacement.Fullscreen
+        }
+    }
+    Menu("Go") {
+        Item("Back", enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
+        Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
+    }
+    Menu("Window") {
+        Item("Minimize", shortcut = command(Key.M)) { place.isMinimized = true }
+        Item("Zoom") { place.placement = if (place.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized }
     }
 }

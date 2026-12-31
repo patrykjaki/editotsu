@@ -1,24 +1,28 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -28,11 +32,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,18 +56,18 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The pictures that glass on a page lies over. */
 val LocalPictures = compositionLocalOf { HazeState() }
@@ -105,37 +114,63 @@ fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolea
     }
 }
 
-/** A choice between few things: all of them on one piece of glass, and the chosen one's pill slides over. */
+/** The window's own top bar on a Mac. Null where the app draws everything itself. */
+val LocalChrome = staticCompositionLocalOf<MacChrome?> { null }
+
+/**
+ * A choice between a few views of a page. On a Mac it is the system's own control in the window's top bar, where Apple's
+ * guidelines want it; elsewhere it is ours, on the page.
+ */
 @Composable
-fun GlassPicker(options: List<AnnotatedString>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Choice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val chrome = LocalChrome.current ?: return GlassPicker(options, chosen, choose, modifier)
+    val owner = remember { Any() }
+    val latest by rememberUpdatedState(choose)
+    LaunchedEffect(options, chosen) { chrome.choice(owner, options, chosen) { latest(it) } }
+    DisposableEffect(Unit) { onDispose { chrome.endChoice(owner) } }
+}
+
+/** All choices on one piece of glass. The chosen one's drop slides over, and can be held and dragged there. */
+@Composable
+private fun GlassPicker(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val places = remember(options) { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
+    val calm = LocalCalm.current
     val density = LocalDensity.current
-    Box(modifier.glass(LocalPictures.current).padding(4.dp)) {
-        places[chosen]?.let { (left, right) ->
-            // The edge in front runs ahead and the other one follows, so the drop stretches on its way.
-            val before = remember { intArrayOf(chosen) }
-            val toRight = chosen >= before[0]
-            SideEffect { before[0] = chosen }
-            val calm = LocalCalm.current
-            fun edge(front: Boolean): AnimationSpec<Dp> = when {
-                calm -> snap()
-                front -> spring(dampingRatio = 0.75f, stiffness = 700f)
-                else -> spring(dampingRatio = 0.7f, stiffness = 230f)
-            }
-            val from by animateDpAsState(left, edge(front = !toRight))
-            val to by animateDpAsState(right, edge(front = toRight))
-            Box(Modifier.offset(x = from).width((to - from).coerceAtLeast(24.dp)).height(32.dp).background(
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), colors.primary.copy(alpha = 0.24f))), CAPSULE,
-            ).border(0.5.dp, Color.White.copy(alpha = 0.25f), CAPSULE))
+    val latest by rememberUpdatedState(choose)
+    // How far along the drop is, counted in choices.
+    val place = remember { Animatable(chosen.toFloat()) }
+    var held by remember { mutableStateOf(false) }
+    val swell by animateFloatAsState(if (held && !calm) 1.12f else 1f, wobbling())
+    LaunchedEffect(chosen, held) {
+        if (!held) place.animateTo(chosen.toFloat(), if (calm) snap() else moving())
+    }
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(modifier.glass(LocalPictures.current).padding(4.dp)) {
+        // Every choice is as wide as the others.
+        val wide = (maxWidth / options.size).coerceAtMost(112.dp)
+        val step = with(density) { wide.toPx() }
+        val grab = rememberDraggableState { by ->
+            scope.launch { place.snapTo((place.value + by / step).coerceIn(0f, options.lastIndex.toFloat())) }
         }
-        Row(Modifier.selectableGroup()) {
-            options.forEachIndexed { index, option ->
-                Box(
-                    Modifier.onPlaced { with(density) { val x = it.positionInParent().x; places[index] = x.toDp() to (x + it.size.width).toDp() } }
-                        .height(32.dp).clip(CAPSULE).selectable(index == chosen, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { choose(index) }.padding(horizontal = 16.dp),
-                    Alignment.Center,
-                ) { Text(option, color = colors.onSurface, style = MaterialTheme.typography.labelLarge) }
+        Box(Modifier.draggable(grab, Orientation.Horizontal, onDragStarted = { held = true }, onDragStopped = {
+            latest(place.value.roundToInt())
+            held = false
+        })) {
+            Box(Modifier.offset { IntOffset((place.value * step).roundToInt(), 0) }.size(wide, 32.dp).graphicsLayer {
+                // Fast, it is stretched along its way.
+                val stretch = (abs(place.velocity) * 0.02f).coerceAtMost(0.25f)
+                scaleX = swell * (1f + stretch)
+                scaleY = swell * (1f - stretch / 2)
+            }.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), colors.primary.copy(alpha = 0.24f))), CAPSULE)
+                .border(0.5.dp, Color.White.copy(alpha = 0.25f), CAPSULE))
+            Row(Modifier.selectableGroup()) {
+                options.forEachIndexed { index, option ->
+                    Box(
+                        Modifier.size(wide, 32.dp).clip(CAPSULE)
+                            .selectable(index == chosen, remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { choose(index) },
+                        Alignment.Center,
+                    ) { Text(option, color = colors.onSurface, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
+                }
             }
         }
     }

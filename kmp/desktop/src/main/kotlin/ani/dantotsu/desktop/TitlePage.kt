@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -68,15 +70,17 @@ private fun Details(media: Media, state: AppState) = Column {
     Column(Modifier.padding(start = PAGE_START, end = PAGE_END, top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
         val facts = listOfNotNull(
-            media.meanScore?.let { "${text(R.string.mean_score)} ${it / 10}.${it % 10}" },
-            media.format?.let(::words),
-            media.anime?.totalEpisodes?.let { count(it, "episode") },
-            media.manga?.totalChapters?.let { count(it, "chapter") },
-            media.anime?.episodeDuration?.let { "$it min" },
-            media.anime?.mainStudio?.name,
-            (media.anime?.seasonYear ?: media.startDate?.year)?.toString(),
+            media.meanScore?.let { Icons.Star to "${it / 10}.${it % 10}" },
+            media.format?.let { (if (media.manga != null) Icons.Manga else Icons.Anime) to words(it) },
+            media.anime?.totalEpisodes?.let { Icons.Episodes to count(it, "episode") },
+            media.manga?.totalChapters?.let { Icons.Episodes to count(it, "chapter") },
+            media.anime?.episodeDuration?.let { Icons.Time to "$it min" },
+            media.anime?.mainStudio?.name?.let { Icons.Person to it },
+            (media.anime?.seasonYear ?: media.startDate?.year)?.let { Icons.Calendar to "$it" },
         )
-        Text(facts.joinToString("  •  "), Modifier.arrives(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(Modifier.arrives(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts.forEach { (icon, words) -> IconText(icon, words, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         FlowRow(Modifier.arrives(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             media.genres.forEach { genre -> SuggestionChip({ state.openGenre(genre, if (media.manga != null) Kind.MANGA else Kind.ANIME) }, { Text(genre) }) }
         }
@@ -85,10 +89,15 @@ private fun Details(media: Media, state: AppState) = Column {
         }
         media.shareLink?.let { address ->
             val browser = LocalUriHandler.current
-            GlassButton({ browser.openUri(address) }, Modifier.arrives(6)) { Text("Open on AniList") }
+            GlassButton({ browser.openUri(address) }, Modifier.arrives(6)) {
+                Icon(Icons.Browser, contentDescription = null, Modifier.size(18.dp))
+                Text(text(R.string.view_on_anilist))
+            }
         }
     }
     val place = "title ${media.id}"
-    CoverRow(text(R.string.relations), media.relations.orEmpty(), "$place relations", state::open) { it.relation?.let(::words) }
+    CoverRow(text(R.string.relations), media.relations.orEmpty(), "$place relations", state::open) { other ->
+        other.relation?.let { Note(if (other.manga != null) Icons.Manga else Icons.Anime, words(it)) }
+    }
     CoverRow(text(R.string.recommended), media.recommendations.orEmpty(), "$place recommended", state::open)
 }

@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,7 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
@@ -71,7 +71,11 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
             val pages = rememberSaveableStateHolder()
             AnimatedContent(
                 Shown(state.tab, state.opened.lastOrNull(), state.opened.size),
-                Modifier.fillMaxSize(),
+                // Goes along with the fingers, a little slower and only so far.
+                Modifier.fillMaxSize().graphicsLayer {
+                    translationX = state.swiped * size.width * 0.3f
+                    alpha = 1f - state.swiped * 0.5f
+                },
                 transitionSpec = {
                     val sameTab = initialState.tab == targetState.tab
                     pageChange(if (sameTab) targetState.depth.compareTo(initialState.depth) else 0, calm)
@@ -138,7 +142,7 @@ fun PageHeading(text: String) =
 
 @Composable
 fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
-    GlassPicker(Kind.entries.map { AnnotatedString(text(it.label)) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = PAGE_START, top = 12.dp, bottom = 12.dp))
+    Choice(Kind.entries.map { text(it.label) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = PAGE_START, top = 12.dp, bottom = 12.dp))
 
 @Composable
 private fun SearchField(state: AppState) {

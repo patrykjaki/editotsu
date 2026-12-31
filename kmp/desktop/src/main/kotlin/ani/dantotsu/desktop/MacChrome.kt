@@ -21,6 +21,10 @@ class MacChrome private constructor(library: File) {
     private lateinit var select: (Int) -> Unit
     private lateinit var back: () -> Unit
     private lateinit var search: (String) -> Unit
+    private lateinit var swipe: (Float, Boolean) -> Unit
+    private lateinit var pinch: (Float) -> Unit
+    private var menu: List<() -> Unit> = emptyList()
+    private var picker: Pair<Any, (Int) -> Unit>? = null
 
     private val updateHandle = linker.downcallHandle(
         symbols.findOrThrow("editotsu_chrome_update"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN),
@@ -29,6 +33,36 @@ class MacChrome private constructor(library: File) {
     /** Colours the icons and the text cursor like the app's theme, and the window behind the page. */
     fun tint(argb: Int, window: Int) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tint"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(argb, window)
+    }
+
+    /** While something under the mouse [holds] the swipe to the right for itself, it doesn't go back. */
+    fun holdSwipe(holds: Boolean) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
+    }
+
+    /** The menu of a right click: words, the name of Apple's symbol and what it does. */
+    fun menu(items: List<Triple<String, String, () -> Unit>>) = Arena.ofConfined().use {
+        menu = items.map { item -> item.third }
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_menu"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> "${item.first}\t${item.second}" }))
+    }
+
+    /** Shows a choice in the window's top bar for [owner], the page that is open. */
+    fun choice(owner: Any, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
+        picker = owner to onPick
+        show(labels, selected)
+    }
+
+    /** A page that leaves takes only its own choice along, not that of the page that came. */
+    fun endChoice(owner: Any) {
+        if (picker?.first !== owner) return
+        picker = null
+        show(emptyList(), 0)
+    }
+
+    private fun show(labels: List<String>, selected: Int) = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_choice"), FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT))
+            .invokeWithArguments(it.allocateFrom(labels.joinToString("\n")), selected)
     }
 
     fun focusSearch() {
@@ -47,9 +81,13 @@ class MacChrome private constructor(library: File) {
         val onSelect = lookup.bind(this, "selected", MethodType.methodType(Void.TYPE, Int::class.java))
         val onBack = lookup.bind(this, "wentBack", MethodType.methodType(Void.TYPE))
         val onSearch = lookup.bind(this, "searched", MethodType.methodType(Void.TYPE, MemorySegment::class.java))
+        val onPick = lookup.bind(this, "picked", MethodType.methodType(Void.TYPE, Int::class.java))
+        val onSwipe = lookup.bind(this, "swiped", MethodType.methodType(Void.TYPE, Double::class.java, Boolean::class.java))
+        val onPinch = lookup.bind(this, "pinched", MethodType.methodType(Void.TYPE, Double::class.java))
+        val onMenu = lookup.bind(this, "chosen", MethodType.methodType(Void.TYPE, Int::class.java))
         val attach = linker.downcallHandle(
             symbols.findOrThrow("editotsu_chrome_attach"),
-            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS),
+            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
         )
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
@@ -57,11 +95,19 @@ class MacChrome private constructor(library: File) {
             linker.upcallStub(onSelect, FunctionDescriptor.ofVoid(JAVA_INT), arena),
             linker.upcallStub(onBack, FunctionDescriptor.ofVoid(), arena),
             linker.upcallStub(onSearch, FunctionDescriptor.ofVoid(ADDRESS), arena),
+            linker.upcallStub(onPick, FunctionDescriptor.ofVoid(JAVA_INT), arena),
+            linker.upcallStub(onSwipe, FunctionDescriptor.ofVoid(JAVA_DOUBLE, JAVA_BOOLEAN), arena),
+            linker.upcallStub(onPinch, FunctionDescriptor.ofVoid(JAVA_DOUBLE), arena),
+            linker.upcallStub(onMenu, FunctionDescriptor.ofVoid(JAVA_INT), arena),
         ) as Boolean
     }
 
     // Called on the system's main thread; the app's state belongs to Swing's.
     private fun selected(index: Int) = SwingUtilities.invokeLater { select(index) }
+    private fun picked(index: Int) = SwingUtilities.invokeLater { picker?.second?.invoke(index) }
+    private fun swiped(amount: Double, gone: Boolean) = SwingUtilities.invokeLater { swipe(amount.toFloat(), gone) }
+    private fun pinched(by: Double) = SwingUtilities.invokeLater { pinch(by.toFloat()) }
+    private fun chosen(index: Int) = SwingUtilities.invokeLater { menu.getOrNull(index)?.invoke() }
     private fun wentBack() = SwingUtilities.invokeLater { back() }
     private fun searched(text: MemorySegment) {
         val query = text.reinterpret(Long.MAX_VALUE).getString(0)
@@ -82,11 +128,14 @@ class MacChrome private constructor(library: File) {
         fun attach(
             title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double,
             onSelect: (Int) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
+            onSwipe: (Float, Boolean) -> Unit, onPinch: (Float) -> Unit,
         ): MacChrome? {
             val chrome = MacChrome(library() ?: return null)
             chrome.select = onSelect
             chrome.back = onBack
             chrome.search = onSearch
+            chrome.swipe = onSwipe
+            chrome.pinch = onPinch
             return chrome.takeIf { it.attach(title, items, sidebarWidth, backX) }
         }
     }

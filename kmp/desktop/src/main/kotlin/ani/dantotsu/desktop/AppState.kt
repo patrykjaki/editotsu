@@ -1,6 +1,7 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +12,12 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.HomeRail
 import ani.dantotsu.getAppString
 import ani.dantotsu.media.Media
+import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.util.Logger
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,10 +25,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /** Something that is asked for once and then kept. */
 sealed interface Load<out T> {
@@ -86,6 +88,8 @@ class Listing(private val scope: CoroutineScope, private val ask: suspend (page:
     }
 }
 
+private const val COVER_SIZE = "desktop_cover_size"
+
 class AppState(private val scope: CoroutineScope) {
     var tab by mutableStateOf(Tab.ANIME)
         private set
@@ -97,6 +101,24 @@ class AppState(private val scope: CoroutineScope) {
 
     var week by mutableStateOf<Load<Map<LocalDate, List<Airing>>>?>(null)
         private set
+
+    /** How far the page is swiped away with the trackpad, 0 to 1. */
+    var swiped by mutableFloatStateOf(0f)
+        private set
+
+    fun swipe(amount: Float, gone: Boolean) {
+        swiped = if (gone) 0f else amount
+        if (gone) back()
+    }
+
+    /** How large covers are; 1 is the usual size. */
+    var coverSize by mutableFloatStateOf(PrefManager.getCustomVal(COVER_SIZE, 1f))
+        private set
+
+    fun resizeCovers(factor: Float) {
+        coverSize = (coverSize * factor).coerceIn(0.7f, 1.8f)
+        PrefManager.setCustomVal(COVER_SIZE, coverSize)
+    }
 
     /** The picture whose colours the page has. */
     var artwork by mutableStateOf<String?>(null)
@@ -157,6 +179,17 @@ class AppState(private val scope: CoroutineScope) {
 
     /** False when there was nothing to go back from. */
     fun back(): Boolean = opened.removeLastOrNull() != null
+
+    /** Asks again for what is on screen. */
+    fun refresh() {
+        when (val shown = opened.lastOrNull()) {
+            is Opened.Title -> loadDetails(shown.media)
+            is Opened.Genre -> Unit
+            null -> tab.kind?.let(::loadRows) ?: if (tab == Tab.CALENDAR) loadWeek() else Unit
+        }
+    }
+
+    fun usualCoverSize() = resizeCovers(1 / coverSize)
 
     fun loadWeek() = load({ week = it }) {
         val zone = ZoneId.systemDefault()

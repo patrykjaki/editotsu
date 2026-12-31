@@ -11,9 +11,9 @@ plugins {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
 java { targetCompatibility = JavaVersion.VERSION_25 }
 
-// The font of the Android app, from its own folder.
+// The font and the icons of the Android app, from its own folder.
 sourceSets.main { resources.srcDir("../../app/src/main/res") }
-tasks.processResources { include("font/*.ttf") }
+tasks.processResources { include("font/*.ttf", "drawable/ic_round_*.xml") }
 
 dependencies {
     implementation(project(":shared"))

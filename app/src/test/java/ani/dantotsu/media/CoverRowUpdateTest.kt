@@ -3,6 +3,7 @@ package ani.dantotsu.media
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.FileUrl
+import ani.dantotsu.toGlideUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

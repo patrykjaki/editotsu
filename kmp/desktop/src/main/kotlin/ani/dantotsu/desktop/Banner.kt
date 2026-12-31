@@ -1,10 +1,12 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -18,15 +20,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +50,10 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.hazeSource
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val BANNER_HEIGHT = 420.dp
 private const val TURN_MS = 7_000L
@@ -66,32 +74,60 @@ fun Banner(media: Media, height: Dp, list: LazyListState, content: @Composable (
         content()
     }
 
-/** The first thing on a page: what is trending, one after the other. It waits while the mouse is on it. */
+/**
+ * The first thing on a page: what is trending, one after the other and round again. It turns itself, but waits while the
+ * mouse is on it; a swipe, a drag, the arrows and the dots turn it too.
+ */
 @Composable
 fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
-    var shown by rememberSaveable { mutableStateOf(0) }
-    val current = shown.coerceAtMost(titles.lastIndex)
+    // Far from both ends, so that it goes round either way.
+    val pager = rememberPagerState(titles.size * 1000) { titles.size * 2000 }
+    val current = pager.targetPage % titles.size
+    val scope = rememberCoroutineScope()
+    val calm = LocalCalm.current
     val mouse = remember { MutableInteractionSource() }
     val hovered by mouse.collectIsHoveredAsState()
     LaunchedEffect(current) { state.artwork = titles[current].banner }
-    val turns = !LocalCalm.current && remember { PrefManager.getVal<Boolean>(PrefName.TrendingScroller) }
-    LaunchedEffect(current, hovered) {
+    suspend fun turnTo(page: Int) = if (calm) pager.scrollToPage(page) else pager.animateScrollToPage(page, animationSpec = spring(0.86f, 170f))
+    val turns = !calm && remember { PrefManager.getVal<Boolean>(PrefName.TrendingScroller) }
+    LaunchedEffect(pager.settledPage, hovered) {
         if (turns && !hovered) {
             delay(TURN_MS)
-            shown = (current + 1) % titles.size
+            turnTo(pager.settledPage + 1)
         }
     }
-    Box(Modifier.hoverable(mouse)) {
-        Crossfade(current, animationSpec = tween(500)) { index ->
-            val media = titles[index]
+    val drag = rememberDraggableState { pager.dispatchRawDelta(-it) }
+    var from by remember { mutableIntStateOf(0) }
+    Box(
+        Modifier.hoverable(mouse).draggable(drag, Orientation.Horizontal, onDragStarted = { from = pager.currentPage }, onDragStopped = { speed ->
+            val gone = pager.currentPage + pager.currentPageOffsetFraction - from
+            turnTo(
+                when {
+                    abs(speed) > 400 -> from - speed.sign.toInt()
+                    abs(gone) > 0.3f -> from + gone.sign.toInt()
+                    else -> from
+                },
+            )
+        }),
+    ) {
+        HorizontalPager(pager) { page ->
+            val media = titles[page % titles.size]
             Banner(media, BANNER_HEIGHT, list) {
                 Column(
-                    Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END, bottom = 32.dp),
+                    // The words move a little ahead of their picture.
+                    Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END, bottom = 32.dp).graphicsLayer {
+                        val away = pager.getOffsetDistanceInPages(page)
+                        if (!calm) translationX = -away * size.width * 0.25f
+                        alpha = (1f - abs(away) * 1.5f).coerceIn(0f, 1f)
+                    },
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
                 ) {
                     Text(media.userPreferredName, Modifier.arrives(1), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(media.genres.take(4).joinToString("  •  "), Modifier.arrives(3), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    GlassButton({ state.open(media, "trending ${media.id}") }, Modifier.padding(top = 4.dp).arrives(5), main = true) { Text(text(R.string.details)) }
+                    GlassButton({ state.open(media, "trending ${media.id}") }, Modifier.padding(top = 4.dp).arrives(5), main = true) {
+                        Icon(Icons.Info, contentDescription = null, Modifier.size(18.dp))
+                        Text(text(R.string.details))
+                    }
                 }
             }
         }
@@ -100,12 +136,16 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
                 val width by animateDpAsState(if (index == current) 22.dp else 8.dp, moving())
                 val colors = MaterialTheme.colorScheme
                 Box(
-                    Modifier.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { shown = index }
+                    Modifier.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { scope.launch { turnTo(pager.targetPage - current + index) } }
                         .semantics { contentDescription = media.userPreferredName }
                         .padding(horizontal = 6.dp, vertical = 8.dp).size(width, 8.dp)
                         .background(if (index == current) colors.primary else colors.onSurface.copy(alpha = 0.3f), CircleShape),
                 )
             }
+        }
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = PAGE_END, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
+            Arrow(Icons.Back, "Earlier", hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
+            Arrow(Icons.Back, "More", hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }
     }
 }
