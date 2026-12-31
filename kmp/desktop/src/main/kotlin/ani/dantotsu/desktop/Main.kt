@@ -14,25 +14,43 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
-import ani.dantotsu.shared.AnilistBrowse
+import ani.dantotsu.extensions.AndroidLayer
+import java.io.File
 import java.awt.Dimension
 
 fun main() {
     // Dark window parts with the dark theme. Read once, before the first window.
     System.setProperty("apple.awt.application.appearance", "system")
+    AndroidLayer.start(dataFolder())
     application { Editotsu() }
+}
+
+/** One key per page, in the order of the sidebar. */
+private val numbers = listOf(Key.One, Key.Two, Key.Three)
+
+/** Where each system keeps what an app remembers. */
+private fun dataFolder(): File {
+    val home = File(System.getProperty("user.home"))
+    val system = System.getProperty("os.name")
+    return when {
+        system.startsWith("Mac") -> home.resolve("Library/Application Support")
+        system.startsWith("Windows") -> System.getenv("APPDATA")?.let(::File) ?: home
+        else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: home.resolve(".local/share")
+    }.resolve("Editotsu")
 }
 
 @Composable
 private fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
-    val state = remember { AppState(AnilistBrowse(), scope) }
+    val state = remember { AppState(scope) }
+    val calm = remember { MacChrome.wantsLessMotion() }
     var chrome by remember { mutableStateOf<MacChrome?>(null) }
     Window(
         onCloseRequest = ::exitApplication,
@@ -44,8 +62,7 @@ private fun ApplicationScope.Editotsu() {
                 !event.isMetaPressed -> null
                 else -> when (event.key) {
                     Key.LeftBracket -> state::back
-                    Key.One -> fun(): Boolean { state.select(Tab.ANIME); return true }
-                    Key.Two -> fun(): Boolean { state.select(Tab.MANGA); return true }
+                    in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
                     Key.F -> fun(): Boolean { chrome?.focusSearch() ?: state.select(Tab.SEARCH); return true }
                     else -> null
                 }
@@ -63,7 +80,7 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
                 title = window.title,
-                items = Tab.entries.filter { it != Tab.SEARCH }.map { it.label to it.symbol },
+                items = Tab.entries.filter { it != Tab.SEARCH }.map { text(it.label) to it.symbol },
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
                 backX = PAGE_START.value.toDouble(),
                 onSelect = { state.select(Tab.entries[it]) },
@@ -76,8 +93,14 @@ private fun ApplicationScope.Editotsu() {
         }
         EditotsuTheme(mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
-            LaunchedEffect(chrome, primary) { chrome?.tint(primary.toArgb()) }
-            App(state, systemSidebar = chrome != null)
+            val surface = MaterialTheme.colorScheme.surface
+            LaunchedEffect(chrome, primary, surface) {
+                chrome?.tint(primary.toArgb(), surface.toArgb())
+                // What shows at the edges for a moment while the window is made larger.
+                val behind = java.awt.Color(surface.toArgb())
+                listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
+            }
+            CompositionLocalProvider(LocalCalm provides calm) { App(state, systemSidebar = chrome != null) }
         }
     }
 }

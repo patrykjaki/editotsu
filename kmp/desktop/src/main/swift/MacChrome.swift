@@ -15,6 +15,7 @@ import SwiftUI
     var query = ""
     var focusSearch = 0
     var tint = Color.accentColor
+    weak var window: NSWindow?
     var search: (String) -> Void = { _ in }
     var select: (Int32) -> Void = { _ in }
     var back: () -> Void = {}
@@ -25,6 +26,8 @@ import SwiftUI
 struct SidebarView: View {
     let chrome = Chrome.shared
     @FocusState private var searching: Bool
+    @Namespace private var rows
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,10 +36,10 @@ struct SidebarView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)
-        .padding(.top, 60)
+        .padding(.top, 52)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassEffect(.regular, in: .rect)
-        .overlay(alignment: .trailing) { Rectangle().fill(.separator).frame(width: 1) }
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        .padding(8)
         .tint(chrome.tint)
         .onChange(of: chrome.focusSearch) { searching = true }
     }
@@ -69,13 +72,19 @@ struct SidebarView: View {
         let chosen = chrome.selected == item.id
         return Button { chrome.select(item.id) } label: {
             HStack(spacing: 8) {
-                Image(systemName: item.symbol).font(.system(size: 17, weight: .light)).foregroundStyle(.tint).frame(width: 22)
+                Image(systemName: item.symbol).symbolEffect(.bounce, options: .speed(1.2), value: chosen && !calm).font(.system(size: 17, weight: .light)).foregroundStyle(.tint).frame(width: 22)
                 Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
             .frame(height: 38)
-            .background(chosen ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+            .background {
+                // One piece that runs from row to row.
+                if chosen {
+                    RoundedRectangle(cornerRadius: 10).fill(chrome.tint.opacity(0.16))
+                        .matchedGeometryEffect(id: "chosen", in: rows)
+                }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -94,6 +103,8 @@ struct BackView: View {
             }
             .buttonStyle(.plain)
             .glassEffect(.regular.interactive(), in: .circle)
+            .glassEffectTransition(.materialize)
+            .transition(.scale(scale: 0.4).combined(with: .opacity))
             .accessibilityLabel("Back")
         }
     }
@@ -123,6 +134,7 @@ public func attach(
             guard let window = NSApplication.shared.windows.first(where: { $0.title == title }),
                   let content = window.contentView, let frame = content.superview else { return }
             let chrome = Chrome.shared
+            chrome.window = window
             chrome.items = lines.enumerated().map { index, line in
                 let parts = line.split(separator: "\t").map(String.init)
                 return Chrome.Item(id: Int32(index), label: parts[0], symbol: parts[1])
@@ -160,9 +172,9 @@ public func attach(
 public func update(selected: Int32, canGoBack: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async {
-        Chrome.shared.selected = selected
+        withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { Chrome.shared.selected = selected }
         if selected >= 0 { Chrome.shared.query = "" }
-        withAnimation(.snappy(duration: 0.2)) { Chrome.shared.canGoBack = canGoBack }
+        withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
     }
 }
 
@@ -172,11 +184,22 @@ public func focusSearch() {
     DispatchQueue.main.async { Chrome.shared.focusSearch += 1 }
 }
 
-/// The primary colour of the app's theme, as ARGB.
+/// The primary colour of the app's theme and the one behind the page, as ARGB.
 @_cdecl("editotsu_chrome_tint")
-public func tint(argb: Int32) {
+public func tint(argb: Int32, window: Int32) {
     guard #available(macOS 26.0, *) else { return }
-    func part(_ shift: UInt32) -> Double { Double(UInt32(bitPattern: argb) >> shift & 0xFF) / 255 }
-    let color = Color(.sRGB, red: part(16), green: part(8), blue: part(0))
-    DispatchQueue.main.async { Chrome.shared.tint = color }
+    func color(_ argb: Int32) -> NSColor {
+        func part(_ shift: UInt32) -> Double { Double(UInt32(bitPattern: argb) >> shift & 0xFF) / 255 }
+        return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
+    }
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            Chrome.shared.tint = Color(nsColor: color(argb))
+            Chrome.shared.window?.backgroundColor = color(window)
+        }
+    }
 }
+
+/// The person's "Reduce motion" setting.
+@_cdecl("editotsu_less_motion")
+public func lessMotion() -> Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

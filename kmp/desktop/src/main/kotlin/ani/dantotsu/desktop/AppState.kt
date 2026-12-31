@@ -5,17 +5,24 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import ani.dantotsu.shared.AnilistBrowse
-import ani.dantotsu.shared.AnilistException
-import ani.dantotsu.shared.BrowseRows
-import ani.dantotsu.shared.MediaCard
-import ani.dantotsu.shared.MediaDetails
-import ani.dantotsu.shared.MediaKind
+import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.AniMangaSearchResults
+import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.anilist.HomeRail
+import ani.dantotsu.getAppString
+import ani.dantotsu.media.Media
+import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /** Something that is asked for once and then kept. */
 sealed interface Load<out T> {
@@ -24,38 +31,102 @@ sealed interface Load<out T> {
     data class Done<T>(val value: T) : Load<T>
 }
 
-enum class Tab(val label: String, val kind: MediaKind?) {
-    ANIME("Anime", MediaKind.ANIME), MANGA("Manga", MediaKind.MANGA), SEARCH("Search", null)
+enum class Kind(val api: String, val label: Int, val popular: Int, val rails: List<HomeRail>) {
+    ANIME("ANIME", R.string.anime, R.string.popular_anime, listOf(HomeRail.UPDATED, HomeRail.MOVIES, HomeRail.TOP_RATED, HomeRail.MOST_FAVOURITE)),
+    MANGA("MANGA", R.string.manga, R.string.popular_manga, listOf(HomeRail.MANGA, HomeRail.MANHWA, HomeRail.NOVEL, HomeRail.TOP_RATED, HomeRail.MOST_FAVOURITE)),
 }
 
-class AppState(private val anilist: AnilistBrowse, private val scope: CoroutineScope) {
+/** Search stays last: the system's sidebar has its own field for it. */
+enum class Tab(val label: Int, val kind: Kind? = null) {
+    ANIME(R.string.anime, Kind.ANIME),
+    MANGA(R.string.manga, Kind.MANGA),
+    CALENDAR(R.string.release_calendar),
+    SEARCH(R.string.search),
+}
+
+/** What lies open over a tab. */
+sealed interface Opened {
+    /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
+    data class Title(val media: Media, val cover: String) : Opened
+    data class Genre(val name: String, val kind: Kind) : Opened
+}
+
+/** An episode and when it comes, in the person's own time. */
+class Airing(val media: Media, val episode: String, val at: ZonedDateTime)
+
+/** A list that AniList gives page by page. */
+class Listing(private val scope: CoroutineScope, private val ask: suspend (page: Int) -> AniMangaSearchResults?) {
+    var load by mutableStateOf<Load<List<Media>>>(Load.Loading)
+        private set
+    private var page = 0
+    private var more = true
+    private var asking: Job? = null
+
+    init {
+        next()
+    }
+
+    /** Safe to call on every scroll: one request at a time, none after the last page. */
+    fun next() {
+        if (!more || asking?.isActive == true) return
+        asking = scope.launch {
+            val known = (load as? Load.Done)?.value.orEmpty()
+            if (page == 0) load = Load.Loading
+            val answer = attempt { ask(page + 1) }
+            if (answer != null) {
+                page++
+                more = answer.hasNextPage
+                load = Load.Done((known + answer.results).distinctBy { it.id })
+            } else if (page == 0) load = Load.Failed(whatWentWrong())
+        }
+    }
+
+    fun stop() {
+        asking?.cancel()
+    }
+}
+
+class AppState(private val scope: CoroutineScope) {
     var tab by mutableStateOf(Tab.ANIME)
         private set
-    val rows = mutableStateMapOf<MediaKind, Load<BrowseRows>>()
+    val rows = mutableStateMapOf<Kind, Load<Map<String, List<Media>>>>()
 
-    /** The open titles, the shown one last. */
-    val opened = mutableStateListOf<MediaCard>()
-    val details = mutableStateMapOf<Int, Load<MediaDetails>>()
+    /** The shown one last. */
+    val opened = mutableStateListOf<Opened>()
+    val details = mutableStateMapOf<Int, Load<Media>>()
+
+    var week by mutableStateOf<Load<Map<LocalDate, List<Airing>>>?>(null)
+        private set
+
+    /** The picture whose colours the page has. */
+    var artwork by mutableStateOf<String?>(null)
+
+    var genres by mutableStateOf<Load<List<String>>?>(null)
+        private set
+
+    /** A picture of a title from each genre. */
+    val genrePictures = mutableStateMapOf<String, String>()
+    private val inGenre = mutableMapOf<Pair<String, Kind>, Listing>()
 
     var query by mutableStateOf("")
         private set
-    var searchKind by mutableStateOf(MediaKind.ANIME)
+    var searchKind by mutableStateOf(Kind.ANIME)
         private set
-    var found by mutableStateOf<Load<List<MediaCard>>?>(null)
+    var found by mutableStateOf<Listing?>(null)
         private set
     private var searching: Job? = null
+    private var beforeSearch = Tab.ANIME
 
     init {
-        loadRows(MediaKind.ANIME)
+        loadRows(Kind.ANIME)
     }
 
     fun select(new: Tab) {
         opened.clear()
         tab = new
-        new.kind?.let { if (rows[it] == null) loadRows(it) }
+        new.kind?.let { if (rows[it].isMissing) loadRows(it) }
+        if (new == Tab.CALENDAR && week.isMissing) loadWeek()
     }
-
-    private var beforeSearch = Tab.ANIME
 
     /** From a search field that is always there: writing opens the results, clearing it goes back to where one was. */
     fun searchAnywhere(text: String) {
@@ -64,55 +135,109 @@ class AppState(private val anilist: AnilistBrowse, private val scope: CoroutineS
         search(text = text)
     }
 
-    fun loadRows(kind: MediaKind) = load({ rows[kind] = it }) { anilist.rows(kind) }
-
-    fun open(card: MediaCard) {
-        if (opened.lastOrNull()?.id == card.id) return
-        opened += card
-        if (details[card.id] !is Load.Done) loadDetails(card.id)
+    fun loadRows(kind: Kind) = load({ rows[kind] = it }) {
+        when (kind) {
+            Kind.ANIME -> Anilist.query.loadAnimeList()
+            Kind.MANGA -> Anilist.query.loadMangaList()
+        }.takeIf { it.isNotEmpty() }
     }
 
-    fun loadDetails(id: Int) = load({ details[id] = it }) { anilist.details(id) ?: throw AnilistException(busy = false) }
+    fun open(media: Media, cover: String) {
+        opened += Opened.Title(media, cover)
+        if (details[media.id].isMissing) loadDetails(media)
+    }
+
+    fun openGenre(name: String, kind: Kind) {
+        opened += Opened.Genre(name, kind)
+    }
+
+    fun loadDetails(media: Media) = load({ details[media.id] = it }) {
+        Anilist.query.mediaDetails(media).takeIf { it.relations != null }
+    }
 
     /** False when there was nothing to go back from. */
     fun back(): Boolean = opened.removeLastOrNull() != null
 
-    fun search(text: String = query, kind: MediaKind = searchKind, atOnce: Boolean = false) {
-        if (!atOnce && text == query && kind == searchKind) return
+    fun loadWeek() = load({ week = it }) {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        fun start(day: Long) = today.plusDays(day).atStartOfDay(zone).toEpochSecond()
+        val days = Anilist.query.recentlyUpdated(start(0), start(DAYS))
+            .mapNotNull { media ->
+                val parts = media.relation?.split(',')?.takeIf { it.size == 2 }
+                val at = parts?.last()?.toLongOrNull() ?: return@mapNotNull null
+                Airing(media, parts.first(), Instant.ofEpochSecond(at).atZone(zone))
+            }
+            .distinctBy { it.media.id to it.episode }
+            .groupBy { it.at.toLocalDate() }
+        // A day without anything stays in its place; a week without anything means that it failed.
+        if (days.isEmpty()) null else (0 until DAYS).map(today::plusDays).associateWith { days[it].orEmpty() }
+    }
+
+    /** Safe to call whenever the row is shown. */
+    fun loadGenres() {
+        if (genres.isMissing) load({ genres = it }, ::askGenres)
+    }
+
+    private suspend fun askGenres(): List<String>? {
+        Anilist.query.getGenresAndTags()
+        // as in the Android app: the adult genre only for accounts that show adult content
+        return Anilist.genres?.filter { Anilist.adult || !it.equals("hentai", true) }?.takeIf { it.isNotEmpty() }?.also { names ->
+            scope.launch {
+                attempt {
+                    Anilist.query.getGenres(ArrayList(names)) { (name, picture) -> scope.launch { genrePictures[name] = picture } }
+                }
+            }
+        }
+    }
+
+    fun titlesOf(genre: String, kind: Kind): Listing = inGenre.getOrPut(genre to kind) {
+        Listing(scope) { page ->
+            Anilist.query.searchAniManga(kind.api, page, PER_PAGE, sort = Anilist.sortBy[1], genres = mutableListOf(genre))
+        }
+    }
+
+    fun search(text: String = query, kind: Kind = searchKind) {
+        if (text == query && kind == searchKind) return
         query = text
         searchKind = kind
         searching?.cancel()
+        found?.stop()
         if (text.isBlank()) {
             found = null
             return
         }
         searching = scope.launch {
-            if (!atOnce) delay(TYPING_MS)
-            run({ found = it }) { anilist.search(kind, text.trim()) }
+            delay(TYPING_MS)
+            found = Listing(scope) { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, search = text.trim()) }
         }
     }
 
-    private fun <T> load(show: (Load<T>) -> Unit, ask: suspend () -> T) {
-        scope.launch { run(show, ask) }
-    }
-
-    private suspend fun <T> run(show: (Load<T>) -> Unit, ask: suspend () -> T) {
+    private fun <T> load(show: (Load<T>) -> Unit, ask: suspend () -> T?) {
         show(Load.Loading)
-        show(
-            try {
-                Load.Done(ask())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: AnilistException) {
-                Load.Failed(if (e.busy) "AniList is busy. Try again in ${e.seconds ?: 60} seconds." else "AniList didn't answer.")
-            } catch (e: Exception) {
-                Load.Failed("Couldn't reach AniList.")
-            }
-        )
+        scope.launch { show(attempt(ask)?.let { Load.Done(it) } ?: Load.Failed(whatWentWrong())) }
     }
 
     private companion object {
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L
+        const val PER_PAGE = 50
+        const val DAYS = 7L
     }
 }
+
+private val Load<*>?.isMissing get() = this == null || this is Load.Failed
+
+/** The app's queries say with null that they failed; anything thrown is the same to a page. */
+private suspend fun <T> attempt(ask: suspend () -> T?): T? = withContext(Dispatchers.IO) {
+    try {
+        ask()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Logger.log(e)
+        null
+    }
+}
+
+private fun whatWentWrong() = Anilist.lastError ?: getAppString(R.string.anilist_down)

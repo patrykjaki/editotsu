@@ -26,9 +26,9 @@ class MacChrome private constructor(library: File) {
         symbols.findOrThrow("editotsu_chrome_update"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN),
     )
 
-    /** Colours the icons and the text cursor like the app's theme. */
-    fun tint(argb: Int) {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tint"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(argb)
+    /** Colours the icons and the text cursor like the app's theme, and the window behind the page. */
+    fun tint(argb: Int, window: Int) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tint"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(argb, window)
     }
 
     fun focusSearch() {
@@ -69,13 +69,21 @@ class MacChrome private constructor(library: File) {
     }
 
     companion object {
+        private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
+
+        /** "Reduce motion" in the system's accessibility settings. */
+        fun wantsLessMotion(): Boolean {
+            val symbols = SymbolLookup.libraryLookup((library() ?: return false).toPath(), Arena.global())
+            return Linker.nativeLinker()
+                .downcallHandle(symbols.findOrThrow("editotsu_less_motion"), FunctionDescriptor.of(JAVA_BOOLEAN))
+                .invokeWithArguments() as Boolean
+        }
+
         fun attach(
             title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double,
             onSelect: (Int) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
         ): MacChrome? {
-            val library = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }
-            if (library?.exists() != true) return null
-            val chrome = MacChrome(library)
+            val chrome = MacChrome(library() ?: return null)
             chrome.select = onSelect
             chrome.back = onBack
             chrome.search = onSearch

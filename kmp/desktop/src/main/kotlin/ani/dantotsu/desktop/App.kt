@@ -1,43 +1,45 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import ani.dantotsu.shared.BrowseRows
-import ani.dantotsu.shared.MediaCard
-import ani.dantotsu.shared.MediaKind
+import ani.dantotsu.R
+import ani.dantotsu.media.Media
+import ani.dantotsu.messages
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -45,67 +47,98 @@ import dev.chrisbanes.haze.rememberHazeState
 val PAGE_START = SIDEBAR_WIDTH + 32.dp
 val PAGE_END = 24.dp
 
+/** Where a page without a picture on top starts: below the back button. */
+val PAGE_TOP = 60.dp
+
+private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
+    val key = when (opened) {
+        null -> tab.name
+        is Opened.Title -> "$depth title ${opened.media.id}"
+        is Opened.Genre -> "$depth genre ${opened.name}"
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     val behindGlass = rememberHazeState()
-    Box {
-        Box(if (systemSidebar) Modifier.fillMaxSize() else Modifier.fillMaxSize().hazeSource(behindGlass)) {
-            // Keeps where a page was scrolled to while a title is open over it.
+    val calm = LocalCalm.current
+    val pictures = rememberHazeState()
+    Box(if (systemSidebar) Modifier else Modifier.hazeSource(behindGlass)) {
+        Glow(state.artwork, Modifier.hazeSource(pictures))
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+            // Keeps where a page was scrolled to while another is open over it.
             val pages = rememberSaveableStateHolder()
-            val title = state.opened.lastOrNull()
-            if (title != null) key(title.id) { TitlePage(state, title) }
-            else pages.SaveableStateProvider(state.tab.name) {
-                when (val kind = state.tab.kind) {
-                    null -> SearchPage(state, ownField = !systemSidebar)
-                    else -> Loaded(state.rows[kind], retry = { state.loadRows(kind) }) { BrowsePage(it, state::open) }
+            AnimatedContent(
+                Shown(state.tab, state.opened.lastOrNull(), state.opened.size),
+                Modifier.fillMaxSize(),
+                transitionSpec = {
+                    val sameTab = initialState.tab == targetState.tab
+                    pageChange(if (sameTab) targetState.depth.compareTo(initialState.depth) else 0, calm)
+                },
+                contentKey = { it.key },
+            ) { shown ->
+                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures) {
+                    pages.SaveableStateProvider(shown.key) {
+                        when (val opened = shown.opened) {
+                            is Opened.Title -> TitlePage(state, opened)
+                            is Opened.Genre -> GenrePage(state, opened)
+                            null -> TabPage(state, shown.tab, ownField = !systemSidebar)
+                        }
+                    }
                 }
             }
         }
+    }
+    Box {
         if (!systemSidebar) {
             Sidebar(state, behindGlass)
             if (state.opened.isNotEmpty()) BackButton(state, behindGlass)
         }
+        val snackbars = remember { SnackbarHostState() }
+        LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = SIDEBAR_WIDTH).widthIn(max = 480.dp))
     }
 }
 
 @Composable
-private fun BrowsePage(rows: BrowseRows, open: (MediaCard) -> Unit) =
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        rows.trending.media.firstOrNull { it.bannerImage != null }?.let { item { Hero(it, open) } }
-        item { CoverRow("Trending now", rows.trending.media, open) }
-        item { CoverRow("Popular and still running", rows.popular.media, open) }
-        item { CoverRow("Top rated", rows.top.media, open) }
+private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
+    Tab.ANIME, Tab.MANGA -> {
+        val kind = checkNotNull(tab.kind)
+        Loaded(state.rows[kind], { state.loadRows(kind) }, waiting = { WaitingRows() }) { BrowsePage(kind, it, state) }
     }
+    Tab.CALENDAR -> CalendarPage(state)
+    Tab.SEARCH -> SearchPage(state, ownField)
+}
 
 @Composable
-private fun SearchPage(state: AppState, ownField: Boolean) = Column(
-    Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END),
-    horizontalAlignment = if (ownField) Alignment.CenterHorizontally else Alignment.Start,
-) {
-    if (ownField) SearchField(state)
-    else Text("Search", Modifier.padding(top = 60.dp), style = MaterialTheme.typography.headlineMedium)
-    Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MediaKind.entries.forEach { kind ->
-            FilterChip(
-                selected = state.searchKind == kind,
-                onClick = { state.search(kind = kind) },
-                label = { Text(if (kind == MediaKind.ANIME) "Anime" else "Manga") },
-            )
-        }
-    }
-    state.found?.let { found ->
-        Loaded(found, retry = { state.search(atOnce = true) }) { cards ->
-            if (cards.isEmpty()) Middle { Text("Nothing found", style = MaterialTheme.typography.titleMedium) }
-            else LazyVerticalGrid(
-                GridCells.Adaptive(COVER_WIDTH),
-                Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) { items(cards, key = { it.id }) { CoverCard(it, state::open) } }
+private fun BrowsePage(kind: Kind, rows: Map<String, List<Media>>, state: AppState) {
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        val trending = rows["trending"].orEmpty().filter { it.banner != null }.take(8)
+        if (trending.isNotEmpty()) item("trending") { Trending(trending, list, state) }
+        val sections = kind.rails.map { it.title to it.key } + (kind.popular to "popular")
+        sections.forEachIndexed { index, (title, key) ->
+            item(key) { CoverRow(text(title), rows[key].orEmpty(), "$kind $key", state::open) }
+            if (index == 0) item("genres") { GenreRow(state, kind) }
         }
     }
 }
+
+@Composable
+private fun SearchPage(state: AppState, ownField: Boolean) = Column(Modifier.fillMaxSize()) {
+    if (ownField) SearchField(state) else PageHeading(text(R.string.search))
+    KindChips(state.searchKind) { state.search(kind = it) }
+    state.found?.let { MediaGrid(it, "search", state::open) }
+}
+
+@Composable
+fun PageHeading(text: String) =
+    Text(text, Modifier.padding(start = PAGE_START, end = PAGE_END, top = PAGE_TOP), style = MaterialTheme.typography.headlineMedium)
+
+@Composable
+fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
+    GlassPicker(Kind.entries.map { AnnotatedString(text(it.label)) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = PAGE_START, top = 12.dp, bottom = 12.dp))
 
 @Composable
 private fun SearchField(state: AppState) {
@@ -114,26 +147,39 @@ private fun SearchField(state: AppState) {
     OutlinedTextField(
         value = state.query,
         onValueChange = { state.search(text = it) },
-        modifier = Modifier.padding(top = 24.dp).widthIn(max = 640.dp).fillMaxWidth().focusRequester(field),
-        placeholder = { Text("Search ${if (state.searchKind == MediaKind.ANIME) "anime" else "manga"}") },
+        modifier = Modifier.padding(start = PAGE_START, end = PAGE_END, top = 24.dp).widthIn(max = 640.dp).fillMaxWidth().focusRequester(field),
+        placeholder = { Text(text(R.string.search)) },
         leadingIcon = { Icon(Icons.Search, contentDescription = null) },
         singleLine = true,
         shape = CircleShape,
     )
 }
 
+/** Material's own loading sign, which changes from shape to shape. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun <T> Loaded(load: Load<T>?, retry: () -> Unit, content: @Composable (T) -> Unit) = when (load) {
-    is Load.Done -> content(load.value)
-    is Load.Failed -> Middle {
-        Text(load.message, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(16.dp))
-        OutlinedButton(retry) { Text("Try again") }
+private fun Working() = LoadingIndicator(Modifier.size(64.dp))
+
+/** Fades from waiting to the answer. */
+@Composable
+fun <T> Loaded(
+    load: Load<T>?, retry: () -> Unit, modifier: Modifier = Modifier,
+    waiting: @Composable () -> Unit = { Middle { Working() } },
+    content: @Composable (T) -> Unit,
+) = Fading(load ?: Load.Loading, { it::class }, modifier) {
+    when (it) {
+        is Load.Done -> content(it.value)
+        is Load.Failed -> Middle {
+            Text(it.message, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(16.dp))
+            OutlinedButton(retry) { Text(text(R.string.retry)) }
+        }
+        Load.Loading -> waiting()
     }
-    else -> Middle { CircularProgressIndicator() }
 }
 
+/** In the middle of what is left beside the sidebar. */
 @Composable
-private fun Middle(content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().fillMaxHeight(), Alignment.Center) {
+fun Middle(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(start = SIDEBAR_WIDTH), Alignment.Center) {
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
 }

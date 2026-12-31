@@ -1,5 +1,17 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -11,6 +23,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,133 +31,218 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ani.dantotsu.shared.MediaCard
+import ani.dantotsu.media.Media
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 val COVER_WIDTH = 148.dp
+private val COVER_CORNER = 14.dp
 private const val COVER_RATIO = 0.7f
+private val COVER_SHAPE = RoundedCornerShape(COVER_CORNER)
 
+/** Opens a title; the text names the cover that was pressed. */
+typealias Open = (Media, String) -> Unit
+
+/** [place] tells this row's covers from the same ones elsewhere. */
 @Composable
-fun CoverRow(heading: String, cards: List<MediaCard>, open: (MediaCard) -> Unit) {
-    if (cards.isEmpty()) return
-    Text(
-        heading,
-        Modifier.padding(start = PAGE_START, top = 24.dp, bottom = 12.dp),
-        style = MaterialTheme.typography.titleLarge,
-    )
+fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, note: (Media) -> String? = { null }) {
+    if (media.isEmpty()) return
+    Heading(heading)
+    ArrowRow(COVER_WIDTH / COVER_RATIO) {
+        itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it ->
+            CoverCard(it, place, open, Modifier.width(COVER_WIDTH).arrives(index), note(it))
+        }
+    }
+}
+
+/** A mouse wheel only goes up and down, so the row gets arrows, in the middle of its [pictures], while the mouse is over it. */
+@Composable
+fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
     val row = rememberLazyListState()
+    val behind = rememberHazeState()
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
     val hovered by mouse.collectIsHoveredAsState()
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
-            state = row,
-            contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END),
+            Modifier.hazeSource(behind),
+            row,
+            contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) { items(cards, key = { it.id }) { CoverCard(it, open, Modifier.width(COVER_WIDTH)) } }
-        // A mouse wheel only goes up and down, so the row gets arrows while the mouse is over it.
-        fun page(direction: Int) = scope.launch {
-            row.animateScrollBy(direction * (row.layoutInfo.viewportSize.width - row.layoutInfo.beforeContentPadding) * 0.85f)
-        }
-        if (hovered && row.canScrollBackward) {
-            Arrow(Icons.Back, "Earlier", Modifier.align(Alignment.TopStart).padding(start = PAGE_START + 8.dp)) { page(-1) }
-        }
-        if (hovered && row.canScrollForward) {
-            Arrow(Icons.Forward, "More", Modifier.align(Alignment.TopEnd).padding(end = PAGE_END)) { page(1) }
-        }
-    }
-}
-
-@Composable
-private fun Arrow(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) = FilledTonalIconButton(
-    onClick,
-    modifier.padding(top = COVER_WIDTH / COVER_RATIO / 2 - 20.dp).size(40.dp),
-) { Icon(icon, label, Modifier.size(18.dp)) }
-
-@Composable
-fun CoverCard(card: MediaCard, open: (MediaCard) -> Unit, modifier: Modifier = Modifier) {
-    val mouse = remember { MutableInteractionSource() }
-    val hovered by mouse.collectIsHoveredAsState()
-    val focused by mouse.collectIsFocusedAsState()
-    val lit = hovered || focused
-    Column(modifier.clickable(mouse, indication = null, role = Role.Button) { open(card) }) {
-        Box {
-            Cover(card, Modifier.fillMaxWidth())
-            if (lit) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)))
-            card.meanScore?.let { Score(it, Modifier.align(Alignment.BottomEnd)) }
-        }
-        Text(
-            card.name,
-            Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.titleSmall,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            content = content,
         )
+        fun page(direction: Int) = scope.launch {
+            row.animateScrollBy(direction * (row.layoutInfo.viewportSize.width - row.layoutInfo.beforeContentPadding) * 0.85f, moving())
+        }
+        val middle = pictures / 2 - 16.dp
+        Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = PAGE_START + 8.dp, top = middle)) { page(-1) }
+        Arrow(Icons.Forward, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = PAGE_END, top = middle)) { page(1) }
     }
 }
 
 @Composable
-fun Cover(card: MediaCard, modifier: Modifier = Modifier) = AsyncImage(
-    card.coverImage.extraLarge ?: card.coverImage.large,
+fun Heading(text: String) =
+    Text(text, Modifier.padding(start = PAGE_START, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
+
+@Composable
+private fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, modifier: Modifier, onClick: () -> Unit) =
+    AnimatedVisibility(shown, modifier, fadeIn(fading()) + scaleIn(wobbling(), 0.4f), fadeOut(fading()) + scaleOut(fading(), 0.6f)) {
+        val mouse = remember { MutableInteractionSource() }
+        Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).glass(behind).clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
+            Icon(icon, label, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+
+@Composable
+fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: String? = null) {
+    val mouse = remember { MutableInteractionSource() }
+    val focused by mouse.collectIsFocusedAsState()
+    val light by animateFloatAsState(if (focused) 0.16f else 0f, fading())
+    val lean = rememberLean()
+    val calm = LocalCalm.current
+    val name = "$place ${media.id}"
+    val press = pressed(mouse)
+    Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
+        // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
+        Box(Modifier.leansTo(lean).graphicsLayer {
+            if (!calm) {
+                rotationY = lean.at.value.x * 5f
+                rotationX = -lean.at.value.y * 4f
+                cameraDistance = 14f
+            }
+            shadowElevation = 20.dp.toPx() * lean.amount.value
+            clip = true
+            shape = RoundedCornerShape(COVER_CORNER.toPx() * (1f + press().coerceAtLeast(0f)))
+        }) {
+            Cover(media, name, Modifier.fillMaxWidth())
+            Box(Modifier.matchParentSize().drawBehind {
+                drawRect(Color.White, alpha = light)
+                // the shine lies where the mouse is
+                val at = Offset(size.width * (lean.at.value.x + 1) / 2, size.height * (lean.at.value.y + 1) / 2)
+                val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
+                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
+            })
+            Score(media, Modifier.align(Alignment.BottomEnd))
+        }
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            note?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+fun Cover(media: Media, name: String, modifier: Modifier = Modifier) = AsyncImage(
+    // One size everywhere, so a cover that travels to another page is already there when it arrives.
+    picture(media.cover, 460, 657),
     contentDescription = null, // the title is written next to it
-    modifier = modifier.aspectRatio(COVER_RATIO).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    modifier = modifier.travels(name).aspectRatio(COVER_RATIO).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh),
     contentScale = ContentScale.Crop,
 )
 
-/** AniList's mean score, in the primary colour like in the Android app. */
+/** Fades in the first time; what is still in memory is there at once. */
 @Composable
-private fun Score(mean: Int, modifier: Modifier) = Text(
-    "${mean / 10}.${mean % 10}",
-    modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 12.dp, bottomEnd = 12.dp))
-        .padding(horizontal = 10.dp, vertical = 4.dp),
-    color = MaterialTheme.colorScheme.onPrimary,
-    style = MaterialTheme.typography.labelMedium,
+fun picture(address: String?, width: Int, height: Int): ImageRequest {
+    val context = LocalPlatformContext.current
+    return remember(address) { ImageRequest.Builder(context).data(address).size(width, height).crossfade(true).build() }
+}
+
+/** As in the Android app: one's own score in the tertiary colour, else AniList's mean in the primary one. */
+@Composable
+private fun Score(media: Media, modifier: Modifier) {
+    val mine = media.userScore > 0
+    val score = if (mine) media.userScore else media.meanScore ?: return
+    if (score == 0) return
+    val colors = MaterialTheme.colorScheme
+    Text(
+        "${score / 10}.${score % 10}",
+        modifier.background(if (mine) colors.tertiary else colors.primary, RoundedCornerShape(topStart = COVER_CORNER, bottomEnd = COVER_CORNER))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        color = if (mine) colors.onTertiary else colors.onPrimary,
+        style = MaterialTheme.typography.labelMedium,
+    )
+}
+
+@Composable
+fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
+    GridCells.Adaptive(COVER_WIDTH),
+    Modifier.fillMaxSize(),
+    state,
+    contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END, top = 8.dp, bottom = 24.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+    content = content,
 )
 
-/** A wide picture that fades into the page below it. */
 @Composable
-fun Banner(card: MediaCard, height: Dp, content: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().height(height)) {
-    AsyncImage(card.bannerImage ?: card.coverImage.extraLarge, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    val page = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to page.copy(alpha = 0.2f), 0.45f to page.copy(alpha = 0.45f), 1f to page)))
-    content()
-}
-
-/** The first thing on a page: one picture, and what it is. */
-@Composable
-fun Hero(card: MediaCard, open: (MediaCard) -> Unit) = Banner(card, 420.dp) {
-    Column(
-        Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
-    ) {
-        Text(card.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(card.genres.take(4).joinToString("  •  "), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button({ open(card) }, Modifier.padding(top = 4.dp)) { Text("Details") }
+fun MediaGrid(listing: Listing, place: String, open: Open) = Loaded(listing.load, listing::next) { media ->
+    if (media.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
+    val grid = rememberLazyGridState()
+    CoverGrid(grid) { itemsIndexed(media, key = { _, it -> it.id }) { index, it -> CoverCard(it, place, open, Modifier.arrives(if (index < 20) index else 0)) } }
+    LaunchedEffect(listing) {
+        snapshotFlow { grid.layoutInfo.run { totalItemsCount - (visibleItemsInfo.lastOrNull()?.index ?: 0) } }
+            .collect { left -> if (left < 20) listing.next() }
     }
 }
+
+/** The shape of a page while its rows are on their way. */
+@Composable
+fun WaitingRows() {
+    val strength = if (LocalCalm.current) 0.7f else {
+        rememberInfiniteTransition().animateFloat(0.4f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse)).value
+    }
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    Column(Modifier.graphicsLayer { alpha = strength }) {
+        Box(Modifier.fillMaxWidth().height(BANNER_HEIGHT).fadesDown(0f to 1f, 1f to 0f).background(color))
+        Box(Modifier.padding(start = PAGE_START, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
+        Row(Modifier.padding(start = PAGE_START), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            repeat(12) { Box(Modifier.width(COVER_WIDTH).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
+        }
+    }
+}
+
+/** SEQUEL: "Sequel"; NOT_YET_RELEASED: "Not yet released"; TV, OVA and ONA stay. */
+fun words(name: String): String =
+    if (name.length <= 3) name else name.replace('_', ' ').lowercase().replaceFirstChar(Char::uppercase).replace("Tv ", "TV ")

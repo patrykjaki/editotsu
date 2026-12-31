@@ -1,11 +1,9 @@
 package ani.dantotsu.connections.anilist
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ani.dantotsu.R
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.media.Media
 import ani.dantotsu.settings.saving.PrefManager
@@ -17,17 +15,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
-
-/** A row of titles on the Anime or Manga page: its name in AniList's answer and MyAnimeList's ranking for it. */
-enum class HomeRail(val key: String, val malRanking: String, @StringRes val title: Int) {
-    UPDATED("recentUpdates", "airing", R.string.updated),
-    MOVIES("trendingMovies", "bypopularity", R.string.trending_movies),
-    MANGA("trendingManga", "manga", R.string.trending_manga),
-    MANHWA("trendingManhwa", "manhwa", R.string.trending_manhwa),
-    NOVEL("trendingNovel", "novels", R.string.trending_novel),
-    TOP_RATED("topRated", "all", R.string.top_rated),
-    MOST_FAVOURITE("mostFav", "favorite", R.string.most_favourite),
-}
 
 /** The Anime or Manga page: the trending carousel, its rails, and the endless popular list. */
 abstract class AnilistMediaPageViewModel(val type: String, val rails: List<HomeRail>) : ViewModel() {

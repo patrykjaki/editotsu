@@ -76,7 +76,7 @@ val appFiles = file("app-files.txt").readLines().toSet()
 
 sourceSets.main {
     java.setSrcDirs(listOf("src/main/java", texts))
-    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), texts))
+    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts))
     kotlin.exclude { file ->
         !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).path !in appFiles
     }
@@ -96,6 +96,7 @@ dependencies {
     api(kotlin("reflect"))
     api(libs.nanohttpd)
     api(libs.serialization.json.okio)
+    implementation("androidx.annotation:annotation:1.9.1")
     compileOnly("org.jetbrains.compose.runtime:runtime:1.13.0")
 }
 

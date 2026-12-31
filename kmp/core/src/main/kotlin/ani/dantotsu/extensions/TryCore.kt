@@ -5,7 +5,10 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.getAppString
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import eu.kanade.tachiyomi.network.AndroidCookieJar
 import kotlinx.coroutines.runBlocking
+import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -15,6 +18,10 @@ fun main(): Unit = runBlocking {
     println("text: ${getAppString(R.string.app_name)}, setting: ${PrefManager.getVal<Int>(PrefName.DohProvider)}")
     Anilist.query.loadAnimeList(onList = false).forEach { (row, media) -> println("anime $row: ${media.size} ${media.firstOrNull()?.userPreferredName}") }
     Anilist.query.loadMangaList(onList = false).forEach { (row, media) -> println("manga $row: ${media.size} ${media.firstOrNull()?.userPreferredName}") }
+    val site = "https://example.com/".toHttpUrl()
+    val jar = AndroidCookieJar()
+    jar.saveFromResponse(site, listOf(checkNotNull(Cookie.parse(site, "seen=yes; Max-Age=600"))))
+    println("cookies: ${jar.get(site).map { "${it.name}=${it.value}" }}")
     val now = System.currentTimeMillis() / 1000
     println("calendar: ${Anilist.query.recentlyUpdated(now, now + 86_400)?.size}")
     val found = Anilist.query.searchAniManga("ANIME", page = 1, perPage = 10, search = "Sousou no Frieren", sort = Anilist.sortBy[0])

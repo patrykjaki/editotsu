@@ -14,6 +14,7 @@ ani/dantotsu/connections/anilist/AnilistRequestCoalescer.kt
 ani/dantotsu/connections/anilist/AnilistResponseCache.kt
 ani/dantotsu/connections/anilist/BannerImage.kt
 ani/dantotsu/connections/anilist/Genre.kt
+ani/dantotsu/connections/anilist/HomeRail.kt
 ani/dantotsu/connections/anilist/ScoreFormats.kt
 ani/dantotsu/connections/anilist/anilistGraphql.kt
 ani/dantotsu/connections/anilist/api/Character.kt

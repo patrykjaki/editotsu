@@ -17,6 +17,7 @@ tasks.processResources { include("font/*.ttf") }
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
@@ -65,7 +66,8 @@ compose.desktop.application {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     nativeDistributions {
         appResourcesRootDir = macFiles
-        modules("java.net.http")
+        // The Android layer and extensions reach for more than can be listed safely.
+        includeAllModules = true
         targetFormats(TargetFormat.Dmg)
         packageName = "Editotsu"
         packageVersion = "2.0.0"
