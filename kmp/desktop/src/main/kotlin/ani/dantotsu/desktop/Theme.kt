@@ -150,6 +150,9 @@ private val macTypography = typography(FontFamily.Default).run {
 @Composable
 fun Look.isDark() = if (mode == Look.AUTO) isSystemInDarkTheme() else mode == Look.DARK
 
+/** Whether the pictures at the top of pages move about, as chosen in the settings. */
+val LocalMovingBanners = staticCompositionLocalOf { true }
+
 /** Whether controls look like those of macOS, not like Material's. */
 val LocalMac = staticCompositionLocalOf { false }
 

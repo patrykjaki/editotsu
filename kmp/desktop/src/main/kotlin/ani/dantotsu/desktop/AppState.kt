@@ -244,6 +244,14 @@ class AppState(private val scope: CoroutineScope) {
     var hoverCards by mutableStateOf(PrefManager.getCustomVal(HOVER_CARDS, true))
         private set
 
+    var movingBanners by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.BannerAnimations))
+        private set
+
+    fun moveBanners(on: Boolean) {
+        movingBanners = on
+        PrefManager.setVal(PrefName.BannerAnimations, on)
+    }
+
     fun showHoverCards(on: Boolean) {
         hoverCards = on
         PrefManager.setCustomVal(HOVER_CARDS, on)

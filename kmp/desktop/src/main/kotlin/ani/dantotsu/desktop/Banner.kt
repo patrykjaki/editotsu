@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,15 +31,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +55,8 @@ import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
-import coil3.compose.AsyncImage
+import ani.dantotsu.shared.Drift
+import coil3.compose.rememberAsyncImagePainter
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.sign
@@ -59,6 +66,7 @@ import kotlinx.coroutines.launch
 val BANNER_HEIGHT = 420.dp
 private const val TURN_MS = 7_000L
 private const val LOOKED_AT_MS = 220L
+private const val DRIFT_STEP_MS = 33L
 
 /** A wide picture that fades into the page and scrolls away slower than it. */
 @Composable
@@ -66,15 +74,41 @@ fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composab
     Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
         val calm = LocalCalm.current
         // The picture itself fades, so the page's glow goes on under it.
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f)) { AsyncImage(
-            picture(address, 1900, 1900), null,
+        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f)) { Drifting(
+            address,
             Modifier.fillMaxSize().graphicsLayer {
                 if (!calm && list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.4f
             },
-            contentScale = ContentScale.Crop,
         ) }
         content()
     }
+
+/** A picture that fills its place and slowly moves about in it, unless the settings or the system want less motion. */
+@Composable
+private fun Drifting(address: String?, modifier: Modifier) {
+    val painter = rememberAsyncImagePainter(picture(address, 1900, 1900))
+    val drift = remember { Drift(Drift.turnMs(PrefManager.getVal(PrefName.AnimationSpeed))) }
+    var part by remember { mutableStateOf(drift.on(0)) }
+    // Nobody looks at a window behind others; it would only use up the battery.
+    val moves = LocalMovingBanners.current && !LocalCalm.current && LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(moves) {
+        var last = System.nanoTime()
+        while (moves) {
+            // So slow that half of the screen's pictures are enough.
+            delay(DRIFT_STEP_MS)
+            val now = System.nanoTime()
+            part = drift.on(((now - last) / 1_000_000).coerceAtMost(100))
+            last = now
+        }
+    }
+    Spacer(modifier.clipToBounds().drawBehind {
+        val own = painter.intrinsicSize
+        if (own.isUnspecified || own.isEmpty()) return@drawBehind
+        val scale = maxOf(size.width / own.width, size.height / own.height) / part.size
+        val drawn = Size(own.width * scale, own.height * scale)
+        translate((size.width - drawn.width) * part.x, (size.height - drawn.height) * part.y) { with(painter) { draw(drawn) } }
+    })
+}
 
 @Composable
 fun Trending(titles: List<Media>, list: LazyListState, state: AppState) = Hero(titles, "trending", list, state) { media ->

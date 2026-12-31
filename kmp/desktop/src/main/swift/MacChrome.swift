@@ -528,6 +528,83 @@ final class Overlay<Content: View>: NSHostingView<Content> {
     override var mouseDownCanMoveWindow: Bool { false }
 }
 
+/// The system's switches on a page. They lie over what the app draws and under the sidebar.
+@available(macOS 26.0, *)
+@MainActor final class Switches {
+    @Observable final class Model { var on = false }
+
+    struct SwitchView: View {
+        let model: Model
+        let told: (Bool) -> Void
+        var body: some View {
+            Toggle("", isOn: Binding(get: { model.on }, set: { model.on = $0; told($0) }))
+                .labelsHidden().toggleStyle(.switch).tint(Chrome.shared.tint)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The drawn one under it is what VoiceOver reads.
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// A page can still be scrolled with the mouse on a switch.
+    final class Host: NSHostingView<SwitchView> {
+        weak var page: NSView?
+        override func scrollWheel(with event: NSEvent) { page?.scrollWheel(with: event) }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override var mouseDownCanMoveWindow: Bool { false }
+    }
+
+    static let shared = Switches()
+    /// Room around a switch: it grows while it is held.
+    static let size = CGSize(width: 74, height: 44)
+    weak var content: NSView?
+    var told: (Int32, Bool) -> Void = { _, _ in }
+    private var shown: [Int32: (model: Model, view: Host)] = [:]
+
+    func put(_ id: Int32, x: Double, y: Double, on: Bool) {
+        guard let content, let frame = content.superview else { return }
+        take(id)
+        let model = Model()
+        model.on = on
+        let view = Host(rootView: SwitchView(model: model) { [weak self] in self?.told(id, $0) })
+        view.page = content
+        view.safeAreaRegions = []
+        view.sizingOptions = []
+        let top = y - Self.size.height / 2
+        view.frame = NSRect(x: content.frame.minX + x - Self.size.width / 2,
+                            y: frame.isFlipped ? content.frame.minY + top : content.frame.maxY - top - Self.size.height,
+                            width: Self.size.width, height: Self.size.height)
+        frame.addSubview(view, positioned: .above, relativeTo: content)
+        shown[id] = (model, view)
+    }
+
+    func turn(_ id: Int32, on: Bool) { if let model = shown[id]?.model, model.on != on { model.on = on } }
+    func take(_ id: Int32) { shown.removeValue(forKey: id)?.view.removeFromSuperview() }
+}
+
+@_cdecl("editotsu_chrome_toggles")
+public func toggles(told: @escaping @convention(c) (Int32, Bool) -> Void) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { Switches.shared.told = { told($0, $1) } } }
+}
+
+@_cdecl("editotsu_chrome_toggle")
+public func toggle(id: Int32, x: Double, y: Double, on: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { Switches.shared.put(id, x: x, y: y, on: on) } }
+}
+
+@_cdecl("editotsu_chrome_toggle_turn")
+public func toggleTurn(id: Int32, on: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { Switches.shared.turn(id, on: on) } }
+}
+
+@_cdecl("editotsu_chrome_toggle_take")
+public func toggleTake(id: Int32) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { Switches.shared.take(id) } }
+}
+
 /// `items` holds a line per item: label, tab, symbol name. False when this macOS has no glass to offer.
 @_cdecl("editotsu_chrome_attach")
 public func attach(
@@ -578,6 +655,7 @@ public func attach(
             sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: frame.bounds.height)
             sidebar.autoresizingMask = [.height]
             frame.addSubview(sidebar, positioned: .above, relativeTo: content)
+            Switches.shared.content = content
 
             let suggestions = Overlay(rootView: SuggestionsView())
             suggestions.safeAreaRegions = []

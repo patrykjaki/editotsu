@@ -26,6 +26,8 @@ class MacChrome private constructor(library: File) {
     private lateinit var swipe: (Float, Boolean) -> Unit
     private lateinit var pinch: (Float) -> Unit
     private var menu: List<() -> Unit> = emptyList()
+    private val toggles = mutableMapOf<Any, Pair<Int, (Boolean) -> Unit>>()
+    private var toggleCount = 0
     /** The page that came last is at the end, and its choice is the one shown. Pages overlap while one slides over the other. */
     private val choices = mutableListOf<TopChoice>()
 
@@ -125,6 +127,24 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_focus_search"), FunctionDescriptor.ofVoid()).invokeWithArguments()
     }
 
+    /** Puts the system's switch over the page, with its middle [x] and [y] from the window's top left corner. */
+    fun toggle(owner: Any, x: Float, y: Float, on: Boolean, set: (Boolean) -> Unit) {
+        val id = toggles[owner]?.first ?: ++toggleCount
+        toggles[owner] = id to set
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_toggle"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_BOOLEAN))
+            .invokeWithArguments(id, x.toDouble(), y.toDouble(), on)
+    }
+
+    fun turnToggle(owner: Any, on: Boolean) {
+        val id = toggles[owner]?.first ?: return
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_toggle_turn"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN)).invokeWithArguments(id, on)
+    }
+
+    fun takeToggle(owner: Any) {
+        val id = toggles.remove(owner)?.first ?: return
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_toggle_take"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(id)
+    }
+
     /** [selected] is -1 while something is searched for. */
     fun update(selected: Int, canGoBack: Boolean) {
         updateHandle.invokeWithArguments(selected, canGoBack)
@@ -150,6 +170,9 @@ class MacChrome private constructor(library: File) {
         val onFingers = lookup.bind(this, "touched", MethodType.methodType(Void.TYPE, Boolean::class.java, Double::class.java))
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_fingers"), FunctionDescriptor.ofVoid(ADDRESS))
             .invokeWithArguments(linker.upcallStub(onFingers, FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_DOUBLE), arena))
+        val onToggled = lookup.bind(this, "toggled", MethodType.methodType(Void.TYPE, Int::class.java, Boolean::class.java))
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_toggles"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(linker.upcallStub(onToggled, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN), arena))
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
             text(title), text(items.joinToString("\n") { "${it.first}\t${it.second}" }), sidebarWidth, backX,
@@ -175,6 +198,7 @@ class MacChrome private constructor(library: File) {
     }
     private fun pinched(by: Double) = SwingUtilities.invokeLater { pinch(by.toFloat()) }
     private fun chosen(index: Int) = SwingUtilities.invokeLater { menu.getOrNull(index)?.invoke() }
+    private fun toggled(id: Int, on: Boolean) = SwingUtilities.invokeLater { toggles.values.find { it.first == id }?.second?.invoke(on) }
     private fun wentBack() = SwingUtilities.invokeLater { back() }
     private fun took(index: Int) = SwingUtilities.invokeLater { suggested(index) }
     private fun submitted(text: MemorySegment) {

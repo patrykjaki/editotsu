@@ -116,7 +116,7 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
                 },
                 contentKey = { it.key },
             ) { shown ->
-                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state) {
+                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state, LocalMovingBanners provides state.movingBanners) {
                     pages.SaveableStateProvider(shown.key) {
                         when (val opened = shown.opened) {
                             is Opened.Title -> TitlePage(state, opened)

@@ -66,6 +66,10 @@ fun main(args: Array<String>) {
     val look = Look("OCEAN", Look.DARK, black = false)
     state.change(look)
 
+    if (args.getOrNull(2) == "banner") {
+        banner(to, state)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "swipe") {
         swipe(to, state)
         exitProcess(0)
@@ -273,6 +277,41 @@ private fun swipe(to: File, state: AppState) {
         frames(30)
     }
     app.close()
+}
+
+/** The picture at the top of a page is there and moves, but only in the window in front and only when the settings say so. */
+private fun banner(to: File, state: AppState) {
+    val lines = File.createTempFile("lines", ".png").apply { deleteOnExit() }
+    ImageIO.write(BufferedImage(1900, 400, BufferedImage.TYPE_INT_RGB).apply {
+        createGraphics().run { for (x in 0 until 1900 step 40) for (y in 0 until 400 step 40) { color = Color(x * 255 / 1900, y * 255 / 400, if ((x + y) / 40 % 2 == 0) 220 else 60); fillRect(x, y, 40, 40) } }
+    }, "png", lines)
+    class Front(override val isWindowFocused: Boolean) : androidx.compose.ui.platform.WindowInfo
+    fun changed(name: String, front: Boolean, moving: Boolean): Pair<Int, Int> {
+        val scene = ImageComposeScene(1100, 420, Density(1f), coroutineContext = Turns) {
+            EditotsuTheme(state.look, mac = true) {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalWindowInfo provides Front(front), LocalMovingBanners provides moving) {
+                    Banner(lines.toURI().toString(), 420.dp, androidx.compose.foundation.lazy.rememberLazyListState()) {}
+                }
+            }
+        }
+        var at = 0L
+        fun pixels(ms: Int): org.jetbrains.skia.Bitmap {
+            repeat(ms / 16) { at += 16_000_000L; Turns.take(); scene.render(at).close(); Thread.sleep(16) }
+            return org.jetbrains.skia.Bitmap.makeFromImage(scene.render(at))
+        }
+        fun count(test: (Int, Int) -> Boolean) = (0 until 1100 step 4).sumOf { x -> (0 until 200 step 4).count { y -> test(x, y) } }
+        val first = pixels(1500)
+        val later = pixels(5000)
+        to.resolve("$name.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        scene.close()
+        return count { x, y -> first.getColor(x, y) and 255 > 150 } to count { x, y -> first.getColor(x, y) != later.getColor(x, y) }
+    }
+    val (seen, moved) = changed("banner-moves", front = true, moving = true)
+    val (_, behind) = changed("banner-behind", front = false, moving = true)
+    val (_, off) = changed("banner-off", front = true, moving = false)
+    println("banner: $seen points of the picture seen, $moved changed; behind other windows $behind, switched off $off")
+    check(seen > 1000) { "the picture is missing" }
+    check(moved > 1000 && behind == 0 && off == 0) { "moves when it shouldn't, or doesn't when it should" }
 }
 
 /** From one page with posts to another with the same posts: nobody's picture may leave its card. */
