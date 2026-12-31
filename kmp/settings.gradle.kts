@@ -10,8 +10,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://jitpack.io")
     }
     versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } }
 }
 rootProject.name = "editotsu-kmp"
-include(":shared", ":desktop")
+include(":shared", ":android-layer", ":extensions", ":desktop")

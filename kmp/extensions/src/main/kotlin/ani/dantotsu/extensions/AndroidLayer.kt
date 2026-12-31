@@ -1,0 +1,45 @@
+package ani.dantotsu.extensions
+
+import android.app.Application
+import android.content.Context
+import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.serialization.json.Json
+import org.koin.core.context.startKoin
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.api.addSingletonFactory
+import xyz.nulldev.androidcompat.AndroidCompat
+import xyz.nulldev.androidcompat.androidCompatModule
+import xyz.nulldev.androidcompat.config.ApplicationInfoConfigModule
+import xyz.nulldev.androidcompat.config.FilesConfigModule
+import xyz.nulldev.androidcompat.config.SystemConfigModule
+import xyz.nulldev.ts.config.GlobalConfigManager
+import xyz.nulldev.ts.config.configManagerModule
+import java.io.File
+
+/** The pretend Android phone that extensions live in. Its files and their settings are kept in [start]'s folder. */
+object AndroidLayer {
+    private var started = false
+
+    @Synchronized
+    fun start(folder: File) {
+        if (started) return
+        folder.mkdirs()
+        // Before anything of the layer is touched: it reads this once.
+        System.setProperty("suwayomi.tachidesk.config.server.rootDir", folder.absolutePath)
+        GlobalConfigManager.registerModules(
+            FilesConfigModule.register(GlobalConfigManager.config),
+            ApplicationInfoConfigModule.register(GlobalConfigManager.config),
+            SystemConfigModule.register(GlobalConfigManager.config),
+        )
+        startKoin { modules(configManagerModule(), androidCompatModule()) }
+        val app = Application()
+        AndroidCompat().startApp(app)
+
+        Injekt.addSingleton<Application>(app)
+        Injekt.addSingleton<Context>(app)
+        Injekt.addSingletonFactory { NetworkHelper() }
+        Injekt.addSingletonFactory { Json { ignoreUnknownKeys = true; explicitNulls = false } }
+        started = true
+    }
+}
