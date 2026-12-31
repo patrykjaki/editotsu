@@ -456,6 +456,7 @@ class PlayerGestureManager(
                 stopTemporarySpeed()
             }
 
+            var hiddenBySwipe = false
             fun attachSideGestureArea(
                 areaId: Int,
                 forward: Boolean,
@@ -489,8 +490,11 @@ class PlayerGestureManager(
                                     container.visibility = View.VISIBLE
                                 }
                                 if (volume) volumeHide() else brightnessHide()
-                                // only the bar matters now; a tap brings the controls back
-                                if (playerView.isControllerFullyVisible && !playerView.isControllerHiding) handleController()
+                                // only the bar matters until the finger is lifted
+                                if (playerView.isControllerFullyVisible && !playerView.isControllerHiding) {
+                                    hiddenBySwipe = true
+                                    handleController()
+                                }
                             }
                         }
 
@@ -506,6 +510,10 @@ class PlayerGestureManager(
                         MotionEvent.ACTION_MOVE -> updateFastForwardSpeed(event)
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             stopFastForward()
+                            if (hiddenBySwipe) {
+                                hiddenBySwipe = false
+                                if (!playerView.isControllerFullyVisible || playerView.isControllerHiding) handleController()
+                            }
                             if (exoVolumeCont.visibility == View.VISIBLE) volumeHide()
                             if (exoBrightnessCont.visibility == View.VISIBLE) brightnessHide()
                         }
