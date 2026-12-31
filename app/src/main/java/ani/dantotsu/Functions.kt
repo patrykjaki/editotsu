@@ -92,7 +92,6 @@ import androidx.lifecycle.MutableLiveData
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.BuildConfig.APPLICATION_ID
-import ani.dantotsu.connections.anilist.Genre
 import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.databinding.ItemCountDownBinding
@@ -1456,21 +1455,6 @@ fun displayTimer(media: Media, view: ViewGroup) {
         media.anime != null -> countDown(media, view)
         else -> {}
     }
-}
-
-fun MutableMap<String, Genre>.checkId(id: Int): Boolean {
-    this.forEach {
-        if (it.value.id == id) {
-            return false
-        }
-    }
-    return true
-}
-
-fun MutableMap<String, Genre>.checkGenreTime(genre: String): Boolean {
-    if (containsKey(genre))
-        return (System.currentTimeMillis() - get(genre)!!.time) >= (1000 * 60 * 60 * 24 * 7)
-    return true
 }
 
 fun setSlideIn() = AnimationSet(false).apply {

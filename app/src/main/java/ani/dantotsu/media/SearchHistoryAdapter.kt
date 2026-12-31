@@ -15,13 +15,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefManager.asLiveClass
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.SharedPreferenceClassLiveData
-import java.io.Serializable
-
-data class SearchHistory(val search: String, val time: Long) : Serializable {
-    companion object {
-        private const val serialVersionUID = 1L
-    }
-}
 
 class SearchHistoryAdapter(
     type: SearchType,

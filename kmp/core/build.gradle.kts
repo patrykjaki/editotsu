@@ -1,0 +1,113 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    kotlin("jvm")
+    kotlin("plugin.serialization")
+}
+
+kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_21 } }
+tasks.compileJava { options.release = 21 }
+
+val appMain: File = file("../../app/src/main")
+
+/** The app's texts as the `R.string`, `R.array` and `R.plurals` its code asks for, read from the same files. */
+abstract class Texts : DefaultTask() {
+    @get:InputFiles abstract val sources: ConfigurableFileCollection
+    @get:OutputDirectory abstract val target: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        val pages = sources.files.sorted().map { builder.parse(it) }
+        fun all(tag: String) = pages.flatMap { page ->
+            page.getElementsByTagName(tag).let { nodes -> (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element } }
+        }
+        val strings = all("string").associate { it.getAttribute("name") to plain(it.textContent) }
+        fun value(raw: String) = if (raw.startsWith("@string/")) strings.getValue(raw.removePrefix("@string/")) else plain(raw)
+        fun items(list: org.w3c.dom.Element) = list.getElementsByTagName("item").let { nodes ->
+            (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element }
+        }
+        fun name(element: org.w3c.dom.Element) = element.getAttribute("name").replace('.', '_')
+        val lists = all("string-array").map { list -> name(list) to items(list).joinToString { quoted(value(it.textContent.trim())) } }
+        val counts = all("plurals").map { list ->
+            val forms = items(list).associate { it.getAttribute("quantity") to value(it.textContent.trim()) }
+            name(list) to "${quoted(forms["one"] ?: forms.getValue("other"))}, ${quoted(forms.getValue("other"))}"
+        }
+        target.get().file("ani/dantotsu/R.java").asFile.apply { parentFile.mkdirs() }.writeText(buildString {
+            appendLine("package ani.dantotsu;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport xyz.nulldev.androidcompat.res.RCompat;\n")
+            appendLine("public final class R {\n    static final Map<Integer, String[]> LISTS = new HashMap<>();\n")
+            appendLine("    private static int list(String... values) {\n        int id = RCompat.sres(values[0]);\n        LISTS.put(id, values);\n        return id;\n    }\n")
+            appendLine("    public static final class string {")
+            strings.forEach { (key, text) -> appendLine("        public static final int ${key.replace('.', '_')} = RCompat.sres(${quoted(text)});") }
+            appendLine("    }\n\n    public static final class array {")
+            lists.forEach { (key, values) -> appendLine("        public static final int $key = list($values);") }
+            appendLine("    }\n\n    /** For one, for more. */\n    public static final class plurals {")
+            counts.forEach { (key, values) -> appendLine("        public static final int $key = list($values);") }
+            appendLine("    }\n}")
+        })
+    }
+
+    /** What Android makes of a text in a resource file. */
+    private fun plain(raw: String): String {
+        val text = raw.trim()
+        val kept = if (text.length > 1 && text.startsWith('"') && text.endsWith('"')) text.drop(1).dropLast(1) else text.replace(Regex("\\s+"), " ")
+        return Regex("\\\\(u[0-9a-fA-F]{4}|.)").replace(kept) {
+            val code = it.groupValues[1]
+            when {
+                code == "n" -> "\n"
+                code == "t" -> "\t"
+                code.length == 5 -> code.drop(1).toInt(16).toChar().toString()
+                else -> code
+            }
+        }
+    }
+
+    private fun quoted(text: String) =
+        "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\t", "\\t") + "\""
+}
+
+val texts by tasks.registering(Texts::class) {
+    sources.from(fileTree(appMain.resolve("res/values")) { include("*.xml") })
+    target = layout.buildDirectory.dir("generated/texts")
+}
+
+// One codebase: the Android app's own files, as they are. What can't be the same on a computer lies in src.
+val appFiles = file("app-files.txt").readLines().toSet()
+
+sourceSets.main {
+    java.setSrcDirs(listOf("src/main/java", texts))
+    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), texts))
+    kotlin.exclude { file ->
+        !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).path !in appFiles
+    }
+}
+
+dependencies {
+    api(project(":android-layer"))
+    api(libs.okhttp)
+    api(libs.okhttp.logging)
+    api(libs.jsoup)
+    api(libs.injekt)
+    api(libs.gson)
+    api(libs.fuzzy)
+    api(libs.nicehttp)
+    api(libs.okhttp.doh)
+    api(libs.serialization.protobuf)
+    api(kotlin("reflect"))
+    api(libs.nanohttpd)
+    api(libs.serialization.json.okio)
+    compileOnly("org.jetbrains.compose.runtime:runtime:1.13.0")
+}
+
+/** Loads an apk and asks it for something: -Papk=path -Pquery=title */
+tasks.register<JavaExec>("tryExtension") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "ani.dantotsu.extensions.TryExtensionKt"
+    args(findProperty("apk") ?: "", findProperty("query") ?: "")
+}
+
+/** Asks AniList through the app's own code. */
+tasks.register<JavaExec>("tryCore") {
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "ani.dantotsu.extensions.TryCoreKt"
+}

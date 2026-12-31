@@ -2,6 +2,10 @@ package ani.dantotsu.extensions
 
 import android.app.Application
 import android.content.Context
+import ani.dantotsu.App
+import ani.dantotsu.DesktopApplication
+import ani.dantotsu.initializeNetwork
+import ani.dantotsu.settings.saving.PrefManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.serialization.json.Json
 import org.koin.core.context.startKoin
@@ -33,13 +37,16 @@ object AndroidLayer {
             SystemConfigModule.register(GlobalConfigManager.config),
         )
         startKoin { modules(configManagerModule(), androidCompatModule()) }
-        val app = Application()
+        val app = DesktopApplication()
         AndroidCompat().startApp(app)
+        App.instance = app
+        PrefManager.init(app)
 
         Injekt.addSingleton<Application>(app)
         Injekt.addSingleton<Context>(app)
-        Injekt.addSingletonFactory { NetworkHelper() }
+        Injekt.addSingletonFactory { NetworkHelper(app) }
         Injekt.addSingletonFactory { Json { ignoreUnknownKeys = true; explicitNulls = false } }
+        initializeNetwork()
         started = true
     }
 }

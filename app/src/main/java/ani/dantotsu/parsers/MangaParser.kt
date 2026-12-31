@@ -1,12 +1,9 @@
 package ani.dantotsu.parsers
 
-import ani.dantotsu.FileUrl
 import ani.dantotsu.media.MediaNameAdapter
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
-import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
-import java.io.Serializable
 
 abstract class MangaParser : BaseParser() {
 
@@ -61,41 +58,4 @@ class EmptyMangaParser : MangaParser() {
         emptyList()
 
     override suspend fun search(query: String): List<ShowResponse> = emptyList()
-}
-
-data class MangaChapter(
-    /**
-     * Number of the Chapter in "String",
-     *
-     * useful in cases where chapter is not a number
-     * **/
-    val number: String,
-
-    /**
-     * Link that links to the chapter page containing videos
-     * **/
-    val link: String,
-
-    //Self-Descriptive
-    val title: String? = null,
-    val description: String? = null,
-    val scanlator: String,
-    val sChapter: SChapter,
-    val date: Long? = null,
-)
-
-data class MangaImage(
-    /**
-     * The direct url to the Image of a page in a chapter
-     *
-     * Supports jpeg,jpg,png & gif(non animated) afaik
-     * **/
-    val url: FileUrl,
-
-    val useTransformation: Boolean = false,
-
-    @Transient val page: Page? = null,
-) : Serializable {
-    constructor(url: String, useTransformation: Boolean = false, page: Page? = null)
-            : this(FileUrl(url), useTransformation, page)
 }

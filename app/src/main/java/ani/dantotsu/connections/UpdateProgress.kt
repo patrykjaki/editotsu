@@ -22,12 +22,6 @@ import ani.dantotsu.download.findValidName
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-/** Whether progress and list edits made in the app should also be written to MAL. */
-fun malUpdatesEnabled(): Boolean = PendingProgressRules.sendsToMal(
-    PrefManager.getVal(PrefName.RescueMode),
-    PrefManager.getVal(PrefName.MalFollowsAniList),
-)
-
 fun updateProgress(media: Media, number: String) {
     // M7A G2: unlinked synthetic entries never sync — first line, before any
     // prefs/network touch, so this holds for every caller even logged in.
@@ -179,26 +173,6 @@ fun shouldSyncProgress(
     if (!saveProgress) return false
     if (media.isAdult && !updateForH) return false
     return true
-}
-
-/** Reads and writes the pending progress queue; all changes go through [update]. */
-object PendingProgressStore {
-    private val lock = Any()
-
-    fun read(): List<PendingProgressUpdate> = synchronized(lock) {
-        try {
-            PrefManager.getVal(PrefName.PendingProgressUpdates, listOf())
-        } catch (e: Exception) {
-            PrefManager.setVal(PrefName.PendingProgressUpdates, listOf<PendingProgressUpdate>())
-            listOf()
-        }
-    }
-
-    fun update(change: (List<PendingProgressUpdate>) -> List<PendingProgressUpdate>) {
-        synchronized(lock) {
-            PrefManager.setVal(PrefName.PendingProgressUpdates, change(read()))
-        }
-    }
 }
 
 /**

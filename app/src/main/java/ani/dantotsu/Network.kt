@@ -1,12 +1,7 @@
 package ani.dantotsu
 
 import android.os.Build
-import androidx.fragment.app.FragmentActivity
-import ani.dantotsu.others.webview.CloudFlare
-import ani.dantotsu.others.webview.WebViewBottomDialog
 import ani.dantotsu.util.Logger
-import com.bumptech.glide.load.model.GlideUrl
-import com.bumptech.glide.load.model.Headers
 import com.lagradost.nicehttp.Requests
 import com.lagradost.nicehttp.ResponseParser
 import com.lagradost.nicehttp.addGenericDns
@@ -16,7 +11,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.InternalSerializationApi
@@ -32,7 +26,6 @@ import uy.kohesive.injekt.api.get
 import java.io.PrintWriter
 import java.io.Serializable
 import java.io.StringWriter
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
@@ -222,16 +215,6 @@ data class FileUrl(
     var url: String,
     var headers: Map<String, String> = mapOf()
 ) : Serializable {
-    /**
-     * For Glide. Two of them for the same picture are equal, so one still in memory is shown at
-     * once; with a lambda for the headers it was loaded and faded in again on every redraw.
-     */
-    fun toGlideUrl() = GlideUrl(url, PictureHeaders(headers))
-
-    private data class PictureHeaders(private val values: Map<String, String>) : Headers {
-        override fun getHeaders() = values
-    }
-
     companion object {
         operator fun get(url: String?, headers: Map<String, String> = mapOf()): FileUrl? {
             return FileUrl(url ?: return null, headers)
@@ -293,32 +276,3 @@ fun OkHttpClient.Builder.addAdGuardDns() = (
                 "94.140.14.141",
             )
         ))
-
-@Suppress("BlockingMethodInNonBlockingContext")
-suspend fun webViewInterface(webViewDialog: WebViewBottomDialog): Map<String, String>? {
-    var map: Map<String, String>? = null
-
-    val latch = CountDownLatch(1)
-    webViewDialog.callback = {
-        map = it
-        latch.countDown()
-    }
-    val fragmentManager =
-        (currContext() as FragmentActivity?)?.supportFragmentManager ?: return null
-    webViewDialog.show(fragmentManager, "web-view")
-    delay(0)
-    latch.await(2, TimeUnit.MINUTES)
-    return map
-}
-
-suspend fun webViewInterface(type: String, url: FileUrl): Map<String, String>? {
-    val webViewDialog: WebViewBottomDialog = when (type) {
-        "Cloudflare" -> CloudFlare.newInstance(url)
-        else -> return null
-    }
-    return webViewInterface(webViewDialog)
-}
-
-suspend fun webViewInterface(type: String, url: String): Map<String, String>? {
-    return webViewInterface(type, FileUrl(url))
-}

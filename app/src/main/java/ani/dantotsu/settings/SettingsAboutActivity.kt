@@ -14,6 +14,7 @@ import ani.dantotsu.settings.rows.switchRow
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
+import ani.dantotsu.util.shareLog
 import uy.kohesive.injekt.api.get
 
 /** Settings > About ([AboutScreen]). */

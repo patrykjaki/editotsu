@@ -22,6 +22,7 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.EnterAnimationOnce
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.toGlideUrl
 import ani.dantotsu.util.customAlertDialog
 import ani.dantotsu.util.SizeFormatter
 import com.bumptech.glide.Glide
