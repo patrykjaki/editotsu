@@ -91,7 +91,7 @@ fun searchFilters(state: AppState, kind: Kind): Filters {
             Facet(text(R.string.format), named(if (anime) Anilist.animeFormats else Anilist.mangaFormats), now.format) { set(now.copy(format = it)) },
             Facet(text(R.string.chip_status), named(if (anime) Anilist.animeStatus else Anilist.mangaStatus), now.status) { set(now.copy(status = it)) },
             if (anime) Facet(text(R.string.season), named(Anilist.seasons), now.season) { set(now.copy(season = it)) } else null,
-            Facet(text(R.string.year), years(Year.now().value + 1), (if (anime) now.seasonYear else now.startYear)?.toString()) {
+            Facet(text(R.string.year), years(Year.now().value + 1), (if (anime) now.seasonYear else now.startYear)?.toString(), open = false) {
                 set(if (anime) now.copy(seasonYear = it?.toInt()) else now.copy(startYear = it?.toInt()))
             },
             if (state.account != null) Facet(text(R.string.list), listOf("true" to text(R.string.filter_on_list_in), "false" to text(R.string.filter_on_list_not_in)), now.onList?.toString()) {
@@ -123,12 +123,12 @@ fun listFilters(state: AppState, kind: Kind, lists: Map<String, List<Media>>, na
     val used = lists.values.flatten().mapNotNullTo(HashSet()) { it.startDate?.year }
     return Filters(
         listOfNotNull(
-            Facet(text(R.string.chip_sort), sorts.map { (sort, name) -> sort.name to text(name) }, now.sortOf(name).name, sorts = true) {
+            Facet(text(R.string.chip_sort), sorts.map { (sort, name) -> sort.name to text(name) }, now.sortOf(name).name, open = false, sorts = true) {
                 set(now.copy(listSorts = (now.listSorts + (name to ListSort.valueOf(checkNotNull(it)))).toMutableMap()))
             },
             Facet(text(R.string.format), named(UserListFilterPolicy.availableFormats(lists, if (anime) Anilist.animeFormats else Anilist.mangaFormats)), now.format) { set(now.copy(format = it)) },
             Facet(text(R.string.chip_status), named(UserListFilterPolicy.availableStatuses(lists, if (anime) Anilist.animeStatus else Anilist.mangaStatus)), now.status) { set(now.copy(status = it)) },
-            Facet(text(R.string.year), used.sortedDescending().map { "$it" to "$it" }, now.year?.toString()) { set(now.copy(year = it?.toInt())) },
+            Facet(text(R.string.year), used.sortedDescending().map { "$it" to "$it" }, now.year?.toString(), open = false) { set(now.copy(year = it?.toInt())) },
             adult(now.adultOnly) { set(now.copy(adultOnly = it)) },
         ),
         Picks(now.genres, now.excludedGenres, now.tags, now.excludedTags),

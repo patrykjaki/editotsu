@@ -153,6 +153,7 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 8)
             .frame(height: 44)
+            .background(chrome.tint.opacity(chrome.selected == Chrome.accountRow ? 0.16 : 0), in: .rect(cornerRadius: 10))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

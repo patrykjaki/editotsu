@@ -191,8 +191,13 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(chrome, state.suggestions) {
             chrome?.suggest(state.suggestions.map { listOf(it.label, it.symbol, it.words, it.detail) })
         }
-        LaunchedEffect(chrome, state.tab, state.opened.isEmpty()) {
-            chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
+        LaunchedEffect(chrome, state.tab, state.opened.isEmpty(), state.onOwnProfile) {
+            val marked = when {
+                state.onOwnProfile -> MacChrome.ACCOUNT
+                state.tab == Tab.SEARCH -> -1
+                else -> state.tab.ordinal
+            }
+            chrome?.update(marked, canGoBack = state.opened.isNotEmpty())
         }
         LaunchedEffect(chrome, state.panelHere) { chrome?.panel(state.panelHere?.symbol.orEmpty()) }
         focus = LocalFocusManager.current

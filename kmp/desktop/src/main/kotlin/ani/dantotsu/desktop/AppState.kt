@@ -90,7 +90,7 @@ enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
 sealed interface Opened {
     val key get() = when (this) {
         is Title -> "title ${media.id}"
-        is Genre -> "genre $name"
+        is Genre -> "genre $kind $name"
         is Person -> "character ${character.id}"
         is Staff -> "staff ${author.id}"
         is House -> "studio ${studio.id}"
@@ -345,6 +345,9 @@ class AppState(private val scope: CoroutineScope) {
         show(Opened.Profile(id, name, face))
         if (profiles[id].isMissing) loadProfile(id)
     }
+
+    /** One's own profile lies over every tab, so none of them is where one is then. */
+    val onOwnProfile get() = account != null && opened.any { it is Opened.Profile && it.id == Anilist.userid }
 
     fun openOwnProfile() {
         Anilist.userid?.let { openProfile(it, account?.name.orEmpty()) }

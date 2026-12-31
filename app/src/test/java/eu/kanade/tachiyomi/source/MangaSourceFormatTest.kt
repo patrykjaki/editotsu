@@ -300,7 +300,10 @@ class MangaSourceFormatTest {
             val thrown = runCatching { runBlocking { source.getSearchManga(1, "q", FilterList()) } }.exceptionOrNull()
             assertEquals(failure.javaClass, thrown?.javaClass)
             source.searchCalls = 0
-            if (failure !is CloudflareBypassException) runBlocking { parser(source).search("q") }
+            if (failure !is CloudflareBypassException) {
+                val shown = runCatching { runBlocking { parser(source).search("q") } }.exceptionOrNull()
+                assertEquals("the page says that the search failed", failure.javaClass, shown?.javaClass)
+            }
             assertTrue("$failure: ${source.searchCalls}", source.searchCalls <= 1)
         }
     }

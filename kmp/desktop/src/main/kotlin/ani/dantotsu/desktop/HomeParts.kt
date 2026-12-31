@@ -65,8 +65,8 @@ private fun ContinueCard(media: Media, open: Open, modifier: Modifier) {
             AsyncImage(picture(media.banner ?: media.cover, 900, 506), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             // White on a dark foot in every theme, as it lies on a picture.
             Column(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f))))
-                    .padding(start = 14.dp, end = 14.dp, top = 36.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp),
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.88f))))
+                    .padding(start = 14.dp, end = 14.dp, top = 44.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp),
             ) {
                 Text(media.userPreferredName, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val done = media.userProgress ?: 0

@@ -45,7 +45,7 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
     Tab.entries.forEach { tab ->
-        val chosen = state.tab == tab
+        val chosen = state.tab == tab && !state.onOwnProfile
         val colors = MaterialTheme.colorScheme
         val back by animateColorAsState(colors.onSurface.copy(alpha = if (chosen) 0.12f else 0f), fading())
         Row(
@@ -63,8 +63,9 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
     }
     Spacer(Modifier.weight(1f))
     val account = state.account
+    val back by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.onOwnProfile) 0.12f else 0f), fading())
     Row(
-        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { if (account == null) state.signIn() else state.openOwnProfile() }.padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(back).clickable(role = Role.Button) { if (account == null) state.signIn() else state.openOwnProfile() }.padding(horizontal = 8.dp),
         Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
     ) {
         if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
