@@ -44,6 +44,7 @@ import ani.dantotsu.messages
 import ani.dantotsu.snackString
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 /** Room for the floating sidebar. Pictures go under it; what is read or pressed starts after it. */
@@ -61,6 +62,8 @@ val PAGE_TOP = 60.dp
 private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
     val key = if (opened == null) tab.name else "$depth ${opened.key}"
 }
+
+private const val STAYS_READY_MS = 250L
 
 /** The page on screen. While it is swiped away, the way to the page below goes exactly as far as the fingers, and on from there. */
 @Composable
@@ -81,7 +84,13 @@ private fun rememberPages(state: AppState): Transition<Shown> {
                     withFrameNanos {}
                 }
                 pages.seekTo(far * (SWIPE_MS * 1_000_000f / way.totalDurationNanos.coerceAtLeast(1)).coerceAtMost(1f), below)
-            } else if (pages.targetState != now) pages.animateTo(now)
+            } else if (pages.targetState != now) {
+                // The fingers can be on their way out again. Turning round here and once more would leave the page below unseen
+                // until the very end, so it stays ready for a moment.
+                pages.seekTo(0f, below)
+                delay(STAYS_READY_MS)
+                pages.snapTo(now)
+            }
         }
     }
     return way
@@ -117,6 +126,7 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
                             is Opened.House -> StudioPage(state, opened)
                             is Opened.Post -> PostPage(state, opened)
                             is Opened.Profile -> ProfilePage(state, opened)
+                            Opened.Settings -> SettingsPage(state)
                             null -> TabPage(state, shown.tab, ownField = !systemSidebar)
                         }
                     }

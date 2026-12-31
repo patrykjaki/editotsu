@@ -198,6 +198,12 @@ class MacChrome private constructor(library: File) {
 
         private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
 
+        /** The accent colour from the system's settings; null where there is no such library. */
+        fun systemColour(): Int? {
+            val symbols = SymbolLookup.libraryLookup((library() ?: return null).toPath(), Arena.global())
+            return Linker.nativeLinker().downcallHandle(symbols.findOrThrow("editotsu_accent"), FunctionDescriptor.of(JAVA_INT)).invokeWithArguments() as Int
+        }
+
         /** "Reduce motion" in the system's accessibility settings. */
         fun wantsLessMotion(): Boolean {
             val symbols = SymbolLookup.libraryLookup((library() ?: return false).toPath(), Arena.global())

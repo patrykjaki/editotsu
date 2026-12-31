@@ -81,19 +81,19 @@ private val BOX = RoundedCornerShape(14.dp)
 
 /** Wide: the parts on the left, the chosen one beside them. Narrow, as on a phone: the parts, and each one opens over them. */
 @Composable
-fun SettingsPage(state: AppState, top: Dp) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    BoxWithConstraints {
+fun SettingsPage(state: AppState) {
+    LaunchedEffect(Unit) { state.artwork = null }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd)) {
         var chosen by remember { mutableStateOf<Part?>(null) }
         val calm = LocalCalm.current
         if (maxWidth >= 640.dp) Row {
             Column(
-                Modifier.width(210.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(start = 10.dp, end = 10.dp, top = top + 12.dp),
-                Arrangement.spacedBy(2.dp),
-            ) { Part.entries.forEach { PartRow(it, it == (chosen ?: Part.APPEARANCE), 38.dp) { chosen = it } } }
-            AnimatedContent(chosen ?: Part.APPEARANCE, Modifier.weight(1f), transitionSpec = { pageChange(0, calm) }) { Details(it, state, top, back = null) }
+                Modifier.width(210.dp).padding(top = PAGE_TOP), Arrangement.spacedBy(2.dp),
+            ) { Text(text(R.string.settings), Modifier.padding(start = 10.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineMedium); Part.entries.forEach { PartRow(it, it == (chosen ?: Part.APPEARANCE), 38.dp) { chosen = it } } }
+            AnimatedContent(chosen ?: Part.APPEARANCE, Modifier.weight(1f), transitionSpec = { pageChange(0, calm) }) { Details(it, state, back = null) }
         } else AnimatedContent(chosen, transitionSpec = { pageChange(if (targetState != null) 1 else -1, calm) }) { part ->
-            if (part != null) Details(part, state, top) { chosen = null }
-            else Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 16.dp), Arrangement.spacedBy(4.dp)) {
+            if (part != null) Details(part, state) { chosen = null }
+            else Column(Modifier.fillMaxSize().padding(top = PAGE_TOP), Arrangement.spacedBy(4.dp)) {
                 Text(text(R.string.settings), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
                 Part.entries.forEach { PartRow(it, false, 52.dp) { chosen = it } }
             }
@@ -115,8 +115,8 @@ private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit)
 }
 
 @Composable
-private fun Details(part: Part, state: AppState, top: Dp, back: (() -> Unit)?) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = top + 12.dp, bottom = 24.dp), Arrangement.spacedBy(16.dp),
+private fun Details(part: Part, state: AppState, back: (() -> Unit)?) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = if (back == null) 32.dp else 0.dp, top = PAGE_TOP, bottom = 24.dp).widthIn(max = 720.dp), Arrangement.spacedBy(16.dp),
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         back?.let { Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it), Alignment.Center) { Icon(Icons.Back, text(R.string.back), Modifier.size(18.dp)) } }
@@ -179,16 +179,17 @@ private fun Themes(look: Look, choose: (String) -> Unit) {
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Look.themes.forEach { theme ->
                 val chosen = theme == look.theme
-                val color = remember(theme, dark, look.black) { colours(theme, dark, look.black).primary }
+                val color = remember(theme, dark, look.black, systemColour) { colours(theme, dark, look.black, systemColour) }
                 val mouse = remember { MutableInteractionSource() }
                 val over by mouse.collectIsHoveredAsState()
                 LaunchedEffect(over) { if (over) pointed = theme else if (pointed == theme) pointed = null }
-                val ring by animateColorAsState(if (chosen) color else Color.Transparent, fading())
+                val ring by animateColorAsState(if (chosen) color.primary else Color.Transparent, fading())
                 Box(
-                    Modifier.size(36.dp).pops(chosen).border(2.5.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(color)
+                    Modifier.size(36.dp).pops(chosen).border(2.5.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(color.primary)
                         .semantics { contentDescription = themeName(theme) }
                         .selectable(chosen, mouse, LocalIndication.current, role = Role.RadioButton) { choose(theme) },
-                )
+                    Alignment.Center,
+                ) { if (theme == Look.SYSTEM) Icon(Icons.Settings, contentDescription = null, Modifier.size(16.dp), tint = color.onPrimary) }
             }
         }
     }
@@ -198,8 +199,8 @@ private fun Themes(look: Look, choose: (String) -> Unit) {
 @Composable
 private fun ModeTile(name: String, mode: Int, look: Look, modifier: Modifier, choose: () -> Unit) {
     val chosen = mode == look.mode
-    val light = remember(look.theme) { colours(look.theme, dark = false, black = false) }
-    val dark = remember(look.theme, look.black) { colours(look.theme, dark = true, black = look.black) }
+    val light = remember(look.theme, systemColour) { colours(look.theme, dark = false, black = false, systemColour) }
+    val dark = remember(look.theme, look.black, systemColour) { colours(look.theme, dark = true, black = look.black, systemColour) }
     val primary = MaterialTheme.colorScheme.primary
     val ring by animateColorAsState(if (chosen) primary else Color.Transparent, fading())
     Column(modifier.widthIn(max = 156.dp).selectable(chosen, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = choose), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {

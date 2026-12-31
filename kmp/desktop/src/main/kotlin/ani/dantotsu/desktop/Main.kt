@@ -11,9 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -24,6 +24,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -32,7 +33,6 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
-import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -101,9 +101,10 @@ private fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
+    remember { MacChrome.systemColour()?.let { systemColour = Color(it) } }
     remember {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
-            Desktop.getDesktop().setPreferencesHandler { state.showsSettings = true }
+            Desktop.getDesktop().setPreferencesHandler { state.openSettings() }
         }
     }
     var focus by remember { mutableStateOf<FocusManager?>(null) }
@@ -133,7 +134,7 @@ private fun ApplicationScope.Editotsu() {
                     Key.LeftBracket -> state::back
                     in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
                     Key.Equals, Key.Plus -> fun(): Boolean { state.resizeCovers(1.1f); return true }
-                    Key.Comma -> fun(): Boolean { state.showsSettings = true; return true }
+                    Key.Comma -> fun(): Boolean { state.openSettings(); return true }
                     Key.E -> fun(): Boolean { return state.editShown() }
                     Key.I -> state::togglePanel.takeIf { event.isAltPressed }
                     Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
@@ -173,7 +174,7 @@ private fun ApplicationScope.Editotsu() {
                 onSelect = { chosen ->
                     when {
                         chosen == MacChrome.PANEL -> state.togglePanel()
-                        chosen == MacChrome.SETTINGS -> state.showsSettings = true
+                        chosen == MacChrome.SETTINGS -> state.openSettings()
                         chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
                         state.account == null -> state.signIn()
                         else -> state.openOwnProfile()
@@ -192,10 +193,10 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(chrome, state.suggestions) {
             chrome?.suggest(state.suggestions.map { listOf(it.label, it.symbol, it.words, it.detail) })
         }
-        LaunchedEffect(chrome, state.tab, state.opened.isEmpty(), state.onOwnProfile) {
+        LaunchedEffect(chrome, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
             val marked = when {
                 state.onOwnProfile -> MacChrome.ACCOUNT
-                state.tab == Tab.SEARCH -> -1
+                state.tab == Tab.SEARCH || state.inSettings -> -1
                 else -> state.tab.ordinal
             }
             chrome?.update(marked, canGoBack = state.opened.isNotEmpty())
@@ -203,6 +204,9 @@ private fun ApplicationScope.Editotsu() {
         val panel = state.panelHere
         LaunchedEffect(chrome, panel) { chrome?.panel(panel?.symbol.orEmpty(), panel?.let { text(it.label) }.orEmpty()) }
         focus = LocalFocusManager.current
+        // Whoever changes the Mac's colour comes back from its settings.
+        val inFront = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(inFront) { MacChrome.systemColour()?.let { systemColour = Color(it) } }
         LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
@@ -218,29 +222,6 @@ private fun ApplicationScope.Editotsu() {
             ) { App(state, systemSidebar = chrome != null) }
         }
     }
-    if (state.showsSettings) SettingsWindow(state, place, chrome, calm)
-}
-
-/** A window of its own, as the settings of Mac apps have. */
-@Composable
-private fun SettingsWindow(state: AppState, place: WindowState, chrome: MacChrome?, calm: Boolean) = Window(
-    onCloseRequest = { state.showsSettings = false },
-    state = rememberWindowState(size = DpSize(860.dp, 600.dp), position = WindowPosition(Alignment.Center)),
-    title = text(R.string.settings),
-    onPreviewKeyEvent = { event ->
-        val closes = event.key == Key.Escape || event.key == Key.W && (event.isMetaPressed || event.isCtrlPressed)
-        if (closes && event.type == KeyEventType.KeyDown) state.showsSettings = false
-        closes
-    },
-) {
-    remember(window) {
-        window.minimumSize = Dimension(380, 420)
-        listOf("fullWindowContent", "transparentTitleBar").forEach { window.rootPane.putClientProperty("apple.awt.$it", true) }
-        window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
-    }
-    // The menu bar belongs to the window in front.
-    chrome?.let { Menus(state, place, it) }
-    EditotsuTheme(state.look, mac = chrome != null) { CompositionLocalProvider(LocalCalm provides calm) { SettingsPage(state, if (chrome != null) 36.dp else 0.dp) } }
 }
 
 private fun AppState.editShown(): Boolean {

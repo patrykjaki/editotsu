@@ -8,9 +8,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -19,6 +23,9 @@ import androidx.compose.ui.unit.sp
 import ani.dantotsu.ThemeColors
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeMonochrome
+import com.materialkolor.scheme.SchemeTonalSpot
 
 /** How the app looks, as chosen in the settings. The same values the Android app keeps. */
 data class Look(val theme: String, val mode: Int, val black: Boolean) {
@@ -28,16 +35,52 @@ data class Look(val theme: String, val mode: Int, val black: Boolean) {
         const val DARK = 2
 
         /** In the order of the Android app's picker. */
-        val themes = listOf("OCEAN", "SAIKOU", "PURPLE", "BLUE", "GREEN", "PINK", "ORIAX", "RED", "LAVENDER", "MONOCHROME (BETA)")
+        val themes = listOf(SYSTEM, "OCEAN", "SAIKOU", "PURPLE", "BLUE", "GREEN", "PINK", "ORIAX", "RED", "LAVENDER", "MONOCHROME (BETA)")
 
-        fun saved() = Look(PrefManager.getVal(PrefName.Theme), PrefManager.getVal(PrefName.DarkMode), PrefManager.getVal(PrefName.UseOLED))
+        /** Made out of the system's own colour. The Android app calls it Material You, and both keep it in the same place. */
+        const val SYSTEM = "SYSTEM"
+
+        /** Until somebody picks a theme it is the system's. */
+        private fun savedTheme(): String =
+            if (PrefManager.getVal(PrefName.UseMaterialYou) || !PrefManager.contains(PrefName.Theme)) SYSTEM else PrefManager.getVal(PrefName.Theme)
+
+        fun saved() = Look(savedTheme(), PrefManager.getVal(PrefName.DarkMode), PrefManager.getVal(PrefName.UseOLED))
     }
 }
 
 fun themeName(theme: String) = theme.substringBefore(' ').lowercase().replaceFirstChar(Char::uppercase)
 
-/** The theme's colours from the Android app's own files. */
-fun colours(theme: String, dark: Boolean, black: Boolean): ColorScheme {
+/** The colour chosen in the system's settings, as the Mac's accent colour is; its usual blue until that is known. */
+var systemColour by mutableStateOf(Color(0xFF007AFF))
+
+/** Tones as Material You has them, but the main colour stays as strong as the system shows it, only as light or dark as reading needs. */
+private fun systemColours(from: Color, dark: Boolean, black: Boolean): ColorScheme {
+    val seed = Hct.fromInt(from.toArgb())
+    val grey = seed.chroma < 12
+    val all = if (grey) SchemeMonochrome(seed, dark, 0.0) else SchemeTonalSpot(seed, dark, 0.0)
+    val primary = if (grey) Color(all.primary) else Color(Hct.from(seed.hue, seed.chroma, if (dark) seed.tone.coerceAtLeast(65.0) else seed.tone.coerceAtMost(45.0)).toInt())
+    val onPrimary = if (grey) Color(all.onPrimary) else if (dark) Color(Hct.from(seed.hue, seed.chroma, 10.0).toInt()) else Color.White
+    val page = if (dark && black) Color.Black else Color(all.surface)
+    return (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = primary, onPrimary = onPrimary, surfaceTint = primary, inversePrimary = Color(all.inversePrimary),
+        primaryContainer = Color(all.primaryContainer), onPrimaryContainer = Color(all.onPrimaryContainer),
+        secondary = Color(all.secondary), onSecondary = Color(all.onSecondary),
+        secondaryContainer = Color(all.secondaryContainer), onSecondaryContainer = Color(all.onSecondaryContainer),
+        tertiary = Color(all.tertiary), onTertiary = Color(all.onTertiary),
+        tertiaryContainer = Color(all.tertiaryContainer), onTertiaryContainer = Color(all.onTertiaryContainer),
+        error = Color(all.error), onError = Color(all.onError), errorContainer = Color(all.errorContainer), onErrorContainer = Color(all.onErrorContainer),
+        background = page, onBackground = Color(all.onBackground), surface = page, onSurface = Color(all.onSurface),
+        surfaceVariant = Color(all.surfaceVariant), onSurfaceVariant = Color(all.onSurfaceVariant),
+        inverseSurface = Color(all.inverseSurface), inverseOnSurface = Color(all.inverseOnSurface),
+        outline = Color(all.outline), outlineVariant = Color(all.outlineVariant),
+        surfaceContainerLowest = if (dark && black) Color.Black else Color(all.surfaceContainerLowest), surfaceContainerLow = Color(all.surfaceContainerLow),
+        surfaceContainer = Color(all.surfaceContainer), surfaceContainerHigh = Color(all.surfaceContainerHigh), surfaceContainerHighest = Color(all.surfaceContainerHighest),
+    )
+}
+
+/** The theme's colours from the Android app's own files, or from the [system]'s colour. */
+fun colours(theme: String, dark: Boolean, black: Boolean, system: Color): ColorScheme {
+    if (theme == Look.SYSTEM) return systemColours(system, dark, black)
     val all = if (dark) ThemeColors.DARK else ThemeColors.LIGHT
     val name = themeName(theme)
     val items = (all[name + "OLED"].takeIf { dark && black } ?: all[name] ?: all.getValue("Ocean")).split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
@@ -115,7 +158,7 @@ val LocalMac = staticCompositionLocalOf { false }
 fun EditotsuTheme(look: Look, mac: Boolean, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark) { colours(look.theme, dark, look.black) },
+        remember(look, dark, systemColour) { colours(look.theme, dark, look.black, systemColour) },
         typography = remember(mac) { if (mac) macTypography else typography(poppins) },
     ) { CompositionLocalProvider(LocalMac provides mac, content = content) }
 }

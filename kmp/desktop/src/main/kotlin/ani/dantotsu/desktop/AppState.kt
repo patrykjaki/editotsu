@@ -96,11 +96,13 @@ sealed interface Opened {
         is House -> "studio ${studio.id}"
         is Post -> "post $id"
         is Profile -> "profile $id"
+        Settings -> "settings"
     }
 
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
     data class Title(val media: Media, val cover: String) : Opened
     data class Genre(val name: String, val kind: Kind) : Opened
+    data object Settings : Opened
     data class Person(val character: Character) : Opened
     data class Staff(val author: Author) : Opened
     data class House(val studio: Studio) : Opened
@@ -219,12 +221,13 @@ class AppState(private val scope: CoroutineScope) {
     fun change(new: Look) {
         // As in the Android app: pure black is only for dark.
         look = if (new.mode == Look.LIGHT) new.copy(black = false) else new
-        PrefManager.setVal(PrefName.Theme, look.theme)
+        PrefManager.setVal(PrefName.UseMaterialYou, look.theme == Look.SYSTEM)
+        if (look.theme != Look.SYSTEM) PrefManager.setVal(PrefName.Theme, look.theme)
         PrefManager.setVal(PrefName.DarkMode, look.mode)
         PrefManager.setVal(PrefName.UseOLED, look.black)
     }
 
-    var showsSettings by mutableStateOf(false)
+    fun openSettings() = show(Opened.Settings)
 
     /** The title whose list editor is open. */
     var editing by mutableStateOf<Media?>(null)
@@ -347,6 +350,7 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     /** One's own profile lies over every tab, so none of them is where one is then. */
+    val inSettings get() = opened.lastOrNull() == Opened.Settings
     val onOwnProfile get() = account != null && opened.any { it is Opened.Profile && it.id == Anilist.userid }
 
     fun openOwnProfile() {
@@ -740,6 +744,31 @@ class AppState(private val scope: CoroutineScope) {
         Anilist.query.mediaDetails(media).takeIf { it.relations != null }
     }
 
+    /** What the rows don't know about a title, for the small card beside its cover. */
+    class Told(val story: String?, val genres: List<String>, val year: Int?)
+
+    val told = mutableStateMapOf<Int, Told>()
+    private val near = LinkedHashSet<Int>()
+
+    /** A cover is on screen, so its card may be wanted soon. */
+    fun saw(media: Media) {
+        if (media.description == null && media.id !in told) near += media.id
+    }
+
+    /** Asks for this title and for the covers seen last, all at once: AniList allows few questions a minute. */
+    fun tell(media: Media) {
+        if (media.description != null || media.id in told || !near.remove(media.id)) return
+        val ids = listOf(media.id) + near.toList().takeLast(49)
+        near -= ids.toSet()
+        scope.launch {
+            val answer = attempt {
+                Anilist.executeQuery<Query.Page>("{Page(perPage:50){media(id_in:[${ids.joinToString(",")}]){id description(asHtml:false) genres seasonYear startDate{year}}}}")?.data?.page?.media
+            }
+            if (answer == null) near += ids
+            else answer.forEach { told[it.id] = Told(it.description, it.genres.orEmpty(), it.seasonYear ?: it.startDate?.year) }
+        }
+    }
+
     /** False when there was nothing to go back from. */
     fun back(): Boolean = opened.removeLastOrNull() != null
 
@@ -747,7 +776,7 @@ class AppState(private val scope: CoroutineScope) {
     fun refresh() {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Genre -> Unit
+            is Opened.Genre, Opened.Settings -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)
             is Opened.House -> loadStudio(shown.studio)

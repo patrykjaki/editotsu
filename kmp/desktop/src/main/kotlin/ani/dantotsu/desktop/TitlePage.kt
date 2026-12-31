@@ -70,7 +70,7 @@ fun TitlePage(state: AppState, opened: Opened.Title) {
     }
 }
 
-fun facts(media: Media): List<Pair<ImageVector, String>> {
+fun facts(media: Media, year: Int? = null): List<Pair<ImageVector, String>> {
     fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
     return listOfNotNull(
         media.meanScore?.let { Icons.Star to "${it / 10}.${it % 10}" },
@@ -78,7 +78,7 @@ fun facts(media: Media): List<Pair<ImageVector, String>> {
         media.anime?.totalEpisodes?.let { Icons.Episodes to count(it, "episode") },
         media.manga?.totalChapters?.let { Icons.Episodes to count(it, "chapter") },
         media.anime?.episodeDuration?.let { Icons.Time to "$it min" },
-        (media.anime?.seasonYear ?: media.startDate?.year)?.let { Icons.Calendar to "$it" },
+        (media.anime?.seasonYear ?: media.startDate?.year ?: year)?.let { Icons.Calendar to "$it" },
     )
 }
 

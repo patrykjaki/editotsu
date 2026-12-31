@@ -55,6 +55,7 @@ val LocalApp = staticCompositionLocalOf<AppState?> { null }
 private val CARD = RoundedCornerShape(16.dp)
 private const val RESTS_MS = 650L
 private const val LEAVES_MS = 140L
+private const val ASKS_MS = 120L
 
 /** Beside what it is about; on the other side where the window ends. */
 private class Beside(private val gap: Int) : PopupPositionProvider {
@@ -70,7 +71,14 @@ private class Beside(private val gap: Int) : PopupPositionProvider {
 @Composable
 fun HoverCard(media: Media, mouse: InteractionSource) {
     val state = LocalApp.current?.takeIf { it.hoverCards } ?: return
+    LaunchedEffect(media.id) { state.saw(media) }
     val over by mouse.collectIsHoveredAsState()
+    // Asked before the card is there, so that it doesn't grow under the mouse.
+    LaunchedEffect(over) {
+        if (!over) return@LaunchedEffect
+        delay(ASKS_MS)
+        state.tell(media)
+    }
     val inside = remember { MutableInteractionSource() }
     val within by inside.collectIsHoveredAsState()
     var shown by remember { mutableStateOf(false) }
@@ -102,14 +110,16 @@ fun HoverCard(media: Media, mouse: InteractionSource) {
 internal fun Facts(media: Media, state: AppState) {
     val colors = MaterialTheme.colorScheme
     val quiet = colors.onSurfaceVariant
+    val told = state.told[media.id]
     AsyncImage(picture(media.banner ?: media.cover, 640, 300), null, Modifier.fillMaxWidth().height(116.dp).fadesDown(0f to 1f, 0.5f to 0.9f, 1f to 0f), contentScale = ContentScale.Crop)
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), Arrangement.spacedBy(8.dp)) {
         Text(media.userPreferredName, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            facts(media).forEach { (icon, words) -> IconText(icon, words, color = quiet, style = MaterialTheme.typography.labelLarge) }
+            facts(media, told?.year).forEach { (icon, words) -> IconText(icon, words, color = quiet, style = MaterialTheme.typography.labelLarge) }
         }
-        if (media.genres.isNotEmpty()) Text(media.genres.take(3).joinToString("  •  "), color = colors.primary, style = MaterialTheme.typography.labelLarge)
-        media.description?.let(::plainText)?.takeIf { it.isNotBlank() && it != "null" }?.let {
+        val genres = media.genres.ifEmpty { told?.genres.orEmpty() }
+        if (genres.isNotEmpty()) Text(genres.take(3).joinToString("  •  "), color = colors.primary, style = MaterialTheme.typography.labelLarge)
+        (media.description ?: told?.story)?.let(::plainText)?.takeIf { it.isNotBlank() && it != "null" }?.let {
             Text(it, color = quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (state.account == null) return@Column

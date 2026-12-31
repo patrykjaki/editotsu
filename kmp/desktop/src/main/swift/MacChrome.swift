@@ -177,10 +177,14 @@ struct SidebarView: View {
 
     private func row(_ item: Chrome.Item) -> some View {
         let chosen = chrome.selected == item.id
-        return Button { chrome.select(item.id) } label: {
+        return Button {
+            // At once: the page itself may take a moment.
+            withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { chrome.selected = item.id }
+            chrome.select(item.id)
+        } label: {
             HStack(spacing: 8) {
                 Image(systemName: item.symbol).symbolEffect(.bounce, options: .speed(1.2), value: calm ? 0 : chrome.choices[item.id, default: 0]).font(.system(size: 17, weight: .light)).foregroundStyle(.tint).frame(width: 22)
-                Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium))
+                Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium)).transaction { $0.animation = nil }
                 Spacer(minLength: 0)
                 if let count = chrome.counts[item.id], count > 0 {
                     Text("\(count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
@@ -613,7 +617,7 @@ public func attach(
 public func update(selected: Int32, canGoBack: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async {
-        withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { Chrome.shared.selected = selected }
+        if Chrome.shared.selected != selected { withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { Chrome.shared.selected = selected } }
         if selected >= 0 { Chrome.shared.query = "" }
         withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
     }
@@ -657,5 +661,12 @@ public func tint(argb: Int32, window: Int32) {
 }
 
 /// The person's "Reduce motion" setting.
+@_cdecl("editotsu_accent")
+public func accent() -> Int32 {
+    guard let color = NSColor.controlAccentColor.usingColorSpace(.sRGB) else { return Int32(bitPattern: 0xFF007AFF) }
+    func part(_ value: CGFloat, _ shift: UInt32) -> UInt32 { UInt32((min(max(value, 0), 1) * 255).rounded()) << shift }
+    return Int32(bitPattern: 0xFF00_0000 | part(color.redComponent, 16) | part(color.greenComponent, 8) | part(color.blueComponent, 0))
+}
+
 @_cdecl("editotsu_less_motion")
 public func lessMotion() -> Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

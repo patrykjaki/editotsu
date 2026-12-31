@@ -38,14 +38,25 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.File
 import java.time.ZonedDateTime
+import java.util.concurrent.ConcurrentLinkedQueue
 import javax.imageio.ImageIO
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.system.exitProcess
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 
 private const val SCALE = 1.5f
+
+/** Everything of a page on the thread that draws it, as in a window, also what waited for a time. */
+private object Turns : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+    fun take() { while (true) (waiting.poll() ?: return).run() }
+}
 
 fun main(args: Array<String>) {
     val to = File(args[0]).apply { mkdirs() }
@@ -55,6 +66,10 @@ fun main(args: Array<String>) {
     val look = Look("OCEAN", Look.DARK, black = false)
     state.change(look)
 
+    if (args.getOrNull(2) == "swipe") {
+        swipe(to, state)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "faces") {
         faces(to, state)
         exitProcess(0)
@@ -89,10 +104,15 @@ fun main(args: Array<String>) {
     val dark = File.createTempFile("dark", ".png").apply { deleteOnExit() }
     ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
     draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }
-    draw("settings-wide", 860, 600) { SettingsPage(state, 36.dp) }
-    draw("settings-narrow", 390, 700) { SettingsPage(state, 0.dp) }
+    draw("settings-wide", 1180, 760) { SettingsPage(state) }
+    draw("settings-narrow", 390, 700) { CompositionLocalProvider(LocalPageStart provides 16.dp) { SettingsPage(state) } }
+    state.change(look.copy(theme = Look.SYSTEM))
+    draw("settings-system", 1180, 760) { SettingsPage(state) }
+    state.change(look.copy(theme = Look.SYSTEM, mode = Look.LIGHT))
+    draw("settings-system-light", 1180, 760) { SettingsPage(state) }
     state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
-    draw("settings-light", 1200, 600) { SettingsPage(state, 36.dp) }
+    draw("settings-light", 1200, 600) { SettingsPage(state) }
+    if (args.getOrNull(2) == "settings") exitProcess(0)
     state.change(look)
     val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
     val mine = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
@@ -218,6 +238,41 @@ fun main(args: Array<String>) {
     check(state.opened.size == 1)
     app.close()
     exitProcess(0)
+}
+
+/** Two fingers go away, come back and go away for good without a pause: the page below has to be there soon after. */
+private fun swipe(to: File, state: AppState) {
+    val app = ImageComposeScene(1180, 780, Density(1f), coroutineContext = Turns) { EditotsuTheme(state.look, mac = true) { App(state, systemSidebar = false) } }
+    var at = 0L
+    fun frames(count: Int, name: String? = null): Int {
+        repeat(count) {
+            at += 16_000_000L
+            Turns.take()
+            app.render(at).close()
+            Thread.sleep(6)
+        }
+        val picture = app.render(at)
+        if (name != null) to.resolve("back-$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
+        // Bright spots right of the sidebar: the letters and theme dots of the settings.
+        val pixels = org.jetbrains.skia.Bitmap.makeFromImage(picture)
+        return (300 until 1180 step 2).sumOf { x -> (60 until 780 step 2).count { y -> pixels.getColor(x, y).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } > 380 } }
+    }
+    val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
+    listOf("straight" to listOf(0.15f, 0.3f, 0.45f), "there and back" to listOf(0.1f, 0.2f, 0.05f, 0f, 0.1f, 0.25f, 0.4f, 0.5f),
+        "after a rest" to listOf(0.1f, 0.2f, 0.05f) + List(12) { 0f } + listOf(0.1f, 0.25f, 0.4f, 0.5f)).forEach { (name, way) ->
+        state.openSettings()
+        val whole = frames(45, "0-below")
+        state.open(media, "none")
+        frames(45, "1-open")
+        way.forEach { state.swipe(it, false); frames(if (it == 0f) 4 else 2) }
+        state.swipe(way.last(), true)
+        val seen = List(6) { frames(4, "$name-${it + 1}") }
+        println("$name: $whole bright spots below, then every 64 ms $seen")
+        check(seen[2] > whole * 0.8) { "$name: the page below is missing" }
+        state.back()
+        frames(30)
+    }
+    app.close()
 }
 
 /** From one page with posts to another with the same posts: nobody's picture may leave its card. */
