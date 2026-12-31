@@ -277,7 +277,7 @@ struct BackView: View {
                 Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 36).contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .modifier(RoundGlass())
             .glassEffectTransition(.materialize)
             .transition(.scale(scale: 0.4).combined(with: .opacity))
             .accessibilityLabel("Back")
@@ -295,7 +295,7 @@ struct PanelButton: View {
                 Image(systemName: chrome.panel).font(.system(size: 15, weight: .medium)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.interactive(), in: .circle)
+            .modifier(RoundGlass())
             .glassEffectTransition(.materialize)
             .transition(.scale(scale: 0.4).combined(with: .opacity))
             .help(chrome.panelLabel)
@@ -493,6 +493,16 @@ public func snaps(on: Bool) {
 public func fingers(told: @escaping @convention(c) (Bool, Double) -> Void) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async { Chrome.shared.fingers = told }
+}
+
+/// A round button over any picture. In dark themes its icon is white, which a bright picture behind the glass would swallow,
+/// so the glass is dimmed a bit there.
+@available(macOS 26.0, *)
+struct RoundGlass: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        content.glassEffect((scheme == .dark ? .regular.tint(.black.opacity(0.35)) : Glass.regular).interactive(), in: .circle)
+    }
 }
 
 /// Lets clicks through where nothing is drawn, and doesn't need a first click to wake the window.
