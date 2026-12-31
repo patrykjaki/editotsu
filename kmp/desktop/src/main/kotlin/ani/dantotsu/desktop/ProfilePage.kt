@@ -98,7 +98,7 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
     }, Modifier.padding(start = pageStart, top = 12.dp))
     val posts = if (part == 1) state.postsOf(user.id) else null
     BoxWithConstraints {
-        val room = maxWidth - pageStart - PAGE_END
+        val room = maxWidth - pageStart - pageEnd
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") {
                 Banner(banner, if (banner == null) 200.dp else 300.dp, list) { PersonHeader(user.name, user.avatar?.large ?: user.avatar?.medium, opened.face) { Follows(profile, state) } }
@@ -111,7 +111,7 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
                     else {
                         val columns = (room / CARD_WIDTH).toInt().coerceIn(1, 4)
                         items(known.chunked(columns), { it.first().id }) { line ->
-                            Row(slides.padding(start = pageStart, end = PAGE_END, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+                            Row(slides.padding(start = pageStart, end = pageEnd, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
                                 line.forEach { Box(Modifier.weight(1f)) { PostCard(it, state) { state.openPost(it.id, it) } } }
                                 repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                             }
@@ -173,7 +173,7 @@ private fun watching(user: Query.UserProfile, state: AppState): List<Media> {
 /** Side by side when [wide], one below the other on a narrow window as on a phone. */
 @Composable
 private fun Beside(wide: Boolean, first: @Composable () -> Unit, share: Float, second: @Composable () -> Unit) {
-    val place = Modifier.padding(start = pageStart, end = PAGE_END)
+    val place = Modifier.padding(start = pageStart, end = pageEnd)
     if (wide) Row(place, Arrangement.spacedBy(16.dp)) {
         Box(Modifier.weight(1f)) { first() }
         Box(Modifier.weight(share)) { second() }
@@ -222,8 +222,8 @@ private fun Overview(profile: Profile, watching: List<Media>, state: AppState, w
     if (known.isNotEmpty() || genres != null) Heading(text(R.string.feed))
     when {
         known.isNotEmpty() && genres != null -> Beside(wide, latest, 0.6f) { Chart(genres, state) }
-        known.isNotEmpty() -> Box(Modifier.padding(start = pageStart, end = PAGE_END)) { latest() }
-        genres != null -> Box(Modifier.padding(start = pageStart, end = PAGE_END)) { Chart(genres, state) }
+        known.isNotEmpty() -> Box(Modifier.padding(start = pageStart, end = pageEnd)) { latest() }
+        genres != null -> Box(Modifier.padding(start = pageStart, end = pageEnd)) { Chart(genres, state) }
     }
     Loved(profile, state)
 }
@@ -231,7 +231,7 @@ private fun Overview(profile: Profile, watching: List<Media>, state: AppState, w
 @Composable
 private fun About(user: Query.UserProfile) {
     val words = user.about?.let(::plainText)?.takeIf { it.isNotBlank() } ?: return
-    Column(Modifier.padding(start = pageStart, end = PAGE_END).fillMaxWidth().arrives(3).box(), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(start = pageStart, end = pageEnd).fillMaxWidth().arrives(3).box(), Arrangement.spacedBy(8.dp)) {
         Text(text(R.string.profile_about), style = MaterialTheme.typography.titleMedium)
         SelectionContainer { Text(words, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
     }
@@ -268,7 +268,7 @@ private fun Loved(profile: Profile, state: AppState) {
     val studios = user.favourites?.studios?.nodes.orEmpty()
     if (studios.isNotEmpty()) {
         Heading(text(R.string.studios))
-        FlowRow(Modifier.padding(start = pageStart, end = PAGE_END), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(start = pageStart, end = pageEnd), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             studios.forEach { Tag(it.name) { state.open(Studio(it.id.toString(), it.name, null, null, null)) } }
         }
     }
@@ -287,7 +287,7 @@ private fun Stats(id: Int, state: AppState, columns: Int) {
     LaunchedEffect(id) { if (state.stats[id] !is Load.Done) state.loadStats(id) }
     var kind by remember { mutableStateOf(MediaType.fromOrdinal(PrefManager.getVal(PrefName.StatsMediaType))) }
     var metric by remember { mutableStateOf(StatType.fromOrdinal(PrefManager.getVal(PrefName.StatsMetric))) }
-    Column(Modifier.padding(start = pageStart, end = PAGE_END, top = 16.dp), Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.padding(start = pageStart, end = pageEnd, top = 16.dp), Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
             Pills(listOf(R.string.anime, R.string.manga).map { text(it) to null }, kind.ordinal) {
                 kind = MediaType.fromOrdinal(it)

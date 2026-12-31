@@ -7,7 +7,9 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -105,6 +107,9 @@ private val macTypography = typography(FontFamily.Default).run {
 @Composable
 fun Look.isDark() = if (mode == Look.AUTO) isSystemInDarkTheme() else mode == Look.DARK
 
+/** Whether controls look like those of macOS, not like Material's. */
+val LocalMac = staticCompositionLocalOf { false }
+
 /** The app's own colours everywhere. On a Mac only the letters are Apple's, to go with the parts macOS draws. */
 @Composable
 fun EditotsuTheme(look: Look, mac: Boolean, content: @Composable () -> Unit) {
@@ -112,6 +117,5 @@ fun EditotsuTheme(look: Look, mac: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
         remember(look, dark) { colours(look.theme, dark, look.black) },
         typography = remember(mac) { if (mac) macTypography else typography(poppins) },
-        content = content,
-    )
+    ) { CompositionLocalProvider(LocalMac provides mac, content = content) }
 }

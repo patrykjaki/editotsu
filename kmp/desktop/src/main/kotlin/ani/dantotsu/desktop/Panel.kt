@@ -1,0 +1,134 @@
+package ani.dantotsu.desktop
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import ani.dantotsu.settings.saving.PrefManager
+import kotlin.math.roundToInt
+
+private val PANEL_WIDTH = 280.dp
+private val PANEL_GAP = 8.dp
+private val PANEL_SHAPE = RoundedCornerShape(18.dp)
+
+/** Narrower than this, the panel lies over the page instead of beside it. */
+private val ROOM_FOR_PANEL = 1100.dp
+
+/** Where a page ends: at the window's edge or at the panel. */
+val LocalPageEnd = compositionLocalOf { PAGE_END }
+val pageEnd: Dp @Composable get() = LocalPageEnd.current
+
+/** What the panel takes of the page. Nothing runs on behind it, as its words could not be read there. */
+val besidePanel: Modifier @Composable get() = Modifier.padding(end = pageEnd - PAGE_END)
+
+/** The kinds of pages that have a panel. Each one remembers whether it is open. */
+enum class PanelOf(val symbol: String) { HOME("calendar"), SEARCH("line.3.horizontal.decrease"), LIST("line.3.horizontal.decrease") }
+
+class SidePanel {
+    private val open = mutableStateMapOf(*PanelOf.entries.map { it to PrefManager.getCustomVal(it.key, true) }.toTypedArray())
+
+    /** Over the page it is only there when asked for. */
+    var floats by mutableStateOf(false)
+        private set
+    private var asked by mutableStateOf<PanelOf?>(null)
+
+    fun isOpen(of: PanelOf) = if (floats) asked == of else open.getValue(of)
+
+    fun toggle(of: PanelOf) {
+        if (floats) asked = of.takeIf { asked != of }
+        else {
+            open[of] = !open.getValue(of)
+            PrefManager.setCustomVal(of.key, open.getValue(of))
+        }
+    }
+
+    /** False when nothing lay over the page. */
+    fun leave(): Boolean = (floats && asked != null).also { asked = null }
+
+    fun fits(room: Boolean) {
+        if (floats != room) return
+        floats = !room
+        asked = null
+    }
+
+    private val PanelOf.key get() = "desktop_panel_${name.lowercase()}"
+}
+
+/** Null where the page on screen has no panel. */
+val AppState.panelHere: PanelOf?
+    get() = when {
+        opened.isNotEmpty() -> null
+        tab == Tab.SEARCH && searchIn.kind != null -> PanelOf.SEARCH
+        account == null -> null
+        tab.list != null -> PanelOf.LIST
+        tab == Tab.HOME -> PanelOf.HOME
+        else -> null
+    }
+
+fun AppState.togglePanel(): Boolean = panelHere?.let(panel::toggle) != null
+
+/** A page with a panel at its right side. The page makes room for it; in a narrow window the panel lies over the page. */
+@Composable
+fun WithPanel(state: AppState, of: PanelOf?, title: String, panel: @Composable () -> Unit, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val fits = maxWidth >= ROOM_FOR_PANEL
+    SideEffect { state.panel.fits(fits) }
+    val shown by animateFloatAsState(if (of != null && state.panel.isOpen(of)) 1f else 0f, fading())
+    CompositionLocalProvider(LocalPageEnd provides if (fits) PAGE_END + (PANEL_WIDTH + PANEL_GAP) * shown else PAGE_END, content = page)
+    if (of == null) return@BoxWithConstraints
+    val colors = MaterialTheme.colorScheme
+    if (shown > 0f) {
+        if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
+        val back = if (fits) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.onSurface.copy(alpha = 0.04f))
+        else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
+        Column(
+            Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
+                .padding(PANEL_GAP).widthIn(max = PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
+                // A press beside a chip isn't one on the page below.
+                .clickable(remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+                Row(Modifier.height(44.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, style = MaterialTheme.typography.titleMedium) }
+                panel()
+            }
+        }
+    }
+    // On a Mac it is one of the window's own buttons.
+    if (LocalChrome.current == null) Box(
+        Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
+    ) { Icon(if (of == PanelOf.HOME) Icons.Calendar else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
+}

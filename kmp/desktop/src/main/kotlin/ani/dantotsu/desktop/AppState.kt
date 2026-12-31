@@ -14,6 +14,8 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistLogin
 import ani.dantotsu.connections.anilist.AnilistMutations
 import ani.dantotsu.connections.anilist.HomeRail
+import ani.dantotsu.connections.anilist.MixedSearchResults
+import ani.dantotsu.connections.anilist.SearchResults
 import ani.dantotsu.connections.anilist.ScoreFormats
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.connections.anilist.api.ActivityReply
@@ -21,6 +23,7 @@ import ani.dantotsu.connections.anilist.api.FeedResponse
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.connections.anilist.userScoreFormat
+import ani.dantotsu.connections.ListEntry
 import ani.dantotsu.connections.syncPendingDeletions
 import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.currContext
@@ -29,11 +32,15 @@ import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
 import ani.dantotsu.media.SearchStatePolicy
 import ani.dantotsu.media.Studio
 import ani.dantotsu.media.deleteFromList
 import ani.dantotsu.media.saveListEntry
+import ani.dantotsu.media.totalProgress
+import ani.dantotsu.media.user.ListSort
+import ani.dantotsu.media.user.UserListFilter
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -79,8 +86,18 @@ enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
     val needsAccount get() = this == HOME || this == FEED || this == ALERTS || list != null
 }
 
-/** What lies open over a tab. */
+/** What lies open over a tab. [key] tells whether two are the same page. */
 sealed interface Opened {
+    val key get() = when (this) {
+        is Title -> "title ${media.id}"
+        is Genre -> "genre $name"
+        is Person -> "character ${character.id}"
+        is Staff -> "staff ${author.id}"
+        is House -> "studio ${studio.id}"
+        is Post -> "post $id"
+        is Profile -> "profile $id"
+    }
+
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
     data class Title(val media: Media, val cover: String) : Opened
     data class Genre(val name: String, val kind: Kind) : Opened
@@ -136,14 +153,29 @@ class Listing<T>(private val scope: CoroutineScope, private val key: (T) -> Any,
 class Profile(val user: Query.UserProfile, val followers: Int?, val following: Int?, val anime: List<Media>, val manga: List<Media>)
 
 /** What the person's own list says about a title. No [status] when it isn't on it. */
-data class Mine(val status: String?, val progress: Int, val score: Int, val private: Boolean, val favourite: Boolean) {
-    constructor(media: Media) : this(media.userStatus, media.userProgress ?: 0, media.userScore, media.isListPrivate, media.isFav)
+data class Mine(val status: String?, val progress: Int, val score: Int, val private: Boolean, val favourite: Boolean, val favourites: Int? = null) {
+    constructor(media: Media) : this(media.userStatus, media.userProgress ?: 0, media.userScore, media.isListPrivate, media.isFav, media.favourites)
+
+    fun with(favourite: Boolean) = if (favourite == this.favourite) this else copy(favourite = favourite, favourites = favourites?.plus(if (favourite) 1 else -1))
 }
 
 private const val COVER_SIZE = "desktop_cover_size"
+private const val HOVER_CARDS = "desktop_hover_cards"
 
-/** Something to search for. [label] is what the list under the field calls it. */
-data class Suggestion(val words: String, val kind: Kind, val label: String = words, val searchedBefore: Boolean = false)
+/** What the list under the search field offers: a [title] to open, or words to search for. [label] is what the list calls it. */
+data class Suggestion(
+    val words: String, val label: String = words, val searchedBefore: Boolean = false, val title: Media? = null,
+    /** What tells it from others of nearly the same name. */
+    val detail: String = "",
+) {
+    /** Among Apple's symbols. */
+    val symbol get() = when {
+        searchedBefore -> "clock"
+        title != null -> if (title.manga != null) Tab.MANGA.symbol else Tab.ANIME.symbol
+        words.isEmpty() -> "slider.horizontal.3"
+        else -> "magnifyingglass"
+    }
+}
 
 /** Who is signed in to AniList. The numbers are missing until AniList has answered. */
 data class Account(val name: String, val picture: String?, val banner: String?, val episodes: Int?, val chapters: Int?)
@@ -163,7 +195,7 @@ class AppState(private val scope: CoroutineScope) {
     var week by mutableStateOf<Load<Map<LocalDate, List<Airing>>>?>(null)
         private set
 
-    /** How far the page is swiped away with the trackpad, 0 to 1. */
+    /** How far the page is swiped away with the trackpad, 0 to 1; then the page below it has taken its place. */
     var swiped by mutableFloatStateOf(0f)
         private set
 
@@ -195,7 +227,24 @@ class AppState(private val scope: CoroutineScope) {
     var showsSettings by mutableStateOf(false)
 
     /** The title whose list editor is open. */
-    var editing by mutableStateOf<Int?>(null)
+    var editing by mutableStateOf<Media?>(null)
+
+    /** Nothing about the list is guessed: the editor comes once the title's own facts are there. */
+    fun edit(media: Media) {
+        editing = media
+        if (mine[media.id] == null || details[media.id] !is Load.Done) loadDetails(media)
+    }
+
+    val panel = SidePanel()
+
+    /** Whether a small card tells more about the cover under the mouse. */
+    var hoverCards by mutableStateOf(PrefManager.getCustomVal(HOVER_CARDS, true))
+        private set
+
+    fun showHoverCards(on: Boolean) {
+        hoverCards = on
+        PrefManager.setCustomVal(HOVER_CARDS, on)
+    }
 
     /** The picture whose colours the page has. */
     var artwork by mutableStateOf<String?>(null)
@@ -209,14 +258,30 @@ class AppState(private val scope: CoroutineScope) {
 
     var query by mutableStateOf("")
         private set
-    var searchKind by mutableStateOf(Kind.ANIME)
+    var searchIn by mutableStateOf(SearchIn.ALL)
+        private set
+
+    /** What anime and manga are narrowed by. The words are in [query]. */
+    var filters by mutableStateOf(noFilters(Kind.ANIME))
+        private set
+    var everything by mutableStateOf<Load<MixedSearchResults>?>(null)
+        private set
+    var foundFaces by mutableStateOf<Listing<Face>?>(null)
         private set
     var found by mutableStateOf<Listing<Media>?>(null)
         private set
     private var searching: Job? = null
     private var beforeSearch = Tab.ANIME
 
+    /** Goes to a page, unless it is the one on screen already. */
+    private fun show(new: Opened) {
+        if (opened.lastOrNull()?.key == new.key) return
+        editing = null
+        opened += new
+    }
+
     fun select(new: Tab) {
+        editing = null
         opened.clear()
         tab = new
         val load: Load<*>? = when (new) {
@@ -268,7 +333,7 @@ class AppState(private val scope: CoroutineScope) {
 
     fun openPost(id: Int, known: Activity? = null) {
         val post = Opened.Post(id, known)
-        opened += post
+        show(post)
         loadPost(post)
     }
 
@@ -277,7 +342,7 @@ class AppState(private val scope: CoroutineScope) {
     private val postsOf = mutableStateMapOf<Int, Listing<Activity>>()
 
     fun openProfile(id: Int, name: String, face: String? = null) {
-        opened += Opened.Profile(id, name, face)
+        show(Opened.Profile(id, name, face))
         if (profiles[id].isMissing) loadProfile(id)
     }
 
@@ -337,17 +402,17 @@ class AppState(private val scope: CoroutineScope) {
     val studios = mutableStateMapOf<String, Load<Studio>>()
 
     fun open(character: Character) {
-        opened += Opened.Person(character)
+        show(Opened.Person(character))
         if (characters[character.id].isMissing) loadCharacter(character)
     }
 
     fun open(author: Author) {
-        opened += Opened.Staff(author)
+        show(Opened.Staff(author))
         if (authors[author.id].isMissing) loadAuthor(author)
     }
 
     fun open(studio: Studio) {
-        opened += Opened.House(studio)
+        show(Opened.House(studio))
         if (studios[studio.id].isMissing) loadStudio(studio)
     }
 
@@ -420,13 +485,41 @@ class AppState(private val scope: CoroutineScope) {
         Refresh.all()
     }
 
+    private val sending = mutableSetOf<Int>()
+
+    /** Shown at once; it goes back if AniList doesn't take it. */
     fun toggleFavourite(media: Media) {
+        if (!sending.add(media.id)) return
+        val known = (details[media.id] as? Load.Done)?.value
+        val now = !(known ?: media).isFav
+        fun show(on: Boolean) = setOfNotNull(media, known).forEach {
+            if (it.isFav != on) it.favourites = it.favourites?.plus(if (on) 1 else -1)
+            it.isFav = on
+        }.also { mine[media.id]?.let { known -> mine[media.id] = known.with(on) } }
+        show(now)
         scope.launch {
             val type = if (media.manga != null) AnilistMutations.FavType.MANGA else AnilistMutations.FavType.ANIME
-            if (attempt { Anilist.mutation.toggleFav(type, media.id) } != true) return@launch snackString(whatWentWrong())
-            media.isFav = !media.isFav
-            mine[media.id] = Mine(media)
-            Refresh.all()
+            val ok = attempt { Anilist.mutation.toggleFav(type, media.id) } == true
+            sending -= media.id
+            if (ok) return@launch Refresh.all()
+            show(!now)
+            snackString(whatWentWrong())
+        }
+    }
+
+    /** One more episode or chapter. The list is asked first where it is now, as it can have moved on elsewhere. */
+    fun advance(media: Media) {
+        if (!sending.add(media.id)) return
+        scope.launch {
+            val entry = attempt { Anilist.query.listEntry(media.id) } as? ListEntry.Found
+            val next = (entry?.progress ?: 0) + 1
+            val all = media.totalProgress()
+            val ok = entry != null && (all == null || next <= all) &&
+                attempt { saveListEntry(media, next, if (entry.status == "REPEATING") "REPEATING" else "CURRENT", null, null, null) } == true
+            sending -= media.id
+            if (!ok) return@launch snackString(R.string.list_update_failed)
+            snackString(R.string.list_updated)
+            changed(media)
         }
     }
 
@@ -434,7 +527,21 @@ class AppState(private val scope: CoroutineScope) {
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
         private set
     private var suggesting: Job? = null
-    private val kindToSuggest get() = tab.kind ?: tab.list ?: searchKind
+    /** What the page on screen is about, if it is only one of the two. */
+    private val kindHere get() = tab.kind ?: tab.list ?: searchIn.kind.takeIf { tab == Tab.SEARCH }
+    private val kindToSuggest get() = kindHere ?: Kind.ANIME
+
+    /** Opens the title itself, or searches for the words. */
+    fun take(index: Int) {
+        val taken = suggestions.getOrNull(index) ?: return
+        suggesting?.cancel()
+        suggestions = emptyList()
+        when {
+            taken.title != null -> open(taken.title, "suggested ${taken.title.id}")
+            taken.words.isEmpty() -> browse(kindToSuggest)
+            else -> searchAnywhere(taken.words)
+        }
+    }
 
     /** The latest searches while the field is empty, then titles: known ones at once, the others when AniList has answered. */
     fun suggest(text: String) {
@@ -443,36 +550,63 @@ class AppState(private val scope: CoroutineScope) {
         val words = text.trim()
         val recent = PrefManager.getVal<List<SearchHistory>>(kind.searches).sortedByDescending { it.time }.map { it.search }
         if (words.isEmpty()) {
-            if (tab == Tab.SEARCH) select(beforeSearch)
-            suggestions = recent.take(6).map { Suggestion(it, kind, searchedBefore = true) }
+            // An emptied field ends the search, unless filters still say what is wanted.
+            if (tab == Tab.SEARCH) if (searchIn.kind != null && SearchStatePolicy.hasActiveFilters(filters)) search(text = "") else select(beforeSearch)
+            suggestions = recent.take(5).map { Suggestion(it, searchedBefore = true) } + Suggestion("", "Browse with filters")
             return
         }
         val before = recent.filter { it.startsWith(words, ignoreCase = true) && !it.equals(words, ignoreCase = true) }.take(2)
-        val other = Kind.entries.first { it != kind }
         fun show(titles: List<Media>) {
-            val names = titles.map { it.userPreferredName }.filter { name -> before.none { it.equals(name, ignoreCase = true) } }.distinct()
-            suggestions = before.map { Suggestion(it, kind, searchedBefore = true) } +
-                names.take(6 - before.size).map { Suggestion(it, kind) } +
-                Suggestion(words, other, "$words in ${text(other.label)}")
+            val ordered = titles.distinctBy { it.id }.sortedBy { it.nearTo(words) }
+            // A name that is also a title opens the title.
+            val searches = before.filter { search -> ordered.none { it.userPreferredName.equals(search, ignoreCase = true) } }
+            val (main, other) = ordered.partition { (it.manga != null) == (kind == Kind.MANGA) }
+            val room = SUGGESTED - searches.size
+            // Both kinds; more of the one that the page is about.
+            val beside = other.take(if (kindHere == null) room / 2 else room / 3)
+            val first = main.take(room - beside.size)
+            suggestions = searches.map { Suggestion(it, searchedBefore = true) } + (first + other.take(room - first.size)).map { title ->
+                val year = title.anime?.seasonYear ?: title.startDate?.year
+                Suggestion("", title.userPreferredName, title = title, detail = listOfNotNull(title.format?.let(::words), year?.toString()).joinToString("  "))
+            } + Suggestion(words, "Show all results")
         }
-        val known = (rows[kind] as? Load.Done)?.value.orEmpty().values.flatten()
-            .filter { title -> listOf(title.userPreferredName, title.name.orEmpty(), title.nameRomaji).any { it.contains(words, ignoreCase = true) } }
+        val known = (rows.values.flatMap { (it as? Load.Done)?.value.orEmpty().values } + lists.values.flatMap { (it as? Load.Done)?.value.orEmpty().values })
+            .flatten().filter { it.nearTo(words) < FAR }
         show(known)
         suggesting = scope.launch {
             delay(TYPING_MS)
-            attempt { Anilist.query.searchAniManga(kind.api, 1, PER_PAGE, search = words) }?.let { show(known + it.results) }
+            attempt { Anilist.query.searchAll(words) }?.let { found ->
+                // The answer knows more about a title than the rows do.
+                val fresh = (found.anime + found.manga).associateBy { it.id }
+                show(known.map { fresh[it.id] ?: it } + fresh.values)
+            }
         }
     }
 
     /** Opens the results for [text] and remembers it. */
-    fun searchAnywhere(text: String, kind: Kind = kindToSuggest) {
+    fun searchAnywhere(text: String, where: SearchIn = if (tab == Tab.SEARCH) searchIn else (tab.kind ?: tab.list)?.search ?: SearchIn.ALL) {
         suggesting?.cancel()
         suggestions = emptyList()
         if (text.isBlank()) return
+        val kind = where.kind ?: kindToSuggest
         PrefManager.setVal(kind.searches, SearchStatePolicy.addHistoryEntry(PrefManager.getVal<List<SearchHistory>>(kind.searches), text, System.currentTimeMillis()))
         if (tab != Tab.SEARCH) beforeSearch = tab
         select(Tab.SEARCH)
-        search(text = text, kind = kind, wait = 0)
+        search(text = text, where = where, wait = 0, again = true)
+    }
+
+    /** All titles of [kind], to be narrowed by the filters. */
+    fun browse(kind: Kind) {
+        suggesting?.cancel()
+        suggestions = emptyList()
+        if (tab != Tab.SEARCH) beforeSearch = tab
+        select(Tab.SEARCH)
+        search(text = "", where = kind.search, wait = 0, again = true)
+    }
+
+    fun filter(new: AniMangaSearchResults) {
+        filters = new
+        search(wait = FILTER_MS, again = true)
     }
 
     var account by mutableStateOf<Account?>(null)
@@ -480,6 +614,17 @@ class AppState(private val scope: CoroutineScope) {
     var home by mutableStateOf<Load<List<HomeRow>>?>(null)
         private set
     val lists = mutableStateMapOf<Kind, Load<Map<String, List<Media>>>>()
+
+    /** What each list is narrowed and sorted by. */
+    val listFilters = mutableStateMapOf(*Kind.entries.map { kind ->
+        val sort = ListSort.fromPref(PrefManager.getVal(if (kind == Kind.ANIME) PrefName.AnimeListSortOrder else PrefName.MangaListSortOrder))
+        kind to UserListFilter(sort = sort, listSorts = ListSort.decode(PrefManager.getVal(kind.listSorts)).toMutableMap())
+    }.toTypedArray())
+
+    fun filterList(kind: Kind, new: UserListFilter) {
+        if (new.listSorts != listFilters[kind]?.listSorts) PrefManager.setVal(kind.listSorts, ListSort.encode(new.listSorts))
+        listFilters[kind] = new
+    }
 
     fun signIn() = Anilist.loginIntent(checkNotNull(currContext()))
 
@@ -555,7 +700,7 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     fun loadList(kind: Kind, quietly: Boolean = false) = load({ lists[kind] = it }, quietly) {
-        Anilist.userid?.let { Anilist.query.getMediaListsOrNull(kind == Kind.ANIME, it) }?.filterValues { it.isNotEmpty() }
+        Anilist.userid?.let { Anilist.query.getMediaListsOrNull(kind == Kind.ANIME, it, ListSort.DEFAULT.prefKey) }?.filterValues { it.isNotEmpty() }
     }
 
     private fun loadTab() {
@@ -577,12 +722,12 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     fun open(media: Media, cover: String) {
-        opened += Opened.Title(media, cover)
+        show(Opened.Title(media, cover))
         if (details[media.id].isMissing) loadDetails(media)
     }
 
     fun openGenre(name: String, kind: Kind) {
-        opened += Opened.Genre(name, kind)
+        show(Opened.Genre(name, kind))
     }
 
     fun loadDetails(media: Media) = load({
@@ -655,21 +800,41 @@ class AppState(private val scope: CoroutineScope) {
     private fun titles(ask: suspend (page: Int) -> AniMangaSearchResults?) =
         Listing<Media>(scope, { it.id }) { page -> ask(page)?.let { Batch(it.results, it.hasNextPage) } }
 
-    fun search(text: String = query, kind: Kind = searchKind, wait: Long = TYPING_MS) {
-        if (text == query && kind == searchKind) return
+    /** [again] also when nothing changed about the words. */
+    fun search(text: String = query, where: SearchIn = searchIn, wait: Long = TYPING_MS, again: Boolean = false) {
+        if (text == query && where == searchIn && !again) return
         query = text
-        searchKind = kind
+        searchIn = where
+        where.kind?.takeIf { it.api != filters.type }?.let { kind ->
+            // Formats, states and seasons aren't the same for both.
+            filters = filters.copy(type = kind.api, format = null, status = null, source = null, season = null, seasonYear = null, startYear = null)
+        }
         searching?.cancel()
         found?.stop()
-        if (text.isBlank()) {
+        foundFaces?.stop()
+        val words = text.trim()
+        if (words.isEmpty() && where.kind == null) {
             found = null
+            foundFaces = null
+            everything = null
             return
         }
         searching = scope.launch {
             delay(wait)
-            found = titles { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, search = text.trim()) }
+            val chosen = filters.copy(search = words.ifEmpty { null }, sort = filters.sort ?: SearchFilterPolicy.DEFAULT_SORT.takeIf { words.isEmpty() }, perPage = PER_PAGE)
+            when (where) {
+                SearchIn.ALL -> load({ everything = it }) { Anilist.query.searchAll(words) }
+                SearchIn.ANIME, SearchIn.MANGA -> found = titles { page -> Anilist.query.searchAniManga(chosen, page) }
+                SearchIn.CHARACTERS -> foundFaces = faces({ Anilist.query.searchCharacters(it, words) }) { it.face(this@AppState) }
+                SearchIn.STAFF -> foundFaces = faces({ Anilist.query.searchStaff(it, words) }) { it.face(this@AppState) }
+                SearchIn.STUDIOS -> foundFaces = faces({ Anilist.query.searchStudios(it, words) }) { it.face(this@AppState) }
+                SearchIn.USERS -> foundFaces = faces({ Anilist.query.searchUsers(it, words) }) { it.face(this@AppState) }
+            }
         }
     }
+
+    private fun <T> faces(ask: suspend (page: Int) -> SearchResults<T>?, face: (T) -> Face) =
+        Listing<Face>(scope, { it.id }) { page -> ask(page)?.let { Batch(it.results.map(face), it.hasNextPage) } }
 
     /** [quietly] keeps what is on screen until the new answer is there, and if there is none. */
     private fun <T> load(show: (Load<T>) -> Unit, quietly: Boolean = false, ask: suspend () -> T?) {
@@ -702,10 +867,28 @@ class AppState(private val scope: CoroutineScope) {
     private companion object {
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L
+
+        /** Two genres pressed one after the other are one search. */
+        const val FILTER_MS = 350L
         const val PER_PAGE = 50
+        const val SUGGESTED = 6
         const val DAYS = 7L
     }
 }
+
+/** 0 for a title that starts with [words], more the further inside a name they are, [FAR] without them. */
+private fun Media.nearTo(words: String): Int = listOfNotNull(userPreferredName, name, nameRomaji).minOf { name ->
+    when {
+        name.startsWith(words, ignoreCase = true) -> 0
+        name.contains(" $words", ignoreCase = true) -> 1
+        name.contains(words, ignoreCase = true) -> 2
+        else -> FAR
+    }
+}
+
+private const val FAR = 3
+
+private fun noFilters(kind: Kind) = AniMangaSearchResults(kind.api, isAdult = false, results = mutableListOf(), hasNextPage = false)
 
 private val Load<*>?.isMissing get() = this == null || this is Load.Failed
 
@@ -722,5 +905,7 @@ private suspend fun <T> attempt(ask: suspend () -> T?): T? = withContext(Dispatc
 }
 
 private fun whatWentWrong() = Anilist.lastError ?: getAppString(R.string.anilist_down)
+
+private val Kind.listSorts get() = if (this == Kind.MANGA) PrefName.MangaListSorts else PrefName.AnimeListSorts
 
 private val Kind.searches get() = if (this == Kind.MANGA) PrefName.SortedMangaSH else PrefName.SortedAnimeSH

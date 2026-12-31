@@ -37,7 +37,9 @@ object Icons {
     val Pause by icon("ic_round_pause_24")
     val Check by icon("ic_round_check_circle_24")
     val Again by icon("ic_round_repeat_24")
+    val Down by icon("ic_round_arrow_drop_down_24")
     val Close by icon("ic_round_close_24")
+    val Filter by icon("ic_round_tune_24")
     val MangaList by icon("ic_round_view_list_24")
 
     private fun icon(file: String) = lazy {

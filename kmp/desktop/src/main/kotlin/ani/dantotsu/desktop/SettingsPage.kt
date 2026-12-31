@@ -2,9 +2,13 @@ package ani.dantotsu.desktop
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,17 +24,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +47,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
@@ -55,6 +74,7 @@ private enum class Part(val label: Int, val icon: ImageVector) {
     APPEARANCE(R.string.settings_appearance, Icons.Palette),
     HOME(R.string.home_layout_show, Icons.Home),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
+    ABOUT(R.string.about, Icons.Info),
 }
 
 private val BOX = RoundedCornerShape(14.dp)
@@ -106,6 +126,7 @@ private fun Details(part: Part, state: AppState, top: Dp, back: (() -> Unit)?) =
         Part.APPEARANCE -> Appearance(state)
         Part.HOME -> HomeRows(state)
         Part.ACCOUNT -> AccountPart(state)
+        Part.ABOUT -> About()
     }
 }
 
@@ -119,15 +140,19 @@ private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), 
 @Composable
 private fun Appearance(state: AppState) {
     val look = state.look
+    val names = listOf(R.string.theme_mode_auto, R.string.theme_mode_light, R.string.theme_mode_dark)
     Group {
-        Line(text(R.string.theme_mode)) {
-            Pills(listOf(R.string.theme_mode_auto, R.string.theme_mode_light, R.string.theme_mode_dark).map { text(it) to null }, look.mode) { state.change(look.copy(mode = it)) }
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(16.dp), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+            names.forEachIndexed { mode, name -> ModeTile(text(name), mode, look, Modifier.weight(1f, fill = false)) { state.change(look.copy(mode = mode)) } }
         }
+        Divider()
+        Themes(look) { state.change(look.copy(theme = it)) }
         if (look.isDark()) {
             Divider()
             Line(text(R.string.oled_theme_variant)) { Toggle(look.black) { state.change(look.copy(black = it)) } }
         }
-        Divider()
+    }
+    Group {
         Line(text(R.string.settings_section_covers)) {
             Row(Modifier.height(34.dp).clip(CAPSULE).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
                 Sign("−", state.coverSize > 0.71f) { state.resizeCovers(1 / 1.1f) }
@@ -135,41 +160,75 @@ private fun Appearance(state: AppState) {
                 Sign("+", state.coverSize < 1.79f) { state.resizeCovers(1.1f) }
             }
         }
+        Divider()
+        Line("Hover preview") { Toggle(state.hoverCards, state::showHoverCards) }
     }
-    Text(text(R.string.theme), style = MaterialTheme.typography.titleLarge)
-    BoxWithConstraints {
-        val gap = 12.dp
-        // Ten themes: full rows either way.
-        val columns = if (maxWidth >= 540.dp) 5 else 2
-        val width = (maxWidth - gap * (columns - 1)) / columns
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap), maxItemsInEachRow = columns) {
-            Look.themes.forEach { Swatch(it, it == look.theme, look, Modifier.width(width - 0.5.dp)) { state.change(look.copy(theme = it)) } }
+}
+
+/** One dot for each theme, in its main colour. The name of the chosen one, or of the one under the mouse, stands beside them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Themes(look: Look, choose: (String) -> Unit) {
+    val dark = look.isDark()
+    var pointed by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(text(R.string.theme), style = MaterialTheme.typography.titleSmall)
+            Text(themeName(pointed ?: look.theme), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+        }
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Look.themes.forEach { theme ->
+                val chosen = theme == look.theme
+                val color = remember(theme, dark, look.black) { colours(theme, dark, look.black).primary }
+                val mouse = remember { MutableInteractionSource() }
+                val over by mouse.collectIsHoveredAsState()
+                LaunchedEffect(over) { if (over) pointed = theme else if (pointed == theme) pointed = null }
+                val ring by animateColorAsState(if (chosen) color else Color.Transparent, fading())
+                Box(
+                    Modifier.size(36.dp).pops(chosen).border(2.5.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(color)
+                        .semantics { contentDescription = themeName(theme) }
+                        .selectable(chosen, mouse, LocalIndication.current, role = Role.RadioButton) { choose(theme) },
+                )
+            }
         }
     }
 }
 
-/** A small page in the theme's own colours. */
+/** A small window of the app in the chosen theme. The one that follows the system is half light and half dark. */
 @Composable
-private fun Swatch(theme: String, chosen: Boolean, look: Look, modifier: Modifier, choose: () -> Unit) {
-    val dark = look.isDark()
-    val colors = remember(theme, dark, look.black) { colours(theme, dark, look.black) }
-    val rim by animateColorAsState(if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), fading())
-    Column(modifier.pops(chosen, 0.05f).selectable(chosen, role = Role.RadioButton, onClick = choose), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-        Row(
-            Modifier.fillMaxWidth().height(84.dp).clip(BOX).background(colors.surface).border(if (chosen) 2.dp else 1.dp, rim, BOX).padding(10.dp),
-            Arrangement.spacedBy(8.dp),
+private fun ModeTile(name: String, mode: Int, look: Look, modifier: Modifier, choose: () -> Unit) {
+    val chosen = mode == look.mode
+    val light = remember(look.theme) { colours(look.theme, dark = false, black = false) }
+    val dark = remember(look.theme, look.black) { colours(look.theme, dark = true, black = look.black) }
+    val primary = MaterialTheme.colorScheme.primary
+    val ring by animateColorAsState(if (chosen) primary else Color.Transparent, fading())
+    Column(modifier.widthIn(max = 156.dp).selectable(chosen, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton, onClick = choose), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        val outer = RoundedCornerShape(13.dp)
+        val inner = RoundedCornerShape(9.dp)
+        Canvas(
+            Modifier.fillMaxWidth().aspectRatio(1.55f).pops(chosen, 0.04f).border(2.5.dp, ring, outer).padding(4.5.dp).clip(inner)
+                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), inner),
         ) {
-            Box(Modifier.width(34.dp).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(colors.primaryContainer))
-            Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.fillMaxWidth().height(10.dp).background(colors.primary, CAPSULE))
-                Box(Modifier.fillMaxWidth(0.7f).height(8.dp).background(colors.onSurfaceVariant.copy(alpha = 0.6f), CAPSULE))
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    listOf(colors.secondaryContainer, colors.tertiary, colors.surfaceContainerHighest).forEach { Box(Modifier.size(12.dp).background(it, CircleShape)) }
-                }
-            }
+            if (mode != Look.DARK) smallWindow(light)
+            if (mode == Look.DARK) smallWindow(dark)
+            if (mode == Look.AUTO) clipRect(left = size.width / 2) { smallWindow(dark) }
         }
-        Text(themeName(theme), color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
+        Text(name, color = if (chosen) primary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
+}
+
+/** The sidebar, a banner that fades into the page, and a row of covers. */
+private fun DrawScope.smallWindow(colors: ColorScheme) {
+    val one = size.width / 100
+    fun box(color: Color, x: Float, y: Float, wide: Float, high: Float, round: Float) =
+        drawRoundRect(color, Offset(x * one, y * one), Size(wide * one, high * one), CornerRadius(round * one))
+    drawRect(colors.surface)
+    drawRect(Brush.verticalGradient(listOf(colors.primary.copy(alpha = 0.55f), Color.Transparent), endY = 38 * one))
+    box(colors.surfaceContainerHigh, 4f, 4f, 24f, size.height / one - 8, 4f)
+    box(colors.primary.copy(alpha = 0.5f), 7f, 12f, 18f, 5f, 2f)
+    repeat(3) { box(colors.onSurface.copy(alpha = 0.22f), 9f, 21f + it * 6, 13f - it * 2, 2.5f, 1.2f) }
+    box(colors.onSurface.copy(alpha = 0.85f), 34f, 24f, 26f, 3.5f, 1.7f)
+    listOf(colors.primary, colors.tertiary, colors.secondary, colors.primaryContainer).forEachIndexed { at, color -> box(color, 34f + at * 17, 33f, 14f, 20f, 2.5f) }
 }
 
 @Composable
@@ -234,4 +293,24 @@ private fun AccountPart(state: AppState) = Group {
         }
         Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
     }
+}
+
+@Composable
+private fun About() {
+    val browser = LocalUriHandler.current
+    Group {
+        Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            Text("Editotsu", style = MaterialTheme.typography.headlineMedium)
+            System.getProperty("jpackage.app-version")?.let { Text(text(R.string.version_current, it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Divider()
+        Link("GitHub") { browser.openUri("https://github.com/patrykjaki/editotsu") }
+        Divider()
+        Link("Discord") { browser.openUri("https://discord.gg/eSbwDzfHSH") }
+    }
+}
+
+@Composable
+private fun Link(name: String, open: () -> Unit) = Box(Modifier.clickable(role = Role.Button, onClick = open)) {
+    Line(name) { Icon(Icons.Browser, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

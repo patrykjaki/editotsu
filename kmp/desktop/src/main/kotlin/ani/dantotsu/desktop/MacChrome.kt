@@ -26,7 +26,8 @@ class MacChrome private constructor(library: File) {
     private lateinit var swipe: (Float, Boolean) -> Unit
     private lateinit var pinch: (Float) -> Unit
     private var menu: List<() -> Unit> = emptyList()
-    private var picker: Pair<Any, (Int) -> Unit>? = null
+    /** The page that came last is at the end, and its choice is the one shown. Pages overlap while one slides over the other. */
+    private val choices = mutableListOf<TopChoice>()
 
     private val updateHandle = linker.downcallHandle(
         symbols.findOrThrow("editotsu_chrome_update"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN),
@@ -58,10 +59,10 @@ class MacChrome private constructor(library: File) {
             .invokeWithArguments(it.allocateFrom(name), it.allocateFrom(picture))
     }
 
-    /** What is offered under the search field: words, a symbol, and what the field shows once it is taken. */
-    fun suggest(items: List<Triple<String, String, String>>) = Arena.ofConfined().use {
+    /** What is offered under the search field: words, a symbol, what the field shows once it is taken, and what stands at the end. */
+    fun suggest(items: List<List<String>>) = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_suggest"), FunctionDescriptor.ofVoid(ADDRESS))
-            .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> item.toList().joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
+            .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> item.joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
     }
 
     /** The menu of a right click: words, the name of Apple's symbol and what it does. */
@@ -73,20 +74,31 @@ class MacChrome private constructor(library: File) {
 
     /** Shows a choice in the window's top bar for [owner], the page that is open. */
     fun choice(owner: Any, labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
-        picker = owner to onPick
-        show(labels, selected)
+        val known = choices.indexOfFirst { it.owner === owner }
+        val choice = TopChoice(owner, labels, selected, onPick)
+        if (known >= 0) choices[known] = choice else choices += choice
+        if (choices.last() === choice) show(labels, selected)
     }
 
     /** A page that leaves takes only its own choice along, not that of the page that came. */
     fun endChoice(owner: Any) {
-        if (picker?.first !== owner) return
-        picker = null
-        show(emptyList(), 0)
+        val shown = choices.lastOrNull()
+        choices.removeAll { it.owner === owner }
+        if (shown?.owner !== owner) return
+        val next = choices.lastOrNull()
+        show(next?.labels.orEmpty(), next?.selected ?: 0)
     }
+
+    private class TopChoice(val owner: Any, val labels: List<String>, val selected: Int, val onPick: (Int) -> Unit)
 
     private fun show(labels: List<String>, selected: Int) = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_choice"), FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT))
             .invokeWithArguments(it.allocateFrom(labels.joinToString("\n")), selected)
+    }
+
+    /** The button at the right end that opens and closes the side panel, with one of Apple's symbols; none for a page without a panel. */
+    fun panel(symbol: String) = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS)).invokeWithArguments(it.allocateFrom(symbol))
     }
 
     fun focusSearch() {
@@ -132,7 +144,7 @@ class MacChrome private constructor(library: File) {
 
     // Called on the system's main thread; the app's state belongs to Swing's.
     private fun selected(index: Int) = SwingUtilities.invokeLater { select(index) }
-    private fun picked(index: Int) = SwingUtilities.invokeLater { picker?.second?.invoke(index) }
+    private fun picked(index: Int) = SwingUtilities.invokeLater { choices.lastOrNull()?.onPick?.invoke(index) }
     private fun swiped(amount: Double, gone: Boolean) = SwingUtilities.invokeLater { swipe(amount.toFloat(), gone) }
     private fun pinched(by: Double) = SwingUtilities.invokeLater { pinch(by.toFloat()) }
     private fun chosen(index: Int) = SwingUtilities.invokeLater { menu.getOrNull(index)?.invoke() }
@@ -150,6 +162,9 @@ class MacChrome private constructor(library: File) {
     companion object {
         /** What [attach]'s `onSelect` is told when the account at the bottom of the sidebar was pressed. */
         const val ACCOUNT = -2
+
+        /** The same for the button of the side panel. */
+        const val PANEL = -3
 
         private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
 

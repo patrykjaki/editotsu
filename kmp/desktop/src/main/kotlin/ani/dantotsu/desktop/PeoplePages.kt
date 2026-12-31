@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -36,16 +40,37 @@ import ani.dantotsu.media.Author
 import ani.dantotsu.media.BioFact
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.Studio
 import ani.dantotsu.media.facts
+import ani.dantotsu.profile.User
 import ani.dantotsu.shared.plainText
 import coil3.compose.AsyncImage
 
 /** Somebody in a row: a picture, a name and what they are there. */
-class Face(val id: Int, val name: String?, val picture: String?, val role: String?, val open: () -> Unit)
+class Face(val id: Int, val name: String?, val picture: String?, val role: String?, private val place: String, val open: () -> Unit) {
+    val link get() = "https://anilist.co/$place/$id"
+}
 
-fun Character.face(state: AppState) = Face(id, name, image, role.takeIf { it.isNotBlank() }?.let(::words)) { state.open(this) }
+fun Character.face(state: AppState) = Face(id, name, image, role.takeIf { it.isNotBlank() }?.let(::words), "character") { state.open(this) }
 
-fun Author.face(state: AppState) = Face(id, name, image, role) { state.open(this) }
+fun Author.face(state: AppState) = Face(id, name, image, role, "staff") { state.open(this) }
+
+fun Studio.face(state: AppState) = Face(id.toInt(), name, imageUrl, null, "studio") { state.open(this) }
+
+fun User.face(state: AppState) = Face(id, name, pfp, null, "user") { state.openProfile(id, name, pfp) }
+
+/** People or studios, page after page. */
+@Composable
+fun FaceGrid(listing: Listing<Face>) = Loaded(listing.load, listing::next) { faces ->
+    if (faces.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
+    val grid = rememberLazyGridState()
+    LazyVerticalGrid(
+        GridCells.Adaptive(FACE_WIDTH), Modifier.fillMaxSize(), grid,
+        contentPadding = PaddingValues(start = pageStart, end = pageEnd, top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) { itemsIndexed(faces, key = { _, it -> it.id }) { index, it -> FaceCard(it, Modifier.arrives(if (index < 20) index else 0)) } }
+    AsksForMore(listing, grid)
+}
 
 private val FACE_WIDTH = 104.dp
 private const val FACE_RATIO = 0.75f
@@ -60,7 +85,7 @@ fun FaceRow(heading: String, faces: List<Face>) {
 }
 
 @Composable
-private fun FaceCard(face: Face, modifier: Modifier) {
+private fun FaceCard(face: Face, modifier: Modifier) = LinkMenu(face.name, face.link, face.open) {
     val mouse = remember { MutableInteractionSource() }
     Column(modifier.lifts(mouse).width(FACE_WIDTH).clickable(mouse, indication = null, role = Role.Button, onClick = face.open)) {
         Portrait(face.picture, Modifier.width(FACE_WIDTH))
@@ -117,7 +142,7 @@ private fun <T> PersonPage(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = PAGE_TOP, bottom = 24.dp)) {
             item("person") {
                 val bio = remember(person) { AnilistBioParser.parse(facts(person), about(person)) }
-                Row(Modifier.padding(start = pageStart, end = PAGE_END), Arrangement.spacedBy(24.dp)) {
+                Row(Modifier.padding(start = pageStart, end = pageEnd), Arrangement.spacedBy(24.dp)) {
                     Portrait(larger(person) ?: picture, Modifier.arrives().width(184.dp))
                     Column(Modifier.widthIn(max = 720.dp), Arrangement.spacedBy(16.dp)) {
                         Text(name.orEmpty(), Modifier.arrives(1), style = MaterialTheme.typography.headlineMedium)

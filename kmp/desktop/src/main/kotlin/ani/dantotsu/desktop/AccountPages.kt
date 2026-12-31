@@ -1,6 +1,10 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,24 +30,38 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.user.UserListFilterPolicy
+import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import coil3.compose.AsyncImage
 
 @Composable
 fun HomePage(state: AppState) {
     val account = state.account ?: return SignInPage(Tab.HOME, state)
     Loaded(state.home, state::loadHome, waiting = { WaitingRows() }) { rows ->
+        WithPanel(state, PanelOf.HOME, text(R.string.release_calendar), { Upcoming(state) }) {
         val list = rememberLazyListState()
         // Somebody without a banner of their own gets one from what they watch.
         val banner = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
@@ -51,7 +69,11 @@ fun HomePage(state: AppState) {
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("account") { Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } } }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
-            items(rows, key = { it.key }) { row -> CoverRow(row.heading, row.media, "home ${row.key}", state::open, ::progress) }
+            items(rows, key = { it.key }) { row ->
+                if (row.key == HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING)) ContinueRow(row.heading, row.media, state::open)
+                else CoverRow(row.heading, row.media, "home ${row.key}", state::open, ::progress)
+            }
+        }
         }
     }
 }
@@ -59,7 +81,7 @@ fun HomePage(state: AppState) {
 /** A round picture and a name, with [more] below it. */
 @Composable
 fun PersonHeader(name: String, address: String?, face: String? = null, open: (() -> Unit)? = null, more: @Composable () -> Unit) = Row(
-    Modifier.fillMaxSize().padding(start = pageStart, end = PAGE_END, bottom = 16.dp),
+    Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd, bottom = 16.dp),
     Arrangement.spacedBy(20.dp), Alignment.Bottom,
 ) {
     AsyncImage(
@@ -85,42 +107,99 @@ private fun Watched(account: Account) = Row(Modifier.arrives(3), Arrangement.spa
 fun ListPage(kind: Kind, state: AppState) {
     val tab = if (kind == Kind.ANIME) Tab.ANIME_LIST else Tab.MANGA_LIST
     if (state.account == null) return SignInPage(tab, state)
-    Column(Modifier.fillMaxSize()) {
-        PageHeading(text(tab.label))
-        Loaded(state.lists[kind], { state.loadList(kind) }, Modifier.weight(1f)) { lists ->
-            if (lists.isEmpty()) return@Loaded Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
-            var chosen by rememberSaveable { mutableStateOf(lists.keys.first()) }
-            val name = chosen.takeIf { it in lists } ?: lists.keys.first()
-            val media = lists.getValue(name)
-            LaunchedEffect(name) { state.artwork = media.first().run { banner ?: cover } }
-            Column(Modifier.fillMaxSize()) {
-                val names = lists.keys.toList()
-                Pills(
-                    lists.map { (name, media) -> name to media.size }, names.indexOf(name),
-                    Modifier.padding(start = pageStart - 14.dp, end = PAGE_END, top = 12.dp, bottom = 12.dp),
-                ) { chosen = names[it] }
-                Fading(name, { it }, Modifier.weight(1f)) { shown ->
-                    CoverGrid {
-                        itemsIndexed(lists[shown].orEmpty().distinctBy { it.id }, key = { _, it -> it.id }) { index, it ->
-                            CoverCard(it, "list $kind $shown", state::open, Modifier.arrives(if (index < 20) index else 0), progress(it))
-                        }
-                    }
-                }
+    var chosen by rememberSaveable { mutableStateOf("") }
+    val narrowed = state.listFilters.getValue(kind)
+    fun nameIn(lists: Map<String, List<Media>>) = chosen.takeIf { it in lists } ?: lists.keys.firstOrNull().orEmpty()
+    val all = (state.lists[kind] as? Load.Done)?.value.orEmpty()
+    WithPanel(state, PanelOf.LIST, text(R.string.filter), {
+        FilterPanel(listFilters(state, kind, all, nameIn(all)), groupsOnLists(state, all)) {
+            SmallField(narrowed.query, text(R.string.search)) { state.filterList(kind, narrowed.copy(query = it)) }
+        }
+    }) {
+        Column(Modifier.fillMaxSize()) {
+            PageHeading(text(tab.label))
+            Loaded(state.lists[kind], { state.loadList(kind) }, Modifier.weight(1f)) { lists ->
+                if (lists.isEmpty()) return@Loaded Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
+                val name = nameIn(lists)
+                LaunchedEffect(name) { state.artwork = lists.getValue(name).firstOrNull()?.run { banner ?: cover } }
+                val shown = remember(lists, narrowed) { UserListFilterPolicy.apply(lists, narrowed, rescue = false, adultEnabled = Anilist.adult) }
+                ListGrids(kind, state, shown, name, listFilters(state, kind, lists, name)) { chosen = it }
             }
         }
     }
 }
 
-/** Names to choose one from, with a number where there is one. They go on in a second line instead of getting narrower. */
+@Composable
+private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
+    val names = lists.keys.toList()
+    // The covers come up one by one only with the page itself, not each time another list is looked at.
+    var first by remember { mutableStateOf(true) }
+    Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
+        Pills(lists.map { (name, media) -> name to media.size }, names.indexOf(name)) {
+            first = false
+            choose(names[it])
+        }
+        Chosen(filters, Modifier.padding(start = 14.dp))
+    }
+    val calm = LocalCalm.current
+    val density = LocalDensity.current
+    AnimatedContent(name, Modifier.weight(1f), transitionSpec = { beside(names.indexOf(targetState) >= names.indexOf(initialState), calm, density) }) { shown ->
+        val media = lists[shown].orEmpty().distinctBy { it.id }
+        if (media.isEmpty()) Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
+        else CoverGrid {
+            itemsIndexed(media, key = { _, it -> it.id }) { index, it ->
+                val comes = if (first && index < 20) Modifier.arrives(index) else Modifier
+                CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes), progress(it))
+            }
+        }
+    }
+}
+
+/**
+ * Names to choose one from, with a number where there is one. They go on in a second line instead of getting narrower. The mark slides to
+ * the pressed one; in another line it comes up there, as on a slanted way it would run over the names between them.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) =
-    FlowRow(modifier.selectableGroup(), Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp)) {
-        val colors = MaterialTheme.colorScheme
+fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val calm = LocalCalm.current
+    val places = remember { mutableStateMapOf<Int, Rect>() }
+    val mark = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
+    val there = remember { Animatable(0f) }
+    var marked by remember { mutableIntStateOf(-1) }
+    val goal = places[chosen]
+    LaunchedEffect(chosen, goal) {
+        if (goal == null) return@LaunchedEffect there.snapTo(0f)
+        val pressed = marked != chosen && marked >= 0
+        marked = chosen
+        when {
+            !pressed -> {
+                mark.snapTo(goal)
+                there.snapTo(1f)
+            }
+            !calm && mark.value.top == goal.top -> {
+                there.snapTo(1f)
+                mark.animateTo(goal, spring(0.8f, 520f))
+            }
+            else -> {
+                there.snapTo(0f)
+                mark.snapTo(goal)
+                there.animateTo(1f, tween(180))
+            }
+        }
+    }
+    FlowRow(
+        modifier.selectableGroup().drawBehind {
+            val scale = if (calm) 1f else 0.92f + 0.08f * there.value
+            val size = mark.value.size * scale
+            drawRoundRect(colors.primary.copy(alpha = 0.24f * there.value), mark.value.center - size.center, size, CornerRadius(size.height / 2))
+        }, Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp),
+    ) {
         names.forEachIndexed { index, (name, count) ->
-            val back by animateColorAsState(colors.primary.copy(alpha = if (index == chosen) 0.24f else 0f), fading())
             Row(
-                Modifier.clip(CircleShape).background(back).selectable(index == chosen, role = Role.Tab) { choose(index) }.height(32.dp).padding(horizontal = 14.dp),
+                Modifier.onPlaced { places[index] = it.boundsInParent() }.clip(CircleShape).selectable(index == chosen, role = Role.Tab) { choose(index) }
+                    .height(32.dp).padding(horizontal = 14.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {
                 Text(name, style = MaterialTheme.typography.labelLarge)
@@ -128,6 +207,7 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
             }
         }
     }
+}
 
 /** How far one is: "5 / 12". Null for titles that weren't started. */
 fun progress(media: Media): Note? {

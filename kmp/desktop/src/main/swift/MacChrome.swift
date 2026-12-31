@@ -29,13 +29,16 @@ import SwiftUI
     /// Null before the app has told; an empty name means nobody is signed in.
     var account: (name: String, picture: URL?)?
     static let accountRow: Int32 = -2
+    /// The symbol of the button for the page's side panel; none on a page without one.
+    var panel = ""
+    static let panelButton: Int32 = -3
     var tint = Color.accentColor
     weak var window: NSWindow?
     var search: (String) -> Void = { _ in }
     var submit: (String) -> Void = { _ in }
     var takeSuggestion: (Int32) -> Void = { _ in }
     /// `fill` is what the field shows once it is taken.
-    struct Suggestion: Identifiable { let id: Int; let words: String; let symbol: String; let fill: String }
+    struct Suggestion: Identifiable { let id: Int; let words: String; let symbol: String; let fill: String; let detail: String }
     var suggestions: [Suggestion] = []
     var marked: Int?
     var searching = false
@@ -175,11 +178,20 @@ struct SidebarView: View {
     }
 }
 
-/// What the search field offers. Measured against the App Store: 255 wide, rows of 24, right under the field.
+/// What the search field offers. Measured against the App Store: rows of 24, right under the field, and as wide as the longest
+/// name needs, so that two seasons of one show can be told apart.
 @available(macOS 26.0, *)
 struct SuggestionsView: View {
-    static let width: CGFloat = 255, rowHeight: CGFloat = 24, edge: CGFloat = 5, room: CGFloat = 24
+    static let narrowest: CGFloat = 255, widest: CGFloat = 480, rowHeight: CGFloat = 24, edge: CGFloat = 5, room: CGFloat = 24
     let chrome = Chrome.shared
+
+    @MainActor static var width: CGFloat {
+        let font = NSFont.systemFont(ofSize: 13)
+        func long(_ words: String) -> CGFloat { (words as NSString).size(withAttributes: [.font: font]).width.rounded(.up) }
+        // The symbol, the gaps and both edges on top of the words.
+        let needed = Chrome.shared.suggestions.map { long($0.words) + ($0.detail.isEmpty ? 0 : long($0.detail) + 18) + 58 }.max() ?? 0
+        return min(max(needed, narrowest), widest)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -204,8 +216,9 @@ struct SuggestionsView: View {
         return Button { chrome.take(item.id) } label: {
             HStack(spacing: 7) {
                 Image(systemName: item.symbol).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 16)
-                Text(item.words).font(.system(size: 13)).lineLimit(1)
+                Text(item.words).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
+                if !item.detail.isEmpty { Text(item.detail).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize() }
             }
             .padding(.horizontal, 10)
             .frame(height: Self.rowHeight)
@@ -231,7 +244,7 @@ public func suggest(items: UnsafePointer<CChar>) {
     DispatchQueue.main.async {
         Chrome.shared.suggestions = lines.enumerated().map { index, line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            return Chrome.Suggestion(id: index, words: parts[0], symbol: parts[1], fill: parts[2])
+            return Chrome.Suggestion(id: index, words: parts[0], symbol: parts[1], fill: parts[2], detail: parts[3])
         }
         if let marked = Chrome.shared.marked, marked >= lines.count { Chrome.shared.marked = nil }
     }
@@ -255,6 +268,32 @@ struct BackView: View {
     }
 }
 
+@available(macOS 26.0, *)
+struct PanelButton: View {
+    let chrome = Chrome.shared
+
+    var body: some View {
+        if !chrome.panel.isEmpty {
+            Button { chrome.select(Chrome.panelButton) } label: {
+                Image(systemName: chrome.panel).font(.system(size: 15, weight: .medium)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).contentShape(.circle)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .glassEffectTransition(.materialize)
+            .transition(.scale(scale: 0.4).combined(with: .opacity))
+            .help("Side panel")
+            .accessibilityLabel("Side panel")
+        }
+    }
+}
+
+@_cdecl("editotsu_chrome_panel")
+public func panel(symbol: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    let symbol = String(cString: symbol)
+    DispatchQueue.main.async { withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.panel = symbol } }
+}
+
 /// A choice between a few views of the page, in the middle of the window's top bar as in Apple's Calendar.
 @available(macOS 26.0, *)
 @MainActor final class TopBar: NSObject, NSToolbarDelegate {
@@ -264,15 +303,16 @@ struct BackView: View {
     static let sidebar = NSToolbarItem.Identifier("sidebar")
     weak var toolbar: NSToolbar?
     var pick: (Int32) -> Void = { _ in }
-    private let control = NSSegmentedControl()
+    private var control = NSSegmentedControl()
 
     func show(_ labels: [String], selected: Int) {
         guard let toolbar else { return }
-        if labels.isEmpty {
-            while !toolbar.items.isEmpty { toolbar.removeItem(at: toolbar.items.count - 1) }
-            return
-        }
+        func clear() { while !toolbar.items.isEmpty { toolbar.removeItem(at: toolbar.items.count - 1) } }
+        if labels.isEmpty { return clear() }
         if labels != (0..<control.segmentCount).map({ control.label(forSegment: $0) ?? "" }) {
+            // A new one: the bar keeps the width and the glass of a control that is already in it.
+            clear()
+            control = NSSegmentedControl()
             control.segmentCount = labels.count
             control.trackingMode = .selectOne
             control.segmentDistribution = .fillEqually
@@ -472,7 +512,7 @@ public func attach(
             }
             // Right under the search field, with room for the glass's shadow around it.
             let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 8 + 2 * SuggestionsView.edge + 2 * room, top = 91 - room
-            suggestions.frame = NSRect(x: 18 - room, y: frame.isFlipped ? top : frame.bounds.height - top - tall, width: SuggestionsView.width + 2 * room, height: tall)
+            suggestions.frame = NSRect(x: 18 - room, y: frame.isFlipped ? top : frame.bounds.height - top - tall, width: SuggestionsView.widest + 2 * room, height: tall)
             suggestions.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
             frame.addSubview(suggestions, positioned: .above, relativeTo: sidebar)
 
@@ -484,6 +524,14 @@ public func attach(
             back.frame = NSRect(x: backX, y: y, width: 36, height: 36)
             back.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
             frame.addSubview(back)
+
+            let panel = Overlay(rootView: PanelButton())
+            panel.safeAreaRegions = []
+            panel.sizingOptions = []
+            panel.active = { !chrome.panel.isEmpty }
+            panel.frame = NSRect(x: frame.bounds.width - 48, y: frame.isFlipped ? 12 : frame.bounds.height - 48, width: 36, height: 36)
+            panel.autoresizingMask = frame.isFlipped ? [.minXMargin, .maxYMargin] : [.minXMargin, .minYMargin]
+            frame.addSubview(panel)
         }
     }
     return true

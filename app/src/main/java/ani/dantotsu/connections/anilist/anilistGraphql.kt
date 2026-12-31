@@ -232,6 +232,7 @@ popularity
 favourites
 isFavourite
 format
+startDate { year month day }
 bannerImage
 countryOfOrigin
 coverImage {

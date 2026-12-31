@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
@@ -7,6 +8,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,7 +19,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -41,6 +45,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
@@ -69,6 +75,23 @@ fun pageChange(forward: Int, calm: Boolean): ContentTransform = when {
     // Into something: it comes closer from the front, what was there steps back; out of it the other way round.
     else -> (fadeIn(fading()) + scaleIn(moving(), 1f - 0.07f * forward)) togetherWith
         (fadeOut(fading()) + scaleOut(moving(), 1f + 0.05f * forward))
+}
+
+/** Under two fingers a page slides off to the right, and the one below comes along from a little to the left. Even steps, as the fingers set the pace. */
+fun swipedAway(): ContentTransform = ContentTransform(
+    fadeIn(tween(SWIPE_MS * 2 / 3, SWIPE_MS / 3, LinearEasing)) + slideInHorizontally(tween(SWIPE_MS, easing = LinearEasing)) { -it / 8 },
+    // Pages have no back of their own, so one is nearly gone before the other can be read.
+    fadeOut(tween(SWIPE_MS * 2 / 3, easing = LinearEasing)) + slideOutHorizontally(tween(SWIPE_MS, easing = LinearEasing)) { it / 2 },
+    targetContentZIndex = -1f, sizeTransform = null,
+)
+
+const val SWIPE_MS = 300
+
+/** To what lies on the [right] of it, or left: a short way, as this is pressed often. */
+fun AnimatedContentTransitionScope<*>.beside(right: Boolean, calm: Boolean, density: Density): ContentTransform {
+    if (calm) return fadeIn(tween(150)) togetherWith fadeOut(tween(150))
+    fun way(far: Dp) = with(density) { far.roundToPx() } * if (right) 1 else -1
+    return (fadeIn(tween(150)) + slideInHorizontally(spring(0.88f, 480f)) { way(18.dp) }) togetherWith (fadeOut(tween(80)) + slideOutHorizontally(tween(80)) { -way(12.dp) })
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)

@@ -41,16 +41,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -97,7 +91,7 @@ fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -
     val grid = rememberLazyStaggeredGridState()
     LazyVerticalStaggeredGrid(
         StaggeredGridCells.Adaptive(CARD_WIDTH), Modifier.fillMaxSize(), grid,
-        PaddingValues(start = pageStart, end = PAGE_END, top = PAGE_TOP, bottom = 24.dp), verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        PaddingValues(start = pageStart, end = pageEnd, top = PAGE_TOP, bottom = 24.dp), verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item("heading", span = StaggeredGridItemSpan.FullLine) { Text(heading, Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.headlineMedium) }
         // Only those of the first screen come one after another; what is scrolled to just is there.
@@ -139,10 +133,7 @@ private fun Writer(user: User?, at: Int, place: String, state: AppState, face: S
 @Composable
 fun PostCard(post: Activity, state: AppState, open: (() -> Unit)? = null) = Box(Modifier.clip(CARD)) {
     val media = post.media
-    if (media != null) AsyncImage(
-        picture(media.coverImage?.medium, 64, 64), null,
-        Modifier.matchParentSize().fadesRight().blur(48.dp).alpha(0.45f), contentScale = ContentScale.Crop,
-    )
+    if (media != null) SoftColors(media.coverImage?.medium, Modifier.matchParentSize(), 0.45f, left = 0f, sideways = true)
     Column(Modifier.card(open), Arrangement.spacedBy(12.dp)) {
         Writer(post.user ?: post.messenger, post.createdAt, "post ${post.id}", state)
         if (media != null) Row(
@@ -176,9 +167,11 @@ fun PostCard(post: Activity, state: AppState, open: (() -> Unit)? = null) = Box(
     }
 }
 
-private fun Modifier.fadesRight() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-    drawContent()
-    drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent)), blendMode = BlendMode.DstIn)
+/** Fills, jumps and sends out a ring when it is given. */
+@Composable
+fun HeartIcon(given: Boolean, empty: Color) {
+    val primary = MaterialTheme.colorScheme.primary
+    Icon(if (given) Icons.Heart else Icons.HeartOutline, text(R.string.favourites), Modifier.glowsOnce(given, primary).pops(given, 0.4f).size(18.dp), tint = if (given) primary else empty)
 }
 
 @Composable
@@ -191,8 +184,9 @@ private fun Like(liked: Boolean, count: Int, toggle: (working: (Boolean) -> Unit
         Modifier.clickable(hoped == null, role = Role.Checkbox) { hoped = !liked; toggle { if (!it) hoped = null } }.height(32.dp).padding(horizontal = 8.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        Icon(if (shown) Icons.Heart else Icons.HeartOutline, text(R.string.favourites), Modifier.glowsOnce(shown, colors.primary).pops(shown, 0.4f).size(18.dp), tint = if (shown) colors.primary else colors.onSurfaceVariant)
-        Text("${count + if (shown == liked) 0 else if (shown) 1 else -1}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+        HeartIcon(shown, colors.onSurfaceVariant)
+        val number = count + if (shown == liked) 0 else if (shown) 1 else -1
+        Text("$number", Modifier.rolls(number), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -200,7 +194,7 @@ private fun Like(liked: Boolean, count: Int, toggle: (working: (Boolean) -> Unit
 @Composable
 fun PostPage(state: AppState, opened: Opened.Post) = Loaded(state.replies[opened.id], { state.loadPost(opened) }) { (post, answers) ->
     BoxWithConstraints {
-        val wide = maxWidth - pageStart - PAGE_END >= CARD_WIDTH * 2
+        val wide = maxWidth - pageStart - pageEnd >= CARD_WIDTH * 2
         val replies: LazyListScope.() -> Unit = {
             item("replies") { Text(text(R.string.replies), style = MaterialTheme.typography.titleLarge) }
             if (answers.isEmpty()) item("none") { Text(text(R.string.nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -208,10 +202,10 @@ fun PostPage(state: AppState, opened: Opened.Post) = Loaded(state.replies[opened
         }
         val edges = PaddingValues(top = PAGE_TOP, bottom = 24.dp)
         val gaps = Arrangement.spacedBy(12.dp)
-        if (wide) Row(Modifier.padding(start = pageStart, end = PAGE_END), Arrangement.spacedBy(24.dp)) {
+        if (wide) Row(Modifier.padding(start = pageStart, end = pageEnd), Arrangement.spacedBy(24.dp)) {
             Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(edges)) { PostCard(post, state) }
             LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = edges, verticalArrangement = gaps, content = replies)
-        } else LazyColumn(Modifier.fillMaxSize().padding(start = pageStart, end = PAGE_END), contentPadding = edges, verticalArrangement = gaps) {
+        } else LazyColumn(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd), contentPadding = edges, verticalArrangement = gaps) {
             item("post") { PostCard(post, state) }
             replies()
         }

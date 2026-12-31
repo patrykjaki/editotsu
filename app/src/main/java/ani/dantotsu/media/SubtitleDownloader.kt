@@ -1,8 +1,6 @@
 package ani.dantotsu.media
 
 import android.content.Context
-import androidx.core.net.toFile
-import androidx.core.net.toUri
 import ani.dantotsu.download.DownloadedType
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.parsers.SubtitleType
@@ -19,52 +17,6 @@ import uy.kohesive.injekt.api.get
 class SubtitleDownloader {
 
     companion object {
-        //doesn't really download the subtitles -\_(o_o)_/-
-        suspend fun loadSubtitleType(url: String): SubtitleType =
-            withContext(Dispatchers.IO) {
-                return@withContext try {
-                    if (!url.startsWith("file")) {
-                        // Initialize the NetworkHelper instance. Replace this line based on how you usually initialize it
-                        val networkHelper = Injekt.get<NetworkHelper>()
-                        val request = Request.Builder()
-                            .url(url)
-                            .build()
-
-                        networkHelper.client.newCall(request).execute().use { response ->
-                            // Check if response is successful
-                            if (response.isSuccessful) {
-                                val responseBody = response.peekBody(8192).string()
-                                getType(responseBody)
-                            } else {
-                                SubtitleType.UNKNOWN
-                            }
-                        }
-                    } else {
-                        val uri = url.toUri()
-                        val file = uri.toFile()
-                        val fileBody = file.inputStream().use { stream ->
-                            val buffer = ByteArray(8192)
-                            val bytesRead = stream.read(buffer)
-                            if (bytesRead > 0) String(buffer, 0, bytesRead) else ""
-                        }
-                        val subtitleType = getType(fileBody)
-                        subtitleType
-                    }
-                } catch (e: Exception) {
-                    Logger.log(e)
-                    SubtitleType.UNKNOWN
-                }
-            }
-
-        private fun getType(content: String): SubtitleType {
-            return when {
-                content.contains("[Script Info]") -> SubtitleType.ASS
-                content.contains("WEBVTT") -> SubtitleType.VTT
-                content.contains("SRT") -> SubtitleType.SRT
-                else -> SubtitleType.UNKNOWN
-            }
-        }
-
         //actually downloads lol
         @Deprecated("handled externally")
         suspend fun downloadSubtitle(
@@ -80,7 +32,7 @@ class SubtitleDownloader {
                     downloadedType.titleName,
                     downloadedType.chapterName
                 ) ?: throw Exception("Could not create directory")
-                val type = loadSubtitleType(url)
+                val type = SubtitleTypes.load(url)
                 directory.findFile("subtitle.${type}")?.delete()
                 val subtitleFile = directory.createFile("*/*", "subtitle.${type}")
                     ?: throw Exception("Could not create subtitle file")

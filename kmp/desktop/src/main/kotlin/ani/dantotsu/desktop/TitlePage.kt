@@ -22,12 +22,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +46,7 @@ fun TitlePage(state: AppState, opened: Opened.Title) {
         item {
             Banner(media.banner ?: media.cover, 360.dp, list) {
                 Row(
-                    Modifier.fillMaxSize().padding(start = pageStart, end = PAGE_END),
+                    Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -70,21 +70,24 @@ fun TitlePage(state: AppState, opened: Opened.Title) {
     }
 }
 
+fun facts(media: Media): List<Pair<ImageVector, String>> {
+    fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
+    return listOfNotNull(
+        media.meanScore?.let { Icons.Star to "${it / 10}.${it % 10}" },
+        media.format?.let { (if (media.manga != null) Icons.Manga else Icons.Anime) to words(it) },
+        media.anime?.totalEpisodes?.let { Icons.Episodes to count(it, "episode") },
+        media.manga?.totalChapters?.let { Icons.Episodes to count(it, "chapter") },
+        media.anime?.episodeDuration?.let { Icons.Time to "$it min" },
+        (media.anime?.seasonYear ?: media.startDate?.year)?.let { Icons.Calendar to "$it" },
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Details(media: Media, state: AppState) = Column {
-    Column(Modifier.padding(start = pageStart, end = PAGE_END, top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
-        val facts = listOfNotNull(
-            media.meanScore?.let { Icons.Star to "${it / 10}.${it % 10}" },
-            media.format?.let { (if (media.manga != null) Icons.Manga else Icons.Anime) to words(it) },
-            media.anime?.totalEpisodes?.let { Icons.Episodes to count(it, "episode") },
-            media.manga?.totalChapters?.let { Icons.Episodes to count(it, "chapter") },
-            media.anime?.episodeDuration?.let { Icons.Time to "$it min" },
-            (media.anime?.seasonYear ?: media.startDate?.year)?.let { Icons.Calendar to "$it" },
-        )
+    Column(Modifier.padding(start = pageStart, end = pageEnd, top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         FlowRow(Modifier.arrives(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            facts.forEach { (icon, words) -> IconText(icon, words, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            facts(media).forEach { (icon, words) -> IconText(icon, words, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             media.anime?.mainStudio?.let { studio ->
                 IconText(Icons.Person, studio.name, Modifier.clip(CAPSULE).clickable(role = Role.Button) { state.open(studio) }, MaterialTheme.colorScheme.primary)
             }
@@ -113,20 +116,15 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
     val browser = LocalUriHandler.current
     val mine = state.mine[media.id]
     if (state.account != null && mine != null) {
-        GlassButton({ state.editing = media.id }, main = true) {
+        GlassButton({ state.edit(media) }, main = true) {
             Icon(if (mine.status == null) Icons.Add else Icons.Edit, contentDescription = null, Modifier.size(18.dp))
             val words = mine.status?.let { statusName(it, media) + if (mine.progress > 0) "  ${mine.progress} / ${media.totalProgress() ?: "?"}" else "" }
             Text(words ?: text(R.string.add_list))
         }
         GlassButton({ state.toggleFavourite(media) }) {
-            Icon(
-                if (mine.favourite) Icons.Heart else Icons.HeartOutline, text(R.string.favourites), Modifier.size(18.dp),
-                tint = if (mine.favourite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
-            media.favourites?.let { Text("%,d".format(it)) }
+            HeartIcon(mine.favourite, MaterialTheme.colorScheme.onSurface)
+            mine.favourites?.let { Text("%,d".format(it), Modifier.rolls(it)) }
         }
-        if (state.editing == media.id) ListEditor(media, mine, state) { state.editing = null }
-        DisposableEffect(media.id) { onDispose { if (state.editing == media.id) state.editing = null } }
     }
     media.trailer?.let { video ->
         GlassButton({ browser.openUri("https://www.youtube.com/watch?v=$video") }) {

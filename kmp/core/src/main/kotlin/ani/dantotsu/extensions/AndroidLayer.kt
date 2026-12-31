@@ -5,6 +5,7 @@ import android.content.Context
 import ani.dantotsu.App
 import ani.dantotsu.DesktopApplication
 import ani.dantotsu.initializeNetwork
+import ani.dantotsu.media.manga.MangaCache
 import ani.dantotsu.settings.saving.PrefManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.PersistentCookieStore
@@ -51,6 +52,7 @@ object AndroidLayer {
         Injekt.addSingleton<Application>(app)
         Injekt.addSingleton<Context>(app)
         Injekt.addSingletonFactory { NetworkHelper(app) }
+        Injekt.addSingletonFactory { MangaCache() }
         Injekt.addSingletonFactory { Json { ignoreUnknownKeys = true; explicitNulls = false } }
         initializeNetwork()
         started = true

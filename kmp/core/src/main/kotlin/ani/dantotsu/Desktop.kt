@@ -14,6 +14,8 @@ import java.net.URI
 object App {
     var instance: Application? = null
 
+    val context: Context? get() = instance
+
     fun currentContext(): Context? = instance
     fun currentActivity(): Activity? = null
 }

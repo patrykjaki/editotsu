@@ -1,6 +1,7 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -45,22 +46,18 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
@@ -68,6 +65,7 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import org.jetbrains.skia.Rect
 
 /** The pictures that glass on a page lies over. */
 val LocalPictures = compositionLocalOf { HazeState() }
@@ -126,7 +124,9 @@ fun Choice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: 
     val chrome = LocalChrome.current ?: return GlassPicker(options, chosen, choose, modifier)
     val owner = remember { Any() }
     val latest by rememberUpdatedState(choose)
-    LaunchedEffect(options, chosen) { chrome.choice(owner, options, chosen) { latest(it) } }
+    // Goes with the first step of the page's way out, not when it is gone, and is back when the page turns around.
+    val leaves = LocalPage.current?.transition?.targetState == EnterExitState.PostExit
+    LaunchedEffect(options, chosen, leaves) { if (leaves) chrome.endChoice(owner) else chrome.choice(owner, options, chosen) { latest(it) } }
     DisposableEffect(Unit) { onDispose { chrome.endChoice(owner) } }
 }
 
@@ -178,10 +178,12 @@ private fun GlassPicker(options: List<String>, chosen: Int, choose: (Int) -> Uni
 
 /** Lets go of a picture from top to bottom; [strength] pairs a height with how much of it is left there. */
 fun Modifier.fadesDown(vararg strength: Pair<Float, Float>): Modifier {
-    val mask = Brush.verticalGradient(*strength.map { (at, left) -> at to Color.Black.copy(alpha = left) }.toTypedArray())
-    return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-        drawContent()
-        drawRect(mask, blendMode = BlendMode.DstIn)
+    return graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithCache {
+        val mask = fadePaint(size.height, strength.toList())
+        onDrawWithContent {
+            drawContent()
+            drawContext.canvas.nativeCanvas.drawRect(Rect.makeWH(size.width, size.height), mask)
+        }
     }
 }
 
@@ -192,17 +194,7 @@ fun Modifier.fadesDown(vararg strength: Pair<Float, Float>): Modifier {
 @Composable
 fun Glow(address: String?, modifier: Modifier = Modifier) {
     val dark = isSystemInDarkTheme()
-    val colors = remember(dark) {
-        ColorMatrix().apply {
-            setToSaturation(1.5f)
-            if (dark) timesAssign(ColorMatrix().apply { setToScale(0.5f, 0.5f, 0.5f, 1f) })
-        }
-    }
-    Crossfade(address, modifier.fillMaxSize().fadesDown(0f to 1f, 1f to 0.35f), tween(900)) {
-        // Asked for very small: the colours are all that is left of it anyway.
-        AsyncImage(
-            picture(it, 64, 64), null, Modifier.fillMaxSize().blur(96.dp).alpha(if (dark) 0.34f else 0.2f),
-            contentScale = ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(colors),
-        )
+    Crossfade(address, modifier.fillMaxSize(), tween(900)) {
+        SoftColors(it, Modifier.fillMaxSize(), if (dark) 0.34f else 0.2f, left = 0.35f, saturation = 1.5f, light = if (dark) 0.5f else 1f)
     }
 }

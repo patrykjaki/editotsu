@@ -123,7 +123,7 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
     }
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
-            Modifier.hazeSource(behind),
+            besidePanel.hazeSource(behind),
             row,
             contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -134,7 +134,7 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
         }
         val middle = pictures / 2 - 16.dp
         Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
-        Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = PAGE_END, top = middle), turned = true) { page(1) }
+        Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
     }
 }
 
@@ -164,6 +164,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     val name = "$place ${media.id}"
     val press = pressed(mouse)
     TitleMenu(media, { open(media, name) }) {
+        HoverCard(media, mouse)
         Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
             Box(Modifier.leansTo(lean).graphicsLayer {
@@ -236,7 +237,7 @@ fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridS
     GridCells.Adaptive(LocalCoverWidth.current),
     Modifier.fillMaxSize(),
     state,
-    contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 8.dp, bottom = 24.dp),
+    contentPadding = PaddingValues(start = pageStart, end = pageEnd, top = 8.dp, bottom = 24.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
     content = content,
@@ -247,10 +248,14 @@ fun MediaGrid(listing: Listing<Media>, place: String, open: Open) = Loaded(listi
     if (media.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
     val grid = rememberLazyGridState()
     CoverGrid(grid) { itemsIndexed(media, key = { _, it -> it.id }) { index, it -> CoverCard(it, place, open, Modifier.arrives(if (index < 20) index else 0)) } }
-    LaunchedEffect(listing) {
-        snapshotFlow { grid.layoutInfo.run { totalItemsCount - (visibleItemsInfo.lastOrNull()?.index ?: 0) } }
-            .collect { left -> if (left < 20) listing.next() }
-    }
+    AsksForMore(listing, grid)
+}
+
+/** Asks for the next page before the end is reached. */
+@Composable
+fun AsksForMore(listing: Listing<*>, grid: LazyGridState) = LaunchedEffect(listing) {
+    snapshotFlow { grid.layoutInfo.run { totalItemsCount - (visibleItemsInfo.lastOrNull()?.index ?: 0) } }
+        .collect { left -> if (left < 20) listing.next() }
 }
 
 /** The shape of a page while its rows are on their way. */

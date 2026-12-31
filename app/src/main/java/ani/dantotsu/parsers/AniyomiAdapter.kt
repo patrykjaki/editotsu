@@ -6,7 +6,7 @@ import ani.dantotsu.R
 import ani.dantotsu.currContext
 import ani.dantotsu.isOnline
 import ani.dantotsu.media.MediaNameAdapter
-import ani.dantotsu.media.SubtitleDownloader
+import ani.dantotsu.media.SubtitleTypes
 import ani.dantotsu.media.anime.player.ExtensionMpvArgs
 import ani.dantotsu.media.manga.ImageData
 import ani.dantotsu.media.manga.MangaCache
@@ -956,7 +956,7 @@ class VideoServerPassthrough(private val videoServer: VideoServer) : VideoExtrac
     private suspend fun findSubtitleType(url: String): SubtitleType {
         val typeFromUrl = SubtitleType.fromUrl(url)
         if (typeFromUrl != SubtitleType.UNKNOWN) return typeFromUrl
-        return SubtitleDownloader.loadSubtitleType(url)
+        return SubtitleTypes.load(url)
     }
 }
 

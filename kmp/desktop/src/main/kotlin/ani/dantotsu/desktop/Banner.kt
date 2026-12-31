@@ -115,7 +115,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
             Banner(media.banner ?: media.cover, BANNER_HEIGHT, list) {
                 Column(
                     // The words move a little ahead of their picture.
-                    Modifier.fillMaxSize().padding(start = pageStart, end = PAGE_END, bottom = 32.dp).graphicsLayer {
+                    Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd, bottom = 32.dp).graphicsLayer {
                         val away = pager.getOffsetDistanceInPages(page)
                         if (!calm) translationX = -away * size.width * 0.25f
                         alpha = (1f - abs(away) * 1.5f).coerceIn(0f, 1f)
@@ -143,7 +143,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
                 )
             }
         }
-        Row(Modifier.align(Alignment.BottomEnd).padding(end = PAGE_END, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
             Arrow(Icons.Back, "Earlier", hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
             Arrow(Icons.Back, "More", hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }

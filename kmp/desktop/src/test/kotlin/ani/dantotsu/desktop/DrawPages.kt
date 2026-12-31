@@ -1,10 +1,17 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
@@ -12,7 +19,12 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Anime
+import ani.dantotsu.settings.saving.HomeLayoutDefaults
+import java.awt.Color
+import java.awt.image.BufferedImage
 import java.io.File
+import java.time.ZonedDateTime
+import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +55,20 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    // Hard edges and strong colours: squares and stripes would show here first.
+    val hard = File.createTempFile("hard", ".png").apply { deleteOnExit() }
+    ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply {
+        createGraphics().run {
+            listOf(Color.ORANGE, Color.BLUE, Color.RED, Color.GREEN, Color.WHITE, Color.MAGENTA, Color.BLACK, Color.CYAN).forEachIndexed { at, one ->
+                color = one
+                fillRect(at % 4 * 100, at / 4 * 100, 100, 100)
+            }
+        }
+    }, "png", hard)
+    draw("glow", 1180, 780) { Glow(hard.toURI().toString()) }
+    val dark = File.createTempFile("dark", ".png").apply { deleteOnExit() }
+    ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
+    draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }
     draw("settings-wide", 860, 600) { SettingsPage(state, 36.dp) }
     draw("settings-narrow", 390, 700) { SettingsPage(state, 0.dp) }
     state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
@@ -52,5 +78,90 @@ fun main(args: Array<String>) {
     val mine = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
     draw("editor-wide", 1100, 720) { ListEditor(media, mine, state) {} }
     draw("editor-narrow", 390, 720) { CompositionLocalProvider(LocalPageStart provides 16.dp) { ListEditor(media, mine, state) {} } }
+    state.searchAnywhere("guitar", SearchIn.ALL)
+    Thread.sleep(4000)
+    draw("search-all", 1300, 860) { SearchPage(state, ownField = false) }
+    state.browse(Kind.ANIME)
+    state.filter(state.filters.copy(genres = mutableListOf("Music"), excludedGenres = mutableListOf("Drama"), season = "FALL"))
+    state.loadGenres()
+    Thread.sleep(4000)
+    draw("search-panel", 1300, 860) { SearchPage(state, ownField = false) }
+    draw("search-over-closed", 900, 700) { SearchPage(state, ownField = false) }
+    state.togglePanel()
+    draw("search-over-open", 900, 700) { SearchPage(state, ownField = false) }
+    state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+    draw("search-panel-light", 1300, 860) { SearchPage(state, ownField = false) }
+    state.change(look)
+    val titles = (state.found?.load as? Load.Done)?.value.orEmpty()
+    titles.forEachIndexed { index, it -> it.userProgress = index + 2 }
+    draw("home-continue", 1300, 330) { Column { ContinueRow("Continue watching", titles) { _, _ -> } } }
+    draw("hover-card", 300, 340) { Column { Facts(titles.first(), state) } }
+    // What only a signed in person sees, with titles from the search in place of their own.
+    titles.forEachIndexed { index, it -> it.userStatus = if (index % 3 == 0) "PLANNING" else "CURRENT" }
+    val now = ZonedDateTime.now()
+    state.put("account", Account("guitarhero", null, null, 1240, 310))
+    state.put("home", Load.Done(listOf(
+        HomeRow("Continue Watching", HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING).orEmpty(), titles.take(8)), HomeRow("Planned", "planned", titles.drop(8)),
+    )))
+    state.put("week", Load.Done((0L..3L).associate { day -> now.toLocalDate().plusDays(day) to titles.drop(day.toInt() * 3).take(3).map { Airing(it, "4", now.plusDays(day)) } }))
+    state.lists[Kind.ANIME] = Load.Done(linkedMapOf("Watching" to titles.take(9), "Completed" to titles.drop(9), "Planned" to titles.takeLast(2)))
+    if (!state.panel.isOpen(PanelOf.HOME)) state.panel.toggle(PanelOf.HOME)
+    if (!state.panel.isOpen(PanelOf.LIST)) state.panel.toggle(PanelOf.LIST)
+    draw("home-wide", 1440, 900) { HomePage(state) }
+    draw("list-wide", 1440, 900) { ListPage(Kind.ANIME, state) }
+    draw("list-narrow", 900, 700) { ListPage(Kind.ANIME, state) }
+    state.filterList(Kind.ANIME, state.listFilters.getValue(Kind.ANIME).copy(query = "nothing is called this"))
+    draw("list-nothing", 1440, 500) { ListPage(Kind.ANIME, state) }
+    state.filterList(Kind.ANIME, state.listFilters.getValue(Kind.ANIME).copy(query = ""))
+    state.put("account", null)
+    // Pressed between two pictures: the mark has to be on its way in one of them.
+    var chosen by mutableStateOf(0)
+    val pills = ImageComposeScene(1200, 72, Density(SCALE)) {
+        EditotsuTheme(state.look, mac = true) { Surface { Pills(listOf("Watching" to 12, "Completed" to 340, "Planned" to 80, "Paused" to 4), chosen, Modifier.padding(8.dp)) { chosen = it } } }
+    }
+    repeat(5) { pills.render(it * 16_000_000L).close() }
+    chosen = 2
+    listOf(6, 9, 12, 40).forEach { at ->
+        repeat(3) { pills.render((at * 16 + it) * 1_000_000L).close() }
+        to.resolve("pills-$at.png").writeBytes(checkNotNull(pills.render((at * 16 + 4) * 1_000_000L).encodeToData()).bytes)
+    }
+    pills.close()
+    // A page swiped halfway, let go of, and then gone for good.
+    val title = titles.first()
+    val app = ImageComposeScene((1180 * SCALE).toInt(), (780 * SCALE).toInt(), Density(SCALE), coroutineContext = Dispatchers.Unconfined) {
+        EditotsuTheme(state.look, mac = true) { App(state, systemSidebar = false) }
+    }
+    var at = 0L
+    fun frames(name: String, count: Int) {
+        repeat(count) {
+            at += 16_000_000L
+            app.render(at).close()
+            Thread.sleep(6)
+        }
+        to.resolve("swipe-$name.png").writeBytes(checkNotNull(app.render(at).encodeToData()).bytes)
+    }
+    state.open(title, "search ${title.id}")
+    state.open(title, "again")
+    check(state.opened.size == 1) { "the same page was opened twice" }
+    frames("0-open", 200)
+    listOf(0.15f, 0.3f, 0.45f).forEach { state.swipe(it, false); frames("1-${(it * 100).toInt()}", 3) }
+    state.swipe(1f, true)
+    frames("2-let-go", 1)
+    frames("3-after", 4)
+    frames("4-end", 90)
+    check(state.opened.isEmpty())
+    state.open(title, "search ${title.id}")
+    frames("5-open", 60)
+    state.swipe(0.4f, false); frames("6-back-40", 3)
+    state.swipe(0f, false); frames("7-stays", 60)
+    check(state.opened.size == 1)
+    app.close()
     exitProcess(0)
+}
+
+/** Only the app itself changes these. */
+@Suppress("UNCHECKED_CAST")
+private fun AppState.put(name: String, value: Any?) {
+    val held = AppState::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(this)
+    (held as MutableState<Any?>).value = value
 }

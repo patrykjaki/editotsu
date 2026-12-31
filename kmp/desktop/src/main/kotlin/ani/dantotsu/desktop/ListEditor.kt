@@ -2,11 +2,13 @@ package ani.dantotsu.desktop
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +62,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -71,6 +77,7 @@ import ani.dantotsu.media.canIncrementProgress
 import ani.dantotsu.media.stepProgressValue
 import ani.dantotsu.media.totalProgress
 import coil3.compose.AsyncImage
+import kotlin.math.roundToInt
 
 private const val PLANNING = 0
 private const val CURRENT = 1
@@ -222,8 +229,23 @@ fun Line(name: String, content: @Composable () -> Unit) = Row(Modifier.fillMaxWi
     content()
 }
 
+/** On a Mac shaped like the system's own, but on in the theme's colour. */
 @Composable
-fun Toggle(on: Boolean, set: (Boolean) -> Unit) = Switch(on, set, Modifier.scale(0.8f))
+fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
+    if (!LocalMac.current) return Switch(on, set, Modifier.scale(0.8f))
+    val colors = MaterialTheme.colorScheme
+    val mouse = remember { MutableInteractionSource() }
+    val held by mouse.collectIsPressedAsState()
+    val place by animateFloatAsState(if (on) 1f else 0f, if (LocalCalm.current) fading() else moving())
+    val back by animateColorAsState(if (on) colors.primary else colors.onSurface.copy(alpha = 0.18f), fading())
+    // Wider while held, towards the side it will go to.
+    val width by animateDpAsState(if (held) 29.dp else 25.dp, fading())
+    Box(
+        Modifier.size(42.dp, 22.dp).clip(CAPSULE).background(back).toggleable(on, mouse, indication = null, role = Role.Switch, onValueChange = set).padding(2.dp),
+    ) {
+        Box(Modifier.offset { IntOffset(((38.dp - width).toPx() * place).roundToInt(), 0) }.size(width, 18.dp).shadow(1.5.dp, CAPSULE).background(Color.White, CAPSULE))
+    }
+}
 
 /** Minus, a number that can also be typed, and plus on one piece. With Shift held it goes by ten. */
 @Composable

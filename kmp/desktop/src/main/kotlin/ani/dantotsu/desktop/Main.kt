@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyShortcut
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
@@ -37,11 +38,13 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
 import ani.dantotsu.extensions.AndroidLayer
+import ani.dantotsu.extensions.Extensions
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
 import java.awt.Desktop
 import java.awt.Dimension
 import java.io.File
+import kotlin.concurrent.thread
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -52,6 +55,8 @@ fun main() {
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.laf.useScreenMenuBar", "true")
     AndroidLayer.start(dataFolder().apply { onlyForMe() })
+    // In the background: the window doesn't wait for them.
+    thread(name = "extensions", isDaemon = true) { Extensions.start(dataFolder().resolve("extensions")) }
     // The browser comes back here after signing in. The link carries the login, so it is never written anywhere.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
         Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
@@ -121,7 +126,7 @@ private fun ApplicationScope.Editotsu() {
         title = "Editotsu",
         onPreviewKeyEvent = { event ->
             val shortcut = when {
-                event.key == Key.Escape -> state::back
+                event.key == Key.Escape -> fun(): Boolean { return state.panel.leave() || state.back() }
                 // On a Mac the menu bar has the others.
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
@@ -130,6 +135,7 @@ private fun ApplicationScope.Editotsu() {
                     Key.Equals, Key.Plus -> fun(): Boolean { state.resizeCovers(1.1f); return true }
                     Key.Comma -> fun(): Boolean { state.showsSettings = true; return true }
                     Key.E -> fun(): Boolean { return state.editShown() }
+                    Key.I -> state::togglePanel.takeIf { event.isAltPressed }
                     Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
                     Key.F -> fun(): Boolean { chrome?.focusSearch() ?: state.select(Tab.SEARCH); return true }
                     else -> null
@@ -166,6 +172,7 @@ private fun ApplicationScope.Editotsu() {
                 backX = DESKTOP_START.value.toDouble(),
                 onSelect = { chosen ->
                     when {
+                        chosen == MacChrome.PANEL -> state.togglePanel()
                         chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
                         state.account == null -> state.signIn()
                         else -> state.openOwnProfile()
@@ -174,7 +181,7 @@ private fun ApplicationScope.Editotsu() {
                 onBack = { state.back() },
                 onSearch = { state.suggest(it) },
                 onSubmit = { state.searchAnywhere(it) },
-                onSuggested = { state.suggestions.getOrNull(it)?.let { taken -> state.searchAnywhere(taken.words, taken.kind) } },
+                onSuggested = state::take,
                 onSwipe = state::swipe,
                 onPinch = { state.resizeCovers(1f + it) },
             )
@@ -182,11 +189,12 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(chrome, state.account) { chrome?.account(state.account?.name.orEmpty(), state.account?.picture.orEmpty()) }
         LaunchedEffect(chrome, state.unread) { chrome?.count(Tab.ALERTS.ordinal, state.unread) }
         LaunchedEffect(chrome, state.suggestions) {
-            chrome?.suggest(state.suggestions.map { Triple(it.label, if (it.searchedBefore) "clock" else "magnifyingglass", it.words) })
+            chrome?.suggest(state.suggestions.map { listOf(it.label, it.symbol, it.words, it.detail) })
         }
         LaunchedEffect(chrome, state.tab, state.opened.isEmpty()) {
             chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
         }
+        LaunchedEffect(chrome, state.panelHere) { chrome?.panel(state.panelHere?.symbol.orEmpty()) }
         focus = LocalFocusManager.current
         LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
@@ -230,8 +238,8 @@ private fun SettingsWindow(state: AppState, place: WindowState, chrome: MacChrom
 
 private fun AppState.editShown(): Boolean {
     val title = opened.lastOrNull() as? Opened.Title ?: return false
-    if (account == null || mine[title.media.id] == null) return false
-    editing = title.media.id
+    if (account == null) return false
+    edit(title.media)
     return true
 }
 
@@ -243,6 +251,9 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Tab.entries.filter { it != Tab.SEARCH }.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { state.select(tab) } }
         Separator()
         Item(text(R.string.refresh), shortcut = command(Key.R)) { state.refresh() }
+        Separator()
+        val panel = state.panelHere
+        Item(if (panel != null && state.panel.isOpen(panel)) "Hide Side Panel" else "Show Side Panel", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { state.togglePanel() }
         Separator()
         Item("Larger Covers", shortcut = command(Key.Equals)) { state.resizeCovers(1.1f) }
         Item("Smaller Covers", shortcut = command(Key.Minus)) { state.resizeCovers(1 / 1.1f) }
@@ -256,6 +267,8 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
     Menu("Go") {
         Item("Back", enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
         Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
+        Item("Browse Anime") { state.browse(Kind.ANIME) }
+        Item("Browse Manga") { state.browse(Kind.MANGA) }
     }
     Menu("Title") {
         val shown = state.opened.lastOrNull() as? Opened.Title

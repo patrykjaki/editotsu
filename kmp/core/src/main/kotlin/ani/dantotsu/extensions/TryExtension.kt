@@ -1,24 +1,27 @@
 package ani.dantotsu.extensions
 
-import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
-import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
-import kotlinx.coroutines.runBlocking
+import ani.dantotsu.parsers.AnimeSources
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import java.io.File
 import kotlin.system.exitProcess
 import kotlin.time.measureTimedValue
+import kotlinx.coroutines.runBlocking
 
-/** Loads an extension, searches, and goes all the way to its videos. Prints how much it found, not where. */
+/** Adds an extension and goes the app's own way from a search to its videos. Prints how much it found, not where. */
 fun main(args: Array<String>): Unit = runBlocking {
     val folder = File(System.getProperty("java.io.tmpdir"), "editotsu-extension-try")
-    val (extension, loading) = measureTimedValue { AnimeExtension.load(File(args[0]), File(folder, "jars")) }
-    println("${extension.name} ${extension.version}: ${extension.sources.size} source(s), loaded in $loading")
-    val source = extension.sources.filterIsInstance<AnimeCatalogueSource>().first()
-    val (page, searching) = measureTimedValue { source.getSearchAnime(1, args[1], AnimeFilterList()) }
-    println("search: ${page.animes.size} in $searching: ${page.animes.take(3).map { it.title }}")
-    val anime = page.animes.first()
-    val (episodes, listing) = measureTimedValue { source.getEpisodeList(anime) }
-    println("episodes: ${episodes.size} in $listing: ${episodes.take(3).map { it.name }}")
-    val (hosters, asking) = measureTimedValue { source.getHosterList(episodes.last()) }
-    println("video lists: ${hosters.size} in $asking, videos: ${hosters.sumOf { it.videoList.orEmpty().size }}")
+    AndroidLayer.start(folder)
+    Extensions.start(File(folder, "extensions"))
+    val (name, loading) = measureTimedValue { Extensions.add(File(args[0])) }
+    println("$name: ${Extensions.anime.value.sumOf { it.sources.size }} anime, ${Extensions.manga.value.sumOf { it.sources.size }} manga source(s), loaded in $loading")
+    val parser = AnimeSources[AnimeSources.names.indexOf(name)]
+    val (shows, searching) = measureTimedValue { parser.search(args[1]) }
+    println("search: ${shows.size} in $searching: ${shows.take(3).map { it.name }}")
+    val show = shows.first()
+    val (episodes, listing) = measureTimedValue { parser.loadEpisodes(show.link, show.extra, show.sAnime ?: SAnime.create()) }
+    println("episodes: ${episodes.size} in $listing: ${episodes.take(3).map { it.number }}")
+    val episode = episodes.first()
+    val (servers, asking) = measureTimedValue { parser.loadVideoServers(episode.link, episode.extra, episode.sEpisode!!) }
+    println("videos: ${servers.size} in $asking")
     exitProcess(0)
 }

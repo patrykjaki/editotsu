@@ -141,6 +141,8 @@ dependencies {
     api(kotlin("reflect"))
     api(libs.nanohttpd)
     api(libs.serialization.json.okio)
+    // Checks who signed an extension, as Android does before it installs one.
+    implementation("com.android.tools.build:apksig:${libs.versions.agp.get()}")
     implementation("androidx.annotation:annotation:1.9.1")
     compileOnly("org.jetbrains.compose.runtime:runtime:1.13.0")
 }

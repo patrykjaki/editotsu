@@ -3,25 +3,24 @@ package ani.dantotsu.desktop
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -30,20 +29,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import ani.dantotsu.messages
+import ani.dantotsu.snackString
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.flow.collectLatest
 
 /** Room for the floating sidebar. Pictures go under it; what is read or pressed starts after it. */
 val DESKTOP_START = SIDEBAR_WIDTH + 32.dp
@@ -58,16 +59,32 @@ val PAGE_END = 24.dp
 val PAGE_TOP = 60.dp
 
 private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
-    val key = when (opened) {
-        null -> tab.name
-        is Opened.Title -> "$depth title ${opened.media.id}"
-        is Opened.Genre -> "$depth genre ${opened.name}"
-        is Opened.Person -> "$depth character ${opened.character.id}"
-        is Opened.Staff -> "$depth staff ${opened.author.id}"
-        is Opened.House -> "$depth studio ${opened.studio.id}"
-        is Opened.Post -> "$depth post ${opened.id}"
-        is Opened.Profile -> "$depth profile ${opened.id}"
+    val key = if (opened == null) tab.name else "$depth ${opened.key}"
+}
+
+/** The page on screen. While it is swiped away, the way to the page below goes exactly as far as the fingers, and on from there. */
+@Composable
+private fun rememberPages(state: AppState): Transition<Shown> {
+    val now = Shown(state.tab, state.opened.lastOrNull(), state.opened.size)
+    val pages = remember { SeekableTransitionState(now) }
+    val way = rememberTransition(pages)
+    LaunchedEffect(now) {
+        pages.animateTo(now)
+        val below = Shown(state.tab, state.opened.getOrNull(now.depth - 2), now.depth - 1)
+        snapshotFlow { state.swiped }.collectLatest { far ->
+            // Gone for good, the next page of this effect ends it.
+            if (now.depth == 0 || state.opened.size != now.depth) return@collectLatest
+            if (far > 0f) {
+                // What swings back at its end makes the whole way much longer than the page's own.
+                if (pages.targetState != below) {
+                    pages.seekTo(0f, below)
+                    withFrameNanos {}
+                }
+                pages.seekTo(far * (SWIPE_MS * 1_000_000f / way.totalDurationNanos.coerceAtLeast(1)).coerceAtMost(1f), below)
+            } else if (pages.targetState != now) pages.animateTo(now)
+        }
     }
+    return way
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -81,20 +98,16 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             // Keeps where a page was scrolled to while another is open over it.
             val pages = rememberSaveableStateHolder()
-            AnimatedContent(
-                Shown(state.tab, state.opened.lastOrNull(), state.opened.size),
-                // Goes along with the fingers, a little slower and only so far.
-                Modifier.fillMaxSize().graphicsLayer {
-                    translationX = state.swiped * size.width * 0.3f
-                    alpha = 1f - state.swiped * 0.5f
-                },
+            rememberPages(state).AnimatedContent(
+                Modifier.fillMaxSize(),
                 transitionSpec = {
                     val sameTab = initialState.tab == targetState.tab
-                    pageChange(if (sameTab) targetState.depth.compareTo(initialState.depth) else 0, calm)
+                    val forward = if (sameTab) targetState.depth.compareTo(initialState.depth) else 0
+                    if (forward < 0 && state.swiped > 0f && !calm) swipedAway() else pageChange(forward, calm)
                 },
                 contentKey = { it.key },
             ) { shown ->
-                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures) {
+                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state) {
                     pages.SaveableStateProvider(shown.key) {
                         when (val opened = shown.opened) {
                             is Opened.Title -> TitlePage(state, opened)
@@ -115,6 +128,15 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
         if (!systemSidebar) {
             Sidebar(state, behindGlass)
             if (state.opened.isNotEmpty()) BackButton(state, behindGlass)
+        }
+        state.editing?.let { media ->
+            val known = state.details[media.id]
+            val mine = state.mine[media.id]
+            if (known is Load.Done && mine != null) key(media.id) { ListEditor(known.value, mine, state) { state.editing = null } }
+            else if (known is Load.Failed) LaunchedEffect(media) {
+                snackString(known.message)
+                state.editing = null
+            }
         }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
@@ -151,34 +173,12 @@ private fun BrowsePage(kind: Kind, rows: Map<String, List<Media>>, state: AppSta
 }
 
 @Composable
-private fun SearchPage(state: AppState, ownField: Boolean) = Column(Modifier.fillMaxSize()) {
-    if (ownField) SearchField(state) else PageHeading(text(R.string.search))
-    KindChips(state.searchKind) { state.search(kind = it) }
-    state.found?.let { MediaGrid(it, "search", state::open) }
-}
-
-@Composable
 fun PageHeading(text: String) =
-    Text(text, Modifier.padding(start = pageStart, end = PAGE_END, top = PAGE_TOP), style = MaterialTheme.typography.headlineMedium)
+    Text(text, Modifier.padding(start = pageStart, end = pageEnd, top = PAGE_TOP), style = MaterialTheme.typography.headlineMedium)
 
 @Composable
 fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
     Choice(Kind.entries.map { text(it.label) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = pageStart, top = 12.dp, bottom = 12.dp))
-
-@Composable
-private fun SearchField(state: AppState) {
-    val field = remember { FocusRequester() }
-    LaunchedEffect(Unit) { field.requestFocus() }
-    OutlinedTextField(
-        value = state.query,
-        onValueChange = { state.search(text = it) },
-        modifier = Modifier.padding(start = pageStart, end = PAGE_END, top = 24.dp).widthIn(max = 640.dp).fillMaxWidth().focusRequester(field),
-        placeholder = { Text(text(R.string.search)) },
-        leadingIcon = { Icon(Icons.Search, contentDescription = null) },
-        singleLine = true,
-        shape = CircleShape,
-    )
-}
 
 /** Material's own loading sign, which changes from shape to shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -205,6 +205,6 @@ fun <T> Loaded(
 
 /** In the middle of what is left beside the sidebar. */
 @Composable
-fun Middle(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().padding(start = SIDEBAR_WIDTH), Alignment.Center) {
+fun Middle(content: @Composable () -> Unit) = Box(besidePanel.fillMaxSize().padding(start = SIDEBAR_WIDTH), Alignment.Center) {
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
 }

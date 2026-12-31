@@ -32,6 +32,14 @@ tasks.register<JavaExec>("drawPages") {
     args(findProperty("to") ?: layout.buildDirectory.dir("pages").get().asFile.path, temporaryDir.path)
 }
 
+/** Plays a made-up video with styled subtitles for a few seconds and says how fast it was drawn: -Pto=folder */
+tasks.register<JavaExec>("tryMpv") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "ani.dantotsu.desktop.player.TryMpvKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    args(findProperty("to") ?: temporaryDir.path)
+}
+
 val macFiles = layout.buildDirectory.dir("macFiles")
 
 val macChrome by tasks.registering(Exec::class) {
