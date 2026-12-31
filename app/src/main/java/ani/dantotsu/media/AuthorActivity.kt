@@ -69,7 +69,7 @@ class AuthorActivity : PersonActivity() {
             banner.loadImage(author.image)
         }
 
-        val parsedBio = AnilistBioParser.parse(buildAuthorFacts(author), author.about)
+        val parsedBio = AnilistBioParser.parse(author.facts(this), author.about)
         val hasBio = parsedBio.facts.isNotEmpty() || parsedBio.body.isNotBlank()
         binding.authorBioContainer.isVisible = hasBio
         if (hasBio) {
@@ -93,34 +93,6 @@ class AuthorActivity : PersonActivity() {
         }
 
         worksController.submit(author.yearMedia)
-    }
-
-    private fun buildAuthorFacts(author: Author): List<BioFact> = buildList {
-        author.age?.let { add(BioFact(getString(R.string.age), it.toString())) }
-        AnilistBioParser.formatYearsActive(author.yearsActive) { start ->
-            getString(R.string.years_active_present, start)
-        }?.let { add(BioFact(getString(R.string.years_active), it)) }
-        author.dateOfBirth?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.birthday), it))
-        }
-        author.dateOfDeath?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.date_of_death), it))
-        }
-        author.gender?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.gender), it))
-        }
-        author.bloodType?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.blood_type), it))
-        }
-        author.height?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.height), it))
-        }
-        author.homeTown?.takeIf { it.isNotBlank() }?.let {
-            add(BioFact(getString(R.string.hometown), it))
-        }
-        author.primaryOccupations?.takeIf { it.isNotEmpty() }?.let {
-            add(BioFact(getString(R.string.occupations), it.joinToString(", ")))
-        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

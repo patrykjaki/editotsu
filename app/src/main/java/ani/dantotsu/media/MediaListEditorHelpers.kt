@@ -12,7 +12,6 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.others.ExpressiveChipGroup
 import ani.dantotsu.others.useChoiceChips
 import ani.dantotsu.snackString
@@ -22,41 +21,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormatSymbols
-
-internal const val DEFAULT_PROGRESS_MAX = 5000
-
-/**
- * Compact date string ("28 Sep 2026", "Sep 2026", "2026") so two equal date fields never
- * ellipsize on narrow phones, while keeping the underlying [FuzzyDate] untouched.
- */
-internal fun formatListEditorDate(
-    date: FuzzyDate?,
-    shortMonths: Array<String> = DateFormatSymbols().shortMonths,
-): String {
-    if (date == null || date.isEmpty()) return ""
-    val monthLabel = date.month?.let { m ->
-        shortMonths.getOrNull(m - 1)?.takeIf { it.isNotBlank() }
-    }
-    return listOfNotNull(
-        date.day?.toString(),
-        monthLabel,
-        date.year?.toString(),
-    ).joinToString(" ")
-}
-
-internal fun isMediaOnUserList(userStatus: String?, userListId: Int?): Boolean =
-    userStatus != null || userListId != null
-
-internal fun stepProgressValue(current: Int?, delta: Int, max: Int?): Int {
-    val upper = max ?: DEFAULT_PROGRESS_MAX
-    return ((current ?: 0) + delta).coerceIn(0, upper)
-}
-
-internal fun canDecrementProgress(current: Int?): Boolean = (current ?: 0) > 0
-
-internal fun canIncrementProgress(current: Int?, max: Int?): Boolean =
-    (current ?: 0) < (max ?: DEFAULT_PROGRESS_MAX)
 
 /** The row of list statuses; [index] is the chosen one. */
 internal class StatusChips(
@@ -121,9 +85,6 @@ internal class ProgressStepper(
         return true
     }
 }
-
-/** Episodes, or chapters, the title has in all; null when unknown. */
-internal fun Media.totalProgress(): Int? = if (anime != null) anime.totalEpisodes else manga?.totalChapters
 
 internal fun populateStatusChips(
     group: ExpressiveChipGroup,

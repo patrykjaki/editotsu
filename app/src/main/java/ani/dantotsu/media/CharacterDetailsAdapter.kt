@@ -24,30 +24,7 @@ class CharacterDetailsAdapter(private val character: Character, private val acti
         val binding = holder.binding
         val ctx = binding.root.context
 
-        val structuredFacts = buildList {
-            character.age?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let {
-                add(BioFact(ctx.getString(R.string.age), it))
-            }
-            character.dateOfBirth?.toStringOrEmpty()?.takeIf { it.isNotBlank() && it != "??" }?.let {
-                add(BioFact(ctx.getString(R.string.birthday), it))
-            }
-            character.gender?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let { gender ->
-                val localized = when (gender) {
-                    ctx.getString(R.string.male) -> ctx.getString(R.string.male)
-                    ctx.getString(R.string.female) -> ctx.getString(R.string.female)
-                    else -> gender
-                }
-                add(BioFact(ctx.getString(R.string.gender), localized))
-            }
-            character.bloodType?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }?.let {
-                add(BioFact(ctx.getString(R.string.blood_type), it))
-            }
-            character.height?.takeIf { it.isNotBlank() }?.let {
-                add(BioFact(ctx.getString(R.string.height), it))
-            }
-        }
-
-        val parsed = AnilistBioParser.parse(structuredFacts, character.description)
+        val parsed = AnilistBioParser.parse(character.facts(ctx), character.description)
         val bodyWithEasterEgg = if (character.id == 4004) {
             val gif = "![za wardo](https://media1.tenor.com/m/_z1tmCJnL2wAAAAd/za-warudo.gif)"
             if (parsed.body.isNotBlank()) "$gif\n\n${parsed.body}" else gif
