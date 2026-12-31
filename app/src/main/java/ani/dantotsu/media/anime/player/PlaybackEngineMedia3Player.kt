@@ -13,6 +13,7 @@ import androidx.core.net.toUri
 import ani.dantotsu.together.android.personSeeksTo
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 
 /**
  * A list the session shows as its playlist (theme mode: the openings and endings).
@@ -87,7 +88,8 @@ class PlaybackEngineMedia3Player(
                 metaBuilder.setArtist(request.seriesTitle)
                 metaBuilder.setAlbumTitle(request.seriesTitle)
             }
-            if (!request.coverUrl.isNullOrBlank()) {
+            // The session reads the artwork into memory as a whole, which must never be an episode.
+            if (!request.coverUrl.isNullOrBlank() && !LocalAnimeSource.isVideo(request.coverUrl)) {
                 try {
                     metaBuilder.setArtworkUri(request.coverUrl.toUri())
                 } catch (_: Exception) {}

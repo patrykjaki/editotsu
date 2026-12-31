@@ -280,6 +280,8 @@ class App : Application() {
             // The player is single-task: starting it brings its own task forward. The system
             // doesn't list that task once PiP is closed, so it can't be moved to the front directly.
             p0.window?.decorView?.post {
+                // a screen that was still open gets its new intent only after it started
+                if (opensSomethingSpecific(p0)) return@post
                 runCatching {
                     p0.startActivity(
                         android.content.Intent(p0, PlayerActivity::class.java)
@@ -296,7 +298,7 @@ class App : Application() {
             val intent = a.intent ?: return false
             if (intent.action == android.content.Intent.ACTION_VIEW) return true
             val extras = intent.extras ?: return false
-            return listOf("mediaId", "media", "activityId", "FRAGMENT_TO_LOAD", "username").any(extras::containsKey)
+            return listOf("mediaId", "media", "activityId", "FRAGMENT_TO_LOAD", "username", AppShortcuts.EXTRA).any(extras::containsKey)
         }
 
         override fun onActivityResumed(p0: Activity) {

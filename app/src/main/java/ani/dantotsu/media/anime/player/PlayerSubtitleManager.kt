@@ -174,42 +174,48 @@ class PlayerSubtitleManager(
         if (resolvedUrl.isNotBlank()) {
             serverSubJob = activity.lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    val client = Injekt.get<NetworkHelper>().client
-                    val requestBuilder = Request.Builder().url(resolvedUrl)
-                    defaultHeaders.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-                    sub.file.headers?.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-                    client.newCall(requestBuilder.build()).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val content = response.body?.string()
-                            if (!content.isNullOrBlank()) {
-                                val ext = when (formatStr) {
-                                    "ASS" -> "ass"
-                                    "VTT" -> "vtt"
-                                    else -> "srt"
-                                }
-                                val langName = sub.language
-                                val file = File(activity.cacheDir, "server_sub_${langName.hashCode()}.$ext")
-                                file.writeText(content)
-                                currentActiveSubFile = file
-                                currentActiveSubRawContent = content
-                                // 0.5.0-beta02: mpv's remote `sub-add` fetch often fails on
-                                // streaming hosts (referer/cookie-gated), silently leaving
-                                // the selected server subtitle undisplayed while the dialog
-                                // still shows it checked. Hand the already-downloaded cache
-                                // file to the engine like the Online/Local paths do.
-                                withContext(Dispatchers.Main) {
-                                    // Beta03: stale completions never register as
-                                    // the newest intent (CP3-B02-1..4).
-                                    if (!serverSubIntentGate.isCurrent(intentGen)) return@withContext
-                                    applyServerSubFallback(file, langName, explicitUserAction)
-                                }
-                            }
+                    val original = readSubtitle(resolvedUrl, sub.file.headers)
+                    if (!original.isNullOrBlank()) {
+                        val content = WebVttRepair.repair(original)
+                        val ext = when (formatStr) {
+                            "ASS" -> "ass"
+                            "VTT" -> "vtt"
+                            else -> "srt"
+                        }
+                        val langName = sub.language
+                        val file = File(activity.cacheDir, "server_sub_${langName.hashCode()}.$ext")
+                        file.writeText(content)
+                        currentActiveSubFile = file
+                        currentActiveSubRawContent = content
+                        // 0.5.0-beta02: mpv's remote `sub-add` fetch often fails on
+                        // streaming hosts (referer/cookie-gated), silently leaving
+                        // the selected server subtitle undisplayed while the dialog
+                        // still shows it checked. Hand the already-downloaded cache
+                        // file to the engine like the Online/Local paths do.
+                        withContext(Dispatchers.Main) {
+                            // Beta03: stale completions never register as
+                            // the newest intent (CP3-B02-1..4).
+                            if (!serverSubIntentGate.isCurrent(intentGen)) return@withContext
+                            applyServerSubFallback(file, langName, explicitUserAction, repaired = content != original)
                         }
                     }
                 } catch (e: Exception) {
                     Logger.log("PlayerSubtitleManager: Server sub cache error: ${e.message}")
                 }
             }
+        }
+    }
+
+    /** The text of a subtitle: a file on the device (a download; mpv can't open those itself) or a web address. */
+    private fun readSubtitle(url: String, headers: Map<String, String>?): String? {
+        if (url.startsWith("content://") || url.startsWith("file://")) {
+            return activity.contentResolver.openInputStream(Uri.parse(url))?.use { it.readBytes().toString(Charsets.UTF_8) }
+        }
+        val request = Request.Builder().url(url)
+        defaultHeaders.forEach { (k, v) -> request.addHeader(k, v) }
+        headers?.forEach { (k, v) -> request.addHeader(k, v) }
+        return Injekt.get<NetworkHelper>().client.newCall(request.build()).execute().use { response ->
+            if (response.isSuccessful) response.body?.string() else null
         }
     }
 
@@ -225,12 +231,13 @@ class PlayerSubtitleManager(
      * the standard pending-external handshake and never override an Off; a live
      * user tap behaves like the Online/Local tabs (explicit). When the remote
      * `sub-add` already succeeded (an external subtitle is selected), this is a
-     * no-op so no duplicate track is created.
+     * no-op so no duplicate track is created, unless the file had to be [repaired]:
+     * then the one mpv fetched itself stops in the middle and this one takes its place.
      */
-    private fun applyServerSubFallback(file: File, lang: String, explicitUserAction: Boolean) {
+    private fun applyServerSubFallback(file: File, lang: String, explicitUserAction: Boolean, repaired: Boolean) {
         if (!file.exists()) return
         val engine = getEngine() ?: return
-        if (!explicitUserAction) {
+        if (!explicitUserAction && !repaired) {
             val selectedExternalPresent = engine.availableTracks.any {
                 it.type == TrackType.SUBTITLE && it.external && it.selected
             }
@@ -559,7 +566,7 @@ class PlayerSubtitleManager(
                     val cleanedContent = if (detectedFormat == "ASS") {
                         stripAssPositioning(subtitleContent)
                     } else {
-                        subtitleContent
+                        WebVttRepair.repair(subtitleContent)
                     }
 
                     val extension = when (detectedFormat) {
@@ -646,7 +653,7 @@ class PlayerSubtitleManager(
                     filename.endsWith(".ttml", ignoreCase = true) || content.contains("<tt>") -> "TTML"
                     else -> "SRT"
                 }
-                val cleaned = if (detectedFormat == "ASS") stripAssPositioning(content) else content
+                val cleaned = if (detectedFormat == "ASS") stripAssPositioning(content) else WebVttRepair.repair(content)
                 val ext = when (detectedFormat) {
                     "VTT" -> "vtt"
                     "ASS" -> "ass"
@@ -767,7 +774,7 @@ class PlayerSubtitleManager(
             if (ext == "ass") {
                 cacheFile.writeText(stripAssPositioning(subtitleBytes.toString(Charsets.UTF_8)))
             } else {
-                cacheFile.writeBytes(subtitleBytes)
+                cacheFile.writeBytes(WebVttRepair.repair(subtitleBytes))
             }
 
             val fileName = uri.lastPathSegment ?: "Custom"

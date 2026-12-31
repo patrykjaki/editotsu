@@ -308,6 +308,10 @@ class LocalAnimeSource(
         private val LATEST_THRESHOLD = TimeUnit.MILLISECONDS.convert(7, TimeUnit.DAYS)
         private val SUPPORTED_VIDEO_EXTENSIONS = listOf("avi", "flv", "mkv", "mov", "mp4", "webm", "wmv")
 
+        /** A title without a cover file has its first episode as the cover: a whole video, not a picture. */
+        fun isVideo(address: String) =
+            address.substringAfterLast('.', "").lowercase() in SUPPORTED_VIDEO_EXTENSIONS
+
         fun getBaseDirectory(context: Context): DocumentFile? {
             val uriString = ani.dantotsu.settings.saving.PrefManager
                 .getVal<String>(ani.dantotsu.settings.saving.PrefName.LocalDir)

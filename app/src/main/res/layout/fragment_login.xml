@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:visibility="gone"
-            app:cardBackgroundColor="?attr/colorPrimaryContainer"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
             app:cardCornerRadius="24dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
@@ -63,7 +63,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/poppins_bold"
                     android:text="@string/onboarding_beta_card_title"
-                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="15sp" />
 
                 <TextView
@@ -72,7 +72,7 @@
                     android:layout_marginTop="2dp"
                     android:fontFamily="@font/poppins"
                     android:text="@string/onboarding_beta_card_subtitle"
-                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton

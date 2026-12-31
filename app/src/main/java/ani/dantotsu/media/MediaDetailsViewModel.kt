@@ -14,6 +14,8 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.currContext
 import ani.dantotsu.download.DownloadsManager
+import ani.dantotsu.download.SavedCopy
+import ani.dantotsu.download.setSavedCopy
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.media.EpisodeMapper
@@ -64,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.supervisorScope
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -212,12 +215,13 @@ class MediaDetailsViewModel : ViewModel() {
             loading = true
             val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
             viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                if (m.id == 0 && m.format?.startsWith("LOCAL") == true) {
+                if (m.id <= 0 && m.format?.startsWith("LOCAL") == true) {
                     m.folderName = m.folderName ?: m.name
-                    media.postValue(m)
-
                     val mapKeyStr = m.folderName ?: m.name
                     var mappedId = PrefManager.getCustomVal<Int>("local_mapping_$mapKeyStr", 0)
+                    media.postValue(
+                        m.copy(id = mappedId.takeIf { it != 0 } ?: localMediaId("$mapKeyStr", m.anime != null))
+                    )
                     if (mappedId == 0) {
                         try {
                             val searchType = if (m.manga != null) "MANGA" else "ANIME"
@@ -927,7 +931,9 @@ class MediaDetailsViewModel : ViewModel() {
             // `list` is private to this load; readers only see published copies (copy-on-write),
             // so the player and selector can iterate ep.extractors on the main thread safely.
             val list = mutableListOf<VideoExtractor>()
-            ep.extractors = list.toMutableList()
+            // the file being played stays known to the player while the servers load
+            val saved = existingExtractors.filter { it.server.offline }
+            ep.extractors = saved.toMutableList()
             watchSources?.get(i)?.apply {
                 if (preload && !allowsPreloading) return@apply
                 ep.sEpisode?.let {
@@ -936,7 +942,7 @@ class MediaDetailsViewModel : ViewModel() {
                             // releases arrive from parallel loads; unguarded adds dropped some
                             synchronized(list) {
                                 list.add(extractor)
-                                ep.extractors = list.toMutableList()
+                                ep.extractors = (list + saved.filter { s -> list.none { it.server.name == s.server.name } }).toMutableList()
                             }
                             ep.extractorCallback?.invoke(extractor)
                         }
@@ -993,6 +999,7 @@ class MediaDetailsViewModel : ViewModel() {
                 // definition of this gate (unit-proved).
                 if (shouldQueryLiveSkip(malId, durationSec)) {
                     AniSkip.getResult(malId!!, episodeNum, durationSec!!, useProxyForTimeStamps)
+                        ?.sanitizedStamps(durationSec)
                 } else {
                     null
                 }
@@ -1038,7 +1045,7 @@ class MediaDetailsViewModel : ViewModel() {
                     durationMs = durationMs
                 )
             }
-        )?.sanitizedStamps()
+        )?.sanitizedStamps(durationSec)
         timeStampsCache.store(episodeNum, result, durationKnown = duration > 0)
         post(result)
     }
@@ -1119,7 +1126,7 @@ class MediaDetailsViewModel : ViewModel() {
         episodes: ArrayList<String> = arrayListOf(), // used for handling an array of episodes to download or to view a single episode
         forcePicker: Boolean = false, // show the list even when a release is remembered
     ) {
-        Handler(Looper.getMainLooper()).post {
+        fun open() {
             if (manager.findFragmentByTag("dialog") == null && !manager.isDestroyed && !manager.isStateSaved) {
                 if(episodes.isEmpty()){
                     episodes.add(i)
@@ -1127,7 +1134,7 @@ class MediaDetailsViewModel : ViewModel() {
                 for (ep in episodes){
                     if (media.anime?.episodes?.getEpisode(ep) == null) {
                         snackString(currContext()?.getString(R.string.episode_not_found, ep))
-                        return@post
+                        return
                     }
                 }
                 media.selected = this.loadSelected(media)
@@ -1141,6 +1148,19 @@ class MediaDetailsViewModel : ViewModel() {
                         forcePicker,
                     )
                 selector.show(manager, "dialog")
+            }
+        }
+        Handler(Looper.getMainLooper()).post {
+            val ep = if (isDownload || forcePicker) null
+            else media.anime?.episodes?.getEpisode(episodes.firstOrNull() ?: i)
+            if (ep == null || watchSources?.isDownloadedSource(media.selected?.sourceIndex ?: 0) == true) return@post open()
+            if (SavedCopy.of(media, ep) == null) {
+                ep.setSavedCopy(null)
+                return@post open()
+            }
+            viewModelScope.launch {
+                ep.setSavedCopy(withContext(Dispatchers.IO) { tryWithSuspend { SavedCopy.extractor(media, ep) } })
+                open()
             }
         }
     }
@@ -1204,10 +1224,13 @@ class MediaDetailsViewModel : ViewModel() {
     ): Boolean {
 
         return tryWithSuspend(true) {
+            val saved = media.value?.let { withContext(Dispatchers.IO) { SavedCopy.pages(it, chapter) } }
             chapter.addImages(
-                mangaReadSources?.get(selected.sourceIndex)
+                saved ?: mangaReadSources?.get(selected.sourceIndex)
                     ?.loadImages(chapter.link, chapter.sChapter) ?: return@tryWithSuspend false
             )
+            // no pages: stay where the reader is instead of opening an empty one
+            if (chapter.images().isEmpty()) return@tryWithSuspend false
             if (post) mangaChapter.postValue(chapter)
             true
         } ?: false
@@ -1756,7 +1779,7 @@ class MediaDetailsViewModel : ViewModel() {
                 "Accept" to "application/json, text/plain, */*"
             )
             suspend fun getBakaId(): Int? {
-                if (media.id != 0) {
+                if (media.id > 0) {
                     val id = runCatching {
                         val res = client.get("$bakaBase/source/anilist/${media.id}", headers = headers)
                         if (!res.isSuccessful) return@runCatching null

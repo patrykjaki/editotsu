@@ -121,6 +121,17 @@ class PendingProgressRulesTest {
     }
 
     @Test
+    fun `a tracker that could not be reached never uses up the tries`() {
+        val e = entry().copy(failedAttempts = PendingProgressRules.MAX_FAILED_ATTEMPTS - 1)
+        val unreached = PendingProgressRules.answer(false, reachable = false)
+        assertEquals(e, PendingProgressRules.afterSyncRun(e, anilistOk = unreached, malOk = null))
+        assertEquals(false, PendingProgressRules.answer(false, reachable = true))
+        assertEquals(true, PendingProgressRules.answer(true, reachable = false))
+        // neither do the quick retries after a failed run
+        assertEquals(e, PendingProgressRules.afterSyncRun(e, anilistOk = false, malOk = null, countFailure = false))
+    }
+
+    @Test
     fun `entry is dropped after too many failed runs`() {
         val e = entry().copy(failedAttempts = PendingProgressRules.MAX_FAILED_ATTEMPTS - 1)
         assertNull(PendingProgressRules.afterSyncRun(e, anilistOk = false, malOk = null))
@@ -157,5 +168,54 @@ class PendingProgressRulesTest {
         val edited = PendingProgressRules.editByHand(listOf(queued, entry(id = 2)), entry(progress = 3).copy(score = 60))
         assertEquals(listOf(2, 1), edited.map { it.mediaId })
         assertEquals(entry(progress = 3).copy(score = 60, notes = "mine", rewatch = 2), edited.last())
+    }
+
+    private fun afterEdit(
+        queue: List<PendingProgressUpdate> = emptyList(),
+        rescue: Boolean = false,
+        anilist: Boolean? = null,
+        mal: Boolean? = null,
+    ) = PendingProgressRules.afterEdit(queue, entry(progress = 3), rescue, anilist, mal)
+
+    @Test
+    fun `an edit only one tracker took is queued for the other`() {
+        assertEquals(listOf(entry(progress = 3)), afterEdit(anilist = false, mal = true))
+        assertEquals(
+            listOf(entry(progress = 3).copy(anilistDone = true, malPending = true)),
+            afterEdit(anilist = true, mal = false),
+        )
+        assertEquals(emptyList<PendingProgressUpdate>(), afterEdit(anilist = true, mal = true))
+        assertEquals(emptyList<PendingProgressUpdate>(), afterEdit(anilist = true))
+        assertEquals(emptyList<PendingProgressUpdate>(), afterEdit(mal = true))
+    }
+
+    @Test
+    fun `an edit nobody took is not queued behind the user's back`() {
+        assertNull(afterEdit(anilist = false, mal = false))
+        assertNull(afterEdit(anilist = false))
+        assertNull(afterEdit())
+        assertNull(afterEdit(rescue = true, mal = false))
+    }
+
+    @Test
+    fun `rescue mode queues for AniList once MAL took it`() {
+        assertEquals(listOf(entry(progress = 3)), afterEdit(rescue = true, mal = true))
+        assertEquals(listOf(entry(progress = 3)), afterEdit(rescue = true))
+    }
+
+    @Test
+    fun `an older queued edit can not overwrite a newer one that went through`() {
+        val queued = entry(progress = 8).copy(notes = "mine")
+        assertEquals(listOf(entry(progress = 3).copy(notes = "mine")), afterEdit(listOf(queued), anilist = true))
+    }
+
+    @Test
+    fun `the same episode again is not news`() {
+        val queue = listOf(entry(progress = 3))
+        assertTrue(PendingProgressRules.alreadyQueued(queue, entry(progress = 3)))
+        assertTrue(PendingProgressRules.alreadyQueued(queue, entry(progress = 2)))
+        assertFalse(PendingProgressRules.alreadyQueued(queue, entry(progress = 4)))
+        assertFalse(PendingProgressRules.alreadyQueued(queue, entry(progress = 3).copy(mediaId = 999)))
+        assertFalse(PendingProgressRules.alreadyQueued(emptyList(), entry(progress = 3)))
     }
 }

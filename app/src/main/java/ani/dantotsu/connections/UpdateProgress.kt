@@ -6,6 +6,7 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.currActivity
 import ani.dantotsu.currContext
+import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.media.emptyMedia
@@ -116,6 +117,7 @@ fun updateProgress(media: Media, number: String) {
                         anilistOk = anilistOk,
                         malOk = malOk,
                     )
+                    val known = decision.queue?.let { PendingProgressRules.alreadyQueued(PendingProgressStore.read(), it) } == true
                     PendingProgressStore.update { list ->
                         val raised = if (decision.advanceLocal) {
                             PendingProgressRules.raiseQueuedProgress(list, media.id, a)
@@ -126,14 +128,9 @@ fun updateProgress(media: Media, number: String) {
                         // Upstream aa98472a anti-regression: userProgress advances
                         // only after the primary tracker accepted the update.
                         media.userProgress = a
-                        val active = currActivity()
-                        if (active is ani.dantotsu.media.anime.PlayerActivity) {
-                            active.showProgressSavedBadge(a)
-                        } else {
-                            toast(currContext()?.getString(R.string.setting_progress, a))
-                        }
-                    } else {
-                        toast(currContext()?.getString(R.string.progress_sync_later, a))
+                        tellProgress(R.string.progress_saved_episode, R.string.setting_progress, a)
+                    } else if (!known) {
+                        tellProgress(R.string.progress_sync_later, R.string.progress_sync_later, a)
                     }
                     if (decision.queue != null && !(rescueMode && malOk)) {
                         PendingProgressRetry.arm()
@@ -151,6 +148,13 @@ fun updateProgress(media: Media, number: String) {
     } else {
         toast("Sneaky sneaky :3")
     }
+}
+
+/** What happened to the progress: on the player's own pill while it is open, elsewhere as a toast. */
+private fun tellProgress(inPlayer: Int, elsewhere: Int, progress: Int) {
+    val player = (currActivity() as? ani.dantotsu.media.anime.PlayerActivity)?.takeUnless { it.isFinishing }
+    if (player != null) player.showProgressPill(player.getString(inPlayer, progress))
+    else toast(currContext()?.getString(elsewhere, progress))
 }
 
 /**
@@ -198,11 +202,12 @@ object PendingProgressStore {
 }
 
 /**
- * Retries the pending queue when a network becomes available. Armed once per
- * process, the first time an update is queued; app start syncs on its own.
+ * Retries the pending queue when a network becomes available, and a few times after a run that
+ * failed. Armed once per process, the first time an update stays queued; app start syncs on its own.
  */
 object PendingProgressRetry {
     private const val RETRY_DELAY_MS = 5_000L
+    private val AFTER_FAILURE_MS = listOf(30_000L, 120_000L, 600_000L)
     private val armed = java.util.concurrent.atomic.AtomicBoolean(false)
     private var job: kotlinx.coroutines.Job? = null
 
@@ -217,7 +222,7 @@ object PendingProgressRetry {
         try {
             cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: android.net.Network) {
-                    schedule()
+                    schedule(RETRY_DELAY_MS, retry = 0)
                 }
             })
         } catch (e: RuntimeException) {
@@ -225,14 +230,42 @@ object PendingProgressRetry {
         }
     }
 
+    /** After a run that left something behind; [retry] is the number of that run. */
+    fun afterFailure(retry: Int) {
+        arm()
+        AFTER_FAILURE_MS.getOrNull(retry)?.let { schedule(it, retry + 1) }
+    }
+
     @Synchronized
-    private fun schedule() {
+    private fun schedule(delayMs: Long, retry: Int) {
         job?.cancel()
         job = CoroutineScope(Dispatchers.IO).launch {
-            kotlinx.coroutines.delay(RETRY_DELAY_MS)
-            syncPendingProgressUpdates()
+            kotlinx.coroutines.delay(delayMs)
+            syncPendingProgressUpdates(retry)
         }
     }
+}
+
+/**
+ * Sends an [edit] from the list editor to the trackers in use. What one of them did not take is
+ * queued. False when none took it.
+ */
+suspend fun saveListEdit(
+    edit: PendingProgressUpdate,
+    toAniList: suspend () -> Boolean,
+    toMal: suspend () -> Boolean,
+): Boolean {
+    val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
+    val anilistOk = if (rescueMode || Anilist.token == null) null else toAniList()
+    val malOk = if (malUpdatesEnabled() && MAL.token != null && edit.idMAL != null) toMal() else null
+    var saved = false
+    PendingProgressStore.update { queue ->
+        val next = PendingProgressRules.afterEdit(queue, edit, rescueMode, anilistOk, malOk)
+        saved = next != null
+        next ?: queue
+    }
+    if (anilistOk == false || malOk == false) PendingProgressRetry.arm()
+    return saved
 }
 
 private val pendingSyncRunning = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -240,25 +273,30 @@ private val pendingSyncRunning = java.util.concurrent.atomic.AtomicBoolean(false
 /**
  * Send queued list edits: the AniList part (not in rescue mode) and the MAL
  * part. Entries queued while a run is going are kept for the next run.
+ * [retry] counts the quiet runs after one that failed; 0 is a run of its own.
  */
-fun syncPendingProgressUpdates() {
+fun syncPendingProgressUpdates(retry: Int = 0) {
     val rescueMode = PrefManager.getVal<Boolean>(PrefName.RescueMode)
     val canAnilist = !rescueMode && Anilist.userid != null
     val canMal = MAL.token != null && malUpdatesEnabled()
     if (!canAnilist && !canMal) return
-    val work = PendingProgressStore.read().filter {
-        (canAnilist && !it.anilistDone) || (canMal && it.malPending)
-    }
+    fun owed(update: PendingProgressUpdate) =
+        (canAnilist && !update.anilistDone) || (canMal && update.malPending)
+    val work = PendingProgressStore.read().filter(::owed)
     if (work.isEmpty()) return
+    fun online() = currContext()?.let { isOnline(it) } != false
+    if (!online()) return PendingProgressRetry.arm()
     if (!pendingSyncRunning.compareAndSet(false, true)) return
-    toast(currContext()?.getString(R.string.syncing_progress, work.size))
+    if (retry == 0) toast(currContext()?.getString(R.string.syncing_progress))
     CoroutineScope(Dispatchers.IO).launch {
         val results = mutableMapOf<PendingProgressUpdate, PendingProgressUpdate?>()
+        // Only what this run sees counts: an older "AniList is down" may be long over.
+        var anilistDown = false
         try {
             for (update in work) {
                 var anilistOk: Boolean? = null
                 var malOk: Boolean? = null
-                if (canAnilist && !update.anilistDone && !Anilist.anilistDisabledSignal) {
+                if (canAnilist && !update.anilistDone && !anilistDown) {
                     anilistOk = try {
                         val lookup = if (update.idMAL != null && update.mediaId == update.idMAL) {
                             val type = if (update.isAnime) "ANIME" else "MANGA"
@@ -325,19 +363,28 @@ fun syncPendingProgressUpdates() {
                         false
                     }
                 }
-                results[update] = PendingProgressRules.afterSyncRun(update, anilistOk, malOk)
+                if (anilistOk == false) anilistDown = Anilist.anilistDisabledSignal || !online()
+                results[update] = PendingProgressRules.afterSyncRun(
+                    update,
+                    PendingProgressRules.answer(anilistOk, reachable = !anilistDown),
+                    PendingProgressRules.answer(malOk, reachable = online()),
+                    countFailure = retry == 0,
+                )
             }
         } finally {
             PendingProgressStore.update { PendingProgressRules.applySyncResults(it, results) }
             pendingSyncRunning.set(false)
         }
-        val left = results.values.count { it != null }
-        if (left == 0) {
-            toast(currContext()?.getString(R.string.sync_complete))
+        if (results.values.none { it != null && owed(it) }) {
+            toast(currContext()?.getString(R.string.progress_synced))
         } else {
-            toast(currContext()?.getString(R.string.sync_partial, left))
+            if (retry == 0) toast(currContext()?.getString(R.string.progress_sync_failed))
+            PendingProgressRetry.afterFailure(retry)
         }
-        Refresh.all()
+        val sent = results.any { (before, after) ->
+            after == null || after.anilistDone != before.anilistDone || after.malPending != before.malPending
+        }
+        if (sent) Refresh.all()
     }
 }
 
@@ -407,7 +454,7 @@ fun syncPendingDeletions() {
             if (remaining.isEmpty()) {
                 toast(currContext()?.getString(R.string.sync_complete))
             } else {
-                toast(currContext()?.getString(R.string.sync_partial, remaining.size))
+                toast(currContext()?.getString(R.string.sync_partial))
             }
 
             Refresh.all()

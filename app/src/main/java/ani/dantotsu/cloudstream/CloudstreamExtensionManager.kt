@@ -17,6 +17,7 @@ import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -74,8 +75,13 @@ object CloudstreamExtensionManager {
         }
         // Loading reads dex files; keep it off the main thread. The source list follows the flow.
         Thread {
-            _installed.value.forEach { loadPlugin(it) }
-            publishProviders()
+            // An install or removal meanwhile waits, or both would load and unload the same file.
+            runBlocking {
+                lock.withLock {
+                    _installed.value.forEach { loadPlugin(it) }
+                    publishProviders()
+                }
+            }
         }.apply { name = "cloudstream-plugin-loader"; isDaemon = true }.start()
     }
 

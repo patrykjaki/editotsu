@@ -214,12 +214,12 @@ abstract class OfflinePageFragment : Fragment(), TabScrollable {
         getString(R.string.offline_empty_search_body, query),
     )
 
-    /** Opens a downloaded title with the details that were saved next to its files. */
-    protected fun openDownload(download: DownloadedType) {
+    /** Opens a download as the title it was saved from: its list entry, progress and pictures come along. */
+    protected fun openDownload(download: DownloadedType, unreadable: () -> Unit) {
         val context = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             val media = withContext(Dispatchers.IO) { loadSavedMedia(context, download) }
-            if (media == null) snackString("Couldn't open this download") else openMedia(media)
+            if (media == null) unreadable() else openMedia(media)
         }
     }
 

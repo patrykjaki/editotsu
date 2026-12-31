@@ -1,9 +1,12 @@
 package ani.dantotsu
 
+import ani.dantotsu.media.isUnlinkedId
+import ani.dantotsu.media.localMediaId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import java.io.File
 
 /** Bugs found in the review before 1.0 that a line of code brings back. */
@@ -47,12 +50,13 @@ class ReviewGuardTest {
     }
 
     @Test
-    fun `an open player keeps the look it started with`() {
-        val player = File("src/main/java/ani/dantotsu/media/anime").walkTopDown()
-            .filter { it.extension == "kt" && it.name != "PlayerLook.kt" }
-        assertEquals(emptyList<String>(), player.filter { "PlayerLook.chosen()" in it.readText() }.map { it.name }.toList())
-        val activity = source("media/anime/PlayerActivity.kt")
-        assertTrue(activity.indexOf("PlayerLook.wearChosen()") in 0 until activity.indexOf("if (PlayerLook.worn.lively)"))
+    fun `only the dress decides which look an open player has`() {
+        val player = File("src/main/java/ani/dantotsu").let { listOf(File(it, "media/anime"), File(it, "together")) }
+            .flatMap { it.walkTopDown() }
+            .filter { it.extension == "kt" && it.name !in setOf("PlayerLook.kt", "PlayerDress.kt") }
+        assertEquals(emptyList<String>(), player.filter { "PlayerLook.chosen()" in it.readText() }.map { it.name })
+        val wear = source("media/anime/player/PlayerDress.kt").substringAfter("fun wear()").substringBefore("private fun touched")
+        assertTrue(wear.indexOf("PlayerLook.wearChosen()") in 0 until wear.indexOf("PlayerLook.worn.lively"))
     }
 
     @Test
@@ -202,5 +206,208 @@ class ReviewGuardTest {
     fun `testing a broken source shows a failed result and keeps the app open`() {
         val timed = source("parsers/ExtensionTestItem.kt").substringAfter("fun <R : Any> timed(").substringBefore("return loaded")
         assertTrue("tryWithSuspend(snackbar = false) { load() }" in timed)
+    }
+
+    @Test
+    fun `the 18+ label is read under the name extensions give it`() {
+        val loader = File("src/main/java/eu/kanade/tachiyomi/extension/util/ExtensionLoader.kt").readText()
+        assertTrue("const val XX_METADATA_NSFW = \".nsfw\"" in loader)
+    }
+
+    @Test
+    fun `a backup names the CloudStream plugins too`() {
+        val body = source("settings/saving/internal/PreferencePackager.kt")
+            .substringAfter("private fun installedExtensions()").substringBefore("\n        }")
+        assertTrue("PrefName.CloudstreamInstalledPlugins" in body)
+    }
+
+    @Test
+    fun `an AniList answer is never read on the main thread`() {
+        val body = source("connections/anilist/Anilist.kt")
+            .substringAfter("suspend fun executeRawQuery(").substringBefore("lastError = null")
+        assertTrue("withContext(Dispatchers.IO)" in body)
+    }
+
+    @Test
+    fun `a downloaded subtitle is read from the device, not from the web`() {
+        val body = source("media/anime/player/PlayerSubtitleManager.kt")
+            .substringAfter("private fun readSubtitle(").substringBefore("\n    }")
+        assertTrue(body.indexOf("openInputStream") in 0 until body.indexOf("newCall"))
+    }
+
+    @Test
+    fun `the song before does not move the start of the next one`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        assertTrue("loadTheme(track, next.url, startMs)" in player)
+        val listener = player.substringAfter("private val themeListener").substringBefore("private fun formatTime")
+        assertTrue(listener.indexOf("if (themeSwitching) return") in 0 until listener.indexOf("themeLastPositionMs = positionMs"))
+    }
+
+    @Test
+    fun `a page of Popular that failed can be asked for again`() {
+        val body = source("home/MediaPageFragment.kt")
+            .substringAfter("LifecycleCoroutineScope.loadPopular(").substringBefore("\n    }")
+        assertTrue("loadingMore = false" in body)
+    }
+
+    @Test
+    fun `the story bar comes back after every refresh of Home`() {
+        val home = source("home/HomeFragment.kt")
+        val job = home.substringAfter("val statusJob").substringBefore("} else null")
+        assertTrue("as soon as its own load ends", job.indexOf("initUserStatus(") in 0 until job.indexOf("showStories"))
+        val end = home.substringAfter("} finally {").substringBefore("running = false")
+        assertTrue("a refresh pulled during a load is kept for the next one", "if (!again) _binding?.let" in end)
+        assertTrue("whatever happened", "restoreRows(b" in end)
+    }
+
+    /** As a file of its own it had another id: no list entry, no cover, and every episode started at 0:00. */
+    @Test
+    fun `a download opened from the local page is the title it was saved from`() {
+        val local = source("offline/LocalFragment.kt")
+        val click = local.substringAfter("override fun onItemClick(").substringBefore("\n    }")
+        assertTrue("openDownload(download, asFiles)" in click)
+        assertTrue("loadOfflineItem(" in local.substringAfter("private fun downloadedItems("))
+    }
+
+    @Test
+    fun `the main pages offer the offline pages when there is no internet`() {
+        assertTrue("MainActivity.showNoInternet(asked = pulled)" in source("home/MediaPageFragment.kt"))
+        assertTrue("MainActivity.showNoInternet()" in source("connections/anilist/Anilist.kt"))
+        val stories = source("connections/anilist/AnilistQueries.kt").lines().single { "\"stories\"" in it }
+        assertTrue("the stories don't cover that message", "isOnline(it)" in stories)
+        val main = source("MainActivity.kt")
+        assertTrue("R.string.go_offline to { main.goOffline() }" in main)
+        assertTrue("NoInternet::class.java" in main.substringAfter("fun goOffline(").substringBefore("companion object"))
+    }
+
+    @Test
+    fun `a saved episode keeps its description`() {
+        val row = source("media/anime/EpisodeAdapters.kt").substringAfterLast("downloadedEpisodes.contains(episodeNumber)) {")
+        assertTrue("itemEpisodeDesc.isVisible = !desc.isNullOrBlank()" in row.substringBefore("setImageResource"))
+    }
+
+    @Test
+    fun `after the last song the player closes and leaves no black screen`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        val end = player.substringAfter("private val themeListener").substringAfter("is PlaybackState.Ended ->")
+            .substringBefore("is PlaybackState.Error")
+        assertTrue("repeat off ends the list", "else finish()" in end)
+        assertTrue("the sleep timer leaves one ready too", "wait = true" in end.substringAfter("sleep_timer_stopped"))
+        val load = player.substringAfter("private fun loadTheme(").substringBefore("\n    }")
+        assertTrue("it waits for play", "if (themeWaits)" in load)
+    }
+
+    /** Every song was asked for twice, and skipping through a list ended in "Could not reach AnimeThemes". */
+    @Test
+    fun `a song asks the server once`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        val play = player.substringAfter("private fun playTheme(").substringBefore("\n    }")
+        val afterLoad = play.substringAfter("loadTheme(track")
+        assertTrue("checked only when it does not start",
+            afterLoad.indexOf("delay(ThemeReach.CHECK_AFTER_MS)") in 0 until afterLoad.indexOf("ThemeReach.check("))
+        assertTrue("quick skips load one song", "if (skipping) delay(" in play)
+        val failed = player.substringAfter("private fun showThemeFailed(").substringBefore("\n    }")
+        assertTrue("no loader between its buttons", "setBufferingState(false)" in failed)
+    }
+
+    /** It left after ten seconds, before it was read, and nothing was tracked. */
+    @Test
+    fun `the tracking question waits for its answer`() {
+        val card = source("others/TrackingQuestion.kt")
+        assertFalse("postDelayed" in card)
+        for (screen in listOf("media/anime/PlayerActivity.kt", "media/manga/mangareader/MangaReaderActivity.kt")) {
+            assertTrue(screen, "trackingQuestion.ask(" in source(screen))
+        }
+    }
+
+    /** Swipes, seek buttons, +time and more kept their old setting until the player was opened again. */
+    @Test
+    fun `changed settings reach the open player`() {
+        val player = source("media/anime/PlayerActivity.kt")
+        assertTrue("applyChangedSettings()" in player.substringAfter("private val onChangeSettings").substringBefore("companion object"))
+        val gestures = source("media/anime/player/PlayerGestureManager.kt")
+        assertTrue("PlayerSwipes.chosen()" in gestures.substringAfter("override fun onScrollYClick").substringBefore("override fun onSingleClick"))
+        val setup = player.substringAfter("override fun onCreate(").substringBefore("private fun applyChangedSettings()")
+        for (once in listOf("SkipTime", "RotationPlayer", "Pip", "CursedSpeeds")) {
+            assertFalse(once, Regex("va[lr] \\w+ = PrefManager\\.getVal(<\\w+>)?\\(PrefName\\.$once\\)\\n\\s+if").containsMatchIn(setup))
+        }
+    }
+
+    /** The media session read a whole episode into memory as the artwork, and Android dropped the page behind the player. */
+    @Test
+    fun `an episode is never read as a picture`() {
+        val episode = "content://provider/tree/primary%3ALib/document/primary%3ALib%2Fanime%2FShow%2FEpisode%201.MKV"
+        assertTrue(LocalAnimeSource.isVideo(episode))
+        assertFalse(LocalAnimeSource.isVideo("content://provider/tree/primary%3ALib/document/primary%3ALib%2Fcover.jpg"))
+        assertFalse(LocalAnimeSource.isVideo("https://example.org/cover"))
+        assertTrue("!LocalAnimeSource.isVideo(request.coverUrl)" in source("media/anime/player/PlaybackEngineMedia3Player.kt"))
+    }
+
+    /** A title from the phone's files has no id: once Android dropped its page, it could not be loaded again. */
+    @Test
+    fun `a dropped title page keeps its title`() {
+        val page = source("media/MediaDetailsActivity.kt")
+        assertTrue("keptMedia[key] = media" in page.substringAfter("override fun onSaveInstanceState(").substringBefore("\n    }"))
+        assertTrue("setUp(retained ?: kept ?:" in page)
+        assertTrue("old tabs stay out of the new pager", "if (!startsAnew) super.onRestoreInstanceState(" in page)
+        assertTrue("if (isFinishing)" in page.substringAfter("override fun onDestroy()").substringBefore("\n    }"))
+    }
+
+    /** All titles without an AniList entry had the id 0 and shared the last episode and its position. */
+    @Test
+    fun `every local folder has its own id`() {
+        val id = localMediaId("Show", isAnime = true)
+        assertEquals(id, localMediaId("Show", isAnime = true))
+        assertTrue(isUnlinkedId(id))
+        assertEquals(3, setOf(id, localMediaId("Other show", isAnime = true), localMediaId("Show", isAnime = false)).size)
+    }
+
+    /** "Continue" named the episode from before the player was opened. */
+    @Test
+    fun `continue is up to date after the player and the reader`() {
+        for ((page, refresh) in listOf(
+            "media/anime/AnimeWatchFragment.kt" to "headerAdapter.handleEpisodes()",
+            "media/manga/MangaReadFragment.kt" to "headerAdapter.handleChapters()",
+        )) {
+            val resume = source(page).substringAfter("override fun onResume()").substringBefore("\n    }")
+            assertTrue(page, "!continueEp" in resume && refresh in resume)
+        }
+    }
+
+    /** Android delivered the download messages to nobody: rows kept spinning after a download, and stopping one did nothing. */
+    @Test
+    fun `messages to the app itself name the app`() {
+        val allowed = setOf("SourcePage.kt", "WidgetKind.kt") // the shared helper; an explicit widget provider
+        val raw = File("src/main/java/ani/dantotsu").walk()
+            .filter { it.extension == "kt" && it.name !in allowed && "sendBroadcast(" in it.readText() }
+            .map { it.name }.toList()
+        assertEquals("use sendToApp()", emptyList<String>(), raw)
+        assertTrue("setPackage(packageName)" in source("media/SourcePage.kt"))
+    }
+
+    /** Offline the player said it with a plain toast, online with its own pill. */
+    @Test
+    fun `the player shows saved progress the same way offline`() {
+        val update = source("connections/UpdateProgress.kt")
+        assertTrue("tellProgress(R.string.progress_saved_episode," in update)
+        assertTrue("tellProgress(R.string.progress_sync_later," in update)
+        assertFalse("toast(currContext()?.getString(R.string.progress_sync_later" in update)
+    }
+
+    /** Leaving the player laid out the title page again after its Songs tab was gone: the posted work crashed the app. */
+    @Test
+    fun `the songs tab asks nothing of itself in posted work`() {
+        val place = source("animethemes/MediaThemesFragment.kt").substringAfter("val placeMiniBar = {").substringBefore("val pillMoved")
+        assertFalse("resources" in place || "requireContext" in place || "requireActivity" in place)
+        assertTrue("_binding?." in place)
+    }
+
+    /** Subtitles stopped at the first text with an empty line in it, saved and streamed. */
+    @Test
+    fun `subtitle files are repaired before ffmpeg reads them`() {
+        val downloader = source("addons/download/NativeVideoDownloader.kt")
+        assertTrue("WebVttRepair.repair(" in downloader.substringAfter("private fun saveSubtitle("))
+        assertEquals(3, downloader.split("saveSubtitle(").size - 1)
+        assertTrue("repaired = content != original" in source("media/anime/player/PlayerSubtitleManager.kt"))
     }
 }

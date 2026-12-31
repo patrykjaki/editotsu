@@ -5,6 +5,8 @@ import androidx.fragment.app.FragmentActivity
 import ani.dantotsu.others.webview.CloudFlare
 import ani.dantotsu.others.webview.WebViewBottomDialog
 import ani.dantotsu.util.Logger
+import com.bumptech.glide.load.model.GlideUrl
+import com.bumptech.glide.load.model.Headers
 import com.lagradost.nicehttp.Requests
 import com.lagradost.nicehttp.ResponseParser
 import com.lagradost.nicehttp.addGenericDns
@@ -220,6 +222,16 @@ data class FileUrl(
     var url: String,
     var headers: Map<String, String> = mapOf()
 ) : Serializable {
+    /**
+     * For Glide. Two of them for the same picture are equal, so one still in memory is shown at
+     * once; with a lambda for the headers it was loaded and faded in again on every redraw.
+     */
+    fun toGlideUrl() = GlideUrl(url, PictureHeaders(headers))
+
+    private data class PictureHeaders(private val values: Map<String, String>) : Headers {
+        override fun getHeaders() = values
+    }
+
     companion object {
         operator fun get(url: String?, headers: Map<String, String> = mapOf()): FileUrl? {
             return FileUrl(url ?: return null, headers)

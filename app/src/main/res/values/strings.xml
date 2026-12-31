@@ -373,6 +373,7 @@
     <string name="downloads">Downloads</string>
     <string name="offline_mode">Offline mode</string>
     <string name="go_online">Go online</string>
+    <string name="go_offline">Go offline</string>
     <string name="settings">Settings</string>
     <string name="extensions">Extensions</string>
     <!-- Extensions screen redesign (feature/extensions-redesign) -->
@@ -573,7 +574,7 @@
     <string name="pip_rewind">Rewind %1$d s</string>
     <string name="pip_forward">Forward %1$d s</string>
     <string name="skip_time">Skip button time</string>
-    <string name="skip_time_info">How far the skip button jumps. 0 hides it.</string>
+    <string name="skip_time_info">How far the skip button jumps</string>
     <string name="show_cast_button">Show Cast button</string>
     <string name="show_cast_button_info">Requires \"Web Video Caster\" app to cast.</string>
     <string name="picture_in_picture">Picture in picture</string>
@@ -787,7 +788,7 @@
     <string name="mark_read_up_to">Mark read up to chapter %1$s?</string>
     <string name="mark_read">Mark read</string>
     <string name="setting_progress">Setting progress to %1$d</string>
-    <string name="progress_sync_later">Progress %1$d not saved to the tracker. It will sync when online</string>
+    <string name="progress_sync_later">Progress %1$d saved, syncs later</string>
     <string name="congrats_vro">Congrats vro</string>
     <string name="please_reload">Try reloading</string>
     <string name="copied_text">Copied "%1$s"</string>
@@ -815,7 +816,7 @@
     <string name="getting_user_data">Getting user data</string>
     <string name="no_next_episode">No next episode found!</string>
     <string name="enable_banner_animations">Try enabling \"Banner animations\" in settings</string>
-    <string name="auto_update_reset">You\'ll be asked again on the next episode</string>
+    <string name="auto_update_reset">You\'ll be asked again next time</string>
     <string name="cant_wait">Can\'t wait, huh? fine X(</string>
     <string name="downloading">Downloading…</string>
     <string name="next_chapter_not_found">Next chapter not found</string>
@@ -848,10 +849,12 @@
     <string name="rescue_mode_prompt_message">AniList seems to be down. Turn on Rescue mode and use MyAnimeList until it\'s back? Your progress is kept and sent to AniList later.</string>
     <string name="rescue_mode_enable">Enable rescue mode</string>
     <string name="rescue_mode_active">Rescue mode active (MAL)</string>
-    <string name="syncing_progress">Syncing %1$d pending updates to AniList…</string>
+    <string name="syncing_progress">Syncing your progress…</string>
+    <string name="progress_synced">Progress synced</string>
+    <string name="progress_sync_failed">Couldn\'t sync progress. Retrying soon.</string>
     <string name="syncing_deletions">Syncing %1$d pending deletions to AniList…</string>
     <string name="sync_complete">All progress synced to AniList!</string>
-    <string name="sync_partial">%1$d updates could not be synced yet</string>
+    <string name="sync_partial">Couldn\'t sync some changes yet</string>
     <string name="failed_to_load_data">Failed to load saved data of %1$d</string>
     <string name="access_not_available">Wasn\'t able to get access</string>
     <string name="mal_login_uri_not_found">MAL login link didn\'t open correctly</string>
@@ -922,10 +925,9 @@
     <string name="sleep_timer_title_remaining">Sleep timer: %1$d min left</string>
     <string name="sleep_timer_title_episode">Sleep timer: stops after this episode</string>
     <string name="auto_update">Update your list as you watch?</string>
+    <string name="auto_update_reader">Update your list as you read?</string>
     <string name="continue_from">Continue from %1$s?</string>
-    <string name="title_update_progress">Update progress on AniList?</string>
     <string name="incognito_will_not_update">Incognito mode will still ignore progress.</string>
-    <string name="dont_ask_again">"Don\'t ask again for %1$s"</string>
     <string name="default_speed">Default speed</string>
     <string name="default_resize_mode">Default video scaling</string>
     <string name="primary_sub_color">Primary sub color</string>
@@ -1536,8 +1538,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="settings_section_covers">Covers</string>
     <string name="settings_section_title_pages">Anime and manga pages</string>
     <string name="player_swipes">Swipe controls</string>
-    <string name="player_swipes_brightness_volume">Brightness left, volume right</string>
-    <string name="player_swipes_volume_brightness">Volume left, brightness right</string>
+    <string name="player_swipes_brightness_volume">Brightness bar left, volume bar right</string>
+    <string name="player_swipes_volume_brightness">Volume bar left, brightness bar right</string>
     <string name="player_swipes_volume">Volume on both sides</string>
     <string name="player_swipes_brightness">Brightness on both sides</string>
     <string name="player_swipes_short_brightness_volume">Brightness · volume</string>
@@ -2610,7 +2612,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="beta_migration_folder_connected">Folder connected</string>
     <string name="beta_migration_uninstall_title">Remove Editotsu β</string>
     <string name="beta_migration_uninstall_desc">This app takes over from here, so you no longer need the beta.</string>
-    <string name="beta_migration_uninstall_desc_partial">Some extensions didn\'t transfer. Install them here first.</string>
+    <string name="beta_migration_uninstall_desc_partial">Check that your extensions work here first.</string>
     <string name="beta_migration_uninstall_action">Uninstall beta</string>
     <string name="beta_migration_done">Done</string>
     <string name="torrent_peers_none">0 peers</string>

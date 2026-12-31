@@ -1,6 +1,8 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.download.playableVideo
 import ani.dantotsu.media.anime.player.LivelyControls
+import ani.dantotsu.media.anime.player.PlayerDress
 import ani.dantotsu.media.anime.player.PlayerLook
 import ani.dantotsu.media.anime.player.showActive
 import ani.dantotsu.media.anime.player.ExtendedTimeBar
@@ -195,6 +197,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private lateinit var exoScreen: ImageButton
     private lateinit var exoNext: ImageButton
     private lateinit var exoPrev: ImageButton
+    private lateinit var playerDress: PlayerDress
     private lateinit var exoSkipOpEd: ImageButton
     private lateinit var exoPip: ImageButton
     private lateinit var exoScreenshot: ImageButton
@@ -204,6 +207,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** Theme mode: what happens when a theme ends. */
     private enum class ThemeRepeat { OFF, ALL, ONE }
     private var themeRepeat = ThemeRepeat.OFF
+    private var themeLoops = false
+    /** Where the loaded song was started; the player's own loop would go back to there. */
+    private var themeStartMs = 0L
     private val sleepTimerHandler = Handler(Looper.getMainLooper())
     private val sleepTimerFire = Runnable {
         if (sleepTimer.onDeadline(java.lang.System.currentTimeMillis())) {
@@ -275,6 +281,15 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private var themeTracks: List<ThemeTrack> = emptyList()
     private var themeIndex = 0
     private var themeLastPositionMs = 0L
+
+    /** A song is being looked up; what the engine reports still belongs to the one before. */
+    private var themeSwitching = false
+
+    /** The song only gets ready: the list ended, or the sleep timer stopped it. */
+    private var themeWaits = false
+
+    /** When a song was last chosen; skipping on quickly loads only the one it stops at. */
+    private var themeChosenAtMs = 0L
 
     // mpv clears time-pos and duration when the file unloads, often before it reports the end,
     // so the end handler falls back to the last values the episode actually reached.
@@ -349,6 +364,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private val onChangeSettings = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { _: ActivityResult ->
+        refreshControls()
+        applyChangedSettings()
         if (this::subtitleManager.isInitialized) {
             subtitleManager.applySubtitlePreferences()
         }
@@ -371,7 +388,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         const val EXTRA_RETURN_TO_PLAYER = "returnToPlayer"
         private const val MAX_PLAYER_ERROR_RETRIES = 1
         private const val ASK_AFTER_MS = 4_000L
-        private const val ASK_FOR_MS = 10_000L
+        private const val THEME_SKIP_MS = 700L
 
         const val ACTION_PIP_PREV_EP = "ani.dantotsu.PIP_PREV_EP"
         const val ACTION_PIP_REWIND = "ani.dantotsu.PIP_REWIND"
@@ -482,22 +499,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         episodeTitle.onClosed = { hideSystemBars() }
         episodeTitle.overVideo = true
         customCastButton = playerView.findViewById(R.id.exo_cast)
-        PlayerLook.wearChosen()
-        PlayerButtons.apply(playerView)
+        playerDress = PlayerDress(playerView)
+        playerDress.wear()
         timeline = playerView.findViewById(androidx.media3.ui.R.id.exo_progress)
-        val timelineColor = ani.dantotsu.others.DarkOverlay.accent(this)
-        timeline.wavy = PlayerLook.worn.lively
-        timeline.setPlayedColor(timelineColor)
-        timeline.setScrubberColor(timelineColor)
         exoPositionText = playerView.findViewById(androidx.media3.ui.R.id.exo_position)
         exoDurationText = playerView.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoBufferingIndicator = playerView.findViewById(androidx.media3.ui.R.id.exo_buffering)
         torrentWait = playerView.findViewById(R.id.exo_torrent_wait)
-        if (PlayerLook.worn.lively) {
-            LivelyControls.dress(playerView)
-            (exoBufferingIndicator as? com.google.android.material.loadingindicator.LoadingIndicator)
-                ?.setIndicatorColor(timelineColor)
-        }
         // Dressed before the first frame, or the bare icon flashes until playback starts.
         PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)
         exoPlay.visibility = if (exoBufferingIndicator.isVisible) View.INVISIBLE else View.VISIBLE
@@ -637,33 +645,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Sensor & Orientation
-        if (System.getInt(contentResolver, System.ACCELEROMETER_ROTATION, 0) != 1) {
-            if (PrefManager.getVal(PrefName.RotationPlayer)) {
-                orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_UI) {
-                    override fun onOrientationChanged(orientation: Int) {
-                        when (orientation) {
-                            in 45..135 -> {
-                                if (rotation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
-                                    exoRotate.visibility = View.VISIBLE
-                                }
-                                rotation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
-                            }
-                            in 225..315 -> {
-                                if (rotation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
-                                    exoRotate.visibility = View.VISIBLE
-                                }
-                                rotation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                            }
-                        }
-                    }
-                }
-                orientationListener?.enable()
-            }
-            exoRotate.setOnClickListener {
-                requestedOrientation = rotation
-                it.visibility = View.GONE
-            }
+        exoRotate.setOnClickListener {
+            requestedOrientation = rotation
+            it.visibility = View.GONE
         }
+        followRotation()
         // Landscape only (either side), with or without system auto-rotate: portrait
         // squeezed the video and left the controls laid out for the wrong orientation.
         // The manifest sets the same, so the player never opens in portrait first.
@@ -700,16 +686,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // PiP
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            pipEnabled = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-                    PrefManager.getVal(PrefName.Pip)
-            if (pipEnabled) {
-                exoPip.visibility = View.VISIBLE
-                exoPip.setOnClickListener { enterPipMode() }
-            } else {
-                exoPip.visibility = View.GONE
-            }
-        }
+        exoPip.setOnClickListener { enterPipMode() }
+        showPipButton()
 
         // Screenshot button (bottom right): see takePlayerScreenshot.
         exoScreenshot.setOnClickListener {
@@ -744,42 +722,37 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Skip Time
-        var skipTime = PrefManager.getVal<Int>(PrefName.SkipTime)
-        if (skipTime > 0) {
-            exoSkip.findViewById<TextView>(R.id.exo_skip_time).text = skipTime.toString()
-            exoSkip.setOnClickListener {
-                playerManager.playbackEngine?.personSeeksBy(skipTime * 1000L)
+        showSkipTime()
+        exoSkip.setOnClickListener {
+            playerManager.playbackEngine?.personSeeksBy(PrefManager.getVal<Int>(PrefName.SkipTime) * 1000L)
+        }
+        exoSkip.setOnLongClickListener {
+            val skipTime = PrefManager.getVal<Int>(PrefName.SkipTime)
+            val dialog = Dialog(this, R.style.MyPopup)
+            dialog.setContentView(R.layout.item_seekbar_dialog)
+            dialog.setCancelable(true)
+            dialog.setCanceledOnTouchOutside(true)
+            dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            val slider = dialog.findViewById<Slider>(R.id.seekbar)
+            // Same range and step as Settings > Player > Skip time.
+            slider.valueFrom = 0f
+            slider.valueTo = SKIP_TIME_MAX
+            slider.stepSize = SKIP_TIME_STEP
+            slider.value = snapSkipSliderValue(skipTime, step = SKIP_TIME_STEP, max = SKIP_TIME_MAX)
+            slider.addOnChangeListener { _, value, _ ->
+                PrefManager.setVal(PrefName.SkipTime, value.toInt())
+                showSkipTime()
+                dialog.findViewById<TextView>(R.id.seekbar_value).text = value.toInt().toString()
             }
-            exoSkip.setOnLongClickListener {
-                val dialog = Dialog(this, R.style.MyPopup)
-                dialog.setContentView(R.layout.item_seekbar_dialog)
-                dialog.setCancelable(true)
-                dialog.setCanceledOnTouchOutside(true)
-                dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                val slider = dialog.findViewById<Slider>(R.id.seekbar)
-                // Same range and step as Settings > Player > Skip time.
-                slider.valueFrom = 0f
-                slider.valueTo = SKIP_TIME_MAX
-                slider.stepSize = SKIP_TIME_STEP
-                slider.value = snapSkipSliderValue(skipTime, step = SKIP_TIME_STEP, max = SKIP_TIME_MAX)
-                slider.addOnChangeListener { _, value, _ ->
-                    skipTime = value.toInt()
-                    PrefManager.setVal(PrefName.SkipTime, skipTime)
-                    playerView.findViewById<TextView>(R.id.exo_skip_time).text = skipTime.toString()
-                    dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
-                }
-                slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
-                    override fun onStartTrackingTouch(s: Slider) {}
-                    override fun onStopTrackingTouch(s: Slider) { dialog.dismiss() }
-                })
-                dialog.findViewById<TextView>(R.id.seekbar_title).text = getString(R.string.skip_time)
-                dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
-                dialog.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                dialog.show()
-                true
-            }
-        } else {
-            exoSkip.visibility = View.GONE
+            slider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(s: Slider) {}
+                override fun onStopTrackingTouch(s: Slider) { dialog.dismiss() }
+            })
+            dialog.findViewById<TextView>(R.id.seekbar_title).text = getString(R.string.skip_time)
+            dialog.findViewById<TextView>(R.id.seekbar_value).text = skipTime.toString()
+            dialog.window?.decorView?.systemUiVisibility = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            dialog.show()
+            true
         }
 
         // Initialize Gestures
@@ -804,7 +777,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
         episodes = eps.toMutableMap()
         videoInfo = playerView.findViewById(R.id.exo_video_info)
-        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
+        videoInfo.doAfterTextChanged { PlayerButtons.showInfoDot(playerView) }
         model.watchSources = if (media.isAdult) HAnimeSources else AnimeSources
 
         model.epChanged.observe(this) {
@@ -927,8 +900,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // FullScreen / Resize
-        isFullscreen = PrefManager.getCustomVal("${media.id}_fullscreenInt", PrefManager.getVal<Int>(PrefName.Resize))
-        applyResizeMode(isFullscreen)
+        applySavedResizeMode()
 
         // Scaling button (bottom right): cycles fit -> zoom (crop) -> stretch, remembered per show.
         exoScreen.setOnClickListener {
@@ -962,20 +934,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
 
         // Speed Dialog
-        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
-        val speedsName = speeds.map { PlayerDisplayFormat.speed(it) }.toTypedArray()
-        val savedIndex = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
-        var curSpeed = savedIndex.coerceIn(0, speeds.size - 1)
-
-        exoSpeed.showActive(speeds.getOrNull(curSpeed) != 1f)
+        exoSpeed.showActive(savedSpeed() != 1f)
         exoSpeed.setOnClickListener {
-            choose(getString(R.string.speed), speedsName.map { ChoiceOption(it) }, curSpeed, stayOpen = true) { i ->
-                PrefManager.setCustomVal("${media.id}_speed", i)
-                val speed = speeds.getOrNull(i) ?: 1f
-                curSpeed = i
-                // everyone in a watch party plays at 1x; the choice counts again after it
-                if (!WatchParty.inRoom) playerManager.playbackEngine?.setPlaybackSpeed(speed)
-                exoSpeed.showActive(speed != 1f)
+            val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
+            val options = speeds.map { ChoiceOption(PlayerDisplayFormat.speed(it)) }
+            choose(getString(R.string.speed), options, speeds.indexOf(savedSpeed()), stayOpen = true) { i ->
+                PrefManager.setCustomVal(speedKey(), i)
+                applySavedSpeed()
                 discordThrottle.onPlaybackSpeedChanged()
             }
         }
@@ -1014,41 +979,17 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     /** The progress question waits for the picture, however long the server takes. */
     private var askOncePlaying = false
-    private val hideProgressQuestion = Runnable { closeProgressQuestion() }
-
-    /**
-     * Asks once per title whether finished episodes go to the list, on a card over the playing
-     * video. Left alone it goes away and nothing is saved; it comes back when an episode is finished.
-     */
-    private fun askToTrackProgress(onYes: () -> Unit = {}) {
-        if (isFinishing || isDestroyed || isInPictureInPictureMode || !progressManager.askBeforeSaving) return
-        val card = binding.progressQuestion
-        fun answer(save: Boolean) {
+    private val trackingQuestion by lazy {
+        ani.dantotsu.others.TrackingQuestion(binding.trackingQuestion, media.id, R.string.auto_update) {
             progressManager.askBeforeSaving = false
-            PrefManager.setCustomVal("${media.id}_progressDialog", false)
-            PrefManager.setCustomVal("${media.id}_save_progress", save)
-            closeProgressQuestion()
-            if (save) onYes() else toast(getString(R.string.reset_auto_update))
+            playerView.post { if (!isFinishing) showWaitingFinale() } // after the episode is saved
         }
-        binding.progressQuestionYes.setOnClickListener { answer(true) }
-        binding.progressQuestionNo.setOnClickListener { answer(false) }
-        card.removeCallbacks(hideProgressQuestion)
-        card.animate().cancel()
-        card.isVisible = true
-        card.alpha = 0f
-        card.translationY = -card.resources.displayMetrics.density * 24
-        card.animate().alpha(1f).translationY(0f).setDuration(250L).withEndAction(null).start()
-        card.postDelayed(hideProgressQuestion, ASK_FOR_MS)
     }
 
-    private fun closeProgressQuestion() {
-        val card = binding.progressQuestion
-        card.removeCallbacks(hideProgressQuestion)
-        card.animate().cancel()
-        card.animate().alpha(0f).setDuration(150L).withEndAction {
-            card.isVisible = false
-            showWaitingFinale()
-        }.start()
+    /** Asked over the playing video, and again when an episode is finished: yes then also saves that one. */
+    private fun askToTrackProgress(onYes: () -> Unit = {}) {
+        if (isFinishing || isDestroyed || isInPictureInPictureMode || !progressManager.askBeforeSaving) return
+        trackingQuestion.ask(onYes)
     }
 
     private var openChoice: androidx.appcompat.app.AppCompatDialog? = null
@@ -1100,6 +1041,93 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         1 -> ResizeMode.ZOOM
         2 -> ResizeMode.STRETCH
         else -> ResizeMode.FIT
+    }
+
+    private fun setupCastButton() = castManager.setupCastButton(
+        customCastButton, media, video, subtitle, hasExtSubtitles,
+        episodeTitleArr.getOrNull(currentEpisodeIndex) ?: episode.number
+    )
+
+    /** What this title was last scaled to, else what the settings say. */
+    private fun applySavedResizeMode() {
+        isFullscreen = PrefManager.getCustomVal("${media.id}_fullscreenInt", PrefManager.getVal<Int>(PrefName.Resize))
+        applyResizeMode(isFullscreen)
+    }
+
+    private fun speedKey() = PlaybackSpeedSelection.key(media.id, PrefManager.getVal(PrefName.CursedSpeeds))
+
+    /** This title's own speed, else what the settings say. */
+    private fun savedSpeed(): Float {
+        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
+        val index = PrefManager.getCustomVal(speedKey(), PrefManager.getVal<Int>(PrefName.DefaultSpeed))
+        return speeds[index.coerceIn(speeds.indices)]
+    }
+
+    private fun applySavedSpeed() {
+        // everyone in a watch party plays at 1x; the choice counts again after it
+        if (!WatchParty.inRoom) playerManager.playbackEngine?.setPlaybackSpeed(savedSpeed())
+        exoSpeed.showActive(savedSpeed() != 1f)
+    }
+
+    private fun showPipButton() {
+        pipEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+                PrefManager.getVal(PrefName.Pip)
+        exoPip.isVisible = pipEnabled
+    }
+
+    /** The skip button of an opening stands in for +time while it shows. */
+    private fun showSkipTime() {
+        val seconds = PrefManager.getVal<Int>(PrefName.SkipTime)
+        exoSkip.findViewById<TextView>(R.id.exo_skip_time).text = seconds.toString()
+        exoSkip.isVisible = seconds > 0 && !skipTimeButton.isVisible
+    }
+
+    /** Offers to turn the picture when the phone is turned and Android doesn't do it by itself. */
+    private fun followRotation() {
+        val follows = System.getInt(contentResolver, System.ACCELEROMETER_ROTATION, 0) != 1 &&
+                PrefManager.getVal(PrefName.RotationPlayer)
+        if (!follows) {
+            orientationListener?.disable()
+            exoRotate.isVisible = false
+            return
+        }
+        if (orientationListener == null) {
+            orientationListener = object : OrientationEventListener(this, SensorManager.SENSOR_DELAY_UI) {
+                override fun onOrientationChanged(orientation: Int) {
+                    when (orientation) {
+                        in 45..135 -> {
+                            if (rotation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE) {
+                                exoRotate.visibility = View.VISIBLE
+                            }
+                            rotation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        }
+                        in 225..315 -> {
+                            if (rotation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+                                exoRotate.visibility = View.VISIBLE
+                            }
+                            rotation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        }
+                    }
+                }
+            }
+        }
+        orientationListener?.enable()
+    }
+
+    /** What the player asks its settings for only once. The rest is read when it is needed. */
+    private fun applyChangedSettings() {
+        if (themeMode || !this::gestureManager.isInitialized || !this::media.isInitialized) return
+        gestureManager.showSeekButtons()
+        followRotation()
+        showPipButton()
+        showSkipTime()
+        if (!this::playerManager.isInitialized || !playerManager.isInitialized) return
+        applySavedResizeMode()
+        applySavedSpeed()
+        setupCastButton()
+        aniSkipManager.settingsChanged()
+        checkAndLoadTimestamps()
     }
 
     private fun applyResizeMode(mode: Int) {
@@ -1170,9 +1198,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         media.anime!!.selectedEpisode = selEp
         // M7A G2: unlinked playback records no resume anchor and never
         // enters continue-watching — per-id prefs stay synthetic-free.
-        if (!media.isUnlinkedPlayback()) {
+        if (!media.isUnlinkedPlayback() || media.format == "LOCAL") {
             PrefManager.setCustomVal("${media.id}_current_ep", selEp)
-
+        }
+        if (!media.isUnlinkedPlayback()) {
             val list = (PrefManager.getNullableCustomVal("continueAnimeList", listOf<Int>(), List::class.java) as List<Int>).toMutableList()
             val updated = continueListWith(list, media.id)
             PrefManager.setCustomVal("continueAnimeList", updated)
@@ -1271,25 +1300,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             val episodeName = ext.server.name.split("/").last()
             val directory = ani.dantotsu.download.DownloadsManager.getSubDirectory(this, ani.dantotsu.media.MediaType.ANIME, false, titleName, episodeName)
             if (directory != null) {
-                val file = directory.listFiles()?.firstOrNull {
-                    it.isFile && !it.name.orEmpty().contains("subtitle", ignoreCase = true) && !it.name.orEmpty().startsWith(".") &&
-                    (it.name?.endsWith(".mp4", ignoreCase = true) == true ||
-                     it.name?.endsWith(".mkv", ignoreCase = true) == true ||
-                     it.name?.endsWith(".webm", ignoreCase = true) == true ||
-                     it.name?.endsWith(".ts", ignoreCase = true) == true ||
-                     it.type?.startsWith("video/") == true)
-                } ?: directory.listFiles()?.firstOrNull {
-                    it.isFile && !it.name.orEmpty().contains("subtitle", ignoreCase = true) && !it.name.orEmpty().startsWith(".")
-                }
+                val file = directory.playableVideo()
                 if (file != null) {
                     video?.file?.url = file.uri.toString()
                 }
             }
         }
-        castManager.setupCastButton(
-            customCastButton, media, video, subtitle, hasExtSubtitles,
-            episodeTitleArr.getOrNull(currentEpisodeIndex) ?: episode.number
-        )
+        setupCastButton()
 
         torrentResolveJob?.cancel()
         torrentResolveJob = null
@@ -1431,6 +1448,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             coverUrl = media.cover,
             preferredSubLang = savedSubLang,
             fallbackSubLang = settingsSubtitleLanguage(),
+            chosenSubtitle = subtitle,
             embedUrl = extractor?.server?.embed?.url,
             audioTracks = extractor?.audioTracks ?: emptyList(),
             // Beta03: validated extension mpv per-file options (SourceKay etc.).
@@ -1469,12 +1487,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         applyResizeMode(isFullscreen)
         progressManager.rememberForContinue()
         playerManager.playbackCoordinator?.takeIf { !sentToCast }?.let { joinRoomWith(engine, it) }
-    }
-
-    private fun savedSpeed(): Float {
-        val speeds = PlaybackSpeedSelection.values(PrefManager.getVal(PrefName.CursedSpeeds))
-        val index = PrefManager.getCustomVal("${media.id}_speed", PrefManager.getVal<Int>(PrefName.DefaultSpeed))
-        return speeds[index.coerceIn(0, speeds.size - 1)]
     }
 
     /** Hands the player to the watch party; without a room nothing happens until one is joined. */
@@ -1688,11 +1700,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
 
     private var progressPillHideRunnable: Runnable? = null
 
-    fun showProgressSavedBadge(episodeNumber: Int) {
+    fun showProgressPill(message: String) {
         runOnUiThread {
             if (isFinishing || isDestroyed || !this::binding.isInitialized) return@runOnUiThread
             val pill = binding.progressSavedPill
-            binding.progressSavedText.text = getString(R.string.progress_saved_episode, episodeNumber)
+            binding.progressSavedText.text = message
             progressPillHideRunnable?.let { pill.removeCallbacks(it) }
             pill.animate().cancel()
             pill.alpha = 0f
@@ -1762,7 +1774,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (!this::episode.isInitialized) return false
         val offer = sheet.offer(episode.number, moreInList = currentEpisodeIndex + 1 < episodeArr.size) ?: return false
         val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
-        finaleWaits = inPip || binding.progressQuestion.isVisible
+        finaleWaits = inPip || trackingQuestion.isOpen
         if (!finaleWaits) sheet.show(offer, episode.number)
         return true
     }
@@ -1859,11 +1871,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
     }
 
-    /** Shows [dot] only while this has something to say. */
-    private fun TextView.dotBefore(dot: View) {
-        doAfterTextChanged { dot.isVisible = isVisible && !it.isNullOrEmpty() && animeTitle.text.isNotEmpty() }
-    }
-
     /** Looks up the show's themes (cache first) for the now-playing chip; no lookup offline. */
     private fun setupNowPlaying() {
         val view = playerView.findViewById<TextView>(R.id.exo_now_playing)
@@ -1921,6 +1928,21 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     /** The saved audio pick was applied (or the user picked) for the current engine. */
     private var audioChoiceRestored = false
 
+    private fun showAudioButton() {
+        exoAudioTrack.isVisible = currentTracks.count { it.type == TrackType.AUDIO } > 1 && PlayerButtons.Audio.shown
+    }
+
+    /** The look and the buttons can be changed in the settings while the video waits. */
+    private fun refreshControls() {
+        if (!this::playerDress.isInitialized || !playerDress.wear()) return
+        PlayerButtons.showPlaying(exoPlay, playIconPlaying == true)
+        exoSleepTimer.alpha = 1f
+        showSleepTimer(on = sleepTimer.mode != SleepTimer.Mode.Off)
+        partyUi.markButton()
+        showAudioButton()
+        if (this::aniSkipManager.isInitialized) aniSkipManager.showSkipButton()
+    }
+
     override fun onTracksChanged(tracks: List<PlayerTrack>) {
         currentTracks = tracks
         if (!themeMode && !audioChoiceRestored && this::media.isInitialized) {
@@ -1933,7 +1955,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val audioTracks = tracks.filter { it.type == TrackType.AUDIO }
         val subTracks = tracks.filter { it.type == TrackType.SUBTITLE }
 
-        exoAudioTrack.isVisible = audioTracks.size > 1 && PlayerButtons.Audio.shown
+        showAudioButton()
         exoAudioTrack.setOnClickListener {
             // Entry 0 turns the sound track off.
             val choices = listOf<PlayerTrack?>(null) + audioTracks
@@ -1967,6 +1989,10 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         exoBufferingIndicator.visibility = if (buffering) View.VISIBLE else View.GONE
         exoPlay.visibility = if (buffering) View.INVISIBLE else View.VISIBLE
         if (!buffering) showTorrentWait(null)
+        // Paused while it loaded: that was not shown then.
+        if (!buffering && playIconPlaying == true && this::playerManager.isInitialized &&
+            playerManager.playbackEngine?.playWhenReady == false
+        ) onIsPlayingChanged(false)
     }
 
     override fun onPlaybackStateChanged(state: PlaybackState) {
@@ -2640,7 +2666,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // subtitles or servers
             (supportFragmentManager.findFragmentByTag("dialog") as? androidx.fragment.app.DialogFragment)
                 ?.dismissAllowingStateLoss()
-            closeProgressQuestion()
+            if (!themeMode) trackingQuestion.hide()
             if (this::playerManager.isInitialized && playerManager.isInitialized) {
                 playerManager.playbackCoordinator?.setLifecycleSuppressed(false)
             }
@@ -2654,6 +2680,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 aniSkipManager.buttonsSuppressed = true
             }
         } else {
+            if (!themeMode) trackingQuestion.askAgain()
             // PiP closed while the activity is no longer visible: the user swiped the window
             // away (or tapped its close button), not "expand". Pause and keep the player, like
             // YouTube: opening the app again shows it paused where it was. Before, the sound
@@ -2903,7 +2930,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         title = themeAnime
         animeTitle.text = themeAnime
         videoInfo = playerView.findViewById(R.id.exo_video_info)
-        videoInfo.dotBefore(playerView.findViewById(R.id.exo_video_info_sep))
+        videoInfo.doAfterTextChanged { PlayerButtons.showInfoDot(playerView) }
         videoInfo.isVisible = true // songs report loading and errors here
         // Episode-only controls.
         listOf<View>(
@@ -2957,7 +2984,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         themeFailedPanel = playerView.findViewById(R.id.exo_theme_failed)
         themeCenter = playerView.findViewById(R.id.exo_center_cont)
         playerView.findViewById<View>(R.id.exo_theme_retry).setOnClickListener { playTheme(themeIndex) }
-        playerView.findViewById<View>(R.id.exo_theme_skip).setOnClickListener { playTheme(themeIndex + 1) }
+        playerView.findViewById<View>(R.id.exo_theme_skip).setOnClickListener { skipTheme() }
 
         themeFavourite = playerView.findViewById(R.id.exo_theme_favourite)
         themeFavourite.visibility = View.VISIBLE
@@ -2977,9 +3004,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             override fun onNothingSelected(parent: AdapterView<*>) {}
         }
         exoNext = playerView.findViewById(R.id.exo_next_ep)
-        exoNext.setOnClickListener { playTheme(themeIndex + 1) }
+        exoNext.setOnClickListener { skipTheme() }
         exoPrev = playerView.findViewById(R.id.exo_prev_ep)
-        exoPrev.setOnClickListener { playTheme(themeIndex - 1) }
+        exoPrev.setOnClickListener { playTheme((themeIndex - 1).coerceAtLeast(0)) }
 
         isFullscreen = PrefManager.getVal(PrefName.Resize)
         exoScreen.setOnClickListener {
@@ -3025,6 +3052,22 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         ThemeRepeat.OFF -> themeIndex + 1
     }
 
+    /**
+     * Repeating one song goes back to the start inside the player, without loading it again. Only
+     * switched on for its last seconds: a connection lost before that still ends it and is noticed.
+     */
+    private fun loopTheme(on: Boolean) {
+        if (on == themeLoops) return
+        themeLoops = on
+        playerManager.playbackEngine?.setLoop(on)
+    }
+
+    /** The next button: after the last song comes the first. */
+    private fun skipTheme() = playTheme(if (themeIndex < themeTracks.lastIndex || themeRadio) themeIndex + 1 else 0)
+
+    /** Shuffle ran dry: back to the first song, ready to play. The ended one is unloaded and would stay black. */
+    private fun backToFirstTheme() = playTheme(0, wait = true)
+
     private fun bindThemeButtons(animate: Boolean = false) {
         val track = themeTracks.getOrNull(themeIndex) ?: return
         val fav = ThemeFavourites.isFavourite(track.themeId)
@@ -3044,15 +3087,20 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun showThemeFailed(show: Boolean) {
         themeFailedPanel.visibility = if (show) View.VISIBLE else View.GONE
         themeCenter.visibility = if (show) View.INVISIBLE else View.VISIBLE
-        if (show) playerView.showController()
+        // the song before must not play on under the name of one that failed
+        if (show && themeSwitching && this::playerManager.isInitialized) playerManager.playbackEngine?.pause()
+        if (show) {
+            setBufferingState(false)
+            playerView.showController()
+        }
     }
 
     /**
      * Starts theme [index] at its first attempt, or at [attempt] when retrying it.
-     * Network attempts are checked with a one-byte request first, so a dead or
-     * rate-limiting CDN shows up in seconds instead of after mpv's 20 s timeout.
+     * A song that doesn't start is checked with a one-byte request, so a dead or rate-limiting
+     * CDN shows up in seconds instead of after mpv's 20 s timeout.
      */
-    private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L) {
+    private fun playTheme(index: Int, attempt: Int = 0, startMs: Long = 0L, wait: Boolean = false) {
         if (index == themeTracks.size && themeRadio) return radioNext(play = true)
         if (index !in themeTracks.indices) return
         themeJob?.cancel()
@@ -3060,13 +3108,22 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         val newTheme = attempt == 0 && (index != themeIndex || themePlan.isEmpty() || startMs == 0L)
         themeIndex = index
         themeAttempt = attempt
-        if (attempt == 0) themeLastPositionMs = startMs
+        themeSwitching = true
+        themeWaits = wait
+        // Paused now and not once it is loaded: play pressed meanwhile counts.
+        if (wait && attempt == 0) playerManager.playbackCoordinator?.pause()
+        themeLastPositionMs = startMs
+        val now = android.os.SystemClock.elapsedRealtime()
+        val skipping = attempt == 0 && now - themeChosenAtMs < THEME_SKIP_MS
+        if (attempt == 0) themeChosenAtMs = now
+        if (newTheme) clearTimes()
         val track = themeTracks[index]
         if (episodeTitle.selectedItemPosition != index) episodeTitle.setSelection(index)
         animeTitle.text = track.showTitle.ifBlank { themeAnime }
         bindThemeButtons()
         if (themeRadio && index >= themeTracks.lastIndex) radioNext(play = false)
         themeJob = lifecycleScope.launch {
+            if (skipping) delay(THEME_SKIP_MS)
             if (attempt == 0) {
                 // Audio only is chosen in the theme lists (Themes tab, Themes screen),
                 // unless the user explicitly tapped "Watch video" from the audio player.
@@ -3088,10 +3145,6 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             }
             val next = themePlan.getOrNull(attempt) ?: return@launch showThemeFailed(true)
             setThemeStatus(next, null)
-            if (ThemeReach.needsCheck(next.url)) {
-                val reach = ThemeReach.check(next.url, defaultHeaders)
-                if (reach != ThemeReachResult.Ok) return@launch onThemeFailed("check: $reach", reach)
-            }
             if (!(this@PlayerActivity::playerManager.isInitialized && playerManager.isInitialized)) {
                 // Nothing plays yet: when the player was left while the first theme was still
                 // loading, the media service can't start from the background, so it would play
@@ -3101,7 +3154,39 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             // Back while the theme was still loading: the screen is closing but still "started"
             // until its exit ends, and a theme started now would keep playing with no screen.
             if (isFinishing || isDestroyed) return@launch
-            loadTheme(track, next.url, themeLastPositionMs)
+            loadTheme(track, next.url, startMs)
+            if (!ThemeReach.needsCheck(next.url)) return@launch
+            fun started() = themeLastPositionMs > startMs || playerManager.playbackEngine?.playbackState is PlaybackState.Ready
+            delay(ThemeReach.CHECK_AFTER_MS)
+            if (started()) return@launch
+            val reach = ThemeReach.check(next.url, defaultHeaders)
+            // Playing already: whatever the check says, the song is there.
+            if (reach == ThemeReachResult.Ok || started()) return@launch
+            // What this load still reports no longer counts.
+            themeSwitching = true
+            onThemeFailed("check: $reach", reach)
+        }
+    }
+
+    /** The times and the bar still belong to the song before; the new one brings its own once it is loaded. */
+    private fun clearTimes() {
+        timeline.setPosition(0L)
+        timeline.setDuration(0L)
+        timeline.setBufferedPosition(0L)
+        exoPositionText.text = formatTime(0L)
+        exoDurationText.text = ""
+        playerView.findViewById<View>(R.id.exo_duration_sep)?.isVisible = false
+    }
+
+    /** mpv gave up without saying why; the answer decides how long the next attempt waits. */
+    private fun onThemeError(reason: String?) {
+        val url = themePlan.getOrNull(themeAttempt)?.url
+        if (url == null || !ThemeReach.needsCheck(url)) return onThemeFailed(reason)
+        themeSwitching = true
+        setBufferingState(true)
+        themeJob?.cancel()
+        themeJob = lifecycleScope.launch {
+            onThemeFailed(reason, ThemeReach.check(url, defaultHeaders).takeUnless { it == ThemeReachResult.Ok })
         }
     }
 
@@ -3122,6 +3207,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         // so the media session (and its notification) stays the same.
         val running = playerManager.playbackEngine.takeIf { playerManager.isInitialized }
         val engine = running ?: playerManager.initPlayer(startMs, 1f, themeListener)
+        engine.keepVideoWhenHidden = true
         if (running == null) startThemeService()
         val audio = ThemeQueue.isAudio(url)
         videoInfo.text = when {
@@ -3129,6 +3215,9 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             audio -> getString(R.string.theme_status_audio)
             else -> ""
         }
+        themeSwitching = false
+        themeStartMs = startMs
+        loopTheme(false)
         engine.loadMedia(
             PlaybackRequest(
                 uri = url,
@@ -3140,7 +3229,8 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 sourceClass = if (url.startsWith("content://")) PlaybackSourceClass.CONTENT_FD else PlaybackSourceClass.DIRECT_HTTP,
             )
         )
-        playerManager.playbackCoordinator?.play() ?: engine.play()
+        if (themeWaits) playerView.showController()
+        else playerManager.playbackCoordinator?.play() ?: engine.play()
         playerManager.media3PlayerAdapter?.refresh()
         applyResizeMode(isFullscreen)
     }
@@ -3157,7 +3247,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             videoInfo.text = ""
             showThemeFailed(true)
             // In a queue, move on after a moment; Retry stays on screen until then.
-            if (index < themeTracks.lastIndex || themeRadio) {
+            if (!themeWaits && (index < themeTracks.lastIndex || themeRadio)) {
                 themeJob = lifecycleScope.launch {
                     delay(5_000L)
                     if (themeIndex == index && !isDestroyed) playTheme(index + 1)
@@ -3166,10 +3256,11 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
             return
         }
         setThemeStatus(next, reach)
+        setBufferingState(true)
         val resumeAt = themeLastPositionMs
         themeJob = lifecycleScope.launch {
             delay(ThemeQueue.delayFor(next, reach))
-            if (themeIndex == index && !isDestroyed) playTheme(index, nextAttempt, resumeAt)
+            if (themeIndex == index && !isDestroyed) playTheme(index, nextAttempt, resumeAt, themeWaits)
         }
     }
 
@@ -3177,7 +3268,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
     private fun radioNext(play: Boolean) {
         if (themeRadioJob?.isActive == true && !play) return
         if (!ThemeRadioSession.active) {
-            if (play) showThemeFailed(true)
+            if (play) radioOver()
             return
         }
         if (play) videoInfo.text = getString(R.string.themes_finding)
@@ -3188,6 +3279,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                 if (play) {
                     videoInfo.text = ""
                     toast(getString(R.string.themes_none_found))
+                    radioOver()
                 }
                 return@launch
             }
@@ -3198,9 +3290,19 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         }
     }
 
+    /** Shuffle found nothing more; a song that still plays goes on. */
+    private fun radioOver() {
+        if (playerManager.playbackEngine?.playbackState is PlaybackState.Ended) backToFirstTheme()
+    }
+
     private val themeListener = object : PlaybackListener {
         override fun onPositionChanged(positionMs: Long, durationMs: Long) {
+            if (themeSwitching) return
             if (positionMs > 0L) themeLastPositionMs = positionMs
+            loopTheme(
+                themeRepeat == ThemeRepeat.ONE && sleepTimer.mode != SleepTimer.Mode.EndOfEpisode &&
+                    themeStartMs == 0L && ThemeQueue.nearEnd(positionMs, durationMs)
+            )
             this@PlayerActivity.onPositionChanged(positionMs, durationMs)
         }
 
@@ -3212,6 +3314,7 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         override fun onVideoSizeChanged(width: Int, height: Int) = this@PlayerActivity.onVideoSizeChanged(width, height)
 
         override fun onPlaybackStateChanged(state: PlaybackState) {
+            if (themeSwitching) return
             setBufferingState(state is PlaybackState.Buffering)
             when (state) {
                 is PlaybackState.Ended -> {
@@ -3223,10 +3326,13 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
                     else if (sleepTimer.onEpisodeEnded()) {
                         showSleepTimer(on = false)
                         toast(getString(R.string.sleep_timer_stopped))
+                        playTheme(nextThemeIndex().takeIf { it in themeTracks.indices } ?: 0, wait = true)
                     }
-                    else playTheme(nextThemeIndex())
+                    else if (nextThemeIndex() in themeTracks.indices || themeRadio) playTheme(nextThemeIndex())
+                    // Repeat is off and the list is over.
+                    else finish()
                 }
-                is PlaybackState.Error -> onThemeFailed(state.error.message)
+                is PlaybackState.Error -> onThemeError(state.error.message)
                 else -> Unit
             }
         }

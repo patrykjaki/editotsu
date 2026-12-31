@@ -145,14 +145,14 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
             )
         }
         if (subCount > 0) {
-            appendIcon(R.drawable.ic_sub_cc_outline_24)
+            appendIcon(R.drawable.ic_round_subtitles_24)
             sb.append(" $subCount")
         }
         if (subCount > 0 && dubCount > 0) {
             sb.append("  |  ")
         }
         if (dubCount > 0) {
-            appendIcon(R.drawable.ic_dub_mic_outline_24)
+            appendIcon(R.drawable.ic_round_mic_24)
             sb.append(" $dubCount")
         }
         val plain = buildString {

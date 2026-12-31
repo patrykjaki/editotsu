@@ -11,6 +11,8 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.Selected
 import ani.dantotsu.media.SelectedSource
+import ani.dantotsu.download.SavedCopy
+import ani.dantotsu.download.setSavedCopy
 import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.media.anime.PlayerActivity
 import ani.dantotsu.media.anime.player.EpisodeResumeKeys
@@ -291,7 +293,11 @@ class OneTapPlayCoordinator(
         var resolvedViaRecovery = false
         var noMatch = false
 
-        if (plan.isDownloadedSource) {
+        val saved = if (plan.isDownloadedSource) null else SavedCopy.extractor(playMedia, ep)
+        if (saved != null) {
+            ep.setSavedCopy(saved)
+            chosenExtractor = saved
+        } else if (plan.isDownloadedSource) {
             val all = loadAllExtractors(parser, link, ep.extra, sEpisode)
             val first = all.firstOrNull { it.videos.isNotEmpty() }
             if (first != null) {

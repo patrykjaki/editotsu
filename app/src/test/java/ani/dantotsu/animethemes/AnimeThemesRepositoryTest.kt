@@ -569,4 +569,58 @@ class AnimeThemesRepositoryTest {
             assertEquals("Coroutine cancelled", e.message)
         }
     }
+
+    @Test
+    fun oldListIsShownWhileAnimeThemesIsDown() = runBlocking {
+        val anime = AnimeThemesAnimeDto(
+            id = 400,
+            slug = "saved",
+            animethemes = listOf(AnimeThemesThemeDto(id = 1, type = "OP", sequence = 1, slug = "OP1")),
+        )
+        val api = FakeAnimeThemesApiClient().apply {
+            aniListResult = AnimeThemesApiResult.Success(AnimeThemesGraphQLResponse(data = AnimeThemesDataResponse(listOf(anime))))
+        }
+        fun repo() = AnimeThemesRepository(
+            api = api,
+            cacheDirProvider = { tempCacheDir },
+            atomicFileWriterFactory = { file -> StandaloneAtomicFileWriter(file) },
+        )
+        repo().lookup(400, null)
+        // A year later, and after another show was saved.
+        val file = File(tempCacheDir, AnimeThemesRepository.CACHE_FILE_NAME)
+        file.writeText(file.readText().replace(Regex("\"timestamp\":\\d+"), "\"timestamp\":1"))
+        repo().lookup(401, null)
+
+        api.aniListResult = AnimeThemesApiResult.Failure(ApiFailureReason.NETWORK_ERROR, "HTTP 503")
+        val calls = api.aniListCallCount
+        assertTrue(repo().lookup(400, null) is ThemesLookup.Found)
+        assertEquals("it still asked first", calls + 1, api.aniListCallCount)
+        assertTrue("also after Retry", repo().lookup(400, null, forceRefresh = true) is ThemesLookup.Found)
+        assertEquals("nothing saved", ThemesLookup.Failed, repo().lookup(402, null))
+    }
+
+    @Test
+    fun busyServerIsAskedAgainAFewTimes() {
+        assertNull("answered", AnimeThemesApi.retryWaitMs(200, null, 0))
+        assertNull("a wrong question stays wrong", AnimeThemesApi.retryWaitMs(400, null, 0))
+        assertEquals(2_000L, AnimeThemesApi.retryWaitMs(503, null, 0))
+        assertEquals("as long as it asks", 9_000L, AnimeThemesApi.retryWaitMs(429, "9", 0))
+        assertNull("not a minute", AnimeThemesApi.retryWaitMs(429, "60", 0))
+        assertNull("not forever", AnimeThemesApi.retryWaitMs(503, null, 2))
+    }
+
+    @Test
+    fun onlySingersAreNamed() {
+        fun person(name: String, role: String?) =
+            AnimeThemesPerformanceDto(role = role, artist = AnimeThemesArtistDto(1, AnimeThemesArtistNameDto(name)))
+        assertEquals("LiSA", AnimeThemesRepository.formatArtistDisplay(listOf(person("LiSA", "Performance"), person("Writer", "Lyrics"))))
+        assertEquals("LiSA", AnimeThemesRepository.formatArtistDisplay(listOf(person("LiSA", null))))
+    }
+
+    @Test
+    fun asksWithTheCurrentNames() {
+        val query = AnimeThemesApi.QUERY_GET_ANIME_THEMES
+        listOf("findAnimeByExternalSite: filterAnimeByExternalSite(", "animethemes: themes {", "performances: staff {", "animethemeentries: entries {")
+            .forEach { assertTrue(it, it in query) }
+    }
 }

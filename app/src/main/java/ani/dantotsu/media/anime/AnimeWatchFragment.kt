@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.media.EpisodeOrder
 import ani.dantotsu.media.refreshed
 import ani.dantotsu.media.DownloadBroadcast
@@ -32,6 +33,7 @@ import ani.dantotsu.R
 import ani.dantotsu.addons.download.DownloadAddonManager
 import ani.dantotsu.databinding.FragmentMediaSourceBinding
 import ani.dantotsu.download.DownloadedType
+import ani.dantotsu.download.SavedCopy
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.download.DownloadsManager.Companion.getSubDirectory
@@ -415,7 +417,8 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
             media = media,
             i = targetKey,
             manager = fm,
-            forcePicker = forcePicker,
+            // nothing remembered to stream is no reason to ask when the file is here
+            forcePicker = forcePicker && episodes[targetKey]?.let { SavedCopy.of(media, it) } == null,
         )
     }
 
@@ -611,7 +614,7 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                 AnimeDownloaderService.AnimeDownloadTask.getTaskName(media.mainName(), i)
             )
         }
-        requireContext().sendBroadcast(cancelIntent)
+        requireContext().sendToApp(cancelIntent)
 
         // Remove partial files from the manager
         downloadManager.removeDownload(
@@ -840,6 +843,11 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
 
         if (this::media.isInitialized && this::headerAdapter.isInitialized) {
             subscribed = headerAdapter.subscribe.refreshed(media.id, currentSourceName(), subscribed)
+            // back from the player: another episode may be the one to continue, further along
+            if (!continueEp && episodeAdapter.arr.isNotEmpty() && !media.anime?.episodes.isNullOrEmpty()) {
+                headerAdapter.handleEpisodes()
+                episodeAdapter.notifyItemRangeChanged(0, episodeAdapter.arr.size, EpisodeAdapter.PAYLOAD_REBIND)
+            }
         }
     }
 

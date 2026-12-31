@@ -52,4 +52,12 @@ class MalListSyncWriteTest {
         val main = Entry(idMal = 1, title = "Show", status = "COMPLETED", progress = 12, score = 7)
         assertEquals("7", send(main, null)["score"])
     }
+
+    @Test
+    fun `a login that ran out during a sync is a failure, not a success`() {
+        MAL.token = null
+        val main = Entry(idMal = 1, title = "Show", status = "COMPLETED", progress = 12, score = 8)
+        val change = Change(true, main, null, emptyList(), 12)
+        assertEquals(MalListSync.Outcome.FAILED, runBlocking { MalListSync.tryWrite(change, Side.ANILIST) })
+    }
 }

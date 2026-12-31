@@ -17,12 +17,11 @@ import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.DatePickerFragment
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.PendingProgressRules
-import ani.dantotsu.connections.PendingProgressStore
 import ani.dantotsu.connections.PendingProgressUpdate
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.FuzzyDate
 import ani.dantotsu.connections.mal.MAL
+import ani.dantotsu.connections.saveListEdit
 import ani.dantotsu.databinding.BottomSheetMediaListBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.loadImage
@@ -359,16 +358,13 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                 val notes = notesText?.ifEdited(media!!.notes.orEmpty())
                                 val startDate = startD.ifEdited(media!!.userStartedAt)
                                 val endDate = endD.ifEdited(media!!.userCompletedAt)
-                                var anilistOk = true
-                                var malOk = true
-                                var anilistAttempted = false
-                                var malAttempted = false
-                                if (rescueMode) {
-                                    val pending = PendingProgressUpdate(
+                                val customLists = media?.inCustomListsOf?.mapNotNull { if (it.value) it.key else null }
+                                saveSucceeded = saveListEdit(
+                                    PendingProgressUpdate(
                                         mediaId = media!!.id,
                                         idMAL = media!!.idMAL,
                                         isAnime = media!!.anime != null,
-                                        progress = progress ?: 0,
+                                        progress = progress ?: media!!.userProgress ?: 0,
                                         status = status,
                                         score = score,
                                         rewatch = rewatch,
@@ -376,42 +372,36 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                                         isPrivate = media?.isListPrivate ?: false,
                                         startDate = startDate,
                                         endDate = endDate,
-                                        customLists = media?.inCustomListsOf
-                                            ?.mapNotNull { if (it.value) it.key else null },
-                                    )
-                                    PendingProgressStore.update { PendingProgressRules.editByHand(it, pending) }
-                                } else {
-                                    anilistAttempted = true
-                                    anilistOk = Anilist.mutation.editList(
-                                        mediaID = media!!.id,
-                                        progress = progress,
-                                        progressVolumes = progressVolumes,
-                                        score = score,
-                                        repeat = rewatch,
-                                        notes = notes,
-                                        status = status,
-                                        private = media?.isListPrivate ?: false,
-                                        startedAt = startDate,
-                                        completedAt = endDate,
-                                        customList = media?.inCustomListsOf?.mapNotNull { if (it.value) it.key else null }
-                                    )
-                                }
-                                if (ani.dantotsu.connections.malUpdatesEnabled() && MAL.token != null && media?.idMAL != null) {
-                                    malAttempted = true
-                                    malOk = MAL.query.editList(
-                                        media!!.idMAL,
-                                        media!!.anime != null,
-                                        progress,
-                                        malScore,
-                                        status,
-                                        rewatch,
-                                        startDate,
-                                        endDate
-                                    )
-                                }
-                                saveSucceeded = (!anilistAttempted && !malAttempted) ||
-                                    (anilistAttempted && anilistOk) ||
-                                    (malAttempted && malOk)
+                                        customLists = customLists,
+                                    ),
+                                    toAniList = {
+                                        Anilist.mutation.editList(
+                                            mediaID = media!!.id,
+                                            progress = progress,
+                                            progressVolumes = progressVolumes,
+                                            score = score,
+                                            repeat = rewatch,
+                                            notes = notes,
+                                            status = status,
+                                            private = media?.isListPrivate ?: false,
+                                            startedAt = startDate,
+                                            completedAt = endDate,
+                                            customList = customLists,
+                                        )
+                                    },
+                                    toMal = {
+                                        MAL.query.editList(
+                                            media!!.idMAL,
+                                            media!!.anime != null,
+                                            progress,
+                                            malScore,
+                                            status,
+                                            rewatch,
+                                            startDate,
+                                            endDate,
+                                        )
+                                    },
+                                )
                             }
                         }
                         if (!saveSucceeded) {

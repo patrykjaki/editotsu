@@ -26,8 +26,13 @@ import eu.kanade.tachiyomi.extension.InstallStep
 import eu.kanade.tachiyomi.extension.installer.Installer
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import rx.Observable
 import rx.android.schedulers.AndroidSchedulers
+import tachiyomi.core.util.lang.launchIO
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -148,9 +153,11 @@ class ExtensionInstaller(private val context: Context) {
             }
     }
 
-    private fun getDownloadFile(downloadId: Long): File? {
+    private val privateInstalls = Mutex()
+
+    private fun getDownloadFile(downloadId: Long, found: Uri): File? {
         return try {
-            val uri = downloadManager.getUriForDownloadedFile(downloadId) ?: return null
+            val uri = downloadManager.getUriForDownloadedFile(downloadId) ?: found
             val tempFile = File(context.cacheDir, "temp_install_$downloadId.apk")
             context.contentResolver.openInputStream(uri)?.use { input ->
                 tempFile.outputStream().use { output ->
@@ -173,17 +180,22 @@ class ExtensionInstaller(private val context: Context) {
         var installer = extensionInstaller.get()
         if (installer == BasePreferences.ExtensionInstaller.PRIVATE || installPrivateExtension(type)) {
             if (type is MediaType) {
-                try {
-                    val file = getDownloadFile(downloadId)
-                    if (file != null && ExtensionLoader.installPrivateExtensionFile(context, file, type)) {
-                        updateInstallStep(downloadId, InstallStep.Installed)
-                    } else {
-                        updateInstallStep(downloadId, InstallStep.Error)
+                // Copies and checks a whole apk; one after the other, off the main thread.
+                launchIO {
+                    val installed = privateInstalls.withLock {
+                        val file = getDownloadFile(downloadId, uri)
+                        try {
+                            file != null && ExtensionLoader.installPrivateExtensionFile(context, file, type)
+                        } catch (e: Exception) {
+                            Logger.log("Failed to install private extension: $e")
+                            false
+                        } finally {
+                            file?.delete()
+                        }
                     }
-                    file?.delete()
-                } catch (e: Exception) {
-                    Logger.log("Failed to install private extension: $e")
-                    updateInstallStep(downloadId, InstallStep.Error)
+                    withContext(Dispatchers.Main) {
+                        updateInstallStep(downloadId, if (installed) InstallStep.Installed else InstallStep.Error)
+                    }
                 }
                 return
             } else {
@@ -218,6 +230,7 @@ class ExtensionInstaller(private val context: Context) {
                         toast(context.getString(R.string.error_msg, e.message))
                     }
                     Logger.log(e)
+                    updateInstallStep(downloadId, InstallStep.Error)
                 }
             }
         }

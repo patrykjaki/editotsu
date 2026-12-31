@@ -4,6 +4,7 @@ import `is`.xyz.mpv.MPVNode
 import ani.dantotsu.media.anime.player.ExternalSubtitle
 import kotlin.collections.ArrayDeque
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -425,12 +426,12 @@ class SubtitleSelectionEngineTest {
         engine.selectSubtitleTrack(null)
         drain()
         assertEquals(SubtitleSelection.Off, engine.getCurrentSubtitleSelection())
-        assertEquals("no", fake.stringProperties["sid"])
+        assertEquals("no", fake.stringProperties["sub-visibility"])
 
         emitTrackList(sub(5, selected = true, lang = "eng"))
         drain()
         assertEquals(SubtitleSelection.Off, engine.getCurrentSubtitleSelection())
-        assertEquals("no", fake.stringProperties["sid"])
+        assertEquals("no", fake.stringProperties["sub-visibility"])
     }
 
     // --- P1: FILE_LOADED with mpv auto-selected default still respects Off ---
@@ -530,5 +531,30 @@ class SubtitleSelectionEngineTest {
         drain()
         assertEquals(SubtitleSelection.Track(41), engine.getCurrentSubtitleSelection())
         assertEquals(41, fake.intProperties["sid"])
+    }
+
+    /** Off dropped the loaded subtitles, so the same track took seconds to come back on a torrent. */
+    @Test
+    fun offAndOnAgainKeepsTheTrackLoaded() {
+        loadAndStart(PlaybackRequest(uri = "https://cdn.anime.com/ep1.mkv", preferredSubLang = "eng"), 10L)
+        emitTrackList(sub(5, selected = true, lang = "eng"), sub(6, lang = "spa"))
+        drain()
+
+        engine.selectSubtitleTrack(null)
+        drain()
+        assertEquals("no", fake.stringProperties["sub-visibility"])
+        assertNotEquals("no", fake.stringProperties["sid"])
+        assertNull(engine.currentSnapshot.selectedSubtitleTrackId)
+        assertTrue(engine.currentSnapshot.tracks.none { it.selected })
+
+        engine.selectSubtitleTrack(5)
+        drain()
+        assertEquals("yes", fake.stringProperties["sub-visibility"])
+        assertEquals(5, engine.currentSnapshot.selectedSubtitleTrackId)
+
+        // The next episode starts with visible subtitles, whatever this one ended with.
+        engine.selectSubtitleTrack(null)
+        loadAndStart(PlaybackRequest(uri = "https://cdn.anime.com/ep2.mkv"), 11L)
+        assertEquals("yes", fake.stringProperties["sub-visibility"])
     }
 }

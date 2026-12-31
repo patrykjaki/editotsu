@@ -14,6 +14,7 @@ import androidx.core.graphics.drawable.IconCompat
 import ani.dantotsu.MainActivity
 import ani.dantotsu.R
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.isOnline
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.themes.ThemeManager
@@ -42,6 +43,7 @@ object AppShortcuts {
     /** The page a shortcut opens on top of the main screen; Search is a tab of it, so it has none. */
     fun page(context: Context, incoming: Intent): Intent? = when (incoming.getStringExtra(EXTRA)) {
         CALENDAR -> NavTab.CALENDAR.intent(context)
+            .takeIf { isOnline(context) && !PrefManager.getVal<Boolean>(PrefName.OfflineMode) }
         DOWNLOADS -> NavTab.DOWNLOADS.intent(context)
         else -> null
     }

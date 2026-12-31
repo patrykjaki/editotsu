@@ -213,6 +213,9 @@
         <item name="android:paddingTop">0dp</item>
         <item name="android:paddingBottom">0dp</item>
         <item name="android:textAppearance">@style/TextAppearance.Editotsu.Chip</item>
+        <!-- the button style's own font wins over the text appearance -->
+        <item name="android:fontFamily">@font/poppins_semi_bold</item>
+        <item name="fontFamily">@font/poppins_semi_bold</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:textColor">@color/segment_content</item>
         <item name="iconTint">@color/segment_content</item>

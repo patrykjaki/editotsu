@@ -66,8 +66,17 @@ sealed class ReaderItem {
         val fromChapter: MangaChapter,
         val toChapter: MangaChapter?,
         var isLoading: Boolean = false,
-        val isPrevious: Boolean = false
-    ) : ReaderItem()
+        val isPrevious: Boolean = false,
+        var failed: Boolean = false,
+    ) : ReaderItem() {
+        /** True when the page between the chapters has to be drawn again. */
+        fun loadChanged(nowFailed: Boolean): Boolean {
+            if (failed == nowFailed) return false
+            failed = nowFailed
+            isLoading = !nowFailed
+            return true
+        }
+    }
 }
 
 abstract class BaseImageAdapter(
@@ -108,6 +117,15 @@ abstract class BaseImageAdapter(
         }
     }
 
+    /** Shows a retry on the page before [chapter] when it couldn't load, the loader again while it tries. */
+    fun showLoad(chapter: MangaChapter, failed: Boolean) {
+        items.forEachIndexed { i, item ->
+            if (item is ReaderItem.Transition && item.toChapter?.uniqueNumber() == chapter.uniqueNumber() &&
+                item.loadChanged(failed)
+            ) notifyItemChanged(i)
+        }
+    }
+
     open fun appendChapter(nextChap: MangaChapter, afterNextChap: MangaChapter? = null) {}
 
     open fun prependChapter(prevChap: MangaChapter, beforePrevChap: MangaChapter? = null): Int = 0
@@ -139,6 +157,17 @@ abstract class BaseImageAdapter(
         val binding: ItemChapterTransitionBinding
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(transition: ReaderItem.Transition) {
+            bindChapters(transition)
+            val next = transition.toChapter ?: return
+            if (!transition.failed || settings.layout == CurrentReaderSettings.Layouts.PAGED) return
+            binding.transitionNextButton.visibility = View.VISIBLE
+            binding.transitionNextButton.text = itemView.context.getString(R.string.retry)
+            binding.transitionNextButton.setIconResource(R.drawable.ic_round_refresh_24)
+            binding.transitionNextButton.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_START
+            binding.transitionNextButton.setOnClickListener { activity.retryChapter(next, transition.isPrevious) }
+        }
+
+        private fun bindChapters(transition: ReaderItem.Transition) {
             if (settings.layout != CurrentReaderSettings.Layouts.PAGED) {
                 if (settings.direction == CurrentReaderSettings.Directions.LEFT_TO_RIGHT ||
                     settings.direction == CurrentReaderSettings.Directions.RIGHT_TO_LEFT

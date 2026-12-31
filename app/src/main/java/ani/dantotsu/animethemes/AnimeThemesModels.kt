@@ -72,6 +72,8 @@ data class AnimeThemesSongDto(
 
 @Serializable
 data class AnimeThemesPerformanceDto(
+    /** "Performance" for who sings; others wrote or arranged the song. */
+    val role: String? = null,
     val relevance: Int? = null,
     val alias: String? = null,
     @SerialName("as") val asAlias: String? = null,

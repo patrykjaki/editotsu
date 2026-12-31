@@ -5,6 +5,7 @@ import ani.dantotsu.okHttpClient
 import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.JsonArray
@@ -35,9 +36,10 @@ object AnimeThemesApi : AnimeThemesApiClient {
             .build()
     }
 
+    // The names before a colon are ours, so a field AnimeThemes renames changes only this text.
     const val QUERY_GET_ANIME_THEMES = """
 query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
-    findAnimeByExternalSite(site: ${'$'}site, id: ${'$'}id) {
+    findAnimeByExternalSite: filterAnimeByExternalSite(site: ${'$'}site, id: ${'$'}id) {
         id
         slug
         title {
@@ -46,7 +48,7 @@ query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
         year
         season
         format
-        animethemes {
+        animethemes: themes {
             id
             type
             sequence
@@ -56,7 +58,8 @@ query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
                 title {
                     romaji
                 }
-                performances {
+                performances: staff {
+                    role
                     relevance
                     alias
                     as
@@ -76,7 +79,7 @@ query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
                     }
                 }
             }
-            animethemeentries {
+            animethemeentries: entries {
                 id
                 version
                 episodes
@@ -104,6 +107,13 @@ query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
     }
 }
 """
+
+    /** How long to wait before asking again when AnimeThemes is busy or restarting; null = don't. */
+    internal fun retryWaitMs(code: Int, retryAfter: String?, attempt: Int): Long? {
+        if (attempt >= 2 || (code != 429 && code !in 500..599)) return null
+        val asked = ThemeReach.retryAfterSeconds(retryAfter)?.times(1_000L) ?: 0L
+        return maxOf(asked, 2_000L + attempt * 4_000L).takeIf { it <= 20_000L }
+    }
 
     /**
      * Executes the GraphQL findAnimeByExternalSite query for site and externalId.
@@ -138,7 +148,16 @@ query GetAnimeThemesByExternalId(${'$'}site: ResourceSite!, ${'$'}id: [Int!]) {
                     .build()
                 // Not cached by OkHttp; the repository keeps its own cache. await() cancels the
                 // call when the coroutine is cancelled, so no thread waits out the call timeout.
-                val responseText = httpClient.newCall(request).await().use { response ->
+                var attempt = 0
+                var answer = httpClient.newCall(request).await()
+                while (true) {
+                    val waitMs = retryWaitMs(answer.code, answer.header("Retry-After"), attempt) ?: break
+                    answer.close()
+                    delay(waitMs)
+                    attempt++
+                    answer = httpClient.newCall(request).await()
+                }
+                val responseText = answer.use { response ->
                     if (!response.isSuccessful) {
                         Logger.log("AnimeThemesApi: HTTP ${response.code} for site=$site id=$externalId")
                         return@withContext AnimeThemesApiResult.Failure(

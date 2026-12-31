@@ -38,6 +38,9 @@ object LivelyControls {
     private const val TEXT_PILL = 0xB8141416.toInt() // these show over the bare picture
     private const val PILL_EDGE = 0x33FFFFFF
 
+    /** What [iconPills] gives other margins. */
+    val moved = setOf(R.id.exo_top_actions, R.id.exo_bottom_row, R.id.exo_timeline_cont, R.id.exo_skip_cont, R.id.exo_skip_timestamp)
+
     /** Dresses the freshly inflated controls. */
     fun dress(player: View) {
         val accent = DarkOverlay.accent(player.context)
@@ -188,6 +191,7 @@ object LivelyControls {
 
 /** Marks a button of the icon rows whose function is on; only the lively look shows it. */
 fun ImageButton.showActive(on: Boolean) {
+    setTag(R.id.player_button_active, on)
     if (!PlayerLook.worn.lively) return
     val accent = DarkOverlay.accent(context)
     backgroundTintList = null

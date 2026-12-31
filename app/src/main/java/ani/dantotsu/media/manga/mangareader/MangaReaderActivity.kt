@@ -35,13 +35,13 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import android.widget.AdapterView
-import android.widget.CheckBox
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.math.MathUtils.clamp
 import androidx.core.view.GestureDetectorCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -59,6 +59,7 @@ import androidx.viewpager2.widget.ViewPager2
 import ani.dantotsu.GesturesListener
 import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
+import ani.dantotsu.others.TrackingQuestion
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.crashlytics.CrashlyticsInterface
 import ani.dantotsu.connections.discord.rpc.DiscordPresenceOwnership
@@ -330,7 +331,7 @@ class MangaReaderActivity : AppCompatActivity() {
                 updateProgress(media, chapter)
                 finish()
             } else {
-                progress { finish() }
+                progress(leaving = true) { finish() }
             }
         }
 
@@ -435,10 +436,12 @@ class MangaReaderActivity : AppCompatActivity() {
             ?.takeIf { it.isNotBlank() && PrefManager.getVal(PrefName.ShowSource) }
         binding.mangaReaderTitle.text = listOfNotNull(media.userPreferredName, source).joinToString(" · ")
 
-        chaptersArr = chapters.keys.toList()
+        // A source may list a chapter once per version; read each once.
+        val order = chapters.values.toList().readOnce(chapter)
+        chaptersArr = order.map { it.uniqueNumber() }
         currentChapterIndex = chaptersArr.indexOf(media.manga!!.selectedChapter!!.uniqueNumber())
 
-        chaptersTitleArr = ArrayList(chapters.values.map { it.displayName() })
+        chaptersTitleArr = ArrayList(order.map { it.displayName() })
 
         showProgressDialog =
             if (PrefManager.getVal(PrefName.AskIndividualReader)) PrefManager.getCustomVal(
@@ -453,6 +456,8 @@ class MangaReaderActivity : AppCompatActivity() {
                 "${media.id}_${chaptersArr[currentChapterIndex]}",
                 currentChapterPage
             )
+            // still here until the other chapter has loaded
+            binding.mangaReaderChapterSelect.setSelection(currentChapterIndex)
             ChapterLoaderDialog.newInstance(chapters[chaptersArr[index]]!!)
                 .show(supportFragmentManager, "dialog")
         }
@@ -1399,7 +1404,7 @@ class MangaReaderActivity : AppCompatActivity() {
             val nextKey = chaptersArr.getOrNull(currentChapterIndex + 1)
             val nextChapter = nextKey?.let { chapters[it] }
             val selected = media.selected
-            if (nextChapter != null && selected != null) {
+            if (nextChapter != null && selected != null && mayLoad(nextChapter)) {
                 scope.launch(Dispatchers.IO) {
                     loading = true
                     try {
@@ -1412,11 +1417,7 @@ class MangaReaderActivity : AppCompatActivity() {
         }
     }
 
-    private fun progress(runnable: Runnable) {
-        progress(false, runnable)
-    }
-
-    private fun progress(forceComplete: Boolean, runnable: Runnable) {
+    private fun progress(forceComplete: Boolean = false, leaving: Boolean = false, runnable: Runnable) {
         val chapterCompleted = forceComplete || (maxChapterPage > 0 && maxChapterPage - currentChapterPage <= 1)
         if (!chapterCompleted) {
             runnable.run()
@@ -1425,16 +1426,17 @@ class MangaReaderActivity : AppCompatActivity() {
         maybeHandleSubscriptionAfterChapterCompletion()
         val selectedChap = media.manga?.selectedChapter?.number ?: if (this@MangaReaderActivity::chapter.isInitialized) chapter.number else null
         val chapNumStr = selectedChap?.let { MediaNameAdapter.findChapterNumber(it)?.toString() } ?: selectedChap ?: ""
-        syncChapterProgress(chapNumStr, runnable)
+        syncChapterProgress(chapNumStr, leaving, runnable)
     }
 
     /**
      * Sends tracker progress for a finished chapter through the shared gate
      * (login, "ask individually", incognito, per-title and adult settings),
      * then runs [then]. Used by the chapter buttons and by the continuous-mode
-     * chapter boundary.
+     * chapter boundary. The question waits on a card while the reading goes on;
+     * only when the reader is [leaving] it has to be answered first.
      */
-    private fun syncChapterProgress(chapNumStr: String, then: Runnable) {
+    private fun syncChapterProgress(chapNumStr: String, leaving: Boolean, then: Runnable) {
         showProgressDialog =
             if (PrefManager.getVal(PrefName.AskIndividualReader)) PrefManager.getCustomVal(
                 "${media.id}_progressDialog",
@@ -1450,30 +1452,23 @@ class MangaReaderActivity : AppCompatActivity() {
         )
         when (action) {
             ChapterProgressSync.ASK -> {
-                val dialogView = layoutInflater.inflate(R.layout.item_custom_dialog, null)
-                val checkbox = dialogView.findViewById<CheckBox>(R.id.dialog_checkbox)
-                checkbox.text = getString(R.string.dont_ask_again, media.userPreferredName)
-                checkbox.setOnCheckedChangeListener { _, isChecked ->
-                    PrefManager.setCustomVal("${media.id}_progressDialog", !isChecked)
-                    showProgressDialog = !isChecked
-                }
-                customAlertDialog().apply {
-                    setTitle(R.string.title_update_progress)
-                    setCustomView(dialogView)
-                    setCancelable(false)
-                    setPosButton(R.string.yes) {
-                        PrefManager.setCustomVal("${media.id}_save_progress", true)
-                        if (chapNumStr.isNotEmpty()) {
-                            updateProgress(media, chapNumStr)
-                        }
+                val save = { if (chapNumStr.isNotEmpty()) updateProgress(media, chapNumStr) }
+                if (leaving) {
+                    fun answer(yes: Boolean) {
+                        TrackingQuestion.remember(media.id, yes)
+                        if (yes) save()
                         then.run()
                     }
-                    setNegButton(R.string.no) {
-                        PrefManager.setCustomVal("${media.id}_save_progress", false)
-                        then.run()
+                    customAlertDialog().apply {
+                        setTitle(R.string.auto_update_reader)
+                        setCancelable(false)
+                        setPosButton(R.string.yes) { answer(true) }
+                        setNegButton(R.string.no) { answer(false) }
+                        show()
                     }
-                    setOnCancelListener { hideSystemBars() }
-                    show()
+                } else {
+                    trackingQuestion.ask(save)
+                    then.run()
                 }
             }
 
@@ -1486,6 +1481,15 @@ class MangaReaderActivity : AppCompatActivity() {
 
             ChapterProgressSync.NONE -> then.run()
         }
+    }
+
+    private val trackingQuestion by lazy {
+        // below the top bar, whether that shows or not
+        val bars = ViewCompat.getRootWindowInsets(binding.root)?.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+        )?.top ?: 0
+        binding.trackingQuestion.root.updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = bars + 76f.px }
+        TrackingQuestion(binding.trackingQuestion, media.id, R.string.auto_update_reader)
     }
 
     private var lastSubscriptionPromptChapter: String? = null
@@ -1742,10 +1746,29 @@ class MangaReaderActivity : AppCompatActivity() {
         previousChapterIndex(index, chaptersArr.size)?.let { chapters[chaptersArr[it]] }
 
     private val loadingChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val failedChapters = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Scrolling doesn't ask again for a chapter that failed while there is still no internet. */
+    private fun mayLoad(target: MangaChapter): Boolean =
+        target.uniqueNumber() !in failedChapters || isOnline(this)
+
+    private fun showLoad(target: MangaChapter, failed: Boolean) {
+        val key = target.uniqueNumber()
+        if (failed) failedChapters.add(key) else failedChapters.remove(key)
+        // not from inside a scroll or a layout, where the list can't change
+        binding.mangaReaderRecycler.post {
+            if (!isFinishing && !isDestroyed) imageAdapter?.showLoad(target, failed)
+        }
+    }
+
+    fun retryChapter(target: MangaChapter, previous: Boolean) {
+        failedChapters.remove(target.uniqueNumber())
+        if (previous) preloadChapterAndPrepend(target) else preloadChapterAndAppend(target)
+    }
 
     private fun preloadChapterAndAppend(targetChapter: MangaChapter) {
         val chapterKey = targetChapter.uniqueNumber()
-        if (loadingChapters.contains(chapterKey)) return
+        if (loadingChapters.contains(chapterKey) || !mayLoad(targetChapter)) return
 
         val afterNextChapter = nextChapterOf(chaptersArr.indexOf(chapterKey))
 
@@ -1759,9 +1782,11 @@ class MangaReaderActivity : AppCompatActivity() {
         }
 
         loadingChapters.add(chapterKey)
+        showLoad(targetChapter, failed = false)
         scope.launch(Dispatchers.IO) {
             try {
                 model.loadMangaChapterImages(targetChapter, media.selected!!, false)
+                showLoad(targetChapter, failed = targetChapter.images().isEmpty())
                 withContext(Dispatchers.Main) {
                     if (targetChapter.images().isNotEmpty()) {
                         imageAdapter?.appendChapter(targetChapter, afterNextChapter)
@@ -1777,7 +1802,7 @@ class MangaReaderActivity : AppCompatActivity() {
 
     private fun preloadChapterAndPrepend(targetChapter: MangaChapter) {
         val chapterKey = targetChapter.uniqueNumber()
-        if (loadingChapters.contains(chapterKey)) return
+        if (loadingChapters.contains(chapterKey) || !mayLoad(targetChapter)) return
 
         val beforePrevChapter = previousChapterOf(chaptersArr.indexOf(chapterKey))
 
@@ -1813,9 +1838,11 @@ class MangaReaderActivity : AppCompatActivity() {
         }
 
         loadingChapters.add(chapterKey)
+        showLoad(targetChapter, failed = false)
         scope.launch(Dispatchers.IO) {
             try {
                 model.loadMangaChapterImages(targetChapter, media.selected!!, false)
+                showLoad(targetChapter, failed = targetChapter.images().isEmpty())
                 withContext(Dispatchers.Main) {
                     if (targetChapter.images().isNotEmpty()) {
                         applyPrepend()
@@ -1848,7 +1875,7 @@ class MangaReaderActivity : AppCompatActivity() {
                 // tracker progress only for logged-in users, asking first when
                 // the user chose to be asked.
                 maybeHandleSubscriptionAfterChapterCompletion()
-                syncChapterProgress(cleanOldChapNum ?: oldChapter.number) {}
+                syncChapterProgress(cleanOldChapNum ?: oldChapter.number, leaving = false) {}
             }
 
             chapter = newChapter

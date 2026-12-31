@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +50,7 @@ import java.io.Serializable
 
 class MediaAdaptor(
     var type: Int,
-    val mediaList: MutableList<Media>?,
+    mediaList: MutableList<Media>?,
     private val activity: FragmentActivity,
     private val matchParent: Boolean = false,
     private val viewPager: ViewPager2? = null,
@@ -62,6 +63,12 @@ class MediaAdaptor(
     /** Takes over holding a cover; the second argument does what holding does everywhere else. */
     private val onHold: ((Media, usual: () -> Unit) -> Unit)? = null,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    var mediaList: MutableList<Media>? = mediaList
+        private set
+
+    // The list can be changed from outside, so what the row was last told is kept apart.
+    private var shownIds: List<Int> = mediaList.orEmpty().map { it.id }
 
     private var showPlayButton: Boolean = showPlayButton && onPlayClick != null
     private var loadingPlayMediaId: Int? = null
@@ -84,6 +91,26 @@ class MediaAdaptor(
             height = (CoverSize.COVER_HEIGHT_DP * dp).toInt()
         }
         b.itemCompactReason.updateLayoutParams { width = coverWidth }
+    }
+
+    /** Shows [items] instead: covers that are in both lists stay where they are, without a new fade. */
+    @SuppressLint("NotifyDataSetChanged")
+    fun show(items: MutableList<Media>) {
+        val before = shownIds
+        val after = items.map { it.id }
+        val told = mediaList !== items && mediaList?.size == before.size
+        mediaList = items
+        shownIds = after
+        if (!told) return notifyDataSetChanged()
+        DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = before.size
+            override fun getNewListSize() = after.size
+            override fun areItemsTheSame(old: Int, new: Int) = before[old] == after[new]
+
+            // Progress and scores may differ: every card is filled again, in its own place.
+            override fun areContentsTheSame(old: Int, new: Int) = false
+            override fun getChangePayload(old: Int, new: Int) = PAYLOAD_NEW_DATA
+        }).dispatchUpdatesTo(this)
     }
 
     fun setShowPlayButton(enabled: Boolean) {
@@ -116,7 +143,7 @@ class MediaAdaptor(
         position: Int,
         payloads: MutableList<Any>,
     ) {
-        if (type == 0 && payloads.contains(PAYLOAD_PLAY_STATE)) {
+        if (type == 0 && payloads.all { it == PAYLOAD_PLAY_STATE } && payloads.isNotEmpty()) {
             val media = mediaList?.getOrNull(position)
             if (media != null && holder is MediaViewHolder) {
                 bindPlayButton(holder.binding, media)
@@ -167,6 +194,7 @@ class MediaAdaptor(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val mediaList = mediaList
         when (type) {
             0 -> {
                 val b = (holder as MediaViewHolder).binding
@@ -650,6 +678,7 @@ class MediaAdaptor(
     }
 
     fun randomOptionClick() {
+        val mediaList = mediaList
         val media = if (!mediaList.isNullOrEmpty()) {
             mediaList.random()
         } else {
@@ -921,6 +950,19 @@ class MediaAdaptor(
 
     companion object {
         private const val PAYLOAD_PLAY_STATE = "play_state"
+        private const val PAYLOAD_NEW_DATA = "new_data"
+
+        /**
+         * [items] in the cover row already on [row]; false when it has none yet. A row at its start
+         * stays there, so a show that moved to the front is seen.
+         */
+        fun update(row: RecyclerView, items: MutableList<Media>): Boolean {
+            val shown = (row.adapter as? MediaAdaptor)?.takeIf { it.type == 0 } ?: return false
+            val atStart = !row.canScrollHorizontally(-1)
+            shown.show(items)
+            if (atStart) row.scrollToPosition(0)
+            return true
+        }
     }
 }
 

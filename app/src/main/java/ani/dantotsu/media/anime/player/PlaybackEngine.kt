@@ -46,6 +46,13 @@ interface PlaybackEngine {
     fun seekRelative(offsetMs: Long)
     fun setPlaybackSpeed(speed: Float)
 
+    /** At its end the file goes back to the start by itself, from what is already loaded. No [PlaybackState.Ended] then. */
+    fun setLoop(on: Boolean) {}
+
+    /** For sound that goes on with the screen off: the picture stays loaded, so coming back needs no new download. */
+    var keepVideoWhenHidden: Boolean
+        get() = false
+        set(_) {}
     fun setVideoSurface(surface: Surface?)
     fun setVideoSurfaceSize(width: Int, height: Int)
 

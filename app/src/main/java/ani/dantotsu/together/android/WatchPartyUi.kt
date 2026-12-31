@@ -80,11 +80,15 @@ class WatchPartyUi(
         if (watching != null) showPill(WatchParty.status.value)
     }
 
+    /** Also after the look changed: the plain one dims an icon while it is on, like the sleep timer. */
+    fun markButton(on: Boolean = WatchParty.inRoom) {
+        button.alpha = if (on && !PlayerLook.worn.lively) 0.6f else 1f
+        button.showActive(on)
+    }
+
     private fun onStatus(status: RoomStatus) {
         val on = status.inRoom
-        if (PlayerLook.chosen().lively) button.showActive(on)
-        // the other looks dim an icon while it is on, like the sleep timer
-        else button.alpha = if (on) 0.6f else 1f
+        markButton(on)
         button.contentDescription = activity.getString(if (on) R.string.watch_party_on else R.string.watch_party)
         if (wasInRoom && !on) status.problem?.let { pass(activity.reason(it)) }
         wasInRoom = on

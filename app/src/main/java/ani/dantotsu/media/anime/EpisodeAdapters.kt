@@ -25,7 +25,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.util.customAlertDialog
 import ani.dantotsu.util.SizeFormatter
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.model.GlideUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ani.dantotsu.download.anime.AnimeDownloader
@@ -258,7 +257,7 @@ class EpisodeAdapter(
                 if (it.url.startsWith("content://") || it.url.startsWith("file://")) {
                     it.url
                 } else {
-                    GlideUrl(it.url) { it.headers }
+                    it.toGlideUrl()
                 }
             } else null
         }
@@ -561,7 +560,7 @@ class EpisodeAdapter(
                     binding.itemEpisodeDesc.visibility = View.GONE
                 } else if (downloadedEpisodes.contains(episodeNumber)) {
                     stopDownloadAnimation()
-                    binding.itemEpisodeDesc.visibility = View.GONE
+                    binding.itemEpisodeDesc.isVisible = !desc.isNullOrBlank()
                     binding.itemDownloadStatus.visibility = View.VISIBLE
 
                     binding.itemDownload.setImageResource(R.drawable.ic_circle_check)
@@ -577,8 +576,7 @@ class EpisodeAdapter(
                 } else {
                     stopDownloadAnimation()
                     binding.itemDownloadStatus.visibility = View.GONE
-                    binding.itemEpisodeDesc.visibility =
-                        if (desc != null && desc.trim(' ') != "") View.VISIBLE else View.GONE
+                    binding.itemEpisodeDesc.isVisible = !desc.isNullOrBlank()
 
                     binding.itemDownload.setImageResource(R.drawable.ic_download_24)
                     binding.itemDownload.contentDescription = itemView.context.getString(R.string.download)

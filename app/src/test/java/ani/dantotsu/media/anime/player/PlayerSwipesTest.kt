@@ -24,4 +24,13 @@ class PlayerSwipesTest {
     fun `holding plays twice as fast unless changed`() {
         assertEquals(2f, HOLD_SPEEDS[PrefName.HoldSpeed.data.default as Int])
     }
+
+    @Test
+    fun `the setting shows each bar on the side where it appears`() {
+        val swipes = PlayerSwipes.BRIGHTNESS_VOLUME
+        assertEquals(true, swipes.volumeBar(right = false))
+        assertEquals(false, swipes.volumeBar(right = true))
+        assertEquals(ani.dantotsu.R.string.player_swipes_volume_brightness, swipes.label)
+        assertEquals(ani.dantotsu.R.string.player_swipes_brightness_volume, PlayerSwipes.VOLUME_BRIGHTNESS.label)
+    }
 }

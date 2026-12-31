@@ -2,6 +2,8 @@ package ani.dantotsu.media
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
 import android.content.IntentFilter
 import android.view.View
 import android.widget.ImageView
@@ -49,6 +51,9 @@ object DownloadBroadcast {
     const val EXTRA_DOWNLOADED_BYTES = "extra_downloaded_bytes"
     const val EXTRA_ESTIMATED_TOTAL_BYTES = "extra_estimated_total_bytes"
 }
+
+/** A broadcast for the app itself: without the package newer Android versions deliver it to nobody. */
+fun Context.sendToApp(intent: Intent) = sendBroadcast(intent.setPackage(packageName))
 
 fun Fragment.registerDownloadReceiver(receiver: BroadcastReceiver) {
     val filter = IntentFilter().apply {

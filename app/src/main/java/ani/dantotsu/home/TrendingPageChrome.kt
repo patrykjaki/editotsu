@@ -123,21 +123,16 @@ internal class TrendingPageChrome {
             media: MutableList<Media>,
         ) {
             progress.visibility = View.GONE
-            // same list already shown: keep the adapter instead of replaying the animations
-            val shown = recyclerView.adapter as? MediaAdaptor
-            if (shown != null && shown.mediaList === adaptor.mediaList) {
-                shown.notifyDataSetChanged()
-                recyclerView.visibility = View.VISIBLE
-                title.visibility = View.VISIBLE
-                more.visibility = View.VISIBLE
-                return
+            // a row already shown keeps its adapter instead of replaying the animations
+            val updated = MediaAdaptor.update(recyclerView, media)
+            if (!updated) {
+                recyclerView.adapter = adaptor
+                recyclerView.layoutManager = LinearLayoutManager(
+                    recyclerView.context,
+                    LinearLayoutManager.HORIZONTAL,
+                    false,
+                )
             }
-            recyclerView.adapter = adaptor
-            recyclerView.layoutManager = LinearLayoutManager(
-                recyclerView.context,
-                LinearLayoutManager.HORIZONTAL,
-                false,
-            )
             more.setOnClickListener {
                 MediaListViewActivity.passedMedia = media.toCollection(ArrayList())
                 ContextCompat.startActivity(
@@ -149,6 +144,7 @@ internal class TrendingPageChrome {
             recyclerView.visibility = View.VISIBLE
             title.visibility = View.VISIBLE
             more.visibility = View.VISIBLE
+            if (updated) return
             title.startAnimation(setSlideUp())
             more.startAnimation(setSlideUp())
             recyclerView.layoutAnimation = LayoutAnimationController(setSlideIn(), 0.25f)

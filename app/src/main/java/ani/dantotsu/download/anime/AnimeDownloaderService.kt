@@ -1,5 +1,6 @@
 package ani.dantotsu.download.anime
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.download.showPendingDownloads
 import ani.dantotsu.download.startDownloadForeground
 import ani.dantotsu.media.DownloadBroadcast
@@ -351,7 +352,7 @@ class AnimeDownloaderService : Service() {
                 )
                 val done = outcome == PurgeOutcome.DONE
                 Logger.log("Anime purge ${if (done) "DONE" else "TIMEOUT"}")
-                sendBroadcast(Intent(ACTION_PURGE_ALL_ANIME_DONE).apply {
+                sendToApp(Intent(ACTION_PURGE_ALL_ANIME_DONE).apply {
                     putExtra(EXTRA_PURGE_SUCCESS, done)
                 })
             } finally {
@@ -929,7 +930,7 @@ class AnimeDownloaderService : Service() {
             putExtra("mediaId", mediaId)
             putExtra("size", size)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private fun broadcastDownloadFailed(episodeNumber: String, mediaId: Int?) {
@@ -937,7 +938,7 @@ class AnimeDownloaderService : Service() {
             putExtra(AnimeWatchFragment.EXTRA_EPISODE_NUMBER, episodeNumber)
             putExtra("mediaId", mediaId)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private fun broadcastDownloadProgress(
@@ -954,7 +955,7 @@ class AnimeDownloaderService : Service() {
             putExtra(DownloadBroadcast.EXTRA_DOWNLOADED_BYTES, downloadedBytes)
             putExtra(DownloadBroadcast.EXTRA_ESTIMATED_TOTAL_BYTES, estimatedTotalBytes)
         }
-        sendBroadcast(intent)
+        sendToApp(intent)
     }
 
     private val cancelReceiver = object : BroadcastReceiver() {

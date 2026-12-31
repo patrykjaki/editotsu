@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
  * A quick tap still plays the whole bounce, because the tile only lets go once it got there.
  *
  * Chips change through their own side padding, so the label stays centred; children sharing a
- * [LinearLayout] by weight change through the weight, buttons through their width, and tiles of a
+ * [LinearLayout] by weight change through the weight, buttons through their width (with a label through
+ * the padding beside it too, or the label would wrap), and tiles of a
  * [GridLayout] are placed directly: there a width belongs to the whole column, not to one tile.
  */
 class NeighbourSpring(private val group: ViewGroup, private val damping: Float = DAMPING, private val stiffness: Float = STIFFNESS) {
@@ -81,6 +82,7 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
     private fun item(child: View) = items.getOrPut(child) {
         Item(child).also { item ->
             (child as? Chip)?.let { item.startPadding = it.chipStartPadding; item.endPadding = it.chipEndPadding }
+            (child as? MaterialButton)?.let { item.startPadding = it.paddingStart.toFloat(); item.endPadding = it.paddingEnd.toFloat() }
             (child.layoutParams as? LinearLayout.LayoutParams)?.let { item.weight = it.weight }
             item.left = child.left
             item.width = child.width
@@ -149,7 +151,12 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                     (v.layoutParams as LinearLayout.LayoutParams).weight = item.weight * (item.width + delta) / item.width
                 }
                 v is MaterialButton && item.width > 0 -> {
-                    v.layoutParams.width = (item.width + delta).roundToInt()
+                    val change = delta.roundToInt()
+                    v.layoutParams.width = item.width + change
+                    if (hasLabel(v)) {
+                        val atStart = change / 2
+                        v.setPaddingRelative(item.startPadding.toInt() + atStart, v.paddingTop, item.endPadding.toInt() + change - atStart, v.paddingBottom)
+                    }
                 }
             }
         }
@@ -199,8 +206,11 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
     /** What a neighbour can give up without squeezing its label. */
     private fun room(v: View): Float {
         val item = items[v] ?: return 0f
-        return if (v is Chip) (item.startPadding + item.endPadding) * 0.6f else item.width * 0.2f
+        val inPadding = v is Chip || (item.weight == 0f && hasLabel(v))
+        return if (inPadding) (item.startPadding + item.endPadding) * 0.6f else item.width * 0.2f
     }
+
+    private fun hasLabel(v: View) = v is MaterialButton && !v.text.isNullOrEmpty()
 
     /** Back to the exact resting values, so rounding never drifts. */
     private fun settle() {
@@ -219,6 +229,7 @@ class NeighbourSpring(private val group: ViewGroup, private val damping: Float =
                 (v.layoutParams as? LinearLayout.LayoutParams)?.weight = item.weight
             } else if (v is MaterialButton) {
                 v.layoutParams?.width = item.layoutWidth
+                if (hasLabel(v)) v.setPaddingRelative(item.startPadding.toInt(), v.paddingTop, item.endPadding.toInt(), v.paddingBottom)
             }
         }
         layOutAgain()

@@ -154,7 +154,8 @@ class AnimeThemesRepository(
             return parts.joinToString(" • ")
         }
 
-        fun formatArtistDisplay(performances: List<AnimeThemesPerformanceDto>): String {
+        fun formatArtistDisplay(staff: List<AnimeThemesPerformanceDto>): String {
+            val performances = staff.filter { it.role == null || it.role.equals("Performance", ignoreCase = true) }
             if (performances.isEmpty()) return ""
 
             val sorted = performances.sortedBy { it.relevance ?: Int.MAX_VALUE }
@@ -291,8 +292,8 @@ class AnimeThemesRepository(
     suspend fun lookup(id: Int, idMal: Int?, forceRefresh: Boolean = false): ThemesLookup {
         val cacheKey = getCacheKey(id, idMal) ?: return ThemesLookup.NoMatch
 
+        val cached = getCachedEntry(cacheKey)
         if (!forceRefresh) {
-            val cached = getCachedEntry(cacheKey)
             if (cached != null) {
                 val now = System.currentTimeMillis()
                 val ttl = if (cached.isNegativeMatch) NEGATIVE_TTL_MS else POSITIVE_TTL_MS
@@ -303,7 +304,7 @@ class AnimeThemesRepository(
             }
         }
 
-        return withContext(Dispatchers.IO) {
+        val fresh = withContext(Dispatchers.IO) {
             try {
                 var selectedAnime: AnimeThemesAnimeDto? = null
                 var isAuthoritativeNoMatch = false
@@ -419,6 +420,9 @@ class AnimeThemesRepository(
                 ThemesLookup.Failed
             }
         }
+        // An old list is better than none while AnimeThemes is down.
+        if (fresh != ThemesLookup.Failed) return fresh
+        return cached?.takeUnless { it.isNegativeMatch }?.payload?.toDomain()?.let { ThemesLookup.Found(it) } ?: fresh
     }
 
     private suspend fun getCachedEntry(cacheKey: String): CachedAnimeThemesEntryDto? {
@@ -462,12 +466,11 @@ class AnimeThemesRepository(
 
                     val now = System.currentTimeMillis()
 
-                    // 1. Prune expired entries
+                    // 1. Prune old misses; old lists stay for when AnimeThemes is down, within the limits below
                     val iterator = cache.entries.iterator()
                     while (iterator.hasNext()) {
                         val e = iterator.next().value
-                        val ttl = if (e.isNegativeMatch) NEGATIVE_TTL_MS else POSITIVE_TTL_MS
-                        if (now > e.timestamp + ttl) {
+                        if (e.isNegativeMatch && now > e.timestamp + NEGATIVE_TTL_MS) {
                             iterator.remove()
                         }
                     }

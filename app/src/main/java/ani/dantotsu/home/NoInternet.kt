@@ -50,6 +50,7 @@ class NoInternet : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         ThemeManager(this).applyTheme()
+        MainActivity.noInternet.known()
 
         binding = ActivityNoInternetBinding.inflate(layoutInflater)
         setContentView(binding.root)

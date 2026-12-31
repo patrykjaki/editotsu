@@ -7,6 +7,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import androidx.core.view.children
@@ -45,8 +46,15 @@ enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val 
             play.showCookie(playing, active = color, idle = color)
         }
 
-        /** Shows the chosen buttons, and the centre ones with or without their circle. */
-        fun apply(controls: View) {
+        /** The dot between the title and the video info, only while both are there. */
+        fun showInfoDot(controls: View) {
+            fun says(@IdRes id: Int) = controls.findViewById<TextView>(id)?.let { it.isVisible && it.text.isNotEmpty() } == true
+            controls.findViewById<View>(R.id.exo_video_info_sep)?.isVisible =
+                says(R.id.exo_anime_title) && says(R.id.exo_video_info)
+        }
+
+        /** Shows or hides the buttons [changed] is true for, and the centre ones with or without their circle. */
+        fun apply(controls: View, changed: (PlayerButtons) -> Boolean = { true }) {
             entries.forEach { button ->
                 val view = controls.findViewById<View>(button.id) ?: return@forEach
                 if (button == EpisodeList) {
@@ -56,9 +64,11 @@ enum class PlayerButtons(@param:IdRes private val id: Int, @param:StringRes val 
                     }
                     return@forEach
                 }
+                if (!changed(button)) return@forEach
                 // Auto skip needs times to skip and audio more than one track, so they are only ever hidden here.
                 if (!button.shown) view.isVisible = false else if (button != AutoSkip && button != Audio) view.isVisible = true
             }
+            showInfoDot(controls)
             if (PrefManager.getVal(PrefName.PlayerButtonBackgrounds)) return
             controls.findViewById<ViewGroup>(R.id.exo_center_cont)?.children
                 ?.filterIsInstance<MaterialCardView>()?.forEach {

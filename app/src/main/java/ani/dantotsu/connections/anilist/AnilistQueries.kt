@@ -692,7 +692,8 @@ class AnilistQueries {
 
         if (pages.isEmpty() && response == null) {
             if (!Anilist.isRateLimited()) {
-                snackString(currContext()?.getString(R.string.error_loading_data, "stories"))
+                // Without internet the page says so itself, with the way to the offline pages.
+                currContext()?.takeIf { isOnline(it) }?.let { snackString(it.getString(R.string.error_loading_data, "stories")) }
             }
             return arrayListOf()
         }
@@ -2564,13 +2565,15 @@ Page(page:$page,perPage:50) {
         return """MyActivities:Page(page:1,perPage:25){activities(userId:$uid,type_in:[TEXT,ANIME_LIST,MANGA_LIST,MEDIA_LIST],sort:ID_DESC){__typename ... on TextActivity{id userId type replyCount text(asHtml:true,htmlVersion:2)siteUrl isLocked isSubscribed replyCount likeCount isLiked createdAt user{id name bannerImage avatar{medium large}}}... on ListActivity{id userId type replyCount status progress siteUrl isLocked isSubscribed replyCount likeCount isLiked isPinned createdAt user{id name bannerImage avatar{medium large}}media{id isAdult title{english romaji native userPreferred}bannerImage coverImage{extraLarge medium large}}}... on MessageActivity{id type createdAt}}}"""
     }
 
-    suspend fun getUpcomingAnime(id: String): List<Media> {
+    /** Null when the list could not be read. */
+    suspend fun getUpcomingAnime(id: String): List<Media>? {
         val res = executeQuery<Query.MediaListCollection>(
             """{MediaListCollection(userId:$id,type:ANIME){lists{name entries{media{id,type, isFavourite,title{userPreferred,romaji}coverImage{medium}nextAiringEpisode{episode,timeUntilAiring}}}}}}""",
             force = true
         )
+        val collection = res?.data?.mediaListCollection ?: return null
         val list = mutableListOf<Media>()
-        res?.data?.mediaListCollection?.lists?.forEach { listEntry ->
+        collection.lists?.forEach { listEntry ->
             listEntry.entries?.forEach { entry ->
                 entry.media?.nextAiringEpisode?.timeUntilAiring?.let {
                     list.add(Media(entry.media!!))

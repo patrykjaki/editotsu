@@ -880,6 +880,13 @@ fun emptyMedia() = Media(
  */
 const val UNLINKED_TORRENT_MEDIA_ID = -777001
 
+/**
+ * The id of a title from the phone's files that has no AniList entry. Each folder needs its own:
+ * the last episode, positions and settings are stored by id.
+ */
+internal fun localMediaId(folder: String, isAnime: Boolean): Int =
+    unlinkedMediaIdForTorrent("local/${if (isAnime) "anime" else "manga"}/$folder")
+
 /** True for any reserved unlinked identity (the full negative range). */
 internal fun isUnlinkedId(id: Int): Boolean = id < 0
 

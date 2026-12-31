@@ -1,4 +1,5 @@
 package ani.dantotsu.torrent
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.media.DownloadBroadcast
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -623,7 +624,7 @@ class ManualTorrentBottomSheet : BottomSheetDialogFragment() {
                         targetMedia,
                         targetEp.thumb?.url ?: targetMedia.banner ?: targetMedia.cover
                     )
-                    act.sendBroadcast(
+                    act.sendToApp(
                         Intent(DownloadBroadcast.STARTED).apply {
                             putExtra(AnimeWatchFragment.EXTRA_EPISODE_NUMBER, targetEp.number)
                             putExtra("mediaId", targetMedia.id)

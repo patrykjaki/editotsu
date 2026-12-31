@@ -1,6 +1,7 @@
 package ani.dantotsu.offline
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -14,6 +15,7 @@ import ani.dantotsu.download.DownloadedType
 import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.OfflineItem
 import ani.dantotsu.download.OfflinePageFragment
+import ani.dantotsu.download.loadOfflineItem
 import ani.dantotsu.download.savedImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaTabs
@@ -142,16 +144,19 @@ class LocalFragment : OfflinePageFragment() {
     }
 
     override fun onItemClick(item: OfflineItem) {
-        // A download is not in the local folder: it opens the way the downloads pages open it.
-        val download = if (item.type == DOWNLOADED) downloadsOf(currentMode).firstOrNull { it.titleName == item.title } else null
-        if (download != null) openDownload(download) else openMedia(mediaOf(item, currentMode))
+        val mode = currentMode
+        val asFiles = { openMedia(mediaOf(item, mode)) }
+        val download = item.takeIf { it.type == DOWNLOADED }?.let { downloaded ->
+            downloadsOf(mode).firstOrNull { it.titleName == downloaded.folderName }
+        }
+        if (download == null) asFiles() else openDownload(download, asFiles)
     }
 
     private fun downloadsOf(mode: LocalMediaType): List<DownloadedType> {
-        val downloads = Injekt.get<DownloadsManager>()
+        val manager = Injekt.get<DownloadsManager>()
         return when (mode) {
-            LocalMediaType.ANIME -> downloads.animeDownloadedTypes
-            LocalMediaType.MANGA -> downloads.mangaDownloadedTypes
+            LocalMediaType.ANIME -> manager.animeDownloadedTypes
+            LocalMediaType.MANGA -> manager.mangaDownloadedTypes
             LocalMediaType.NOVEL -> listOf()
         }
     }
@@ -214,6 +219,7 @@ class LocalFragment : OfflinePageFragment() {
             return showItems(it, fadeIn = false)
         }
         showScanning()
+        val context = requireContext().applicationContext
         scanJob = Job()
         CoroutineScope(Dispatchers.IO + scanJob).launch {
             val found = try {
@@ -222,7 +228,7 @@ class LocalFragment : OfflinePageFragment() {
                     LocalMediaType.MANGA -> localBooks(localMangaSource, mode)
                     LocalMediaType.NOVEL -> localBooks(localNovelSource, mode)
                 }
-                (downloadedItems(downloadsOf(mode), mode) + files).distinctBy { it.title.trim().lowercase() }
+                (downloadedItems(context, downloadsOf(mode), mode) + files).distinctBy { it.title.trim().lowercase() }
             } catch (e: Exception) {
                 Logger.log("Error scanning local ${mode.folder}: ${e.message}")
                 Logger.log(e)
@@ -281,14 +287,16 @@ class LocalFragment : OfflinePageFragment() {
         author = author,
     )
 
-    private fun downloadedItems(downloads: List<DownloadedType>, mode: LocalMediaType) =
+    private fun downloadedItems(context: Context, downloads: List<DownloadedType>, mode: LocalMediaType) =
         downloads.groupBy { it.titleName }.map { (title, parts) ->
+            val saved = loadOfflineItem(context, parts.first())
             OfflineItem(
                 title = title,
                 type = DOWNLOADED,
                 unit = mode.unit,
                 total = parts.size.toString(),
-                image = savedImage("cover", title)?.let(Uri::parse),
+                image = saved.image ?: savedImage("cover", title)?.let(Uri::parse),
+                banner = saved.banner,
                 folderName = title,
             )
         }

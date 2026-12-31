@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
+import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
 import ani.dantotsu.connections.mal.MALKeystore
 import ani.dantotsu.parsers.novel.NovelExtensionManager
 import ani.dantotsu.settings.saving.PrefManager
@@ -111,6 +112,9 @@ class PreferencePackager {
                 Injekt.get<NovelExtensionManager>().lnReaderManager.installedPluginsFlow.value.forEach {
                     result[it.id] = BackupSections.extensionEntry("novel", it.name, it.version)
                 }
+            }
+            CloudstreamInstalledPlugin.parseList(PrefManager.getVal(PrefName.CloudstreamInstalledPlugins)).forEach {
+                result[it.key] = BackupSections.extensionEntry("cloudstream", it.name, it.version.toString())
             }
             return result
         }
@@ -262,7 +266,7 @@ class PreferencePackager {
         ): Boolean {
             val context = Injekt.get<Application>()
             var success = true
-            // CloudStream plugins are files of the app that made the backup, listed in its settings.
+            // Backups of the betas list the CloudStream plugins in the settings, newer ones with the extensions.
             lastMissingExtensions = BackupSections.missingPlugins(
                 backedUp = map[Location.General.name]?.get(PrefName.CloudstreamInstalledPlugins.name) as? String,
                 here = PrefManager.getVal(PrefName.CloudstreamInstalledPlugins),

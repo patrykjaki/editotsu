@@ -69,12 +69,11 @@ abstract class DownloadsPageFragment(
     }
 
     override fun onItemClick(item: OfflineItem) {
-        val download = downloads().firstOrNull { it.titleName.compareName(item.title) }
-        if (download == null) {
-            snackString("Couldn't open this download")
-            return
-        }
-        openDownload(download)
+        // A manga and a novel often share their title.
+        val type = MediaType.fromText(item.type)
+        val download = downloads().firstOrNull { it.type == type && it.titleName.compareName(item.title) }
+        val unreadable = { snackString("Couldn't open this download"); Unit }
+        if (download == null) unreadable() else openDownload(download, unreadable)
     }
 
     override val onItemLongClick: (OfflineItem) -> Unit = { item ->

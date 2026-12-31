@@ -78,13 +78,18 @@ class PlayerAniSkipManager(
                     listOf(false, false)
                 }.toBooleanArray()
                 timeBar?.setAdGroupTimesMs(adGroups, playedAdGroups, adGroups.size)
-                exoSkipOpEd.isVisible = PlayerButtons.AutoSkip.shown
+                showSkipButton()
             } else {
                 isTimeStampsLoaded = false
                 exoSkipOpEd.visibility = View.GONE
                 timeBar?.setAdGroupTimesMs(longArrayOf(), booleanArrayOf(), 0)
             }
         }
+    }
+
+    /** Only with times to skip, and unless it was switched off. */
+    fun showSkipButton() {
+        exoSkipOpEd.isVisible = isTimeStampsLoaded && PlayerButtons.AutoSkip.shown
     }
 
     // Crossed out = off; the label lets screen readers say the same thing.
@@ -110,6 +115,17 @@ class PlayerAniSkipManager(
             }
             updateSkipOpEdLook()
         }
+    }
+
+    /** The settings may have changed while the video waited. */
+    fun settingsChanged() {
+        if (PrefManager.getVal(PrefName.TimeStampsEnabled)) startTracking() else {
+            stopTracking()
+            hideSkipButtons()
+            resetForNewEpisode()
+        }
+        if (!PrefManager.getVal<Boolean>(PrefName.ShowTimeStampButton)) hideSkipButtons()
+        updateSkipOpEdLook()
     }
 
     fun startTracking() {

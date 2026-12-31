@@ -1,17 +1,13 @@
 package ani.dantotsu.media
 
-import ani.dantotsu.connections.PendingProgressRules
-import ani.dantotsu.connections.PendingProgressStore
 import ani.dantotsu.connections.PendingProgressUpdate
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
-import ani.dantotsu.connections.malUpdatesEnabled
-import ani.dantotsu.settings.saving.PrefManager
-import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.connections.saveListEdit
 
 /**
- * Saves a short edit made by hand to AniList (in rescue mode: to the queue) and to MAL when it
- * follows. False when every list that was tried refused it. A null [isPrivate] leaves that alone.
+ * Saves a short edit made by hand to the trackers in use; what one of them did not take waits in the
+ * queue. False when none took it. A null [isPrivate] leaves that alone.
  */
 suspend fun saveListEntry(
     media: Media,
@@ -20,24 +16,18 @@ suspend fun saveListEntry(
     score: Int?,
     malScore: Int?,
     isPrivate: Boolean?,
-): Boolean {
-    val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-    var anilistOk = true
-    var malOk = true
-    var malAttempted = false
-    if (rescueMode) {
-        val pending = PendingProgressUpdate(
-            mediaId = media.id,
-            idMAL = media.idMAL,
-            isAnime = media.anime != null,
-            progress = progress ?: 0,
-            status = status,
-            score = score,
-            isPrivate = isPrivate ?: false,
-        )
-        PendingProgressStore.update { PendingProgressRules.editByHand(it, pending) }
-    } else {
-        anilistOk = Anilist.mutation.editList(
+): Boolean = saveListEdit(
+    PendingProgressUpdate(
+        mediaId = media.id,
+        idMAL = media.idMAL,
+        isAnime = media.anime != null,
+        progress = progress ?: media.userProgress ?: 0,
+        status = status,
+        score = score,
+        isPrivate = isPrivate ?: false, // the queue only ever sends "make private"
+    ),
+    toAniList = {
+        Anilist.mutation.editList(
             mediaID = media.id,
             progress = progress,
             progressVolumes = media.userProgressVolumes,
@@ -45,10 +35,9 @@ suspend fun saveListEntry(
             status = status,
             private = isPrivate,
         )
-    }
-    if (malUpdatesEnabled() && MAL.token != null && media.idMAL != null) {
-        malAttempted = true
-        malOk = MAL.query.editList(
+    },
+    toMal = {
+        MAL.query.editList(
             media.idMAL,
             media.anime != null,
             progress,
@@ -57,6 +46,5 @@ suspend fun saveListEntry(
             start = media.userStartedAt,
             end = media.userCompletedAt,
         )
-    }
-    return (rescueMode && !malAttempted) || (!rescueMode && anilistOk) || (malAttempted && malOk)
-}
+    },
+)

@@ -14,7 +14,7 @@ class ThemeReachTest {
         assertEquals(ThemeReachResult.RateLimited(ThemeReach.DEFAULT_RETRY_AFTER_S), ThemeReach.classify(429, null))
         assertEquals(ThemeReachResult.RateLimited(20), ThemeReach.classify(429, "20"))
         assertEquals(ThemeReachResult.RateLimited(5), ThemeReach.classify(503, "5"))
-        assertEquals(ThemeReachResult.HttpError(503), ThemeReach.classify(503, null))
+        assertEquals(ThemeReachResult.RateLimited(ThemeReach.BUSY_RETRY_AFTER_S), ThemeReach.classify(503, null))
         assertEquals(ThemeReachResult.HttpError(404), ThemeReach.classify(404, null))
     }
 

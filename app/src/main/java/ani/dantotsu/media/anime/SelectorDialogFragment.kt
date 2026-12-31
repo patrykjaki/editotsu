@@ -1,5 +1,6 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.sendToApp
 import ani.dantotsu.media.DownloadBroadcast
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
@@ -43,6 +44,7 @@ import ani.dantotsu.databinding.BottomSheetSelectorBinding
 import ani.dantotsu.databinding.ItemSourceReleaseBinding
 import ani.dantotsu.databinding.ItemSourceStreamBinding
 import ani.dantotsu.download.DownloadedType
+import ani.dantotsu.download.savedCopy
 import ani.dantotsu.download.video.Helper
 import ani.dantotsu.download.video.findBestVideoForDownload
 import ani.dantotsu.getThemeColor
@@ -470,8 +472,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                         if (epKey != null) {
                             media!!.anime?.episodes?.set(epKey, ep)
                         }
-                        adapter.addAll(ep.extractors)
-                        if (ep.extractors.isNullOrEmpty()) {
+                        val rows = if (onDownloads()) ep.extractors else ep.extractors?.filterNot { it.server.offline }
+                        adapter.addAll(rows)
+                        if (rows.isNullOrEmpty()) {
                             showEmpty()
                             return
                         }
@@ -643,7 +646,7 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                                             )
                                             putExtra("mediaId", media?.id)
                                         }
-                                    act.sendBroadcast(intent)
+                                    act.sendToApp(intent)
                                 } else if (downloadVideo == null) {
                                     snackString(R.string.no_video_selected)
                                 }
@@ -683,7 +686,13 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
                     val actualKey = media?.anime?.episodes?.getEpisodeKey(rawKey) ?: rawKey
                     media?.anime?.selectedEpisode = actualKey
                     episode = ep
-                    if (ep != null) {
+                    val saved = if (forcePicker || onDownloads()) null else ep?.savedCopy
+                    if (ep != null && saved != null) {
+                        autoplayLog("ep=$actualKey saved copy")
+                        ep.selectedExtractor = saved.server.name
+                        ep.selectedVideo = 0
+                        startPlayer(media!!)
+                    } else if (ep != null) {
                         val entryKey = SelectedKeyStore.load(media!!.id)
                         val entryFamily = SelectedFamilyStore.load(media!!.id)
                         val decision = RememberedSelectionPolicy.autoplayEntry(
@@ -1065,6 +1074,9 @@ class SelectorDialogFragment : BottomSheetDialogFragment() {
     }
 
     private var askingSourceLink = false
+
+    private fun onDownloads(): Boolean =
+        model.watchSources?.isDownloadedSource(media?.selected?.sourceIndex ?: 0) == true
 
     private fun sourceName(): String =
         model.watchSources?.get(media?.selected?.sourceIndex ?: 0)?.name.orEmpty()

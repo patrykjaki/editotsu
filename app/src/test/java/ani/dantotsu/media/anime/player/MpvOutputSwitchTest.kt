@@ -19,7 +19,7 @@ class MpvOutputSwitchTest {
     private val engine = MpvPlaybackEngine(null, object : MpvClient by fake {
         override fun setPropertyString(name: String, value: String) {
             fake.setPropertyString(name, value)
-            if (name == "vo" || name == "vid") calls.add("$name=$value")
+            if (name in setOf("vo", "vid", "hwdec", "vd-lavc-skipframe")) calls.add("$name=$value")
         }
 
         override fun attachSurface(surface: Surface) = Unit.also { calls.add("attach") }
@@ -48,5 +48,20 @@ class MpvOutputSwitchTest {
         calls.clear()
         engine.release()
         assertEquals(listOf("vid=no", "vo=null", "detach"), calls)
+    }
+
+    @Test
+    fun `a song keeps its picture loaded while the screen is off`() {
+        engine.keepVideoWhenHidden = true
+        engine.setVideoSurface(Surface(SurfaceTexture(0)))
+        calls.clear()
+        engine.setVideoSurface(null)
+        // the software decoder first: a hardware one can't live without the window
+        assertEquals(listOf("vd-lavc-skipframe=nokey", "hwdec=no", "vo=null", "detach"), calls)
+
+        calls.clear()
+        engine.setVideoSurface(Surface(SurfaceTexture(0)))
+        assertTrue("$calls", "vid=no" !in calls)
+        assertEquals(listOf("vid=auto", "vd-lavc-skipframe=default", "hwdec=auto"), calls.takeLast(3))
     }
 }

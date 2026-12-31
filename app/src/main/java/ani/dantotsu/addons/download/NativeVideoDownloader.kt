@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
+import ani.dantotsu.media.anime.player.WebVttRepair
 import ani.dantotsu.util.Logger
 import com.antonkarpenko.ffmpegkit.FFmpegKit
 import com.antonkarpenko.ffmpegkit.FFmpegKitConfig
@@ -467,9 +468,6 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
                 localTempFiles.add(tempVideoFile)
                 try {
                     session.currentStatus = "RUNNING"
-                    val client = Injekt.get<NetworkHelper>().downloadClient
-                    val okHeaders = headers.toHeaders()
-
                     coroutineScope {
                         val videoDeferred = async {
                             runParallelHlsDownload(
@@ -487,25 +485,9 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
 
                         val subDeferreds = subtitleUrls.mapIndexed { index, sub ->
                             async {
-                                val ext = when {
-                                    sub.first.contains(".ass", ignoreCase = true) || sub.first.contains(".ssa", ignoreCase = true) -> "ass"
-                                    sub.first.contains(".srt", ignoreCase = true) -> "srt"
-                                    else -> "vtt"
-                                }
-                                val subTempFile =
-                                    File(context.cacheDir, "hls_dl_${sessionId}_sub_${index}.$ext")
+                                val subTempFile = subtitleFile(sessionId, index, sub.first)
                                 synchronized(localTempFiles) { localTempFiles.add(subTempFile) }
-                                val req = Request.Builder().url(sub.first).headers(okHeaders).build()
-                                client.newCall(req).execute().use { res ->
-                                    if (!res.isSuccessful) {
-                                        throw IOException(
-                                            "Failed to download subtitle: ${sub.first}, code: ${res.code}"
-                                        )
-                                    }
-                                    subTempFile.outputStream().use { out ->
-                                        res.body.byteStream().copyTo(out)
-                                    }
-                                }
+                                saveSubtitle(sub.first, headers, subTempFile)
                                 subTempFile.absolutePath to sub.second
                             }
                         }
@@ -561,7 +543,20 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             command += headerArguments
             // No HLS options here: ffmpeg refuses them for any other kind of input.
             command += listOf("-i", videoUrl)
-            (subtitleUrls + audioUrls).forEach { (url) -> command += headerArguments + listOf("-i", url) }
+            val savedSubtitles = subtitleUrls.mapIndexed { index, (url) -> subtitleFile(sessionId, index, url) }
+            subtitleUrls.forEachIndexed { index, (url) ->
+                val file = savedSubtitles[index]
+                command += try {
+                    withContext(Dispatchers.IO) { saveSubtitle(url, headers, file) }
+                    listOf("-i", file.absolutePath)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) { // also addresses only FFmpeg can open
+                    Logger.log("Built-in: subtitle left to FFmpeg: ${e.message}")
+                    headerArguments + listOf("-i", url)
+                }
+            }
+            audioUrls.forEach { (url) -> command += headerArguments + listOf("-i", url) }
 
             val totalInputs = 1 + subtitleUrls.size + audioUrls.size
             if (totalInputs > 1) {
@@ -587,6 +582,7 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
             val exec = files.closeIfFailed { FFmpegKit.executeWithArgumentsAsync(command.toTypedArray(),
                 { session ->
                     files.close()
+                    savedSubtitles.forEach { it.delete() }
                     Logger.log("Built-in FFmpeg session exited: state=${session.state} rc=${session.returnCode}")
                 }, { piece ->
                     // The first input is the video; the others may be shorter.
@@ -1222,6 +1218,23 @@ class NativeVideoDownloader(private val context: Context) : DownloadAddonApiV2 {
         val asFile = File(outputPath)
         if (asFile.exists() && asFile.length() < 1024L) {
             throw IOException("FFmpeg mux produced empty/too-small output (${asFile.length()} bytes)")
+        }
+    }
+
+    private fun subtitleFile(sessionId: Long, index: Int, url: String): File {
+        val ext = when {
+            url.contains(".ass", ignoreCase = true) || url.contains(".ssa", ignoreCase = true) -> "ass"
+            url.contains(".srt", ignoreCase = true) -> "srt"
+            else -> "vtt"
+        }
+        return File(context.cacheDir, "hls_dl_${sessionId}_sub_$index.$ext")
+    }
+
+    private fun saveSubtitle(url: String, headers: Map<String, String>, file: File) {
+        val request = Request.Builder().url(url).headers(headers.toHeaders()).build()
+        Injekt.get<NetworkHelper>().downloadClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Failed to download subtitle, code: ${response.code}")
+            file.writeBytes(WebVttRepair.repair(response.body.bytes()))
         }
     }
 

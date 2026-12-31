@@ -82,6 +82,13 @@ class OfflineAnimeParser : AnimeParser() {
     }
 
 
+    /** The server of one saved episode, as [loadEpisodes] and [loadVideoServers] make it. */
+    fun serverOf(title: String, episode: String) = VideoServer(
+        getTaskName(title, episode),
+        offline = true,
+        extraData = mapOf("title" to title, "episode" to episode),
+    )
+
     override suspend fun autoSearch(mediaObj: ani.dantotsu.media.Media): ShowResponse? {
         val titles = downloadManager.animeDownloadedTypes.map { it.titleName }.distinct()
         if (titles.isEmpty()) return null

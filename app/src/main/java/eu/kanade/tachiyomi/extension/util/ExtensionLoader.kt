@@ -61,7 +61,7 @@ internal object ExtensionLoader {
 
     private const val XX_METADATA_SOURCE_CLASS = ".class"
     private const val XX_METADATA_SOURCE_FACTORY = ".factory"
-    private const val XX_METADATA_NSFW = "n.nsfw"
+    private const val XX_METADATA_NSFW = ".nsfw"
     private const val XX_METADATA_HAS_README = ".hasReadme"
     private const val XX_METADATA_HAS_CHANGELOG = ".hasChangelog"
     const val ANIME_LIB_VERSION_MIN = 12
@@ -435,11 +435,8 @@ internal object ExtensionLoader {
         val pkgName = pkgInfo.packageName
         val pkgManager = context.packageManager
 
-        val appInfo = (try {
-            pkgManager.getApplicationInfo(pkgName, PackageManager.GET_META_DATA)
-        } catch (e: Exception) {
-            pkgInfo.applicationInfo
-        }) ?: return AnimeLoadResult.Error
+        // Of this very file: the installed app of the same name can be an older one.
+        val appInfo = pkgInfo.applicationInfo ?: return AnimeLoadResult.Error
 
         if (!extensionInfo.isShared) {
             val privateFile = File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION")
@@ -600,8 +597,8 @@ internal object ExtensionLoader {
             appInfo.fixBasePaths(privateFile.absolutePath)
         }
 
-        val extName =
-            pkgManager.getApplicationLabel(appInfo).toString().substringAfter("Tachiyomi: ")
+        val extName = appInfo.metaData?.getString("tachiyomix.name")
+            ?: pkgManager.getApplicationLabel(appInfo).toString().substringAfter("Tachiyomi: ")
         val versionName = pkgInfo.versionName
         val versionCode = PackageInfoCompat.getLongVersionCode(pkgInfo)
 
@@ -630,7 +627,8 @@ internal object ExtensionLoader {
             return MangaLoadResult.Error
         }
 
-        val isNsfw = appInfo.metaData?.getInt("$MANGA_PACKAGE$XX_METADATA_NSFW", 0) == 1
+        val isNsfw = (appInfo.metaData?.getInt("tachiyomix.contentWarning", 0) ?: 0) > 0 ||
+            appInfo.metaData?.getInt("$MANGA_PACKAGE$XX_METADATA_NSFW", 0) == 1
         if (!loadNsfwSource && isNsfw) {
             Logger.log("NSFW extension $pkgName not allowed")
             return MangaLoadResult.Error

@@ -147,7 +147,6 @@ import jp.wasabeef.glide.transformations.BlurTransformation
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import nl.joery.animatedbottombar.AnimatedBottomBar
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -363,65 +362,56 @@ fun ViewGroup.setBaseline(view: View, includeSystemNavBar: Boolean = true) {
     }
 
     post { updateLayout() }
-    view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
+    (getTag(R.id.baseline_follower) as? BaselineFollower)?.stop()
+    setTag(R.id.baseline_follower, BaselineFollower(this, view, ::updateLayout))
 }
 
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar) {
-    setBaseline(navBar as View)
-}
+/** Tells [target] when the layout around [bar] changes, only while it is on screen: the bar outlives the pages above it. */
+private class BaselineFollower(
+    private val target: View,
+    private val bar: View,
+    private val update: () -> Unit,
+) : View.OnAttachStateChangeListener, View.OnLayoutChangeListener, ViewTreeObserver.OnGlobalLayoutListener {
+    private var observer: ViewTreeObserver? = null
 
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, extraPaddingBottom: Int) {
-    fun updateLayout() {
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isVerticalSidebar = navBar.height > navBar.width && isLandscape
-        val barHeight = if (navBar.isVisible && !isVerticalSidebar) navBar.measuredHeight else 0
-
-        clipToPadding = false
-
-        setPadding(
-            paddingLeft,
-            paddingTop,
-            paddingRight,
-            (if (isLandscape) navBarHeight else navBarHeight + barHeight) + extraPaddingBottom
-        )
-        (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            it.bottomMargin = 0
-            layoutParams = it
-        }
+    init {
+        target.addOnAttachStateChangeListener(this)
+        if (target.isAttachedToWindow) follow()
     }
 
-    post { updateLayout() }
-    navBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
-}
-
-fun ViewGroup.setBaseline(navBar: AnimatedBottomBar, overlayView: View) {
-    fun updateLayout() {
-        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val isVerticalSidebar = navBar.height > navBar.width && isLandscape
-        val barHeight = if (navBar.isVisible && !isVerticalSidebar) navBar.measuredHeight else 0
-        val overlayHeight = if (overlayView.isVisible) overlayView.measuredHeight else 0
-
-        clipToPadding = false
-
-        setPadding(
-            paddingLeft,
-            paddingTop,
-            paddingRight,
-            (if (isLandscape) navBarHeight else navBarHeight + barHeight) + overlayHeight
-        )
-        (layoutParams as? ViewGroup.MarginLayoutParams)?.let {
-            it.bottomMargin = 0
-            layoutParams = it
-        }
+    private fun follow() {
+        if (observer != null) return
+        bar.addOnLayoutChangeListener(this)
+        observer = target.viewTreeObserver.also { it.addOnGlobalLayoutListener(this) }
     }
 
-    post { updateLayout() }
-    navBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    overlayView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> post { updateLayout() } }
-    rootView.viewTreeObserver.addOnGlobalLayoutListener { post { updateLayout() } }
+    private fun unfollow() {
+        bar.removeOnLayoutChangeListener(this)
+        observer?.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(this)
+        observer = null
+    }
+
+    fun stop() {
+        unfollow()
+        target.removeOnAttachStateChangeListener(this)
+    }
+
+    override fun onViewAttachedToWindow(v: View) {
+        follow()
+        target.post(update)
+    }
+
+    override fun onViewDetachedFromWindow(v: View) = unfollow()
+
+    override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+        target.post(update)
+    }
+
+    override fun onGlobalLayout() {
+        target.post(update)
+    }
 }
+
 
 open class BottomSheetDialogFragment :
     BottomSheetDialogFragment() {
@@ -1069,8 +1059,7 @@ fun ImageView.loadImage(file: FileUrl?, width: Int = 0, height: Int = 0, placeho
                 Glide.with(this.context).load(file.url.toUri()).transition(withCrossFade())
                     .override(width, height).into(this)
             } else {
-                val glideUrl = GlideUrl(file.url) { file.headers }
-                Glide.with(this.context).load(glideUrl).transition(withCrossFade())
+                Glide.with(this.context).load(file.toGlideUrl()).transition(withCrossFade())
                     .placeholder(placeholder)
                     .override(width, height)
                     .into(this)
@@ -1556,7 +1545,22 @@ fun toast(res: Int) {
     toast(getAppString(res))
 }
 
-fun snackString(s: String?, activity: Activity? = null, clipboard: String? = null): Snackbar? {
+/** The accent for the button in a message, darker or lighter where the theme's own is hard to read on it. */
+internal fun Context.messageAccent(): Int {
+    val surface = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest)
+    val accent = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+    if (androidx.core.graphics.ColorUtils.calculateContrast(accent, surface) >= 4.5) return accent
+    val text = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+    return androidx.core.graphics.ColorUtils.blendARGB(accent, text, 0.25f)
+}
+
+fun snackString(
+    s: String?,
+    activity: Activity? = null,
+    clipboard: String? = null,
+    /** A button beside the text: its label and what it does. */
+    action: Pair<Int, () -> Unit>? = null,
+): Snackbar? {
     try { //I have no idea why this sometimes crashes for some people...
         if (s != null) {
             (activity ?: currActivity())?.apply {
@@ -1564,24 +1568,15 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
                 val snackBar = Snackbar.make(
                     contentView,
                     s,
-                    Snackbar.LENGTH_SHORT
+                    if (action == null) Snackbar.LENGTH_SHORT else Snackbar.LENGTH_LONG
                 )
                 runOnUiThread {
-                    val inverseSurface = com.google.android.material.color.MaterialColors.getColor(
-                        this,
-                        com.google.android.material.R.attr.colorSurfaceInverse,
-                        0,
-                    )
-                    val inverseOnSurface = com.google.android.material.color.MaterialColors.getColor(
-                        this,
-                        com.google.android.material.R.attr.colorOnSurfaceInverse,
-                        0,
-                    )
-                    val inversePrimary = com.google.android.material.color.MaterialColors.getColor(
-                        this,
-                        com.google.android.material.R.attr.colorPrimaryInverse,
-                        0,
-                    )
+                    action?.let { (label, run) -> snackBar.setAction(label) { run() } }
+                    // In the colours of the theme, like Android's own toasts, not inverted.
+                    val surface = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest)
+                    val onSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+                    val accent = messageAccent()
+                    val edge = getThemeColor(com.google.android.material.R.attr.colorOutlineVariant)
                     val pill = listOf(
                         R.id.extensionUpdateBanner,
                         R.id.navbar,
@@ -1599,12 +1594,11 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
                             gravity = (Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
                             width = WRAP_CONTENT
                         }
-                        if (inverseSurface != 0) {
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                                cornerRadius = 20f.px.toFloat()
-                                setColor(inverseSurface)
-                            }
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                            cornerRadius = 20f.px.toFloat()
+                            setColor(surface)
+                            setStroke(1f.px, edge)
                         }
                         elevation = 6f.px.toFloat()
                         translationZ = 32f
@@ -1619,7 +1613,7 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
                             minHeight = 40f.px
                             minimumHeight = 40f.px
                             setPadding(0, 8f.px, 0, 8f.px)
-                            if (inverseOnSurface != 0) setTextColor(inverseOnSurface)
+                            setTextColor(onSurface)
                         }
                         findViewById<TextView>(com.google.android.material.R.id.snackbar_action)?.apply {
                             isAllCaps = false
@@ -1627,7 +1621,7 @@ fun snackString(s: String?, activity: Activity? = null, clipboard: String? = nul
                                 context, R.font.poppins_bold
                             )
                             textSize = 13f
-                            if (inversePrimary != 0) setTextColor(inversePrimary)
+                            setTextColor(accent)
                         }
 
                         setOnClickListener {

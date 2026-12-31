@@ -376,7 +376,8 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             stepperRow(PrefName.SeekTime, R.string.seek_time, null, R.drawable.ic_round_fast_forward_24,
                 from = 5f, to = 60f, step = 5f, format = { c, v -> c.getString(R.string.seconds_value, v.toInt()) }),
             stepperRow(PrefName.SkipTime, R.string.skip_time, R.string.skip_time_info, R.drawable.ic_round_fast_forward_24,
-                from = 0f, to = 300f, step = 5f, format = { c, v -> c.getString(R.string.seconds_value, v.toInt()) }),
+                from = 0f, to = 300f, step = 5f,
+                format = { c, v -> if (v < 1f) c.getString(R.string.sleep_timer_off) else c.getString(R.string.seconds_value, v.toInt()) }),
         )),
         Section(R.string.other, listOf(
             // Player buttons and playback paths: picture in picture, cast, rotate, internal cast.

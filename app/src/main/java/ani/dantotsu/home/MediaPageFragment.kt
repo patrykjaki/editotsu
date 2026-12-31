@@ -26,6 +26,7 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistMediaPageViewModel
 import ani.dantotsu.connections.anilist.getUserId
 import ani.dantotsu.databinding.FragmentMediaPageBinding
+import ani.dantotsu.isOnline
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaAdaptor
 import ani.dantotsu.media.ProgressAdapter
@@ -107,12 +108,19 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
             loadingMore = true
             model.popularShown.results.clear()
             popularAdaptor.notifyDataSetChanged()
-            scope.launch(Dispatchers.IO) { model.loadPopular(onList = checked) }
+            scope.loadPopular { model.loadPopular(onList = checked) }
         }
         model.popular.observe(viewLifecycleOwner) { if (it != null) showPopular(it) }
         onHeaderCreated(scope)
         header.ready.observe(viewLifecycleOwner) { if (it) fillHeader(binding, scope) }
         observeRefresh(scope)
+    }
+
+    /** After a failed [load] scrolling on tries again. */
+    private fun LifecycleCoroutineScope.loadPopular(load: suspend () -> Boolean) = launch {
+        if (withContext(Dispatchers.IO) { load() }) return@launch
+        loadingMore = false
+        if (model.popularShown.results.isEmpty()) progressAdaptor.bar?.isVisible = false
     }
 
     @SuppressLint("NotifyDataSetChanged")
@@ -203,6 +211,7 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
         }
         if (pulled) header.restoreLoadedSkeletons()
         model.loaded = loaded
+        if ((pulled || !loaded) && !isOnline(context)) MainActivity.showNoInternet(asked = pulled)
     }
 
     override fun onResume() {
@@ -236,7 +245,7 @@ abstract class MediaPageFragment<A : HomePageAdapter<*>>(
             val popular = model.popularShown
             if (!v.canScrollVertically(1) && popular.hasNextPage && popular.results.isNotEmpty() && !loadingMore) {
                 loadingMore = true
-                scope.launch(Dispatchers.IO) { model.loadNextPage() }
+                scope.loadPopular { model.loadNextPage() }
             }
             if (layout.findFirstVisibleItemPosition() > 1 && !topButtonShown) {
                 binding.pageScrollTop.visibility = View.VISIBLE

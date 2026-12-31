@@ -9,6 +9,7 @@ import androidx.core.graphics.ColorUtils
 import ani.dantotsu.R
 import ani.dantotsu.databinding.ViewThemeMiniPlayerBinding
 import ani.dantotsu.getThemeColor
+import ani.dantotsu.messageAccent
 import ani.dantotsu.others.COUNT_ALPHA
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -100,6 +101,18 @@ class EveryThemeTest : ScreenshotTest() {
         assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
     }
 
+    /** "Go offline" in a message (snackString). */
+    @Test fun messageButtonsAreReadable() {
+        val bad = mutableListOf<String>()
+        inEach { name, activity ->
+            val contrast = ColorUtils.calculateContrast(
+                activity.messageAccent(), activity.getThemeColor(M3.attr.colorSurfaceContainerHighest)
+            )
+            if (contrast < 4.5) bad += "$name: %.2f".format(contrast)
+        }
+        assertTrue(bad.joinToString("\n", "\n"), bad.isEmpty())
+    }
+
     @Test fun outlineVariantIsNotTheLibraryDefault() {
         val lilac = setOf(0xFFCAC4D0.toInt(), 0xFF49454F.toInt())
         val bad = mutableListOf<String>()
@@ -133,7 +146,7 @@ class EveryThemeTest : ScreenshotTest() {
     /** Every sheet and dialog layout inflates; the pictures are for looking over the rarely opened ones. */
     @Test fun sheetsAndDialogs() {
         val activity = Robolectric.buildActivity(ScreenHostActivity::class.java).setup().get()
-        val prefixes = listOf("bottom_sheet_", "sheet_", "dialog_", "item_custom_dialog")
+        val prefixes = listOf("bottom_sheet_", "sheet_", "dialog_", "item_tracking_question")
         val layouts = R.layout::class.java.fields.filter { f -> prefixes.any(f.name::startsWith) }
         assertTrue(layouts.size > 30)
         for (field in layouts) {

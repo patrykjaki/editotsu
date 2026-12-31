@@ -409,11 +409,19 @@ class NovelReadFragment : Fragment(),
                     val offline = !isOnline(binding.root.context) || PrefManager.getVal(PrefName.OfflineMode)
                     if (offline && media.format != "LOCAL") {
                         model.showDownloads()
-                        media.selected?.sourceIndex = model.novelSources.list.lastIndex.coerceAtLeast(0)
+                        source = model.novelSources.list.lastIndex.coerceAtLeast(0)
+                        media.selected?.sourceIndex = source
                     }
-                    model.loadNovelChapters(media, source, invalidate = true)
+                    val hasChapters = isLnReader(source)
+                    if (hasChapters) model.loadNovelChapters(media, source, invalidate = true)
                     withContext(Dispatchers.Main) {
-                        _binding?.mediaSourceSwipeRefresh?.isRefreshing = false
+                        if (_binding == null) return@withContext
+                        // The others list whole books: look them up again.
+                        if (!hasChapters) {
+                            searching = false
+                            search(searchQuery, source, auto = media.selected?.server == null || isLocal())
+                        }
+                        binding.mediaSourceSwipeRefresh.isRefreshing = false
                     }
                 }
             }
@@ -434,7 +442,7 @@ class NovelReadFragment : Fragment(),
                 if (!loaded) {
                     val sel = media.selected
                     source = sel?.sourceIndex ?: 0
-                    val isLocal = sel?.server == "Local" || media.format == "LOCAL_NOVEL" || media.format == "LOCAL"
+                    val isLocal = isLocal()
                     searchQuery = if (isLocal) (media.name ?: media.nameRomaji) else (sel?.server ?: media.name ?: media.nameRomaji)
                     headerAdapter = NovelReadAdapter(media, this, model.novelSources)
                     novelResponseAdapter = NovelResponseAdapter(
@@ -447,9 +455,7 @@ class NovelReadFragment : Fragment(),
                         ConcatAdapter(headerAdapter, novelResponseAdapter)
                     loaded = true
 
-                    val isLnReader = source in 0 until model.novelSources.names.size
-                            && model.novelSources[source] is ani.dantotsu.parsers.novel.LnReaderNovelParser
-                    if (isLnReader) {
+                    if (isLnReader(source)) {
                         sourceRequested = true
                         binding.mediaSourceRecycler.post { headerAdapter.startLoading() }
                         lifecycleScope.launch(Dispatchers.IO) {
@@ -511,6 +517,12 @@ class NovelReadFragment : Fragment(),
         }
     }
 
+    private fun isLnReader(source: Int) = source in 0 until model.novelSources.names.size &&
+        model.novelSources[source] is ani.dantotsu.parsers.novel.LnReaderNovelParser
+
+    private fun isLocal() =
+        media.selected?.server == "Local" || media.format == "LOCAL_NOVEL" || media.format == "LOCAL"
+
     lateinit var searchQuery: String
     private var searching = false
     fun search(query: String, source: Int, save: Boolean = false, auto: Boolean = false) {
@@ -523,10 +535,7 @@ class NovelReadFragment : Fragment(),
             sourceRequested = true
             headerAdapter.startLoading()
             
-            val isLnReader = source in 0 until model.novelSources.names.size
-                    && model.novelSources[source] is ani.dantotsu.parsers.novel.LnReaderNovelParser
-
-            if (isLnReader) {
+            if (isLnReader(source)) {
                 lifecycleScope.launch(Dispatchers.IO) {
                     model.loadNovelChapters(media, source, invalidate = true)
                 }

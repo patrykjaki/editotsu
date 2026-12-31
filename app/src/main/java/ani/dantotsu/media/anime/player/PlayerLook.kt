@@ -25,8 +25,8 @@ enum class PlayerLook(
         fun chosen(): PlayerLook = entries.getOrElse(PrefManager.getVal(PrefName.PlayerLook)) { MODERN }
 
         /**
-         * The look the open player was dressed in. Its buttons, seekbar and springs all go by this, so
-         * a change in the settings during playback shows the next time the player opens instead of mixing the two.
+         * The look the open player is dressed in. Its buttons, seekbar and springs all go by this and
+         * [PlayerDress] changes it, so a new choice never mixes the two.
          */
         var worn: PlayerLook = MODERN
             private set

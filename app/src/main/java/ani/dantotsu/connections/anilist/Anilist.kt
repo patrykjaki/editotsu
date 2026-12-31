@@ -8,13 +8,16 @@ import ani.dantotsu.R
 import ani.dantotsu.client
 import ani.dantotsu.connections.comments.CommentsAPI
 import ani.dantotsu.currContext
+import ani.dantotsu.isOnline
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -479,9 +482,9 @@ object Anilist {
         @Suppress("UNUSED_PARAMETER") cache: Int? = null,
         cacheSpec: AnilistCacheSpec? = null,
         bypassCache: Boolean = false,
-    ): String? {
+    ): String? = withContext(Dispatchers.IO) {
         lastError = null
-        if (token == null && !force) return null
+        if (token == null && !force) return@withContext null
         val isMutation = isGraphqlMutation(query)
         val requestKey = buildRequestKey(query, variables, useToken)
         val cacheKey = cacheSpec?.let { buildCacheKey(query, variables, useToken, it) }
@@ -489,7 +492,7 @@ object Anilist {
         if (!isMutation && cacheSpec != null && cacheKey != null && !bypassCache) {
             val cached = responseCache.get(cacheKey, cacheSpec.category, checkDisk = cacheSpec.persistToDisk)
             if (cached is CacheLookup.Fresh) {
-                return cached.value
+                return@withContext cached.value
             }
         }
 
@@ -585,6 +588,7 @@ object Anilist {
             }
 
             anilistDisabledSignal = false
+            ani.dantotsu.MainActivity.noInternet.online()
             val hasGraphQlError = response.text.contains("\"errors\":[") ||
                 response.text.contains("\"data\":null")
             if (!isMutation && !hasGraphQlError && cacheSpec != null && cacheKey != null) {
@@ -593,7 +597,7 @@ object Anilist {
             return response.text
         }
 
-        return try {
+        try {
             if (isMutation) {
                 fetchOverNetwork()
             } else {
@@ -619,13 +623,18 @@ object Anilist {
         } catch (e: Exception) {
             // Upstream edb1a9eb: timeouts are transient; only host/connect
             // failures mean Anilist is down.
-            if (shouldSignalAnilistDown(e)) {
+            // Without internet nothing is known about AniList.
+            val online = currContext()?.let { isOnline(it) } != false
+            if (shouldSignalAnilistDown(e) && online) {
                 anilistDisabledSignal = true
             }
             if (lastError == null) {
                 lastError = e.message
             }
-            if (show) snackString(anilistErrorMessage(e.message.orEmpty()))
+            if (show) {
+                if (online) snackString(anilistErrorMessage(e.message.orEmpty()))
+                else ani.dantotsu.MainActivity.showNoInternet()
+            }
             Logger.log("Anilist Query Error: ${e.message}")
             null
         }
@@ -652,7 +661,9 @@ object Anilist {
             bypassCache = bypassCache,
         ) ?: return null
         return try {
-            Mapper.parse<T>(raw)
+            withContext(Dispatchers.Default) { Mapper.parse<T>(raw) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (lastError == null) {
                 lastError = e.message

@@ -2,7 +2,9 @@ package ani.dantotsu.parsers
 
 import android.content.Context
 import ani.dantotsu.FileUrl
+import ani.dantotsu.R
 import ani.dantotsu.currContext
+import ani.dantotsu.isOnline
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.SubtitleDownloader
 import ani.dantotsu.media.anime.player.ExtensionMpvArgs
@@ -24,6 +26,7 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.interceptor.CloudflareBypassException
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -41,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -50,6 +55,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
 import java.io.UnsupportedEncodingException
 import java.net.MalformedURLException
 import java.net.URL
@@ -67,7 +73,7 @@ private suspend fun <T> withOldApi(modern: suspend () -> T, old: (suspend () -> 
     } catch (e: Throwable) {
         e
     }
-    if (old != null) {
+    if (old != null && !error.isAnswer()) {
         try {
             return old()
         } catch (e: CancellationException) {
@@ -79,11 +85,14 @@ private suspend fun <T> withOldApi(modern: suspend () -> T, old: (suspend () -> 
     throw error as? Exception ?: IllegalStateException(error.toString(), error)
 }
 
+/** The source was reached and refused, or could not be reached: the older call would only ask it again. */
+private fun Throwable.isAnswer() = this is IOException || this is HttpException || this is CloudflareBypassException
+
 private suspend fun <T> orNull(what: String, block: suspend () -> T): T? = try {
     block()
-} catch (e: CancellationException) {
-    throw e
 } catch (e: Throwable) {
+    // Leaving the page cancels; a source that ran out of its own time only failed.
+    currentCoroutineContext().ensureActive()
     Logger.log("$what failed: $e")
     null
 }
@@ -567,12 +576,13 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             val update = orNull("getMangaUpdate") {
                 source.getMangaUpdate(sManga, emptyList(), fetchDetails = true, fetchChapters = true)
             }
-            // Asked for one by one: failed details must not cost the chapters.
-            val networkManga = update?.let { orNull("details") { it.manga() } }
-                ?: orNull("getMangaDetails") { source.getMangaDetails(sManga) }
-            val res = update?.let { orNull("chapters") { it.chapters() } }
-                ?.takeIf { it.isNotEmpty() || !networkManga?.title.isNullOrBlank() }
-                ?: orNull("getChapterList") { source.getChapterList(sManga) }.orEmpty()
+            // Read one by one: failed details must not cost the chapters.
+            val networkManga = if (update != null) orNull("details") { update.manga() }
+            else orNull("getMangaDetails") { source.getMangaDetails(sManga) }
+            val res = (
+                if (update != null) orNull("chapters") { update.chapters() }
+                else orNull("getChapterList") { source.getChapterList(sManga) }
+                ).orEmpty()
 
             if (networkManga != null) {
                 sManga.copyFrom(networkManga)
@@ -580,6 +590,8 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             val reversedRes = res.reversed()
             val chapterList = reversedRes.map { sChapterToMangaChapter(it) }
             chapterList
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.log("loadChapters Exception: $e")
             emptyList()
@@ -594,13 +606,14 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
             try {
                 Logger.log("source.name " + source.name)
                 val res = source.getPageList(sChapter)
+                if (res.isEmpty()) snackString(currContext()?.getString(R.string.error_loading_data, sChapter.name))
                 val reIndexedPages =
                     res.mapIndexed { index, page -> Page(index, page.url, page.imageUrl, page.uri) }
 
                 val deferreds = reIndexedPages.map { page ->
                     async(Dispatchers.IO) {
                         val imageUrl = if (page.imageUrl.isNullOrBlank()) {
-                            runCatching { source.getImageUrl(page) }.getOrNull() ?: page.imageUrl
+                            orNull("getImageUrl") { source.getImageUrl(page) } ?: page.imageUrl
                         } else {
                             page.imageUrl
                         }
@@ -617,13 +630,21 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
 
                 deferreds.awaitAll()
 
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                currentCoroutineContext().ensureActive()
                 Logger.log("loadImages Exception: $e")
-                snackString("Failed to load images: $e")
+                snackString(pagesFailed(e))
                 emptyList()
             }
         }
         return ret
+    }
+
+    /** Why a chapter has no pages, in words for the reader. The source's own message can say what to do. */
+    private fun pagesFailed(e: Throwable): String? {
+        val context = currContext() ?: return e.localizedMessage
+        return if (!isOnline(context)) context.getString(R.string.no_internet_connection)
+        else context.getString(R.string.error_loading_data, e.localizedMessage ?: e.javaClass.simpleName)
     }
 
     suspend fun imageList(sChapter: SChapter): List<ImageData> {
@@ -642,7 +663,7 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
                     async(Dispatchers.IO) {
                         semaphore.withPermit {
                             val imageUrl = if (page.imageUrl.isNullOrBlank()) {
-                                runCatching { source.getImageUrl(page) }.getOrNull() ?: page.imageUrl
+                                orNull("getImageUrl") { source.getImageUrl(page) } ?: page.imageUrl
                             } else {
                                 page.imageUrl
                             }
@@ -657,9 +678,10 @@ class DynamicMangaParser(extension: MangaExtension.Installed) : MangaParser() {
                 }
 
                 deferreds.awaitAll()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                currentCoroutineContext().ensureActive()
                 Logger.log("loadImages Exception: $e")
-                snackString("Failed to load images: $e")
+                snackString(pagesFailed(e))
                 emptyList()
             }
         }

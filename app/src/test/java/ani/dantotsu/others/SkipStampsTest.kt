@@ -74,4 +74,11 @@ class SkipStampsTest {
             assertEquals("preview", "preview".getType())
         }
     }
+
+    @Test
+    fun `an ending in the first half is a wrong entry`() {
+        val stamps = listOf(stamp("ed", 7.2, 97.2), stamp("op", 25.0, 115.0), stamp("ed", 1324.0, 1415.0))
+        assertEquals(listOf(25.0, 1324.0), stamps.sanitizedStamps(1420).map { it.interval.startTime })
+        assertEquals(3, stamps.sanitizedStamps(null).size)
+    }
 }

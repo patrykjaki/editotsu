@@ -66,6 +66,10 @@ object PendingProgressRules {
         ListEntry.Unknown -> target > 0
     }
 
+    /** Leaving the player or opening a menu saves the same episode again; that is said only once. */
+    fun alreadyQueued(queue: List<PendingProgressUpdate>, update: PendingProgressUpdate): Boolean =
+        queue.any { it.mediaId == update.mediaId && it.isAnime == update.isAnime && (it.progress ?: -1) >= (update.progress ?: -1) }
+
     data class Decision(
         /** Set media.userProgress and show "Setting progress to N". */
         val advanceLocal: Boolean,
@@ -161,6 +165,25 @@ object PendingProgressRules {
         return existing.filterNot { it.mediaId == new.mediaId } + edit
     }
 
+    /** What the queue holds after an edit by hand; null when it was not saved anywhere, so nothing is queued. */
+    fun afterEdit(
+        existing: List<PendingProgressUpdate>,
+        edit: PendingProgressUpdate,
+        rescueMode: Boolean,
+        /** Null when that tracker was not asked. */
+        anilistOk: Boolean?,
+        malOk: Boolean?,
+    ): List<PendingProgressUpdate>? {
+        val saved = anilistOk == true || malOk == true || (rescueMode && malOk == null)
+        if (!saved) return null
+        val old = existing.firstOrNull { it.mediaId == edit.mediaId }
+        // What an older edit still owes stays owed, but with the new values.
+        val anilistOwed = rescueMode || anilistOk == false || old?.anilistDone == false
+        val malOwed = malOk == false || old?.malPending == true
+        if (!anilistOwed && !malOwed) return existing
+        return editByHand(existing, edit.copy(anilistDone = !anilistOwed, malPending = malOwed))
+    }
+
     /**
      * After a direct update to [progress] succeeded, a queued entry for the
      * same media must not later send a lower value and move the tracker back.
@@ -185,18 +208,25 @@ object PendingProgressRules {
         if (results.containsKey(entry)) results[entry] else entry
     }
 
-    /** What is left of [update] after one sync run; null when nothing is left or it gave up. */
+    /** A tracker that could not be reached did not refuse the edit: as if it was not asked. */
+    fun answer(ok: Boolean?, reachable: Boolean): Boolean? = ok.takeUnless { it == false && !reachable }
+
+    /**
+     * What is left of [update] after one sync run; null when nothing is left or it gave up.
+     * [countFailure] is false for the quick retries after a run.
+     */
     fun afterSyncRun(
         update: PendingProgressUpdate,
         anilistOk: Boolean?,
         malOk: Boolean?,
+        countFailure: Boolean = true,
     ): PendingProgressUpdate? {
         var u = update
         if (anilistOk == true) u = u.copy(anilistDone = true)
         if (malOk == true) u = u.copy(malPending = false)
         if (u.isComplete) return null
         val failed = anilistOk == false || malOk == false
-        if (failed) u = u.copy(failedAttempts = u.failedAttempts + 1)
+        if (failed && countFailure) u = u.copy(failedAttempts = u.failedAttempts + 1)
         return if (u.failedAttempts >= MAX_FAILED_ATTEMPTS) null else u
     }
 }

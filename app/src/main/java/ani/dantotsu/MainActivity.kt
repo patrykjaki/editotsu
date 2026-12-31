@@ -363,14 +363,11 @@ class MainActivity : AppCompatActivity() {
         // a widget or icon shortcut asked for a title (or a profile), which offline can't be opened
         val dropped = fresh && !launched && asksForPage(intent)
         if (!isOnline(this)) {
-            val goOffline = {
-                // said there: this screen is gone before a message could be read
-                startActivity(Intent(this, NoInternet::class.java).putExtra(NoInternet.EXTRA_DROPPED, dropped))
-                // The online shell has loaded nothing; don't leave it under the offline one.
-                // A VIEW intent (file restore, repo link) keeps its dialog here, so that case stays.
-                if (Intent.ACTION_VIEW != intent.action) finish()
+            // said there: this screen is gone before a message could be read
+            val startOffline = {
+                goOffline(dropped)
             }
-            if (fresh) goOffline() else whenShown(goOffline)
+            if (fresh) startOffline() else whenShown(startOffline)
         } else if (!offlineMode) {
             val model: AnilistHomeViewModel by viewModels()
 
@@ -446,6 +443,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The shortcut that opened the app is done; coming back later is not that shortcut again.
+        intent.removeExtra(AppShortcuts.EXTRA)
     }
 
     override fun onRestart() {
@@ -643,9 +646,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * To the offline pages. They come back by themselves once there is internet, so nothing stays under
+     * them; only a VIEW intent (file restore, repo link) keeps its dialog here.
+     * [dropped]: a page was asked for that can't be opened offline.
+     */
+    fun goOffline(dropped: Boolean = false) {
+        startActivity(Intent(this, NoInternet::class.java).putExtra(NoInternet.EXTRA_DROPPED, dropped))
+        if (Intent.ACTION_VIEW != intent.action) finish()
+    }
+
     companion object {
         private const val STATE_TAB = "tab"
         private const val STATE_ACCOUNT = "account"
+
+        val noInternet = ani.dantotsu.home.NoInternetNotice()
+
+        /**
+         * "No internet connection"; on the main pages with a button to what is saved on the device.
+         * [asked]: the page was pulled down, otherwise it is said once.
+         */
+        fun showNoInternet(asked: Boolean = false) {
+            val activity = currActivity() ?: return
+            if (!noInternet.due(asked, activity is MainActivity, android.os.SystemClock.elapsedRealtime())) return
+            snackString(
+                activity.getString(R.string.no_internet_connection),
+                activity,
+                action = (activity as? MainActivity)?.let { main -> R.string.go_offline to { main.goOffline() } },
+            )
+        }
 
         /** Back to the online app; the offline task is replaced, so toggling doesn't stack pages. */
         fun switchTo(activity: Activity, page: Class<out Fragment>) = activity.startActivity(
@@ -858,23 +887,11 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, ani.dantotsu.connections.anilist.UrlMedia::class.java).setData(uri))
                 return
             }
-            if ((uri.scheme == "tachiyomi" || uri.scheme == "aniyomi" || uri.scheme == "novelyomi" ||
-                        uri.scheme == "editotsu" || uri.scheme == "dantotsu") &&
-                (uri.host == "add-repo" || uri.host == "extension-store")
-            ) {
+            if (ani.dantotsu.settings.RepoLink.matches(uri.scheme, uri.host)) {
                 val url = uri.getQueryParameter("url") ?: throw Exception("No url for repo import")
-                val (mediaType, name) = when (uri.scheme) {
-                    "tachiyomi" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
-                    "aniyomi" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
-                    "novelyomi" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
-                    "editotsu", "dantotsu" -> when (uri.getQueryParameter("type")?.lowercase()) {
-                        "anime" -> ani.dantotsu.media.MediaType.ANIME to "Anime"
-                        "manga" -> ani.dantotsu.media.MediaType.MANGA to "Manga"
-                        "novel" -> ani.dantotsu.media.MediaType.NOVEL to "Novel"
-                        else -> throw Exception("Repo import needs type=anime|manga|novel")
-                    }
-                    else -> throw Exception("Invalid scheme")
-                }
+                val mediaType = ani.dantotsu.settings.RepoLink.mediaType(uri.scheme, uri.getQueryParameter("type"))
+                    ?: throw Exception("Repo import needs type=anime|manga|novel")
+                val name = mediaType.name.lowercase().replaceFirstChar { it.uppercase() }
                 AddRepositoryBottomSheet.isValidUrl(url, mediaType)?.let { error ->
                     toast(error)
                     return

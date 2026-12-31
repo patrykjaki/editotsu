@@ -64,6 +64,8 @@ class PlayerManager(
         mimeType: String? = null,
         preferredSubLang: String? = null,
         fallbackSubLang: String? = null,
+        // The file already picked for this episode; sources can have dozens in one language.
+        chosenSubtitle: Subtitle? = null,
         embedUrl: String? = null,
         audioTracks: List<eu.kanade.tachiyomi.animesource.model.Track> = emptyList(),
         // Beta03: validated extension mpv per-file options for this extractor.
@@ -75,17 +77,17 @@ class PlayerManager(
             headers.putAll(it)
         }
 
+        val selectedSub = subtitleToStartWith(subtitles.orEmpty(), preferredSubLang, chosenSubtitle)
         val externalSubs = subtitles?.mapNotNull { sub ->
             val rawUrl = sub.file.url
             if (rawUrl.isBlank()) null
             else {
                 val resolvedUrl = SubtitleSelectionResolver.resolveSubtitleUri(rawUrl, embedUrl, video.file.url)
-                val isSelected = preferredSubLang != null && sub.language.equals(preferredSubLang, ignoreCase = true)
                 ExternalSubtitle(
                     url = resolvedUrl,
                     title = sub.language,
                     language = sub.language,
-                    selected = isSelected,
+                    selected = sub === selectedSub,
                     // Beta03: preserve the source header context (adapter now
                     // attaches video headers to sub.file) for sub-add transport.
                     headers = sub.file.headers,
@@ -97,7 +99,7 @@ class PlayerManager(
                     id = resolvedUrl
                 )
             }
-        } ?: emptyList()
+        }?.sortedByDescending { it.selected }?.distinctBy { it.url } ?: emptyList()
 
         val externalAudios = audioTracks.mapNotNull { audioTrack ->
             val audioUrl = audioTrack.url
@@ -322,4 +324,10 @@ class PlayerManager(
         val SEEK_BACK_COMMAND = SessionCommand("ani.editotsu.SEEK_BACK", Bundle.EMPTY)
         val SEEK_FORWARD_COMMAND = SessionCommand("ani.editotsu.SEEK_FORWARD", Bundle.EMPTY)
     }
+}
+
+/** The one file that loads with the video: [chosen] if it is in the wanted language, else the first that is. */
+internal fun subtitleToStartWith(subtitles: List<Subtitle>, language: String?, chosen: Subtitle?): Subtitle? {
+    val inLanguage = subtitles.filter { it.file.url.isNotBlank() && it.language.equals(language, ignoreCase = true) }
+    return inLanguage.firstOrNull { it === chosen } ?: inLanguage.firstOrNull()
 }
