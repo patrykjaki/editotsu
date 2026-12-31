@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import coil3.compose.AsyncImage
@@ -64,13 +65,18 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
     Spacer(Modifier.weight(1f))
     val account = state.account
     val back by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (state.onOwnProfile) 0.12f else 0f), fading())
-    Row(
-        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(back).clickable(role = Role.Button) { if (account == null) state.signIn() else state.openOwnProfile() }.padding(horizontal = 8.dp),
-        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-    ) {
-        if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
-        else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-        Text(account?.name ?: text(R.string.login_with_anilist), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp)).background(back).clickable(role = Role.Button) { if (account == null) state.signIn() else state.openOwnProfile() }.padding(horizontal = 8.dp),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+        ) {
+            if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
+            else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            Text(account?.name ?: "Sign in", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { state.showsSettings = true }, Alignment.Center) {
+            Icon(Icons.Settings, text(R.string.settings), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

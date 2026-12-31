@@ -40,7 +40,15 @@ object Icons {
     val Down by icon("ic_round_arrow_drop_down_24")
     val Close by icon("ic_round_close_24")
     val Filter by icon("ic_round_tune_24")
+    val Settings by icon("ic_round_settings_24")
     val MangaList by icon("ic_round_view_list_24")
+
+    /** The app on the phone has no panel at the side, so this one is drawn here. */
+    val SidePanel by lazy {
+        ImageVector.Builder("side_panel", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(addPathNodes("M5,4h14a3,3 0,0 1,3 3v10a3,3 0,0 1,-3 3H5a3,3 0,0 1,-3 -3V7a3,3 0,0 1,3 -3zM5,6a1,1 0,0 0,-1 1v10a1,1 0,0 0,1 1h9V6z"), PathFillType.EvenOdd, fill = SolidColor(Color.Black))
+        }.build()
+    }
 
     private fun icon(file: String) = lazy {
         val drawing = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {

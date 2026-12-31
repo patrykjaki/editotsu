@@ -1,8 +1,16 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -14,8 +22,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import ani.dantotsu.connections.anilist.api.Activity
+import ani.dantotsu.connections.anilist.api.User
+import ani.dantotsu.connections.anilist.api.UserAvatar
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Anime
@@ -25,6 +38,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.time.ZonedDateTime
 import javax.imageio.ImageIO
+import kotlin.math.abs
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +53,11 @@ fun main(args: Array<String>) {
     check(state.account == null)
     val look = Look("OCEAN", Look.DARK, black = false)
     state.change(look)
+
+    if (args.getOrNull(2) == "faces") {
+        faces(to, state)
+        exitProcess(0)
+    }
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, content: @Composable () -> Unit) {
@@ -126,6 +145,33 @@ fun main(args: Array<String>) {
         to.resolve("pills-$at.png").writeBytes(checkNotNull(pills.render((at * 16 + 4) * 1_000_000L).encodeToData()).bytes)
     }
     pills.close()
+    // Two fingers on a trackpad: many small pushes, then none. Everything has to stop at a picture.
+    fun push(name: String, x: Float, y: Float, by: Float, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene((1180 * SCALE).toInt(), (520 * SCALE).toInt(), Density(SCALE), coroutineContext = Dispatchers.Unconfined) {
+            EditotsuTheme(state.look, mac = true) { Surface(Modifier.fillMaxSize(), content = content) }
+        }
+        var at = 0L
+        fun frames(count: Int) = repeat(count) {
+            at += 16_000_000L
+            scene.render(at).close()
+            Thread.sleep(8)
+        }
+        frames(60)
+        repeat(12) {
+            scene.sendPointerEvent(PointerEventType.Scroll, Offset(x, y), scrollDelta = Offset(by, 0f), timeMillis = at / 1_000_000)
+            frames(1)
+        }
+        to.resolve("$name-pushed.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        frames(140)
+        to.resolve("$name-stopped.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        scene.close()
+    }
+    val row = LazyListState()
+    push("row", 900f, 200f, 0.9f) { ArrowRow(200.dp, row) { items(40) { Box(Modifier.size(140.dp, 200.dp).background(MaterialTheme.colorScheme.primary)) } } }
+    println("row stopped at ${row.firstVisibleItemIndex}, off by ${row.layoutInfo.visibleItemsInfo.minOf { abs(it.offset) }}")
+    check(row.firstVisibleItemIndex + row.firstVisibleItemScrollOffset > 0) { "the row did not move" }
+    check(row.layoutInfo.visibleItemsInfo.any { it.offset == 0 }) { "the row stopped between two pictures" }
+    push("trending", 900f, 200f, 1.5f) { Trending(titles.take(6), rememberLazyListState(), state) }
     // A page swiped halfway, let go of, and then gone for good.
     val title = titles.first()
     val app = ImageComposeScene((1180 * SCALE).toInt(), (780 * SCALE).toInt(), Density(SCALE), coroutineContext = Dispatchers.Unconfined) {
@@ -143,20 +189,60 @@ fun main(args: Array<String>) {
     state.open(title, "search ${title.id}")
     state.open(title, "again")
     check(state.opened.size == 1) { "the same page was opened twice" }
-    frames("0-open", 200)
+    frames("0-open", 70)
     listOf(0.15f, 0.3f, 0.45f).forEach { state.swipe(it, false); frames("1-${(it * 100).toInt()}", 3) }
     state.swipe(1f, true)
     frames("2-let-go", 1)
     frames("3-after", 4)
-    frames("4-end", 90)
+    frames("4-end", 45)
     check(state.opened.isEmpty())
     state.open(title, "search ${title.id}")
     frames("5-open", 60)
     state.swipe(0.4f, false); frames("6-back-40", 3)
-    state.swipe(0f, false); frames("7-stays", 60)
+    state.swipe(0f, false); frames("7-stays", 45)
     check(state.opened.size == 1)
     app.close()
     exitProcess(0)
+}
+
+/** From one page with posts to another with the same posts: nobody's picture may leave its card. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+private fun faces(to: File, state: AppState) {
+    val red = File.createTempFile("red", ".png").apply { deleteOnExit() }
+    ImageIO.write(BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color.RED; fillRect(0, 0, 64, 64) } }, "png", red)
+    val writer = User(id = 7, name = "guitarhero", avatar = UserAvatar(medium = red.toURI().toString()))
+    val posts = List(6) { Activity("TextActivity", it, null, null, 7, "TEXT", 0, null, null, "Post $it", null, null, null, null, 0, false, null, null, 0, writer, null, null, null, null, null) }
+    var second by mutableStateOf(false)
+    val scene = ImageComposeScene(900, 560, Density(1f), coroutineContext = Dispatchers.Unconfined) {
+        EditotsuTheme(state.look, mac = true) {
+            Surface(Modifier.fillMaxSize()) {
+                SharedTransitionLayout {
+                    AnimatedContent(second, transitionSpec = { pageChange(1, false) }) { profile ->
+                        CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this) {
+                            Column(Modifier.padding(start = if (profile) 480.dp else 0.dp, top = if (profile) 60.dp else 0.dp).width(400.dp)) {
+                                posts.take(4).forEach { PostCard(it, state, atWriter = profile) {} }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var at = 0L
+    fun frames(count: Int) = repeat(count) {
+        at += 16_000_000L
+        val picture = ImageIO.read(checkNotNull(scene.render(at).encodeToData()).bytes.inputStream())
+        // Between the two columns there is nothing, unless a picture flies from one to the other.
+        check((410..470).none { x -> (0 until 560).any { y -> Color(picture.getRGB(x, y)).run { getRed() > 200 && getGreen() < 60 } } }) { "a face left its card" }
+        Thread.sleep(8)
+    }
+    frames(50)
+    second = true
+    listOf(3, 5, 6, 10, 40).forEach {
+        frames(it)
+        to.resolve("faces-$it.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+    }
+    scene.close()
 }
 
 /** Only the app itself changes these. */

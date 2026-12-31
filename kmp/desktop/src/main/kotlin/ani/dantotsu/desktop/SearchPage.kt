@@ -38,7 +38,7 @@ val Kind.search get() = if (this == Kind.MANGA) SearchIn.MANGA else SearchIn.ANI
 fun SearchPage(state: AppState, ownField: Boolean) {
     val kind = state.searchIn.kind
     val filters = kind?.let { searchFilters(state, it) }
-    WithPanel(state, PanelOf.SEARCH.takeIf { kind != null }, text(R.string.filter), { filters?.let { FilterPanel(it, knownGroups(state)) } }) {
+    WithPanel(state, PanelOf.SEARCH.takeIf { kind != null }, { filters?.let { FilterPanel(it, knownGroups(state)) } }) {
         Column(Modifier.fillMaxSize()) {
             if (ownField) SearchField(state) else PageHeading(state.query.ifBlank { text(R.string.search) })
             Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {

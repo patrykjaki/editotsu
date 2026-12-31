@@ -173,6 +173,7 @@ private fun ApplicationScope.Editotsu() {
                 onSelect = { chosen ->
                     when {
                         chosen == MacChrome.PANEL -> state.togglePanel()
+                        chosen == MacChrome.SETTINGS -> state.showsSettings = true
                         chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
                         state.account == null -> state.signIn()
                         else -> state.openOwnProfile()
@@ -199,7 +200,8 @@ private fun ApplicationScope.Editotsu() {
             }
             chrome?.update(marked, canGoBack = state.opened.isNotEmpty())
         }
-        LaunchedEffect(chrome, state.panelHere) { chrome?.panel(state.panelHere?.symbol.orEmpty()) }
+        val panel = state.panelHere
+        LaunchedEffect(chrome, panel) { chrome?.panel(panel?.symbol.orEmpty(), panel?.let { text(it.label) }.orEmpty()) }
         focus = LocalFocusManager.current
         LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
@@ -258,7 +260,7 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Item(text(R.string.refresh), shortcut = command(Key.R)) { state.refresh() }
         Separator()
         val panel = state.panelHere
-        Item(if (panel != null && state.panel.isOpen(panel)) "Hide Side Panel" else "Show Side Panel", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { state.togglePanel() }
+        Item(if (panel != null && state.panel.isOpen(panel)) "Hide ${text(panel.label)}" else "Show ${panel?.let { text(it.label) } ?: "Side Panel"}", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { state.togglePanel() }
         Separator()
         Item("Larger Covers", shortcut = command(Key.Equals)) { state.resizeCovers(1.1f) }
         Item("Smaller Covers", shortcut = command(Key.Minus)) { state.resizeCovers(1 / 1.1f) }

@@ -31,7 +31,9 @@ import SwiftUI
     static let accountRow: Int32 = -2
     /// The symbol of the button for the page's side panel; none on a page without one.
     var panel = ""
+    var panelLabel = ""
     static let panelButton: Int32 = -3
+    static let settingsButton: Int32 = -4
     var tint = Color.accentColor
     weak var window: NSWindow?
     var search: (String) -> Void = { _ in }
@@ -95,7 +97,17 @@ struct SidebarView: View {
                         .opacity(chrome.selected < 0 ? 0 : 1)
                 }
             Spacer(minLength: 0)
-            if let account = chrome.account { accountRow(account.name, account.picture) }
+            if let account = chrome.account {
+                HStack(spacing: 2) {
+                    accountRow(account.name, account.picture)
+                    Button { chrome.select(Chrome.settingsButton) } label: {
+                        Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(.secondary).frame(width: 36, height: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Settings")
+                    .accessibilityLabel("Settings")
+                }
+            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 52)
@@ -282,17 +294,17 @@ struct PanelButton: View {
             .glassEffect(.regular.interactive(), in: .circle)
             .glassEffectTransition(.materialize)
             .transition(.scale(scale: 0.4).combined(with: .opacity))
-            .help("Side panel")
-            .accessibilityLabel("Side panel")
+            .help(chrome.panelLabel)
+            .accessibilityLabel(chrome.panelLabel)
         }
     }
 }
 
 @_cdecl("editotsu_chrome_panel")
-public func panel(symbol: UnsafePointer<CChar>) {
+public func panel(symbol: UnsafePointer<CChar>, label: UnsafePointer<CChar>) {
     guard #available(macOS 26.0, *) else { return }
-    let symbol = String(cString: symbol)
-    DispatchQueue.main.async { withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.panel = symbol } }
+    let symbol = String(cString: symbol), label = String(cString: label)
+    DispatchQueue.main.async { withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.panel = symbol }; if !label.isEmpty { Chrome.shared.panelLabel = label } }
 }
 
 /// A choice between a few views of the page, in the middle of the window's top bar as in Apple's Calendar.

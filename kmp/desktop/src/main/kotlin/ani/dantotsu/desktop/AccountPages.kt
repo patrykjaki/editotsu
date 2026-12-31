@@ -61,7 +61,7 @@ import coil3.compose.AsyncImage
 fun HomePage(state: AppState) {
     val account = state.account ?: return SignInPage(Tab.HOME, state)
     Loaded(state.home, state::loadHome, waiting = { WaitingRows() }) { rows ->
-        WithPanel(state, PanelOf.HOME, text(R.string.release_calendar), { Upcoming(state) }) {
+        WithPanel(state, PanelOf.HOME, { Upcoming(state) }, { FullCalendar { state.select(Tab.CALENDAR) } }) {
         val list = rememberLazyListState()
         // Somebody without a banner of their own gets one from what they watch.
         val banner = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
@@ -111,7 +111,7 @@ fun ListPage(kind: Kind, state: AppState) {
     val narrowed = state.listFilters.getValue(kind)
     fun nameIn(lists: Map<String, List<Media>>) = chosen.takeIf { it in lists } ?: lists.keys.firstOrNull().orEmpty()
     val all = (state.lists[kind] as? Load.Done)?.value.orEmpty()
-    WithPanel(state, PanelOf.LIST, text(R.string.filter), {
+    WithPanel(state, PanelOf.LIST, {
         FilterPanel(listFilters(state, kind, all, nameIn(all)), groupsOnLists(state, all)) {
             SmallField(narrowed.query, text(R.string.search)) { state.filterList(kind, narrowed.copy(query = it)) }
         }

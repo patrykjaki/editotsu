@@ -89,6 +89,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
     val hovered by mouse.collectIsHoveredAsState()
     LaunchedEffect(current) { state.artwork = titles[current].banner }
     suspend fun turnTo(page: Int) = if (calm) pager.scrollToPage(page) else pager.animateScrollToPage(page, animationSpec = spring(0.86f, 170f))
+    Settles(pager) { if (pager.currentPageOffsetFraction != 0f) turnTo(pager.nextStop) }
     val turns = !calm && remember { PrefManager.getVal<Boolean>(PrefName.TrendingScroller) }
     LaunchedEffect(pager.settledPage, hovered) {
         if (turns && !hovered) {

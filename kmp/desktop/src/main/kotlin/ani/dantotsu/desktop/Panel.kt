@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import ani.dantotsu.R
 import ani.dantotsu.settings.saving.PrefManager
 import kotlin.math.roundToInt
 
@@ -57,7 +58,9 @@ val pageEnd: Dp @Composable get() = LocalPageEnd.current
 val besidePanel: Modifier @Composable get() = Modifier.padding(end = pageEnd - PAGE_END)
 
 /** The kinds of pages that have a panel. Each one remembers whether it is open. */
-enum class PanelOf(val symbol: String) { HOME("calendar"), SEARCH("line.3.horizontal.decrease"), LIST("line.3.horizontal.decrease") }
+enum class PanelOf(val label: Int, val symbol: String) {
+    HOME(R.string.upcoming, "sidebar.right"), SEARCH(R.string.filter, "line.3.horizontal.decrease"), LIST(R.string.filter, "line.3.horizontal.decrease")
+}
 
 class SidePanel {
     private val open = mutableStateMapOf(*PanelOf.entries.map { it to PrefManager.getCustomVal(it.key, true) }.toTypedArray())
@@ -102,14 +105,15 @@ val AppState.panelHere: PanelOf?
 
 fun AppState.togglePanel(): Boolean = panelHere?.let(panel::toggle) != null
 
-/** A page with a panel at its right side. The page makes room for it; in a narrow window the panel lies over the page. */
+/** A page with a panel at its right side, with [more] beside its name. The page makes room for it; in a narrow window the panel lies over the page. */
 @Composable
-fun WithPanel(state: AppState, of: PanelOf?, title: String, panel: @Composable () -> Unit, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more: @Composable () -> Unit = {}, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val fits = maxWidth >= ROOM_FOR_PANEL
     SideEffect { state.panel.fits(fits) }
     val shown by animateFloatAsState(if (of != null && state.panel.isOpen(of)) 1f else 0f, fading())
     CompositionLocalProvider(LocalPageEnd provides if (fits) PAGE_END + (PANEL_WIDTH + PANEL_GAP) * shown else PAGE_END, content = page)
     if (of == null) return@BoxWithConstraints
+    val title = text(of.label)
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
@@ -122,7 +126,11 @@ fun WithPanel(state: AppState, of: PanelOf?, title: String, panel: @Composable (
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
         ) {
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
-                Row(Modifier.height(44.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(title, style = MaterialTheme.typography.titleMedium) }
+                // The end belongs to the button that closes it.
+                Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    more()
+                }
                 panel()
             }
         }
@@ -130,5 +138,5 @@ fun WithPanel(state: AppState, of: PanelOf?, title: String, panel: @Composable (
     // On a Mac it is one of the window's own buttons.
     if (LocalChrome.current == null) Box(
         Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
-    ) { Icon(if (of == PanelOf.HOME) Icons.Calendar else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
+    ) { Icon(if (of == PanelOf.HOME) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }

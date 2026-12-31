@@ -112,7 +112,7 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
                         val columns = (room / CARD_WIDTH).toInt().coerceIn(1, 4)
                         items(known.chunked(columns), { it.first().id }) { line ->
                             Row(slides.padding(start = pageStart, end = pageEnd, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-                                line.forEach { Box(Modifier.weight(1f)) { PostCard(it, state) { state.openPost(it.id, it) } } }
+                                line.forEach { Box(Modifier.weight(1f)) { PostCard(it, state, atWriter = true) { state.openPost(it.id, it) } } }
                                 repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
@@ -216,7 +216,7 @@ private fun Overview(profile: Profile, watching: List<Media>, state: AppState, w
     }
     val latest: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            known.forEachIndexed { index, post -> Box(Modifier.arrives(index)) { PostCard(post, state) { state.openPost(post.id, post) } } }
+            known.forEachIndexed { index, post -> Box(Modifier.arrives(index)) { PostCard(post, state, atWriter = true) { state.openPost(post.id, post) } } }
         }
     }
     if (known.isNotEmpty() || genres != null) Heading(text(R.string.feed))

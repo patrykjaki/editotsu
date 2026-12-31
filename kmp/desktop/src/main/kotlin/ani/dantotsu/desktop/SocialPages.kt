@@ -117,25 +117,28 @@ private fun Small(address: String?, width: Dp, height: Dp, shape: Shape, modifie
 
 /** Who wrote it and when; leads to their profile. */
 @Composable
-private fun Writer(user: User?, at: Int, place: String, state: AppState, face: String = "face $place") = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+private fun Writer(user: User?, at: Int, place: String, state: AppState, face: String? = "face $place") = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     Row(
         Modifier.clip(CAPSULE).clickable(user != null, role = Role.Button) { user?.let { state.openProfile(it.id, it.name.orEmpty(), face) } }.padding(end = 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Box(Modifier.travels(face)) { Small(user?.avatar?.medium, 32.dp, 32.dp, CircleShape) }
+        Box(if (face != null) Modifier.travels(face) else Modifier) { Small(user?.avatar?.medium, 32.dp, 32.dp, CircleShape) }
         Text(user?.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
     }
     Spacer(Modifier.weight(1f))
     Text(ActivityItemBuilder.getDateTime(at), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
 }
 
-/** Without [open] the post is shown in full. The title's colours lie behind it, strongest beside its cover. */
+/**
+ * Without [open] the post is shown in full. The title's colours lie behind it, strongest beside its cover. On
+ * the page of its writer ([atWriter]) their picture stays put: the same posts can be on the page before, and then every single one would fly.
+ */
 @Composable
-fun PostCard(post: Activity, state: AppState, open: (() -> Unit)? = null) = Box(Modifier.clip(CARD)) {
+fun PostCard(post: Activity, state: AppState, atWriter: Boolean = false, open: (() -> Unit)? = null) = Box(Modifier.clip(CARD)) {
     val media = post.media
     if (media != null) SoftColors(media.coverImage?.medium, Modifier.matchParentSize(), 0.45f, left = 0f, sideways = true)
     Column(Modifier.card(open), Arrangement.spacedBy(12.dp)) {
-        Writer(post.user ?: post.messenger, post.createdAt, "post ${post.id}", state)
+        Writer(post.user ?: post.messenger, post.createdAt, "post ${post.id}", state, if (atWriter) null else "face post ${post.id}")
         if (media != null) Row(
             Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }.fillMaxWidth(),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,

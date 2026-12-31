@@ -15,7 +15,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -34,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -109,8 +109,9 @@ fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, not
 
 /** A mouse wheel only goes up and down, so the row gets arrows, in the middle of its [pictures], while the mouse is over it. */
 @Composable
-fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
-    val row = rememberLazyListState()
+fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+    val calm = LocalCalm.current
+    Settles(row) { row.settle(calm) }
     val behind = rememberHazeState()
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
@@ -129,9 +130,7 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
-        fun page(direction: Int) = scope.launch {
-            row.animateScrollBy(direction * (row.layoutInfo.viewportSize.width - row.layoutInfo.beforeContentPadding) * 0.85f, moving())
-        }
+        fun page(direction: Int) = scope.launch { row.turn(direction, calm) }
         val middle = pictures / 2 - 16.dp
         Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
         Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }

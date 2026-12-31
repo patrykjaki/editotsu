@@ -29,7 +29,7 @@ dependencies {
 tasks.register<JavaExec>("drawPages") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "ani.dantotsu.desktop.DrawPagesKt"
-    args(findProperty("to") ?: layout.buildDirectory.dir("pages").get().asFile.path, temporaryDir.path)
+    args(findProperty("to") ?: layout.buildDirectory.dir("pages").get().asFile.path, temporaryDir.path, findProperty("only") ?: "")
 }
 
 /** Plays a made-up video with styled subtitles for a few seconds and says how fast it was drawn: -Pto=folder */

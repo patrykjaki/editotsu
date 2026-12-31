@@ -96,9 +96,9 @@ class MacChrome private constructor(library: File) {
             .invokeWithArguments(it.allocateFrom(labels.joinToString("\n")), selected)
     }
 
-    /** The button at the right end that opens and closes the side panel, with one of Apple's symbols; none for a page without a panel. */
-    fun panel(symbol: String) = Arena.ofConfined().use {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS)).invokeWithArguments(it.allocateFrom(symbol))
+    /** The button at the right end that opens and closes the side panel, with one of Apple's symbols and what it is for; no symbol for a page without a panel. */
+    fun panel(symbol: String, label: String) = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS)).invokeWithArguments(it.allocateFrom(symbol), it.allocateFrom(label))
     }
 
     fun focusSearch() {
@@ -165,6 +165,9 @@ class MacChrome private constructor(library: File) {
 
         /** The same for the button of the side panel. */
         const val PANEL = -3
+
+        /** And for the settings beside the account. */
+        const val SETTINGS = -4
 
         private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
 

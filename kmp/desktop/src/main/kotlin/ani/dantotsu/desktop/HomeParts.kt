@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -99,6 +102,16 @@ private fun Progress(done: Int, out: Int?, all: Int?) {
 
 private val hour = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private val day = DateTimeFormatter.ofPattern("EEEE")
+
+/** To the page with everything that comes, not only one's own. */
+@Composable
+fun FullCalendar(open: () -> Unit) = Row(
+    Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = open).padding(start = 10.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
+) {
+    val color = MaterialTheme.colorScheme.primary
+    Text("Full calendar", color = color, style = MaterialTheme.typography.labelLarge)
+    Icon(Icons.Back, contentDescription = null, Modifier.size(12.dp).rotate(180f), tint = color)
+}
 
 /** When the next episodes of what is on one's own list come, day by day. */
 @Composable
