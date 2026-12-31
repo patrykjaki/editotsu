@@ -1,0 +1,223 @@
+package ani.dantotsu.linux
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.awt.datatransfer.Transferable
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.gnome.gdk.ButtonEvent
+import org.gnome.gdk.EventType
+import org.gnome.gdk.Gdk
+import org.gnome.gdk.ModifierType
+import org.gnome.gdk.ScrollUnit
+import org.gnome.gdk.Texture
+import org.gnome.glib.GLib
+import org.gnome.gtk.ContentFit
+import org.gnome.gtk.EventControllerKey
+import org.gnome.gtk.EventControllerLegacy
+import org.gnome.gtk.EventControllerMotion
+import org.gnome.gtk.EventControllerScroll
+import org.gnome.gtk.EventControllerScrollFlags
+import org.gnome.gtk.GestureZoom
+import org.gnome.gtk.IMMulticontext
+import org.gnome.gtk.Picture
+import org.javagi.base.Out
+
+/** Runs things on GTK's thread. */
+object GtkLoop : CoroutineDispatcher() {
+    override fun dispatch(context: CoroutineContext, block: Runnable) { GLib.idleAddOnce { block.run() } }
+}
+
+/** A widget that shows a Compose page. [back] is asked for by Escape, Alt+Left and the mouse's back button. */
+class PageWidget(private val report: Report, private val plain: Boolean, private val back: () -> Boolean, content: @Composable () -> Unit) {
+    val widget = Picture().apply {
+        setContentFit(ContentFit.FILL)
+        setCanShrink(true)
+        setHexpand(true)
+        setVexpand(true)
+        setFocusable(true)
+    }
+    private val letters = IMMulticontext()
+    private val keys = EventControllerKey()
+    private var typing = false
+    private var painter: Painter? = null
+    private val pictures = ArrayDeque<Texture>()
+    private var scale = 1f
+    private var mouse = Offset.Zero
+
+    private val page = Page(GtkLoop, object : Host {
+        override fun pointer(icon: PointerIcon) = widget.setCursorFromName(
+            when (icon) {
+                PointerIcon.Text -> "text"
+                PointerIcon.Hand -> "pointer"
+                PointerIcon.Crosshair -> "crosshair"
+                else -> null
+            },
+        )
+
+        override fun typing(on: Boolean) {
+            typing = on
+            keys.setImContext(if (on) letters else null)
+            if (on) letters.focusIn() else { letters.reset(); letters.focusOut() }
+        }
+
+        override val clipboard = SystemClipboard(widget)
+    }, content)
+
+    init {
+        widget.addTickCallback { _, clock -> frame(clock.getFrameTime() * 1000); true }
+        listenToMouse()
+        listenToTrackpad()
+        listenToKeys()
+    }
+
+    private fun frame(nanos: Long) {
+        val window = widget.getNative()?.getSurface() ?: return
+        val (width, height) = widget.getWidth() to widget.getHeight()
+        if (width == 0 || height == 0) return
+        // The real one, such as 1.25; the widget's own is rounded up.
+        scale = window.getScale().toFloat()
+        page.resize((width * scale).roundToInt(), (height * scale).roundToInt(), scale)
+        report.frame(nanos, page.changed)
+        if (!page.changed) return
+        fun draw(painter: Painter) = painter.paint((width * scale).roundToInt(), (height * scale).roundToInt()) { page.draw(it, nanos) }
+        val began = System.nanoTime()
+        val picture = painter?.let(::draw) ?: run {
+            val chip = if (plain) null else runCatching { ChipPainter(window).let { it to draw(it) } }.onFailure { report.trouble("graphics chip", it) }.getOrNull()
+            val (first, picture) = chip ?: PlainPainter(if (plain) "as asked" else "the graphics chip didn't work").let { it to draw(it) }
+            painter = first
+            report.painter = first.name
+            picture
+        }
+        widget.setPaintable(picture)
+        // Java would let go of them only at its next cleaning, and knows nothing of how big they are.
+        pictures += picture
+        if (pictures.size > KEPT) pictures.removeFirst().runDispose()
+        report.drew(System.nanoTime() - began, width, height, scale)
+    }
+
+    private fun listenToMouse() {
+        val moves = EventControllerMotion()
+        moves.onEnter { x, y -> mouse = Offset(x.toFloat(), y.toFloat()) * scale; page.move(mouse, entered = true) }
+        moves.onMotion { x, y -> mouse = Offset(x.toFloat(), y.toFloat()) * scale; page.move(mouse) }
+        moves.onLeave { page.leave(mouse) }
+        widget.addController(moves)
+        val clicks = EventControllerLegacy()
+        clicks.onEvent { event ->
+            val down = event?.getEventType() == EventType.BUTTON_PRESS
+            if (event is ButtonEvent && (down || event.getEventType() == EventType.BUTTON_RELEASE)) {
+                if (down) widget.grabFocus()
+                when (event.getButton()) {
+                    1 -> page.press(mouse, PointerButton.Primary, down)
+                    3 -> page.press(mouse, PointerButton.Secondary, down)
+                    8 -> if (down) { report.saw("back button"); back() }
+                }
+            }
+            false
+        }
+        widget.addController(clicks)
+    }
+
+    private fun listenToTrackpad() {
+        val scroll = EventControllerScroll().apply { setFlags(EventControllerScrollFlags.BOTH_AXES) }
+        var stroke = false
+        scroll.onScrollBegin { stroke = true; report.saw("trackpad begin"); page.stroke(mouse, Page.Step.BEGIN) }
+        scroll.onScroll { x, y ->
+            val by = Offset(x.toFloat(), y.toFloat())
+            if (scroll.getUnit() == ScrollUnit.WHEEL) { report.saw("wheel"); page.wheel(mouse, by) }
+            else {
+                report.saw(if (stroke) "trackpad move" else "trackpad move without a begin")
+                page.stroke(mouse, Page.Step.MOVE, by * scale)
+            }
+            true
+        }
+        scroll.onScrollEnd { stroke = false; report.saw("trackpad end"); page.stroke(mouse, Page.Step.END) }
+        widget.addController(scroll)
+
+        val pinch = GestureZoom()
+        var last = 1f
+        pinch.onBegin { last = 1f; report.saw("pinch begin"); page.pinch(mouse, Page.Step.BEGIN) }
+        pinch.onScaleChanged { now -> page.pinch(mouse, Page.Step.MOVE, now.toFloat() / last); last = now.toFloat(); report.saw("pinch") }
+        pinch.onEnd { report.saw("pinch end"); page.pinch(mouse, Page.Step.END) }
+        widget.addController(pinch)
+    }
+
+    private fun listenToKeys() {
+        letters.setClientWidget(widget)
+        letters.onCommit { report.saw("typing"); page.write(it) }
+        letters.onPreeditChanged {
+            val text = Out<String>()
+            letters.getPreeditString(text, null, null)
+            if (!text.get().isNullOrEmpty()) report.saw("unfinished letters")
+            page.compose(text.get().orEmpty())
+        }
+        fun send(value: Int, state: Set<ModifierType>, down: Boolean): Boolean {
+            val alt = ModifierType.ALT_MASK in state
+            val known = keyOf(value) ?: return false
+            if (page.key(known, down, Gdk.keyvalToUnicode(value), ModifierType.CONTROL_MASK in state, alt, ModifierType.SHIFT_MASK in state)) return true
+            return down && (known == Key.Escape || alt && known == Key.DirectionLeft) && back().also { if (it) report.saw(if (alt) "Alt+Left" else "Escape") }
+        }
+        keys.onKeyPressed { value, _, state -> send(value, state, true) }
+        keys.onKeyReleased { value, _, state -> send(value, state, false) }
+        widget.addController(keys)
+    }
+}
+
+/** GTK may still be busy with the picture before the one it was given last. */
+private const val KEPT = 3
+
+/** What doesn't write a letter, and the letters that do something together with Ctrl. */
+private fun keyOf(value: Int): Key? = when (value) {
+    0xFF08 -> Key.Backspace
+    0xFF09, 0xFE20 -> Key.Tab
+    0xFF0D, 0xFF8D -> Key.Enter
+    0xFF1B -> Key.Escape
+    0xFF50 -> Key.MoveHome
+    0xFF51 -> Key.DirectionLeft
+    0xFF52 -> Key.DirectionUp
+    0xFF53 -> Key.DirectionRight
+    0xFF54 -> Key.DirectionDown
+    0xFF55 -> Key.PageUp
+    0xFF56 -> Key.PageDown
+    0xFF57 -> Key.MoveEnd
+    0xFFFF -> Key.Delete
+    0x20 -> Key.Spacebar
+    else -> when (value or 0x20) {
+        'a'.code -> Key.A
+        'c'.code -> Key.C
+        'v'.code -> Key.V
+        'x'.code -> Key.X
+        'y'.code -> Key.Y
+        'z'.code -> Key.Z
+        else -> null
+    }
+}
+
+/** GTK's clipboard, as Java's own needs X11. Only text. */
+@OptIn(ExperimentalComposeUiApi::class)
+private class SystemClipboard(private val widget: Picture) : Clipboard {
+    override suspend fun getClipEntry(): ClipEntry? = suspendCancellableCoroutine { waiting ->
+        val clipboard = widget.getClipboard()
+        clipboard.readTextAsync(null) { result ->
+            val text = runCatching { clipboard.readTextFinish(result) }.getOrNull()
+            waiting.resume(text?.let { ClipEntry(StringSelection(it)) })
+        }
+    }
+
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        val text = (clipEntry?.nativeClipEntry as? Transferable)?.takeIf { it.isDataFlavorSupported(DataFlavor.stringFlavor) }?.getTransferData(DataFlavor.stringFlavor) as? String
+        widget.getClipboard().setText(text.orEmpty())
+    }
+}

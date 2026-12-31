@@ -15,4 +15,4 @@ dependencyResolutionManagement {
     versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } }
 }
 rootProject.name = "editotsu-kmp"
-include(":shared", ":android-layer", ":core", ":desktop")
+include(":shared", ":android-layer", ":core", ":desktop", ":linux")

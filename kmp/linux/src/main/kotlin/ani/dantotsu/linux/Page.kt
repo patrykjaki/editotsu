@@ -1,0 +1,134 @@
+@file:OptIn(InternalComposeUiApi::class, ExperimentalComposeUiApi::class)
+
+package ani.dantotsu.linux
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asComposeCanvas
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.FrameRecomposer
+import androidx.compose.ui.platform.PlatformContext
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.scene.CanvasLayersComposeScene
+import androidx.compose.ui.text.input.CommitTextCommand
+import androidx.compose.ui.text.input.SetComposingTextCommand
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
+import org.jetbrains.skia.Canvas
+
+/** What the page wants from the window it is in. */
+interface Host {
+    fun pointer(icon: PointerIcon) {}
+
+    /** Whether a text field is being typed into. */
+    fun typing(on: Boolean) {}
+    val clipboard: Clipboard?
+}
+
+/**
+ * A Compose page without a window of its own: it draws where it is told to and hears of mouse, trackpad and keys from outside.
+ * All of it on one thread, the one of [dispatcher]. Places are in pixels.
+ */
+class Page(dispatcher: CoroutineDispatcher, host: Host, content: @Composable () -> Unit) : AutoCloseable {
+    init {
+        registerSkikoComposeImplementation()
+    }
+
+    private var typing: PlatformTextInputMethodRequest? = null
+    private var stale = true
+    private var buttons = PointerButtons()
+
+    private val context = object : PlatformContext.Empty() {
+        override val clipboard get() = host.clipboard ?: super.clipboard
+        override fun setPointerIcon(pointerIcon: PointerIcon) = host.pointer(pointerIcon)
+        override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
+            typing = request
+            host.typing(true)
+            try {
+                awaitCancellation()
+            } finally {
+                if (typing === request) {
+                    typing = null
+                    host.typing(false)
+                }
+            }
+        }
+    }
+    private val recomposer = FrameRecomposer(dispatcher) { stale = true }
+    private val scene = CanvasLayersComposeScene(recomposer, platformContext = context, invalidateLayout = { stale = true }, invalidateDraw = { stale = true })
+
+    init {
+        scene.setContent(content = content)
+    }
+
+    /** Whether there is anything new to draw. */
+    val changed get() = stale || recomposer.hasPendingWork()
+
+    fun resize(width: Int, height: Int, scale: Float) {
+        val size = IntSize(width, height)
+        if (scene.size == size && scene.density.density == scale) return
+        scene.density = Density(scale)
+        scene.size = size
+        stale = true
+    }
+
+    fun draw(canvas: Canvas, nanos: Long) {
+        stale = false
+        recomposer.performFrame(nanos)
+        scene.measureAndLayout()
+        scene.draw(canvas.asComposeCanvas())
+    }
+
+    fun move(at: Offset, entered: Boolean = false) = send(if (entered) PointerEventType.Enter else PointerEventType.Move, at)
+    fun leave(at: Offset) = send(PointerEventType.Exit, at)
+
+    fun press(at: Offset, button: PointerButton, down: Boolean) {
+        buttons = PointerButtons(isPrimaryPressed = down && button == PointerButton.Primary, isSecondaryPressed = down && button == PointerButton.Secondary)
+        send(if (down) PointerEventType.Press else PointerEventType.Release, at, button = button)
+    }
+
+    /** Notches of a mouse wheel. */
+    fun wheel(at: Offset, by: Offset) = send(PointerEventType.Scroll, at, scroll = by)
+
+    /** Two fingers on a trackpad, from touching it to letting go. */
+    fun stroke(at: Offset, step: Step, by: Offset = Offset.Zero) =
+        send(when (step) { Step.BEGIN -> PointerEventType.PanStart; Step.MOVE -> PointerEventType.PanMove; Step.END -> PointerEventType.PanEnd }, at, pan = by)
+
+    /** [by] how much two fingers moved apart since the last time, 1 for not at all. */
+    fun pinch(at: Offset, step: Step, by: Float = 1f) =
+        send(when (step) { Step.BEGIN -> PointerEventType.ScaleStart; Step.MOVE -> PointerEventType.ScaleChange; Step.END -> PointerEventType.ScaleEnd }, at, scale = by)
+
+    enum class Step { BEGIN, MOVE, END }
+
+    /** False when nothing on the page wanted it. */
+    fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean) =
+        scene.sendKeyEvent(KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, codePoint, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift))
+
+    fun write(text: String) = typing?.onEditCommand?.invoke(listOf(CommitTextCommand(text, 1)))
+
+    /** A letter that isn't finished, as after a dead key. */
+    fun compose(text: String) = typing?.onEditCommand?.invoke(listOf(SetComposingTextCommand(text, 1)))
+
+    private fun send(type: PointerEventType, at: Offset, scroll: Offset = Offset.Zero, pan: Offset = Offset.Zero, scale: Float = 1f, button: PointerButton? = null) {
+        scene.sendPointerEvent(
+            type, at, scroll, System.nanoTime() / 1_000_000, buttons = buttons, button = button, scaleGestureFactor = scale, panGestureOffset = pan,
+        )
+    }
+
+    override fun close() {
+        scene.close()
+        recomposer.close()
+    }
+}
