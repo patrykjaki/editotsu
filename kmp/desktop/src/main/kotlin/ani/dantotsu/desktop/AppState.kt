@@ -7,6 +7,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ani.dantotsu.R
+import ani.dantotsu.settings.saving.HomeLayoutDefaults
+import ani.dantotsu.foryou.ForYou
+import ani.dantotsu.currContext
+import ani.dantotsu.connections.anilist.AnilistLogin
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.HomeRail
@@ -42,11 +46,17 @@ enum class Kind(val api: String, val label: Int, val popular: Int, val rails: Li
 }
 
 /** Search stays last: the system's sidebar has its own field for it. */
-enum class Tab(val label: Int, val kind: Kind? = null) {
+enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
+    HOME(R.string.home),
     ANIME(R.string.anime, Kind.ANIME),
     MANGA(R.string.manga, Kind.MANGA),
     CALENDAR(R.string.release_calendar),
-    SEARCH(R.string.search),
+    ANIME_LIST(R.string.anime_list, list = Kind.ANIME),
+    MANGA_LIST(R.string.manga_list, list = Kind.MANGA),
+    SEARCH(R.string.search);
+
+    /** Empty without somebody signed in. */
+    val needsAccount get() = this == HOME || list != null
 }
 
 /** What lies open over a tab. */
@@ -93,8 +103,14 @@ class Listing(private val scope: CoroutineScope, private val ask: suspend (page:
 
 private const val COVER_SIZE = "desktop_cover_size"
 
-/** Something to look for: a title that can be opened, or only words to search with. */
-data class Suggestion(val words: String, val media: Media? = null)
+/** Something to search for. [label] is what the list under the field calls it. */
+data class Suggestion(val words: String, val kind: Kind, val label: String = words, val searchedBefore: Boolean = false)
+
+/** Who is signed in to AniList. The numbers are missing until AniList has answered. */
+data class Account(val name: String, val picture: String?, val banner: String?, val episodes: Int?, val chapters: Int?)
+
+/** What the home page shows: the rows that are turned on, in the person's order. */
+data class HomeRow(val heading: String, val key: String, val media: List<Media>)
 
 class AppState(private val scope: CoroutineScope) {
     var tab by mutableStateOf(Tab.ANIME)
@@ -145,22 +161,22 @@ class AppState(private val scope: CoroutineScope) {
     private var searching: Job? = null
     private var beforeSearch = Tab.ANIME
 
-    init {
-        loadRows(Kind.ANIME)
-    }
-
     fun select(new: Tab) {
         opened.clear()
         tab = new
-        new.kind?.let { if (rows[it].isMissing) loadRows(it) }
-        if (new == Tab.CALENDAR && week.isMissing) loadWeek()
+        val load: Load<*>? = when (new) {
+            Tab.HOME -> home
+            Tab.CALENDAR -> week
+            else -> new.kind?.let(rows::get) ?: new.list?.let(lists::get)
+        }
+        if (load.isMissing) loadTab()
     }
 
     /** What the search field that is always there offers while one writes. */
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
         private set
     private var suggesting: Job? = null
-    private val kindToSuggest get() = tab.kind ?: searchKind
+    private val kindToSuggest get() = tab.kind ?: tab.list ?: searchKind
 
     /** The latest searches while the field is empty, then titles: known ones at once, the others when AniList has answered. */
     fun suggest(text: String) {
@@ -170,25 +186,28 @@ class AppState(private val scope: CoroutineScope) {
         val recent = PrefManager.getVal<List<SearchHistory>>(kind.searches).sortedByDescending { it.time }.map { it.search }
         if (words.isEmpty()) {
             if (tab == Tab.SEARCH) select(beforeSearch)
-            suggestions = recent.take(6).map { Suggestion(it) }
+            suggestions = recent.take(6).map { Suggestion(it, kind, searchedBefore = true) }
             return
         }
-        val before = recent.filter { it.startsWith(words, ignoreCase = true) && !it.equals(words, ignoreCase = true) }.take(2).map { Suggestion(it) }
+        val before = recent.filter { it.startsWith(words, ignoreCase = true) && !it.equals(words, ignoreCase = true) }.take(2)
+        val other = Kind.entries.first { it != kind }
         fun show(titles: List<Media>) {
-            suggestions = before + titles.distinctBy { it.id }.take(7 - before.size).map { Suggestion(it.userPreferredName, it) }
+            val names = titles.map { it.userPreferredName }.filter { name -> before.none { it.equals(name, ignoreCase = true) } }.distinct()
+            suggestions = before.map { Suggestion(it, kind, searchedBefore = true) } +
+                names.take(6 - before.size).map { Suggestion(it, kind) } +
+                Suggestion(words, other, "$words in ${text(other.label)}")
         }
         val known = (rows[kind] as? Load.Done)?.value.orEmpty().values.flatten()
             .filter { title -> listOf(title.userPreferredName, title.name.orEmpty(), title.nameRomaji).any { it.contains(words, ignoreCase = true) } }
         show(known)
         suggesting = scope.launch {
             delay(TYPING_MS)
-            attempt { Anilist.query.searchAniManga(kind.api, 1, PER_PAGE, search = words) }?.let { show(it.results) }
+            attempt { Anilist.query.searchAniManga(kind.api, 1, PER_PAGE, search = words) }?.let { show(known + it.results) }
         }
     }
 
     /** Opens the results for [text] and remembers it. */
-    fun searchAnywhere(text: String) {
-        val kind = kindToSuggest
+    fun searchAnywhere(text: String, kind: Kind = kindToSuggest) {
         suggesting?.cancel()
         suggestions = emptyList()
         if (text.isBlank()) return
@@ -198,14 +217,88 @@ class AppState(private val scope: CoroutineScope) {
         search(text = text, kind = kind, wait = 0)
     }
 
-    /** False when it was a title, which opens at once. */
-    fun take(suggestion: Suggestion): Boolean {
-        suggestion.media?.let {
-            suggesting?.cancel()
-            suggestions = emptyList()
-            open(it, "suggested ${it.id}")
-        } ?: searchAnywhere(suggestion.words)
-        return suggestion.media == null
+    var account by mutableStateOf<Account?>(null)
+        private set
+    var home by mutableStateOf<Load<List<HomeRow>>?>(null)
+        private set
+    val lists = mutableStateMapOf<Kind, Load<Map<String, List<Media>>>>()
+
+    fun signIn() = Anilist.loginIntent(checkNotNull(currContext()))
+
+    /** The browser has sent the person back with [link]. */
+    fun signedIn(link: String) {
+        scope.launch {
+            if (!withContext(Dispatchers.IO) { AnilistLogin.finish(link) }) return@launch
+            forgetPages()
+            select(Tab.HOME)
+            loadAccount()
+        }
+    }
+
+    fun signOut() {
+        scope.launch {
+            withContext(Dispatchers.IO) { Anilist.removeSavedToken() }
+            account = null
+            forgetPages()
+            select(Tab.ANIME)
+        }
+    }
+
+    /** All of them say something about the account: scores, progress, adult titles. */
+    private fun forgetPages() {
+        home = null
+        week = null
+        genres = null
+        lists.clear()
+        rows.clear()
+        details.clear()
+        inGenre.clear()
+    }
+
+    private fun showAccount() {
+        account = if (Anilist.token.isNullOrEmpty()) null else Account(
+            Anilist.username.orEmpty(), Anilist.avatar, Anilist.bg, Anilist.episodesWatched, Anilist.chapterRead,
+        )
+    }
+
+    /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
+    private suspend fun loadAccountQuietly() {
+        attempt { Anilist.query.getUserData() }
+        showAccount()
+    }
+
+    private suspend fun loadAccount() {
+        showAccount()
+        attempt { Anilist.query.getUserData() }
+        showAccount()
+        if (account != null && tab.needsAccount) loadTab()
+    }
+
+    fun loadHome() = load({ home = it }) {
+        val names = checkNotNull(currContext()).resources.getStringArray(R.array.home_layouts)
+        val shown = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
+        val media = Anilist.query.initHomePage().takeIf { it.isNotEmpty() } ?: return@load null
+        val picks = if (shown[HomeLayoutDefaults.RECOMMENDED]) attempt { if (ForYou.isDue(false)) ForYou.refresh() ?: ForYou.saved() else ForYou.saved() } else null
+        HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder)).filter { shown[it] }.flatMap { row ->
+            if (row == HomeLayoutDefaults.RECOMMENDED) picks?.let { rows ->
+                listOf(HomeRow(names[row], "recommended", rows.recommended)) + rows.because.map {
+                    HomeRow(text(if (it.source.isAnime) R.string.because_you_watched else R.string.because_you_read, it.source.title), "because ${it.source.id}", it.items)
+                }
+            }.orEmpty() else listOfNotNull(HomeLayoutDefaults.keyOf(row)?.let { HomeRow(names[row], it, media[it].orEmpty()) })
+        }.filter { it.media.isNotEmpty() }
+    }
+
+    fun loadList(kind: Kind) = load({ lists[kind] = it }) {
+        Anilist.userid?.let { Anilist.query.getMediaListsOrNull(kind == Kind.ANIME, it) }?.filterValues { it.isNotEmpty() }
+    }
+
+    private fun loadTab() {
+        tab.kind?.let(::loadRows)
+        if (tab == Tab.CALENDAR) loadWeek()
+        if (account != null) {
+            if (tab == Tab.HOME) loadHome()
+            tab.list?.let(::loadList)
+        }
     }
 
     fun loadRows(kind: Kind) = load({ rows[kind] = it }) {
@@ -236,7 +329,7 @@ class AppState(private val scope: CoroutineScope) {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
             is Opened.Genre -> Unit
-            null -> tab.kind?.let(::loadRows) ?: if (tab == Tab.CALENDAR) loadWeek() else Unit
+            null -> loadTab()
         }
     }
 
@@ -300,6 +393,14 @@ class AppState(private val scope: CoroutineScope) {
     private fun <T> load(show: (Load<T>) -> Unit, ask: suspend () -> T?) {
         show(Load.Loading)
         scope.launch { show(attempt(ask)?.let { Load.Done(it) } ?: Load.Failed(whatWentWrong())) }
+    }
+
+    // Last, so that everything above is there.
+    init {
+        Anilist.getSavedToken()
+        showAccount()
+        select(if (account != null) Tab.HOME else Tab.ANIME)
+        if (account != null) scope.launch { loadAccountQuietly() }
     }
 
     private companion object {

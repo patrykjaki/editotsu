@@ -112,6 +112,8 @@ private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
         Loaded(state.rows[kind], { state.loadRows(kind) }, waiting = { WaitingRows() }) { BrowsePage(kind, it, state) }
     }
     Tab.CALENDAR -> CalendarPage(state)
+    Tab.HOME -> HomePage(state)
+    Tab.ANIME_LIST, Tab.MANGA_LIST -> ListPage(checkNotNull(tab.list), state)
     Tab.SEARCH -> SearchPage(state, ownField)
 }
 
@@ -162,7 +164,7 @@ private fun SearchField(state: AppState) {
 /** Material's own loading sign, which changes from shape to shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Working() = LoadingIndicator(Modifier.size(64.dp))
+fun Working() = LoadingIndicator(Modifier.size(64.dp))
 
 /** Fades from waiting to the answer. */
 @Composable

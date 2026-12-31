@@ -60,12 +60,12 @@ private const val TURN_MS = 7_000L
 
 /** A wide picture that fades into the page and scrolls away slower than it. */
 @Composable
-fun Banner(media: Media, height: Dp, list: LazyListState, content: @Composable () -> Unit) =
+fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composable () -> Unit) =
     Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
         val calm = LocalCalm.current
         // The picture itself fades, so the page's glow goes on under it.
         Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f)) { AsyncImage(
-            picture(media.banner ?: media.cover, 1900, 1900), null,
+            picture(address, 1900, 1900), null,
             Modifier.fillMaxSize().graphicsLayer {
                 if (!calm && list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.4f
             },
@@ -112,7 +112,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
     ) {
         HorizontalPager(pager) { page ->
             val media = titles[page % titles.size]
-            Banner(media, BANNER_HEIGHT, list) {
+            Banner(media.banner ?: media.cover, BANNER_HEIGHT, list) {
                 Column(
                     // The words move a little ahead of their picture.
                     Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END, bottom = 32.dp).graphicsLayer {

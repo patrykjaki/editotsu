@@ -22,6 +22,9 @@ object Icons {
     val Episodes by icon("ic_round_video_library_24")
     val Time by icon("ic_round_timer_24")
     val Person by icon("ic_round_person_24")
+    val Home by icon("ic_round_home_24")
+    val AnimeList by icon("ic_round_playlist_play_24")
+    val MangaList by icon("ic_round_view_list_24")
 
     private fun icon(file: String) = lazy {
         val drawing = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {
@@ -44,6 +47,9 @@ object Icons {
 
 val Tab.icon: ImageVector
     get() = when (this) {
+        Tab.HOME -> Icons.Home
+        Tab.ANIME_LIST -> Icons.AnimeList
+        Tab.MANGA_LIST -> Icons.MangaList
         Tab.ANIME -> Icons.Anime
         Tab.MANGA -> Icons.Manga
         Tab.CALENDAR -> Icons.Calendar
@@ -53,6 +59,9 @@ val Tab.icon: ImageVector
 /** The name of the same icon among Apple's symbols. */
 val Tab.symbol: String
     get() = when (this) {
+        Tab.HOME -> "house"
+        Tab.ANIME_LIST -> "play.square.stack"
+        Tab.MANGA_LIST -> "books.vertical"
         Tab.ANIME -> "play.rectangle"
         Tab.MANGA -> "book"
         Tab.CALENDAR -> "calendar"

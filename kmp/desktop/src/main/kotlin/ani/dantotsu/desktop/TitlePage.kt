@@ -38,7 +38,7 @@ fun TitlePage(state: AppState, opened: Opened.Title) {
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
     LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Banner(media, 360.dp, list) {
+            Banner(media.banner ?: media.cover, 360.dp, list) {
                 Row(
                     Modifier.fillMaxSize().padding(start = PAGE_START, end = PAGE_END),
                     horizontalArrangement = Arrangement.spacedBy(24.dp),

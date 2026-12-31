@@ -6,6 +6,7 @@ ani/dantotsu/connections/PendingProgressUpdate.kt
 ani/dantotsu/connections/anilist/AniMangaSearchResults.kt
 ani/dantotsu/connections/anilist/Anilist.kt
 ani/dantotsu/connections/anilist/AnilistDownSignal.kt
+ani/dantotsu/connections/anilist/AnilistLogin.kt
 ani/dantotsu/connections/anilist/AnilistLoginGate.kt
 ani/dantotsu/connections/anilist/AnilistMutations.kt
 ani/dantotsu/connections/anilist/AnilistQueries.kt

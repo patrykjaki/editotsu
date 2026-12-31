@@ -41,6 +41,9 @@ object HomeLayoutDefaults {
         PLANNED_ANIME to "currentAnimePlanned",
     )
 
+    /** The name of [row]'s titles in the loaded home page; null for the rows that load on their own. */
+    fun keyOf(row: Int): String? = DATA_KEYS[row]
+
     /** Whether a home page saved with [keys] has every row of [visibility]: one saved before a row was turned on doesn't. */
     fun hasEveryRow(keys: Set<String>, visibility: List<Boolean>): Boolean =
         DATA_KEYS.all { (row, key) -> visibility.getOrNull(row) != true || key in keys }

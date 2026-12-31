@@ -24,12 +24,16 @@ import SwiftUI
     var canGoBack = false
     var query = ""
     var focusSearch = 0
+    /// Null before the app has told; an empty name means nobody is signed in.
+    var account: (name: String, picture: URL?)?
+    static let accountRow: Int32 = -2
     var tint = Color.accentColor
     weak var window: NSWindow?
     var search: (String) -> Void = { _ in }
     var submit: (String) -> Void = { _ in }
     var takeSuggestion: (Int32) -> Void = { _ in }
-    struct Suggestion: Identifiable { let id: Int; let words: String; let detail: String; let picture: URL? }
+    /// `fill` is what the field shows once it is taken.
+    struct Suggestion: Identifiable { let id: Int; let words: String; let symbol: String; let fill: String }
     var suggestions: [Suggestion] = []
     var marked: Int?
     var searching = false
@@ -38,8 +42,7 @@ import SwiftUI
 
     func take(_ index: Int) {
         guard suggestions.indices.contains(index) else { return }
-        // A title opens at once; words are searched for and stay in the field.
-        if suggestions[index].detail.isEmpty && suggestions[index].picture == nil { query = suggestions[index].words } else { query = "" }
+        query = suggestions[index].fill
         leaveSearch += 1
         takeSuggestion(Int32(index))
     }
@@ -87,9 +90,11 @@ struct SidebarView: View {
                         .opacity(chrome.selected < 0 ? 0 : 1)
                 }
             Spacer(minLength: 0)
+            if let account = chrome.account { accountRow(account.name, account.picture) }
         }
         .padding(.horizontal, 10)
         .padding(.top, 52)
+        .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
         .padding(8)
@@ -125,8 +130,27 @@ struct SidebarView: View {
         .padding(.horizontal, 9)
         .frame(height: 28)
         .background(.quaternary, in: .capsule)
+        .overlay { Capsule().inset(by: -1.5).stroke(chrome.tint.opacity(0.7), lineWidth: 3).opacity(searching ? 1 : 0) }
+        .animation(.snappy(duration: 0.18), value: searching)
         .contentShape(.capsule)
         .onTapGesture { searching = true }
+    }
+
+    /// Who is signed in, at the bottom as in the App Store. Pressed, it offers what can be done with the account.
+    private func accountRow(_ name: String, _ picture: URL?) -> some View {
+        Button { chrome.select(Chrome.accountRow) } label: {
+            HStack(spacing: 9) {
+                AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
+                    Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
+                }.frame(width: 28, height: 28).clipShape(.circle)
+                Text(name.isEmpty ? "Sign In" : name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 
     private func row(_ item: Chrome.Item) -> some View {
@@ -146,69 +170,49 @@ struct SidebarView: View {
     }
 }
 
-/// What the search field offers, on glass over the page.
+/// What the search field offers. Measured against the App Store: 255 wide, rows of 24, right under the field.
 @available(macOS 26.0, *)
 struct SuggestionsView: View {
-    static let width: CGFloat = 340, rowHeight: CGFloat = 48, room: CGFloat = 24
+    static let width: CGFloat = 255, rowHeight: CGFloat = 24, edge: CGFloat = 5, room: CGFloat = 24
     let chrome = Chrome.shared
 
     var body: some View {
         VStack(spacing: 0) {
             if chrome.offers {
                 VStack(spacing: 0) { ForEach(chrome.suggestions) { row($0) } }
-                    .padding(6)
+                    .padding(Self.edge)
                     .frame(width: Self.width)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 18))
-                    .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
+                    // Nearly solid: the rows of the sidebar lie right under it.
+                    .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.6)), in: .rect(cornerRadius: 12))
+                    .transition(.scale(scale: 0.94, anchor: .top).combined(with: .opacity))
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(Self.room)
         .tint(chrome.tint)
-        .animation(.bouncy(duration: 0.3), value: chrome.offers)
-        .animation(.snappy(duration: 0.2), value: chrome.suggestions.count)
+        .animation(.snappy(duration: 0.18), value: chrome.offers)
     }
 
     private func row(_ item: Chrome.Suggestion) -> some View {
-        Button { chrome.take(item.id) } label: {
-            HStack(spacing: 10) {
-                Group {
-                    if let picture = item.picture {
-                        AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(.quaternary) }
-                            .frame(width: 28, height: 40).clipShape(.rect(cornerRadius: 5))
-                    } else {
-                        Image(systemName: "clock").foregroundStyle(.secondary)
-                    }
-                }.frame(width: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    matched(item.words).font(.system(size: 13)).lineLimit(1)
-                    if !item.detail.isEmpty { Text(item.detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
-                }
+        let marked = chrome.marked == item.id
+        return Button { chrome.take(item.id) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: item.symbol).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 16)
+                Text(item.words).font(.system(size: 13)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
             .frame(height: Self.rowHeight)
-            .background(chrome.marked == item.id ? AnyShapeStyle(chrome.tint.opacity(0.22)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 12))
+            .background(marked ? AnyShapeStyle(chrome.tint.opacity(0.3)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { if $0 { chrome.marked = item.id } }
     }
-
-    /// What was written is quiet, the rest of the name stands out.
-    private func matched(_ words: String) -> Text {
-        var text = AttributedString(words)
-        text.font = .system(size: 13, weight: .semibold)
-        if let range = text.range(of: chrome.query, options: .caseInsensitive) {
-            text[range].font = .system(size: 13)
-            text[range].foregroundColor = .secondary
-        }
-        return Text(text)
-    }
 }
 
-/// `items` holds a line per suggestion: words, tab, second line, tab, address of its picture.
+/// `items` holds a line per suggestion: words, tab, symbol, tab, what the field shows once it is taken.
 @_cdecl("editotsu_chrome_suggest")
 public func suggest(items: UnsafePointer<CChar>) {
     guard #available(macOS 26.0, *) else { return }
@@ -216,7 +220,7 @@ public func suggest(items: UnsafePointer<CChar>) {
     DispatchQueue.main.async {
         Chrome.shared.suggestions = lines.enumerated().map { index, line in
             let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            return Chrome.Suggestion(id: index, words: parts[0], detail: parts.count > 1 ? parts[1] : "", picture: parts.count > 2 ? URL(string: parts[2]) : nil)
+            return Chrome.Suggestion(id: index, words: parts[0], symbol: parts[1], fill: parts[2])
         }
         if let marked = Chrome.shared.marked, marked >= lines.count { Chrome.shared.marked = nil }
     }
@@ -443,10 +447,10 @@ public func attach(
             suggestions.sizingOptions = []
             suggestions.area = {
                 guard chrome.offers else { return .zero }
-                return CGSize(width: SuggestionsView.width, height: CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 12)
+                return CGSize(width: SuggestionsView.width, height: CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 2 * SuggestionsView.edge)
             }
             // Right under the search field, with room for the glass's shadow around it.
-            let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 7 + 12 + 2 * room, top = 94 - room
+            let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 8 + 2 * SuggestionsView.edge + 2 * room, top = 91 - room
             suggestions.frame = NSRect(x: 18 - room, y: frame.isFlipped ? top : frame.bounds.height - top - tall, width: SuggestionsView.width + 2 * room, height: tall)
             suggestions.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
             frame.addSubview(suggestions, positioned: .above, relativeTo: sidebar)
@@ -472,6 +476,14 @@ public func update(selected: Int32, canGoBack: Bool) {
         if selected >= 0 { Chrome.shared.query = "" }
         withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
     }
+}
+
+/// An empty name means that nobody is signed in.
+@_cdecl("editotsu_chrome_account")
+public func account(name: UnsafePointer<CChar>, picture: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    let name = String(cString: name), picture = URL(string: String(cString: picture))
+    DispatchQueue.main.async { Chrome.shared.account = (name, picture) }
 }
 
 @_cdecl("editotsu_chrome_focus_search")

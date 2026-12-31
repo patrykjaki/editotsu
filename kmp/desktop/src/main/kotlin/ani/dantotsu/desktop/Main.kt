@@ -34,11 +34,14 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
-import ani.dantotsu.media.Media
 import ani.dantotsu.extensions.AndroidLayer
+import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
+import java.awt.Desktop
 import java.awt.Dimension
 import java.io.File
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -46,8 +49,22 @@ fun main() {
     // Dark window parts with the dark theme. Read once, before the first window.
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.laf.useScreenMenuBar", "true")
-    AndroidLayer.start(dataFolder())
+    AndroidLayer.start(dataFolder().apply { onlyForMe() })
+    // The browser comes back here after signing in. The link carries the login, so it is never written anywhere.
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
+        Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
+    }
     application { Editotsu() }
+}
+
+/** Links that the system hands to the app, kept until the window is there. */
+private val links = Channel<String>(4, BufferOverflow.DROP_OLDEST)
+
+/** The folder holds the login: other users of the computer can't look inside. */
+private fun File.onlyForMe() {
+    mkdirs()
+    setReadable(false, false); setWritable(false, false); setExecutable(false, false)
+    setReadable(true, true); setWritable(true, true); setExecutable(true, true)
 }
 
 private val arrows = mapOf(
@@ -59,7 +76,7 @@ private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
 /** One key per page, in the order of the sidebar. */
-private val numbers = listOf(Key.One, Key.Two, Key.Three)
+private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six)
 
 /** Where each system keeps what an app remembers. */
 private fun dataFolder(): File {
@@ -124,6 +141,13 @@ private fun ApplicationScope.Editotsu() {
             window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
         }
         chrome?.let { Menus(state, place, it) }
+        LaunchedEffect(window) {
+            for (link in links) {
+                if (link.startsWith("editotsu://anilist")) state.signedIn(link)
+                window.toFront()
+                if (Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) Desktop.getDesktop().requestForeground(true)
+            }
+        }
         // The window has to be on screen before macOS can add to it.
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
@@ -131,17 +155,24 @@ private fun ApplicationScope.Editotsu() {
                 items = Tab.entries.filter { it != Tab.SEARCH }.map { text(it.label) to it.symbol },
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
                 backX = PAGE_START.value.toDouble(),
-                onSelect = { state.select(Tab.entries[it]) },
+                onSelect = { chosen ->
+                    when {
+                        chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
+                        state.account == null -> state.signIn()
+                        else -> chrome?.menu(state.account?.let { accountActions(it, state) }.orEmpty())
+                    }
+                },
                 onBack = { state.back() },
                 onSearch = { state.suggest(it) },
                 onSubmit = { state.searchAnywhere(it) },
-                onSuggested = { state.suggestions.getOrNull(it)?.let(state::take) },
+                onSuggested = { state.suggestions.getOrNull(it)?.let { taken -> state.searchAnywhere(taken.words, taken.kind) } },
                 onSwipe = state::swipe,
                 onPinch = { state.resizeCovers(1f + it) },
             )
         }
+        LaunchedEffect(chrome, state.account) { chrome?.account(state.account?.name.orEmpty(), state.account?.picture.orEmpty()) }
         LaunchedEffect(chrome, state.suggestions) {
-            chrome?.suggest(state.suggestions.map { Triple(it.words, it.media?.let(::about).orEmpty(), it.media?.cover.orEmpty()) })
+            chrome?.suggest(state.suggestions.map { Triple(it.label, if (it.searchedBefore) "clock" else "magnifyingglass", it.words) })
         }
         LaunchedEffect(chrome, state.tab, state.opened.isEmpty()) {
             chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
@@ -185,13 +216,18 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Item("Back", enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
         Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
     }
+    Menu("Account") {
+        state.account?.let { accountActions(it, state).forEach { (name, _, act) -> Item(name) { act() } } }
+            ?: Item(text(R.string.login_with_anilist)) { state.signIn() }
+    }
     Menu("Window") {
         Item("Minimize", shortcut = command(Key.M)) { place.isMinimized = true }
         Item("Zoom") { place.placement = if (place.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized }
     }
 }
 
-/** The second line of a suggested title, which tells an anime from its manga and one season from another. */
-private fun about(media: Media) = listOfNotNull(
-    media.format?.let(::words), (media.anime?.seasonYear ?: media.startDate?.year)?.toString(),
-).joinToString("  •  ")
+/** Name, symbol and what it does. */
+private fun accountActions(account: Account, state: AppState): List<Triple<String, String, () -> Unit>> = listOf(
+    Triple(text(R.string.view_on_anilist), "safari") { openLinkInBrowser("https://anilist.co/user/${account.name}") },
+    Triple(text(R.string.logout), "rectangle.portrait.and.arrow.right") { state.signOut() },
+)

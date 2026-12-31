@@ -42,7 +42,13 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
     }
 
-    /** What is offered under the search field: words, a second line and the address of a picture; the last two may be empty. */
+    /** Who is shown at the bottom of the sidebar; an empty [name] for nobody. */
+    fun account(name: String, picture: String) = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_account"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
+            .invokeWithArguments(it.allocateFrom(name), it.allocateFrom(picture))
+    }
+
+    /** What is offered under the search field: words, a symbol, and what the field shows once it is taken. */
     fun suggest(items: List<Triple<String, String, String>>) = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_suggest"), FunctionDescriptor.ofVoid(ADDRESS))
             .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> item.toList().joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
@@ -132,6 +138,9 @@ class MacChrome private constructor(library: File) {
     }
 
     companion object {
+        /** What [attach]'s `onSelect` is told when the account at the bottom of the sidebar was pressed. */
+        const val ACCOUNT = -2
+
         private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
 
         /** "Reduce motion" in the system's accessibility settings. */
