@@ -71,12 +71,57 @@ val texts by tasks.registering(Texts::class) {
     target = layout.buildDirectory.dir("generated/texts")
 }
 
+/** The colours of the app's themes, light and dark, read from the same files: name of the theme to `item=argb` parts. */
+abstract class Colours : DefaultTask() {
+    @get:InputFiles abstract val day: ConfigurableFileCollection
+    @get:InputFiles abstract val night: ConfigurableFileCollection
+    @get:OutputDirectory abstract val target: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val builder = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+        fun all(files: ConfigurableFileCollection, tag: String) = files.files.map { builder.parse(it) }.flatMap { page ->
+            page.getElementsByTagName(tag).let { nodes -> (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element } }
+        }.associateBy { it.getAttribute("name") }
+        val (colours, nightColours) = all(day, "color") to all(night, "color")
+        val (styles, nightStyles) = all(day, "style") to all(night, "style")
+        fun argb(raw: String, dark: Boolean): String? = when {
+            raw.startsWith("#") -> raw.drop(1).let { if (it.length == 6) "ff$it" else it }.takeIf { it.length == 8 }?.lowercase()
+            raw.startsWith("@color/") -> raw.removePrefix("@color/").let { (if (dark) nightColours[it] else null) ?: colours[it] }?.let { argb(it.textContent.trim(), dark) }
+            else -> null
+        }
+        fun items(name: String, dark: Boolean): Map<String, String> {
+            val style = (if (dark) nightStyles[name] else null) ?: styles[name] ?: return emptyMap()
+            val own = style.getElementsByTagName("item").let { nodes -> (0 until nodes.length).map { nodes.item(it) as org.w3c.dom.Element } }
+                .mapNotNull { item -> argb(item.textContent.trim(), dark)?.let { item.getAttribute("name").removePrefix("android:") to it } }
+            val parent = style.getAttribute("parent").ifEmpty { name.substringBeforeLast('.', "") }
+            return items(parent, dark) + own
+        }
+        fun themes(dark: Boolean) = (styles.keys + nightStyles.keys).filter { it.startsWith("Theme.Dantotsu.") }.sorted()
+            .associate { it.removePrefix("Theme.Dantotsu.") to items(it, dark) }.filterValues { "colorPrimary" in it }
+        target.get().file("ani/dantotsu/ThemeColors.java").asFile.apply { parentFile.mkdirs() }.writeText(buildString {
+            appendLine("package ani.dantotsu;\n\nimport java.util.Map;\n\npublic final class ThemeColors {")
+            for ((name, dark) in listOf("LIGHT" to false, "DARK" to true)) {
+                val entries = themes(dark).map { (theme, items) -> "        Map.entry(\"$theme\", \"${items.entries.joinToString(";") { "${it.key}=${it.value}" }}\")" }
+                appendLine("    public static final Map<String, String> $name = Map.ofEntries(\n${entries.joinToString(",\n")});")
+            }
+            appendLine("}")
+        })
+    }
+}
+
+val colours by tasks.registering(Colours::class) {
+    day.from(listOf("colors.xml", "themes.xml").map { appMain.resolve("res/values/$it") })
+    night.from(listOf("colors.xml", "themes.xml").map { appMain.resolve("res/values-night/$it") })
+    target = layout.buildDirectory.dir("generated/colours")
+}
+
 // One codebase: the Android app's own files, as they are. What can't be the same on a computer lies in src.
 val appFiles = file("app-files.txt").readLines().toSet()
 
 sourceSets.main {
-    java.setSrcDirs(listOf("src/main/java", texts))
-    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts))
+    java.setSrcDirs(listOf("src/main/java", texts, colours))
+    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts, colours))
     kotlin.exclude { file ->
         !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).path !in appFiles
     }

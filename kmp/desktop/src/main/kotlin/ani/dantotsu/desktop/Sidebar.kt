@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import ani.dantotsu.R
+import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
 
 val SIDEBAR_WIDTH = 220.dp
@@ -35,7 +40,7 @@ private val WINDOW_BUTTONS = 44.dp
 fun Sidebar(state: AppState, behind: HazeState) = Column(
     Modifier.padding(8.dp).width(SIDEBAR_WIDTH - 16.dp).fillMaxHeight()
         .glass(behind, RoundedCornerShape(18.dp))
-        .padding(start = 10.dp, end = 10.dp, top = WINDOW_BUTTONS)
+        .padding(start = 10.dp, end = 10.dp, top = WINDOW_BUTTONS, bottom = 10.dp)
         .selectableGroup(),
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
@@ -52,14 +57,25 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(tab.icon, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
-            Text(text(tab.label), color = colors.onSurface, style = MaterialTheme.typography.titleSmall)
+            Text(text(tab.label), Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.titleSmall)
+            if (tab == Tab.ALERTS && state.unread > 0) Text("${state.unread}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
+    }
+    Spacer(Modifier.weight(1f))
+    val account = state.account
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { if (account == null) state.signIn() else state.openOwnProfile() }.padding(horizontal = 8.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
+        else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        Text(account?.name ?: text(R.string.login_with_anilist), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1)
     }
 }
 
 @Composable
 fun BackButton(state: AppState, behind: HazeState) = Box(
-    Modifier.padding(start = PAGE_START, top = 12.dp).size(36.dp).glass(behind)
+    Modifier.padding(start = pageStart, top = 12.dp).size(36.dp).glass(behind)
         .clickable(role = Role.Button) { state.back() },
     Alignment.Center,
 ) { Icon(Icons.Back, contentDescription = "Back", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) }

@@ -2,24 +2,42 @@ package ani.dantotsu.desktop
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ani.dantotsu.R
-import ani.dantotsu.settings.saving.HomeLayoutDefaults
-import ani.dantotsu.foryou.ForYou
-import ani.dantotsu.currContext
-import ani.dantotsu.connections.anilist.AnilistLogin
+import ani.dantotsu.Refresh
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.anilist.AnilistLogin
+import ani.dantotsu.connections.anilist.AnilistMutations
 import ani.dantotsu.connections.anilist.HomeRail
+import ani.dantotsu.connections.anilist.ScoreFormats
+import ani.dantotsu.connections.anilist.api.Activity
+import ani.dantotsu.connections.anilist.api.ActivityReply
+import ani.dantotsu.connections.anilist.api.FeedResponse
+import ani.dantotsu.connections.anilist.api.Notification
+import ani.dantotsu.connections.anilist.api.Query
+import ani.dantotsu.connections.anilist.userScoreFormat
+import ani.dantotsu.connections.syncPendingDeletions
+import ani.dantotsu.connections.syncPendingProgressUpdates
+import ani.dantotsu.currContext
+import ani.dantotsu.foryou.ForYou
 import ani.dantotsu.getAppString
+import ani.dantotsu.media.Author
+import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.SearchHistory
 import ani.dantotsu.media.SearchStatePolicy
+import ani.dantotsu.media.Studio
+import ani.dantotsu.media.deleteFromList
+import ani.dantotsu.media.saveListEntry
+import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.snackString
 import ani.dantotsu.util.Logger
 import java.time.Instant
 import java.time.LocalDate
@@ -53,10 +71,12 @@ enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
     CALENDAR(R.string.release_calendar),
     ANIME_LIST(R.string.anime_list, list = Kind.ANIME),
     MANGA_LIST(R.string.manga_list, list = Kind.MANGA),
+    FEED(R.string.feed),
+    ALERTS(R.string.nav_notifications),
     SEARCH(R.string.search);
 
     /** Empty without somebody signed in. */
-    val needsAccount get() = this == HOME || list != null
+    val needsAccount get() = this == HOME || this == FEED || this == ALERTS || list != null
 }
 
 /** What lies open over a tab. */
@@ -64,14 +84,25 @@ sealed interface Opened {
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
     data class Title(val media: Media, val cover: String) : Opened
     data class Genre(val name: String, val kind: Kind) : Opened
+    data class Person(val character: Character) : Opened
+    data class Staff(val author: Author) : Opened
+    data class House(val studio: Studio) : Opened
+
+    data class Profile(val id: Int, val name: String, val face: String? = null) : Opened
+
+    /** A post and its replies. [known] is the post as the feed had it. */
+    data class Post(val id: Int, val known: Activity? = null) : Opened
 }
 
 /** An episode and when it comes, in the person's own time. */
 class Airing(val media: Media, val episode: String, val at: ZonedDateTime)
 
-/** A list that AniList gives page by page. */
-class Listing(private val scope: CoroutineScope, private val ask: suspend (page: Int) -> AniMangaSearchResults?) {
-    var load by mutableStateOf<Load<List<Media>>>(Load.Loading)
+/** One page of a [Listing], and whether another follows. */
+class Batch<T>(val items: List<T>, val more: Boolean)
+
+/** A list that AniList gives page by page. [key] tells its items apart. */
+class Listing<T>(private val scope: CoroutineScope, private val key: (T) -> Any, private val ask: suspend (page: Int) -> Batch<T>?) {
+    var load by mutableStateOf<Load<List<T>>>(Load.Loading)
         private set
     private var page = 0
     private var more = true
@@ -90,8 +121,8 @@ class Listing(private val scope: CoroutineScope, private val ask: suspend (page:
             val answer = attempt { ask(page + 1) }
             if (answer != null) {
                 page++
-                more = answer.hasNextPage
-                load = Load.Done((known + answer.results).distinctBy { it.id })
+                more = answer.more
+                load = Load.Done((known + answer.items).distinctBy(key))
             } else if (page == 0) load = Load.Failed(whatWentWrong())
         }
     }
@@ -99,6 +130,14 @@ class Listing(private val scope: CoroutineScope, private val ask: suspend (page:
     fun stop() {
         asking?.cancel()
     }
+}
+
+/** Somebody on AniList, with the titles they like most. */
+class Profile(val user: Query.UserProfile, val followers: Int?, val following: Int?, val anime: List<Media>, val manga: List<Media>)
+
+/** What the person's own list says about a title. No [status] when it isn't on it. */
+data class Mine(val status: String?, val progress: Int, val score: Int, val private: Boolean, val favourite: Boolean) {
+    constructor(media: Media) : this(media.userStatus, media.userProgress ?: 0, media.userScore, media.isListPrivate, media.isFav)
 }
 
 private const val COVER_SIZE = "desktop_cover_size"
@@ -142,6 +181,22 @@ class AppState(private val scope: CoroutineScope) {
         PrefManager.setCustomVal(COVER_SIZE, coverSize)
     }
 
+    var look by mutableStateOf(Look.saved())
+        private set
+
+    fun change(new: Look) {
+        // As in the Android app: pure black is only for dark.
+        look = if (new.mode == Look.LIGHT) new.copy(black = false) else new
+        PrefManager.setVal(PrefName.Theme, look.theme)
+        PrefManager.setVal(PrefName.DarkMode, look.mode)
+        PrefManager.setVal(PrefName.UseOLED, look.black)
+    }
+
+    var showsSettings by mutableStateOf(false)
+
+    /** The title whose list editor is open. */
+    var editing by mutableStateOf<Int?>(null)
+
     /** The picture whose colours the page has. */
     var artwork by mutableStateOf<String?>(null)
 
@@ -150,13 +205,13 @@ class AppState(private val scope: CoroutineScope) {
 
     /** A picture of a title from each genre. */
     val genrePictures = mutableStateMapOf<String, String>()
-    private val inGenre = mutableMapOf<Pair<String, Kind>, Listing>()
+    private val inGenre = mutableMapOf<Pair<String, Kind>, Listing<Media>>()
 
     var query by mutableStateOf("")
         private set
     var searchKind by mutableStateOf(Kind.ANIME)
         private set
-    var found by mutableStateOf<Listing?>(null)
+    var found by mutableStateOf<Listing<Media>?>(null)
         private set
     private var searching: Job? = null
     private var beforeSearch = Tab.ANIME
@@ -167,9 +222,212 @@ class AppState(private val scope: CoroutineScope) {
         val load: Load<*>? = when (new) {
             Tab.HOME -> home
             Tab.CALENDAR -> week
+            Tab.FEED -> feed?.load
+            // Always asked again: new ones are what one comes for.
+            Tab.ALERTS -> null
             else -> new.kind?.let(rows::get) ?: new.list?.let(lists::get)
         }
         if (load.isMissing) loadTab()
+    }
+
+    /** Posts of the people one follows, or of everyone. */
+    var everyone by mutableStateOf(false)
+    private val feeds = mutableStateMapOf<Boolean, Listing<Activity>>()
+    val feed get() = feeds[everyone]
+    var alerts by mutableStateOf<Listing<Notification>?>(null)
+        private set
+
+    /** Alerts that weren't seen yet. */
+    var unread by mutableIntStateOf(0)
+        private set
+
+    fun loadFeed() {
+        val global = everyone
+        feeds[global]?.stop()
+        feeds[global] = posts { page -> Anilist.query.getFeed(null, global, page) }
+    }
+
+    /** AniList counts them as read once this page was asked for. */
+    private fun loadAlerts() {
+        alerts?.stop()
+        alerts = Listing(scope, { it.id }) { page ->
+            Anilist.userid?.let { Anilist.query.getNotifications(it, page) }?.data?.page?.let {
+                scope.launch { unread = 0 }
+                Batch(it.notifications, it.pageInfo.hasNextPage == true)
+            }
+        }
+    }
+
+    val replies = mutableStateMapOf<Int, Load<Pair<Activity, List<ActivityReply>>>>()
+
+    fun loadPost(post: Opened.Post) = load({ replies[post.id] = it }) {
+        val activity = post.known ?: Anilist.query.getFeed(null, activityId = post.id)?.data?.page?.activities?.firstOrNull() ?: return@load null
+        val answers = if (activity.replyCount == 0) emptyList() else Anilist.query.getReplies(post.id)?.data?.page?.activityReplies ?: return@load null
+        activity to answers
+    }
+
+    fun openPost(id: Int, known: Activity? = null) {
+        val post = Opened.Post(id, known)
+        opened += post
+        loadPost(post)
+    }
+
+    val profiles = mutableStateMapOf<Int, Load<Profile>>()
+    val stats = mutableStateMapOf<Int, Load<Query.StatisticsUser>>()
+    private val postsOf = mutableStateMapOf<Int, Listing<Activity>>()
+
+    fun openProfile(id: Int, name: String, face: String? = null) {
+        opened += Opened.Profile(id, name, face)
+        if (profiles[id].isMissing) loadProfile(id)
+    }
+
+    fun openOwnProfile() {
+        Anilist.userid?.let { openProfile(it, account?.name.orEmpty()) }
+    }
+
+    fun loadProfile(id: Int) = load({ profiles[id] = it }) {
+        val found = Anilist.query.getUserProfile(id)?.data ?: return@load null
+        val user = found.user ?: return@load null
+        val loved = Anilist.query.initProfilePage(id)?.data
+        Profile(
+            user, found.followerPage?.pageInfo?.total, found.followingPage?.pageInfo?.total,
+            loved?.favoriteAnime?.favourites?.anime?.edges.orEmpty().mapNotNull { it.node?.let(::Media) },
+            loved?.favoriteManga?.favourites?.manga?.edges.orEmpty().mapNotNull { it.node?.let(::Media) },
+        )
+    }
+
+    fun loadStats(id: Int) = load({ stats[id] = it }) { Anilist.query.getUserStatistics(id)?.data?.user }
+
+    fun postsOf(id: Int): Listing<Activity> = postsOf.getOrPut(id) { posts { page -> Anilist.query.getFeed(id, page = page) } }
+
+    private fun posts(ask: suspend (page: Int) -> FeedResponse?) = Listing<Activity>(scope, { it.id }) { page ->
+        ask(page)?.data?.page?.let { found ->
+            // as in the Android app: adult titles only for accounts that show them
+            Batch(found.activities.filter { Anilist.adult || it.media?.isAdult != true }, found.pageInfo?.hasNextPage == true)
+        }
+    }
+
+    /** Follows, stops following, or takes back a request. */
+    fun follow(user: Query.UserProfile, done: () -> Unit) {
+        scope.launch {
+            val ok = attempt {
+                if (!user.isFollowing && user.isFollowRequested == true) Anilist.mutation.cancelFollowRequest(user.id).also { if (it) user.isFollowRequested = false }
+                else Anilist.mutation.toggleFollow(user.id)?.data?.toggleFollow?.let {
+                    user.isFollowing = it.isFollowing
+                    user.isFollowRequested = it.isFollowRequested
+                    true
+                }
+            }
+            if (ok != true) snackString(whatWentWrong())
+            done()
+        }
+    }
+
+    /** [answer] hears whether AniList took it. */
+    fun like(id: Int, type: String, answer: (Boolean) -> Unit) {
+        scope.launch {
+            val ok = attempt { Anilist.mutation.toggleLike(id, type) } != null
+            if (!ok) snackString(R.string.activity_like_failed)
+            answer(ok)
+        }
+    }
+
+    val characters = mutableStateMapOf<Int, Load<Character>>()
+    val authors = mutableStateMapOf<Int, Load<Author>>()
+    val studios = mutableStateMapOf<String, Load<Studio>>()
+
+    fun open(character: Character) {
+        opened += Opened.Person(character)
+        if (characters[character.id].isMissing) loadCharacter(character)
+    }
+
+    fun open(author: Author) {
+        opened += Opened.Staff(author)
+        if (authors[author.id].isMissing) loadAuthor(author)
+    }
+
+    fun open(studio: Studio) {
+        opened += Opened.House(studio)
+        if (studios[studio.id].isMissing) loadStudio(studio)
+    }
+
+    fun loadCharacter(character: Character) = load({ characters[character.id] = it }) {
+        Anilist.query.getCharacterDetails(character).takeIf { it.roles != null }
+    }
+
+    fun loadAuthor(author: Author) = load({ authors[author.id] = it }) {
+        Anilist.query.getAuthorDetails(author.copy()).takeIf { !it.yearMedia.isNullOrEmpty() || !it.character.isNullOrEmpty() || it.about != null }
+    }
+
+    /** The best known works first; the biggest studios have more than AniList gives in one go. */
+    fun loadStudio(studio: Studio) = load({ studios[studio.id] = it }) {
+        Anilist.query.getStudioDetails(studio.copy()) { known -> scope.launch { if (studios[studio.id] is Load.Loading) studios[studio.id] = Load.Done(known) } }
+            .takeIf { !it.yearMedia.isNullOrEmpty() }
+    }
+
+    /** By title number: feed and alerts know little more than that. */
+    fun openTitle(id: Int, cover: String) {
+        (details[id] as? Load.Done)?.let { return open(it.value, cover) }
+        scope.launch { attempt { Anilist.query.getMedia(id) }?.let { open(it, cover) } ?: snackString(whatWentWrong()) }
+    }
+
+    val mine = mutableStateMapOf<Int, Mine>()
+
+    /** Saves with the Android app's own code: what a tracker doesn't take waits and is sent again later. */
+    fun save(media: Media, status: String, progress: Int?, score: String, private: Boolean, hidden: Boolean, saved: (Boolean) -> Unit) {
+        scope.launch {
+            val raw = ScoreFormats.editedRaw(media.userScore, score, userScoreFormat())
+            val ok = attempt { saveListEntry(media, progress, status, raw, raw ?: media.userScore.takeIf { it > 0 }, private) } == true
+            snackString(if (ok) R.string.list_updated else R.string.list_update_failed)
+            if (ok && hidden != isHidden(media)) hide(media, hidden)
+            saved(ok)
+            if (ok) changed(media)
+        }
+    }
+
+    private val hiddenOnHome get() = PrefManager.getCustomVal<Set<String>>("removeList", emptySet())
+
+    fun isHidden(media: Media) = media.id.toString() in hiddenOnHome
+
+    private fun hide(media: Media, hidden: Boolean) =
+        PrefManager.setCustomVal("removeList", hiddenOnHome.run { if (hidden) plus(media.id.toString()) else minus(media.id.toString()) })
+
+    fun remove(media: Media, removed: (Boolean) -> Unit) {
+        media.deleteFromList(
+            scope,
+            onSuccess = {
+                snackString(R.string.deleted_from_list)
+                scope.launch {
+                    removed(true)
+                    changed(media)
+                }
+            },
+            onError = { problem ->
+                snackString(text(R.string.delete_fail_reason, problem.message.orEmpty()))
+                scope.launch { removed(false) }
+            },
+            onNotFound = {
+                snackString(R.string.no_list_id)
+                scope.launch { removed(false) }
+            },
+        )
+    }
+
+    /** AniList fills in some of it, like the progress of a completed title, so it is asked what it has now. */
+    private suspend fun changed(media: Media) {
+        attempt { Anilist.query.mediaDetails(media) }
+        mine[media.id] = Mine(media)
+        Refresh.all()
+    }
+
+    fun toggleFavourite(media: Media) {
+        scope.launch {
+            val type = if (media.manga != null) AnilistMutations.FavType.MANGA else AnilistMutations.FavType.ANIME
+            if (attempt { Anilist.mutation.toggleFav(type, media.id) } != true) return@launch snackString(whatWentWrong())
+            media.isFav = !media.isFav
+            mine[media.id] = Mine(media)
+            Refresh.all()
+        }
     }
 
     /** What the search field that is always there offers while one writes. */
@@ -253,12 +511,20 @@ class AppState(private val scope: CoroutineScope) {
         rows.clear()
         details.clear()
         inGenre.clear()
+        feeds.clear()
+        profiles.clear()
+        stats.clear()
+        postsOf.clear()
+        alerts = null
+        unread = 0
+        mine.clear()
     }
 
     private fun showAccount() {
         account = if (Anilist.token.isNullOrEmpty()) null else Account(
             Anilist.username.orEmpty(), Anilist.avatar, Anilist.bg, Anilist.episodesWatched, Anilist.chapterRead,
         )
+        unread = Anilist.unreadNotificationCount
     }
 
     /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
@@ -274,7 +540,7 @@ class AppState(private val scope: CoroutineScope) {
         if (account != null && tab.needsAccount) loadTab()
     }
 
-    fun loadHome() = load({ home = it }) {
+    fun loadHome(quietly: Boolean = false) = load({ home = it }, quietly) {
         val names = checkNotNull(currContext()).resources.getStringArray(R.array.home_layouts)
         val shown = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
         val media = Anilist.query.initHomePage().takeIf { it.isNotEmpty() } ?: return@load null
@@ -288,7 +554,7 @@ class AppState(private val scope: CoroutineScope) {
         }.filter { it.media.isNotEmpty() }
     }
 
-    fun loadList(kind: Kind) = load({ lists[kind] = it }) {
+    fun loadList(kind: Kind, quietly: Boolean = false) = load({ lists[kind] = it }, quietly) {
         Anilist.userid?.let { Anilist.query.getMediaListsOrNull(kind == Kind.ANIME, it) }?.filterValues { it.isNotEmpty() }
     }
 
@@ -297,6 +563,8 @@ class AppState(private val scope: CoroutineScope) {
         if (tab == Tab.CALENDAR) loadWeek()
         if (account != null) {
             if (tab == Tab.HOME) loadHome()
+            if (tab == Tab.FEED) loadFeed()
+            if (tab == Tab.ALERTS) loadAlerts()
             tab.list?.let(::loadList)
         }
     }
@@ -317,7 +585,10 @@ class AppState(private val scope: CoroutineScope) {
         opened += Opened.Genre(name, kind)
     }
 
-    fun loadDetails(media: Media) = load({ details[media.id] = it }) {
+    fun loadDetails(media: Media) = load({
+        details[media.id] = it
+        if (it is Load.Done) mine[media.id] = Mine(it.value)
+    }) {
         Anilist.query.mediaDetails(media).takeIf { it.relations != null }
     }
 
@@ -329,6 +600,15 @@ class AppState(private val scope: CoroutineScope) {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
             is Opened.Genre -> Unit
+            is Opened.Person -> loadCharacter(shown.character)
+            is Opened.Staff -> loadAuthor(shown.author)
+            is Opened.House -> loadStudio(shown.studio)
+            is Opened.Post -> loadPost(shown.copy(known = null))
+            is Opened.Profile -> {
+                postsOf.remove(shown.id)?.stop()
+                stats.remove(shown.id)
+                loadProfile(shown.id)
+            }
             null -> loadTab()
         }
     }
@@ -353,7 +633,7 @@ class AppState(private val scope: CoroutineScope) {
 
     /** Safe to call whenever the row is shown. */
     fun loadGenres() {
-        if (genres.isMissing) load({ genres = it }, ::askGenres)
+        if (genres.isMissing) load({ genres = it }, ask = ::askGenres)
     }
 
     private suspend fun askGenres(): List<String>? {
@@ -368,11 +648,12 @@ class AppState(private val scope: CoroutineScope) {
         }
     }
 
-    fun titlesOf(genre: String, kind: Kind): Listing = inGenre.getOrPut(genre to kind) {
-        Listing(scope) { page ->
-            Anilist.query.searchAniManga(kind.api, page, PER_PAGE, sort = Anilist.sortBy[1], genres = mutableListOf(genre))
-        }
+    fun titlesOf(genre: String, kind: Kind): Listing<Media> = inGenre.getOrPut(genre to kind) {
+        titles { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, sort = Anilist.sortBy[1], genres = mutableListOf(genre)) }
     }
+
+    private fun titles(ask: suspend (page: Int) -> AniMangaSearchResults?) =
+        Listing<Media>(scope, { it.id }) { page -> ask(page)?.let { Batch(it.results, it.hasNextPage) } }
 
     fun search(text: String = query, kind: Kind = searchKind, wait: Long = TYPING_MS) {
         if (text == query && kind == searchKind) return
@@ -386,13 +667,17 @@ class AppState(private val scope: CoroutineScope) {
         }
         searching = scope.launch {
             delay(wait)
-            found = Listing(scope) { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, search = text.trim()) }
+            found = titles { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, search = text.trim()) }
         }
     }
 
-    private fun <T> load(show: (Load<T>) -> Unit, ask: suspend () -> T?) {
-        show(Load.Loading)
-        scope.launch { show(attempt(ask)?.let { Load.Done(it) } ?: Load.Failed(whatWentWrong())) }
+    /** [quietly] keeps what is on screen until the new answer is there, and if there is none. */
+    private fun <T> load(show: (Load<T>) -> Unit, quietly: Boolean = false, ask: suspend () -> T?) {
+        if (!quietly) show(Load.Loading)
+        scope.launch {
+            val answer = attempt(ask)
+            if (answer != null) show(Load.Done(answer)) else if (!quietly) show(Load.Failed(whatWentWrong()))
+        }
     }
 
     // Last, so that everything above is there.
@@ -401,6 +686,17 @@ class AppState(private val scope: CoroutineScope) {
         showAccount()
         select(if (account != null) Tab.HOME else Tab.ANIME)
         if (account != null) scope.launch { loadAccountQuietly() }
+        scope.launch {
+            Refresh.changes.collect {
+                if (home is Load.Done) loadHome(quietly = true)
+                lists.keys.toList().forEach { loadList(it, quietly = true) }
+            }
+        }
+        // What couldn't be sent the last time.
+        scope.launch(Dispatchers.IO) {
+            syncPendingProgressUpdates()
+            syncPendingDeletions()
+        }
     }
 
     private companion object {

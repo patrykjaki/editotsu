@@ -3,6 +3,7 @@ ani/dantotsu/Network.kt
 ani/dantotsu/connections/PendingDeletion.kt
 ani/dantotsu/connections/PendingProgressStore.kt
 ani/dantotsu/connections/PendingProgressUpdate.kt
+ani/dantotsu/connections/PendingSync.kt
 ani/dantotsu/connections/anilist/AniMangaSearchResults.kt
 ani/dantotsu/connections/anilist/Anilist.kt
 ani/dantotsu/connections/anilist/AnilistDownSignal.kt
@@ -17,6 +18,7 @@ ani/dantotsu/connections/anilist/BannerImage.kt
 ani/dantotsu/connections/anilist/Genre.kt
 ani/dantotsu/connections/anilist/HomeRail.kt
 ani/dantotsu/connections/anilist/ScoreFormats.kt
+ani/dantotsu/connections/anilist/ScoreText.kt
 ani/dantotsu/connections/anilist/anilistGraphql.kt
 ani/dantotsu/connections/anilist/api/Character.kt
 ani/dantotsu/connections/anilist/api/Data.kt
@@ -53,11 +55,14 @@ ani/dantotsu/media/CarouselLogoResolver.kt
 ani/dantotsu/media/Character.kt
 ani/dantotsu/media/EpisodeMapper.kt
 ani/dantotsu/media/GenreTagGroups.kt
+ani/dantotsu/media/ListEditorRules.kt
+ani/dantotsu/media/ListEntrySave.kt
 ani/dantotsu/media/LogoLookupChain.kt
 ani/dantotsu/media/LogoShape.kt
 ani/dantotsu/media/Media.kt
 ani/dantotsu/media/MediaNameAdapter.kt
 ani/dantotsu/media/MediaType.kt
+ani/dantotsu/media/PeopleFacts.kt
 ani/dantotsu/media/SearchFilterPolicy.kt
 ani/dantotsu/media/SearchHistory.kt
 ani/dantotsu/media/SearchStatePolicy.kt
@@ -76,7 +81,9 @@ ani/dantotsu/others/MalScraper.kt
 ani/dantotsu/others/TmdbService.kt
 ani/dantotsu/parsers/MangaPages.kt
 ani/dantotsu/parsers/VideoExtractor.kt
+ani/dantotsu/profile/ChartBuilder.kt
 ani/dantotsu/profile/User.kt
+ani/dantotsu/profile/activity/ActivityItemBuilder.kt
 ani/dantotsu/settings/saving/HomeLayoutDefaults.kt
 ani/dantotsu/settings/saving/PrefManager.kt
 ani/dantotsu/settings/saving/Preferences.kt

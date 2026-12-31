@@ -79,6 +79,15 @@ object LoginReturn {
     fun remember(context: Context) = Unit
 }
 
+/** Something on the lists has changed, so the pages that show them ask again. */
+object Refresh {
+    val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun all() {
+        changes.tryEmit(Unit)
+    }
+}
+
 /** Pages hear here that a request got through again. */
 object MainActivity {
     object noInternet {

@@ -22,6 +22,8 @@ import SwiftUI
     /// How often each row was chosen: only the chosen one's symbol moves, not the one that is left.
     private(set) var choices: [Int32: Int] = [:]
     var canGoBack = false
+    /// What waits in a row, like alerts that weren't seen.
+    var counts: [Int32: Int32] = [:]
     var query = ""
     var focusSearch = 0
     /// Null before the app has told; an empty name means nobody is signed in.
@@ -160,6 +162,9 @@ struct SidebarView: View {
                 Image(systemName: item.symbol).symbolEffect(.bounce, options: .speed(1.2), value: calm ? 0 : chrome.choices[item.id, default: 0]).font(.system(size: 17, weight: .light)).foregroundStyle(.tint).frame(width: 22)
                 Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium))
                 Spacer(minLength: 0)
+                if let count = chrome.counts[item.id], count > 0 {
+                    Text("\(count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+                }
             }
             .padding(.horizontal, 8)
             .frame(height: rowHeight)
@@ -212,6 +217,12 @@ struct SuggestionsView: View {
     }
 }
 
+@_cdecl("editotsu_chrome_count")
+public func count(row: Int32, number: Int32) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.counts[row] = number }
+}
+
 /// `items` holds a line per suggestion: words, tab, symbol, tab, what the field shows once it is taken.
 @_cdecl("editotsu_chrome_suggest")
 public func suggest(items: UnsafePointer<CChar>) {
@@ -249,6 +260,8 @@ struct BackView: View {
 @MainActor final class TopBar: NSObject, NSToolbarDelegate {
     static let shared = TopBar()
     static let choice = NSToolbarItem.Identifier("choice")
+    /// Keeps the width of the sidebar free, so that the choice is in the middle of the page and not of the window.
+    static let sidebar = NSToolbarItem.Identifier("sidebar")
     weak var toolbar: NSToolbar?
     var pick: (Int32) -> Void = { _ in }
     private let control = NSSegmentedControl()
@@ -256,7 +269,7 @@ struct BackView: View {
     func show(_ labels: [String], selected: Int) {
         guard let toolbar else { return }
         if labels.isEmpty {
-            if let index = toolbar.items.firstIndex(where: { $0.itemIdentifier == Self.choice }) { toolbar.removeItem(at: index) }
+            while !toolbar.items.isEmpty { toolbar.removeItem(at: toolbar.items.count - 1) }
             return
         }
         if labels != (0..<control.segmentCount).map({ control.label(forSegment: $0) ?? "" }) {
@@ -271,20 +284,29 @@ struct BackView: View {
         }
         control.selectedSegment = selected
         if !toolbar.items.contains(where: { $0.itemIdentifier == Self.choice }) {
-            toolbar.insertItem(withItemIdentifier: Self.choice, at: toolbar.items.count)
+            for id in [Self.sidebar, .flexibleSpace, Self.choice, .flexibleSpace] { toolbar.insertItem(withItemIdentifier: id, at: toolbar.items.count) }
         }
     }
 
     @objc private func picked() { pick(Int32(control.selectedSegment)) }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
+        if id == Self.sidebar {
+            let item = NSToolbarItem(itemIdentifier: id)
+            let room = NSView()
+            room.widthAnchor.constraint(equalToConstant: 120).isActive = true
+            room.heightAnchor.constraint(equalToConstant: 1).isActive = true
+            item.view = room
+            item.isBordered = false
+            return item
+        }
         guard id == Self.choice else { return nil }
         let item = NSToolbarItem(itemIdentifier: id)
         item.view = control
         item.visibilityPriority = .high
         return item
     }
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.choice, .flexibleSpace] }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [Self.sidebar, Self.choice, .flexibleSpace] }
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [] }
 }
 
@@ -428,7 +450,6 @@ public func attach(
             toolbar.delegate = TopBar.shared
             toolbar.displayMode = .iconOnly
             toolbar.allowsUserCustomization = false
-            toolbar.centeredItemIdentifiers = [TopBar.choice]
             window.toolbar = toolbar
             TopBar.shared.toolbar = toolbar
             TopBar.shared.pick = { onPick($0) }
@@ -493,6 +514,13 @@ public func focusSearch() {
 }
 
 /// The primary colour of the app's theme and the one behind the page, as ARGB.
+@_cdecl("editotsu_chrome_appearance")
+public func appearance(mode: Int32) {
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated { NSApp.appearance = mode == 1 ? NSAppearance(named: .aqua) : mode == 2 ? NSAppearance(named: .darkAqua) : nil }
+    }
+}
+
 @_cdecl("editotsu_chrome_tint")
 public func tint(argb: Int32, window: Int32) {
     guard #available(macOS 26.0, *) else { return }

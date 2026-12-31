@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.toArgb
@@ -30,6 +31,7 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -76,7 +78,7 @@ private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
 /** One key per page, in the order of the sidebar. */
-private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six)
+private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight)
 
 /** Where each system keeps what an app remembers. */
 private fun dataFolder(): File {
@@ -94,6 +96,11 @@ private fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
+    remember {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
+            Desktop.getDesktop().setPreferencesHandler { state.showsSettings = true }
+        }
+    }
     var focus by remember { mutableStateOf<FocusManager?>(null) }
     var chrome by remember { mutableStateOf<MacChrome?>(null) }
     val place = rememberWindowState(
@@ -121,6 +128,8 @@ private fun ApplicationScope.Editotsu() {
                     Key.LeftBracket -> state::back
                     in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
                     Key.Equals, Key.Plus -> fun(): Boolean { state.resizeCovers(1.1f); return true }
+                    Key.Comma -> fun(): Boolean { state.showsSettings = true; return true }
+                    Key.E -> fun(): Boolean { return state.editShown() }
                     Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
                     Key.F -> fun(): Boolean { chrome?.focusSearch() ?: state.select(Tab.SEARCH); return true }
                     else -> null
@@ -154,12 +163,12 @@ private fun ApplicationScope.Editotsu() {
                 title = window.title,
                 items = Tab.entries.filter { it != Tab.SEARCH }.map { text(it.label) to it.symbol },
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
-                backX = PAGE_START.value.toDouble(),
+                backX = DESKTOP_START.value.toDouble(),
                 onSelect = { chosen ->
                     when {
                         chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
                         state.account == null -> state.signIn()
-                        else -> chrome?.menu(state.account?.let { accountActions(it, state) }.orEmpty())
+                        else -> state.openOwnProfile()
                     }
                 },
                 onBack = { state.back() },
@@ -171,6 +180,7 @@ private fun ApplicationScope.Editotsu() {
             )
         }
         LaunchedEffect(chrome, state.account) { chrome?.account(state.account?.name.orEmpty(), state.account?.picture.orEmpty()) }
+        LaunchedEffect(chrome, state.unread) { chrome?.count(Tab.ALERTS.ordinal, state.unread) }
         LaunchedEffect(chrome, state.suggestions) {
             chrome?.suggest(state.suggestions.map { Triple(it.label, if (it.searchedBefore) "clock" else "magnifyingglass", it.words) })
         }
@@ -178,7 +188,8 @@ private fun ApplicationScope.Editotsu() {
             chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
         }
         focus = LocalFocusManager.current
-        EditotsuTheme(mac = chrome != null) {
+        LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
+        EditotsuTheme(state.look, mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
             val surface = MaterialTheme.colorScheme.surface
             LaunchedEffect(chrome, primary, surface) {
@@ -192,6 +203,36 @@ private fun ApplicationScope.Editotsu() {
             ) { App(state, systemSidebar = chrome != null) }
         }
     }
+    if (state.showsSettings) SettingsWindow(state, place, chrome, calm)
+}
+
+/** A window of its own, as the settings of Mac apps have. */
+@Composable
+private fun SettingsWindow(state: AppState, place: WindowState, chrome: MacChrome?, calm: Boolean) = Window(
+    onCloseRequest = { state.showsSettings = false },
+    state = rememberWindowState(size = DpSize(860.dp, 600.dp), position = WindowPosition(Alignment.Center)),
+    title = text(R.string.settings),
+    onPreviewKeyEvent = { event ->
+        val closes = event.key == Key.Escape || event.key == Key.W && (event.isMetaPressed || event.isCtrlPressed)
+        if (closes && event.type == KeyEventType.KeyDown) state.showsSettings = false
+        closes
+    },
+) {
+    remember(window) {
+        window.minimumSize = Dimension(380, 420)
+        listOf("fullWindowContent", "transparentTitleBar").forEach { window.rootPane.putClientProperty("apple.awt.$it", true) }
+        window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+    }
+    // The menu bar belongs to the window in front.
+    chrome?.let { Menus(state, place, it) }
+    EditotsuTheme(state.look, mac = chrome != null) { CompositionLocalProvider(LocalCalm provides calm) { SettingsPage(state, if (chrome != null) 36.dp else 0.dp) } }
+}
+
+private fun AppState.editShown(): Boolean {
+    val title = opened.lastOrNull() as? Opened.Title ?: return false
+    if (account == null || mine[title.media.id] == null) return false
+    editing = title.media.id
+    return true
 }
 
 /** The menu bar: everything the app can do, with its keys. */
@@ -216,6 +257,10 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Item("Back", enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
         Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
     }
+    Menu("Title") {
+        val shown = state.opened.lastOrNull() as? Opened.Title
+        Item("Edit List Entry", enabled = shown != null && state.account != null, shortcut = command(Key.E)) { state.editShown() }
+    }
     Menu("Account") {
         state.account?.let { accountActions(it, state).forEach { (name, _, act) -> Item(name) { act() } } }
             ?: Item(text(R.string.login_with_anilist)) { state.signIn() }
@@ -228,6 +273,7 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
 
 /** Name, symbol and what it does. */
 private fun accountActions(account: Account, state: AppState): List<Triple<String, String, () -> Unit>> = listOf(
+    Triple(text(R.string.profile), "person.crop.circle") { state.openOwnProfile() },
     Triple(text(R.string.view_on_anilist), "safari") { openLinkInBrowser("https://anilist.co/user/${account.name}") },
     Triple(text(R.string.logout), "rectangle.portrait.and.arrow.right") { state.signOut() },
 )

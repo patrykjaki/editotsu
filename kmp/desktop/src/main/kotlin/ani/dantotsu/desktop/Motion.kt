@@ -29,17 +29,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -172,6 +176,101 @@ fun Modifier.arrives(order: Int = 0): Modifier {
         scaleY = scale
         translationY = (1f - amount.value) * 18.dp.toPx()
     }
+}
+
+/** From 0 to 1 the first time it is shown, for bars that grow and numbers that count up. Never past its goal. */
+@Composable
+fun growing(order: Int = 0): Float {
+    var here by rememberSaveable { mutableStateOf(false) }
+    if (LocalCalm.current) return 1f
+    val amount = remember { Animatable(if (here) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (here) return@LaunchedEffect
+        here = true
+        delay(order.coerceAtMost(12) * 25L)
+        amount.animateTo(1f, spring(Spring.DampingRatioNoBouncy, stiffness = 140f))
+    }
+    return amount.value
+}
+
+/** Swells for a moment when [value] changes, by [much]. */
+@Composable
+fun Modifier.pops(value: Any?, much: Float = 0.15f): Modifier {
+    val calm = LocalCalm.current
+    val amount = remember { Animatable(0f) }
+    var known by remember { mutableStateOf(value) }
+    LaunchedEffect(value) {
+        if (known == value) return@LaunchedEffect
+        known = value
+        amount.animateTo(1f, tween(70))
+        amount.animateTo(0f, wobbling())
+    }
+    return graphicsLayer {
+        val scale = if (calm) 1f else 1f + much * amount.value
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Rolls in from below when [turns] goes up and from above when it goes down, like a counter. */
+@Composable
+fun Modifier.rolls(turns: Int): Modifier {
+    val calm = LocalCalm.current
+    val away = remember { Animatable(0f) }
+    var known by remember { mutableStateOf(turns) }
+    LaunchedEffect(turns) {
+        if (known == turns) return@LaunchedEffect
+        away.snapTo(if (turns > known) 1f else -1f)
+        known = turns
+        away.animateTo(0f, moving())
+    }
+    return graphicsLayer {
+        if (!calm) translationY = away.value * 8.dp.toPx()
+        alpha = 1f - 0.6f * abs(away.value).coerceAtMost(1f)
+    }
+}
+
+/** A ring of [color] that spreads and is gone, whenever [on] becomes true. */
+@Composable
+fun Modifier.glowsOnce(on: Boolean, color: Color): Modifier {
+    val calm = LocalCalm.current
+    val spread = remember { Animatable(1f) }
+    var known by remember { mutableStateOf(on) }
+    LaunchedEffect(on) {
+        val turnedOn = on && !known
+        known = on
+        if (!turnedOn || calm) return@LaunchedEffect
+        spread.snapTo(0f)
+        spread.animateTo(1f, tween(420))
+    }
+    return drawBehind {
+        if (spread.value < 1f) drawCircle(color, size.minDimension * (0.5f + 0.5f * spread.value), alpha = 0.45f * (1f - spread.value))
+    }
+}
+
+/** A sheet that comes up from a little below and goes the same way; [close] is called once it is gone. */
+class SheetMotion(private val scope: CoroutineScope, private val calm: Boolean, private val close: () -> Unit) {
+    val shown = Animatable(0f)
+    private var leaving = false
+
+    suspend fun come() = shown.animateTo(1f, if (calm) fading() else moving())
+
+    fun leave() {
+        if (leaving) return
+        leaving = true
+        scope.launch {
+            shown.animateTo(0f, fading())
+            close()
+        }
+    }
+}
+
+@Composable
+fun rememberSheet(close: () -> Unit): SheetMotion {
+    val scope = rememberCoroutineScope()
+    val calm = LocalCalm.current
+    val latest by rememberUpdatedState(close)
+    return remember { SheetMotion(scope, calm) { latest() } }
 }
 
 /** Fades when the kind of answer changes, not with every new part of one. */

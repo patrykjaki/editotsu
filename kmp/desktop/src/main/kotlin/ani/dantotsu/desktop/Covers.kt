@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -73,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.cardScoreText
 import ani.dantotsu.media.Media
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -86,8 +88,8 @@ import kotlinx.coroutines.launch
 /** The width of covers, which a pinch changes. */
 val LocalCoverWidth = compositionLocalOf { 148.dp }
 private val COVER_CORNER = 14.dp
-private const val COVER_RATIO = 0.7f
-private val COVER_SHAPE = RoundedCornerShape(COVER_CORNER)
+const val COVER_RATIO = 0.7f
+val COVER_SHAPE = RoundedCornerShape(COVER_CORNER)
 
 /** Opens a title; the text names the cover that was pressed. */
 typealias Open = (Media, String) -> Unit
@@ -123,7 +125,7 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
         LazyRow(
             Modifier.hazeSource(behind),
             row,
-            contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END, top = 6.dp),
+            contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
@@ -131,14 +133,14 @@ fun ArrowRow(pictures: Dp, content: LazyListScope.() -> Unit) {
             row.animateScrollBy(direction * (row.layoutInfo.viewportSize.width - row.layoutInfo.beforeContentPadding) * 0.85f, moving())
         }
         val middle = pictures / 2 - 16.dp
-        Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = PAGE_START + 8.dp, top = middle)) { page(-1) }
+        Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
         Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = PAGE_END, top = middle), turned = true) { page(1) }
     }
 }
 
 @Composable
 fun Heading(text: String) =
-    Text(text, Modifier.padding(start = PAGE_START, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
+    Text(text, Modifier.padding(start = pageStart, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
 
 @Composable
 fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, modifier: Modifier, turned: Boolean = false, onClick: () -> Unit) =
@@ -224,8 +226,8 @@ private fun Score(media: Media, modifier: Modifier) {
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("${score / 10}.${score % 10}", color = content, style = MaterialTheme.typography.labelMedium)
-        Icon(Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
+        Text(cardScoreText(media.userScore, media.meanScore), color = content, style = MaterialTheme.typography.labelMedium)
+        Icon(if (mine) Icons.Person else Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
     }
 }
 
@@ -234,14 +236,14 @@ fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridS
     GridCells.Adaptive(LocalCoverWidth.current),
     Modifier.fillMaxSize(),
     state,
-    contentPadding = PaddingValues(start = PAGE_START, end = PAGE_END, top = 8.dp, bottom = 24.dp),
+    contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 8.dp, bottom = 24.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
     content = content,
 )
 
 @Composable
-fun MediaGrid(listing: Listing, place: String, open: Open) = Loaded(listing.load, listing::next) { media ->
+fun MediaGrid(listing: Listing<Media>, place: String, open: Open) = Loaded(listing.load, listing::next) { media ->
     if (media.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
     val grid = rememberLazyGridState()
     CoverGrid(grid) { itemsIndexed(media, key = { _, it -> it.id }) { index, it -> CoverCard(it, place, open, Modifier.arrives(if (index < 20) index else 0)) } }
@@ -260,8 +262,9 @@ fun WaitingRows() {
     val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     Column(Modifier.graphicsLayer { alpha = strength }) {
         Box(Modifier.fillMaxWidth().height(BANNER_HEIGHT).fadesDown(0f to 1f, 1f to 0f).background(color))
-        Box(Modifier.padding(start = PAGE_START, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
-        Row(Modifier.padding(start = PAGE_START), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.padding(start = pageStart, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
+        // Past the edge like the real row; squeezed in, those that don't fit would lie on each other.
+        Row(Modifier.padding(start = pageStart).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             repeat(12) { Box(Modifier.width(LocalCoverWidth.current).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
         }
     }

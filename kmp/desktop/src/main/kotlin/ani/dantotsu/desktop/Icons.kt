@@ -24,6 +24,20 @@ object Icons {
     val Person by icon("ic_round_person_24")
     val Home by icon("ic_round_home_24")
     val AnimeList by icon("ic_round_playlist_play_24")
+    val Feed by icon("ic_round_comment_24")
+    val Alerts by icon("ic_round_notifications_24")
+    val Edit by icon("ic_round_edit_note_24")
+    val Add by icon("ic_round_add_circle_24")
+    val Delete by icon("ic_round_delete_24")
+    val Heart by icon("ic_round_favorite_24")
+    val HeartOutline by icon("ic_round_favorite_border_24")
+    val Play by icon("ic_round_play_circle_24")
+    val PlayArrow by icon("ic_round_play_arrow_24")
+    val Palette by icon("ic_palette")
+    val Pause by icon("ic_round_pause_24")
+    val Check by icon("ic_round_check_circle_24")
+    val Again by icon("ic_round_repeat_24")
+    val Close by icon("ic_round_close_24")
     val MangaList by icon("ic_round_view_list_24")
 
     private fun icon(file: String) = lazy {
@@ -50,6 +64,8 @@ val Tab.icon: ImageVector
         Tab.HOME -> Icons.Home
         Tab.ANIME_LIST -> Icons.AnimeList
         Tab.MANGA_LIST -> Icons.MangaList
+        Tab.FEED -> Icons.Feed
+        Tab.ALERTS -> Icons.Alerts
         Tab.ANIME -> Icons.Anime
         Tab.MANGA -> Icons.Manga
         Tab.CALENDAR -> Icons.Calendar
@@ -62,7 +78,9 @@ val Tab.symbol: String
         Tab.HOME -> "house"
         Tab.ANIME_LIST -> "play.square.stack"
         Tab.MANGA_LIST -> "books.vertical"
-        Tab.ANIME -> "play.rectangle"
+        Tab.FEED -> "bubble.left.and.text.bubble.right"
+        Tab.ALERTS -> "bell"
+        Tab.ANIME -> "movieclapper"
         Tab.MANGA -> "book"
         Tab.CALENDAR -> "calendar"
         Tab.SEARCH -> "magnifyingglass"

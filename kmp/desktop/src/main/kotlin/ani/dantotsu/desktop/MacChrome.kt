@@ -42,6 +42,16 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
     }
 
+    /** Light, dark or as the system is, also for the menus: [Look.mode]. */
+    fun appearance(mode: Int) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_appearance"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(mode)
+    }
+
+    /** A number at the end of a row of the sidebar; none for 0. */
+    fun count(row: Int, number: Int) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_count"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(row, number)
+    }
+
     /** Who is shown at the bottom of the sidebar; an empty [name] for nobody. */
     fun account(name: String, picture: String) = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_account"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))

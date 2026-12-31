@@ -1,6 +1,7 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -13,71 +14,53 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.sp
+import ani.dantotsu.ThemeColors
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 
-// The colours of Theme.Dantotsu.Ocean, the default theme of the Android app.
-private val lightOcean = lightColorScheme(
-    primary = Color(0xFF006A65),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF70F7EF),
-    onPrimaryContainer = Color(0xFF00201E),
-    secondary = Color(0xFF4A6361),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFC1E3DF),
-    onSecondaryContainer = Color(0xFF051F1E),
-    tertiary = Color(0xFF48607B),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD0E4FF),
-    onTertiaryContainer = Color(0xFF001D34),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFFAFDFB),
-    onBackground = Color(0xFF191C1C),
-    surface = Color(0xFFFAFDFB),
-    onSurface = Color(0xFF191C1C),
-    surfaceVariant = Color(0xFFDAE5E3),
-    onSurfaceVariant = Color(0xFF3F4948),
-    outline = Color(0xFF6F7978),
-    outlineVariant = Color(0xFFBFC9C7),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF1F5F3),
-    surfaceContainer = Color(0xFFECF1EF),
-    surfaceContainerHigh = Color(0xFFE5EBE9),
-    surfaceContainerHighest = Color(0xFFDEE5E3),
-)
+/** How the app looks, as chosen in the settings. The same values the Android app keeps. */
+data class Look(val theme: String, val mode: Int, val black: Boolean) {
+    companion object {
+        const val AUTO = 0
+        const val LIGHT = 1
+        const val DARK = 2
 
-private val darkOcean = darkColorScheme(
-    primary = Color(0xFF4FDAD2),
-    onPrimary = Color(0xFF003734),
-    primaryContainer = Color(0xFF00504C),
-    onPrimaryContainer = Color(0xFF70F7EF),
-    secondary = Color(0xFFB0CCC9),
-    onSecondary = Color(0xFF1B3533),
-    secondaryContainer = Color(0xFF324B49),
-    onSecondaryContainer = Color(0xFFCCE8E5),
-    tertiary = Color(0xFFB0C9E7),
-    onTertiary = Color(0xFF19324A),
-    tertiaryContainer = Color(0xFF314962),
-    onTertiaryContainer = Color(0xFFD0E4FF),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF191C1C),
-    onBackground = Color(0xFFE0E3E2),
-    surface = Color(0xFF191C1C),
-    onSurface = Color(0xFFE0E3E2),
-    surfaceVariant = Color(0xFF3F4948),
-    onSurfaceVariant = Color(0xFFBEC9C7),
-    outline = Color(0xFF889391),
-    outlineVariant = Color(0xFF3F4948),
-    surfaceContainerLowest = Color(0xFF0F1111),
-    surfaceContainerLow = Color(0xFF1F2424),
-    surfaceContainer = Color(0xFF222828),
-    surfaceContainerHigh = Color(0xFF262E2D),
-    surfaceContainerHighest = Color(0xFF2B3433),
-)
+        /** In the order of the Android app's picker. */
+        val themes = listOf("OCEAN", "SAIKOU", "PURPLE", "BLUE", "GREEN", "PINK", "ORIAX", "RED", "LAVENDER", "MONOCHROME (BETA)")
+
+        fun saved() = Look(PrefManager.getVal(PrefName.Theme), PrefManager.getVal(PrefName.DarkMode), PrefManager.getVal(PrefName.UseOLED))
+    }
+}
+
+fun themeName(theme: String) = theme.substringBefore(' ').lowercase().replaceFirstChar(Char::uppercase)
+
+/** The theme's colours from the Android app's own files. */
+fun colours(theme: String, dark: Boolean, black: Boolean): ColorScheme {
+    val all = if (dark) ThemeColors.DARK else ThemeColors.LIGHT
+    val name = themeName(theme)
+    val items = (all[name + "OLED"].takeIf { dark && black } ?: all[name] ?: all.getValue("Ocean")).split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    fun of(item: String, or: Color) = items[item]?.let { Color(it.toLong(16)) } ?: or
+    return base.copy(
+        primary = of("colorPrimary", base.primary), onPrimary = of("colorOnPrimary", base.onPrimary),
+        primaryContainer = of("colorPrimaryContainer", base.primaryContainer), onPrimaryContainer = of("colorOnPrimaryContainer", base.onPrimaryContainer),
+        inversePrimary = of("colorPrimaryInverse", base.inversePrimary), surfaceTint = of("colorPrimary", base.surfaceTint),
+        secondary = of("colorSecondary", base.secondary), onSecondary = of("colorOnSecondary", base.onSecondary),
+        secondaryContainer = of("colorSecondaryContainer", base.secondaryContainer), onSecondaryContainer = of("colorOnSecondaryContainer", base.onSecondaryContainer),
+        tertiary = of("colorTertiary", base.tertiary), onTertiary = of("colorOnTertiary", base.onTertiary),
+        tertiaryContainer = of("colorTertiaryContainer", base.tertiaryContainer), onTertiaryContainer = of("colorOnTertiaryContainer", base.onTertiaryContainer),
+        error = of("colorError", base.error), onError = of("colorOnError", base.onError),
+        errorContainer = of("colorErrorContainer", base.errorContainer), onErrorContainer = of("colorOnErrorContainer", base.onErrorContainer),
+        background = of("colorBackground", base.background), onBackground = of("colorOnBackground", base.onBackground),
+        surface = of("colorSurface", base.surface), onSurface = of("colorOnSurface", base.onSurface),
+        surfaceVariant = of("colorSurfaceVariant", base.surfaceVariant), onSurfaceVariant = of("colorOnSurfaceVariant", base.onSurfaceVariant),
+        inverseSurface = of("colorSurfaceInverse", base.inverseSurface), inverseOnSurface = of("colorOnSurfaceInverse", base.inverseOnSurface),
+        outline = of("colorOutline", base.outline), outlineVariant = of("colorOutlineVariant", base.outlineVariant),
+        surfaceContainerLowest = of("colorSurfaceContainerLowest", base.surfaceContainerLowest), surfaceContainerLow = of("colorSurfaceContainerLow", base.surfaceContainerLow),
+        surfaceContainer = of("colorSurfaceContainer", base.surfaceContainer), surfaceContainerHigh = of("colorSurfaceContainerHigh", base.surfaceContainerHigh),
+        surfaceContainerHighest = of("colorSurfaceContainerHighest", base.surfaceContainerHighest),
+    )
+}
 
 /** The font files of the Android app. */
 private val poppins = FontFamily(
@@ -119,10 +102,16 @@ private val macTypography = typography(FontFamily.Default).run {
     )
 }
 
+@Composable
+fun Look.isDark() = if (mode == Look.AUTO) isSystemInDarkTheme() else mode == Look.DARK
+
 /** The app's own colours everywhere. On a Mac only the letters are Apple's, to go with the parts macOS draws. */
 @Composable
-fun EditotsuTheme(mac: Boolean, content: @Composable () -> Unit) = MaterialTheme(
-    if (isSystemInDarkTheme()) darkOcean else lightOcean,
-    typography = remember(mac) { if (mac) macTypography else typography(poppins) },
-    content = content,
-)
+fun EditotsuTheme(look: Look, mac: Boolean, content: @Composable () -> Unit) {
+    val dark = look.isDark()
+    MaterialTheme(
+        remember(look, dark) { colours(look.theme, dark, look.black) },
+        typography = remember(mac) { if (mac) macTypography else typography(poppins) },
+        content = content,
+    )
+}

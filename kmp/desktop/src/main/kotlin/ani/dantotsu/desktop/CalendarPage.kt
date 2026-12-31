@@ -37,11 +37,11 @@ private fun Week(week: Map<LocalDate, List<Airing>>, state: AppState) = Column(M
     val calm = LocalCalm.current
     Text(
         "${days[chosen].format(fullDay)}  •  ${text(R.string.calendar_day_count, week.getValue(days[chosen]).size)}",
-        Modifier.padding(start = PAGE_START, end = PAGE_END, top = 4.dp, bottom = 12.dp),
+        Modifier.padding(start = pageStart, end = PAGE_END, top = 4.dp, bottom = 12.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.titleMedium,
     )
-    Choice(days.map { it.format(dayName) }, chosen, { chosen = it }, Modifier.padding(start = PAGE_START, end = PAGE_END, bottom = 12.dp))
+    Choice(days.map { it.format(dayName) }, chosen, { chosen = it }, Modifier.padding(start = pageStart, end = PAGE_END, bottom = 12.dp))
     LaunchedEffect(chosen) { state.artwork = week.getValue(days[chosen]).firstOrNull()?.media?.run { banner ?: cover } ?: state.artwork }
     AnimatedContent(chosen, Modifier.weight(1f), transitionSpec = { pageChange(targetState.compareTo(initialState), calm) }) { index ->
         val airing = week.getValue(days[index])

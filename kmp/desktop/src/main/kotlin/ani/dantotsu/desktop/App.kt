@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
@@ -44,7 +46,12 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
 /** Room for the floating sidebar. Pictures go under it; what is read or pressed starts after it. */
-val PAGE_START = SIDEBAR_WIDTH + 32.dp
+val DESKTOP_START = SIDEBAR_WIDTH + 32.dp
+
+/** Where a page starts depends on what is beside it: the sidebar, another column, or nothing as on a phone. */
+val LocalPageStart = compositionLocalOf { DESKTOP_START }
+val pageStart: Dp @Composable get() = LocalPageStart.current
+
 val PAGE_END = 24.dp
 
 /** Where a page without a picture on top starts: below the back button. */
@@ -55,6 +62,11 @@ private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
         null -> tab.name
         is Opened.Title -> "$depth title ${opened.media.id}"
         is Opened.Genre -> "$depth genre ${opened.name}"
+        is Opened.Person -> "$depth character ${opened.character.id}"
+        is Opened.Staff -> "$depth staff ${opened.author.id}"
+        is Opened.House -> "$depth studio ${opened.studio.id}"
+        is Opened.Post -> "$depth post ${opened.id}"
+        is Opened.Profile -> "$depth profile ${opened.id}"
     }
 }
 
@@ -87,6 +99,11 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
                         when (val opened = shown.opened) {
                             is Opened.Title -> TitlePage(state, opened)
                             is Opened.Genre -> GenrePage(state, opened)
+                            is Opened.Person -> CharacterPage(state, opened.character)
+                            is Opened.Staff -> StaffPage(state, opened.author)
+                            is Opened.House -> StudioPage(state, opened)
+                            is Opened.Post -> PostPage(state, opened)
+                            is Opened.Profile -> ProfilePage(state, opened)
                             null -> TabPage(state, shown.tab, ownField = !systemSidebar)
                         }
                     }
@@ -114,6 +131,8 @@ private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
     Tab.CALENDAR -> CalendarPage(state)
     Tab.HOME -> HomePage(state)
     Tab.ANIME_LIST, Tab.MANGA_LIST -> ListPage(checkNotNull(tab.list), state)
+    Tab.FEED -> FeedPage(state)
+    Tab.ALERTS -> AlertsPage(state)
     Tab.SEARCH -> SearchPage(state, ownField)
 }
 
@@ -140,11 +159,11 @@ private fun SearchPage(state: AppState, ownField: Boolean) = Column(Modifier.fil
 
 @Composable
 fun PageHeading(text: String) =
-    Text(text, Modifier.padding(start = PAGE_START, end = PAGE_END, top = PAGE_TOP), style = MaterialTheme.typography.headlineMedium)
+    Text(text, Modifier.padding(start = pageStart, end = PAGE_END, top = PAGE_TOP), style = MaterialTheme.typography.headlineMedium)
 
 @Composable
 fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
-    Choice(Kind.entries.map { text(it.label) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = PAGE_START, top = 12.dp, bottom = 12.dp))
+    Choice(Kind.entries.map { text(it.label) }, chosen.ordinal, { choose(Kind.entries[it]) }, Modifier.padding(start = pageStart, top = 12.dp, bottom = 12.dp))
 
 @Composable
 private fun SearchField(state: AppState) {
@@ -153,7 +172,7 @@ private fun SearchField(state: AppState) {
     OutlinedTextField(
         value = state.query,
         onValueChange = { state.search(text = it) },
-        modifier = Modifier.padding(start = PAGE_START, end = PAGE_END, top = 24.dp).widthIn(max = 640.dp).fillMaxWidth().focusRequester(field),
+        modifier = Modifier.padding(start = pageStart, end = PAGE_END, top = 24.dp).widthIn(max = 640.dp).fillMaxWidth().focusRequester(field),
         placeholder = { Text(text(R.string.search)) },
         leadingIcon = { Icon(Icons.Search, contentDescription = null) },
         singleLine = true,

@@ -13,7 +13,7 @@ java { targetCompatibility = JavaVersion.VERSION_25 }
 
 // The font and the icons of the Android app, from its own folder.
 sourceSets.main { resources.srcDir("../../app/src/main/res") }
-tasks.processResources { include("font/*.ttf", "drawable/ic_round_*.xml") }
+tasks.processResources { include("font/*.ttf", "drawable/ic_*.xml") }
 
 dependencies {
     implementation(project(":shared"))
@@ -23,6 +23,13 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-ktor3:3.7.0")
+}
+
+/** Draws pages into pictures at several widths, with no account and a folder of its own: -Pto=folder */
+tasks.register<JavaExec>("drawPages") {
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "ani.dantotsu.desktop.DrawPagesKt"
+    args(findProperty("to") ?: layout.buildDirectory.dir("pages").get().asFile.path, temporaryDir.path)
 }
 
 val macFiles = layout.buildDirectory.dir("macFiles")
