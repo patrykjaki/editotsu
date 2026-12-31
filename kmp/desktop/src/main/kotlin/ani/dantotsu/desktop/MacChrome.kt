@@ -21,6 +21,8 @@ class MacChrome private constructor(library: File) {
     private lateinit var select: (Int) -> Unit
     private lateinit var back: () -> Unit
     private lateinit var search: (String) -> Unit
+    private lateinit var submit: (String) -> Unit
+    private lateinit var suggested: (Int) -> Unit
     private lateinit var swipe: (Float, Boolean) -> Unit
     private lateinit var pinch: (Float) -> Unit
     private var menu: List<() -> Unit> = emptyList()
@@ -38,6 +40,12 @@ class MacChrome private constructor(library: File) {
     /** While something under the mouse [holds] the swipe to the right for itself, it doesn't go back. */
     fun holdSwipe(holds: Boolean) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
+    }
+
+    /** What is offered under the search field: words, a second line and the address of a picture; the last two may be empty. */
+    fun suggest(items: List<Triple<String, String, String>>) = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_suggest"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> item.toList().joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
     }
 
     /** The menu of a right click: words, the name of Apple's symbol and what it does. */
@@ -85,9 +93,11 @@ class MacChrome private constructor(library: File) {
         val onSwipe = lookup.bind(this, "swiped", MethodType.methodType(Void.TYPE, Double::class.java, Boolean::class.java))
         val onPinch = lookup.bind(this, "pinched", MethodType.methodType(Void.TYPE, Double::class.java))
         val onMenu = lookup.bind(this, "chosen", MethodType.methodType(Void.TYPE, Int::class.java))
+        val onSubmit = lookup.bind(this, "submitted", MethodType.methodType(Void.TYPE, MemorySegment::class.java))
+        val onSuggested = lookup.bind(this, "took", MethodType.methodType(Void.TYPE, Int::class.java))
         val attach = linker.downcallHandle(
             symbols.findOrThrow("editotsu_chrome_attach"),
-            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
+            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
         )
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
@@ -99,6 +109,8 @@ class MacChrome private constructor(library: File) {
             linker.upcallStub(onSwipe, FunctionDescriptor.ofVoid(JAVA_DOUBLE, JAVA_BOOLEAN), arena),
             linker.upcallStub(onPinch, FunctionDescriptor.ofVoid(JAVA_DOUBLE), arena),
             linker.upcallStub(onMenu, FunctionDescriptor.ofVoid(JAVA_INT), arena),
+            linker.upcallStub(onSubmit, FunctionDescriptor.ofVoid(ADDRESS), arena),
+            linker.upcallStub(onSuggested, FunctionDescriptor.ofVoid(JAVA_INT), arena),
         ) as Boolean
     }
 
@@ -109,6 +121,11 @@ class MacChrome private constructor(library: File) {
     private fun pinched(by: Double) = SwingUtilities.invokeLater { pinch(by.toFloat()) }
     private fun chosen(index: Int) = SwingUtilities.invokeLater { menu.getOrNull(index)?.invoke() }
     private fun wentBack() = SwingUtilities.invokeLater { back() }
+    private fun took(index: Int) = SwingUtilities.invokeLater { suggested(index) }
+    private fun submitted(text: MemorySegment) {
+        val query = text.reinterpret(Long.MAX_VALUE).getString(0)
+        SwingUtilities.invokeLater { submit(query) }
+    }
     private fun searched(text: MemorySegment) {
         val query = text.reinterpret(Long.MAX_VALUE).getString(0)
         SwingUtilities.invokeLater { search(query) }
@@ -128,12 +145,15 @@ class MacChrome private constructor(library: File) {
         fun attach(
             title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double,
             onSelect: (Int) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
+            onSubmit: (String) -> Unit, onSuggested: (Int) -> Unit,
             onSwipe: (Float, Boolean) -> Unit, onPinch: (Float) -> Unit,
         ): MacChrome? {
             val chrome = MacChrome(library() ?: return null)
             chrome.select = onSelect
             chrome.back = onBack
             chrome.search = onSearch
+            chrome.submit = onSubmit
+            chrome.suggested = onSuggested
             chrome.swipe = onSwipe
             chrome.pinch = onPinch
             return chrome.takeIf { it.attach(title, items, sidebarWidth, backX) }

@@ -12,7 +12,10 @@ import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.HomeRail
 import ani.dantotsu.getAppString
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.SearchHistory
+import ani.dantotsu.media.SearchStatePolicy
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
 import java.time.Instant
 import java.time.LocalDate
@@ -90,6 +93,9 @@ class Listing(private val scope: CoroutineScope, private val ask: suspend (page:
 
 private const val COVER_SIZE = "desktop_cover_size"
 
+/** Something to look for: a title that can be opened, or only words to search with. */
+data class Suggestion(val words: String, val media: Media? = null)
+
 class AppState(private val scope: CoroutineScope) {
     var tab by mutableStateOf(Tab.ANIME)
         private set
@@ -150,11 +156,56 @@ class AppState(private val scope: CoroutineScope) {
         if (new == Tab.CALENDAR && week.isMissing) loadWeek()
     }
 
-    /** From a search field that is always there: writing opens the results, clearing it goes back to where one was. */
+    /** What the search field that is always there offers while one writes. */
+    var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
+        private set
+    private var suggesting: Job? = null
+    private val kindToSuggest get() = tab.kind ?: searchKind
+
+    /** The latest searches while the field is empty, then titles: known ones at once, the others when AniList has answered. */
+    fun suggest(text: String) {
+        suggesting?.cancel()
+        val kind = kindToSuggest
+        val words = text.trim()
+        val recent = PrefManager.getVal<List<SearchHistory>>(kind.searches).sortedByDescending { it.time }.map { it.search }
+        if (words.isEmpty()) {
+            if (tab == Tab.SEARCH) select(beforeSearch)
+            suggestions = recent.take(6).map { Suggestion(it) }
+            return
+        }
+        val before = recent.filter { it.startsWith(words, ignoreCase = true) && !it.equals(words, ignoreCase = true) }.take(2).map { Suggestion(it) }
+        fun show(titles: List<Media>) {
+            suggestions = before + titles.distinctBy { it.id }.take(7 - before.size).map { Suggestion(it.userPreferredName, it) }
+        }
+        val known = (rows[kind] as? Load.Done)?.value.orEmpty().values.flatten()
+            .filter { title -> listOf(title.userPreferredName, title.name.orEmpty(), title.nameRomaji).any { it.contains(words, ignoreCase = true) } }
+        show(known)
+        suggesting = scope.launch {
+            delay(TYPING_MS)
+            attempt { Anilist.query.searchAniManga(kind.api, 1, PER_PAGE, search = words) }?.let { show(it.results) }
+        }
+    }
+
+    /** Opens the results for [text] and remembers it. */
     fun searchAnywhere(text: String) {
+        val kind = kindToSuggest
+        suggesting?.cancel()
+        suggestions = emptyList()
+        if (text.isBlank()) return
+        PrefManager.setVal(kind.searches, SearchStatePolicy.addHistoryEntry(PrefManager.getVal<List<SearchHistory>>(kind.searches), text, System.currentTimeMillis()))
         if (tab != Tab.SEARCH) beforeSearch = tab
-        if (text.isBlank()) select(beforeSearch) else if (tab != Tab.SEARCH || opened.isNotEmpty()) select(Tab.SEARCH)
-        search(text = text)
+        select(Tab.SEARCH)
+        search(text = text, kind = kind, wait = 0)
+    }
+
+    /** False when it was a title, which opens at once. */
+    fun take(suggestion: Suggestion): Boolean {
+        suggestion.media?.let {
+            suggesting?.cancel()
+            suggestions = emptyList()
+            open(it, "suggested ${it.id}")
+        } ?: searchAnywhere(suggestion.words)
+        return suggestion.media == null
     }
 
     fun loadRows(kind: Kind) = load({ rows[kind] = it }) {
@@ -230,7 +281,7 @@ class AppState(private val scope: CoroutineScope) {
         }
     }
 
-    fun search(text: String = query, kind: Kind = searchKind) {
+    fun search(text: String = query, kind: Kind = searchKind, wait: Long = TYPING_MS) {
         if (text == query && kind == searchKind) return
         query = text
         searchKind = kind
@@ -241,7 +292,7 @@ class AppState(private val scope: CoroutineScope) {
             return
         }
         searching = scope.launch {
-            delay(TYPING_MS)
+            delay(wait)
             found = Listing(scope) { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, search = text.trim()) }
         }
     }
@@ -274,3 +325,5 @@ private suspend fun <T> attempt(ask: suspend () -> T?): T? = withContext(Dispatc
 }
 
 private fun whatWentWrong() = Anilist.lastError ?: getAppString(R.string.anilist_down)
+
+private val Kind.searches get() = if (this == Kind.MANGA) PrefName.SortedMangaSH else PrefName.SortedAnimeSH

@@ -34,6 +34,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
+import ani.dantotsu.media.Media
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.settings.saving.PrefManager
 import java.awt.Dimension
@@ -132,10 +133,15 @@ private fun ApplicationScope.Editotsu() {
                 backX = PAGE_START.value.toDouble(),
                 onSelect = { state.select(Tab.entries[it]) },
                 onBack = { state.back() },
-                onSearch = { state.searchAnywhere(it) },
+                onSearch = { state.suggest(it) },
+                onSubmit = { state.searchAnywhere(it) },
+                onSuggested = { state.suggestions.getOrNull(it)?.let(state::take) },
                 onSwipe = state::swipe,
                 onPinch = { state.resizeCovers(1f + it) },
             )
+        }
+        LaunchedEffect(chrome, state.suggestions) {
+            chrome?.suggest(state.suggestions.map { Triple(it.words, it.media?.let(::about).orEmpty(), it.media?.cover.orEmpty()) })
         }
         LaunchedEffect(chrome, state.tab, state.opened.isEmpty()) {
             chrome?.update(if (state.tab == Tab.SEARCH) -1 else state.tab.ordinal, canGoBack = state.opened.isNotEmpty())
@@ -184,3 +190,8 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Item("Zoom") { place.placement = if (place.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized }
     }
 }
+
+/** The second line of a suggested title, which tells an anime from its manga and one season from another. */
+private fun about(media: Media) = listOfNotNull(
+    media.format?.let(::words), (media.anime?.seasonYear ?: media.startDate?.year)?.toString(),
+).joinToString("  •  ")

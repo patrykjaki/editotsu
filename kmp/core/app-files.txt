@@ -59,6 +59,7 @@ ani/dantotsu/media/MediaNameAdapter.kt
 ani/dantotsu/media/MediaType.kt
 ani/dantotsu/media/SearchFilterPolicy.kt
 ani/dantotsu/media/SearchHistory.kt
+ani/dantotsu/media/SearchStatePolicy.kt
 ani/dantotsu/media/Selected.kt
 ani/dantotsu/media/Studio.kt
 ani/dantotsu/media/anime/Anime.kt

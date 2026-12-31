@@ -27,6 +27,37 @@ import SwiftUI
     var tint = Color.accentColor
     weak var window: NSWindow?
     var search: (String) -> Void = { _ in }
+    var submit: (String) -> Void = { _ in }
+    var takeSuggestion: (Int32) -> Void = { _ in }
+    struct Suggestion: Identifiable { let id: Int; let words: String; let detail: String; let picture: URL? }
+    var suggestions: [Suggestion] = []
+    var marked: Int?
+    var searching = false
+    var leaveSearch = 0
+    var offers: Bool { searching && !suggestions.isEmpty }
+
+    func take(_ index: Int) {
+        guard suggestions.indices.contains(index) else { return }
+        // A title opens at once; words are searched for and stay in the field.
+        if suggestions[index].detail.isEmpty && suggestions[index].picture == nil { query = suggestions[index].words } else { query = "" }
+        leaveSearch += 1
+        takeSuggestion(Int32(index))
+    }
+
+    /// The keys that belong to the list under the search field. False for all others.
+    func handles(_ key: UInt16) -> Bool {
+        switch key {
+        case 125 where offers: marked = min((marked ?? -1) + 1, suggestions.count - 1)
+        case 126 where offers: marked = marked.flatMap { $0 > 0 ? $0 - 1 : nil }
+        case 36, 76:
+            if offers, let marked { take(marked); break }
+            guard !query.isEmpty else { return false }
+            leaveSearch += 1
+            submit(query)
+        default: return false
+        }
+        return true
+    }
     var select: (Int32) -> Void = { _ in }
     var back: () -> Void = {}
     /// How far a page is swiped away, 0 to 1, and whether it goes for good.
@@ -64,6 +95,13 @@ struct SidebarView: View {
         .padding(8)
         .tint(chrome.tint)
         .onChange(of: chrome.focusSearch) { searching = true }
+        .onChange(of: chrome.leaveSearch) { searching = false }
+        .onChange(of: searching) {
+            chrome.searching = searching
+            chrome.marked = nil
+            // Offers what fits the field as it is, which for an empty one is the latest searches.
+            if searching && chrome.selected >= 0 { chrome.search(chrome.query) }
+        }
     }
 
     private var searchField: some View {
@@ -71,6 +109,7 @@ struct SidebarView: View {
         let text = Binding(get: { chrome.query }, set: { new in
             guard new != chrome.query else { return }
             chrome.query = new
+            chrome.marked = nil
             chrome.search(new)
         })
         return HStack(spacing: 5) {
@@ -104,6 +143,82 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// What the search field offers, on glass over the page.
+@available(macOS 26.0, *)
+struct SuggestionsView: View {
+    static let width: CGFloat = 340, rowHeight: CGFloat = 48, room: CGFloat = 24
+    let chrome = Chrome.shared
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if chrome.offers {
+                VStack(spacing: 0) { ForEach(chrome.suggestions) { row($0) } }
+                    .padding(6)
+                    .frame(width: Self.width)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 18))
+                    .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(Self.room)
+        .tint(chrome.tint)
+        .animation(.bouncy(duration: 0.3), value: chrome.offers)
+        .animation(.snappy(duration: 0.2), value: chrome.suggestions.count)
+    }
+
+    private func row(_ item: Chrome.Suggestion) -> some View {
+        Button { chrome.take(item.id) } label: {
+            HStack(spacing: 10) {
+                Group {
+                    if let picture = item.picture {
+                        AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(.quaternary) }
+                            .frame(width: 28, height: 40).clipShape(.rect(cornerRadius: 5))
+                    } else {
+                        Image(systemName: "clock").foregroundStyle(.secondary)
+                    }
+                }.frame(width: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    matched(item.words).font(.system(size: 13)).lineLimit(1)
+                    if !item.detail.isEmpty { Text(item.detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: Self.rowHeight)
+            .background(chrome.marked == item.id ? AnyShapeStyle(chrome.tint.opacity(0.22)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { if $0 { chrome.marked = item.id } }
+    }
+
+    /// What was written is quiet, the rest of the name stands out.
+    private func matched(_ words: String) -> Text {
+        var text = AttributedString(words)
+        text.font = .system(size: 13, weight: .semibold)
+        if let range = text.range(of: chrome.query, options: .caseInsensitive) {
+            text[range].font = .system(size: 13)
+            text[range].foregroundColor = .secondary
+        }
+        return Text(text)
+    }
+}
+
+/// `items` holds a line per suggestion: words, tab, second line, tab, address of its picture.
+@_cdecl("editotsu_chrome_suggest")
+public func suggest(items: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    let lines = String(cString: items).split(separator: "\n")
+    DispatchQueue.main.async {
+        Chrome.shared.suggestions = lines.enumerated().map { index, line in
+            let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            return Chrome.Suggestion(id: index, words: parts[0], detail: parts.count > 1 ? parts[1] : "", picture: parts.count > 2 ? URL(string: parts[2]) : nil)
+        }
+        if let marked = Chrome.shared.marked, marked >= lines.count { Chrome.shared.marked = nil }
     }
 }
 
@@ -216,6 +331,9 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
         guard event.window === window else { return event }
         switch event.type {
         case .keyDown:
+            // Not while an input method is still putting a word together.
+            if let field = window.firstResponder as? NSTextView, !field.hasMarkedText(), chrome.searching,
+               event.modifierFlags.isDisjoint(with: [.command, .option, .control]), chrome.handles(event.keyCode) { return nil }
             // Java's menu bar has no commands for a text field of the system's own.
             guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, window.firstResponder is NSText,
                   let action = ["c": #selector(NSText.copy(_:)), "v": #selector(NSText.paste(_:)), "x": #selector(NSText.cut(_:)),
@@ -253,7 +371,17 @@ public func holdSwipe(holds: Bool) {
 @available(macOS 26.0, *)
 final class Overlay<Content: View>: NSHostingView<Content> {
     var active: () -> Bool = { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { active() ? super.hitTest(point) : nil }
+    /// The part of it, inside its margin and from the top left, that takes clicks. Null for all of it.
+    var area: (() -> CGSize)?
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard active() else { return nil }
+        if let size = area?() {
+            let inside = convert(point, from: superview), room = SuggestionsView.room
+            let y = isFlipped ? inside.y : bounds.height - inside.y
+            guard CGRect(origin: CGPoint(x: room, y: room), size: size).contains(CGPoint(x: inside.x, y: y)) else { return nil }
+        }
+        return super.hitTest(point)
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 }
@@ -265,7 +393,8 @@ public func attach(
     onSelect: @escaping @convention(c) (Int32) -> Void, onBack: @escaping @convention(c) () -> Void,
     onSearch: @escaping @convention(c) (UnsafePointer<CChar>) -> Void, onPick: @escaping @convention(c) (Int32) -> Void,
     onSwipe: @escaping @convention(c) (Double, Bool) -> Void, onPinch: @escaping @convention(c) (Double) -> Void,
-    onMenu: @escaping @convention(c) (Int32) -> Void
+    onMenu: @escaping @convention(c) (Int32) -> Void,
+    onSubmit: @escaping @convention(c) (UnsafePointer<CChar>) -> Void, onSuggested: @escaping @convention(c) (Int32) -> Void
 ) -> Bool {
     guard #available(macOS 26.0, *) else { return false }
     let title = String(cString: title)
@@ -287,6 +416,8 @@ public func attach(
             ClickMenu.shared.pick = { onMenu($0) }
             watchGestures(of: window)
             chrome.search = { text in text.withCString { onSearch($0) } }
+            chrome.submit = { text in text.withCString { onSubmit($0) } }
+            chrome.takeSuggestion = { onSuggested($0) }
 
             // An empty toolbar puts the window buttons where Apple's own sidebar apps have them.
             let toolbar = NSToolbar(identifier: "main")
@@ -306,6 +437,19 @@ public func attach(
             sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: frame.bounds.height)
             sidebar.autoresizingMask = [.height]
             frame.addSubview(sidebar, positioned: .above, relativeTo: content)
+
+            let suggestions = Overlay(rootView: SuggestionsView())
+            suggestions.safeAreaRegions = []
+            suggestions.sizingOptions = []
+            suggestions.area = {
+                guard chrome.offers else { return .zero }
+                return CGSize(width: SuggestionsView.width, height: CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 12)
+            }
+            // Right under the search field, with room for the glass's shadow around it.
+            let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 7 + 12 + 2 * room, top = 94 - room
+            suggestions.frame = NSRect(x: 18 - room, y: frame.isFlipped ? top : frame.bounds.height - top - tall, width: SuggestionsView.width + 2 * room, height: tall)
+            suggestions.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
+            frame.addSubview(suggestions, positioned: .above, relativeTo: sidebar)
 
             let back = Overlay(rootView: BackView())
             back.safeAreaRegions = []
