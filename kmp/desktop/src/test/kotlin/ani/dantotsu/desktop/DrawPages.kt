@@ -96,7 +96,7 @@ fun main(args: Array<String>) {
     state.change(look)
     val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
     val mine = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
-    draw("editor-wide", 1100, 720) { ListEditor(media, mine, state) {} }
+    if (args.getOrNull(2) != "filters") draw("editor-wide", 1100, 720) { ListEditor(media, mine, state) {} }
     draw("editor-narrow", 390, 720) { CompositionLocalProvider(LocalPageStart provides 16.dp) { ListEditor(media, mine, state) {} } }
     state.searchAnywhere("guitar", SearchIn.ALL)
     Thread.sleep(4000)
@@ -109,8 +109,11 @@ fun main(args: Array<String>) {
     draw("search-over-closed", 900, 700) { SearchPage(state, ownField = false) }
     state.togglePanel()
     draw("search-over-open", 900, 700) { SearchPage(state, ownField = false) }
+    state.change(look.copy(theme = "SAIKOU", mode = Look.DARK))
+    draw("search-panel-saikou", 1300, 860) { SearchPage(state, ownField = false) }
     state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
     draw("search-panel-light", 1300, 860) { SearchPage(state, ownField = false) }
+    if (args.getOrNull(2) == "filters") exitProcess(0)
     state.change(look)
     val titles = (state.found?.load as? Load.Done)?.value.orEmpty()
     titles.forEachIndexed { index, it -> it.userProgress = index + 2 }

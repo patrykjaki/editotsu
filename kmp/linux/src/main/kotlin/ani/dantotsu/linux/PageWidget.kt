@@ -13,7 +13,8 @@ import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.resume
-import kotlin.math.roundToInt
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -24,6 +25,10 @@ import org.gnome.gdk.ModifierType
 import org.gnome.gdk.ScrollUnit
 import org.gnome.gdk.Texture
 import org.gnome.glib.GLib
+import org.gnome.graphene.Point
+import org.gnome.graphene.Rect
+import org.gnome.graphene.Size
+import org.gnome.gsk.ScalingFilter
 import org.gnome.gtk.ContentFit
 import org.gnome.gtk.EventControllerKey
 import org.gnome.gtk.EventControllerLegacy
@@ -33,6 +38,8 @@ import org.gnome.gtk.EventControllerScrollFlags
 import org.gnome.gtk.GestureZoom
 import org.gnome.gtk.IMMulticontext
 import org.gnome.gtk.Picture
+import org.gnome.gtk.Snapshot
+import org.gnome.gtk.Widget
 import org.javagi.base.Out
 
 /** Runs things on GTK's thread. */
@@ -89,10 +96,17 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         if (width == 0 || height == 0) return
         // The real one, such as 1.25; the widget's own is rounded up.
         scale = window.getScale().toFloat()
-        page.resize((width * scale).roundToInt(), (height * scale).roundToInt(), scale)
+        // At 125 % the widget can begin and end in the middle of the screen's pixels, which would blur every letter. So the page
+        // covers all pixels the widget touches, and is laid exactly onto them.
+        val (left, top) = origin()
+        val (x0, y0) = floor(left * scale + NEARLY) to floor(top * scale + NEARLY)
+        val across = (ceil((left + width) * scale - NEARLY) - x0).toInt()
+        val down = (ceil((top + height) * scale - NEARLY) - y0).toInt()
+        val lies = Rect().init(x0 / scale - left, y0 / scale - top, across / scale, down / scale)
+        page.resize(across, down, scale)
         report.frame(nanos, page.changed)
         if (!page.changed) return
-        fun draw(painter: Painter) = painter.paint((width * scale).roundToInt(), (height * scale).roundToInt()) { page.draw(it, nanos) }
+        fun draw(painter: Painter) = painter.paint(across, down) { page.draw(it, nanos) }
         val began = System.nanoTime()
         val picture = painter?.let(::draw) ?: run {
             val chip = if (plain) null else runCatching { ChipPainter(window).let { it to draw(it) } }.onFailure { report.trouble("graphics chip", it) }.getOrNull()
@@ -101,11 +115,21 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             report.painter = first.name
             picture
         }
-        widget.setPaintable(picture)
+        val laid = Snapshot().apply { appendScaledTexture(picture, ScalingFilter.NEAREST, lies) }.toPaintable(Size(width.toFloat(), height.toFloat()))
+        widget.setPaintable(laid)
         // Java would let go of them only at its next cleaning, and knows nothing of how big they are.
         pictures += picture
         if (pictures.size > KEPT) pictures.removeFirst().runDispose()
-        report.drew(System.nanoTime() - began, width, height, scale)
+        report.drew(System.nanoTime() - began, "$width x $height at $scale, from $left, $top, drawn as $across x $down")
+    }
+
+    /** Where the widget begins in the window's surface, shadows included. */
+    private fun origin(): Pair<Float, Float> {
+        val native = widget.getNative() ?: return 0f to 0f
+        val (x, y) = Out(0.0) to Out(0.0)
+        native.getSurfaceTransform(x, y)
+        val at = Point()
+        return if (widget.computePoint(native as Widget, Point(0f, 0f), at)) (at.readX() + (x.get() ?: 0.0).toFloat()) to (at.readY() + (y.get() ?: 0.0).toFloat()) else 0f to 0f
     }
 
     private fun listenToMouse() {
@@ -174,6 +198,9 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         widget.addController(keys)
     }
 }
+
+/** Less than any real distance, more than what rounding gets wrong. */
+private const val NEARLY = 0.01f
 
 /** What doesn't write a letter, and the letters that do something together with Ctrl. */
 private fun keyOf(value: Int): Key? = when (value) {

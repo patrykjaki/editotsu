@@ -60,6 +60,10 @@ fun main(args: Array<String>) {
     ok("and stops at a cover", state.row.layoutInfo.visibleItemsInfo.any { it.offset == 0 })
     page.pinch(row, Page.Step.BEGIN); repeat(10) { page.pinch(row, Page.Step.MOVE, 1.03f); frames(1) }; page.pinch(row, Page.Step.END); frames(5, "3-pinched")
     ok("a pinch makes covers bigger (${state.size})", state.size > 1.2f)
+    val before = state.size
+    val below = Offset(row.x, 35f)
+    page.pinch(below, Page.Step.BEGIN); repeat(10) { page.pinch(below, Page.Step.MOVE, 0.98f); frames(1) }; page.pinch(below, Page.Step.END); frames(5)
+    ok("also where no covers are (${state.size})", state.size < before * 0.9f)
 
     click(row); frames(5, "4-opened")
     ok("a click opens a cover", state.opened != null)

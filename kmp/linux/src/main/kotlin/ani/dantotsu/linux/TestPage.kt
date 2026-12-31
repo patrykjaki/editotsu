@@ -61,6 +61,9 @@ class TestState {
     var part by mutableStateOf(Part.ROWS)
     var opened by mutableStateOf<Int?>(null)
     var dark by mutableStateOf(true)
+
+    /** The colour chosen in GNOME's settings; its usual blue until that is known. */
+    var accent by mutableStateOf(Color(0xFF3584E4))
     var size by mutableFloatStateOf(1f)
     var written by mutableStateOf("")
     val row = LazyListState()
@@ -75,14 +78,12 @@ class TestState {
     }
 }
 
-private val pink = Color(0xFFFF6B9D)
-
 /** Nothing behind the page is painted, so the window's own background shows. */
 @Composable
 fun TestPage(state: TestState) = MaterialTheme(
-    if (state.dark) darkColorScheme(primary = pink, surface = Color(0xFF222226), onSurface = Color.White) else lightColorScheme(primary = Color(0xFFB4245A)),
+    if (state.dark) darkColorScheme(primary = state.accent, surface = Color(0xFF222226), onSurface = Color.White) else lightColorScheme(primary = state.accent),
 ) {
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
+    Surface(Modifier.fillMaxSize().pinched(state), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         val opened = state.opened
         if (opened == null) Parts(state)
         else SwipeBack(state::back, below = { Parts(state) }) {
@@ -131,7 +132,7 @@ private fun Entry(value: String, hint: String, change: (String) -> Unit) {
     ) { field ->
         Box(
             Modifier.height(34.dp).background(colors.onSurface.copy(alpha = if (hovered && !focused) 0.13f else 0.1f), shape)
-                .border(2.dp, if (focused) colors.primary.copy(alpha = 0.6f) else Color.Transparent, shape).padding(horizontal = 9.dp), Alignment.CenterStart,
+                .border(2.dp, if (focused) colors.primary.copy(alpha = 0.5f) else Color.Transparent, shape).padding(horizontal = 9.dp), Alignment.CenterStart,
         ) {
             if (value.isEmpty()) Text(hint, color = colors.onSurface.copy(alpha = 0.55f), fontSize = 14.5.sp)
             field()
@@ -144,11 +145,15 @@ private fun Hint(words: String) = Text(words, Modifier.padding(horizontal = 24.d
 
 private fun paint(index: Int) = Brush.linearGradient(listOf(Color.hsv(index * 37f % 360, 0.55f, 0.9f), Color.hsv((index * 37f + 60) % 360, 0.7f, 0.5f)))
 
+/** Anywhere on the page, not only over the covers. Has to be around [SwipeBack], or it takes the strokes meant for that. */
+@Composable
+private fun Modifier.pinched(state: TestState) =
+    transformable(rememberTransformableState { by, _, _ -> state.size = (state.size * by).coerceIn(0.6f, 2f) }, canPan = { false })
+
 @Composable
 private fun Covers(state: TestState, row: LazyListState, from: Int) {
-    val pinch = rememberTransformableState { by, _, _ -> state.size = (state.size * by).coerceIn(0.6f, 2f) }
     LazyRow(
-        Modifier.fillMaxWidth().transformable(pinch, canPan = { false }), row, PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.fillMaxWidth(), row, PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
         flingBehavior = rememberSnapFlingBehavior(row, SnapPosition.Start),
     ) {
         items(40) {

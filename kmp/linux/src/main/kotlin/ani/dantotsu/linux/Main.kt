@@ -1,5 +1,6 @@
 package ani.dantotsu.linux
 
+import androidx.compose.ui.graphics.Color
 import org.gnome.adw.Application
 import org.gnome.adw.ApplicationWindow
 import org.gnome.adw.Breakpoint
@@ -34,6 +35,10 @@ private fun open(app: Application, plain: Boolean) {
     val style = StyleManager.getDefault()
     state.dark = style.getDark()
     style.onNotify("dark") { state.dark = style.getDark() }
+    fun accent() = style.getAccentColorRgba().let { state.accent = Color(it.readRed(), it.readGreen(), it.readBlue()) }
+        .also { report.accent = "${style.getAccentColor()}, ${if (style.getSystemSupportsAccentColors()) "from the system" else "the system has none"}" }
+    accent()
+    style.onNotify("accent-color-rgba") { accent() }
 
     val goBack = Button.fromIconName("go-previous-symbolic").apply { setTooltipText("Back"); setVisible(false) }
     val page = PageWidget(report, plain, back = { (state.opened != null).also { state.back() } }) { TestPage(state) }

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,10 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
@@ -155,19 +158,19 @@ fun Chosen(filters: Filters, modifier: Modifier = Modifier) {
         Triple(facet.options.firstOrNull { it.first == facet.chosen }?.second ?: facet.name, true) { facet.choose(null) }
     } + filters.picks.all.map { (entry, mark) ->
         val wanted = mark == Mark.INCLUDE
-        Triple(if (wanted) entry.name else "−${entry.name}", wanted) { filters.pick(filters.picks.with(entry, Mark.NONE)) }
+        Triple(entry.name, wanted) { filters.pick(filters.picks.with(entry, Mark.NONE)) }
     }
     AnimatedVisibility(set.isNotEmpty(), modifier) {
         FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(6.dp), Arrangement.spacedBy(6.dp)) {
             val colors = MaterialTheme.colorScheme
             set.forEach { (name, wanted, remove) ->
                 Row(
-                    Modifier.height(28.dp).clip(CAPSULE).background(if (wanted) colors.primary.copy(alpha = 0.2f) else colors.error.copy(alpha = 0.24f)).clickable(role = Role.Button, onClick = remove)
+                    Modifier.height(28.dp).clip(CAPSULE).marked(if (wanted) colors.primary else Color.Transparent, !wanted).clickable(role = Role.Button, onClick = remove)
                         .semantics { contentDescription = text(R.string.remove_filter, name) }.padding(start = 12.dp, end = 8.dp),
                     Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
                 ) {
-                    Text(name, style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Close, contentDescription = null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+                    MarkName(name, wanted, !wanted)
+                    Icon(Icons.Close, contentDescription = null, Modifier.size(14.dp), tint = if (wanted) colors.onPrimary else colors.onSurfaceVariant)
                 }
             }
             if (set.size > 1) Box(Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = filters.clear).padding(horizontal = 10.dp), Alignment.Center) {
@@ -250,15 +253,26 @@ private fun Mark(name: String, wanted: Boolean, unwanted: Boolean, press: () -> 
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(
         when {
-            wanted -> colors.primary.copy(alpha = 0.28f)
-            unwanted -> colors.error.copy(alpha = 0.24f)
+            wanted -> colors.primary
+            unwanted -> Color.Transparent
             else -> colors.onSurface.copy(alpha = 0.07f)
         }, fading(),
     )
-    Box(Modifier.pops(wanted to unwanted, 0.06f).height(28.dp).clip(CAPSULE).background(back).clickable(role = Role.Button, onClick = press).padding(horizontal = 11.dp), Alignment.Center) {
-        Text(if (unwanted) "−$name" else name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(Modifier.pops(wanted to unwanted, 0.06f).height(28.dp).clip(CAPSULE).marked(back, unwanted).clickable(role = Role.Button, onClick = press).padding(horizontal = 11.dp), Alignment.Center) {
+        MarkName(name, wanted, unwanted)
     }
 }
+
+/** Filled for what is wanted, only a frame for what is left out: in a red theme the colours alone would look the same. */
+@Composable
+private fun Modifier.marked(back: Color, unwanted: Boolean) =
+    background(back).then(if (unwanted) Modifier.border(1.5.dp, MaterialTheme.colorScheme.error, CAPSULE) else Modifier)
+
+@Composable
+private fun MarkName(name: String, wanted: Boolean, unwanted: Boolean) = Text(
+    name, color = if (wanted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+    textDecoration = if (unwanted) TextDecoration.LineThrough else null, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+)
 
 @Composable
 fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, type: (String) -> Unit) {
