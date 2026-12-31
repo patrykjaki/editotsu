@@ -3,6 +3,7 @@ package ani.dantotsu.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,23 +50,30 @@ import java.time.format.FormatStyle
 
 private const val WIDE = 16f / 9
 
-/** What one is in the middle of, as wide pictures. */
+/** What one is in the middle of, as wide pictures. [point] hears which one the mouse is on, where that shows it elsewhere already. */
 @Composable
-fun ContinueRow(heading: String, media: List<Media>, open: Open) {
+fun ContinueRow(heading: String, media: List<Media>, open: Open, point: ((Media?) -> Unit)? = null) {
     if (media.isEmpty()) return
     Heading(heading)
-    val width = LocalCoverWidth.current * 2
+    val width = LocalCoverWidth.current * 2.4f
     ArrowRow(width / WIDE) {
-        itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it -> ContinueCard(it, open, Modifier.width(width).arrives(index)) }
+        itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it -> ContinueCard(it, open, Modifier.width(width).arrives(index), point) }
     }
 }
 
 @Composable
-private fun ContinueCard(media: Media, open: Open, modifier: Modifier) {
+private fun ContinueCard(media: Media, open: Open, modifier: Modifier, point: ((Media?) -> Unit)?) {
     val mouse = remember { MutableInteractionSource() }
+    if (point != null) {
+        val hovered by mouse.collectIsHoveredAsState()
+        if (hovered) DisposableEffect(media.id) {
+            point(media)
+            onDispose { point(null) }
+        }
+    }
     val name = "continue ${media.id}"
     TitleMenu(media, { open(media, name) }) {
-        HoverCard(media, mouse)
+        if (point == null) HoverCard(media, mouse)
         Box(modifier.lifts(mouse).aspectRatio(WIDE).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             AsyncImage(picture(media.banner ?: media.cover, 900, 506), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             // White on a dark foot in every theme, as it lies on a picture.
@@ -75,15 +85,19 @@ private fun ContinueCard(media: Media, open: Open, modifier: Modifier) {
                 val done = media.userProgress ?: 0
                 val all = media.totalProgress()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val next = all?.let { minOf(done + 1, it) } ?: (done + 1)
                     val soft = Color.White.copy(alpha = 0.8f)
-                    Text(text(R.string.episode_n, next), Modifier.weight(1f), color = soft, style = MaterialTheme.typography.labelLarge)
+                    Text(nextEpisode(media), Modifier.weight(1f), color = soft, style = MaterialTheme.typography.labelLarge)
                     Text("$done / ${all ?: "?"}", color = soft, style = MaterialTheme.typography.labelLarge)
                 }
                 Progress(done, media.anime?.nextAiringEpisode ?: all, all)
             }
         }
     }
+}
+
+fun nextEpisode(media: Media): String {
+    val next = (media.userProgress ?: 0) + 1
+    return text(R.string.episode_n, media.totalProgress()?.let { minOf(next, it) } ?: next)
 }
 
 /** What one has seen, and lighter behind it what is out by now. */

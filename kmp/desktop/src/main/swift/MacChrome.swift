@@ -75,6 +75,10 @@ import SwiftUI
     var pinch: (Double) -> Void = { _ in }
     /// Something under the mouse can still scroll that way itself.
     var holdsSwipe = false
+    /// Whether what is under the mouse stops at a picture. It is told when the fingers touch and when they let go and how
+    /// fast, in points a second to the right, and moves on by itself instead of with the system's momentum.
+    var snaps = false
+    var fingers: (Bool, Double) -> Void = { _, _ in }
 }
 
 /// Measured against the App Store of macOS 27: 220 wide, edge to edge, search on top, rows of 38.
@@ -401,11 +405,43 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
     DispatchQueue.main.async { MainActor.assumeIsolated { TopBar.shared.show(labels, selected: Int(selected)) } }
 }
 
+/// Two fingers on the trackpad, from touching it to letting go.
+@available(macOS 26.0, *)
+@MainActor final class Stroke {
+    private var watched = false, coasts = false
+    private var way = CGSize.zero
+    private var moves: [(at: TimeInterval, by: Double)] = []
+
+    /// True for momentum that is not wanted, as what was let go is on its way to a picture already.
+    func follow(_ event: NSEvent, _ chrome: Chrome) -> Bool {
+        if !event.momentumPhase.isEmpty { return coasts }
+        switch event.phase {
+        case .began:
+            (watched, coasts, way, moves) = (chrome.snaps, false, .zero, [])
+            if watched { chrome.fingers(true, 0) }
+        case .ended, .cancelled:
+            guard watched else { break }
+            watched = false
+            coasts = abs(way.width) > abs(way.height)
+            // Resting before letting go is no push.
+            let last = moves.filter { event.timestamp - $0.at < 0.08 }
+            let time = max(event.timestamp - (last.first?.at ?? event.timestamp), 0.016)
+            chrome.fingers(false, coasts ? last.dropFirst().reduce(0) { $0 + $1.by } / time : 0)
+            return false
+        default: break
+        }
+        way.width += event.scrollingDeltaX
+        way.height += event.scrollingDeltaY
+        moves.append((event.timestamp, event.scrollingDeltaX))
+        return false
+    }
+}
+
 /// The gestures every Mac app has: two fingers to the right go back while the page follows them, as in Safari, a mouse's
 /// back button does too, and a pinch changes the size of what is shown.
 @available(macOS 26.0, *)
 @MainActor func watchGestures(of window: NSWindow) {
-    let chrome = Chrome.shared
+    let chrome = Chrome.shared, stroke = Stroke()
     NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .otherMouseDown, .magnify, .keyDown]) { event in
         guard event.window === window else { return event }
         switch event.type {
@@ -426,6 +462,7 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
             chrome.back()
             return nil
         case .scrollWheel:
+            if stroke.follow(event, chrome) { return nil }
             guard event.phase == .began, chrome.canGoBack, !chrome.holdsSwipe, NSEvent.isSwipeTrackingFromScrollEventsEnabled,
                   event.scrollingDeltaX > abs(event.scrollingDeltaY) else { return event }
             var gone = false
@@ -444,6 +481,18 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
 public func holdSwipe(holds: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async { Chrome.shared.holdsSwipe = holds }
+}
+
+@_cdecl("editotsu_chrome_snaps")
+public func snaps(on: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.snaps = on }
+}
+
+@_cdecl("editotsu_chrome_fingers")
+public func fingers(told: @escaping @convention(c) (Bool, Double) -> Void) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.fingers = told }
 }
 
 /// Lets clicks through where nothing is drawn, and doesn't need a first click to wake the window.

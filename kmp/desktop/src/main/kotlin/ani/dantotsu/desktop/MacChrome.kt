@@ -43,6 +43,26 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
     }
 
+    /** Whether two fingers are on the trackpad, over something that stops at a picture. */
+    var fingers = false
+        private set
+    private val stops = mutableListOf<(Float) -> Unit>()
+
+    /** While the mouse is over a row: [letGo] hears how fast it was going when the fingers left it, in points a second. */
+    fun snaps(letGo: (Float) -> Unit) {
+        stops += letGo
+        told(true)
+    }
+
+    fun endSnaps(letGo: (Float) -> Unit) {
+        stops -= letGo
+        told(stops.isNotEmpty())
+    }
+
+    private fun told(snaps: Boolean) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_snaps"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(snaps)
+    }
+
     /** Light, dark or as the system is, also for the menus: [Look.mode]. */
     fun appearance(mode: Int) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_appearance"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(mode)
@@ -127,6 +147,9 @@ class MacChrome private constructor(library: File) {
             symbols.findOrThrow("editotsu_chrome_attach"),
             FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
         )
+        val onFingers = lookup.bind(this, "touched", MethodType.methodType(Void.TYPE, Boolean::class.java, Double::class.java))
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_fingers"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(linker.upcallStub(onFingers, FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_DOUBLE), arena))
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
             text(title), text(items.joinToString("\n") { "${it.first}\t${it.second}" }), sidebarWidth, backX,
@@ -146,6 +169,10 @@ class MacChrome private constructor(library: File) {
     private fun selected(index: Int) = SwingUtilities.invokeLater { select(index) }
     private fun picked(index: Int) = SwingUtilities.invokeLater { choices.lastOrNull()?.onPick?.invoke(index) }
     private fun swiped(amount: Double, gone: Boolean) = SwingUtilities.invokeLater { swipe(amount.toFloat(), gone) }
+    private fun touched(down: Boolean, speed: Double) = SwingUtilities.invokeLater {
+        fingers = down
+        if (!down) stops.lastOrNull()?.invoke(speed.toFloat())
+    }
     private fun pinched(by: Double) = SwingUtilities.invokeLater { pinch(by.toFloat()) }
     private fun chosen(index: Int) = SwingUtilities.invokeLater { menu.getOrNull(index)?.invoke() }
     private fun wentBack() = SwingUtilities.invokeLater { back() }

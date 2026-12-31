@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,7 +114,7 @@ fun main(args: Array<String>) {
     state.change(look)
     val titles = (state.found?.load as? Load.Done)?.value.orEmpty()
     titles.forEachIndexed { index, it -> it.userProgress = index + 2 }
-    draw("home-continue", 1300, 330) { Column { ContinueRow("Continue watching", titles) { _, _ -> } } }
+    draw("home-continue", 1300, 330) { Column { ContinueRow("Continue watching", titles, { _, _ -> }) } }
     draw("hover-card", 300, 340) { Column { Facts(titles.first(), state) } }
     // What only a signed in person sees, with titles from the search in place of their own.
     titles.forEachIndexed { index, it -> it.userStatus = if (index % 3 == 0) "PLANNING" else "CURRENT" }
@@ -127,6 +128,7 @@ fun main(args: Array<String>) {
     if (!state.panel.isOpen(PanelOf.HOME)) state.panel.toggle(PanelOf.HOME)
     if (!state.panel.isOpen(PanelOf.LIST)) state.panel.toggle(PanelOf.LIST)
     draw("home-wide", 1440, 900) { HomePage(state) }
+    if (args.getOrNull(2) == "home") exitProcess(0)
     draw("list-wide", 1440, 900) { ListPage(Kind.ANIME, state) }
     draw("list-narrow", 900, 700) { ListPage(Kind.ANIME, state) }
     state.filterList(Kind.ANIME, state.listFilters.getValue(Kind.ANIME).copy(query = "nothing is called this"))
@@ -146,9 +148,11 @@ fun main(args: Array<String>) {
     }
     pills.close()
     // Two fingers on a trackpad: many small pushes, then none. Everything has to stop at a picture.
-    fun push(name: String, x: Float, y: Float, by: Float, content: @Composable () -> Unit) {
+    fun push(name: String, x: Float, y: Float, by: Float, go: (suspend () -> Unit)? = null, content: @Composable () -> Unit) {
+        val letGo = mutableStateOf(false)
         val scene = ImageComposeScene((1180 * SCALE).toInt(), (520 * SCALE).toInt(), Density(SCALE), coroutineContext = Dispatchers.Unconfined) {
             EditotsuTheme(state.look, mac = true) { Surface(Modifier.fillMaxSize(), content = content) }
+            if (letGo.value) LaunchedEffect(Unit) { go?.invoke() }
         }
         var at = 0L
         fun frames(count: Int) = repeat(count) {
@@ -162,6 +166,7 @@ fun main(args: Array<String>) {
             frames(1)
         }
         to.resolve("$name-pushed.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        letGo.value = true
         frames(140)
         to.resolve("$name-stopped.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
         scene.close()
@@ -171,6 +176,13 @@ fun main(args: Array<String>) {
     println("row stopped at ${row.firstVisibleItemIndex}, off by ${row.layoutInfo.visibleItemsInfo.minOf { abs(it.offset) }}")
     check(row.firstVisibleItemIndex + row.firstVisibleItemScrollOffset > 0) { "the row did not move" }
     check(row.layoutInfo.visibleItemsInfo.any { it.offset == 0 }) { "the row stopped between two pictures" }
+    // Pushed hard and let go of: it goes on by itself, and still stops at a picture.
+    val thrown = LazyListState()
+    push("thrown", 900f, 200f, 0.9f, go = { thrown.settle(3000f, calm = false) }) { ArrowRow(200.dp, thrown) { items(40) { Box(Modifier.size(140.dp, 200.dp).background(MaterialTheme.colorScheme.primary)) } } }
+    println("thrown to ${thrown.firstVisibleItemIndex}")
+    check(thrown.firstVisibleItemIndex > row.firstVisibleItemIndex + 3) { "the push was lost" }
+    check(thrown.layoutInfo.visibleItemsInfo.any { it.offset == 0 }) { "the thrown row stopped between two pictures" }
+    if (args.getOrNull(2) == "rows") exitProcess(0)
     push("trending", 900f, 200f, 1.5f) { Trending(titles.take(6), rememberLazyListState(), state) }
     // A page swiped halfway, let go of, and then gone for good.
     val title = titles.first()

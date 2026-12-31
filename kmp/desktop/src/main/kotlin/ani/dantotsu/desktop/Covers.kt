@@ -111,12 +111,12 @@ fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, not
 @Composable
 fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     val calm = LocalCalm.current
-    Settles(row) { row.settle(calm) }
     val behind = rememberHazeState()
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
     val hovered by mouse.collectIsHoveredAsState()
     val chrome = LocalChrome.current
+    Settles(row, hovered) { row.settle(it, calm) }
     val holds = hovered && row.canScrollBackward
     DisposableEffect(holds) {
         if (holds) chrome?.holdSwipe(true)

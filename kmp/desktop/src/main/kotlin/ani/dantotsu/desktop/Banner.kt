@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 
 val BANNER_HEIGHT = 420.dp
 private const val TURN_MS = 7_000L
+private const val LOOKED_AT_MS = 220L
 
 /** A wide picture that fades into the page and scrolls away slower than it. */
 @Composable
@@ -74,12 +76,17 @@ fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composab
         content()
     }
 
+@Composable
+fun Trending(titles: List<Media>, list: LazyListState, state: AppState) = Hero(titles, "trending", list, state) { media ->
+    Text(media.genres.take(4).joinToString("  •  "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /**
- * The first thing on a page: what is trending, one after the other and round again. It turns itself, but waits while the
- * mouse is on it; a swipe, a drag, the arrows and the dots turn it too.
+ * The first thing on a page: [titles] one after the other and round again. It turns itself, but waits while the mouse is on
+ * it; a swipe, a drag, the arrows and the dots turn it too, and so does pointing at one of them elsewhere ([wanted]).
  */
 @Composable
-fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
+fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppState, wanted: Media? = null, words: @Composable (Media) -> Unit) {
     // Far from both ends, so that it goes round either way.
     val pager = rememberPagerState(titles.size * 1000) { titles.size * 2000 }
     val current = pager.targetPage % titles.size
@@ -89,10 +96,19 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
     val hovered by mouse.collectIsHoveredAsState()
     LaunchedEffect(current) { state.artwork = titles[current].banner }
     suspend fun turnTo(page: Int) = if (calm) pager.scrollToPage(page) else pager.animateScrollToPage(page, animationSpec = spring(0.86f, 170f))
-    Settles(pager) { if (pager.currentPageOffsetFraction != 0f) turnTo(pager.nextStop) }
+    val density = LocalDensity.current.density
+    Settles(pager, hovered) { pager.settle(it, density, calm) }
     val turns = !calm && remember { PrefManager.getVal<Boolean>(PrefName.TrendingScroller) }
-    LaunchedEffect(pager.settledPage, hovered) {
-        if (turns && !hovered) {
+    LaunchedEffect(wanted?.id) {
+        val index = titles.indexOfFirst { it.id == wanted?.id }.takeIf { it >= 0 } ?: return@LaunchedEffect
+        // Not for every one the mouse only passes on its way.
+        delay(LOOKED_AT_MS)
+        // Whichever way round is shorter.
+        val on = (index - pager.targetPage % titles.size).mod(titles.size)
+        if (on != 0) turnTo(pager.targetPage + if (on > titles.size / 2) on - titles.size else on)
+    }
+    LaunchedEffect(pager.settledPage, hovered, wanted == null) {
+        if (turns && !hovered && wanted == null && titles.size > 1) {
             delay(TURN_MS)
             turnTo(pager.settledPage + 1)
         }
@@ -113,7 +129,10 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
     ) {
         HorizontalPager(pager) { page ->
             val media = titles[page % titles.size]
+            fun open() = state.open(media, "$place ${media.id}")
             Banner(media.banner ?: media.cover, BANNER_HEIGHT, list) {
+                // Under the words and the button; what lies over the whole picture is the app's, so it shows no press of its own.
+                Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = text(R.string.details), role = Role.Button) { open() })
                 Column(
                     // The words move a little ahead of their picture.
                     Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd, bottom = 32.dp).graphicsLayer {
@@ -124,15 +143,15 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
                     verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
                 ) {
                     Text(media.userPreferredName, Modifier.arrives(1), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(media.genres.take(4).joinToString("  •  "), Modifier.arrives(3), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    GlassButton({ state.open(media, "trending ${media.id}") }, Modifier.padding(top = 4.dp).arrives(5), main = true) {
+                    Box(Modifier.arrives(3)) { words(media) }
+                    GlassButton({ open() }, Modifier.padding(top = 4.dp).arrives(5), main = true) {
                         Icon(Icons.Info, contentDescription = null, Modifier.size(18.dp))
                         Text(text(R.string.details))
                     }
                 }
             }
         }
-        Row(Modifier.align(Alignment.BottomStart).padding(start = pageStart - 6.dp)) {
+        if (titles.size > 1) Row(Modifier.align(Alignment.BottomStart).padding(start = pageStart - 6.dp)) {
             titles.forEachIndexed { index, media ->
                 val width by animateDpAsState(if (index == current) 22.dp else 8.dp, moving())
                 val colors = MaterialTheme.colorScheme
@@ -144,7 +163,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) {
                 )
             }
         }
-        Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
+        if (titles.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
             Arrow(Icons.Back, "Earlier", hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
             Arrow(Icons.Back, "More", hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }

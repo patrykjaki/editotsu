@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -53,9 +54,13 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.totalProgress
 import ani.dantotsu.media.user.UserListFilterPolicy
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import coil3.compose.AsyncImage
+
+/** As many of what one watches take turns on top of Home. */
+private const val ON_TOP = 10
 
 @Composable
 fun HomePage(state: AppState) {
@@ -63,14 +68,25 @@ fun HomePage(state: AppState) {
     Loaded(state.home, state::loadHome, waiting = { WaitingRows() }) { rows ->
         WithPanel(state, PanelOf.HOME, { Upcoming(state) }, { FullCalendar { state.select(Tab.CALENDAR) } }) {
         val list = rememberLazyListState()
-        // Somebody without a banner of their own gets one from what they watch.
-        val banner = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
-        LaunchedEffect(banner) { state.artwork = banner }
+        val watching = HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING)
+        val current = remember(rows) { rows.find { it.key == watching }?.media.orEmpty().distinctBy { it.id }.take(ON_TOP) }
+        var pointed by remember { mutableStateOf<Media?>(null) }
+        // Further down nobody sees it change, so the cards show their own facts there.
+        val top by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            item("account") { Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } } }
+            if (current.isNotEmpty()) item("current") {
+                Hero(current, "current", list, state, pointed) {
+                    Text("${nextEpisode(it)}  •  ${it.userProgress ?: 0} / ${it.totalProgress() ?: "?"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else item("account") {
+                // Somebody without a banner of their own gets one from what is on their lists.
+                val banner = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
+                LaunchedEffect(banner) { state.artwork = banner }
+                Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
+            }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
             items(rows, key = { it.key }) { row ->
-                if (row.key == HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING)) ContinueRow(row.heading, row.media, state::open)
+                if (row.key == watching) ContinueRow(row.heading, row.media, state::open, if (top) ({ pointed = it }) else null)
                 else CoverRow(row.heading, row.media, "home ${row.key}", state::open, ::progress)
             }
         }
