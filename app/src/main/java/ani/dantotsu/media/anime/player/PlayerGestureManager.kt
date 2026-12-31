@@ -489,6 +489,8 @@ class PlayerGestureManager(
                                     container.visibility = View.VISIBLE
                                 }
                                 if (volume) volumeHide() else brightnessHide()
+                                // only the bar matters now; a tap brings the controls back
+                                if (playerView.isControllerFullyVisible && !playerView.isControllerHiding) handleController()
                             }
                         }
 
