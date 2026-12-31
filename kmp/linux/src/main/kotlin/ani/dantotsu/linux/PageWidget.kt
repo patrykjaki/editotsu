@@ -175,9 +175,6 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
     }
 }
 
-/** GTK may still be busy with the picture before the one it was given last. */
-private const val KEPT = 3
-
 /** What doesn't write a letter, and the letters that do something together with Ctrl. */
 private fun keyOf(value: Int): Key? = when (value) {
     0xFF08 -> Key.Backspace

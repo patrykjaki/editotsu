@@ -10,6 +10,10 @@ plugins {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
 java { targetCompatibility = JavaVersion.VERSION_25 }
 
+// The icons of the Android app, from its own folder.
+sourceSets.main { resources.srcDir("../../app/src/main/res") }
+tasks.processResources { include("drawable/ic_round_edit_note_24.xml") }
+
 dependencies {
     implementation(compose.desktop.common)
     runtimeOnly(compose.desktop.currentOs)

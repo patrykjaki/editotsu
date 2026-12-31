@@ -17,7 +17,7 @@ class Report {
     fun saw(what: String) { seen.merge(what, 1, Int::plus) }
 
     fun trouble(where: String, why: Throwable) {
-        troubles += "$where: $why"
+        troubles += "$where: $why at ${why.stackTrace.firstOrNull { "dantotsu" in it.className }}"
         why.printStackTrace()
     }
 
@@ -42,7 +42,7 @@ class Report {
     override fun toString() = buildString {
         fun system(name: String) = System.getenv(name) ?: "?"
         val release = runCatching { File("/etc/os-release").readLines().first { it.startsWith("PRETTY_NAME=") }.substringAfter('=').trim('"') }.getOrDefault("?")
-        appendLine("Editotsu Linux test 1")
+        appendLine("Editotsu Linux test 2")
         appendLine("System: $release, ${system("XDG_CURRENT_DESKTOP")}, ${system("XDG_SESSION_TYPE")}, Java ${Runtime.version()}, ${System.getProperty("os.arch")}")
         appendLine("GTK ${Gtk.getMajorVersion()}.${Gtk.getMinorVersion()}.${Gtk.getMicroVersion()}, libadwaita ${Adw.getMajorVersion()}.${Adw.getMinorVersion()}.${Adw.getMicroVersion()}")
         appendLine("Drawn by: $painter")

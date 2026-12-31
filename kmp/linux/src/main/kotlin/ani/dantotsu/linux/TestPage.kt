@@ -1,6 +1,12 @@
 package ani.dantotsu.linux
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.snapping.SnapPosition
@@ -23,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -42,12 +47,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class Part(val label: String, val icon: String) {
-    ROWS("Covers", "view-grid-symbolic"), LIST("Long list", "view-list-symbolic"), TYPING("Typing", "input-keyboard-symbolic"), MOVING("Movement", "media-playback-start-symbolic")
+    ROWS("Covers", "view-grid-symbolic"), LIST("Long list", "view-list-symbolic"), TYPING("Typing", OwnIcons.name("ic_round_edit_note_24")), MOVING("Movement", "media-playback-start-symbolic")
 }
 
 /** What the window and the page both know. */
@@ -105,10 +111,32 @@ private fun Parts(state: TestState) = when (state.part) {
     }
     Part.TYPING -> Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
         Hint("Type ąęśżź, a letter with a dead key, and an emoji. Copy, paste, select with the mouse and with Shift and the arrows.")
-        OutlinedTextField(state.written, { state.written = it }, Modifier.fillMaxWidth(), label = { Text("Write here") })
+        Entry(state.written, "Write here") { state.written = it }
         listOf(9, 11, 13, 16, 22).forEach { Text("$it: Zażółć gęślą jaźń, 0123456789", fontSize = it.sp) }
     }
     Part.MOVING -> Moving()
+}
+
+/** A text field like libadwaita's: 34 high, filled and without a frame, with a ring in the app's colour while it is written in. */
+@Composable
+private fun Entry(value: String, hint: String, change: (String) -> Unit) {
+    val mouse = remember { MutableInteractionSource() }
+    val focused by mouse.collectIsFocusedAsState()
+    val hovered by mouse.collectIsHoveredAsState()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(9.dp)
+    BasicTextField(
+        value, change, Modifier.fillMaxWidth().hoverable(mouse), singleLine = true, interactionSource = mouse, cursorBrush = SolidColor(colors.onSurface),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, fontSize = 14.5.sp),
+    ) { field ->
+        Box(
+            Modifier.height(34.dp).background(colors.onSurface.copy(alpha = if (hovered && !focused) 0.13f else 0.1f), shape)
+                .border(2.dp, if (focused) colors.primary.copy(alpha = 0.6f) else Color.Transparent, shape).padding(horizontal = 9.dp), Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) Text(hint, color = colors.onSurface.copy(alpha = 0.55f), fontSize = 14.5.sp)
+            field()
+        }
+    }
 }
 
 @Composable

@@ -30,6 +30,9 @@ import org.jetbrains.skia.SurfaceColorFormat
 import org.jetbrains.skia.SurfaceOrigin
 import org.jetbrains.skia.makeGLWithInterface
 
+/** So many pictures GTK may still be busy with after it was given newer ones. */
+const val KEPT = 3
+
 /** Turns what [paint] draws into a picture GTK can show. */
 interface Painter {
     val name: String
@@ -113,14 +116,14 @@ class ChipPainter(window: Window) : Painter {
     private fun made(maker: MethodHandle): Int { maker.invokeWithArguments(1, one); return one.get(JAVA_INT, 0) }
     private fun drop(dropper: MethodHandle, id: Int) { one.set(JAVA_INT, 0, id); dropper.invokeWithArguments(1, one) }
 
-    /** A picture that GTK keeps for as long as it shows it, so a few of them take turns. */
+    /** GTK shows a picture without copying it, so a few of them take turns. */
     private inner class Sheet(val width: Int, val height: Int) {
         val texture = made(genTextures)
         val frame = made(genFramebuffers)
         val stencil = made(genRenderbuffers)
         val surface: Surface
         private val target: BackendRenderTarget
-        @Volatile var shown = false
+        var painted = 0L
         var sync: MemorySegment = MemorySegment.NULL
 
         init {
@@ -150,13 +153,16 @@ class ChipPainter(window: Window) : Painter {
     }
 
     private val sheets = mutableListOf<Sheet>()
+    private var count = 0L
 
     override fun paint(width: Int, height: Int, paint: (Canvas) -> Unit): Texture {
         context.makeCurrent()
         // Others were busy with this context's state in between.
         skia.resetAll()
-        sheets.removeAll { sheet -> (!sheet.shown && (sheet.width != width || sheet.height != height)).also { if (it) sheet.free() } }
-        val sheet = sheets.find { !it.shown } ?: Sheet(width, height).also { sheets += it; skia.resetAll() }
+        count++
+        fun Sheet.isFree() = count - painted > KEPT
+        sheets.removeAll { sheet -> (sheet.isFree() && (sheet.width != width || sheet.height != height)).also { if (it) sheet.free() } }
+        val sheet = sheets.find { it.isFree() } ?: Sheet(width, height).also { sheets += it; skia.resetAll() }
         sheet.surface.canvas.clear(0)
         paint(sheet.surface.canvas)
         skia.flush()
@@ -164,16 +170,15 @@ class ChipPainter(window: Window) : Painter {
         // GTK waits for this before it shows the picture.
         sheet.sync = fence.invokeWithArguments(0x9117, 0) as MemorySegment
         flush.invokeWithArguments()
-        sheet.shown = true
-        val texture = GLTextureBuilder().apply {
+        sheet.painted = count
+        return GLTextureBuilder().apply {
             setContext(context)
             setId(sheet.texture)
             setWidth(width)
             setHeight(height)
             setFormat(MemoryFormat.R8G8B8A8_PREMULTIPLIED)
             setSync(sheet.sync)
-        }.build({ sheet.shown = false }, MemorySegment.NULL)
-        return texture
+        }.build(null, null)
     }
 
     private companion object {

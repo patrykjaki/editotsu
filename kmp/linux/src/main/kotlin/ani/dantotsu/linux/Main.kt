@@ -59,6 +59,7 @@ private fun open(app: Application, plain: Boolean) {
     }
 
     val split = NavigationSplitView()
+    OwnIcons.add(split.getDisplay(), listOf("ic_round_edit_note_24"))
     val rows = ListBox().apply { setSelectionMode(SelectionMode.SINGLE); addCssClass("navigation-sidebar") }
     Part.entries.forEach { part ->
         rows.append(Box(Orientation.HORIZONTAL, 12).apply { append(Image.fromIconName(part.icon)); append(Label(part.label)) })

@@ -20,6 +20,7 @@ private object Loop : CoroutineDispatcher() {
 fun main(args: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     val to = File(args[0]).apply { mkdirs() }
+    to.resolve("icon.svg").writeText(OwnIcons.svg("ic_round_edit_note_24"))
     val state = TestState()
     var typing = false
     val page = Page(Loop, object : Host {
@@ -73,7 +74,7 @@ fun main(args: Array<String>) {
     page.move(inner); stroke(inner, Offset(-60f, 0f), 25); frames(60)
     ok("over a row the fingers move the row and not the page", state.opened != null)
     state.show(Part.TYPING); frames(5)
-    click(Offset(400f, 150f)); frames(5)
+    click(Offset(400f, 115f)); frames(5)
     ok("a text field asks for typing", typing)
     page.write("ą"); page.compose("´"); page.compose(""); page.write("ęśżź"); frames(3)
     ok("letters arrive: ${state.written}", state.written == "ąęśżź")
