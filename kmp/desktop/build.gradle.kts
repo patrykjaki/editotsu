@@ -1,0 +1,77 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    kotlin("jvm")
+    kotlin("plugin.compose")
+    id("org.jetbrains.compose")
+}
+
+// 25: the system's glass on macOS is reached through java.lang.foreign.
+kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
+java { targetCompatibility = JavaVersion.VERSION_25 }
+
+// The font of the Android app, from its own folder.
+sourceSets.main { resources.srcDir("../../app/src/main/res") }
+tasks.processResources { include("font/*.ttf") }
+
+dependencies {
+    implementation(project(":shared"))
+    implementation(compose.desktop.currentOs)
+    implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-ktor3:3.7.0")
+}
+
+val macFiles = layout.buildDirectory.dir("macFiles")
+
+val macChrome by tasks.registering(Exec::class) {
+    val source = layout.projectDirectory.file("src/main/swift/MacChrome.swift")
+    val library = macFiles.map { it.file("macos-arm64/libMacChrome.dylib") }
+    inputs.file(source)
+    outputs.file(library)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    commandLine(
+        "xcrun", "swiftc", "-O", "-emit-library", "-parse-as-library", "-module-name", "MacChrome",
+        "-target", "arm64-apple-macos14.0", source.asFile.path, "-o", library.get().asFile.path,
+    )
+}
+
+/** The app icon's picture in the sizes macOS asks for. */
+val macIcon by tasks.registering(Exec::class) {
+    val picture = layout.projectDirectory.file("../../app/src/main/ic_launcher-playstore.png")
+    val icon = macFiles.map { it.file("Editotsu.icns") }
+    inputs.file(picture)
+    outputs.file(icon)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+    commandLine(
+        "sh", "-c",
+        """set -e; d="${'$'}2.iconset"; mkdir -p "${'$'}d"
+        for s in 16 32 128 256 512; do
+            sips -z ${'$'}s ${'$'}s "${'$'}1" --out "${'$'}d/icon_${'$'}{s}x${'$'}s.png" >/dev/null
+            sips -z ${'$'}((s*2)) ${'$'}((s*2)) "${'$'}1" --out "${'$'}d/icon_${'$'}{s}x${'$'}s@2x.png" >/dev/null
+        done
+        iconutil -c icns "${'$'}d" -o "${'$'}2"""",
+        "sh", picture.asFile.path, icon.get().asFile.path,
+    )
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(macChrome) }
+tasks.matching { it.name == "run" || it.name == "createDistributableImpl" || it.name == "createDistributable" }.configureEach { dependsOn(macIcon) }
+
+compose.desktop.application {
+    mainClass = "ani.dantotsu.desktop.MainKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+    nativeDistributions {
+        appResourcesRootDir = macFiles
+        modules("java.net.http")
+        targetFormats(TargetFormat.Dmg)
+        packageName = "Editotsu"
+        packageVersion = "2.0.0"
+        macOS {
+            bundleID = "ani.editotsu.desktop"
+            iconFile = macFiles.map { it.file("Editotsu.icns") }
+        }
+    }
+}
