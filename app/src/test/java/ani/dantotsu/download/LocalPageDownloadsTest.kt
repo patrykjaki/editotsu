@@ -10,7 +10,7 @@ class LocalPageDownloadsTest {
     fun `downloads on the local page open as downloads`() {
         val click = File("src/main/java/ani/dantotsu/offline/LocalFragment.kt").readText()
             .substringAfter("override fun onItemClick(").substringBefore("\n    }")
-        assertTrue("item.type == DOWNLOADED" in click)
-        assertTrue("openDownload(download)" in click)
+        assertTrue("it.type == DOWNLOADED" in click)
+        assertTrue("openDownload(download, asFiles)" in click)
     }
 }
