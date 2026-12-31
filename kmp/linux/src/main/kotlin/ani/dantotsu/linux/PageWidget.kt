@@ -28,7 +28,6 @@ import org.gnome.glib.GLib
 import org.gnome.graphene.Point
 import org.gnome.graphene.Rect
 import org.gnome.graphene.Size
-import org.gnome.gsk.ScalingFilter
 import org.gnome.gtk.ContentFit
 import org.gnome.gtk.EventControllerKey
 import org.gnome.gtk.EventControllerLegacy
@@ -115,7 +114,8 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             report.painter = first.name
             picture
         }
-        val laid = Snapshot().apply { appendScaledTexture(picture, ScalingFilter.NEAREST, lies) }.toPaintable(Size(width.toFloat(), height.toFloat()))
+        // Not as a scaled texture: GTK brings those to 100 % first and enlarges that again.
+        val laid = Snapshot().apply { appendTexture(picture, lies) }.toPaintable(Size(width.toFloat(), height.toFloat()))
         widget.setPaintable(laid)
         // Java would let go of them only at its next cleaning, and knows nothing of how big they are.
         pictures += picture

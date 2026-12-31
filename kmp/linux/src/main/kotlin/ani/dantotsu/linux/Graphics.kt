@@ -172,7 +172,8 @@ class ChipPainter(window: Window) : Painter {
         flush.invokeWithArguments()
         sheet.painted = count
         return GLTextureBuilder().apply {
-            setContext(context)
+            // Without its class it would be the builder's own, which is still empty.
+            setContext(this@ChipPainter.context)
             setId(sheet.texture)
             setWidth(width)
             setHeight(height)
