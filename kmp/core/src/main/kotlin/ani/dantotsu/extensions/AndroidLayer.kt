@@ -38,6 +38,8 @@ object AndroidLayer {
 
     @Synchronized
     fun start(folder: File) {
+        // Otherwise coroutines take the layer's main thread for Dispatchers.Main, and never look for the window's.
+        System.setProperty("kotlinx.coroutines.fast.service.loader", "false")
         if (started) return
         folder.mkdirs()
         // Before anything of the layer is touched: it reads this once.

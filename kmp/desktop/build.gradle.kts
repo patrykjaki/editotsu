@@ -43,6 +43,8 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
+    // Dispatchers.Main is the window's thread.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     thisSystem(torrents(System.getProperty("os.name").lowercase().let { if ("mac" in it) "macos" else if ("win" in it) "windows" else "linux" }))
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
