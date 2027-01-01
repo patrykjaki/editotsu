@@ -261,7 +261,8 @@ sealed class Sidebar
     {
         const int comma = 188, plus = 187, minus = 189, bracket = 219;
         var key = (int)e.Key;
-        var ours = Held(VirtualKey.Control)
+        // Windows says Ctrl and Alt for AltGr, which writes letters: ę is AltGr and E.
+        var ours = Held(VirtualKey.Control) && !Held(VirtualKey.Menu)
             ? key is >= '1' and <= '8' or 'E' or 'F' or comma or plus or minus or bracket
             : e.Key == VirtualKey.Left && Held(VirtualKey.Menu) || e.Key == VirtualKey.Escape;
         if (!ours) return;

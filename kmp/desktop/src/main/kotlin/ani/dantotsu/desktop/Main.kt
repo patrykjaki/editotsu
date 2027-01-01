@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
@@ -175,6 +176,8 @@ internal fun ApplicationScope.Editotsu() {
             val shortcut = when {
                 event.key == Key.Escape -> fun(): Boolean { return chrome == null && state.stopSuggesting() || state.panel.leave() || state.back() }
                 event.key == Key.DirectionLeft && event.isAltPressed && chrome == null -> state::back
+                // AltGr comes with Ctrl and Alt on Windows, but it writes letters: ę is AltGr and E.
+                Windows.here && event.awtEventOrNull?.isAltGraphDown == true -> null
                 // On a Mac the menu bar has the others.
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
