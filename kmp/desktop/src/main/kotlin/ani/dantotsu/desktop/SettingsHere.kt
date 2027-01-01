@@ -6,6 +6,7 @@ import ani.dantotsu.settings.rows.Row
 internal val WORK_HERE = setOf(
     // the video
     "DefaultSpeed", "CursedSpeeds", "Resize", "PlayerBufferSize", "VideoDebandMode", "AudioNightMode", "color_profile", "AudioDelayMs", "SubtitleDelayMs", "SubtitleSpeed", "VolumeBoostCap",
+    "AnimeThemesPreferredResolution", "AnimeThemesPreferredSource", "AnimeThemesPreferredCredits", "AnimeThemesPreferredSubtitles",
     // subtitles
     "sub_preview", "SubtitleStylingMode", "CustomStreamSourceStyling", "CustomLocalSourceStyling", "PrimaryColor", "SecondaryColor", "Font", "FontSize", "SubLanguage", "SubBackground", "SourceSubScale",
     "SubStroke", "SubBottomMargin",
@@ -36,7 +37,6 @@ internal val ONLY_ON_PHONES = setOf(
 /** Not built here yet. */
 internal val STILL_MISSING = setOf(
     "PlayerLook", "AnimeDefaultView", "ShowYtButton",
-    "AnimeThemesPreferredResolution", "AnimeThemesPreferredSource", "AnimeThemesPreferredCredits", "AnimeThemesPreferredSubtitles",
 )
 
 /** Numbers that are typed. */

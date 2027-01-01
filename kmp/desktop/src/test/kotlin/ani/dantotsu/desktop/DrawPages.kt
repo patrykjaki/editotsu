@@ -199,7 +199,8 @@ fun main(args: Array<String>) {
     }
 
     if (args.getOrNull(2) == "songs") {
-        val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false))
+        PrefManager.setVal(PrefName.HideEpisodeSpoilers, true)
+        val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userProgress = 6), CoroutineScope(SupervisorJob() + Turns))
         songs.load = Load.Failed("offline")
         draw("retry", 1100, 360, frames = 20) { LazyColumn { songs(songs) } }
         val versions = (1..2).map { v ->
@@ -208,9 +209,54 @@ fun main(args: Array<String>) {
         }
         val op = ThemeUiModel(1, "OP", 1, "OP 1", "Rain on the harbour", "Made Up Band", versions)
         val ed = op.copy(themeId = 2, type = "ED", displayTag = "ED 1", songTitle = "Lights out")
-        songs.load = Load.Done(AnimeThemesData(31, "band", listOf(op), listOf(ed)))
+        val endings = (1..5).map { n ->
+            ed.copy(themeId = n + 1, sequence = n, displayTag = "ED $n",
+                songTitle = listOf("Lights out", "Slow waves", "Two moons", "Fireworks", "Winter")[n - 1],
+                alternateVersions = versions.take(if (n == 1) 2 else 1).map {
+                    it.copy(entryId = n * 10 + it.entryId, isSpoiler = n == 4, episodes = if (n == 3) "10-12" else it.episodes)
+                })
+        }
+        songs.load = Load.Done(AnimeThemesData(31, "band", listOf(op), endings))
         songs.selections[2] = 2
-        draw("songs", 1100, 400, frames = 20) { LazyColumn { songs(songs) } }
+        val selected = songs.chosen(ani.dantotsu.animethemes.ThemeQueue.choice(endings.first())!!)
+        check(selected.version == 2 && selected.isEnding)
+        ani.dantotsu.animethemes.ThemeFavourites.toggle(31, "Band", selected)
+        check(ani.dantotsu.animethemes.ThemeFavourites.isFavourite(2))
+        fun page(name: String, width: Int) = draw(name, width, 800, frames = 12) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalApp provides state) { LazyColumn { songs(songs) } }
+        }
+        page("songs", 1100)
+        songs.expanded[true] = true
+        for ((theme, mode) in listOf("SAIKOU" to Look.LIGHT, "MONOCHROME (BETA)" to Look.DARK, Look.SYSTEM to Look.DARK,
+            Look.own(0xFFE0527A.toInt()) to Look.DARK, "PINK" to Look.DARK)) {
+            state.change(Look(theme, mode, black = theme == "PINK"))
+            page("songs-${theme.substringBefore(' ')}", if (mode == Look.LIGHT) 1440 else 720)
+        }
+        val hidden = songs.chosen(ani.dantotsu.animethemes.ThemeQueue.choice(endings[2])!!)
+        check(songs.hidden(hidden))
+        songs.reveal(hidden)
+        check(!songs.hidden(hidden))
+        draw("song-settings", 820, 400, frames = 12) {
+            val screen = ani.dantotsu.settings.screens.PlayerScreen
+            SettingRows(screen, screen::sections) { it.isHere && it.id.startsWith("AnimeThemes") }
+        }
+        val clip = File(args[1], "silent.mp4")
+        ffmpeg("-f", "lavfi", "-i", "testsrc2=size=480x270:rate=24:duration=1.5", "-c:v", "libx264", clip.path)
+        val local = selected.copy(url = clip.path, fallbackUrls = emptyList())
+        songs.audioOnly = false
+        songs.start(listOf(local.copy(url = clip.path + ".missing", fallbackUrls = listOf(clip.path)), local))
+        fun awaitSong(done: () -> Boolean) {
+            repeat(160) {
+                Turns.take()
+                if (done()) return
+                Thread.sleep(50)
+            }
+            error("Song queue did not advance: ${songs.index}, ${songs.playing?.tag}")
+        }
+        awaitSong { songs.index == 1 }
+        page("song-player", 1100)
+        awaitSong { songs.playing == null }
+        println("ok: favourite, version, shield, fallback, advance and queue end")
         exitProcess(0)
     }
 

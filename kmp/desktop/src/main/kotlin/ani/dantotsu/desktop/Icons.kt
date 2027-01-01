@@ -77,6 +77,7 @@ object Icons {
     val Seen by icon("ic_round_remove_red_eye_24")
     val Scroll by icon("ic_round_swipe_vertical_24")
     val Previous by icon("ic_round_skip_previous_24")
+    val Shuffle by icon("ic_shuffle_24")
     val Next by icon("ic_round_skip_next_24")
     val Forward by icon("ic_round_fast_forward_24")
     val Subtitles by icon("ic_round_subtitles_24")
