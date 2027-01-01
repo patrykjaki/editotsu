@@ -220,6 +220,29 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
+    if (args.getOrNull(2) == "cover") {
+        val poster = File(args[1], "cover.png").apply { writeBytes(testCover(32)) }
+        check(coverFileName(" Rain / Wind: Part 2 ") == "Rain   Wind  Part 2.png")
+        org.jetbrains.skia.Image.makeFromEncoded(poster.readBytes()).use { original ->
+            org.jetbrains.skia.Bitmap.makeFromImage(original).use { bitmap ->
+                val decoded = javax.imageio.ImageIO.read(coverPng(bitmap).inputStream())
+                check(decoded.width == 320 && decoded.height == 480)
+                check(decoded.getRGB(80, 120) == javax.imageio.ImageIO.read(poster).getRGB(80, 120))
+            }
+        }
+        println("ok: cover name and full-size PNG round trip")
+        val title = "Rain on the harbour"
+        for ((theme, mode) in listOf("OCEAN" to Look.DARK, "PINK" to Look.LIGHT, "MONOCHROME (BETA)" to Look.DARK,
+            Look.SYSTEM to Look.DARK, Look.own(0xFFE0527A.toInt()) to Look.DARK, "SAIKOU" to Look.DARK)) {
+            state.change(Look(theme, mode, black = theme == "SAIKOU"))
+            draw("cover-${theme.substringBefore(' ')}", if (mode == Look.LIGHT) 720 else 1100, if (mode == Look.LIGHT) 480 else 800, frames = 20) {
+                CoverViewer(poster.absolutePath, title) {}
+            }
+        }
+        draw("cover-error", 720, 480, frames = 20) { CoverViewer(poster.absolutePath + ".missing", title) {} }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "songs") {
         PrefManager.setVal(PrefName.HideEpisodeSpoilers, true)
         val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userProgress = 6), CoroutineScope(SupervisorJob() + Turns), state.downloads)

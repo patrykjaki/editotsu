@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,12 +29,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.snackString
-import coil3.compose.AsyncImage
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -167,30 +163,6 @@ private fun Page(state: AppState, opened: Opened.Title) {
         }
         if (showCover && media.cover != null) {
             CoverLightbox(media.cover!!, media.userPreferredName) { showCover = false }
-        }
-    }
-}
-
-@Composable
-private fun CoverLightbox(url: String, title: String, close: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).clickable(onClick = close).padding(32.dp),
-        Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            AsyncImage(
-                url,
-                contentDescription = title,
-                modifier = Modifier.heightIn(max = 700.dp).clip(cardShape(14.dp)),
-                contentScale = ContentScale.Fit,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Capsule("Copy link", true) {
-                    windowSystem.copy(url)
-                    snackString(text(R.string.copied_to_clipboard))
-                }
-                Capsule(text(R.string.close), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { close() }
-            }
         }
     }
 }
