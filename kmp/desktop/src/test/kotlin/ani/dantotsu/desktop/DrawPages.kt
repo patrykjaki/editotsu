@@ -108,7 +108,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info")) Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else kotlin.coroutines.EmptyCoroutineContext
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -121,6 +121,44 @@ fun main(args: Array<String>) {
         to.resolve("$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
         scene.close()
         println("drew $name")
+    }
+
+    if (args.getOrNull(2) == "covers") {
+        val releasing = text(ani.dantotsu.R.string.status_releasing)
+        val finished = text(ani.dantotsu.R.string.status_finished)
+        val posters = (1..4).map { id -> File(args[1], "cover-shape-$id.png").apply { writeBytes(testCover(31 + id % 3)) }.absolutePath }
+        val row = listOf(
+            Media(anime = Anime(totalEpisodes = 24, nextAiringEpisode = 15), id = 701, name = "Flowers After Rain", nameRomaji = "Flowers After Rain", userPreferredName = "Flowers After Rain",
+                isAdult = false, status = releasing, cover = posters[0], meanScore = 84),
+            Media(anime = Anime(totalEpisodes = 12), id = 702, name = "The Long Way Home", nameRomaji = "The Long Way Home", userPreferredName = "The Long Way Home",
+                isAdult = false, status = finished, cover = posters[1], meanScore = 79),
+            Media(anime = Anime(totalEpisodes = 24, nextAiringEpisode = 10), id = 703, name = "Two moons", nameRomaji = "Two moons", userPreferredName = "Two moons",
+                isAdult = false, status = releasing, cover = posters[2], userStatus = "CURRENT", userProgress = 4, userScore = 90),
+            Media(manga = Manga(totalChapters = 140), id = 704, name = "Winter Harbor", nameRomaji = "Winter Harbor", userPreferredName = "Winter Harbor",
+                isAdult = false, status = releasing, cover = posters[3], meanScore = 88),
+        )
+        for (mode in listOf(Look.DARK, Look.LIGHT)) {
+            val tag = if (mode == Look.DARK) "dark" else "light"
+            state.change(look.copy(mode = mode))
+            draw("covers-$tag", 980, 980, frames = 20) {
+                Column(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+                    ani.dantotsu.media.CoverShape.entries.forEach { shape ->
+                        CompositionLocalProvider(LocalTaste provides Taste(shape = shape, count = ani.dantotsu.media.CoverCountMode.COVER)) {
+                            CoverRow(text(shape.label), row, "covers-$tag-$shape", { _, _ -> })
+                        }
+                    }
+                }
+            }
+        }
+        state.change(look)
+        draw("covers-windows-dark", 980, 340, system = "windows", frames = 20) {
+            CompositionLocalProvider(LocalTaste provides Taste(shape = ani.dantotsu.media.CoverShape.SOFT, count = ani.dantotsu.media.CoverCountMode.COVER)) {
+                Column(Modifier.fillMaxSize()) {
+                    CoverRow(text(ani.dantotsu.media.CoverShape.SOFT.label), row, "covers-win", { _, _ -> })
+                }
+            }
+        }
+        exitProcess(0)
     }
 
     if (args.getOrNull(2) == "title-info") {

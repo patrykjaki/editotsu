@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -110,7 +111,7 @@ val COVER_WIDTH @Composable get() = when (LocalTaste.current.size) {
 }
 private val COVER_CORNER @Composable get() = when (LocalTaste.current.shape) {
     CoverShape.ROUND -> 24.dp
-    CoverShape.SOFT -> if (LocalFluent.current) 6.dp else 14.dp
+    CoverShape.SOFT -> if (LocalFluent.current) 6.dp else 20.dp
     CoverShape.SQUARE -> 4.dp
 }
 const val COVER_RATIO = 0.7f
@@ -198,30 +199,33 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
         Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             val corner = COVER_CORNER
             // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
+            // The releasing dot sits outside the clipped picture, flush with the corner, and still leans and travels with it.
             Box(Modifier.leansTo(lean).graphicsLayer {
                 if (!calm) {
                     rotationY = lean.at.value.x * 5f
                     rotationX = -lean.at.value.y * 4f
                     cameraDistance = 14f
                 }
-                shadowElevation = 20.dp.toPx() * lean.amount.value
-                clip = true
-                shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
-            }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
-                // What belongs to the picture travels with it.
-                Box(Modifier.travels(name, journey).clip(COVER_SHAPE)) {
-                    Cover(media, name, Modifier.fillMaxWidth(), journey = null)
-                    Count(media, Modifier.align(Alignment.TopStart))
-                    Score(media, Modifier.align(Alignment.BottomEnd))
-                    if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp))
+            }.travels(name, journey)) {
+                Box(Modifier.graphicsLayer {
+                    shadowElevation = 20.dp.toPx() * lean.amount.value
+                    clip = true
+                    shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
+                }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
+                    Box(Modifier.clip(COVER_SHAPE)) {
+                        Cover(media, name, Modifier.fillMaxWidth(), journey = null)
+                        Count(media, Modifier.align(Alignment.TopStart))
+                        Score(media, Modifier.align(Alignment.BottomEnd))
+                    }
+                    Box(Modifier.matchParentSize().drawBehind {
+                        drawRect(Color.White, alpha = light)
+                        // the shine lies where the mouse is
+                        val at = Offset(size.width * (lean.at.value.x + 1) / 2, size.height * (lean.at.value.y + 1) / 2)
+                        val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
+                        drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
+                    })
                 }
-                Box(Modifier.matchParentSize().drawBehind {
-                    drawRect(Color.White, alpha = light)
-                    // the shine lies where the mouse is
-                    val at = Offset(size.width * (lean.at.value.x + 1) / 2, size.height * (lean.at.value.y + 1) / 2)
-                    val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
-                    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
-                })
+                if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart))
             }
             val taste = LocalTaste.current
             // In words under the title, also where a page has nothing of its own to say there.
@@ -284,14 +288,14 @@ fun Count(media: Media, modifier: Modifier) {
     val words = when (LocalTaste.current.count ?: countMode()) {
         CoverCountMode.COVER -> when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
             is CoverPill.Progress -> pill.watched + pill.rest
-            is CoverPill.Out -> count(if (media.anime != null) R.plurals.watch_order_episodes else R.plurals.downloads_chapter_count, pill.count)
+            is CoverPill.Out -> text(if (media.anime != null) R.string.cover_out_episodes else R.string.cover_out_chapters, pill.count)
             null -> null
         }
         CoverCountMode.NEW -> coverUnseenCount(media.userProgress, media.userStatus, media.releasedCount())?.let(::coverCountLabel)
         else -> null
     } ?: return
     val colors = MaterialTheme.colorScheme
-    Corner(colors.primary, colors.onPrimary, RoundedCornerShape(bottomEnd = 20.dp), modifier, PaddingValues(start = 8.dp, end = 12.dp)) { Text(words, maxLines = 1) }
+    Corner(colors.primary, colors.onPrimary, RoundedCornerShape(bottomEnd = 20.dp), modifier, PaddingValues(start = if (LocalTaste.current.shape == CoverShape.ROUND) 12.dp else 8.dp, end = 12.dp)) { Text(words, maxLines = 1) }
 }
 
 /** As chosen in the settings; the covers read it again when that changes. */
@@ -348,7 +352,7 @@ fun words(name: String): String =
 
 /** The green dot of the Android app: new episodes or chapters still come out. */
 @Composable
-internal fun Releasing(modifier: Modifier) = Box(modifier.size(14.dp).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
+internal fun Releasing(modifier: Modifier) = Box(modifier.size(16.dp).shadow(4.dp, CircleShape).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
 
 @Composable
 fun IconText(icon: ImageVector?, words: String, modifier: Modifier = Modifier, color: Color, style: TextStyle = LocalTextStyle.current) =
