@@ -183,6 +183,33 @@ val prepareStart by tasks.registering(PrepareStart::class) {
 }
 tasks.matching { it.name == "createDistributable" }.configureEach { finalizedBy(prepareStart) }
 
+/** The app in a disk image to hand out, with a picture that shows where to drag it. */
+abstract class MacDmg : DefaultTask() {
+    @get:Internal abstract val apps: DirectoryProperty
+    @get:InputFile abstract val script: RegularFileProperty
+    @get:InputFile abstract val icon: RegularFileProperty
+    @get:InputFile abstract val picture: RegularFileProperty
+    @get:OutputFile abstract val image: RegularFileProperty
+    @get:Inject abstract val programs: ExecOperations
+
+    @TaskAction
+    fun pack() {
+        val app = apps.get().asFile.walk().maxDepth(3).first { it.name == "Editotsu.app" }
+        programs.exec { commandLine("xcrun", "swift", script.get().asFile, app, icon.get().asFile, picture.get().asFile, image.get().asFile) }
+    }
+}
+
+tasks.register<MacDmg>("macDmg") {
+    dependsOn("createDistributable", prepareStart)
+    apps = prepareStart.flatMap { it.apps }
+    script = layout.projectDirectory.file("src/main/mac/dmg.swift")
+    icon = macFiles.map { it.file("Editotsu.icns") }
+    picture = layout.projectDirectory.file("src/main/mac/dmg.png")
+    image = layout.buildDirectory.file("Editotsu-2.0.0-macos-arm64.dmg")
+    // The app is packed anew each time, and it isn't named as an input.
+    outputs.upToDateWhen { false }
+}
+
 /** Prints what a test program is started with, for tests that stop it halfway. */
 tasks.register("testClasspath") {
     val path = sourceSets.test.get().runtimeClasspath
