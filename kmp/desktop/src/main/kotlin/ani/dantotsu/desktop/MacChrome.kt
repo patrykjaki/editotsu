@@ -158,6 +158,20 @@ class MacChrome private constructor(library: File) : Frame {
             .invokeWithArguments(it.allocateFrom(account?.name.orEmpty()), it.allocateFrom(account?.picture.orEmpty()))
     }
 
+    override fun modes(incognito: Boolean, offline: Boolean) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_modes"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_BOOLEAN))
+            .invokeWithArguments(incognito, offline)
+    }
+
+    override fun trayLabels(incognito: String, offline: String, profile: String, signOut: String): Unit = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tray_labels"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS))
+            .invokeWithArguments(it.allocateFrom(incognito), it.allocateFrom(offline), it.allocateFrom(profile), it.allocateFrom(signOut))
+    }
+
+    override fun closeTray() {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_close_tray"), FunctionDescriptor.ofVoid()).invokeWithArguments()
+    }
+
     /** What is offered under the search field: words, a symbol, what the field shows once it is taken, and what stands at the end. */
     override fun suggest(suggestions: List<Suggestion>): Unit = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_suggest"), FunctionDescriptor.ofVoid(ADDRESS))

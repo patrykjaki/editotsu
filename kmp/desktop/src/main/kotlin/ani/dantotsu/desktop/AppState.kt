@@ -70,6 +70,9 @@ import ani.dantotsu.media.user.ListSort
 import ani.dantotsu.media.user.UserListFilter
 import ani.dantotsu.media.watchOrders
 import ani.dantotsu.parsers.ShowResponse
+import ani.dantotsu.settings.AppMode
+import ani.dantotsu.settings.AppModeState
+import ani.dantotsu.settings.nextModeState
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -1016,7 +1019,27 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     private val offline get() = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
 
+    var incognito by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito))
+        private set
+    var offlineMode by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode))
+        private set
+    var accountTrayOpen by mutableStateOf(false)
+    var confirmingSignOut by mutableStateOf(false)
+
+    fun toggleMode(toggled: AppMode) {
+        val prev = AppModeState(incognito = incognito, rescue = false, offline = offlineMode)
+        val next = nextModeState(prev, toggled)
+        if (next.incognito != prev.incognito) {
+            incognito = next.incognito
+            PrefManager.setVal(PrefName.Incognito, next.incognito)
+        }
+        if (next.offline != prev.offline) {
+            changeOffline(next.offline)
+        }
+    }
+
     fun changeOffline(on: Boolean) {
+        offlineMode = on
         PrefManager.setVal(PrefName.OfflineMode, on)
         if (on) {
             alertPollJob?.cancel()

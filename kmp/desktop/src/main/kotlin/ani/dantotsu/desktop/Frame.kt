@@ -2,6 +2,7 @@ package ani.dantotsu.desktop
 
 import ani.dantotsu.desktop.player.Torrents
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.settings.AppMode
 import ani.dantotsu.settings.saving.internal.BackupParts
 import ani.dantotsu.settings.screens.SettingsScreens
 import ani.dantotsu.settings.saving.PrefName
@@ -59,6 +60,15 @@ interface Frame {
     /** What the sidebar lists, from top to bottom. */
     fun tabs(tabs: List<Tab>)
 
+    /** Live Incognito / Offline state for the system sidebar's avatar badge and mode tiles. */
+    fun modes(incognito: Boolean, offline: Boolean) {}
+
+    /** Localized labels for the account tray inside the system sidebar. */
+    fun trayLabels(incognito: String, offline: String, profile: String, signOut: String) {}
+
+    /** Closes the account tray if open (e.g. when the page beside the sidebar is clicked or Escape is pressed). */
+    fun closeTray() {}
+
     companion object {
         const val ACCOUNT = -2
         const val PANEL = -3
@@ -66,6 +76,9 @@ interface Frame {
 
         /** Where the sidebar itself is changed. */
         const val EDIT = -5
+        const val TOGGLE_INCOGNITO = -6
+        const val TOGGLE_OFFLINE = -7
+        const val SIGN_OUT = -8
     }
 }
 
@@ -74,10 +87,14 @@ val LocalFrame = staticCompositionLocalOf<Frame?> { null }
 
 /** A press in the frame, by the place of a [Tab] or one of [Frame]'s numbers. */
 fun AppState.choose(chosen: Int) {
+    accountTrayOpen = false
     when {
         chosen == Frame.PANEL -> togglePanel()
         chosen == Frame.SETTINGS -> openSettings()
         chosen == Frame.EDIT -> openSettings(Part.HOME)
+        chosen == Frame.TOGGLE_INCOGNITO -> toggleMode(AppMode.INCOGNITO)
+        chosen == Frame.TOGGLE_OFFLINE -> toggleMode(AppMode.OFFLINE)
+        chosen == Frame.SIGN_OUT -> confirmingSignOut = true
         chosen != Frame.ACCOUNT -> select(Tab.entries[chosen])
         account == null -> signIn()
         else -> openOwnProfile()
@@ -87,8 +104,12 @@ fun AppState.choose(chosen: Int) {
 /** Keeps the [frame] up to date with the app. */
 @Composable
 fun Feed(state: AppState, frame: Frame?) {
+    LaunchedEffect(frame) {
+        frame?.trayLabels(text(R.string.tile_incognito), text(R.string.tile_offline), text(R.string.profile), text(R.string.logout))
+    }
     LaunchedEffect(frame, state.tabs) { frame?.tabs(state.tabs) }
     LaunchedEffect(frame, state.account) { frame?.account(state.account) }
+    LaunchedEffect(frame, state.incognito, state.offlineMode) { frame?.modes(state.incognito, state.offlineMode) }
     LaunchedEffect(frame, state.unread) { frame?.count(Tab.ALERTS, state.unread) }
     LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }
     LaunchedEffect(frame, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
@@ -117,7 +138,11 @@ fun AppState.follow(link: String) {
 }
 
 /** Away from the topmost thing: a list of suggestions, a panel over the page, the page itself. False when there was none. */
-fun AppState.leave(): Boolean = stopSuggesting() || panel.leave() || back()
+fun AppState.leave(): Boolean {
+    if (confirmingSignOut) { confirmingSignOut = false; return true }
+    if (accountTrayOpen) { accountTrayOpen = false; return true }
+    return stopSuggesting() || panel.leave() || back()
+}
 
 private val arrows = mapOf(
     Key.DirectionLeft to FocusDirection.Left, Key.DirectionRight to FocusDirection.Right,

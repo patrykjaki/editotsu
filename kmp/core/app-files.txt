@@ -238,6 +238,7 @@ ani/dantotsu/settings/CurrentNovelReaderSettings.kt
 ani/dantotsu/settings/CurrentReaderSettings.kt
 ani/dantotsu/settings/Developer.kt
 ani/dantotsu/settings/ExtensionRowText.kt
+ani/dantotsu/settings/ModeRules.kt
 ani/dantotsu/settings/RepoLink.kt
 ani/dantotsu/settings/RepositoryAddress.kt
 ani/dantotsu/settings/data/AutoBackupPolicy.kt

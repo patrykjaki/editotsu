@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsOptIn
+import ani.dantotsu.settings.AppMode
 import ani.dantotsu.okHttpClient
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
@@ -392,22 +393,14 @@ internal fun HidePrivateRow(state: AppState) {
 
 @Composable
 internal fun PrivacyPart(state: AppState) {
-    var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
-    var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
     var adultOnly by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.AdultOnly)) }
     Group {
-        Line(text(R.string.incognito_mode), Icons.Unseen) {
-            Toggle(incognito) { on ->
-                incognito = on
-                PrefManager.setVal(PrefName.Incognito, on)
-            }
+        Line(text(R.string.incognito_mode), Icons.Incognito) {
+            Toggle(state.incognito) { state.toggleMode(AppMode.INCOGNITO) }
         }
         Divider()
-        Line(text(R.string.offline_mode), Icons.Download) {
-            Toggle(offlineMode) { on ->
-                offlineMode = on
-                state.changeOffline(on)
-            }
+        Line(text(R.string.offline_mode), Icons.Offline) {
+            Toggle(state.offlineMode) { state.toggleMode(AppMode.OFFLINE) }
         }
         Divider()
         HidePrivateRow(state)

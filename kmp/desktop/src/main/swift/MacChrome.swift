@@ -37,6 +37,18 @@ import UserNotifications
     /// Null before the app has told; an empty name means nobody is signed in.
     var account: (name: String, picture: URL?)?
     static let accountRow: Int32 = -2
+    /// Live Incognito / Offline state and inline account tray state.
+    var incognito = false
+    var offline = false
+    var trayOpen = false
+    var trayIncognitoLabel = "Incognito"
+    var trayOfflineLabel = "Offline"
+    var trayProfileLabel = "Profile"
+    var traySignOutLabel = "Sign out"
+    var sidebarWidth: CGFloat = 220
+    static let toggleIncognito: Int32 = -6
+    static let toggleOffline: Int32 = -7
+    static let signOutButton: Int32 = -8
     /// The symbol of the button for the page's side panel; none on a page without one.
     var panel = ""
     var panelLabel = ""
@@ -112,20 +124,32 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            searchField.padding(.bottom, 16 * size)
-            VStack(spacing: 0) { ForEach(chrome.items) { pulled($0) } }
-                .background(alignment: .top) {
-                    // One piece that runs from row to row.
-                    RoundedRectangle(cornerRadius: 10 * size).fill(chrome.tint.opacity(0.16))
-                        .frame(height: rowHeight)
-                        .offset(x: held == chrome.lastSelected ? pull.width : 0, y: rowHeight * CGFloat(place ?? 0) + (held == chrome.lastSelected ? pull.height : 0))
-                        .opacity(chrome.selected < 0 || place == nil ? 0 : 1)
-                }
-            Spacer(minLength: 0)
+            searchField.padding(.bottom, 12 * size)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 0) { ForEach(chrome.items) { pulled($0) } }
+                    .background(alignment: .top) {
+                        // One piece that runs from row to row.
+                        RoundedRectangle(cornerRadius: 10 * size).fill(chrome.tint.opacity(0.16))
+                            .frame(height: rowHeight)
+                            .offset(x: held == chrome.lastSelected ? pull.width : 0, y: rowHeight * CGFloat(place ?? 0) + (held == chrome.lastSelected ? pull.height : 0))
+                            .opacity(chrome.selected < 0 || place == nil ? 0 : 1)
+                    }
+            }
+            .frame(maxHeight: .infinity)
             if let account = chrome.account {
+                if chrome.trayOpen && !account.name.isEmpty {
+                    accountTray
+                        .padding(.top, 6 * size)
+                        .padding(.bottom, 6 * size)
+                        .transition(calm ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                }
                 HStack(spacing: 2) {
                     accountRow(account.name, account.picture)
-                    Button { gear += 1; chrome.select(Chrome.settingsButton) } label: {
+                    Button {
+                        withAnimation(calm ? nil : Self.room) { chrome.trayOpen = false }
+                        gear += 1
+                        chrome.select(Chrome.settingsButton)
+                    } label: {
                         MovingIcon(name: "gear", chosen: false, turn: calm ? 0 : gear).tint(.secondary)
                             .frame(width: 20 * size).frame(width: 36 * size, height: 44 * size).contentShape(.rect)
                     }
@@ -231,24 +255,107 @@ struct SidebarView: View {
         .onTapGesture { searching = true }
     }
 
-    /// Who is signed in, at the bottom as in the App Store. Pressed, it offers what can be done with the account.
+    /// Inline tray above the account row inside the sidebar glass.
+    private var accountTray: some View {
+        VStack(spacing: 8 * size) {
+            HStack(spacing: 6 * size) {
+                trayTile(symbol: "eyeglasses", label: chrome.trayIncognitoLabel, active: chrome.incognito) {
+                    chrome.select(Chrome.toggleIncognito)
+                }
+                trayTile(symbol: "icloud.slash", label: chrome.trayOfflineLabel, active: chrome.offline) {
+                    chrome.select(Chrome.toggleOffline)
+                }
+            }
+            Divider().opacity(0.45)
+            VStack(spacing: 2 * size) {
+                trayRow(symbol: "person.crop.circle", label: chrome.trayProfileLabel) {
+                    withAnimation(calm ? nil : Self.room) { chrome.trayOpen = false }
+                    chrome.select(Chrome.accountRow)
+                }
+                trayRow(symbol: "rectangle.portrait.and.arrow.right", label: chrome.traySignOutLabel) {
+                    withAnimation(calm ? nil : Self.room) { chrome.trayOpen = false }
+                    chrome.select(Chrome.signOutButton)
+                }
+            }
+        }
+        .padding(8 * size)
+        .background(.primary.opacity(0.06), in: .rect(cornerRadius: 14 * size))
+        .overlay { RoundedRectangle(cornerRadius: 14 * size).stroke(.primary.opacity(0.10), lineWidth: 0.5) }
+    }
+
+    private func trayTile(symbol: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3 * size) {
+                Image(systemName: symbol).font(.system(size: 16 * size, weight: .medium))
+                Text(label).font(.system(size: 11 * size, weight: .medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 54 * size)
+            .foregroundStyle(active ? chrome.tint : .secondary)
+            .background(active ? chrome.tint.opacity(0.18) : .primary.opacity(0.07), in: .rect(cornerRadius: (active ? 14 : 20) * size))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .animation(calm ? nil : Self.room, value: active)
+    }
+
+    private func trayRow(symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8 * size) {
+                Image(systemName: symbol).font(.system(size: 14 * size)).foregroundStyle(.secondary).frame(width: 18 * size)
+                Text(label).font(.system(size: 13 * size)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8 * size)
+            .frame(height: 32 * size)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Who is signed in, at the bottom as in the App Store. Pressed, toggles the inline account tray (or signs in).
     private func accountRow(_ name: String, _ picture: URL?) -> some View {
-        Button { chrome.select(Chrome.accountRow) } label: {
+        Button {
+            if name.isEmpty {
+                chrome.select(Chrome.accountRow)
+            } else {
+                withAnimation(calm ? nil : Self.room) { chrome.trayOpen.toggle() }
+            }
+        } label: {
             HStack(spacing: 9 * size) {
-                if let picture {
-                    AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
-                        Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
-                    }.id(picture).frame(width: 28 * size, height: 28 * size).clipShape(.circle)
-                } else {
-                    Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
-                        .frame(width: 28 * size, height: 28 * size).clipShape(.circle)
+                ZStack(alignment: .bottomTrailing) {
+                    if let picture {
+                        AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
+                            Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
+                        }
+                        .id(picture)
+                        .frame(width: 28 * size, height: 28 * size)
+                        .clipShape(.circle)
+                        .overlay {
+                            Circle().stroke(chrome.incognito ? chrome.tint : .secondary.opacity(0.25), lineWidth: chrome.incognito ? 1.5 : 1)
+                        }
+                        if chrome.incognito {
+                            Image(systemName: "eyeglasses")
+                                .font(.system(size: 7 * size, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 13 * size, height: 13 * size)
+                                .background(chrome.tint, in: .circle)
+                                .offset(x: 2 * size, y: 2 * size)
+                        }
+                    } else {
+                        Image(systemName: chrome.incognito ? "eyeglasses" : "person.crop.circle.fill")
+                            .resizable()
+                            .scaledToFit()
+                            .foregroundStyle(chrome.incognito ? chrome.tint : .secondary)
+                            .frame(width: 24 * size, height: 24 * size)
+                    }
                 }
                 Text(name.isEmpty ? "Sign In" : name).font(.system(size: 13 * size, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8 * size)
             .frame(height: 44 * size)
-            .background(chrome.tint.opacity(chrome.selected == Chrome.accountRow ? 0.16 : 0), in: .rect(cornerRadius: 10 * size))
+            .background(chrome.tint.opacity((chrome.selected == Chrome.accountRow || chrome.trayOpen) ? 0.16 : 0), in: .rect(cornerRadius: 10 * size))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -258,7 +365,10 @@ struct SidebarView: View {
         let chosen = chrome.selected == item.id
         return Button {
             // At once: the page itself may take a moment.
-            withAnimation(.smooth(duration: 0.32)) { chrome.selected = item.id }
+            withAnimation(calm ? nil : .smooth(duration: 0.32)) {
+                chrome.selected = item.id
+                chrome.trayOpen = false
+            }
             chrome.select(item.id)
         } label: {
             HStack(spacing: 8 * size) {
@@ -525,10 +635,23 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
 @available(macOS 26.0, *)
 @MainActor func watchGestures(of window: NSWindow) {
     let chrome = Chrome.shared, stroke = Stroke()
-    NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .otherMouseDown, .magnify, .keyDown]) { event in
+    NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .otherMouseDown, .magnify, .keyDown, .leftMouseDown]) { event in
         guard event.window === window else { return event }
         switch event.type {
+        case .leftMouseDown:
+            if chrome.trayOpen && event.locationInWindow.x > chrome.sidebarWidth * chrome.size {
+                withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.29, dampingFraction: 0.86)) {
+                    chrome.trayOpen = false
+                }
+            }
+            return event
         case .keyDown:
+            if event.keyCode == 53 && chrome.trayOpen {
+                withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.29, dampingFraction: 0.86)) {
+                    chrome.trayOpen = false
+                }
+                return nil
+            }
             // Not while an input method is still putting a word together.
             if let field = window.firstResponder as? NSTextView, !field.hasMarkedText(), chrome.searching,
                event.modifierFlags.isDisjoint(with: [.command, .option, .control]), chrome.handles(event.keyCode) { return nil }
@@ -820,7 +943,37 @@ public func update(selected: Int32, canGoBack: Bool) {
 public func account(name: UnsafePointer<CChar>, picture: UnsafePointer<CChar>) {
     guard #available(macOS 26.0, *) else { return }
     let name = String(cString: name), picture = URL(string: String(cString: picture))
-    DispatchQueue.main.async { Chrome.shared.account = (name, picture) }
+    DispatchQueue.main.async {
+        Chrome.shared.account = (name, picture)
+        if name.isEmpty { Chrome.shared.trayOpen = false }
+    }
+}
+
+@_cdecl("editotsu_chrome_modes")
+public func modes(incognito: Bool, offline: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async {
+        Chrome.shared.incognito = incognito
+        Chrome.shared.offline = offline
+    }
+}
+
+@_cdecl("editotsu_chrome_tray_labels")
+public func trayLabels(incognito: UnsafePointer<CChar>, offline: UnsafePointer<CChar>, profile: UnsafePointer<CChar>, signOut: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    let inc = String(cString: incognito), off = String(cString: offline), prof = String(cString: profile), out = String(cString: signOut)
+    DispatchQueue.main.async {
+        Chrome.shared.trayIncognitoLabel = inc
+        Chrome.shared.trayOfflineLabel = off
+        Chrome.shared.trayProfileLabel = prof
+        Chrome.shared.traySignOutLabel = out
+    }
+}
+
+@_cdecl("editotsu_chrome_close_tray")
+public func closeTray() {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.trayOpen = false }
 }
 
 @_cdecl("editotsu_chrome_focus_search")

@@ -323,22 +323,16 @@ class SettingsDialogFragment : BottomSheetDialogFragment() {
          * Offline mode is mutually exclusive with Rescue and Incognito (no network or tracking).
          * Rescue and Incognito can coexist (browse MAL without syncing progress).
          */
-        internal fun nextModeState(current: ModeState, toggled: Mode): ModeState = when (toggled) {
-            Mode.OFFLINE -> if (!current.offline) {
-                ModeState(incognito = false, rescue = false, offline = true)
-            } else {
-                current.copy(offline = false)
-            }
-            Mode.RESCUE -> if (!current.rescue) {
-                current.copy(rescue = true, offline = false)
-            } else {
-                current.copy(rescue = false)
-            }
-            Mode.INCOGNITO -> if (!current.incognito) {
-                current.copy(incognito = true, offline = false)
-            } else {
-                current.copy(incognito = false)
-            }
+        internal fun nextModeState(current: ModeState, toggled: Mode): ModeState {
+            val next = ani.dantotsu.settings.nextModeState(
+                AppModeState(current.incognito, current.rescue, current.offline),
+                when (toggled) {
+                    Mode.INCOGNITO -> AppMode.INCOGNITO
+                    Mode.RESCUE -> AppMode.RESCUE
+                    Mode.OFFLINE -> AppMode.OFFLINE
+                },
+            )
+            return ModeState(next.incognito, next.rescue, next.offline)
         }
 
         enum class PageType {

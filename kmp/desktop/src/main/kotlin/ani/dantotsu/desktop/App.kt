@@ -7,6 +7,8 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.rememberTransition
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -178,9 +180,13 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
     } }
     Box {
         if (!systemSidebar && !fluent) {
+            if (state.accountTrayOpen) {
+                Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.accountTrayOpen = false })
+            }
             if (!state.alone) Sidebar(state, behindGlass)
             if (state.opened.isNotEmpty() && !state.alone) BackButton(state, behindGlass)
         }
+        if (state.confirmingSignOut) SignOutConfirmSheet(state)
         state.editing?.let { media ->
             val known = state.details[media.id]
             val mine = state.mine[media.id]
