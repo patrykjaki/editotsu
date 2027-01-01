@@ -22,18 +22,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import coil3.compose.AsyncImage
 import dev.chrisbanes.haze.HazeState
 
 val SIDEBAR_WIDTH = 220.dp
+private val SIDEBAR_GAP = 2.dp
 private val WINDOW_BUTTONS = 44.dp
 
 @Composable
@@ -46,7 +52,7 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
         .selectableGroup(),
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {
-    Tab.entries.forEach { tab ->
+    TabRows(state, 36.dp, SIDEBAR_GAP) { tab ->
         val chosen = state.tab == tab && !state.onOwnProfile
         val colors = MaterialTheme.colorScheme
         val back by animateColorAsState(colors.onSurface.copy(alpha = if (chosen) 0.12f else 0f), fading())
@@ -78,6 +84,22 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { state.openSettings() }, Alignment.Center) {
             Icon(Icons.Settings, text(R.string.settings), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** The sidebar's pages where the app draws them: pulled to another place, or out of the sidebar. */
+@Composable
+fun TabRows(state: AppState, height: Dp, gap: Dp, space: (Int) -> Dp = { 0.dp }, row: @Composable (Tab) -> Unit) {
+    // While one is pulled, only what is seen changes.
+    var order by remember(state.tabs) { mutableStateOf(state.tabs) }
+    PulledRows(
+        order, height + gap, space = space,
+        out = { tab -> (tab != Tab.HOME).also { if (it) order -= tab } },
+        move = { tab, to -> order = order.toMutableList().apply { remove(tab); add(to, tab) }; true },
+        settled = { if (order != state.tabs) state.arrange(order) },
+    ) { tab, held ->
+        val lifted = if (held) Modifier.shadow(8.dp, controlShape).background(MaterialTheme.colorScheme.surfaceContainerHighest, controlShape) else Modifier
+        TabMenu(tab, state) { Box(Modifier.padding(bottom = gap).then(lifted)) { row(tab) } }
     }
 }
 

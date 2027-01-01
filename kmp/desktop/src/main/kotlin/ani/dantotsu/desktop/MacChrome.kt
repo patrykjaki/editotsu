@@ -22,6 +22,7 @@ class MacChrome private constructor(library: File) : Frame {
     private val symbols = SymbolLookup.libraryLookup(library.toPath(), Arena.global())
     private lateinit var select: (Int) -> Unit
     private lateinit var back: () -> Unit
+    private lateinit var arranged: (List<Tab>) -> Unit
     private lateinit var search: (String) -> Unit
     private lateinit var submit: (String) -> Unit
     private lateinit var suggested: (Int) -> Unit
@@ -71,6 +72,12 @@ class MacChrome private constructor(library: File) : Frame {
     override fun appearance(mode: Int) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_appearance"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(mode)
     }
+
+    override fun tabs(tabs: List<Tab>): Unit = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_items"), FunctionDescriptor.ofVoid(ADDRESS)).invokeWithArguments(it.allocateFrom(lines(tabs)))
+    }
+
+    private fun lines(tabs: List<Tab>) = tabs.joinToString("\n") { "${it.ordinal}\t${text(it.label)}\t${it.drawing}" }
 
     /** A number at the end of a row of the sidebar; none for 0. */
     override fun count(tab: Tab, number: Int) {
@@ -171,7 +178,7 @@ class MacChrome private constructor(library: File) : Frame {
     }
 
     /** False when this macOS is too old for the system's glass. */
-    private fun attach(title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double): Boolean {
+    private fun attach(title: String, tabs: List<Tab>, sidebarWidth: Double, backX: Double): Boolean {
         val arena = Arena.global()
         val lookup = MethodHandles.lookup()
         val onSelect = lookup.bind(this, "selected", MethodType.methodType(Void.TYPE, Int::class.java))
@@ -190,12 +197,15 @@ class MacChrome private constructor(library: File) : Frame {
         val onFingers = lookup.bind(this, "touched", MethodType.methodType(Void.TYPE, Boolean::class.java, Double::class.java))
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_fingers"), FunctionDescriptor.ofVoid(ADDRESS))
             .invokeWithArguments(linker.upcallStub(onFingers, FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_DOUBLE), arena))
+        val onArranged = lookup.bind(this, "moved", MethodType.methodType(Void.TYPE, MemorySegment::class.java))
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_arranged"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(linker.upcallStub(onArranged, FunctionDescriptor.ofVoid(ADDRESS), arena))
         val onToggled = lookup.bind(this, "toggled", MethodType.methodType(Void.TYPE, Int::class.java, Boolean::class.java))
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_toggles"), FunctionDescriptor.ofVoid(ADDRESS))
             .invokeWithArguments(linker.upcallStub(onToggled, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN), arena))
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
-            text(title), text(items.joinToString("\n") { "${it.first}\t${it.second}" }), sidebarWidth, backX, USUAL_WIDTH, USUAL_HEIGHT, LEAST_SIZE,
+            text(title), text(lines(tabs)), sidebarWidth, backX, USUAL_WIDTH, USUAL_HEIGHT, LEAST_SIZE,
             linker.upcallStub(onSelect, FunctionDescriptor.ofVoid(JAVA_INT), arena),
             linker.upcallStub(onBack, FunctionDescriptor.ofVoid(), arena),
             linker.upcallStub(onSearch, FunctionDescriptor.ofVoid(ADDRESS), arena),
@@ -225,6 +235,11 @@ class MacChrome private constructor(library: File) : Frame {
         val query = text.reinterpret(Long.MAX_VALUE).getString(0)
         SwingUtilities.invokeLater { submit(query) }
     }
+    private fun moved(ids: MemorySegment) {
+        val tabs = ids.reinterpret(Long.MAX_VALUE).getString(0).split(",").mapNotNull { it.toIntOrNull()?.let(Tab.entries::getOrNull) }
+        SwingUtilities.invokeLater { arranged(tabs) }
+    }
+
     private fun searched(text: MemorySegment) {
         val query = text.reinterpret(Long.MAX_VALUE).getString(0)
         SwingUtilities.invokeLater { search(query) }
@@ -279,20 +294,21 @@ class MacChrome private constructor(library: File) : Frame {
         }
 
         fun attach(
-            title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double,
-            onSelect: (Int) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
+            title: String, tabs: List<Tab>, sidebarWidth: Double, backX: Double,
+            onSelect: (Int) -> Unit, onArranged: (List<Tab>) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
             onSubmit: (String) -> Unit, onSuggested: (Int) -> Unit,
             onSwipe: (Float, Boolean) -> Unit, onPinch: (Float) -> Unit,
         ): MacChrome? {
             val chrome = MacChrome(library() ?: return null)
             chrome.select = onSelect
             chrome.back = onBack
+            chrome.arranged = onArranged
             chrome.search = onSearch
             chrome.submit = onSubmit
             chrome.suggested = onSuggested
             chrome.swipe = onSwipe
             chrome.pinch = onPinch
-            return chrome.takeIf { it.attach(title, items, sidebarWidth, backX) }
+            return chrome.takeIf { it.attach(title, tabs, sidebarWidth, backX) }
         }
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ani.dantotsu.R
+import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.totalProgress
@@ -58,7 +59,7 @@ import ani.dantotsu.shared.plainText
 @Composable
 fun TitlePage(state: AppState, opened: Opened.Title) {
     val known = (state.details[opened.media.id] as? Load.Done)?.value
-    WithPanel(state, PanelOf.TITLE, { TitlePanel(known, state) }, head = if (opened.media.anime != null) ({
+    WithPanel(state, PanelOf.TITLE, { TitlePanel(known, state) }, head = if (opened.media.anime != null && InfoSection.WATCH_ORDER in state.titleParts) ({
         // Only the whole title knows what comes before and after it.
         known?.let { TitlePanelViews(it, state) }
     }) else null) { Page(state, opened) }
@@ -72,8 +73,12 @@ private fun Page(state: AppState, opened: Opened.Title) {
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
     DisposableEffect(media.id) { onDispose { if (state.startsAlone == media.id) state.startsAlone = null } }
     val full = (load as? Load.Done)?.value
-    val sections = Section.entries.filter { it != Section.EPISODES || media.anime != null }
-    val section = sections[(state.sections[media.id] ?: 0).coerceIn(sections.indices)]
+    val sections = Section.entries.filter { when (it) {
+        Section.EPISODES -> media.anime != null
+        Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
+        Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
+    } }
+    val section = sections.getOrNull((state.sections[media.id] ?: 0).coerceIn(0, (sections.size - 1).coerceAtLeast(0)))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -101,25 +106,30 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 }
             }
             if (full == null) return@LazyColumn
-            item("sections") {
+            if (section != null) item("sections") {
                 Pills(sections.map { text(it.label) to null }, sections.indexOf(section), Modifier.padding(start = pageStart, end = pageEnd, top = 8.dp, bottom = 8.dp)) { state.sections[media.id] = it }
             }
             when (section) {
+                null -> Unit
                 Section.EPISODES -> episodes?.let { episodes(it) }
                 Section.CAST -> item("cast") {
                     Column {
-                        FaceRow(text(R.string.characters), full.characters.orEmpty().map { it.face(state) })
-                        FaceRow(text(R.string.staff), full.staff.orEmpty().map { it.face(state) })
+                        state.titleParts.forEach { part ->
+                            if (part == InfoSection.CHARACTERS) FaceRow(text(R.string.characters), full.characters.orEmpty().map { it.face(state) })
+                            if (part == InfoSection.STAFF) FaceRow(text(R.string.staff), full.staff.orEmpty().map { it.face(state) })
+                        }
                         if (full.characters.isNullOrEmpty() && full.staff.isNullOrEmpty()) Nothing()
                     }
                 }
                 Section.RELATED -> item("related") {
                     val place = "title ${media.id}"
                     Column {
-                        CoverRow(text(R.string.relations), full.relations.orEmpty(), "$place relations", state::open) { other ->
-                            other.relation?.let { Note(if (other.manga != null) Icons.Manga else Icons.Anime, words(it)) }
+                        state.titleParts.forEach { part ->
+                            if (part == InfoSection.RELATIONS) CoverRow(text(R.string.relations), full.relations.orEmpty(), "$place relations", state::open) { other ->
+                                other.relation?.let { Note(if (other.manga != null) Icons.Manga else Icons.Anime, words(it)) }
+                            }
+                            if (part == InfoSection.RECOMMENDED) CoverRow(text(R.string.recommended), full.recommendations.orEmpty(), "$place recommended", state::open)
                         }
-                        CoverRow(text(R.string.recommended), full.recommendations.orEmpty(), "$place recommended", state::open)
                         if (full.relations.isNullOrEmpty() && full.recommendations.isNullOrEmpty()) Nothing()
                     }
                 }
@@ -154,7 +164,7 @@ private fun Details(media: Media, state: AppState) = Column {
             }
         }
         Actions(media, state)
-        FlowRow(Modifier.arrives(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (InfoSection.GENRES in state.titleParts) FlowRow(Modifier.arrives(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             media.genres.forEach { genre -> SuggestionChip({ state.openGenre(genre, if (media.manga != null) Kind.MANGA else Kind.ANIME) }, { Text(genre) }) }
         }
         media.description?.let(::plainText)?.takeIf { it.isNotEmpty() && it != "null" }?.let {
@@ -237,7 +247,7 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
             mine.favourites?.let { Text("%,d".format(it), Modifier.rolls(it)) }
         }
     }
-    media.trailer?.let { video ->
+    media.trailer?.takeIf { InfoSection.TRAILER in state.titleParts }?.let { video ->
         GlassButton({ browser.openUri("https://www.youtube.com/watch?v=$video") }) {
             Icon(Icons.Play, contentDescription = null, Modifier.size(18.dp))
             Text(text(R.string.trailer))

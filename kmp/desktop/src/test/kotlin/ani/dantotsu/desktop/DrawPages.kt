@@ -262,6 +262,17 @@ fun main(args: Array<String>) {
     val dark = File.createTempFile("dark", ".png").apply { deleteOnExit() }
     ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
     draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }
+    if (args.getOrNull(2) == "arrange") {
+        state.settingsPart = Part.HOME
+        draw("arrange", 1180, 1500, frames = 20) { SettingsPage(state) }
+        draw("arrange-linux", 1180, 1500, system = "linux", frames = 20) { SettingsPage(state) }
+        draw("arrange-parts", 1180, 900) { SettingsPage(state); TitlePartsSheet(state) {} }
+        state.arrange(listOf(Tab.HOME, Tab.FEED, Tab.ANIME, Tab.ANIME_LIST))
+        draw("arrange-win", 1180, 900, system = "windows", frames = 20) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
+        SidebarTabs.reset(); state.readTabs()
+        draw("arrange-win-usual", 1180, 700, system = "windows", frames = 20) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "options") {
         state.settingsPart = Part.APPEARANCE
         draw("looks", 1180, 1500, frames = 20) { SettingsPage(state) }
@@ -288,35 +299,44 @@ fun main(args: Array<String>) {
         draw("colour", 900, 700, frames = 40) { ColourSheet("Subtitle background", androidx.compose.ui.graphics.Color(0xB3406080), clear = true, {}) {} }
         exitProcess(0)
     }
-    draw("settings-wide", 1180, 760) { SettingsPage(state) }
-    draw("settings-narrow", 390, 700) { CompositionLocalProvider(LocalPageStart provides 16.dp) { SettingsPage(state) } }
-    state.change(look.copy(theme = Look.SYSTEM))
-    draw("settings-system", 1180, 760) { SettingsPage(state) }
-    state.change(look.copy(theme = Look.SYSTEM, mode = Look.LIGHT))
-    draw("settings-system-light", 1180, 760) { SettingsPage(state) }
-    state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
-    draw("settings-light", 1200, 600) { SettingsPage(state) }
-    settingsChange(to, state)
-    if (args.getOrNull(2) == "settings") exitProcess(0)
-    state.change(look)
-    if (args.getOrNull(2) != "filters") editors()
+    val onlyHome = args.getOrNull(2) == "home"
+    if (!onlyHome) {
+        draw("settings-wide", 1180, 760) { SettingsPage(state) }
+        draw("settings-narrow", 390, 700) { CompositionLocalProvider(LocalPageStart provides 16.dp) { SettingsPage(state) } }
+        state.change(look.copy(theme = Look.SYSTEM))
+        draw("settings-system", 1180, 760) { SettingsPage(state) }
+        state.change(look.copy(theme = Look.SYSTEM, mode = Look.LIGHT))
+        draw("settings-system-light", 1180, 760) { SettingsPage(state) }
+        state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+        draw("settings-light", 1200, 600) { SettingsPage(state) }
+        settingsChange(to, state)
+        if (args.getOrNull(2) == "settings") exitProcess(0)
+        state.change(look)
+        if (args.getOrNull(2) != "filters") editors()
+    }
     state.searchAnywhere("guitar", SearchIn.ALL)
     Thread.sleep(4000)
     draw("search-all", 1300, 860) { SearchPage(state, ownField = false) }
-    state.browse(Kind.ANIME)
-    state.filter(state.filters.copy(genres = mutableListOf("Music"), excludedGenres = mutableListOf("Drama"), season = "FALL"))
-    state.loadGenres()
-    Thread.sleep(4000)
-    draw("search-panel", 1300, 860) { SearchPage(state, ownField = false) }
-    draw("search-over-closed", 900, 700) { SearchPage(state, ownField = false) }
-    state.togglePanel()
-    draw("search-over-open", 900, 700) { SearchPage(state, ownField = false) }
-    state.change(look.copy(theme = "SAIKOU", mode = Look.DARK))
-    draw("search-panel-saikou", 1300, 860) { SearchPage(state, ownField = false) }
-    state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
-    draw("search-panel-light", 1300, 860) { SearchPage(state, ownField = false) }
-    if (args.getOrNull(2) == "filters") exitProcess(0)
-    state.change(look)
+    if (!onlyHome) {
+        state.browse(Kind.ANIME)
+        state.filter(state.filters.copy(genres = mutableListOf("Music"), excludedGenres = mutableListOf("Drama"), season = "FALL"))
+        state.loadGenres()
+        Thread.sleep(4000)
+        draw("search-panel", 1300, 860) { SearchPage(state, ownField = false) }
+        draw("search-over-closed", 900, 700) { SearchPage(state, ownField = false) }
+        state.togglePanel()
+        draw("search-over-open", 900, 700) { SearchPage(state, ownField = false) }
+        state.change(look.copy(theme = "SAIKOU", mode = Look.DARK))
+        draw("search-panel-saikou", 1300, 860) { SearchPage(state, ownField = false) }
+        state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+        draw("search-panel-light", 1300, 860) { SearchPage(state, ownField = false) }
+        if (args.getOrNull(2) == "filters") exitProcess(0)
+        state.change(look)
+    }
+    if (onlyHome) {
+        state.browse(Kind.ANIME)
+        for (wait in 1..40) { if (state.found?.load is Load.Done) break; Thread.sleep(250) }
+    }
     val titles = (state.found?.load as? Load.Done)?.value.orEmpty()
     titles.forEachIndexed { index, it -> it.userProgress = index + 2 }
     draw("home-continue", 1300, 330) { Column { ContinueRow("Continue watching", titles, { _, _ -> }) } }
@@ -332,11 +352,13 @@ fun main(args: Array<String>) {
     state.lists[Kind.ANIME] = Load.Done(linkedMapOf("Watching" to titles.take(9), "Completed" to titles.drop(9), "Planned" to titles.takeLast(2)))
     if (!state.panel.isOpen(PanelOf.HOME)) state.panel.toggle(PanelOf.HOME)
     if (!state.panel.isOpen(PanelOf.LIST)) state.panel.toggle(PanelOf.LIST)
-    draw("home-wide", 1440, 900) { HomePage(state) }
-    draw("home-windows", 1180, 760, "windows") { HomePage(state) }
-    draw("home-linux", 1180, 760, "linux") { HomePage(state) }
+    draw("home-wide", 1440, 900, frames = 30) { HomePage(state) }
+    for (top in listOf(HomeTop.PROFILE, HomeTop.NONE)) { state.choose(top); draw("home-top-${top.id}", 1180, 760, frames = 30) { HomePage(state) } }
+    state.choose(HomeTop.WATCHING)
+    draw("home-windows", 1180, 760, "windows", frames = 30) { HomePage(state) }
+    draw("home-linux", 1180, 760, "linux", frames = 30) { HomePage(state) }
     state.change(look.copy(theme = "PINK", mode = Look.LIGHT))
-    draw("home-light", 900, 760) { HomePage(state) }
+    draw("home-light", 900, 760, frames = 30) { HomePage(state) }
     if (args.getOrNull(2) == "home") exitProcess(0)
     draw("list-wide", 1440, 900) { ListPage(Kind.ANIME, state) }
     draw("list-narrow", 900, 700) { ListPage(Kind.ANIME, state) }

@@ -43,6 +43,7 @@ private class TestFrame : Frame {
     override fun appearance(mode: Int) { appearanceMode = mode }
     override fun tint(colours: ColorScheme) { tinted = true }
     override fun focusSearch() = Unit
+    override fun tabs(tabs: List<Tab>) = Unit
 }
 
 /** Plays through the real LinuxApp without GTK, on any system, and stops at the first thing that doesn't hold. */

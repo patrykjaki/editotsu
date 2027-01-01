@@ -55,13 +55,16 @@ interface Frame {
     fun tint(colours: ColorScheme)
     fun focusSearch()
 
+    /** What the sidebar lists, from top to bottom. */
+    fun tabs(tabs: List<Tab>)
+
     companion object {
         const val ACCOUNT = -2
         const val PANEL = -3
         const val SETTINGS = -4
 
-        /** What the sidebar lists. Searching has its own field. */
-        val tabs get() = Tab.entries.filter { it != Tab.SEARCH }
+        /** Where the sidebar itself is changed. */
+        const val EDIT = -5
     }
 }
 
@@ -73,6 +76,7 @@ fun AppState.choose(chosen: Int) {
     when {
         chosen == Frame.PANEL -> togglePanel()
         chosen == Frame.SETTINGS -> openSettings()
+        chosen == Frame.EDIT -> openSettings(Part.HOME)
         chosen != Frame.ACCOUNT -> select(Tab.entries[chosen])
         account == null -> signIn()
         else -> openOwnProfile()
@@ -82,6 +86,7 @@ fun AppState.choose(chosen: Int) {
 /** Keeps the [frame] up to date with the app. */
 @Composable
 fun Feed(state: AppState, frame: Frame?) {
+    LaunchedEffect(frame, state.tabs) { frame?.tabs(state.tabs) }
     LaunchedEffect(frame, state.account) { frame?.account(state.account) }
     LaunchedEffect(frame, state.unread) { frame?.count(Tab.ALERTS, state.unread) }
     LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }

@@ -188,6 +188,7 @@ ani/dantotsu/parsers/novel/NovelExtension.kt
 ani/dantotsu/profile/ChartBuilder.kt
 ani/dantotsu/profile/User.kt
 ani/dantotsu/profile/activity/ActivityItemBuilder.kt
+ani/dantotsu/sections/RowList.kt
 ani/dantotsu/sections/SectionOrder.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt

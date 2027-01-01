@@ -13,6 +13,7 @@ import ani.dantotsu.desktop.PanelOf
 import ani.dantotsu.desktop.Suggestion
 import ani.dantotsu.desktop.Tab
 import ani.dantotsu.desktop.accountActions
+import ani.dantotsu.desktop.tabActions
 import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.text
 import java.net.URI
@@ -87,7 +88,7 @@ class LinuxFrame(
     private val focusPage: () -> Unit,
 ) : Frame {
     private val css = CssProvider()
-    private val tabs = Frame.tabs
+    private var tabs = emptyList<Tab>()
     private val badges = mutableMapOf<Tab, Label>()
     private var shownSuggestions: List<Suggestion> = emptyList()
     private var avatarUrl: String? = null
@@ -167,7 +168,7 @@ class LinuxFrame(
     }
 
     init {
-        OwnIcons.add(display, tabs.map { it.drawable() } + extraIcons)
+        OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons)
         Gtk.styleContextAddProviderForDisplay(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         buildSidebar(mainMenu)
@@ -223,25 +224,6 @@ class LinuxFrame(
         }
         val header = HeaderBar().apply { packEnd(menuButton) }
 
-        tabs.forEach { tab ->
-            val badge = Label("").apply {
-                addCssClass("dim-label")
-                addCssClass("numeric")
-                setVisible(false)
-            }
-            badges[tab] = badge
-            val row = Box(Orientation.HORIZONTAL, 12).apply {
-                setValign(Align.CENTER)
-                append(Image.fromIconName(OwnIcons.name(tab.drawable())))
-                append(Label(text(tab.label)).apply {
-                    setXalign(0f)
-                    setHexpand(true)
-                    setEllipsize(EllipsizeMode.END)
-                })
-                append(badge)
-            }
-            rows.append(row)
-        }
         // Also for the row that is selected already: from a title that leads back to the page it was opened from.
         rows.onRowActivated { row ->
             val tab = row?.let { tabs.getOrNull(it.getIndex()) } ?: return@onRowActivated
@@ -337,6 +319,36 @@ class LinuxFrame(
         accountButton.addController(rightClick)
     }
 
+    override fun tabs(tabs: List<Tab>) {
+        this.tabs = tabs
+        rows.removeAll()
+        badges.clear()
+        tabs.forEach { tab ->
+            val badge = Label("").apply {
+                addCssClass("dim-label")
+                addCssClass("numeric")
+                setVisible(false)
+            }
+            badges[tab] = badge
+            val row = Box(Orientation.HORIZONTAL, 12).apply {
+                setValign(Align.CENTER)
+                append(Image.fromIconName(OwnIcons.name(tab.drawable())))
+                append(Label(text(tab.label)).apply {
+                    setXalign(0f)
+                    setHexpand(true)
+                    setEllipsize(EllipsizeMode.END)
+                })
+                append(badge)
+            }
+            val rightClick = GestureClick().apply { setButton(3) }
+            rightClick.onPressed { _, x, y -> showMenu(row, Offset(x.toFloat(), y.toFloat()), state.tabActions(tab)) }
+            row.addController(rightClick)
+            rows.append(row)
+        }
+        count(Tab.ALERTS, state.unread)
+        update(marked, goBack.getVisible())
+    }
+
     override fun account(account: Account?) {
         accountName.setText(account?.name ?: text(R.string.account_login))
         avatar.setText(account?.name)
@@ -406,7 +418,10 @@ class LinuxFrame(
         if (!suggestionsPopover.getVisible()) suggestionsPopover.popup()
     }
 
+    private var marked = -1
+
     override fun update(selected: Int, canGoBack: Boolean) {
+        marked = selected
         goBack.setVisible(canGoBack)
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()

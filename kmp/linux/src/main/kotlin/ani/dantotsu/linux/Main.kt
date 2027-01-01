@@ -231,10 +231,8 @@ private fun registerActions(
     winAction("edit", "<Control>e") { state.editShown() }
     winAction("fullscreen", "F11") { state.fullScreen = !state.fullScreen }
 
-    Frame.tabs.forEachIndexed { index, tab ->
-        if (index < 9) {
-            winAction("tab-${index + 1}", "<Control>${index + 1}") { state.select(tab) }
-        }
+    repeat(9) { index ->
+        winAction("tab-${index + 1}", "<Control>${index + 1}") { state.tabs.getOrNull(index)?.let(state::select) }
     }
 }
 

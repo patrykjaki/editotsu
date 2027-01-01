@@ -36,6 +36,7 @@ import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.ListEdit
+import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.RankingSearch
 import ani.dantotsu.media.SearchFilterPolicy
@@ -61,6 +62,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -223,6 +225,44 @@ class AppState(private val scope: CoroutineScope) {
         if (gone) back()
     }
 
+    /** The pages in the sidebar, in the order they were pulled into. */
+    var tabs by mutableStateOf(SidebarTabs.load().shown)
+        private set
+
+    /** The parts of a title's page in order, without the hidden ones. */
+    var titleParts by mutableStateOf(InfoSection.order() - InfoSection.hidden())
+        private set
+
+    fun readParts() {
+        titleParts = InfoSection.order() - InfoSection.hidden()
+    }
+
+    var homeTop by mutableStateOf(HomeTop.saved())
+        private set
+    var homePicture by mutableStateOf(HomeTop.picture())
+        private set
+
+    fun choose(top: HomeTop, picture: File? = null) {
+        picture?.let(HomeTop::keep)
+        HomeTop.save(top)
+        homePicture = HomeTop.picture()
+        homeTop = top
+    }
+
+    fun reloadHome() {
+        if (account != null) loadHome(quietly = true)
+    }
+
+    fun readTabs() {
+        tabs = SidebarTabs.load().shown
+    }
+
+    /** The sidebar was pulled into this order; what isn't in it was taken out. */
+    fun arrange(shown: List<Tab>) {
+        SidebarTabs.save(shown)
+        readTabs()
+    }
+
     /** The sidebar on Windows shows only its icons, also where there is room for the names. */
     var foldedSidebar by mutableStateOf(PrefManager.getCustomVal(FOLDED_SIDEBAR, false))
         private set
@@ -332,7 +372,7 @@ class AppState(private val scope: CoroutineScope) {
     var ordersInPanel by mutableStateOf<Boolean?>(null)
 
     /** The order comes first for a title with something before or after it. */
-    fun showsOrder(media: Media) = ordersInPanel ?: (media.prequel != null || media.sequel != null)
+    fun showsOrder(media: Media) = InfoSection.WATCH_ORDER in titleParts && ordersInPanel ?: (media.prequel != null || media.sequel != null)
 
     /** Whether a small card tells more about the cover under the mouse. */
     var taste by mutableStateOf(Taste.saved())
@@ -1092,7 +1132,7 @@ class AppState(private val scope: CoroutineScope) {
         // As it was the last time, until AniList has answered.
         val last = Anilist.userid?.takeIf { account != null }?.let(LastHome::read)
         home = last?.let { Load.Done(it) }
-        select(if (account != null) Tab.HOME else Tab.ANIME)
+        select(SidebarTabs.start.takeIf { account != null || !it.needsAccount } ?: Tab.ANIME)
         if (last != null) loadHome(quietly = true)
         if (account != null) scope.launch { loadAccountQuietly() }
         scope.launch {

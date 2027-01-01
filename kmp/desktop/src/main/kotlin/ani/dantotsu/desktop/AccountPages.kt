@@ -85,7 +85,7 @@ fun HomePage(state: AppState) {
         WithPanel(state, PanelOf.HOME, { Upcoming(state) }, { FullCalendar { state.select(Tab.CALENDAR) } }) {
         val list = rememberLazyListState()
         val watching = HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING)
-        val current = remember(rows) { rows.find { it.key == watching }?.media.orEmpty().distinctBy { it.id }.take(ON_TOP) }
+        val current = remember(rows, state.homeTop) { rows.takeIf { state.homeTop == HomeTop.WATCHING }?.find { it.key == watching }?.media.orEmpty().distinctBy { it.id }.take(ON_TOP) }
         var pointed by remember { mutableStateOf<Media?>(null) }
         // Further down nobody sees it change, so the cards show their own facts there.
         val top by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
@@ -97,9 +97,14 @@ fun HomePage(state: AppState) {
                 }
             } else item("account") {
                 // Somebody without a banner of their own gets one from what is on their lists.
-                val banner = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
+                val theirs = account.banner ?: rows.firstNotNullOfOrNull { row -> row.media.firstNotNullOfOrNull { it.banner } }
+                val banner = when (state.homeTop) {
+                    HomeTop.NONE -> null
+                    HomeTop.PICTURE -> state.homePicture?.path ?: theirs
+                    else -> theirs
+                }
                 LaunchedEffect(banner) { state.artwork = banner }
-                Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
+                Banner(banner, if (banner == null) 168.dp else 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
             }
             if (current.isNotEmpty()) item("own") { Box(Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp)) { Own(account, state) } }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }

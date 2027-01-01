@@ -1,5 +1,14 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -73,7 +82,7 @@ import kotlin.math.roundToInt
 /** Only what already does something here. */
 enum class Part(val label: Int, val icon: ImageVector) {
     APPEARANCE(R.string.settings_appearance, Icons.Palette),
-    HOME(R.string.home_layout_show, Icons.Home),
+    HOME(R.string.home, Icons.Home),
     PLAYER(R.string.settings_player, Icons.Play),
     EXTENSIONS(R.string.extensions, Icons.Extension),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
@@ -139,7 +148,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
         PartHeading(part, back)
         when (part) {
             Part.APPEARANCE -> Appearance(state)
-            Part.HOME -> HomeRows(state)
+            Part.HOME -> ArrangePart(state)
             Part.PLAYER -> SettingRows(PlayerScreen)
             Part.EXTENSIONS -> Unit
             Part.ACCOUNT -> AccountPart(state)
@@ -156,10 +165,26 @@ private fun PartHeading(part: Part, back: (() -> Unit)?) = Row(verticalAlignment
 }
 
 @Composable
-fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().card(BOX)) { content() }
+fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().then(if (separateRows) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier).card(BOX)) { content() }
 
+/** As on the phone, and in the settings of Windows, each row is a card of its own. GNOME has lines between them. */
+val separateRows @Composable get() = LocalMac.current || LocalFluent.current
+val ROW_GAP = 2.dp
+val ROW_CORNER = 4.dp
+
+/** Between two rows of a [Group]: what is behind the group shows through, also at the small round corners of the two. */
 @Composable
-fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+fun Divider() {
+    if (!separateRows) return HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+    Spacer(Modifier.fillMaxWidth().height(ROW_GAP).drawBehind {
+        val round = CornerRadius(ROW_CORNER.toPx())
+        val far = 100.dp.toPx()
+        val above = Path().apply { addRoundRect(RoundRect(0f, -far, size.width, 0f, bottomLeftCornerRadius = round, bottomRightCornerRadius = round)) }
+        val below = Path().apply { addRoundRect(RoundRect(0f, size.height, size.width, size.height + far, topLeftCornerRadius = round, topRightCornerRadius = round)) }
+        val gap = Path().apply { addRect(Rect(0f, -round.y, size.width, size.height + round.y)) }
+        drawPath(Path.combine(PathOperation.Difference, Path.combine(PathOperation.Difference, gap, above), below), Color.Black, blendMode = BlendMode.Clear)
+    })
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -178,13 +203,18 @@ private fun Appearance(state: AppState) {
         }
     }
     Group {
-        Line(text(R.string.player_scale_zoom)) {
+        Line(text(R.string.player_scale_zoom), Icons.Search) {
             Steps("${(state.zoom * 100).roundToInt()} %", state.zoom > 0.71f, state.zoom < 1.79f) { state.zoomBy(if (it > 0) 1.1f else 1 / 1.1f) }
         }
         Divider()
-        Line(text(R.string.use_system_font)) { Toggle(state.taste.systemFont) { PrefManager.setVal(PrefName.UseSystemFont, it); state.readTaste() } }
+        Line(text(R.string.use_system_font), Icons.Font) { Toggle(state.taste.systemFont) { PrefManager.setVal(PrefName.UseSystemFont, it); state.readTaste() } }
     }
     SettingRows(LooksScreen)
+    Group {
+        var edits by remember { mutableStateOf(false) }
+        Line(text(R.string.info_sections), Icons.Info) { Capsule(text(R.string.edit), true) { edits = true } }
+        if (edits) TitlePartsSheet(state) { edits = false }
+    }
 }
 
 /** A theme out of any colour. Until there is one it shows that it could be all of them. */
@@ -269,56 +299,6 @@ private fun DrawScope.smallWindow(colors: ColorScheme) {
     repeat(3) { box(colors.onSurface.copy(alpha = 0.22f), 9f, 21f + it * 6, 13f - it * 2, 2.5f, 1.2f) }
     box(colors.onSurface.copy(alpha = 0.85f), 34f, 24f, 26f, 3.5f, 1.7f)
     listOf(colors.primary, colors.tertiary, colors.secondary, colors.primaryContainer).forEachIndexed { at, color -> box(color, 34f + at * 17, 33f, 14f, 20f, 2.5f) }
-}
-
-@Composable
-private fun HomeRows(state: AppState) {
-    val names = remember { texts(R.array.home_layouts) }
-    var shown by remember { mutableStateOf(HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))) }
-    var order by remember { mutableStateOf(HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder))) }
-    val rows = order.filter { it in names.indices && it != HomeLayoutDefaults.FIXED_INDEX }
-    fun reload() {
-        if (state.account != null) state.loadHome(quietly = true)
-    }
-    fun swap(row: Int, other: Int) {
-        order = order.map { if (it == row) other else if (it == other) row else it }
-        PrefManager.setVal(PrefName.HomeLayoutOrder, order)
-        reload()
-    }
-    Group {
-        rows.forEachIndexed { index, row ->
-            if (index > 0) Divider()
-            Line(names[row]) {
-                Way(up = true, rows.getOrNull(index - 1)) { swap(row, it) }
-                Way(up = false, rows.getOrNull(index + 1)) { swap(row, it) }
-                Toggle(shown[row]) { on ->
-                    shown = shown.mapIndexed { place, was -> if (place == row) on else was }
-                    PrefManager.setVal(PrefName.HomeLayout, shown)
-                    reload()
-                }
-            }
-        }
-    }
-    Group {
-        var private by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.HidePrivate)) }
-        Line(text(R.string.hide_private)) {
-            Toggle(private) {
-                private = it
-                PrefManager.setVal(PrefName.HidePrivate, it)
-                reload()
-            }
-        }
-    }
-}
-
-@Composable
-private fun Way(up: Boolean, other: Int?, go: (Int) -> Unit) = Box(
-    Modifier.size(32.dp).clip(CircleShape).clickable(other != null, role = Role.Button) { other?.let(go) }, Alignment.Center,
-) {
-    Icon(
-        Icons.Back, if (up) "Move Up" else "Move Down", Modifier.size(14.dp).rotate(if (up) 90f else -90f),
-        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (other != null) 0.8f else 0.2f),
-    )
 }
 
 @Composable

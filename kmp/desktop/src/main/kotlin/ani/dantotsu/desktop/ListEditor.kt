@@ -423,7 +423,8 @@ private fun Notes(value: String, type: (String) -> Unit) {
 
 /** One line of a box: what it is and, at the end, how it is set. */
 @Composable
-fun Line(name: String, content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+fun Line(name: String, icon: ImageVector? = null, content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    icon?.let { SystemIcon(it, Modifier.padding(end = 4.dp), MaterialTheme.colorScheme.primary) }
     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     content()
 }

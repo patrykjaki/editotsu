@@ -59,7 +59,7 @@ object DataHere : SettingsScreen("data", R.string.label_data_storage, R.drawable
 
     override fun sections() = listOf(
         Section(R.string.settings_section_backups, listOf(
-            actionRow(BACKUP, R.string.backup_now, R.string.backup_restore_desc, R.drawable.ic_round_save_24, keywords = listOf(R.string.export_settings_keyword), onClick = { _, _ -> }),
+            actionRow(BACKUP, R.string.backup_now, icon = R.drawable.ic_round_save_24, keywords = listOf(R.string.export_settings_keyword), onClick = { _, _ -> }),
             actionRow(RESTORE, R.string.restore_backup, icon = R.drawable.backup_restore, keywords = listOf(R.string.import_settings_keyword), onClick = { _, _ -> }),
             choiceRow(
                 PrefName.AutoBackupInterval, R.string.auto_backup, R.drawable.ic_round_sync_24, labels = { c -> AUTO_BACKUP_INTERVALS.map { c.getString(it) } }, refresh = true,
@@ -103,7 +103,7 @@ private fun SheetTitle(title: String, words: String? = null) = Column(verticalAr
 }
 
 @Composable
-private fun SheetButtons(word: Int, enabled: Boolean, cancel: (() -> Unit)?, go: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
+fun SheetButtons(word: Int, enabled: Boolean, cancel: (() -> Unit)?, go: () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
     cancel?.let { Capsule(text(R.string.cancel), true, onClick = it) }
     val colors = MaterialTheme.colorScheme
     Capsule(text(word), enabled, if (enabled) colors.primary else colors.onSurface.copy(alpha = 0.08f), if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f), onClick = go)

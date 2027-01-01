@@ -11,6 +11,11 @@ import SwiftUI
 
     static let shared = Chrome()
     var items: [Item] = []
+    /// The rows were pulled into another order, or one out of the sidebar.
+    var arranged: ([Int32]) -> Void = { _ in }
+    static let editButton: Int32 = -5
+    /// The one that always stays.
+    static let home: Int32 = 0
     var selected: Int32 = 0 {
         didSet {
             guard selected != oldValue, selected >= 0 else { return }
@@ -93,6 +98,12 @@ struct SidebarView: View {
     let chrome = Chrome.shared
     @FocusState private var searching: Bool
     @State private var gear = 0
+    /// The row that is pulled, where it was, and how far it is from its place now.
+    @State private var held: Int32?
+    @State private var from = 0
+    @State private var pull = CGSize.zero
+    @State private var refuses: Int32?
+    @State private var shake: CGFloat = 0
     private var size: CGFloat { chrome.size }
     private var rowHeight: CGFloat { 38 * size }
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -100,13 +111,13 @@ struct SidebarView: View {
     var body: some View {
         VStack(spacing: 0) {
             searchField.padding(.bottom, 16 * size)
-            VStack(spacing: 0) { ForEach(chrome.items) { row($0) } }
+            VStack(spacing: 0) { ForEach(chrome.items) { pulled($0) } }
                 .background(alignment: .top) {
                     // One piece that runs from row to row.
                     RoundedRectangle(cornerRadius: 10 * size).fill(chrome.tint.opacity(0.16))
                         .frame(height: rowHeight)
-                        .offset(y: rowHeight * CGFloat(chrome.lastSelected))
-                        .opacity(chrome.selected < 0 ? 0 : 1)
+                        .offset(x: held == chrome.lastSelected ? pull.width : 0, y: rowHeight * CGFloat(place ?? 0) + (held == chrome.lastSelected ? pull.height : 0))
+                        .opacity(chrome.selected < 0 || place == nil ? 0 : 1)
                 }
             Spacer(minLength: 0)
             if let account = chrome.account {
@@ -138,6 +149,57 @@ struct SidebarView: View {
             // Offers what fits the field as it is, which for an empty one is the latest searches.
             if searching && chrome.selected >= 0 { chrome.search(chrome.query) }
         }
+    }
+
+    /// Where the chosen page is in the sidebar; nowhere once it was taken out.
+    private var place: Int? { chrome.items.firstIndex { $0.id == chrome.lastSelected } }
+
+    /// A row that can be pulled to another place, as in Finder, or out of the sidebar. The others make room for it.
+    private func pulled(_ item: Chrome.Item) -> some View {
+        let own = held == item.id
+        return row(item)
+            .background(.primary.opacity(own && chrome.selected != item.id ? 0.08 : 0), in: .rect(cornerRadius: 10 * size))
+            .offset(own ? pull : .zero)
+            .offset(x: refuses == item.id ? shake : 0)
+            .opacity(own && leaves ? 0.45 : 1)
+            .zIndex(own ? 1 : 0)
+            .highPriorityGesture(DragGesture(minimumDistance: 6, coordinateSpace: .global).onChanged { drag(item, $0.translation) }.onEnded { _ in letGo(item) })
+            .contextMenu {
+                if item.id != Chrome.home { Button("Remove from Sidebar", systemImage: "minus.circle") { remove(item) } }
+                Button("Edit Sidebar…", systemImage: "slider.horizontal.3") { chrome.select(Chrome.editButton) }
+            }
+    }
+
+    private var leaves: Bool { abs(pull.width) > 110 * size }
+    private static let room = Animation.spring(response: 0.29, dampingFraction: 0.86)
+
+    private func drag(_ item: Chrome.Item, _ way: CGSize) {
+        guard let now = chrome.items.firstIndex(where: { $0.id == item.id }) else { return }
+        if held != item.id { held = item.id; from = now }
+        let to = min(max(from + Int((way.height / rowHeight).rounded()), 0), chrome.items.count - 1)
+        if to != now {
+            withAnimation(calm ? nil : Self.room) { chrome.items.insert(chrome.items.remove(at: now), at: to) }
+        }
+        // It stays under the mouse although its place has changed.
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { pull = CGSize(width: way.width, height: way.height - CGFloat(to - from) * rowHeight) }
+    }
+
+    private func letGo(_ item: Chrome.Item) {
+        let out = leaves
+        withAnimation(calm ? nil : Self.room) { pull = .zero; held = nil }
+        if out && item.id != Chrome.home { return remove(item) }
+        if out && !calm {
+            refuses = item.id
+            shake = 14
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.3)) { shake = 0 }
+        }
+        chrome.arranged(chrome.items.map(\.id))
+    }
+
+    private func remove(_ item: Chrome.Item) {
+        withAnimation(calm ? nil : Self.room) { chrome.items.removeAll { $0.id == item.id } }
+        chrome.arranged(chrome.items.map(\.id))
     }
 
     private var searchField: some View {
@@ -615,7 +677,34 @@ public func toggleTake(id: Int32) {
     DispatchQueue.main.async { MainActor.assumeIsolated { Switches.shared.take(id) } }
 }
 
-/// `items` holds a line per item: label, tab, symbol name. False when this macOS has no glass to offer.
+@available(macOS 26.0, *)
+private func pages(_ lines: String) -> [Chrome.Item] {
+    lines.split(separator: "\n").compactMap { line in
+        let parts = line.split(separator: "\t").map(String.init)
+        guard parts.count == 3, let id = Int32(parts[0]) else { return nil }
+        return Chrome.Item(id: id, label: parts[1], symbol: parts[2])
+    }
+}
+
+/// What the sidebar lists, as in `editotsu_chrome_attach`.
+@_cdecl("editotsu_chrome_items")
+public func items(items: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    let new = pages(String(cString: items))
+    DispatchQueue.main.async {
+        guard Chrome.shared.items.map(\.id) != new.map(\.id) else { return }
+        withAnimation(.spring(response: 0.29, dampingFraction: 0.86)) { Chrome.shared.items = new }
+    }
+}
+
+/// Hears the numbers of the rows, with commas between them, each time they were arranged.
+@_cdecl("editotsu_chrome_arranged")
+public func arranged(told: @escaping @convention(c) (UnsafePointer<CChar>) -> Void) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.arranged = { ids in ids.map(String.init).joined(separator: ",").withCString { told($0) } } }
+}
+
+/// `items` holds a line per item: its number, tab, label, tab, symbol name. False when this macOS has no glass to offer.
 @_cdecl("editotsu_chrome_attach")
 public func attach(
     title: UnsafePointer<CChar>, items: UnsafePointer<CChar>, sidebarWidth: Double, backX: Double, usualWidth: Double, usualHeight: Double, leastSize: Double,
@@ -627,17 +716,14 @@ public func attach(
 ) -> Bool {
     guard #available(macOS 26.0, *) else { return false }
     let title = String(cString: title)
-    let lines = String(cString: items).split(separator: "\n")
+    let pages = pages(String(cString: items))
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
             guard let window = NSApplication.shared.windows.first(where: { $0.title == title }),
                   let content = window.contentView, let frame = content.superview else { return }
             let chrome = Chrome.shared
             chrome.window = window
-            chrome.items = lines.enumerated().map { index, line in
-                let parts = line.split(separator: "\t").map(String.init)
-                return Chrome.Item(id: Int32(index), label: parts[0], symbol: parts[1])
-            }
+            chrome.items = pages
             chrome.select = { onSelect($0) }
             chrome.back = { onBack() }
             chrome.swipe = { onSwipe($0, $1) }

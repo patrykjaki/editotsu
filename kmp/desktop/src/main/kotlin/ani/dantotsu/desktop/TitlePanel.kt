@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.MediaInfoFormatter
 import ani.dantotsu.media.WatchOrder
 import ani.dantotsu.media.WatchOrderItem
@@ -129,33 +130,51 @@ private fun TitleFacts(media: Media, state: AppState) {
                 }
             }
         }
-        val ranks = media.rankings.orEmpty()
-        if (ranks.isNotEmpty()) item("rankings") {
-            Part(R.string.rankings) {
-                Folded(ranks) { rank ->
-                    Row(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openRanking(rank, kind) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("#${rank.rank}", Modifier.widthIn(min = 56.dp).padding(end = 8.dp).alignByBaseline(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
-                        Text(rankingWords(rank), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
+        state.titleParts.forEach { part ->
+            when (part) {
+                InfoSection.RANKINGS -> {
+                    val ranks = media.rankings.orEmpty()
+                    if (ranks.isNotEmpty()) item("rankings") {
+                        Part(R.string.rankings) {
+                            Folded(ranks) { rank ->
+                                Row(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openRanking(rank, kind) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("#${rank.rank}", Modifier.widthIn(min = 56.dp).padding(end = 8.dp).alignByBaseline(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                                    Text(rankingWords(rank), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-        val titles = otherTitles(media).sortedBy { it.kind == R.string.title_kind_alternative }
-        // A press copies the name.
-        if (titles.isNotEmpty()) item("titles") {
-            Part(R.string.other_titles) {
-                Folded(titles) {
-                    Column(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { windowSystem.copy(it.name) }.padding(vertical = 4.dp)) {
-                        Text(it.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(text(it.kind), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                InfoSection.OTHER_TITLES -> {
+                    val titles = otherTitles(media).sortedBy { it.kind == R.string.title_kind_alternative }
+                    // A press copies the name.
+                    if (titles.isNotEmpty()) item("titles") {
+                        Part(R.string.other_titles) {
+                            Folded(titles) {
+                                Column(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { windowSystem.copy(it.name) }.padding(vertical = 4.dp)) {
+                                    Text(it.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(text(it.kind), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
                     }
                 }
+                InfoSection.TAGS -> {
+                    if (media.tags.isNotEmpty()) item("tags") { Part(R.string.tags) { Tags(media) { state.openTag(it, kind) } } }
+                }
+                InfoSection.LINKS -> {
+                    val links = media.externalLinks.orEmpty().filter { it.url != null }
+                    if (links.isNotEmpty()) item("links") {
+                        Part(R.string.external_links) { Options(links, { false }) { link -> Mark(link.site, wanted = false, unwanted = false) { link.url?.let(browser::openUri) } } }
+                    }
+                }
+                else -> Unit
             }
         }
-        if (media.tags.isNotEmpty()) item("tags") { Part(R.string.tags) { Tags(media) { state.openTag(it, kind) } } }
-        val links = media.externalLinks.orEmpty().filter { it.url != null }
-        if (links.isNotEmpty()) item("links") {
-            Part(R.string.external_links) { Options(links, { false }) { link -> Mark(link.site, wanted = false, unwanted = false) { link.url?.let(browser::openUri) } } }
+        item("edit") {
+            var edits by remember { mutableStateOf(false) }
+            Press(text(R.string.edit_sections)) { edits = true }
+            if (edits) TitlePartsSheet(state) { edits = false }
         }
     }
 }
@@ -202,7 +221,7 @@ private fun <T> Folded(all: List<T>, row: @Composable (T) -> Unit) {
 }
 
 @Composable
-private fun Press(words: String, press: () -> Unit) = Text(
+fun Press(words: String, press: () -> Unit) = Text(
     words, Modifier.clip(controlShape).clickable(role = Role.Button, onClick = press).padding(vertical = 6.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
 )
 

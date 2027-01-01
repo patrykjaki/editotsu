@@ -44,6 +44,21 @@ fun TitleMenu(media: Media, open: () -> Unit, content: @Composable () -> Unit) {
     }, content = content)
 }
 
+/** A page in the sidebar: to another place, out of it, or to where all of them are arranged. */
+@Composable
+fun TabMenu(tab: Tab, state: AppState, content: @Composable () -> Unit) = ContextMenuArea({ state.tabActions(tab).map { (name, symbol, act) -> Entry(name, symbol, act) } }, content = content)
+
+fun AppState.tabActions(tab: Tab): List<Triple<String, String, () -> Unit>> {
+    val at = tabs.indexOf(tab)
+    fun place(to: Int) = { arrange(tabs.toMutableList().apply { add(to, removeAt(at)) }) }
+    return listOfNotNull(
+        if (at > 0) Triple(text(R.string.row_move_up), "arrow.up", place(at - 1)) else null,
+        if (at in 0..<tabs.lastIndex) Triple(text(R.string.row_move_down), "arrow.down", place(at + 1)) else null,
+        if (tab != Tab.HOME) Triple(text(R.string.remove), "minus.circle") { arrange(tabs - tab) } else null,
+        Triple(text(R.string.edit), "slider.horizontal.3") { choose(Frame.EDIT) },
+    )
+}
+
 /** For people, studios and posts: what has a [link] and maybe a [name]. */
 @Composable
 fun LinkMenu(name: String?, link: String, open: (() -> Unit)?, content: @Composable () -> Unit) {

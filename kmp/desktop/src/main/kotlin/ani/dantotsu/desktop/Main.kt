@@ -178,7 +178,7 @@ internal fun ApplicationScope.Editotsu() {
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
                     Key.LeftBracket -> state::back
-                    in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
+                    in numbers -> fun(): Boolean { state.tabs.getOrNull(numbers.indexOf(event.key))?.let(state::select); return true }
                     Key.Equals, Key.Plus -> fun(): Boolean { state.zoomBy(1.1f); return true }
                     Key.Comma -> fun(): Boolean { state.openSettings(); return true }
                     Key.E -> fun(): Boolean { return state.editShown() }
@@ -219,10 +219,11 @@ internal fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
                 title = window.title,
-                items = Frame.tabs.map { text(it.label) to it.drawing },
+                tabs = state.tabs,
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
                 backX = DESKTOP_START.value.toDouble(),
                 onSelect = state::choose,
+                onArranged = state::arrange,
                 onBack = { state.back() },
                 onSearch = { state.suggest(it) },
                 onSubmit = { state.searchAnywhere(it) },
@@ -264,7 +265,7 @@ internal fun ApplicationScope.Editotsu() {
 private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: MacChrome) = MenuBar {
     fun command(key: Key, control: Boolean = false) = KeyShortcut(key, meta = true, ctrl = control)
     Menu("View") {
-        Tab.entries.filter { it != Tab.SEARCH }.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { state.select(tab) } }
+        state.tabs.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { state.select(tab) } }
         Separator()
         Item(text(R.string.refresh), shortcut = command(Key.R)) { state.refresh() }
         Separator()
