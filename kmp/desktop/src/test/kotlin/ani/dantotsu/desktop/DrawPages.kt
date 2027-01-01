@@ -149,10 +149,32 @@ fun main(args: Array<String>) {
         state.lists[Kind.ANIME] = Load.Done(lists)
         state.mine[31] = Mine(media)
         check(calendarMine(week, state.mine, lists).values.all { it.size == 1 })
-        draw("mine", 1100, 620, frames = 20) { Week(week, state, true) }
+        val index = ani.dantotsu.media.calendar.CalendarDubs(setOf(31), setOf(42))
+        check(index.contains(media) && index.contains(media.copy(id = 90, idMAL = 42)) && !index.contains(media.copy(id = 12)))
+        state.put("calendarDubs", Load.Done(index))
+        val covers = (31..33).map { id ->
+            File(args[1], "poster-$id.png").apply { writeBytes(testCover(id)) }.absolutePath
+        }
+        val shows = week.mapValues { (date, _) ->
+            (1..6).map { n ->
+                val name = listOf("Flowers After Rain", "The Long Way Home", "Slow waves", "Two moons", "Winter", "Fireworks")[n - 1]
+                Airing(media.copy(id = 30 + n, userPreferredName = name, cover = covers[n % 3], userProgress = 3, meanScore = 70 + n,
+                    idMAL = if (n == 3) 42 else null, userStatus = if (n == 2) "CURRENT" else null),
+                    "4", date.atStartOfDay(today.zone).plusHours(n * 4L - 1))
+            }.take(if (date == today.toLocalDate()) 6 else date.dayOfWeek.value % 5)
+        }
+        draw("day", 1100, 760, frames = 12) { Week(shows, state, 0) }
+        draw("week", 1440, 800, frames = 12) { Week(shows, state, 0, true) }
+        for (theme in listOf("PINK", "MONOCHROME (BETA)", Look.SYSTEM, Look.own(0xFFE0527A.toInt()))) {
+            state.change(look.copy(theme = theme, black = theme == "PINK"))
+            draw("day-${theme.substringBefore(' ')}", 1100, 760, frames = 12) { Week(shows, state, 0) }
+        }
+        state.change(look.copy(mode = Look.LIGHT))
+        draw("dubbed", 720, 780, frames = 12) { Week(shows, state, 2) }
+        draw("mine", 1100, 620, frames = 20) { Week(week, state, 1) }
         state.mine[31] = Mine(media).copy(status = null)
         check(state.mine.size == 1 && calendarMine(week, state.mine, lists).values.all { it.isEmpty() })
-        draw("removed", 1100, 620, frames = 20) { Week(week, state, true) }
+        draw("removed", 1100, 620, frames = 20) { Week(week, state, 1) }
         exitProcess(0)
     }
 

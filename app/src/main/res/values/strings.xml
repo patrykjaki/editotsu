@@ -2179,6 +2179,8 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="list_sync_dropped">Dropped</string>
     <string name="list_sync_rewatching">Rewatching</string>
     <string name="list_sync_rereading">Rereading</string>
+    <string name="calendar_day">Day</string>
+    <string name="calendar_week">Week</string>
     <string name="calendar_filter_title">Show</string>
     <string name="calendar_my_list">My list</string>
     <string name="calendar_dubbed">Dubbed</string>

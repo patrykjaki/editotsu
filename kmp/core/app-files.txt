@@ -85,6 +85,8 @@ ani/dantotsu/media/ListEntrySave.kt
 ani/dantotsu/media/LogoLookupChain.kt
 ani/dantotsu/media/LogoShape.kt
 ani/dantotsu/media/Media.kt
+ani/dantotsu/media/calendar/CalendarWeek.kt
+ani/dantotsu/media/calendar/CalendarDubs.kt
 ani/dantotsu/media/MediaInfoFormatter.kt
 ani/dantotsu/media/MediaInfoWords.kt
 ani/dantotsu/media/MediaNameAdapter.kt

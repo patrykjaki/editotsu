@@ -4,16 +4,11 @@ import ani.dantotsu.connections.mal.JikanRoleMedia
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
-import ani.dantotsu.client
-import ani.dantotsu.Mapper
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.tryWithSuspend
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
@@ -23,6 +18,7 @@ import java.util.Date
 import java.util.Locale
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.media.calendar.CalendarWeek
+import ani.dantotsu.media.calendar.CalendarDubs
 import ani.dantotsu.media.calendar.WeeklyBroadcast
 import ani.dantotsu.media.manga.Manga
 import ani.dantotsu.others.LatestLoad
@@ -30,11 +26,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 class OtherDetailsViewModel : ViewModel() {
-    companion object {
-        private const val DUB_FEED_URL =
-            "https://raw.githubusercontent.com/RockinChaos/AniSchedule/master/readable/dub-episode-feed-readable.json"
-    }
-
     private val character: MutableLiveData<Character> = MutableLiveData(null)
     fun getCharacter(): LiveData<Character> = character
     suspend fun loadCharacter(m: Character) {
@@ -290,8 +281,8 @@ class OtherDetailsViewModel : ViewModel() {
 
     private var cachedAllCalendarData: Map<String, MutableList<Media>>? = null
     private var cachedLibraryCalendarData: Map<String, MutableList<Media>>? = null
-    private var cachedDubAnilistIds: Set<Int>? = null
-    private var cachedDubMalIds: Set<Int>? = null
+    private var dubs: CalendarDubs? = null
+
     private val calendar: MutableLiveData<Map<String, MutableList<Media>>> = MutableLiveData(null)
     private val calendarLoad = LatestLoad()
     fun getCalendar(): LiveData<Map<String, MutableList<Media>>> = calendar
@@ -476,46 +467,11 @@ class OtherDetailsViewModel : ViewModel() {
         data: Map<String, MutableList<Media>>,
         rescueMode: Boolean
     ): Map<String, MutableList<Media>> {
-        ensureDubDataLoaded()
-        val dubAnilistIds = cachedDubAnilistIds ?: emptySet()
-        val dubMalIds = cachedDubMalIds ?: emptySet()
-
-        val filteredMap = linkedMapOf<String, MutableList<Media>>()
-        data.forEach { (date, mediaList) ->
-            val filteredList = mediaList.filter { media ->
-                if (rescueMode) {
-                    (media.idMAL != null && dubMalIds.contains(media.idMAL)) || dubMalIds.contains(media.id)
-                } else {
-                    dubAnilistIds.contains(media.id) || (media.idMAL != null && dubMalIds.contains(media.idMAL))
-                }
-            }.toMutableList()
-            if (filteredList.isNotEmpty()) {
-                filteredMap[date] = filteredList
-            }
-        }
-        return filteredMap
-    }
-
-    private suspend fun ensureDubDataLoaded() {
-        if (cachedDubAnilistIds != null && cachedDubMalIds != null) return
-
-        val feedItems = tryWithSuspend {
-            val response = client.get(DUB_FEED_URL)
-            Mapper.json.decodeFromString<List<DubEpisodeFeedItem>>(response.text)
-        } ?: emptyList()
-
-        if (feedItems.isNotEmpty()) {
-            cachedDubAnilistIds = feedItems.mapNotNull { it.id }.toSet()
-            cachedDubMalIds = feedItems.mapNotNull { it.idMal }.toSet()
-        }
+        val index = dubs ?: tryWithSuspend { CalendarDubs.load() }?.also { dubs = it } ?: return emptyMap()
+        return data.mapValues { (_, rows) -> rows.filterTo(mutableListOf()) { index.contains(it, rescueMode) } }
+            .filterValues { it.isNotEmpty() }
     }
 }
-
-@Serializable
-private data class DubEpisodeFeedItem(
-    @SerialName("id") val id: Int? = null,
-    @SerialName("idMal") val idMal: Int? = null,
-)
 
 private fun JikanRoleMedia.toMedia(isAnime: Boolean) = Media(
     id = malId,

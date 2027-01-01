@@ -40,6 +40,7 @@ import ani.dantotsu.media.ListEdit
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.desktop.reader.Reading
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.calendar.CalendarDubs
 import ani.dantotsu.media.manga.MangaChapter
 import ani.dantotsu.media.manga.ReadTitle
 import ani.dantotsu.media.manga.ReadingRecord
@@ -234,6 +235,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     val opened = mutableStateListOf<Opened>()
     val details = mutableStateMapOf<Int, Load<Media>>()
 
+    var calendarDubs by mutableStateOf<Load<CalendarDubs>?>(null)
+        private set
     var week by mutableStateOf<Load<Map<LocalDate, List<Airing>>>?>(null)
         private set
 
@@ -1240,6 +1243,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     }
 
     fun usualZoom() = zoomBy(1 / zoom)
+
+    fun loadDubs() = load({ calendarDubs = it }) { CalendarDubs.load() }
 
     fun loadWeek() = load({ week = it }) {
         val zone = ZoneId.systemDefault()

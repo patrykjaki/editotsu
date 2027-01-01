@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.produceState
+import ani.dantotsu.media.calendar.CalendarWeek
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
+import kotlinx.coroutines.delay
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,47 +61,54 @@ fun CalendarPage(state: AppState) = Column(Modifier.fillMaxSize()) {
 }
 
 @Composable
-internal fun Week(week: Map<LocalDate, List<Airing>>, state: AppState, initialMine: Boolean = false) = Column(Modifier.fillMaxSize()) {
-    val days = week.keys.toList()
-    var chosen by rememberSaveable { mutableIntStateOf(0) }
-    var weekView by rememberSaveable { mutableStateOf(false) }
-    var onlyMine by rememberSaveable { mutableStateOf(initialMine) }
-    val calm = LocalCalm.current
-    val mine = onlyMine && state.account != null
-    val lists = state.lists[Kind.ANIME]
-    LaunchedEffect(mine) { if (mine && lists == null) state.loadList(Kind.ANIME) }
-    val filtered = if (!mine) week else calendarMine(week, state.mine, (lists as? Load.Done)?.value)
-    Row(
-        Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 4.dp, bottom = 12.dp),
-        Arrangement.SpaceBetween,
-        Alignment.CenterVertically,
-    ) {
-        Text(
-            if (weekView) "${days.first().format(dayName)} – ${days.last().format(dayName)}"
-            else "${days[chosen].format(fullDay)}  •  ${count(R.plurals.watch_order_episodes, filtered.getValue(days[chosen]).size)}",
-            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.account != null) {
-                val colors = MaterialTheme.colorScheme
-                val shape = if (mine) controlShape else cardShape(8.dp)
-                Text(text(R.string.calendar_my_list), Modifier.clip(shape)
-                    .then(if (mine) Modifier.background(colors.secondaryContainer) else Modifier.border(1.dp, colors.outline, shape))
-                    .clickable(role = Role.Checkbox) { onlyMine = !onlyMine }.padding(horizontal = 14.dp, vertical = 7.dp),
-                    color = if (mine) colors.onSecondaryContainer else colors.onSurface, style = MaterialTheme.typography.labelLarge)
-            }
-            Choice(listOf("Day", "Week"), if (weekView) 1 else 0, { weekView = it == 1 })
-        }
+internal fun Week(
+    week: Map<LocalDate, List<Airing>>, state: AppState,
+    initialFilter: Int = PrefManager.getCustomVal("calendarFilter", 0), initialWeek: Boolean = false,
+) = Column(Modifier.fillMaxSize()) {
+    val days = week.keys.sorted()
+    if (days.isEmpty()) return@Column
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) { delay(60_000); value = System.currentTimeMillis() }
     }
-    if (mine && lists !is Load.Done) {
-        if (lists is Load.Failed) Middle { Capsule(text(R.string.retry), true) { state.loadList(Kind.ANIME) } }
-        else Middle { Working() }
+    val today = LocalDate.now()
+    var day by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    val chosen = days.indexOf(LocalDate.ofEpochDay(day)).takeIf { it >= 0 } ?: days.indexOf(today).coerceAtLeast(0)
+    var weekView by rememberSaveable { mutableStateOf(initialWeek) }
+    var filter by rememberSaveable { mutableIntStateOf(initialFilter.coerceIn(0, 2)) }
+    val calm = LocalCalm.current
+    val mine = filter == 1 && state.account != null
+    val dubbed = filter == 2
+    val lists = state.lists[Kind.ANIME]
+    val dubs = state.calendarDubs
+    LaunchedEffect(mine, dubbed) {
+        if (mine && lists == null) state.loadList(Kind.ANIME)
+        if (dubbed && dubs == null) state.loadDubs()
+    }
+    val options = listOf(R.string.all, R.string.calendar_my_list, R.string.calendar_dubbed)
+        .filter { it != R.string.calendar_my_list || state.account != null }
+    val active = if (mine) 1 else if (dubbed) options.lastIndex else 0
+    FlowRow(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 4.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pills(options.map { text(it) to null }, active) {
+            filter = if (options[it] == R.string.calendar_dubbed) 2 else it
+            PrefManager.setCustomVal("calendarFilter", filter)
+        }
+        Choice(listOf(text(R.string.calendar_day), text(R.string.calendar_week)), if (weekView) 1 else 0, { weekView = it == 1 })
+    }
+    if ((mine && lists !is Load.Done) || (dubbed && dubs !is Load.Done)) {
+        val pending = if (mine) lists else dubs
+        if (pending is Load.Failed) Middle { Capsule(text(R.string.retry), true) {
+            if (mine) state.loadList(Kind.ANIME) else state.loadDubs()
+        } } else Middle { Working() }
         return@Column
     }
+    val filtered = when {
+        mine -> calendarMine(week, state.mine, (lists as Load.Done).value)
+        dubbed -> week.mapValues { (_, rows) -> rows.filter { (dubs as Load.Done).value.contains(it.media) } }
+        else -> week
+    }
+    val empty = text(if (mine || dubbed) R.string.calendar_day_empty_filtered else R.string.calendar_day_empty)
     if (weekView) {
-        val today = LocalDate.now()
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = pageStart, end = pageEnd, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -112,7 +128,7 @@ internal fun Week(week: Map<LocalDate, List<Airing>>, state: AppState, initialMi
                         Text("${airing.size}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                     }
                     if (airing.isEmpty()) {
-                        Text(text(R.string.calendar_day_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     } else {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                             items(airing, key = { "${it.media.id} ${it.episode}" }) { item ->
@@ -137,16 +153,78 @@ internal fun Week(week: Map<LocalDate, List<Airing>>, state: AppState, initialMi
             }
         }
     } else {
-        Choice(days.map { it.format(dayName) }, chosen, { chosen = it }, Modifier.padding(start = pageStart, end = pageEnd, bottom = 12.dp))
-        LaunchedEffect(chosen, filtered) { state.artwork = filtered.getValue(days[chosen]).firstOrNull()?.media?.run { banner ?: cover } }
-        AnimatedContent(chosen, Modifier.weight(1f), transitionSpec = { pageChange(targetState.compareTo(initialState), calm) }) { index ->
-            val airing = filtered.getValue(days[index])
-            if (airing.isEmpty()) Middle { Text(text(R.string.calendar_day_empty), style = MaterialTheme.typography.titleMedium) }
-            else CoverGrid {
-                itemsIndexed(airing, key = { _, it -> "${it.media.id} ${it.episode}" }) { order, it ->
-                    CoverCard(it.media, "day $index ${it.episode}", state::open, Modifier.arrives(order), note = Note(null, "${it.at.format(hour)} • ${text(R.string.episode_n_short, it.episode)}"))
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 12.dp)) {
+            val cell = ((maxWidth - 6.dp * (days.size - 1)) / days.size).coerceIn(52.dp, 96.dp)
+            Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+                days.forEachIndexed { at, date ->
+                    val colors = MaterialTheme.colorScheme
+                    val selected = at == chosen
+                    val amount = filtered.getValue(date).size
+                    Column(Modifier.width(cell).clip(cardShape(14.dp))
+                        .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                        .selectable(selected, role = Role.Tab) { day = date.toEpochDay() }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(date.format(dayName), style = MaterialTheme.typography.titleSmall,
+                            color = if (selected) colors.onPrimaryContainer else if (date == today) colors.primary else colors.onSurface)
+                        Text(text(R.string.calendar_day_count, amount), style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                    }
                 }
             }
+        }
+        val date = days[chosen]
+        LaunchedEffect(date, filtered) { state.artwork = filtered.getValue(date).firstOrNull()?.media?.run { banner ?: cover } }
+        AnimatedContent(date, Modifier.weight(1f), transitionSpec = { pageChange(targetState.compareTo(initialState), calm) }) { shown ->
+            val rows = filtered[shown].orEmpty().sortedBy { it.at }
+            if (rows.isEmpty()) Middle { Text(empty, style = MaterialTheme.typography.titleMedium) }
+            else LazyVerticalGrid(GridCells.Adaptive(310.dp), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                fun section(title: String, episodes: List<Airing>) {
+                    if (episodes.isEmpty()) return
+                    item(span = { GridItemSpan(maxLineSpan) }) { RowsHeading("$title  ${episodes.size}") }
+                    itemsIndexed(episodes, key = { _, item -> "${item.media.id} ${item.episode}" }) { _, item ->
+                        CalendarEntry(item, state, now, shown == today)
+                    }
+                }
+                if (shown == today) {
+                    val split = CalendarWeek.splitToday(rows, now) { CalendarWeek.Slot(it.episode, "", it.at.toInstant().toEpochMilli()) }
+                    section(text(R.string.calendar_coming_up), split.comingUp)
+                    section(text(R.string.calendar_aired), split.aired)
+                } else section(shown.format(fullDay), rows)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarEntry(item: Airing, state: AppState, now: Long, today: Boolean) {
+    val media = item.media
+    val colors = MaterialTheme.colorScheme
+    val mine = state.mine[media.id] ?: Mine(media)
+    val delta = item.at.toInstant().toEpochMilli() - now
+    val minutes = (kotlin.math.abs(delta) / 60_000).toInt()
+    val time = item.at.format(hour)
+    val distance = when {
+        minutes == 0 -> text(R.string.time_just_now)
+        delta < 0 && minutes < 60 -> count(R.plurals.time_minutes_ago, minutes)
+        delta < 0 -> count(R.plurals.time_hours_ago, minutes / 60)
+        minutes < 60 -> text(R.string.airing_in_minutes, minutes)
+        else -> text(R.string.airing_in_hours, minutes / 60)
+    }
+    Row(Modifier.fillMaxWidth().clip(cardShape(14.dp)).background(colors.surfaceContainerHigh)
+        .clickable(role = Role.Button) { state.open(media, "calendar ${item.at} ${item.episode}") }.padding(12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box {
+            Small(media.cover, 64.dp, 90.dp, cardShape(10.dp))
+            CoverScore(mine.score, media.meanScore, Modifier.align(Alignment.BottomEnd))
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(if (today) text(R.string.calendar_time_and_distance, time, distance) else time,
+                style = MaterialTheme.typography.labelLarge, color = if (delta <= 0) colors.onSurfaceVariant else colors.primary)
+            Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(text(R.string.episode_n, item.episode), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            if (mine.status != null) Text(if (mine.progress > 0) text(R.string.calendar_on_list_seen, mine.progress)
+                else text(R.string.calendar_on_list), style = MaterialTheme.typography.labelSmall, color = colors.primary)
         }
     }
 }

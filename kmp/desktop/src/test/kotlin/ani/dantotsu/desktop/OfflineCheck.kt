@@ -165,7 +165,7 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     }
 }
 
-private fun testCover(id: Int): ByteArray {
+internal fun testCover(id: Int): ByteArray {
     val canvas = java.awt.image.BufferedImage(320, 480, java.awt.image.BufferedImage.TYPE_INT_RGB)
     val paint = canvas.createGraphics()
     val base = listOf(0x5F3B87, 0x134D6A, 0x962D50)[id - 31]
