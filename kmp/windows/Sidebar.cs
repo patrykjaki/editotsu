@@ -291,6 +291,9 @@ sealed class Sidebar
         mica.Dark = dark;
         var front = dark ? (byte)255 : (byte)0;
         bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Windows.UI.Color.FromArgb(255, front, front, front);
+        // Quieter while another window is in front, but still to be seen on a banner.
+        var quiet = dark ? (byte)0xC8 : (byte)0x50;
+        bar.ButtonInactiveForegroundColor = Windows.UI.Color.FromArgb(255, quiet, quiet, quiet);
         bar.ButtonHoverBackgroundColor = Windows.UI.Color.FromArgb(0x18, front, front, front);
         bar.ButtonPressedBackgroundColor = Windows.UI.Color.FromArgb(0x10, front, front, front);
     }

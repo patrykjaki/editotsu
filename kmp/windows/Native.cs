@@ -52,6 +52,9 @@ static unsafe partial class Native
     /// <summary>The rest of the window is neither seen nor does it take the mouse. Windows keeps the region.</summary>
     public static void ShowOnly(nint window, int width, int height) => SetWindowRgn(window, CreateRectRgn(0, 0, width, height), 1);
 
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int SetCurrentProcessExplicitAppUserModelID(string id);
+
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int MessageBoxW(nint window, string text, string title, uint kind);
 

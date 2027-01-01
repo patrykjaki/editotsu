@@ -21,6 +21,7 @@ static unsafe class Program
     static nint before;
     static delegate* unmanaged<int, int, char*, void> tell;
     static Sidebar? sidebar;
+    static Media? media;
     static DispatcherQueueController? queue;
 
     static int Main(string[] started)
@@ -29,6 +30,8 @@ static unsafe class Program
         Native.LogInto(Path.Combine(Here, "editotsu.log"));
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("Error: " + e.ExceptionObject);
         Environment.CurrentDirectory = Here;
+        // The media panel looks for the shortcut in the start menu that has the same one, and takes the name from it. Before the first window.
+        Native.SetCurrentProcessExplicitAppUserModelID("ani.editotsu.desktop");
         var java = new Thread(() =>
         {
             try
@@ -54,7 +57,7 @@ static unsafe class Program
     {
         if (what == Begin) { Start(); return 0; }
         // WinUI's windows go with this one, and Java may still want something of them.
-        if (what == Destroy) { sidebar?.Leave(); sidebar = null; }
+        if (what == Destroy) { sidebar?.Leave(); sidebar = null; media = null; }
         var answer = Native.CallWindowProcW(before, asked, what, first, second);
         if (sidebar == null) return answer;
         try
@@ -78,6 +81,9 @@ static unsafe class Program
             Native.ShowMessagesToWinUI();
             source = new DesktopWindowXamlSource();
             sidebar = new Sidebar(window, source, Say);
+            // The sidebar is fine without it.
+            try { media = new Media(window, Say); }
+            catch (Exception e) { Log("Media: " + e); }
             Say(Word.Ready);
         }
         catch (Exception e)
@@ -116,14 +122,14 @@ static unsafe class Program
         var words = new string(text);
         queue?.DispatcherQueue.TryEnqueue(() =>
         {
-            try { sidebar?.Obey((Order)order, number, words); }
+            try { if ((Order)order == Order.Media) media?.Show(words); else sidebar?.Obey((Order)order, number, words); }
             catch (Exception e) { Log($"WinUI: {(Order)order}: {e}"); }
         });
     }
 }
 
 /// <summary>What Java is told. The same order as in WinFrame.kt.</summary>
-enum Word { Ready, Failed, Chosen, Back, Fold, About, Typed, Left, Taken, Sent, Leave, Key }
+enum Word { Ready, Failed, Chosen, Back, Fold, About, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace }
 
 /// <summary>What Java wants. The same order as in WinFrame.kt.</summary>
-enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest }
+enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media }
