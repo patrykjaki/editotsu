@@ -397,11 +397,11 @@ private fun windowsSuggestions(to: File, state: AppState) {
             listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release).forEach { scene.sendPointerEvent(it, spot, timeMillis = at / 1_000_000, button = PointerButton.Primary.takeIf { _ -> it != PointerEventType.Move }); frames(2) }
         }
         frames(60)
-        press(80f, 78f); frames(200)
+        press(80f, 62f); frames(200)
         to.resolve("suggestions-$mode.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
         check(state.suggestions.any { it.title != null } && state.suggestions.last().title == null) { "offers ${state.suggestions}" }
         if (mode == Look.LIGHT) {
-            press(192f, 78f); frames(30)
+            press(192f, 62f); frames(30)
             check(state.tab == Tab.ANIME && state.suggestions.isNotEmpty()) { "the cross didn't empty the field: ${state.tab}, ${state.suggestions.size}" }
             to.resolve("suggestions-empty.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
         }

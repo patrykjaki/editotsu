@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
@@ -464,7 +465,10 @@ fun FluentSearch(state: AppState, modifier: Modifier) {
                     if (words.isEmpty()) Text(text(R.string.search), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     field()
                 }
-                if (focused && words.isNotEmpty()) SystemIcon(Icons.Close, Modifier.clip(CONTROL).clickable(onClickLabel = text(R.string.clear)) { words = ""; state.suggest("") }.pointerHoverIcon(PointerIcon.Default), colors.onSurfaceVariant, 12)
+                // It leaves the focus where it is: without it the cross would be gone before the button is let go.
+                if (focused && words.isNotEmpty()) Box(
+                    Modifier.size(24.dp).clip(CONTROL).focusProperties { canFocus = false }.clickable(onClickLabel = text(R.string.clear), role = Role.Button) { words = ""; state.suggest("") }.pointerHoverIcon(PointerIcon.Default), Alignment.Center,
+                ) { SystemIcon(Icons.Close, Modifier, colors.onSurfaceVariant, 12) }
                 SystemIcon(Icons.Search, Modifier, colors.onSurfaceVariant, 14)
             }
         }
