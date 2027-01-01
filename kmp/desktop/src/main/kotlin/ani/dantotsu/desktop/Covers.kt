@@ -132,8 +132,8 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
         )
         fun page(direction: Int) = scope.launch { row.turn(direction, calm) }
         val middle = pictures / 2 - 16.dp
-        Arrow(Icons.Back, "Earlier", hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
-        Arrow(Icons.Back, "More", hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
+        Arrow(Icons.Back, text(R.string.previous), hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
+        Arrow(Icons.Back, text(R.string.next), hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
     }
 }
 
@@ -244,7 +244,7 @@ fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridS
 
 @Composable
 fun MediaGrid(listing: Listing<Media>, place: String, open: Open) = Loaded(listing.load, listing::next) { media ->
-    if (media.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
+    if (media.isEmpty()) return@Loaded Middle { Text(text(R.string.search_empty_title), style = MaterialTheme.typography.titleMedium) }
     val grid = rememberLazyGridState()
     CoverGrid(grid) { itemsIndexed(media, key = { _, it -> it.id }) { index, it -> CoverCard(it, place, open, Modifier.arrives(if (index < 20) index else 0)) } }
     AsksForMore(listing, grid)

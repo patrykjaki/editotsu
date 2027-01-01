@@ -198,8 +198,8 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
             }
         }
         if (titles.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
-            Arrow(Icons.Back, "Earlier", hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
-            Arrow(Icons.Back, "More", hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
+            Arrow(Icons.Back, text(R.string.previous), hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
+            Arrow(Icons.Back, text(R.string.next), hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }
     }
 }

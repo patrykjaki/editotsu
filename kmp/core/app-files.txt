@@ -169,6 +169,7 @@ eu/kanade/tachiyomi/animesource/AnimeCatalogueSource.kt
 eu/kanade/tachiyomi/animesource/AnimeSource.kt
 eu/kanade/tachiyomi/animesource/AnimeSourceFactory.kt
 eu/kanade/tachiyomi/animesource/ConfigurableAnimeSource.kt
+eu/kanade/tachiyomi/animesource/UnmeteredSource.kt
 eu/kanade/tachiyomi/animesource/model/AnimeFilter.kt
 eu/kanade/tachiyomi/animesource/model/AnimeFilterList.kt
 eu/kanade/tachiyomi/animesource/model/AnimeUpdateStrategy.kt
@@ -206,6 +207,7 @@ eu/kanade/tachiyomi/source/CatalogueSource.kt
 eu/kanade/tachiyomi/source/ConfigurableSource.kt
 eu/kanade/tachiyomi/source/MangaSource.kt
 eu/kanade/tachiyomi/source/SourceFactory.kt
+eu/kanade/tachiyomi/source/UnmeteredSource.kt
 eu/kanade/tachiyomi/source/anime/AnimeSourceKey.kt
 eu/kanade/tachiyomi/source/model/Filter.kt
 eu/kanade/tachiyomi/source/model/FilterList.kt

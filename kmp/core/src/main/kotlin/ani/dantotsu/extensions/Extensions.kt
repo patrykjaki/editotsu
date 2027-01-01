@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import net.dongliu.apk.parser.ApkFile
 import org.w3c.dom.Element
-import suwayomi.tachidesk.manga.impl.util.BytecodeEditor
 
 /**
  * The extensions made for Android, on a computer. Each stays as the file it came as, in the app's own folder.
@@ -105,6 +104,9 @@ object Extensions {
     private val animePrefixes = listOf("tachiyomi", "tachiyomix", "aniyomi", "aniyomix").map { "$it.animeextension" }
     private const val MANGA_PREFIX = "tachiyomi.extension"
 
+    /** Goes up when the translation changes, so that what an older one made is made anew. */
+    private const val TRANSLATION = 2
+
     private fun load(apk: File): Loaded = ApkFile(apk).use { parsed ->
         val meta = parsed.apkMeta
         val about = metaData(parsed.manifestXml)
@@ -120,7 +122,7 @@ object Extensions {
         val known = if (animeClasses != null) lib != null && lib.toInt() in ExtensionLibs.ANIME_LIB_VERSION_MIN..ExtensionLibs.ANIME_LIB_VERSION_MAX else lib != null && lib in ExtensionLibs.MANGA_LIB_VERSION_MIN..ExtensionLibs.MANGA_LIB_VERSION_MAX + 0.09
         if (lib == null || !known) throw IOException("Made for version ${lib ?: version} of the interface, which isn't supported")
 
-        val jar = File(jars, "${meta.packageName}-${meta.versionCode}-${sum(apk)}.jar")
+        val jar = File(jars, "${meta.packageName}-${meta.versionCode}-${sum(apk)}-$TRANSLATION.jar")
         if (!jar.exists()) {
             jars.listFiles { file -> file.name.startsWith("${meta.packageName}-") }.orEmpty().forEach { it.delete() }
             translate(apk, jar)
@@ -149,6 +151,10 @@ object Extensions {
         }
     }
 
+    /** Why an extension couldn't be added, in one line: Java adds pages of code to some of its reasons. */
+    fun reason(problem: Throwable): String =
+        problem.message?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim() ?: problem.javaClass.simpleName
+
     private fun language(all: List<String>) = all.distinct().let { if (it.size > 1) "all" else it.firstOrNull().orEmpty() }
 
     private fun sum(file: File) = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).take(8).joinToString("") { "%02x".format(it) }
@@ -175,7 +181,7 @@ object Extensions {
             half.delete()
             throw IOException("Couldn't translate ${apk.name}")
         }
-        BytecodeEditor.fixAndroidClasses(half.toPath())
+        AndroidNames.putInto(half.toPath())
         Files.move(half.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
     }
 }

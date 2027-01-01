@@ -60,18 +60,18 @@ fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
     val owner = remember { Any() }
     val latest by rememberUpdatedState(set)
     val density = LocalDensity.current.density
-    val page = LocalPage.current?.transition
+    val around = listOfNotNull(LocalPage.current?.transition, LocalPart.current?.transition)
     val sheet = LocalSheet.current
     var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var moved by remember { mutableIntStateOf(0) }
     var real by remember { mutableStateOf(false) }
-    val rests = (page == null || page.currentState == EnterExitState.Visible && page.targetState == EnterExitState.Visible) &&
+    val rests = around.all { it.currentState == EnterExitState.Visible && it.targetState == EnterExitState.Visible } &&
         openSheets == (sheet?.level ?: 0) && (sheet == null || !sheet.motion.shown.isRunning && sheet.motion.shown.value == 1f)
     LaunchedEffect(rests, moved) {
         if (real) {
             real = false
-            // The drawn one first, so that there is no moment without any.
-            withFrameNanos {}
+            // The drawn one first, so that there is no moment without any: on screen only once the next frame is through.
+            repeat(2) { withFrameNanos {} }
         }
         // Also what an earlier turn, stopped halfway, left there.
         chrome.takeToggle(owner)

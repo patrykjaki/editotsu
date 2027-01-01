@@ -72,7 +72,7 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
         ) {
             if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
             else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            Text(account?.name ?: "Sign in", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(account?.name ?: text(R.string.account_login), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { state.openSettings() }, Alignment.Center) {
             Icon(Icons.Settings, text(R.string.settings), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -85,4 +85,4 @@ fun BackButton(state: AppState, behind: HazeState) = Box(
     Modifier.padding(start = pageStart, top = 12.dp).size(36.dp).glass(behind)
         .clickable(role = Role.Button) { state.back() },
     Alignment.Center,
-) { Icon(Icons.Back, contentDescription = "Back", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) }
+) { Icon(Icons.Back, contentDescription = text(R.string.back), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) }

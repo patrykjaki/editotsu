@@ -180,7 +180,7 @@ fun Chosen(filters: Filters, modifier: Modifier = Modifier) {
                 }
             }
             if (set.size > 1) Box(Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = filters.clear).padding(horizontal = 10.dp), Alignment.Center) {
-                Text("Clear all", color = colors.primary, style = MaterialTheme.typography.labelLarge)
+                Text(text(R.string.reset_filters), color = colors.primary, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

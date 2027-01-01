@@ -164,7 +164,7 @@ private fun EpisodeCard(episode: WatchTitle.Shown, list: EpisodeList, modifier: 
             Row(Modifier.align(Alignment.BottomStart).padding(8.dp), Arrangement.spacedBy(6.dp)) {
                 Mark(episode.number)
                 if (episode.filler) Mark(text(R.string.filler), colors.tertiary, colors.onTertiary)
-                if (next) Mark("Up next", colors.primary, colors.onPrimary)
+                if (next) Mark(text(R.string.up_next), colors.primary, colors.onPrimary)
             }
             if (seen) Icon(Icons.Check, text(R.string.mark_watched), Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp), tint = Color.White)
             if (share != null && !seen) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(share).height(3.dp).background(colors.primary))

@@ -123,9 +123,9 @@ object ExtensionStores {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    put(it.packageName, e.message ?: e.toString())
+                    put(it.packageName, Extensions.reason(e))
                 } catch (e: LinkageError) {
-                    put(it.packageName, e.toString())
+                    put(it.packageName, Extensions.reason(e))
                 }
             }
         }

@@ -123,7 +123,7 @@ fun FullCalendar(open: () -> Unit) = Row(
     Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = open).padding(start = 10.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
 ) {
     val color = MaterialTheme.colorScheme.primary
-    Text("Full calendar", color = color, style = MaterialTheme.typography.labelLarge)
+    Text(text(R.string.release_calendar), color = color, style = MaterialTheme.typography.labelLarge)
     Icon(Icons.Back, contentDescription = null, Modifier.size(12.dp).rotate(180f), tint = color)
 }
 

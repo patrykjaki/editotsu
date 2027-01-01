@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -62,7 +61,7 @@ fun User.face(state: AppState) = Face(id, name, pfp, null, "user") { state.openP
 /** People or studios, page after page. */
 @Composable
 fun FaceGrid(listing: Listing<Face>) = Loaded(listing.load, listing::next) { faces ->
-    if (faces.isEmpty()) return@Loaded Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
+    if (faces.isEmpty()) return@Loaded Middle { Text(text(R.string.search_empty_title), style = MaterialTheme.typography.titleMedium) }
     val grid = rememberLazyGridState()
     LazyVerticalGrid(
         GridCells.Adaptive(FACE_WIDTH), Modifier.fillMaxSize(), grid,

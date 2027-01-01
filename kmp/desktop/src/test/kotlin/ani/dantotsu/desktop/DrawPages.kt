@@ -96,6 +96,15 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    // Whether Java takes every class of some extensions: -Papk=one.apk:another.apk
+    if (args.getOrNull(2) == "classes") {
+        val extensions = File(args[1], "extensions").apply { deleteRecursively() }
+        androidNames()
+        ani.dantotsu.extensions.Extensions.start(extensions)
+        args[3].split(':').forEach { println("added ${ani.dantotsu.extensions.Extensions.add(File(it))}") }
+        everyClassHolds(File(extensions, "translated"))
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "stores") {
         ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
         stores(state, look, File(args[3]), ::draw)
@@ -175,6 +184,7 @@ fun main(args: Array<String>) {
     draw("settings-system-light", 1180, 760) { SettingsPage(state) }
     state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
     draw("settings-light", 1200, 600) { SettingsPage(state) }
+    settingsChange(to, state)
     if (args.getOrNull(2) == "settings") exitProcess(0)
     state.change(look)
     val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
@@ -304,6 +314,18 @@ fun main(args: Array<String>) {
 }
 
 /** Two fingers go away, come back and go away for good without a pause: the page below has to be there soon after. */
+/** One part of the settings for another: one picture for each of the first frames. */
+private fun settingsChange(to: File, state: AppState) {
+    state.settingsPart = Part.HOME
+    val scene = ImageComposeScene(1180, 760, Density(1f)) { EditotsuTheme(state.look, mac = true) { Surface(Modifier.fillMaxSize()) { SettingsPage(state) } } }
+    var at = 0L
+    fun frame() = scene.render(at).also { at += 16_000_000L }
+    repeat(60) { frame().close() }
+    state.settingsPart = Part.EXTENSIONS
+    repeat(12) { to.resolve("settings-change-%02d.png".format(it)).writeBytes(checkNotNull(frame().encodeToData()).bytes) }
+    scene.close()
+}
+
 private fun swipe(to: File, state: AppState) {
     val app = ImageComposeScene(1180, 780, Density(1f), coroutineContext = Turns) { EditotsuTheme(state.look, mac = true) { App(state, systemSidebar = false) } }
     var at = 0L

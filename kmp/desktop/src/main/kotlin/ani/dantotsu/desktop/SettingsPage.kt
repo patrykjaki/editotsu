@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -85,13 +87,16 @@ fun SettingsPage(state: AppState) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd)) {
         var chosen by state::settingsPart
         val calm = LocalCalm.current
+        val density = LocalDensity.current
         if (maxWidth >= 640.dp) Row {
             Column(
                 Modifier.width(210.dp).padding(top = PAGE_TOP), Arrangement.spacedBy(2.dp),
             ) { Text(text(R.string.settings), Modifier.padding(start = 10.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineMedium); Part.entries.forEach { PartRow(it, it == (chosen ?: Part.APPEARANCE), 38.dp) { chosen = it } } }
-            AnimatedContent(chosen ?: Part.APPEARANCE, Modifier.weight(1f), transitionSpec = { pageChange(0, calm) }) { Details(it, state, back = null) }
+            AnimatedContent(chosen ?: Part.APPEARANCE, Modifier.weight(1f), transitionSpec = { swap(calm, density) }) { part ->
+                CompositionLocalProvider(LocalPart provides this) { Details(part, state, back = null) }
+            }
         } else AnimatedContent(chosen, transitionSpec = { pageChange(if (targetState != null) 1 else -1, calm) }) { part ->
-            if (part != null) Details(part, state) { chosen = null }
+            if (part != null) CompositionLocalProvider(LocalPart provides this) { Details(part, state) { chosen = null } }
             else Column(Modifier.fillMaxSize().padding(top = PAGE_TOP), Arrangement.spacedBy(4.dp)) {
                 Text(text(R.string.settings), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
                 Part.entries.forEach { PartRow(it, false, 52.dp) { chosen = it } }

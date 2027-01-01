@@ -13,7 +13,7 @@ internal class ExtensionClassLoader(jar: File, private val ours: ClassLoader) :
     override fun loadClass(name: String, resolve: Boolean): Class<*> = synchronized(getClassLoadingLock(name)) {
         val found = findLoadedClass(name)
             ?: runCatching { getPlatformClassLoader().loadClass(name) }.getOrNull()
-            ?: runCatching { findClass(name) }.getOrNull()
+            ?: try { findClass(name) } catch (_: ClassNotFoundException) { null }
             ?: ours.loadClass(name)
         if (resolve) resolveClass(found)
         found

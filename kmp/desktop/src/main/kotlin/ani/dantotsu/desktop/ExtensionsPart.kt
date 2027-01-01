@@ -134,9 +134,9 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                problems[entry.packageName] = e.message ?: e.toString()
+                problems[entry.packageName] = Extensions.reason(e)
             } catch (e: LinkageError) {
-                problems[entry.packageName] = e.toString()
+                problems[entry.packageName] = Extensions.reason(e)
             }
         }
     }
@@ -163,9 +163,9 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
                                         Extensions.add(file)
                                         null
                                     } catch (e: Exception) {
-                                        "${file.name}: ${e.message}"
+                                        "${file.name}: ${Extensions.reason(e)}"
                                     } catch (e: LinkageError) {
-                                        "${file.name}: $e"
+                                        "${file.name}: ${Extensions.reason(e)}"
                                     }
                                 }
                             }
@@ -247,7 +247,7 @@ private fun ExtensionRow(entry: ListedExtension, working: Boolean, problem: Stri
                 !entry.installed -> Capsule(text(R.string.extensions_row_install), true, onClick = bringIn)
                 else -> {
                     if (entry.offer != null) Capsule(text(R.string.extensions_row_update), true, colors.primary, colors.onPrimary, onClick = bringIn)
-                    Twice(text(R.string.extensions_row_uninstall), entry.packageName) { scope.launch(Dispatchers.IO) { Extensions.remove(entry.packageName) } }
+                    Twice(text(R.string.extensions_row_uninstall), text(R.string.extensions_uninstall_title, entry.name), entry.packageName) { scope.launch(Dispatchers.IO) { Extensions.remove(entry.packageName) } }
                 }
             }
         }
@@ -257,11 +257,11 @@ private fun ExtensionRow(entry: ListedExtension, working: Boolean, problem: Stri
 
 /** Does it only when it is pressed again: what it takes away may not be easy to get back. */
 @Composable
-private fun Twice(name: String, of: Any, act: () -> Unit) {
+private fun Twice(name: String, question: String, of: Any, act: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var asked by remember(of) { mutableStateOf(false) }
     LaunchedEffect(asked) { if (asked) { delay(SURE_MS); asked = false } }
-    if (asked) Capsule("Sure?", true, colors.error, colors.onError) { asked = false; act() }
+    if (asked) Capsule(question, true, colors.error, colors.onError) { asked = false; act() }
     else Capsule(name, true, front = colors.error) { asked = true }
 }
 
@@ -275,7 +275,7 @@ internal fun Repositories(type: MediaType, all: List<ExtensionStores.Repository>
     var problem by remember { mutableStateOf<String?>(null) }
     var asked by remember { mutableStateOf(offered?.address) }
     fun ask() {
-        problem = RepositoryAddress.problem(typed, type) ?: "This repository is already added.".takeIf { ExtensionStores.has(typed, type) }
+        problem = RepositoryAddress.problem(typed, type) ?: text(R.string.onboarding_repo_already_added).takeIf { ExtensionStores.has(typed, type) }
         if (problem == null) asked = typed
     }
     Sheet(sheet, {}) {
@@ -316,7 +316,7 @@ internal fun Repositories(type: MediaType, all: List<ExtensionStores.Repository>
                             Icon(Icons.Browser, text(R.string.repo_open_website), Modifier.size(18.dp), tint = colors.onSurfaceVariant)
                         }
                     }
-                    Twice(text(R.string.remove), one.address) { ExtensionStores.remove(one) }
+                    Twice(text(R.string.remove), text(R.string.rem_repository), one.address) { ExtensionStores.remove(one) }
                 }
             }
         }

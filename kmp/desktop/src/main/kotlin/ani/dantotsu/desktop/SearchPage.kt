@@ -57,7 +57,7 @@ fun SearchPage(state: AppState, ownField: Boolean) {
 @Composable
 private fun Everything(state: AppState) {
     val all = (state.everything as? Load.Done)?.value ?: return
-    if (all.isEmpty()) return Middle { Text("No results", style = MaterialTheme.typography.titleMedium) }
+    if (all.isEmpty()) return Middle { Text(text(R.string.search_empty_title), style = MaterialTheme.typography.titleMedium) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("anime") { CoverRow(text(R.string.anime), all.anime, "search all anime", state::open) }
         item("manga") { CoverRow(text(R.string.manga), all.manga, "search all manga", state::open) }

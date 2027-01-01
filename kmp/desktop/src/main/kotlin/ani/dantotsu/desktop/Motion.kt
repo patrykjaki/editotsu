@@ -67,11 +67,15 @@ fun <T> wobbling(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.5f, stiffne
 /** For colours and fading, which never go past their goal. */
 fun <T> fading(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness = 700f)
 
+/** Pages have no back of their own. So the old one is gone before the new one can be read, or their words lie over each other. */
+private const val GONE_MS = 60
+private fun leaving() = fadeOut(tween(GONE_MS, easing = LinearEasing))
+private fun arriving() = fadeIn(tween(150, GONE_MS))
+
 /** [forward] is 1 into something, -1 back out of it and 0 to something beside it. */
 fun pageChange(forward: Int, calm: Boolean): ContentTransform = when {
     calm -> fadeIn(fading()) togetherWith fadeOut(fading())
-    forward == 0 -> (fadeIn(fading()) + scaleIn(moving(), 0.95f) + slideInVertically(moving()) { it / 24 }) togetherWith
-        fadeOut(spring(stiffness = 2000f))
+    forward == 0 -> (arriving() + scaleIn(moving(), 0.95f) + slideInVertically(moving()) { it / 24 }) togetherWith leaving()
     // Into something: it comes closer from the front, what was there steps back; out of it the other way round.
     else -> (fadeIn(fading()) + scaleIn(moving(), 1f - 0.07f * forward)) togetherWith
         (fadeOut(fading()) + scaleOut(moving(), 1f + 0.05f * forward))
@@ -91,12 +95,21 @@ const val SWIPE_MS = 300
 fun AnimatedContentTransitionScope<*>.beside(right: Boolean, calm: Boolean, density: Density): ContentTransform {
     if (calm) return fadeIn(tween(150)) togetherWith fadeOut(tween(150))
     fun way(far: Dp) = with(density) { far.roundToPx() } * if (right) 1 else -1
-    return (fadeIn(tween(150)) + slideInHorizontally(spring(0.88f, 480f)) { way(18.dp) }) togetherWith (fadeOut(tween(80)) + slideOutHorizontally(tween(80)) { -way(12.dp) })
+    return (arriving() + slideInHorizontally(spring(0.88f, 480f)) { way(18.dp) }) togetherWith (leaving() + slideOutHorizontally(tween(GONE_MS)) { -way(12.dp) })
+}
+
+/** One part of a page for another, under a heading that stays where it is. */
+fun swap(calm: Boolean, density: Density): ContentTransform {
+    val comes = if (calm) arriving() else arriving() + slideInVertically(spring(0.88f, 480f)) { with(density) { 8.dp.roundToPx() } }
+    return comes togetherWith leaving()
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalShared = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalPage = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** The same for a part of a page that changes by itself. */
+val LocalPart = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /** The same cover on two pages: it travels and grows from one to the other. */
 @OptIn(ExperimentalSharedTransitionApi::class)

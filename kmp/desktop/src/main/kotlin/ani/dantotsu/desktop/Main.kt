@@ -261,14 +261,14 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         }
     }
     Menu("Go") {
-        Item("Back", enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
+        Item(text(R.string.back), enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
         Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
-        Item("Browse Anime") { state.browse(Kind.ANIME) }
-        Item("Browse Manga") { state.browse(Kind.MANGA) }
+        Item(text(R.string.browse_anime)) { state.browse(Kind.ANIME) }
+        Item(text(R.string.browse_manga)) { state.browse(Kind.MANGA) }
     }
     Menu("Title") {
         val shown = state.opened.lastOrNull() as? Opened.Title
-        Item("Edit List Entry", enabled = shown != null && state.account != null, shortcut = command(Key.E)) { state.editShown() }
+        Item(text(R.string.cover_hold_edit), enabled = shown != null && state.account != null, shortcut = command(Key.E)) { state.editShown() }
     }
     Menu("Account") {
         state.account?.let { accountActions(it, state).forEach { (name, _, act) -> Item(name) { act() } } }
