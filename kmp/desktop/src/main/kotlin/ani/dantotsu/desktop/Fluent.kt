@@ -187,7 +187,9 @@ fun Icon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Mo
     val letters = rememberTextMeasurer(1)
     Spacer(modifier.size(24.dp).clearAndSetSemantics { if (contentDescription != null) { this.contentDescription = contentDescription; role = Role.Image } }.drawBehind {
         // Icons don't grow with the system's text size.
-        val high = (size.minDimension * GLYPH).toSp()
+        val px = size.minDimension * GLYPH
+        if (px < 1f) return@drawBehind
+        val high = px.toSp()
         val drawn = letters.measure(Char(glyph).toString(), TextStyle(tint, high, fontFamily = drawings, lineHeight = high), softWrap = false)
         drawText(drawn, topLeft = Offset((size.width - drawn.size.width) / 2, (size.height - drawn.size.height) / 2))
     })
