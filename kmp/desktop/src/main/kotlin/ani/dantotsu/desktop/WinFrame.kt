@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import ani.dantotsu.R
+import ani.dantotsu.media.anime.WatchedEpisode
 import java.awt.Component
 import java.awt.Container
 import java.awt.EventQueue
@@ -43,10 +44,10 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -85,6 +86,10 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         when (word) {
             Word.READY -> {
                 send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.extensions_more_options), text(R.string.search), text(R.string.settings), "Fold sidebar", text(R.string.about)).joinToString("\n"))
+                val base = windowSystem
+                windowSystem = object : WindowSystem by base {
+                    override fun mediaSession(now: MediaNow?, controls: MediaControls?) = media(now, controls)
+                }
                 ready(this)
             }
             Word.FAILED -> failed(number != 0)
@@ -104,6 +109,8 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
             Word.SENT -> state.searchAnywhere(text)
             Word.LEAVE -> leaves(number != 0)
             Word.KEY -> press(number)
+            Word.MEDIA -> controls?.press(number)
+            Word.MEDIA_PLACE -> controls?.seekTo(number.toLong())
         }
     }
 
@@ -112,6 +119,28 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         val page = window.mostRecentFocusOwner ?: return
         val held = when (key) { KeyEvent.VK_ESCAPE -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(page, KeyEvent(page, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, punctuation[key] ?: key, KeyEvent.CHAR_UNDEFINED))
+    }
+
+    private var controls: MediaControls? = null
+
+    /** Windows' media panel and the media keys. A jump needs no word of its own: the place is told again right after it. */
+    private fun media(now: MediaNow?, controls: MediaControls?) {
+        this.controls = controls
+        send(Order.MEDIA, text = now?.run {
+            listOf(playing, positionMs, durationMs, rate, canNext, canPrevious, title, subtitle, artwork.orEmpty()).joinToString("\n") { "$it".replace('\n', ' ') }
+        }.orEmpty())
+    }
+
+    /** The numbers are Windows' own, of SystemMediaTransportControlsButton. */
+    private fun MediaControls.press(button: Int) = when (button) {
+        0 -> play()
+        1 -> pause()
+        2 -> stop()
+        4 -> seekBy(WatchedEpisode.seekSeconds * 1000L)
+        5 -> seekBy(WatchedEpisode.seekSeconds * -1000L)
+        6 -> next()
+        7 -> previous()
+        else -> {}
     }
 
     /** In pixels; 0 where there is none, as beside a video. */
