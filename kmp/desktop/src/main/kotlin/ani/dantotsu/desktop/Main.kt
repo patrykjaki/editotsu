@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
@@ -175,6 +176,8 @@ internal fun ApplicationScope.Editotsu() {
             val shortcut = when {
                 event.key == Key.Escape -> fun(): Boolean { return chrome == null && state.stopSuggesting() || state.panel.leave() || state.back() }
                 event.key == Key.DirectionLeft && event.isAltPressed && chrome == null -> state::back
+                // AltGr comes with Ctrl and Alt on Windows, but it writes letters: ę is AltGr and E.
+                Windows.here && event.awtEventOrNull?.isAltGraphDown == true -> null
                 // On a Mac the menu bar has the others.
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
@@ -185,7 +188,7 @@ internal fun ApplicationScope.Editotsu() {
                     Key.E -> fun(): Boolean { return state.editShown() }
                     Key.I -> state::togglePanel.takeIf { event.isAltPressed }
                     Key.Minus -> fun(): Boolean { state.zoomBy(1 / 1.1f); return true }
-                    Key.F -> fun(): Boolean { if (!focusFluentSearch()) state.select(Tab.SEARCH); return true }
+                    Key.F -> fun(): Boolean { if (titleBar.frame?.search() != true && !focusFluentSearch()) state.select(Tab.SEARCH); return true }
                     else -> null
                 }
             }
@@ -204,7 +207,7 @@ internal fun ApplicationScope.Editotsu() {
             window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
         }
         chrome?.let { Menus(state, place, it) }
-        LaunchedEffect(window) { titleBar.take(window.windowHandle) }
+        LaunchedEffect(window) { titleBar.take(window, state) }
         // A Mac does it by itself, in the shape of the video.
         val floats = state.watching?.small == true && state.onVideo
         LaunchedEffect(window, chrome, floats) {
@@ -258,7 +261,7 @@ internal fun ApplicationScope.Editotsu() {
         val inFront = LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
         EditotsuTheme(state.look, mac = chrome != null, taste = state.taste) {
-            Feed(state, chrome)
+            Feed(state, chrome ?: titleBar.frame)
             val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface
             val words = MaterialTheme.colorScheme.onSurface
             LaunchedEffect(surface, words) {

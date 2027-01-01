@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import ani.dantotsu.util.Logger
@@ -37,6 +38,13 @@ class TitleBar(ours: Boolean = false) {
     var held by mutableStateOf<Spot?>(null)
         private set
 
+    /** WinUI's sidebar with Windows' own title bar, once it is there. */
+    var frame by mutableStateOf<WinFrame?>(null)
+        private set
+    /** True where nothing of it is drawn here: [frame] is there, or still on its way. */
+    var framed by mutableStateOf(Windows.here && WinFrame.offered)
+        private set
+
     /** In pixels of the window: the strip, the window's buttons, and what else in the strip takes the mouse. */
     @Volatile var strip = Rect.Zero
     val buttons = mutableStateMapOf<Spot, Rect>()
@@ -55,8 +63,18 @@ class TitleBar(ours: Boolean = false) {
     private var frameBefore = MemorySegment.NULL
     private val before = ConcurrentHashMap<Long, MemorySegment>()
 
+    /** Leaves the strip to WinUI where the app was started with it. Without, or if that fails, the app draws it. */
+    fun take(window: ComposeWindow, state: AppState) {
+        fun draw(plain: Boolean) { framed = false; if (!plain) take(window.windowHandle) }
+        if (!framed) return draw(plain = false)
+        runCatching { WinFrame(state, window, ready = { frame = it; ours = true }, failed = ::draw) }.onFailure {
+            Logger.log("WinUI: $it")
+            draw(plain = false)
+        }
+    }
+
     /** Takes the strip over. If Windows doesn't let it, everything stays as it was. */
-    fun take(handle: Long) {
+    private fun take(handle: Long) {
         if (!Windows.here || ours || System.getProperty("editotsu.titlebar") == "system") return
         runCatching {
             window = MemorySegment.ofAddress(handle)
