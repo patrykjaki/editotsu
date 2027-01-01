@@ -248,7 +248,7 @@ private fun ReviewCard(review: Query.Review, state: AppState) {
 private enum class Section(val label: Int) {
     EPISODES(R.string.eps),
     CHAPTERS(R.string.chaps),
-    SONGS(R.string.theme_section_openings),
+    SONGS(R.string.nav_themes),
     COMMENTS(R.string.comments),
     REVIEWS(R.string.reviews),
     CAST(R.string.characters),

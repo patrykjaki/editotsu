@@ -40,6 +40,8 @@ import ani.dantotsu.connections.anilist.api.User
 import ani.dantotsu.connections.anilist.api.UserAvatar
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.media.Media
+import ani.dantotsu.animethemes.*
+import androidx.compose.foundation.lazy.LazyColumn
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import java.awt.Color
@@ -109,6 +111,22 @@ fun main(args: Array<String>) {
         to.resolve("$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
         scene.close()
         println("drew $name")
+    }
+
+    if (args.getOrNull(2) == "songs") {
+        val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false))
+        songs.load = Load.Failed("offline")
+        draw("retry", 1100, 360, frames = 20) { LazyColumn { songs(songs) } }
+        val versions = (1..2).map { v ->
+            val video = ThemeVideoUiModel(v, "fixture-$v", 1080, true, null, null, null, false, "1080p")
+            ThemeVersionUiModel(v, v, if (v == 1) "1-6" else "7-12", false, false, listOf(video))
+        }
+        val op = ThemeUiModel(1, "OP", 1, "OP 1", "Rain on the harbour", "Made Up Band", versions)
+        val ed = op.copy(themeId = 2, type = "ED", displayTag = "ED 1", songTitle = "Lights out")
+        songs.load = Load.Done(AnimeThemesData(31, "band", listOf(op), listOf(ed)))
+        songs.selections[2] = 2
+        draw("songs", 1100, 400, frames = 20) { LazyColumn { songs(songs) } }
+        exitProcess(0)
     }
 
     if (args.getOrNull(2) == "about") {

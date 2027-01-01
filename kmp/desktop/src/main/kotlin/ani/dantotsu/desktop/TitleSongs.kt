@@ -1,7 +1,6 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,26 +25,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
-import ani.dantotsu.animethemes.AnimeThemeVideoSelector
-import ani.dantotsu.animethemes.AnimeThemesData
-import ani.dantotsu.animethemes.AnimeThemesRepository
-import ani.dantotsu.animethemes.StandaloneAtomicFileWriter
-import ani.dantotsu.animethemes.ThemePlaybackPreferences
-import ani.dantotsu.animethemes.ThemeUiModel
-import ani.dantotsu.animethemes.ThemeVideoVariant
+import ani.dantotsu.animethemes.*
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
+import androidx.compose.runtime.mutableStateMapOf
 import ani.dantotsu.desktop.player.Mpv
 import ani.dantotsu.media.Media
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.snackString
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** Holds AnimeThemes lookup state and inline audio preview playback for one title page. */
 internal class SongsState(val media: Media) {
@@ -55,8 +50,18 @@ internal class SongsState(val media: Media) {
     var paused by mutableStateOf(false)
     private var mpv: Mpv? = null
 
-    fun play(theme: ThemeUiModel) {
-        val url = bestAudioOrVideo(theme) ?: return snackString(text(R.string.theme_error_named, theme.songTitle))
+    var attempt by mutableIntStateOf(0)
+    val selections = mutableStateMapOf<Int, Int>()
+    val preferences = ThemePlaybackPreferences(
+        resolution = ResolutionPref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredResolution)),
+        source = SourcePref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredSource)),
+        credits = CreditsPref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredCredits)),
+        subtitles = SubtitlesPref.fromInt(PrefManager.getVal(PrefName.AnimeThemesPreferredSubtitles)),
+    )
+
+    fun play(theme: ThemeUiModel, track: ThemeTrack?) {
+        if (track == null) return snackString(text(R.string.theme_error_named, theme.songTitle))
+        val url = track.audioUrl?.takeIf(String::isNotBlank) ?: track.url
         if (playingId == theme.themeId && mpv != null) {
             paused = !paused
             mpv?.set("pause", if (paused) "yes" else "no")
@@ -98,33 +103,7 @@ internal class SongsState(val media: Media) {
         mpv = null
     }
 
-    fun bestVideoUrl(theme: ThemeUiModel): String? = pickVariant(theme)?.videoUrl
-    private fun bestAudioOrVideo(theme: ThemeUiModel): String? = pickVariant(theme)?.let { it.audioUrl?.takeIf(String::isNotBlank) ?: it.videoUrl }
 
-    private fun pickVariant(theme: ThemeUiModel): ThemeVideoVariant? {
-        val variants = theme.alternateVersions.flatMap { version ->
-            version.videos.map { video ->
-                ThemeVideoVariant(
-                    videoId = video.videoId,
-                    videoUrl = video.videoUrl,
-                    audioUrl = video.audioUrl,
-                    resolution = video.resolution,
-                    isCreditless = video.isCreditless,
-                    source = video.source,
-                    overlap = video.overlap,
-                    tags = video.tags,
-                    isSubbed = video.isSubbed,
-                    entryVersion = version.version,
-                    episodes = version.episodes,
-                    isSpoiler = version.isSpoiler,
-                    isNsfw = version.isNsfw,
-                    displayLabel = video.badgeLabel,
-                    warningType = ani.dantotsu.animethemes.ThemeWarningType.NONE,
-                )
-            }
-        }
-        return AnimeThemeVideoSelector.selectPreferredVideo(variants, ThemePlaybackPreferences())
-    }
 }
 
 private val themesRepository by lazy {
@@ -134,12 +113,15 @@ private val themesRepository by lazy {
 @Composable
 internal fun rememberSongs(media: Media): SongsState {
     val songs = remember(media.id) { SongsState(media) }
-    LaunchedEffect(media.id) {
+    LaunchedEffect(media.id, songs.attempt) {
         if (songs.load is Load.Done) return@LaunchedEffect
         songs.load = Load.Loading
         songs.load = try {
-            val data = withContext(Dispatchers.IO) { themesRepository.getThemesForMedia(media) }
-            Load.Done(data)
+            when (val result = themesRepository.lookupShared(media.id, media.idMAL, forceRefresh = songs.attempt > 0).await()) {
+                is ThemesLookup.Found -> Load.Done(result.data)
+                ThemesLookup.NoMatch -> Load.Done(null)
+                ThemesLookup.Failed -> Load.Failed(text(R.string.failed_to_load))
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -157,6 +139,15 @@ internal fun LazyListScope.songs(songs: SongsState) {
             Row(Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Working(28.dp)
                 Text(text(R.string.anime_themes_loading), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        return
+    }
+    if (songs.load is Load.Failed) {
+        item("songs-retry") {
+            Row(Modifier.padding(start = pageStart, end = pageEnd, top = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Text(text(R.string.failed_to_load), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Round(Icons.Refresh, text(R.string.retry)) { songs.attempt++ }
             }
         }
         return
@@ -224,11 +215,13 @@ private fun PlainSongRow(tag: String, line: String) {
 private fun SongCard(theme: ThemeUiModel, songs: SongsState) {
     val active = songs.playingId == theme.themeId
     val isPlaying = active && !songs.paused
-    val entry = theme.alternateVersions.firstOrNull()
-    val video = entry?.videos?.firstOrNull()
-    val videoUrl = songs.bestVideoUrl(theme)
+    val choice = remember(theme, songs) { ThemeQueue.choice(theme, songs.preferences) }
+    val selected = songs.selections[theme.themeId] ?: 0
+    val track = choice?.versions?.getOrNull(selected - 1) ?: choice?.auto
+    val entry = theme.alternateVersions.find { it.entryId == track?.entryId }
+    val video = entry?.videos?.find { it.videoUrl == track?.url }
     Row(
-        Modifier.padding(start = pageStart, end = pageEnd, bottom = 8.dp).fillMaxWidth().card { songs.play(theme) },
+        Modifier.padding(start = pageStart, end = pageEnd, bottom = 8.dp).fillMaxWidth().card { songs.play(theme, track) },
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
     ) {
@@ -254,7 +247,7 @@ private fun SongCard(theme: ThemeUiModel, songs: SongsState) {
             }
             val meta = listOfNotNull(
                 theme.artistDisplay.takeIf(String::isNotBlank),
-                entry?.episodes?.takeIf(String::isNotBlank)?.let { "Ep. $it" },
+                entry?.episodes?.takeIf(String::isNotBlank)?.let { text(R.string.episode_n, it) },
                 video?.badgeLabel?.takeIf(String::isNotBlank),
                 text(R.string.theme_flag_spoiler).takeIf { entry?.isSpoiler == true },
             ).joinToString(" • ")
@@ -262,12 +255,13 @@ private fun SongCard(theme: ThemeUiModel, songs: SongsState) {
                 Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (videoUrl != null) {
-            Box(
-                Modifier.clip(controlShape).clickable(role = Role.Button) { openLinkInBrowser(videoUrl) }.padding(horizontal = 10.dp, vertical = 6.dp),
-            ) {
-                Text("Video", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+        if (choice != null && choice.versions.size > 1) {
+            Picker(listOf(text(R.string.theme_opt_auto)) + choice.versions.map { "v${it.version}" }, selected,
+                modifier = Modifier.semantics { contentDescription = text(R.string.theme_versions_action, theme.displayTag, theme.songTitle) }) { index ->
+                if (active && index != selected) songs.stop()
+                songs.selections[theme.themeId] = index
             }
         }
+        if (track != null) Round(Icons.Browser, text(R.string.video)) { openLinkInBrowser(track.url) }
     }
 }
