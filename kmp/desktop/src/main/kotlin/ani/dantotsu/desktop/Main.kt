@@ -206,6 +206,16 @@ internal fun ApplicationScope.Editotsu() {
             listOf("fullWindowContent", "transparentTitleBar").forEach { window.rootPane.putClientProperty("apple.awt.$it", true) }
             window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
         }
+        // A Mac has its own way.
+        val videoShape = remember(window) {
+            if (!Windows.here) null else VideoShape(window, titleBar).also { shape ->
+                val base = windowSystem
+                windowSystem = object : WindowSystem by base {
+                    override fun videoShape(wide: Double) = shape.set(wide)
+                    override val fitsVideo get() = shape.fits
+                }
+            }
+        }
         chrome?.let { Menus(state, place, it) }
         LaunchedEffect(window) { titleBar.take(window, state) }
         // A Mac does it by itself, in the shape of the video.
@@ -214,11 +224,14 @@ internal fun ApplicationScope.Editotsu() {
             chrome?.float(floats) ?: run {
                 if (floats) large = window.bounds else if (large == null) return@run
                 window.isAlwaysOnTop = floats
-                window.minimumSize = if (floats) Dimension(320, 180) else Dimension(640, 480)
+                // In the shape of the video it has its own smallest size.
+                videoShape?.settle()
+                if (videoShape?.fits != true) window.minimumSize = if (floats) Dimension(320, 180) else Dimension(640, 480)
                 if (floats) {
                     val room = window.graphicsConfiguration.bounds
                     val edge = window.toolkit.getScreenInsets(window.graphicsConfiguration)
-                    window.setBounds(room.x + room.width - edge.right - 440 - 20, room.y + room.height - edge.bottom - 248 - 20, 440, 248)
+                    val high = videoShape?.high(440) ?: 248
+                    window.setBounds(room.x + room.width - edge.right - 440 - 20, room.y + room.height - edge.bottom - high - 20, 440, high)
                 } else { large?.let { window.bounds = it }; large = null }
             }
         }

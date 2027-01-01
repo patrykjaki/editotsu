@@ -192,6 +192,12 @@ interface WindowSystem {
     /** Keeps the screen on while something plays. */
     fun keepAwake(on: Boolean)
 
+    /** The window takes the shape of a video, [wide] times as wide as high, and its own again with 0. */
+    fun videoShape(wide: Double) = Unit
+
+    /** True while the window has the video's shape, so that there is nothing to scale. */
+    val fitsVideo: Boolean get() = false
+
     /** Shows a system notification. */
     fun notify(id: String, title: String, body: String) = Unit
 
