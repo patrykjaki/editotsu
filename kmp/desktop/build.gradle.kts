@@ -114,3 +114,34 @@ tasks.register("testClasspath") {
     inputs.files(path)
     doLast { println(path.asPath) }
 }
+
+/** What the app needs on Windows, whatever system this is: everything of its own, with Windows' part of Skia. */
+val windowsParts by configurations.creating {
+    extendsFrom(configurations.implementation.get(), configurations.runtimeOnly.get())
+    attributes {
+        attributeProvider(Usage.USAGE_ATTRIBUTE, provider { objects.named<Usage>(Usage.JAVA_RUNTIME) })
+        attribute(org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.attribute, org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm)
+    }
+    exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-arm64")
+}
+dependencies { windowsParts(compose.desktop.windows_x64) }
+
+/**
+ * A folder to unpack and start on Windows, for tests. Java goes into its java folder and libmpv-2.dll into resources: by whoever
+ * tests it, or here with -PwindowsJava=unpacked JRE for Windows and -PwindowsMpv=folder with libmpv-2.dll
+ */
+tasks.register<Zip>("windowsZip") {
+    archiveFileName = "Editotsu-windows-test.zip"
+    destinationDirectory = layout.buildDirectory
+    isZip64 = true
+    into("Editotsu") {
+        from("src/main/windows") { exclude(".gitattributes") }
+        into("app") {
+            from(tasks.jar, windowsParts)
+            // Different libraries can have files of the same name. In Gradle's store the folder around each is its checksum.
+            eachFile { name = "${name.removeSuffix(".jar")}-${file.parentFile.name.take(8)}.jar" }
+        }
+        findProperty("windowsJava")?.let { java -> into("java") { from(java) } }
+        findProperty("windowsMpv")?.let { mpv -> into("resources") { from(mpv) } }
+    }
+}

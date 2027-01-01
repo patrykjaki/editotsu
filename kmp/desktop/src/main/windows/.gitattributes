@@ -1,0 +1,3 @@
+# Windows reads its start files reliably only with its own line ends.
+*.bat -text
+*.txt -text

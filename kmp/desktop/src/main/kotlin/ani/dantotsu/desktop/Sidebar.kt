@@ -39,9 +39,11 @@ private val WINDOW_BUTTONS = 44.dp
 
 @Composable
 fun Sidebar(state: AppState, behind: HazeState) = Column(
-    Modifier.padding(8.dp).width(SIDEBAR_WIDTH - 16.dp).fillMaxHeight()
+    // Floating glass is Apple's. Elsewhere the sidebar is a part of the window, below its title bar.
+    (if (LocalMac.current) Modifier.padding(8.dp).width(SIDEBAR_WIDTH - 16.dp).fillMaxHeight()
         .glass(behind, RoundedCornerShape(18.dp))
         .padding(start = 10.dp, end = 10.dp, top = WINDOW_BUTTONS, bottom = 10.dp)
+    else Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(8.dp))
         .selectableGroup(),
     verticalArrangement = Arrangement.spacedBy(2.dp),
 ) {

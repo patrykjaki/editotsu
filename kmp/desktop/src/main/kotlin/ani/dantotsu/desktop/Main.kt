@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -11,9 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -23,6 +27,10 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isBackPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
@@ -47,12 +55,18 @@ import java.awt.Desktop
 import java.awt.Dimension
 import java.io.File
 import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 
-fun main() {
+fun main(vararg started: String) {
+    val link = started.firstOrNull().orEmpty()
+    val app = OneApp(dataFolder().resolve("running"))
+    // Elsewhere the system makes sure by itself that there is only one.
+    if (Windows.here && app.tell(link)) return
     // Dark window parts with the dark theme. Read once, before the first window.
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.laf.useScreenMenuBar", "true")
@@ -66,6 +80,11 @@ fun main() {
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
         Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
     }
+    if (Windows.here) {
+        runCatching { app.listen { links.trySend(it) } }
+        if (link.isNotEmpty()) links.trySend(link)
+        System.getProperty("editotsu.folder")?.let { folder -> thread(name = "link names", isDaemon = true) { runCatching { Windows.claimLinks(File(folder).canonicalFile) } } }
+    }
     application { Editotsu() }
 }
 
@@ -75,6 +94,8 @@ private val links = Channel<String>(4, BufferOverflow.DROP_OLDEST)
 /** The folder holds the login: other users of the computer can't look inside. */
 private fun File.onlyForMe() {
     mkdirs()
+    // Windows keeps the folder of each user from the others by itself.
+    if (Windows.here) return
     setReadable(false, false); setWritable(false, false); setExecutable(false, false)
     setReadable(true, true); setWritable(true, true); setExecutable(true, true)
 }
@@ -102,12 +123,15 @@ private fun dataFolder(): File {
     }.resolve("Editotsu")
 }
 
+private fun systemsColour() = if (Windows.here) Windows.accent() else MacChrome.systemColour()
+
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
-    remember { MacChrome.systemColour()?.let { systemColour = Color(it) } }
+    remember { systemsColour()?.let { systemColour = Color(it) } }
     remember {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
             Desktop.getDesktop().setPreferencesHandler { state.openSettings() }
@@ -150,6 +174,7 @@ private fun ApplicationScope.Editotsu() {
         onPreviewKeyEvent = { event ->
             val shortcut = when {
                 event.key == Key.Escape -> fun(): Boolean { return state.panel.leave() || state.back() }
+                event.key == Key.DirectionLeft && event.isAltPressed && chrome == null -> state::back
                 // On a Mac the menu bar has the others.
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
                 else -> when (event.key) {
@@ -182,11 +207,13 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             for (link in links) {
                 if (link.startsWith("editotsu://anilist")) state.signedIn(link)
-                else repositoryIn(link)?.let {
+                // Started a second time without a link, the window only comes to the front.
+                else if (link.isNotEmpty()) repositoryIn(link)?.let {
                     state.offeredRepository = it
                     state.openSettings(Part.EXTENSIONS)
                 }
                 window.toFront()
+                window.isMinimized = false
                 if (Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) Desktop.getDesktop().requestForeground(true)
             }
         }
@@ -232,11 +259,15 @@ private fun ApplicationScope.Editotsu() {
         focus = LocalFocusManager.current
         // Whoever changes the Mac's colour comes back from its settings.
         val inFront = LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(inFront) { MacChrome.systemColour()?.let { systemColour = Color(it) } }
+        LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
         LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
             val surface = MaterialTheme.colorScheme.surface
+            val words = MaterialTheme.colorScheme.onSurface
+            LaunchedEffect(surface, words) {
+                if (Windows.here) Windows.paintTitleBar(window.windowHandle, dark = surface.luminance() < 0.5f, surface.toArgb(), words.toArgb())
+            }
             LaunchedEffect(chrome, primary, surface) {
                 chrome?.tint(primary.toArgb(), surface.toArgb())
                 // What shows at the edges for a moment while the window is made larger.
@@ -245,7 +276,12 @@ private fun ApplicationScope.Editotsu() {
             }
             CompositionLocalProvider(LocalCalm provides calm, LocalChrome provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
                 LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: LocalContextMenuRepresentation.current),
-            ) { App(state, systemSidebar = chrome != null) }
+            ) {
+                // The button under the thumb of many mice.
+                Box(Modifier.onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { if (it.buttons.isBackPressed) state.back() }) {
+                    App(state, systemSidebar = chrome != null)
+                }
+            }
         }
     }
 }

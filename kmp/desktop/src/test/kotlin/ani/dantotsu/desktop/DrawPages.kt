@@ -72,6 +72,11 @@ fun main(args: Array<String>) {
         banner(to, state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "windows") {
+        windowsParts(to)
+        for (dark in listOf(true, false)) windowsLook(to, state, dark)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "swipe") {
         swipe(to, state)
         exitProcess(0)
@@ -328,6 +333,37 @@ private fun settingsChange(to: File, state: AppState) {
     state.settingsPart = Part.EXTENSIONS
     repeat(12) { to.resolve("settings-change-%02d.png".format(it)).writeBytes(checkNotNull(frame().encodeToData()).bytes) }
     scene.close()
+}
+
+/** The whole window as it is where the system adds nothing but a title bar. */
+private fun windowsLook(to: File, state: AppState, dark: Boolean) {
+    state.settingsPart = Part.HOME
+    state.openSettings()
+    val look = state.look.copy(mode = if (dark) Look.DARK else Look.LIGHT)
+    val scene = ImageComposeScene(1475, 975, Density(1.25f)) { EditotsuTheme(look, mac = false) { App(state, systemSidebar = false) } }
+    repeat(90) { scene.render(it * 16_000_000L).close(); Thread.sleep(6) }
+    to.resolve("windows-${if (dark) "dark" else "light"}.png").writeBytes(checkNotNull(scene.render(1_500_000_000L).encodeToData()).bytes)
+    scene.close()
+}
+
+private fun windowsParts(to: File) {
+    check(windowsColour(0xFF0078D7.toInt()) == 0xD77800)
+    check(accentIn("\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\DWM\r\n    AccentColor    REG_DWORD    0xffd77800\r\n") == 0xFF0078D7.toInt())
+    check(accentIn("ERROR: The system was unable to find the specified registry key or value.") == null)
+    val command = linkCommand("C:\\My Apps\\Editotsu", "C:\\My Apps\\Editotsu\\java")
+    check(command.startsWith("\"C:\\My Apps\\Editotsu\\java\\bin\\javaw.exe\" ") && command.endsWith(" \"%1\"")) { command }
+    // A second start gives its link to the first, also after one that ended without tidying up.
+    val file = File.createTempFile("one", "").apply { delete() }
+    val heard = java.util.concurrent.LinkedBlockingQueue<String>()
+    check(!OneApp(file).tell("early"))
+    file.writeText("left behind")
+    check(!OneApp(file).tell("early"))
+    OneApp(file).listen(heard::add)
+    listOf("editotsu://one", "").forEach {
+        check(OneApp(file).tell(it))
+        check(heard.poll(2, java.util.concurrent.TimeUnit.SECONDS) == it)
+    }
+    println("the Windows parts hold")
 }
 
 private fun swipe(to: File, state: AppState) {

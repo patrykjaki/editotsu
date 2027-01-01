@@ -52,7 +52,7 @@ class Mpv(
 
     init {
         // mpv reads numbers with a point and refuses to start in a language that writes them with a comma.
-        Arena.ofConfined().use { Native.setLocale.invoke(Native.NUMBERS, it.allocateFrom("C")) as MemorySegment }
+        Arena.ofConfined().use { Native.setLocale?.invoke(Native.NUMBERS, it.allocateFrom("C")) as MemorySegment? }
         handle = Native.create.invoke() as MemorySegment
         if (handle == MemorySegment.NULL) throw IOException("mpv didn't start")
         (mapOf("vo" to "libmpv", "config" to "no", "terminal" to "no", "osc" to "no", "osd-level" to "0", "input-default-bindings" to "no",
@@ -269,7 +269,8 @@ class Mpv(
 
         /** The number of LC_NUMERIC, which systems don't agree on. */
         val NUMBERS = if (System.getProperty("os.name") == "Linux") 1 else 4
-        val setLocale = linker.downcallHandle(linker.defaultLookup().findOrThrow("setlocale"), FunctionDescriptor.of(ADDRESS, JAVA_INT, ADDRESS))
+        /** Not everywhere among what Java finds by itself. */
+        val setLocale = linker.defaultLookup().find("setlocale").orElse(null)?.let { linker.downcallHandle(it, FunctionDescriptor.of(ADDRESS, JAVA_INT, ADDRESS)) }
 
         private fun function(name: String, shape: FunctionDescriptor) =
             linker.downcallHandle((library ?: throw IOException("mpv isn't installed")).findOrThrow(name), shape)

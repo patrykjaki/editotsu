@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,6 +86,11 @@ fun Modifier.glass(
     shape: RoundedCornerShape = CAPSULE,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
 ): Modifier {
+    // Only Apple's systems have glass. Elsewhere the same things are solid, with a thin edge.
+    if (!LocalMac.current) {
+        val colors = MaterialTheme.colorScheme
+        return clip(shape).background(tint.compositeOver(colors.surfaceContainerHigh)).border(1.dp, colors.outlineVariant, shape)
+    }
     return clip(shape).hazeGlass(HazeInput.Backdrop(behind), GlassStyle.regular.then { shape(shape); tint(tint) })
 }
 
