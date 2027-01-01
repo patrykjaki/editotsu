@@ -37,8 +37,11 @@ import SwiftUI
     static let settingsButton: Int32 = -4
     var tint = Color.accentColor
     weak var window: NSWindow?
+    /// How large everything is, 1 for the usual size: in a small window the sidebar shrinks together with the page.
+    var size: CGFloat = 1
     /// Everything that lies over the page.
     var overlays: [NSView] = []
+    var resizes: NSObjectProtocol?
     var search: (String) -> Void = { _ in }
     var submit: (String) -> Void = { _ in }
     var takeSuggestion: (Int32) -> Void = { _ in }
@@ -90,16 +93,17 @@ struct SidebarView: View {
     let chrome = Chrome.shared
     @FocusState private var searching: Bool
     @State private var gear = 0
-    private let rowHeight: CGFloat = 38
+    private var size: CGFloat { chrome.size }
+    private var rowHeight: CGFloat { 38 * size }
     @Environment(\.accessibilityReduceMotion) private var calm
 
     var body: some View {
         VStack(spacing: 0) {
-            searchField.padding(.bottom, 16)
+            searchField.padding(.bottom, 16 * size)
             VStack(spacing: 0) { ForEach(chrome.items) { row($0) } }
                 .background(alignment: .top) {
                     // One piece that runs from row to row.
-                    RoundedRectangle(cornerRadius: 10).fill(chrome.tint.opacity(0.16))
+                    RoundedRectangle(cornerRadius: 10 * size).fill(chrome.tint.opacity(0.16))
                         .frame(height: rowHeight)
                         .offset(y: rowHeight * CGFloat(chrome.lastSelected))
                         .opacity(chrome.selected < 0 ? 0 : 1)
@@ -109,8 +113,8 @@ struct SidebarView: View {
                 HStack(spacing: 2) {
                     accountRow(account.name, account.picture)
                     Button { gear += 1; chrome.select(Chrome.settingsButton) } label: {
-                        Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(.secondary)
-                            .modifier(Move(symbol: "gearshape", turn: calm ? 0 : gear)).frame(width: 36, height: 44).contentShape(.rect)
+                        MovingIcon(name: "gear", chosen: false, turn: calm ? 0 : gear).tint(.secondary)
+                            .frame(width: 20 * size).frame(width: 36 * size, height: 44 * size).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .help("Settings")
@@ -118,12 +122,13 @@ struct SidebarView: View {
                 }
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 10 * size)
+        // Below the window's buttons, which stay as large as they are.
         .padding(.top, 52)
-        .padding(.bottom, 10)
+        .padding(.bottom, 10 * size)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassEffect(.regular, in: .rect(cornerRadius: 18))
-        .padding(8)
+        .padding(8 * size)
         .tint(chrome.tint)
         .onChange(of: chrome.focusSearch) { searching = true }
         .onChange(of: chrome.leaveSearch) { searching = false }
@@ -152,9 +157,9 @@ struct SidebarView: View {
                     .buttonStyle(.plain).accessibilityLabel("Clear")
             }
         }
-        .font(.system(size: 13))
-        .padding(.horizontal, 9)
-        .frame(height: 28)
+        .font(.system(size: 13 * size))
+        .padding(.horizontal, 9 * size)
+        .frame(height: 28 * size)
         .background(.quaternary, in: .capsule)
         .overlay { Capsule().inset(by: -1.5).stroke(chrome.tint.opacity(0.7), lineWidth: 3).opacity(searching ? 1 : 0) }
         .animation(.snappy(duration: 0.18), value: searching)
@@ -165,16 +170,16 @@ struct SidebarView: View {
     /// Who is signed in, at the bottom as in the App Store. Pressed, it offers what can be done with the account.
     private func accountRow(_ name: String, _ picture: URL?) -> some View {
         Button { chrome.select(Chrome.accountRow) } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: 9 * size) {
                 AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
                     Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
-                }.frame(width: 28, height: 28).clipShape(.circle)
-                Text(name.isEmpty ? "Sign In" : name).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                }.frame(width: 28 * size, height: 28 * size).clipShape(.circle)
+                Text(name.isEmpty ? "Sign In" : name).font(.system(size: 13 * size, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 8)
-            .frame(height: 44)
-            .background(chrome.tint.opacity(chrome.selected == Chrome.accountRow ? 0.16 : 0), in: .rect(cornerRadius: 10))
+            .padding(.horizontal, 8 * size)
+            .frame(height: 44 * size)
+            .background(chrome.tint.opacity(chrome.selected == Chrome.accountRow ? 0.16 : 0), in: .rect(cornerRadius: 10 * size))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -184,76 +189,23 @@ struct SidebarView: View {
         let chosen = chrome.selected == item.id
         return Button {
             // At once: the page itself may take a moment.
-            withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { chrome.selected = item.id }
+            withAnimation(.smooth(duration: 0.32)) { chrome.selected = item.id }
             chrome.select(item.id)
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: item.symbol).symbolVariant(chosen ? .fill : .none).contentTransition(.symbolEffect(.replace.offUp))
-                    .font(.system(size: 17, weight: .light)).foregroundStyle(.tint)
-                    .modifier(Move(symbol: item.symbol, turn: calm ? 0 : chrome.choices[item.id, default: 0])).frame(width: 22)
-                Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium)).transaction { $0.animation = nil }
+            HStack(spacing: 8 * size) {
+                MovingIcon(name: item.symbol, chosen: chosen, turn: calm ? 0 : chrome.choices[item.id, default: 0]).frame(width: 22 * size)
+                Text(item.label).font(.system(size: 13 * size, weight: chosen ? .bold : .medium)).transaction { $0.animation = nil }
                 Spacer(minLength: 0)
                 if let count = chrome.counts[item.id], count > 0 {
-                    Text("\(count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+                    Text("\(count)").font(.system(size: 13 * size)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 8 * size)
             .frame(height: rowHeight)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
-    }
-}
-
-/// What an icon does when it is chosen: each moves like the thing it shows.
-@available(macOS 26.0, *)
-private struct Move: ViewModifier {
-    let symbol: String
-    /// Goes up by one each time.
-    let turn: Int
-
-    func body(content: Content) -> some View {
-        switch symbol {
-        case let name where name.hasPrefix("bell"):
-            // Rings, hanging from its top.
-            swings(content, from: .top, by: [18, -15, 10, -6])
-        case let name where name.hasPrefix("movieclapper"):
-            // Claps.
-            swings(content, from: .bottomLeading, by: [-16, 5])
-        case let name where name.hasPrefix("books"):
-            content.symbolEffect(.wiggle.left.byLayer, options: .nonRepeating, value: turn)
-        case let name where name.hasPrefix("book"):
-            // Closes halfway and opens again.
-            content.keyframeAnimator(initialValue: 1.0, trigger: turn) { $0.scaleEffect(x: $1, y: 1 + (1 - $1) * 0.12) } keyframes: { _ in
-                CubicKeyframe(0.45, duration: 0.14)
-                SpringKeyframe(1, duration: 0.5, spring: .bouncy(duration: 0.35, extraBounce: 0.2))
-            }
-        case let name where name.hasPrefix("calendar"):
-            // A page is torn off.
-            content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.rotation3DEffect(.degrees($1), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6) } keyframes: { _ in
-                CubicKeyframe(-58, duration: 0.15)
-                SpringKeyframe(0, duration: 0.5, spring: .bouncy(duration: 0.35, extraBounce: 0.15))
-            }
-        case "gearshape":
-            // Shrinks, and turns while it grows back.
-            content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.scaleEffect(1 - 0.55 * sin(.pi * min($1, 1))).rotationEffect(.degrees(180 * $1)) } keyframes: { _ in
-                MoveKeyframe(0)
-                SpringKeyframe(1, duration: 0.7, spring: .bouncy(duration: 0.55))
-            }
-        default:
-            // One part after the other: the cards of a stack, two people talking, the house and its door.
-            content.symbolEffect(.bounce.up.byLayer, options: .speed(1.1), value: turn)
-        }
-    }
-
-    private func swings(_ content: Content, from anchor: UnitPoint, by degrees: [Double]) -> some View {
-        content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.rotationEffect(.degrees($1), anchor: anchor) } keyframes: { _ in
-            KeyframeTrack {
-                for degree in degrees { CubicKeyframe(degree, duration: 0.1) }
-                SpringKeyframe(0, duration: 0.35, spring: .bouncy(duration: 0.3))
-            }
-        }
     }
 }
 
@@ -336,7 +288,7 @@ struct BackView: View {
     var body: some View {
         if chrome.canGoBack {
             Button { chrome.back() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 15, weight: .semibold)).frame(width: 36, height: 36).contentShape(.circle)
+                Image(systemName: "chevron.left").font(.system(size: 15 * chrome.size, weight: .semibold)).frame(width: 36 * chrome.size, height: 36 * chrome.size).contentShape(.circle)
             }
             .buttonStyle(.plain)
             .modifier(RoundGlass())
@@ -354,7 +306,7 @@ struct PanelButton: View {
     var body: some View {
         if !chrome.panel.isEmpty {
             Button { chrome.select(Chrome.panelButton) } label: {
-                Image(systemName: chrome.panel).font(.system(size: 15, weight: .medium)).contentTransition(.symbolEffect(.replace)).frame(width: 36, height: 36).contentShape(.circle)
+                Image(systemName: chrome.panel).font(.system(size: 15 * chrome.size, weight: .medium)).contentTransition(.symbolEffect(.replace)).frame(width: 36 * chrome.size, height: 36 * chrome.size).contentShape(.circle)
             }
             .buttonStyle(.plain)
             .modifier(RoundGlass())
@@ -666,7 +618,7 @@ public func toggleTake(id: Int32) {
 /// `items` holds a line per item: label, tab, symbol name. False when this macOS has no glass to offer.
 @_cdecl("editotsu_chrome_attach")
 public func attach(
-    title: UnsafePointer<CChar>, items: UnsafePointer<CChar>, sidebarWidth: Double, backX: Double,
+    title: UnsafePointer<CChar>, items: UnsafePointer<CChar>, sidebarWidth: Double, backX: Double, usualWidth: Double, usualHeight: Double, leastSize: Double,
     onSelect: @escaping @convention(c) (Int32) -> Void, onBack: @escaping @convention(c) () -> Void,
     onSearch: @escaping @convention(c) (UnsafePointer<CChar>) -> Void, onPick: @escaping @convention(c) (Int32) -> Void,
     onSwipe: @escaping @convention(c) (Double, Bool) -> Void, onPinch: @escaping @convention(c) (Double) -> Void,
@@ -710,8 +662,6 @@ public func attach(
             let sidebar = Overlay(rootView: SidebarView())
             sidebar.safeAreaRegions = []
             sidebar.sizingOptions = []
-            sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: frame.bounds.height)
-            sidebar.autoresizingMask = [.height]
             frame.addSubview(sidebar, positioned: .above, relativeTo: content)
             Switches.shared.content = content
 
@@ -723,28 +673,40 @@ public func attach(
                 return CGSize(width: SuggestionsView.width, height: CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 2 * SuggestionsView.edge)
             }
             // Right under the search field, with room for the glass's shadow around it.
-            let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 8 + 2 * SuggestionsView.edge + 2 * room, top = 91 - room
-            suggestions.frame = NSRect(x: 18 - room, y: frame.isFlipped ? top : frame.bounds.height - top - tall, width: SuggestionsView.widest + 2 * room, height: tall)
-            suggestions.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
+            let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 8 + 2 * SuggestionsView.edge + 2 * room, wide = SuggestionsView.widest + 2 * room
             frame.addSubview(suggestions, positioned: .above, relativeTo: sidebar)
 
             let back = Overlay(rootView: BackView())
             back.safeAreaRegions = []
             back.sizingOptions = []
             back.active = { chrome.canGoBack }
-            let y = frame.isFlipped ? 8 : frame.bounds.height - 44
-            back.frame = NSRect(x: backX, y: y, width: 36, height: 36)
-            back.autoresizingMask = frame.isFlipped ? [.maxYMargin] : [.minYMargin]
             frame.addSubview(back)
 
             let panel = Overlay(rootView: PanelButton())
             panel.safeAreaRegions = []
             panel.sizingOptions = []
             panel.active = { !chrome.panel.isEmpty }
-            panel.frame = NSRect(x: frame.bounds.width - 48, y: frame.isFlipped ? 12 : frame.bounds.height - 48, width: 36, height: 36)
-            panel.autoresizingMask = frame.isFlipped ? [.minXMargin, .maxYMargin] : [.minXMargin, .minYMargin]
             frame.addSubview(panel)
             chrome.overlays = [sidebar, suggestions, back, panel]
+
+            /// Everything over the page at the size that fits the window, counted as the page does it.
+            func place() {
+                let all = frame.bounds.size
+                let size = min(max(min(all.width / usualWidth, all.height / usualHeight), leastSize), 1)
+                if chrome.size != size { chrome.size = size }
+                func put(_ view: NSView, x: CGFloat, top: CGFloat, width: CGFloat, height: CGFloat) {
+                    view.frame = NSRect(x: x, y: frame.isFlipped ? top : all.height - top - height, width: width, height: height)
+                }
+                put(sidebar, x: 0, top: 0, width: sidebarWidth * size, height: all.height)
+                // Right under the field: below the window's buttons, its own height and a small gap.
+                put(suggestions, x: 18 * size - room, top: 52 + 36 * size + 3 - room, width: wide, height: tall)
+                put(back, x: backX * size, top: 8 * size, width: 36 * size, height: 36 * size)
+                put(panel, x: all.width - 48 * size, top: 12 * size, width: 36 * size, height: 36 * size)
+            }
+            place()
+            chrome.resizes = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: nil) { _ in
+                MainActor.assumeIsolated { place() }
+            }
         }
     }
     return true
@@ -754,7 +716,7 @@ public func attach(
 public func update(selected: Int32, canGoBack: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async {
-        if Chrome.shared.selected != selected { withAnimation(.bouncy(duration: 0.4, extraBounce: 0.1)) { Chrome.shared.selected = selected } }
+        if Chrome.shared.selected != selected { withAnimation(.smooth(duration: 0.32)) { Chrome.shared.selected = selected } }
         if selected >= 0 { Chrome.shared.query = "" }
         withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
     }
@@ -822,6 +784,63 @@ public func watching(on: Bool) {
             if on { chrome.window?.makeFirstResponder(chrome.window?.contentView) } else { showWindowButtons(true) }
         }
     }
+}
+
+/// Keeps the window in the shape of the video. Not on the whole screen, which has its own.
+@available(macOS 26.0, *)
+@MainActor final class VideoShape {
+    static let shared = VideoShape()
+    private var shape = 0.0
+    private var before: (size: NSSize, least: NSSize)?
+    private var told: [NSObjectProtocol] = []
+
+    func set(_ new: Double) {
+        guard let window = Chrome.shared.window, new != shape else { return }
+        shape = new
+        if told.isEmpty {
+            told = [(NSWindow.willEnterFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, true)].map { name, fits in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { _ in
+                    MainActor.assumeIsolated { fits ? self.fit(window) : self.free(window) }
+                }
+            }
+        }
+        if !window.styleMask.contains(.fullScreen) { fit(window) }
+    }
+
+    private func free(_ window: NSWindow) { window.resizeIncrements = NSSize(width: 1, height: 1) }
+
+    private func fit(_ window: NSWindow) {
+        guard shape > 0 else {
+            free(window)
+            guard let old = before else { return }
+            before = nil
+            window.minSize = old.least
+            return resize(window, to: old.size)
+        }
+        if before == nil { before = (window.frame.size, window.minSize) }
+        window.minSize = NSSize(width: 480, height: 480 / shape)
+        window.aspectRatio = NSSize(width: shape, height: 1)
+        let room = window.screen?.visibleFrame.size ?? window.frame.size
+        let wide = min(window.frame.width, room.width, room.height * shape)
+        resize(window, to: NSSize(width: wide.rounded(), height: (wide / shape).rounded()))
+    }
+
+    /// Around its middle, and never off the screen.
+    private func resize(_ window: NSWindow, to size: NSSize) {
+        let old = window.frame
+        var new = NSRect(x: old.midX - size.width / 2, y: old.midY - size.height / 2, width: size.width, height: size.height)
+        if let room = window.screen?.visibleFrame {
+            new.origin.x = max(room.minX, min(new.minX, room.maxX - new.width))
+            new.origin.y = max(room.minY, min(new.minY, room.maxY - new.height))
+        }
+        window.setFrame(new.integral, display: true)
+    }
+}
+
+@_cdecl("editotsu_chrome_video_shape")
+public func videoShape(wide: Double) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { VideoShape.shared.set(wide) } }
 }
 
 @MainActor private func showWindowButtons(_ shown: Bool) {

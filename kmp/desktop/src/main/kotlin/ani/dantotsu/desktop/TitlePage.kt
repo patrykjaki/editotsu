@@ -74,7 +74,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
     val section = sections[(state.sections[media.id] ?: 0).coerceIn(sections.indices)]
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Banner(media.banner ?: media.cover, 360.dp, list) {
                     Row(

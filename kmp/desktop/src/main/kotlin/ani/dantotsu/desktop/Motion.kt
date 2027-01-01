@@ -120,15 +120,6 @@ fun rememberJourney(key: String): SharedTransitionScope.SharedContentState? {
     return if (LocalPage.current == null || LocalCalm.current) null else with(shared) { rememberSharedContentState(key) }
 }
 
-/** How much one sees of what belongs to something that travels but stays where it is: nothing while it is away. */
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-fun whileHome(journey: SharedTransitionScope.SharedContentState?): () -> Float {
-    val away = journey?.isMatchFound == true && LocalShared.current?.isTransitionActive == true
-    val shown = animateFloatAsState(if (away) 0f else 1f, if (away) snap() else fading())
-    return { shown.value }
-}
-
 /** The same cover on two pages: it travels and grows from one to the other. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable

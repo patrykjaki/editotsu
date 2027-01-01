@@ -65,7 +65,7 @@ private const val WIDE = 16f / 9
 fun ContinueRow(heading: String, media: List<Media>, open: Open, play: Open? = null, point: ((Media?) -> Unit)? = null) {
     if (media.isEmpty()) return
     Heading(heading)
-    val width = LocalCoverWidth.current * 2.4f
+    val width = COVER_WIDTH * 2.4f
     ArrowRow(width / WIDE) {
         itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it -> ContinueCard(it, open, play?.takeIf { PrefManager.getVal(PrefName.ContinueWatchingPlayButton) }, Modifier.width(width).arrives(index), point) }
     }

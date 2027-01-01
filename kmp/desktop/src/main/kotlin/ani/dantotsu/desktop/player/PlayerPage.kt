@@ -2,16 +2,24 @@ package ani.dantotsu.desktop.player
 
 import ani.dantotsu.desktop.systemColour
 import ani.dantotsu.desktop.colours
+import ani.dantotsu.desktop.fading
+import ani.dantotsu.desktop.lifts
+import ani.dantotsu.desktop.moving
 import ani.dantotsu.desktop.Opened
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +64,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,7 +147,7 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, list
     }
     DisposableEffect(chrome, video) {
         if (video) chrome?.watching(true)
-        onDispose { chrome?.watching(false); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
+        onDispose { chrome?.watching(false); chrome?.videoShape(0.0); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
     }
     Crossfade(video) { if (it) VideoPage(state, watching, listOpen) else EpisodePage(state, watching) }
 }
@@ -159,6 +168,7 @@ private fun VideoPage(state: AppState, watching: Watching, listOpen: Boolean) {
         shown = false
     }
     LaunchedEffect(chrome, controls) { chrome?.windowButtons(controls) }
+    LaunchedEffect(chrome, watching.shape) { chrome?.videoShape(watching.shape) }
     LaunchedEffect(chrome, playing && !watching.paused) {
         chrome?.keepAwake(playing && !watching.paused)
         windowSystem.keepAwake(playing && !watching.paused)
@@ -248,7 +258,9 @@ private fun Controls(state: AppState, watching: Watching, listOpen: Boolean, tog
         SeekBar(watching, hold)
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Press(Icons.Previous, R.string.player_cd_prev, enabled = watching.neighbour(-1) != null, press = watching::previous)
-            Press(if (watching.paused) Icons.PlayArrow else Icons.Pause, if (watching.paused) R.string.theme_play else R.string.theme_pause, large = true, press = watching::togglePause)
+            Pressed(Modifier.size(48.dp), press = watching::togglePause) {
+                PlayPause(plays = !watching.paused, text(if (watching.paused) R.string.theme_play else R.string.theme_pause), Modifier.size(38.dp))
+            }
             Press(Icons.Next, R.string.player_cd_next, enabled = watching.neighbour(1) != null) { watching.next() }
             Press(if (watching.muted || watching.volume == 0f) Icons.Silent else Icons.Loud, R.string.volume, press = watching::toggleMute)
             Bar(if (watching.muted) 0f else watching.volume / 100f, Modifier.width(84.dp), hold) { watching.setLoudness(it * 100f) }
@@ -285,19 +297,28 @@ private fun Sound(watching: Watching) {
 }
 
 @Composable
-private fun Press(icon: ImageVector, name: Int, enabled: Boolean = true, on: Boolean = false, large: Boolean = false, press: () -> Unit) {
+private fun Press(icon: ImageVector, name: Int, enabled: Boolean = true, on: Boolean = false, press: () -> Unit) = Pressed(Modifier.size(40.dp), enabled, on, press) {
+    // Another icon grows out of the one before.
+    AnimatedContent(icon, transitionSpec = { fadeIn(fading()) + scaleIn(moving(), 0.5f) togetherWith fadeOut(fading()) + scaleOut(fading(), 0.5f) }) {
+        Icon(it, text(name), Modifier.size(24.dp), tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f))
+    }
+}
+
+/** It gives way while it is pressed and springs back, like everything in the app. */
+@Composable
+private fun Pressed(modifier: Modifier, enabled: Boolean = true, on: Boolean = false, press: () -> Unit, content: @Composable () -> Unit) {
     val mouse = remember { MutableInteractionSource() }
     val over by mouse.collectIsHoveredAsState()
+    val back by animateColorAsState(if (on) FAINT else if (over && enabled) Color.White.copy(alpha = 0.1f) else Color.Transparent, fading())
     Box(
-        Modifier.size(if (large) 48.dp else 40.dp).clip(CAPSULE).background(if (on) FAINT else if (over && enabled) Color.White.copy(alpha = 0.1f) else Color.Transparent)
-            .hoverable(mouse).clickable(enabled, role = Role.Button, onClick = press),
+        (if (enabled) Modifier.lifts(mouse, gives = 0.16f) else Modifier).then(modifier).clip(CAPSULE).background(back).clickable(mouse, null, enabled, role = Role.Button, onClick = press),
         Alignment.Center,
-    ) { Icon(icon, text(name), Modifier.size(if (large) 34.dp else 24.dp), tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f)) }
+    ) { content() }
 }
 
 @Composable
-private fun Words(words: String, press: () -> Unit) = Box(Modifier.height(40.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = press).padding(horizontal = 12.dp), Alignment.Center) {
-    Text(words, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+private fun Words(words: String, press: () -> Unit) = Pressed(Modifier.height(40.dp), press = press) {
+    Text(words, Modifier.padding(horizontal = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
 }
 
 private fun times(speed: Float) = "${if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()}x"
@@ -339,7 +360,10 @@ private fun SeekBar(watching: Watching, hold: (Boolean) -> Unit) {
 
 /** A line with a handle, from 0 to 1. [hold] hears when it is taken and let go. */
 @Composable
-private fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit, color: Color = Color.White, behind: DrawScope.() -> Unit = {}, set: (Float) -> Unit) {
+internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {}, color: Color = Color.White, track: Color = FAINT, behind: DrawScope.() -> Unit = {}, set: (Float) -> Unit) {
+    // What these do can change while it is held.
+    val sets by rememberUpdatedState(set)
+    val holds by rememberUpdatedState(hold)
     val mouse = remember { MutableInteractionSource() }
     val over by mouse.collectIsHoveredAsState()
     var held by remember { mutableStateOf(false) }
@@ -348,22 +372,22 @@ private fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit, color
         awaitEachGesture {
             val down = awaitFirstDown()
             held = true
-            hold(true)
+            holds(true)
             try {
-                set((down.position.x / size.width).coerceIn(0f, 1f))
+                sets((down.position.x / size.width).coerceIn(0f, 1f))
                 while (true) {
                     val change = awaitPointerEvent().changes.first()
                     if (!change.pressed) break
-                    if (change.position != change.previousPosition) set((change.position.x / size.width).coerceIn(0f, 1f))
+                    if (change.position != change.previousPosition) sets((change.position.x / size.width).coerceIn(0f, 1f))
                     change.consume()
                 }
             } finally {
                 held = false
-                hold(false)
+                holds(false)
             }
         }
     }, Alignment.Center) {
-        Box(Modifier.fillMaxWidth().height(thick.dp).clip(CAPSULE).background(FAINT).drawBehind {
+        Box(Modifier.fillMaxWidth().height(thick.dp).clip(CAPSULE).background(track).drawBehind {
             behind()
             drawRoundRect(color, size = Size(size.width * value.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(size.height / 2))
         })

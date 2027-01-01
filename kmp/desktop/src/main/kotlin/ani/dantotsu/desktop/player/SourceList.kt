@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.desktop.CAPSULE
 import ani.dantotsu.desktop.Capsule
+import ani.dantotsu.desktop.Choices
 import ani.dantotsu.desktop.Icon
 import ani.dantotsu.desktop.Icons
 import ani.dantotsu.desktop.Round
@@ -51,7 +55,17 @@ internal fun SourceHeader(watching: Watching, works: Boolean, again: (() -> Unit
 ) {
     Column(Modifier.weight(1f)) {
         Text(text(R.string.select_source), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(watching.source, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val now by watching.titles.state.collectAsState()
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        Choices(now.sources, now.source, { if (it != now.source) watching.chooseSource(it) }) { open ->
+            Row(
+                Modifier.offset(x = (-6).dp).clip(cardShape(6.dp)).clickable(now.sources.size > 1, text(R.string.picker_change_source), Role.DropdownList, onClick = open).padding(start = 6.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(watching.source, color = quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (now.sources.size > 1) Icon(Icons.Down, contentDescription = null, Modifier.size(18.dp), tint = quiet)
+            }
+        }
     }
     if (works) Working(28.dp) else if (again != null) Round(Icons.Refresh, text(R.string.picker_reload_sources), press = again)
     if (close != null) Round(Icons.Close, text(R.string.close), press = close)
@@ -62,7 +76,7 @@ internal fun SourceHeader(watching: Watching, works: Boolean, again: (() -> Unit
 internal fun ColumnScope.SourceList(watching: Watching, phase: Phase.Choosing) {
     val found = phase.list
     if (found == null || found.list.entries.isEmpty()) {
-        if (!phase.more) Said(text(R.string.picker_empty_title, watching.episode?.number.orEmpty()), text(R.string.picker_empty_message, watching.source), text(R.string.picker_retry)) { watching.open(watching.key, choose = true) }
+        if (!phase.more) Said(text(R.string.picker_empty_title, watching.episode?.number.orEmpty()), text(R.string.picker_empty_message, watching.source), text(R.string.picker_retry), watching::reload)
         return
     }
     if (!phase.more && found.list.rememberedFamilyMissing) Text(

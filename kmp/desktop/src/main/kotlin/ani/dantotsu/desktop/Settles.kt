@@ -1,5 +1,11 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -116,29 +122,43 @@ suspend fun PagerState.settle(speed: Float, density: Float, calm: Boolean) {
 
 private const val PUSH = 0.15f
 
-/** While the pictures of a row change their size, the one under the mouse stays there and grows around that point. */
-class Hold(private var size: Dp) {
-    private var x = 0f
+/** While a page changes its size, what is under the mouse stays there and grows around that point. */
+class Hold(private var size: Float) {
+    private var at = 0f
     private var held: Pair<Int, Float>? = null
     var moved = false
 
     fun at(new: Float) {
-        if (new == x) return
-        x = new
+        if (new == at) return
+        at = new
         held = null
     }
 
-    fun resized(row: LazyListState, new: Dp, hovered: Boolean) {
+    fun resized(list: LazyListState, new: Float, holds: Boolean) {
         val grown = new / size
         size = new
-        if (grown == 1f || !hovered) return
-        val info = row.layoutInfo
-        val from = x - info.beforeContentPadding
+        if (grown == 1f || !holds) return
+        val info = list.layoutInfo
+        val from = at - info.beforeContentPadding
         // Kept as it was at first: worked out anew at every step, rounding would let it creep away.
         val (index, part) = held ?: info.visibleItemsInfo.lastOrNull { it.offset <= from }
             ?.let { it.index to ((from - it.offset) / it.size).coerceAtMost(1f) }?.also { held = it } ?: return
-        val wide = info.visibleItemsInfo.firstOrNull()?.size ?: return
-        row.requestScrollToItem(index, (part * wide * grown - from).roundToInt())
+        val long = info.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: return
+        list.requestScrollToItem(index, (part * long * grown - from).roundToInt())
         moved = true
     }
+}
+
+@Composable
+fun rememberHold(list: LazyListState, holds: Boolean = true): Hold {
+    val size = LocalDensity.current.density
+    val pinching = LocalApp.current?.pinching != false
+    val hold = remember(list) { Hold(size) }
+    SideEffect { hold.resized(list, size, holds && pinching) }
+    return hold
+}
+
+/** Where the mouse is, along the way [hold]'s list goes. */
+fun Modifier.tells(hold: Hold, along: (Offset) -> Float) = pointerInput(hold) {
+    awaitPointerEventScope { while (true) hold.at(along(awaitPointerEvent(PointerEventPass.Initial).changes.first().position)) }
 }

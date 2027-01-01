@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -112,11 +113,15 @@ fun AppState.togglePanel(): Boolean = panelHere?.let(panel::toggle) != null
 @Composable
 fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more: @Composable () -> Unit = {}, head: (@Composable () -> Unit)? = null, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // Counted with the sidebar, which on Windows is not a part of the page.
-    val fits = maxWidth + (DESKTOP_START - pageStart).coerceAtLeast(0.dp) >= ROOM_FOR_PANEL
+    val fits = maxWidth + (DESKTOP_START / LocalZoom.current - pageStart).coerceAtLeast(0.dp) >= ROOM_FOR_PANEL / LocalZoom.current
     SideEffect { state.panel.fits(fits) }
     val shown by animateFloatAsState(if (of != null && state.panel.isOpen(of)) 1f else 0f, fading())
-    CompositionLocalProvider(LocalPageEnd provides if (fits) PAGE_END + (PANEL_WIDTH + PANEL_GAP) * shown else PAGE_END, content = page)
-    if (of == null) return@BoxWithConstraints
+    CompositionLocalProvider(LocalPageEnd provides if (fits) PAGE_END + (PANEL_WIDTH + PANEL_GAP) / LocalZoom.current * shown else PAGE_END, content = page)
+    if (of != null) Unzoomed { PanelOver(state, of, panel, more, head, fits, shown) }
+}
+
+@Composable
+private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable () -> Unit, more: @Composable () -> Unit, head: (@Composable () -> Unit)?, fits: Boolean, shown: Float) {
     val title = text(of.label)
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {

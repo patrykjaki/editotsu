@@ -61,7 +61,7 @@ val pageStart: Dp @Composable get() = LocalPageStart.current
 val PAGE_END = 24.dp
 
 /** Where a page without a picture on top starts: below the back button. */
-val PAGE_TOP @Composable get() = if (LocalHeaderAbove.current) 16.dp else if (LocalFluent.current) 44.dp else 60.dp
+val PAGE_TOP @Composable get() = if (LocalHeaderAbove.current) 16.dp else if (LocalFluent.current) LocalTopRoom.current + 12.dp else 60.dp / LocalZoom.current
 
 /** As in GNOME's apps: sidebar and header bar are beside and above the page, and nothing of the window lies over it. */
 val LocalHeaderAbove = staticCompositionLocalOf { false }
@@ -126,12 +126,12 @@ fun App(state: AppState, systemSidebar: Boolean) {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize().noticesKeys(), color = MaterialTheme.colorScheme.surface) {
+private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize().noticesKeys(), color = MaterialTheme.colorScheme.surface) { Shrinks {
     val fluent = LocalFluent.current
     val behindGlass = rememberHazeState()
     val calm = LocalCalm.current
     val pictures = rememberHazeState()
-    Box(if (systemSidebar) Modifier else Modifier.hazeSource(behindGlass)) {
+    Box(if (systemSidebar) Modifier else Modifier.hazeSource(behindGlass)) { Zooms(state.zoom) {
         Glow(state.artwork, Modifier.hazeSource(pictures))
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             // Keeps where a page was scrolled to while another is open over it.
@@ -164,7 +164,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 }
             }
         }
-    }
+    } }
     Box {
         if (!systemSidebar && !fluent) {
             if (!state.onVideo) Sidebar(state, behindGlass)
@@ -183,7 +183,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
     }
-}
+} }
 
 @Composable
 private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
@@ -202,7 +202,7 @@ private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
 @Composable
 private fun BrowsePage(kind: Kind, rows: Map<String, List<Media>>, state: AppState) {
     val list = rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
         val trending = rows["trending"].orEmpty().filter { it.banner != null }.take(8)
         if (trending.isNotEmpty()) item("trending") { Trending(trending, list, state) }
         val sections = kind.rails.map { it.title to it.key } + (kind.popular to "popular")

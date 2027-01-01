@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -102,7 +101,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 /** The width of covers, which a pinch changes. */
-val LocalCoverWidth = compositionLocalOf { 148.dp }
+val COVER_WIDTH = 148.dp
 private val COVER_CORNER @Composable get() = if (LocalFluent.current) 6.dp else 14.dp
 const val COVER_RATIO = 0.7f
 val COVER_SHAPE @Composable get() = RoundedCornerShape(COVER_CORNER)
@@ -115,7 +114,7 @@ typealias Open = (Media, String) -> Unit
 fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, note: (Media) -> Note? = { null }) {
     if (media.isEmpty()) return
     Heading(heading)
-    val width = LocalCoverWidth.current
+    val width = COVER_WIDTH
     ArrowRow(width / COVER_RATIO) {
         itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it ->
             CoverCard(it, place, open, Modifier.width(width).arrives(index), note(it))
@@ -133,8 +132,7 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
     val hovered by mouse.collectIsHoveredAsState()
     val chrome = LocalChrome.current
     Settles(row, hovered) { row.settle(it, calm) }
-    val hold = remember { Hold(pictures) }
-    SideEffect { hold.resized(row, pictures, hovered) }
+    val hold = rememberHold(row, hovered)
     val pinching = LocalApp.current?.pinching == true
     LaunchedEffect(pinching) { if (!pinching && hold.moved) { hold.moved = false; row.settle(0f, calm) } }
     val holds = hovered && row.canScrollBackward
@@ -144,7 +142,7 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
     }
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
-            besidePanel.hazeSource(behind).pointerInput(hold) { awaitPointerEventScope { while (true) hold.at(awaitPointerEvent(PointerEventPass.Initial).changes.first().position.x) } },
+            besidePanel.hazeSource(behind).tells(hold) { it.x },
             row,
             contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -184,7 +182,6 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     val calm = LocalCalm.current
     val name = "$place ${media.id}"
     val journey = rememberJourney(name)
-    val home = whileHome(journey)
     val press = pressed(mouse)
     TitleMenu(media, { open(media, name) }) {
         HoverCard(media, mouse)
@@ -201,7 +198,13 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                 clip = true
                 shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
             }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
-                Cover(media, name, Modifier.fillMaxWidth(), journey)
+                // What belongs to the picture travels with it.
+                Box(Modifier.travels(name, journey).clip(COVER_SHAPE)) {
+                    Cover(media, name, Modifier.fillMaxWidth(), journey = null)
+                    Count(media, Modifier.align(Alignment.TopStart))
+                    Score(media, Modifier.align(Alignment.BottomEnd))
+                    if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                }
                 Box(Modifier.matchParentSize().drawBehind {
                     drawRect(Color.White, alpha = light)
                     // the shine lies where the mouse is
@@ -209,10 +212,6 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                     val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
                     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
                 })
-                // They belong to the picture, so they don't stay around its empty place.
-                Count(media, Modifier.align(Alignment.TopStart).graphicsLayer { alpha = home() })
-                Score(media, Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = home() })
-                if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { alpha = home() })
             }
             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                 note?.takeIf { !it.below }?.let {
@@ -282,7 +281,7 @@ fun countMode() = CoverCountMode.of(PrefManager.getVal(PrefName.CoverEpisodeCoun
 
 @Composable
 fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) = LazyVerticalGrid(
-    GridCells.Adaptive(LocalCoverWidth.current),
+    SteadyCells(COVER_WIDTH, pageEnd - PAGE_END),
     Modifier.fillMaxSize(),
     state,
     contentPadding = PaddingValues(start = pageStart, end = pageEnd, top = 8.dp, bottom = 24.dp),
@@ -320,7 +319,7 @@ fun WaitingRows() {
         Box(Modifier.padding(start = pageStart, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
         // Past the edge like the real row; squeezed in, those that don't fit would lie on each other.
         Row(Modifier.padding(start = pageStart).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            repeat(12) { Box(Modifier.width(LocalCoverWidth.current).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
+            repeat(12) { Box(Modifier.width(COVER_WIDTH).aspectRatio(COVER_RATIO).background(color, COVER_SHAPE)) }
         }
     }
 }

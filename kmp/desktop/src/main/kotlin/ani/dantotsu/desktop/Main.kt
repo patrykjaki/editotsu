@@ -141,8 +141,8 @@ internal fun ApplicationScope.Editotsu() {
         size = DpSize(PrefManager.getCustomVal(WINDOW_WIDTH, 1180).dp, PrefManager.getCustomVal(WINDOW_HEIGHT, 780).dp),
     )
     LaunchedEffect(place) {
-        // Not each step of a resize, and not the size of the whole screen.
-        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating && !state.fullScreen } }.collectLatest { size ->
+        // Not each step of a resize, and neither the size of the whole screen nor that of a video.
+        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating && !state.fullScreen && !state.onVideo } }.collectLatest { size ->
             delay(500)
             if (size == null || !size.isSpecified) return@collectLatest
             PrefManager.setCustomVal(WINDOW_WIDTH, size.width.value.toInt())
@@ -179,11 +179,11 @@ internal fun ApplicationScope.Editotsu() {
                 else -> when (event.key) {
                     Key.LeftBracket -> state::back
                     in numbers -> fun(): Boolean { state.select(Tab.entries[numbers.indexOf(event.key)]); return true }
-                    Key.Equals, Key.Plus -> fun(): Boolean { state.resizeCovers(1.1f); return true }
+                    Key.Equals, Key.Plus -> fun(): Boolean { state.zoomBy(1.1f); return true }
                     Key.Comma -> fun(): Boolean { state.openSettings(); return true }
                     Key.E -> fun(): Boolean { return state.editShown() }
                     Key.I -> state::togglePanel.takeIf { event.isAltPressed }
-                    Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
+                    Key.Minus -> fun(): Boolean { state.zoomBy(1 / 1.1f); return true }
                     Key.F -> fun(): Boolean { if (!focusFluentSearch()) state.select(Tab.SEARCH); return true }
                     else -> null
                 }
@@ -219,7 +219,7 @@ internal fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
                 title = window.title,
-                items = Frame.tabs.map { text(it.label) to it.symbol },
+                items = Frame.tabs.map { text(it.label) to it.drawing },
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
                 backX = DESKTOP_START.value.toDouble(),
                 onSelect = state::choose,
@@ -247,7 +247,7 @@ internal fun ApplicationScope.Editotsu() {
                 val behind = java.awt.Color(surface.toArgb())
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
-            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalFrame provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
+            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalFrame provides chrome,
                 LocalContextMenuRepresentation provides (chrome?.let { SystemMenus(it::menu) } ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
             ) {
                 // The button under the thumb of many mice.
@@ -271,9 +271,9 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         val panel = state.panelHere
         Item(if (panel != null && state.panel.isOpen(panel)) "Hide ${text(panel.label)}" else "Show ${panel?.let { text(it.label) } ?: "Side Panel"}", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { state.togglePanel() }
         Separator()
-        Item("Larger Covers", shortcut = command(Key.Equals)) { state.resizeCovers(1.1f) }
-        Item("Smaller Covers", shortcut = command(Key.Minus)) { state.resizeCovers(1 / 1.1f) }
-        Item("Actual Size", shortcut = command(Key.Zero)) { state.usualCoverSize() }
+        Item("Zoom In", shortcut = command(Key.Equals)) { state.zoomBy(1.1f) }
+        Item("Zoom Out", shortcut = command(Key.Minus)) { state.zoomBy(1 / 1.1f) }
+        Item("Actual Size", shortcut = command(Key.Zero)) { state.usualZoom() }
         Separator()
         val full = place.placement == WindowPlacement.Fullscreen
         Item(if (full) "Exit Full Screen" else "Enter Full Screen", shortcut = command(Key.F, control = true)) {

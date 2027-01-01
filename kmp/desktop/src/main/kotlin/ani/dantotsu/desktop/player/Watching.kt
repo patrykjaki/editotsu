@@ -1,6 +1,7 @@
 package ani.dantotsu.desktop.player
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -107,6 +109,9 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         private set
     var volume by mutableFloatStateOf(PrefManager.getCustomVal(VOLUME, 100f))
         private set
+    /** How much wider than high the video is; 0 before the first one. */
+    var shape by mutableDoubleStateOf(0.0)
+        private set
     var muted by mutableStateOf(false)
         private set
     var tracks by mutableStateOf<List<PlayerTrack>>(emptyList())
@@ -161,6 +166,33 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             }
         }
     }
+
+    /** Asks another source for the same episode, and shows what it has to play. */
+    fun chooseSource(index: Int) {
+        if (closed) return
+        val wanted = episode?.count
+        keep()
+        job?.cancel()
+        mpv?.command("stop")
+        changing = null
+        phase = Phase.Starting
+        onVideo = false
+        forgetVideo()
+        titles.chooseSource(index)
+        job = scope.launch {
+            val found = titles.state.first { it.source == index && it.search != WatchTitle.Search.RUNNING && (it.search != WatchTitle.Search.FOUND || it.episodes.any(WatchTitle.Shown::playable)) }
+            // Sources number their episodes in their own ways: "1", "01", "Episode 1".
+            val same = found.episodes.filter { it.playable }.let { all -> all.find { it.key == key } ?: all.find { it.count == wanted } }
+            when {
+                same != null -> open(same.key, choose = true)
+                found.search == WatchTitle.Search.FAILED -> fail(text(R.string.source_search_failed))
+                else -> fail(text(R.string.source_not_found))
+            }
+        }
+    }
+
+    /** Everything about this episode anew, also the source's own list where it has none yet. */
+    fun reload() = if (titles.episode(key) != null) open(key, choose = true) else chooseSource(titles.state.value.source)
 
     private suspend fun list(episode: WatchedEpisode, show: (Phase.Choosing) -> Unit) {
         fun made(more: Boolean) = Phase.Choosing(streams.list(episode.episode), more)
@@ -252,7 +284,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } },
         ).also {
             mpv = it
-            listOf("time-pos", "duration", "demuxer-cache-time", "volume").forEach(it::watchNumber)
+            listOf("time-pos", "duration", "demuxer-cache-time", "volume", "video-params/aspect").forEach(it::watchNumber)
             listOf("pause", "paused-for-cache", "eof-reached", "mute").forEach(it::watchSwitch)
             it.resize(size.first, size.second)
         }
@@ -366,6 +398,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             "volume" -> (value as? Double)?.let { volume = it.toFloat() }
             "pause" -> { paused = value == true; if (paused) keep() }
             "mute" -> muted = value == true
+            "video-params/aspect" -> (value as? Double)?.takeIf { it > 0 }?.let { shape = it }
             "paused-for-cache" -> waits = value == true
             "eof-reached" -> if (value == true) ended()
         }

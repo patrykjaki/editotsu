@@ -89,7 +89,7 @@ fun HomePage(state: AppState) {
         var pointed by remember { mutableStateOf<Media?>(null) }
         // Further down nobody sees it change, so the cards show their own facts there.
         val top by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (current.isNotEmpty()) item("current") {
                 val height = (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.34f).coerceIn(300.dp, 380.dp)
                 Hero(current, "current", list, state, pointed, height, goOn = true) {
@@ -101,39 +101,13 @@ fun HomePage(state: AppState) {
                 LaunchedEffect(banner) { state.artwork = banner }
                 Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
             }
-            item("own") { OwnLists(state, account.takeIf { current.isNotEmpty() }, rows) }
+            if (current.isNotEmpty()) item("own") { Box(Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp)) { Own(account, state) } }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
             items(rows, key = { it.key }) { row ->
                 if (row.key == watching) ContinueRow(row.heading, row.media, state::open, state::play, if (top) ({ pointed = it }) else null)
                 else CoverRow(row.heading, row.media, "home ${row.key}", state::open, ::progress)
             }
         }
-        }
-    }
-}
-
-/** Who one is, and both lists behind a picture from each, as at the top of the phone's Home. Without an [account] only the lists. */
-@Composable
-private fun OwnLists(state: AppState, account: Account?, rows: List<HomeRow>) {
-    LaunchedEffect(Unit) { state.loadListPictures() }
-    // Not one that is in the banner right above already, if there is another.
-    val above = rows.find { it.key == HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING) }?.media.orEmpty().mapNotNull { it.banner }.toSet()
-    fun behind(found: String?, of: (Media) -> Boolean): String? = found.takeIf { it !in above }
-        ?: rows.asSequence().flatMap { it.media }.filter(of).mapNotNull { it.banner }.firstOrNull { it !in above } ?: found ?: above.firstOrNull()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 12.dp)) {
-        val beside = account != null && maxWidth >= 640.dp
-        val lists: @Composable (Modifier) -> Unit = { modifier ->
-            Row(modifier, Arrangement.spacedBy(12.dp)) {
-                ListTile(Tab.ANIME_LIST, behind(state.listPictures.getOrNull(0)) { it.anime != null }, state, Modifier.weight(1f))
-                ListTile(Tab.MANGA_LIST, behind(state.listPictures.getOrNull(1)) { it.manga != null }, state, Modifier.weight(1f))
-            }
-        }
-        if (beside) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Own(account!!, state)
-            lists(Modifier.weight(1f))
-        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            account?.let { Own(it, state) }
-            lists(Modifier.widthIn(max = 640.dp))
         }
     }
 }
@@ -154,26 +128,6 @@ private fun Own(account: Account, state: AppState) = Row(
 private fun Counted(words: Int, number: Int) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
     Text(text(words), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Text("$number", Modifier.rolls(number), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
-}
-
-/** Saikou's way to a list: its name over a darkened picture, with a line in the theme's colour that grows under the mouse. */
-@Composable
-private fun ListTile(tab: Tab, address: String?, state: AppState, modifier: Modifier) {
-    val mouse = remember { MutableInteractionSource() }
-    val hovered by mouse.collectIsHoveredAsState()
-    val line by animateDpAsState(if (hovered) 96.dp else 64.dp, moving())
-    Box(
-        modifier.lifts(mouse).height(72.dp).clip(cardShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { state.select(tab) },
-        Alignment.Center,
-    ) {
-        if (address != null) AsyncImage(picture(address, 900, 300), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text(tab.label).uppercase(), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-            Box(Modifier.size(line, 2.dp).background(MaterialTheme.colorScheme.primary))
-        }
-    }
 }
 
 /** A round picture and a name, with [more] below it. */

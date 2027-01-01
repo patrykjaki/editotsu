@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +28,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -56,10 +56,12 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ani.dantotsu.R
+import ani.dantotsu.desktop.player.Bar
 import ani.dantotsu.connections.anilist.ScoreFormats
 import ani.dantotsu.connections.anilist.api.ScoreFormat
 import ani.dantotsu.connections.anilist.userScoreFormat
@@ -70,6 +72,7 @@ import ani.dantotsu.media.canIncrementProgress
 import ani.dantotsu.media.stepProgressValue
 import ani.dantotsu.media.totalProgress
 import coil3.compose.AsyncImage
+import kotlin.math.roundToInt
 
 private const val PLANNING = 0
 private const val CURRENT = 1
@@ -82,7 +85,8 @@ fun statusName(status: String, media: Media): String {
 }
 
 private val STATUS_ICONS = listOf(Icons.Calendar, Icons.PlayArrow, Icons.Check, Icons.Again, Icons.Pause, Icons.Close)
-private val BOX @Composable get() = cardShape(14.dp)
+private val EDITOR_WIDTH = 380.dp
+private val STEPPER_WIDTH = 176.dp
 
 /** The short editor of the Android app. Nothing is sent before "Save". */
 @Composable
@@ -95,6 +99,8 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
     var score by remember { mutableStateOf(ScoreFormats.display(mine.score, format)) }
     var private by remember { mutableStateOf(mine.private) }
     var hidden by remember { mutableStateOf(state.isHidden(media)) }
+    // What is set in there isn't hidden.
+    var more by remember { mutableStateOf(private || hidden) }
     var working by remember { mutableStateOf(false) }
     val sheet = rememberSheet(close)
     var removing by remember { mutableStateOf(false) }
@@ -104,7 +110,7 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
         if (ok) sheet.leave()
     }
 
-    Sheet(sheet, { SheetHeader(media) }) {
+    Sheet(sheet, { SheetHeader(media) }, EDITOR_WIDTH) {
         if (removing) {
             Text(text(R.string.list_remove_title), style = MaterialTheme.typography.titleLarge)
             Text(text(R.string.list_remove_message, media.userPreferredName), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
@@ -114,66 +120,66 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
             }
             return@Sheet
         }
-        BoxWithConstraints {
-            val across = if (maxWidth >= 380.dp) 3 else 2
-            Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-            statuses.indices.chunked(across).forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.selectableGroup(), Arrangement.spacedBy(6.dp)) {
+            statuses.indices.chunked(3).forEach { line ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     line.forEach { StatusTile(STATUS_ICONS[it], statusName(statuses[it], media), it == status, Modifier.weight(1f)) { status = it } }
                 }
             }
-        } }
+        }
 
         fun reach(number: Int?) {
             progress = number?.toString().orEmpty()
             if (all != null && number == all) status = COMPLETED
         }
-        Column(Modifier.clip(BOX).background(colors.onSurface.copy(alpha = 0.05f))) {
-            val now = progress.toIntOrNull()
-            Line(text(R.string.progress)) {
+        val now = progress.toIntOrNull()
+        Amount(text(R.string.progress), (now ?: 0).toFloat() / (all ?: 0).coerceAtLeast(1), all != null && all > 0, { reach((it * (all ?: 0)).roundToInt()) }) {
+            Stepper(
+                progress, "/ ${all ?: "?"}", canDecrementProgress(now), canIncrementProgress(now, all),
+                type = { typed -> if (typed.all(Char::isDigit) && typed.length < 6) reach(typed.toIntOrNull()?.coerceAtMost(all ?: DEFAULT_PROGRESS_MAX)) },
+            ) { by ->
+                if (by > 0 && status == PLANNING) status = CURRENT
+                reach(stepProgressValue(now, by, all))
+            }
+        }
+        if (format == ScoreFormat.POINT_3) Amount(text(R.string.score)) {
+            val faces = ScoreFormats.SMILEYS
+            Pills(faces.map { it.ifEmpty { text(R.string.none) } to null }, faces.indexOf(score).coerceAtLeast(0)) { score = faces[it] }
+        } else {
+            val most = ScoreFormats.max(format)
+            val value = ScoreFormats.parseInput(score, format) ?: 0.0
+            val step = if (ScoreFormats.allowsDecimal(format)) 0.5 else 1.0
+            fun show(new: Double) {
+                score = ScoreFormats.display(ScoreFormats.toRaw(new.coerceIn(0.0, most), format), format)
+            }
+            Amount(text(R.string.score), (value / most).toFloat(), true, { show((it * most / step).roundToInt() * step) }) {
                 Stepper(
-                    progress, "/ ${all ?: "?"}", canDecrementProgress(now), canIncrementProgress(now, all),
-                    type = { typed -> if (typed.all(Char::isDigit) && typed.length < 6) reach(typed.toIntOrNull()?.coerceAtMost(all ?: DEFAULT_PROGRESS_MAX)) },
-                ) { by ->
-                    if (by > 0 && status == PLANNING) status = CURRENT
-                    reach(stepProgressValue(now, by, all))
-                }
+                    score, "/ ${most.toInt()}", value > 0, value < most,
+                    type = { typed ->
+                        val fits = typed.length <= ScoreFormats.inputLength(format) && (ScoreFormats.allowsDecimal(format) || typed.all(Char::isDigit)) &&
+                            ScoreFormats.parseInput(typed, format)?.let { it <= most } == true
+                        if (fits) score = typed
+                    },
+                ) { by -> show(value + by * step) }
             }
-            if (all != null && all > 0) {
-                val part by animateFloatAsState(((now ?: 0).toFloat() / all).coerceIn(0f, 1f), moving())
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).fillMaxWidth().height(3.dp).clip(CAPSULE).background(colors.onSurface.copy(alpha = 0.1f))) {
-                    Box(Modifier.fillMaxWidth(part).height(3.dp).background(colors.primary))
-                }
+        }
+        Column {
+            val turned by animateFloatAsState(if (more) 180f else 0f, moving())
+            Setting(text(R.string.list_editor_more), Modifier.clip(cardShape(8.dp)).clickable(role = Role.Button) { more = !more }) {
+                Icon(Icons.Down, contentDescription = null, Modifier.offset(x = 6.dp).size(20.dp).rotate(turned), tint = colors.onSurfaceVariant)
             }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.onSurface.copy(alpha = 0.08f))
-            Line(text(R.string.score)) {
-                if (format == ScoreFormat.POINT_3) {
-                    val faces = ScoreFormats.SMILEYS
-                    Pills(faces.map { it.ifEmpty { text(R.string.none) } to null }, faces.indexOf(score).coerceAtLeast(0)) { score = faces[it] }
-                } else {
-                    val most = ScoreFormats.max(format)
-                    val value = ScoreFormats.parseInput(score, format) ?: 0.0
-                    fun show(new: Double) {
-                        score = ScoreFormats.display(ScoreFormats.toRaw(new.coerceIn(0.0, most), format), format)
-                    }
-                    Stepper(
-                        score, "/ ${most.toInt()}", value > 0, value < most,
-                        type = { typed ->
-                            val fits = typed.length <= ScoreFormats.inputLength(format) && (ScoreFormats.allowsDecimal(format) || typed.all(Char::isDigit)) &&
-                                ScoreFormats.parseInput(typed, format)?.let { it <= most } == true
-                            if (fits) score = typed
-                        },
-                    ) { by -> show(value + by * if (ScoreFormats.allowsDecimal(format)) 0.5 else 1.0) }
-                }
+            if (more) {
+                Setting(text(R.string.list_private)) { Toggle(private) { private = it } }
+                Setting(text(R.string.hide_in_home_screen)) { Toggle(hidden) { hidden = it } }
             }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.onSurface.copy(alpha = 0.08f))
-            Line(text(R.string.list_private)) { Toggle(private) { private = it } }
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.onSurface.copy(alpha = 0.08f))
-            Line(text(R.string.hide_in_home_screen)) { Toggle(hidden) { hidden = it } }
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            if (mine.status != null) Capsule(text(R.string.remove), !working, Color.Transparent, colors.error, Icons.Delete) { removing = true }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            // No edge of its own, so its icon stands where the lines above begin.
+            if (mine.status != null) Row(Modifier.height(36.dp).clip(controlShape).clickable(!working, role = Role.Button) { removing = true }.padding(end = 10.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                Icon(Icons.Delete, contentDescription = null, Modifier.offset(x = (-3).dp).size(18.dp), tint = colors.error)
+                Text(text(R.string.remove), color = colors.error, style = MaterialTheme.typography.labelLarge)
+            }
             Spacer(Modifier.weight(1f))
             Capsule(text(R.string.cancel), !working, onClick = sheet::leave)
             Capsule(text(R.string.save), !working, colors.primary, colors.onPrimary) {
@@ -184,19 +190,24 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
     }
 }
 
-/** The title's own picture, going over into the sheet. */
 @Composable
-private fun SheetHeader(media: Media) = Box(Modifier.fillMaxWidth().height(132.dp)) {
-    AsyncImage(
-        picture(media.banner ?: media.cover, 960, 400), null,
-        Modifier.fillMaxSize().fadesDown(0f to 0.75f, 0.5f to 0.4f, 1f to 0f), contentScale = ContentScale.Crop,
-    )
-    Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
-        AsyncImage(
-            picture(media.cover, 460, 657), null, Modifier.width(68.dp).aspectRatio(COVER_RATIO).clip(cardShape(10.dp)), contentScale = ContentScale.Crop,
-        )
-        Text(media.userPreferredName, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
+private fun SheetHeader(media: Media) = Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(44.dp).aspectRatio(COVER_RATIO).clip(cardShape(8.dp)), contentScale = ContentScale.Crop)
+    Text(media.userPreferredName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** What it is, how it is set at the end, and below the same as a line to pull, from edge to edge. */
+@Composable
+private fun Amount(name: String, part: Float = 0f, pulls: Boolean = false, pull: (Float) -> Unit = {}, set: @Composable () -> Unit) = Column {
+    Setting(name, content = set)
+    val shown by animateFloatAsState(part.coerceIn(0f, 1f), fading())
+    if (pulls) Bar(shown, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), set = pull)
+}
+
+@Composable
+private fun Setting(name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) = Row(modifier.fillMaxWidth().height(40.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    content()
 }
 
 @Composable
@@ -204,13 +215,12 @@ private fun StatusTile(icon: ImageVector, name: String, chosen: Boolean, modifie
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(if (chosen) colors.primary.copy(alpha = 0.24f) else colors.onSurface.copy(alpha = 0.05f), fading())
     val rim by animateColorAsState(colors.primary.copy(alpha = if (chosen) 0.7f else 0f), fading())
-    Row(
-        modifier.height(40.dp).clip(cardShape(10.dp)).background(back).border(1.dp, rim, cardShape(10.dp))
-            .selectable(chosen, role = Role.RadioButton, onClick = choose).padding(horizontal = 12.dp),
-        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+    Column(
+        modifier.height(56.dp).clip(cardShape(10.dp)).background(back).border(1.dp, rim, cardShape(10.dp)).selectable(chosen, role = Role.RadioButton, onClick = choose),
+        Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, Modifier.pops(chosen, 0.3f).size(16.dp), tint = if (chosen) colors.primary else colors.onSurfaceVariant)
-        Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Icon(icon, contentDescription = null, Modifier.pops(chosen, 0.3f).size(18.dp), tint = if (chosen) colors.primary else colors.onSurfaceVariant)
+        Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -228,16 +238,16 @@ private fun Stepper(value: String, of: String, less: Boolean, more: Boolean, typ
     val keys = LocalWindowInfo.current.keyboardModifiers
     val by = if (keys.isShiftPressed) 10 else 1
     var turns by remember { mutableIntStateOf(0) }
-    Row(Modifier.height(34.dp).clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.size(STEPPER_WIDTH, 34.dp).clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
         Sign("−", less) { turns--; step(-by) }
         val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, textAlign = TextAlign.End)
-        BasicTextField(value, type, Modifier.rolls(turns).width(36.dp), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
+        BasicTextField(value, type, Modifier.rolls(turns).weight(1f), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (value.isEmpty()) Text("–", color = colors.onSurfaceVariant, style = style)
                 field()
             }
         }
-        Text(" $of", Modifier.widthIn(min = 40.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(" $of", Modifier.weight(1f), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Sign("+", more) { turns++; step(by) }
     }
 }
@@ -261,7 +271,7 @@ fun Capsule(
 
 /** A small page over the others, with a [header] from edge to edge. It lies in the middle of what the sidebar leaves free. */
 @Composable
-fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, content: @Composable () -> Unit) = Dialog(motion::leave, DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent)) {
+fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.dp, content: @Composable () -> Unit) = Dialog(motion::leave, DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent)) {
     LaunchedEffect(motion) { motion.come() }
     val calm = LocalCalm.current
     val colors = MaterialTheme.colorScheme
@@ -284,7 +294,7 @@ fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, content: @Composa
                         scaleY = scale
                         translationY = (1f - motion.shown.value) * 32.dp.toPx()
                     }
-                }.widthIn(max = 460.dp).fillMaxWidth().clip(shape).background(colors.surfaceContainer).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+                }.widthIn(max = widest).fillMaxWidth().clip(shape).background(colors.surfaceContainer).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
                     // A press beside a field isn't one beside the sheet.
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .verticalScroll(rememberScrollState()).animateContentSize(),

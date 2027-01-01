@@ -178,7 +178,7 @@ data class Mine(val status: String?, val progress: Int, val score: Int, val priv
 }
 
 private const val FOLDED_SIDEBAR = "desktop_sidebar_folded"
-private const val COVER_SIZE = "desktop_cover_size"
+private const val ZOOM = "desktop_zoom"
 private const val HOVER_CARDS = "desktop_hover_cards"
 
 /** What the list under the search field offers: a [title] to open, or words to search for. [label] is what the list calls it. */
@@ -232,13 +232,13 @@ class AppState(private val scope: CoroutineScope) {
         PrefManager.setCustomVal(FOLDED_SIDEBAR, foldedSidebar)
     }
 
-    /** How large covers are; 1 is the usual size. */
-    var coverSize by mutableFloatStateOf(PrefManager.getCustomVal(COVER_SIZE, 1f))
+    /** How large pages are; 1 is the usual size. The sidebar and the panel stay as they are. */
+    var zoom by mutableFloatStateOf(PrefManager.getCustomVal(ZOOM, 1f))
         private set
 
-    fun resizeCovers(factor: Float) {
-        coverSize = (coverSize * factor).coerceIn(0.7f, 1.8f)
-        PrefManager.setCustomVal(COVER_SIZE, coverSize)
+    fun zoomBy(factor: Float) {
+        zoom = (zoom * factor).coerceIn(0.7f, 1.8f)
+        PrefManager.setCustomVal(ZOOM, zoom)
     }
 
     /** Two fingers are changing the size right now. */
@@ -247,13 +247,13 @@ class AppState(private val scope: CoroutineScope) {
     private var pinchEnds: Job? = null
 
     fun pinch(factor: Float) {
-        coverSize = (coverSize * factor).coerceIn(0.7f, 1.8f)
+        zoom = (zoom * factor).coerceIn(0.7f, 1.8f)
         pinching = true
         pinchEnds?.cancel()
         pinchEnds = scope.launch {
             delay(PINCH_ENDS_MS)
             pinching = false
-            resizeCovers(1f)
+            zoomBy(1f)
         }
     }
 
@@ -824,7 +824,6 @@ class AppState(private val scope: CoroutineScope) {
     private fun forgetPages() {
         home = null
         homeMedia = null
-        listPictures = emptyList()
         LastHome.forget()
         week = null
         genres = null
@@ -924,14 +923,6 @@ class AppState(private val scope: CoroutineScope) {
         open(media, cover)
     }
 
-    /** What lies behind the names of both lists on Home. Kept for a day by the query itself. */
-    var listPictures by mutableStateOf<List<String?>>(emptyList())
-        private set
-
-    fun loadListPictures() {
-        if (listPictures.isEmpty() && account != null) scope.launch { attempt { Anilist.query.getBannerImages() }?.let { found -> listPictures = found.map { it?.ifEmpty { null } } } }
-    }
-
     fun open(media: Media, cover: String) {
         if (tab == Tab.SEARCH && opened.isEmpty() && query.isNotBlank()) FoundTitles.remember(query, media)
         show(Opened.Title(media, cover))
@@ -982,7 +973,11 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     /** False when there was nothing to go back from. */
-    fun back(): Boolean = (opened.removeLastOrNull() != null).also { stopWatching() }
+    fun back(): Boolean {
+        // Out of full screen first, where the video brought the window there.
+        if (onVideo && fullScreen && !fullBefore) { fullScreen = false; return true }
+        return (opened.removeLastOrNull() != null).also { stopWatching() }
+    }
 
     /** Asks again for what is on screen. */
     fun refresh() {
@@ -1002,7 +997,7 @@ class AppState(private val scope: CoroutineScope) {
         }
     }
 
-    fun usualCoverSize() = resizeCovers(1 / coverSize)
+    fun usualZoom() = zoomBy(1 / zoom)
 
     fun loadWeek() = load({ week = it }) {
         val zone = ZoneId.systemDefault()

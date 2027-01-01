@@ -17,6 +17,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +59,12 @@ fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
     if (LocalFluent.current) return FluentToggle(on, set)
     if (!LocalMac.current) return Switch(on, set, Modifier.scale(0.8f))
     val chrome = LocalChrome.current ?: return DrawnToggle(on, set)
+    // The system's has one size, also in a small window.
+    CompositionLocalProvider(LocalDensity provides (LocalWindowDensity.current ?: LocalDensity.current)) { SystemToggle(chrome, on, set) }
+}
+
+@Composable
+private fun SystemToggle(chrome: MacChrome, on: Boolean, set: (Boolean) -> Unit) {
     val owner = remember { Any() }
     val latest by rememberUpdatedState(set)
     val density = LocalDensity.current.density

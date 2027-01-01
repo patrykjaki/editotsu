@@ -166,9 +166,9 @@ private fun Appearance(state: AppState) {
     Group {
         Line(text(R.string.settings_section_covers)) {
             Row(Modifier.height(34.dp).clip(controlShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
-                Sign("−", state.coverSize > 0.71f) { state.resizeCovers(1 / 1.1f) }
-                Text("${(state.coverSize * 100).roundToInt()} %", style = MaterialTheme.typography.titleSmall)
-                Sign("+", state.coverSize < 1.79f) { state.resizeCovers(1.1f) }
+                Sign("−", state.zoom > 0.71f) { state.zoomBy(1 / 1.1f) }
+                Text("${(state.zoom * 100).roundToInt()} %", style = MaterialTheme.typography.titleSmall)
+                Sign("+", state.zoom < 1.79f) { state.zoomBy(1.1f) }
             }
         }
         Divider()

@@ -38,14 +38,14 @@ fun main(vararg args: String) {
     val scene = ImageComposeScene(1180, 780, Density(1f)) {
         val here = remember { FocusRequester() }
         LaunchedEffect(Unit) { here.requestFocus() }
-        Box(Modifier.fillMaxSize().noticesKeys().focusRequester(here).focusable()) {
-            val width = 148.dp * size
+        Zooms(size) { Box(Modifier.fillMaxSize().noticesKeys().focusRequester(here).focusable()) {
+            val width = COVER_WIDTH
             ArrowRow(width / COVER_RATIO) {
                 items(40) { index ->
                     Box(Modifier.width(width).height(width / COVER_RATIO).onGloballyPositioned { places[index] = it.positionInRoot().x to it.size.width.toFloat() })
                 }
             }
-        }
+        } }
     }
     var time = 0L
     fun frames(count: Int) = repeat(count) { time += 16_000_000; scene.render(time).close() }

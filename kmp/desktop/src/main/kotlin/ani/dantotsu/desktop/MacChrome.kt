@@ -128,6 +128,11 @@ class MacChrome private constructor(library: File) : Frame {
     /** The player has the window for itself: the sidebar and the buttons over the page are gone meanwhile. */
     fun watching(on: Boolean) = switch("editotsu_chrome_watching", on)
 
+    /** The window takes the shape of the video, [wide] times as wide as high, so that nothing is black around it. 0 gives it its old size back. */
+    fun videoShape(wide: Double) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_video_shape"), FunctionDescriptor.ofVoid(JAVA_DOUBLE)).invokeWithArguments(wide)
+    }
+
     /** Close, minimize and zoom, which leave with the controls of the player. */
     fun windowButtons(shown: Boolean) = switch("editotsu_chrome_window_buttons", shown)
 
@@ -180,7 +185,7 @@ class MacChrome private constructor(library: File) : Frame {
         val onSuggested = lookup.bind(this, "took", MethodType.methodType(Void.TYPE, Int::class.java))
         val attach = linker.downcallHandle(
             symbols.findOrThrow("editotsu_chrome_attach"),
-            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
+            FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
         )
         val onFingers = lookup.bind(this, "touched", MethodType.methodType(Void.TYPE, Boolean::class.java, Double::class.java))
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_fingers"), FunctionDescriptor.ofVoid(ADDRESS))
@@ -190,7 +195,7 @@ class MacChrome private constructor(library: File) : Frame {
             .invokeWithArguments(linker.upcallStub(onToggled, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN), arena))
         fun text(value: String): MemorySegment = arena.allocateFrom(value)
         return attach.invokeWithArguments(
-            text(title), text(items.joinToString("\n") { "${it.first}\t${it.second}" }), sidebarWidth, backX,
+            text(title), text(items.joinToString("\n") { "${it.first}\t${it.second}" }), sidebarWidth, backX, USUAL_WIDTH, USUAL_HEIGHT, LEAST_SIZE,
             linker.upcallStub(onSelect, FunctionDescriptor.ofVoid(JAVA_INT), arena),
             linker.upcallStub(onBack, FunctionDescriptor.ofVoid(), arena),
             linker.upcallStub(onSearch, FunctionDescriptor.ofVoid(ADDRESS), arena),

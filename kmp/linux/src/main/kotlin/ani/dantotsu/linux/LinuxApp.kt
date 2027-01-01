@@ -33,7 +33,6 @@ import ani.dantotsu.desktop.EditotsuTheme
 import ani.dantotsu.desktop.Feed
 import ani.dantotsu.desktop.Frame
 import ani.dantotsu.desktop.LocalCalm
-import ani.dantotsu.desktop.LocalCoverWidth
 import ani.dantotsu.desktop.LocalFrame
 import ani.dantotsu.desktop.LocalHeaderAbove
 import ani.dantotsu.desktop.SystemMenus
@@ -74,7 +73,7 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
             focus = LocalFocusManager.current
             Feed(state, frame)
             CompositionLocalProvider(
-                LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides look.calm, LocalCoverWidth provides 148.dp * state.coverSize,
+                LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides look.calm,
                 LocalUriHandler provides InBrowser, LocalContextMenuRepresentation provides remember { SystemMenus(menu) },
             ) { Gestures(state) { App(state, systemSidebar = true) } }
         }

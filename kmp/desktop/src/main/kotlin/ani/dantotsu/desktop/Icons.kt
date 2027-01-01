@@ -105,6 +105,20 @@ val Tab.icon: ImageVector
         Tab.SEARCH -> Icons.Search
     }
 
+/** The name of its moving drawing in MovingIcons.swift. */
+val Tab.drawing: String
+    get() = when (this) {
+        Tab.HOME -> "house"
+        Tab.ANIME_LIST -> "cards"
+        Tab.MANGA_LIST -> "shelf"
+        Tab.FEED -> "bubbles"
+        Tab.ALERTS -> "bell"
+        Tab.ANIME -> "clapper"
+        Tab.MANGA -> "book"
+        Tab.CALENDAR -> "calendar"
+        Tab.SEARCH -> ""
+    }
+
 /** The name of the same icon among Apple's symbols. */
 val Tab.symbol: String
     get() = when (this) {

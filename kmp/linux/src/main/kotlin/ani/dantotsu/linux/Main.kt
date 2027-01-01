@@ -225,9 +225,9 @@ private fun registerActions(
     winAction("panel", "F9") { state.choose(Frame.PANEL) }
     winAction("refresh", "<Control>r") { state.refresh() }
     winAction("back", "<Alt>Left", "<Control>bracketleft") { state.back() }
-    winAction("zoom-in", "<Control>plus", "<Control>equal") { state.resizeCovers(1.1f) }
-    winAction("zoom-out", "<Control>minus") { state.resizeCovers(1 / 1.1f) }
-    winAction("zoom-reset", "<Control>0") { state.usualCoverSize() }
+    winAction("zoom-in", "<Control>plus", "<Control>equal") { state.zoomBy(1.1f) }
+    winAction("zoom-out", "<Control>minus") { state.zoomBy(1 / 1.1f) }
+    winAction("zoom-reset", "<Control>0") { state.usualZoom() }
     winAction("edit", "<Control>e") { state.editShown() }
     winAction("fullscreen", "F11") { state.fullScreen = !state.fullScreen }
 

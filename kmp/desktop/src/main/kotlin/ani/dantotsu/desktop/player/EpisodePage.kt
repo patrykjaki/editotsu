@@ -144,11 +144,12 @@ private fun Others(watching: Watching, episodes: List<WatchTitle.Shown>) {
 private fun Sources(watching: Watching, modifier: Modifier, scroll: Modifier) = Column(modifier) {
     val phase = watching.phase
     // What was pressed needs a moment to start; the list stays there meanwhile.
-    var list by remember(watching.key) { mutableStateOf<Phase.Choosing?>(null) }
+    val titles by watching.titles.state.collectAsState()
+    var list by remember(watching.key, titles.source) { mutableStateOf<Phase.Choosing?>(null) }
     if (phase is Phase.Choosing) list = phase
-    SourceHeader(watching, works = phase == Phase.Starting || (phase as? Phase.Choosing)?.more == true) { watching.open(watching.key, choose = true) }
+    SourceHeader(watching, works = phase == Phase.Starting || (phase as? Phase.Choosing)?.more == true, again = watching::reload)
     Column(scroll.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
-        if (phase is Phase.Failed) Said(phase.message, null, text(R.string.select_source)) { watching.open(watching.key, choose = true) }
+        if (phase is Phase.Failed) Said(phase.message, null, text(R.string.picker_retry), watching::reload)
         else list?.let { SourceList(watching, it) }
     }
 }

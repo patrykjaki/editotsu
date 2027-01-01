@@ -129,12 +129,12 @@ fun main(args: Array<String>) {
     ok("swipe back leaves settings", !state.inSettings)
 
     // 6. Pinch resizes covers.
-    val before = state.coverSize
+    val before = state.zoom
     page.pinch(mid, Page.Step.BEGIN)
     repeat(10) { page.pinch(mid, Page.Step.MOVE, 1.03f); frames(1) }
     page.pinch(mid, Page.Step.END)
     frames(6)
-    ok("pinch grows covers ($before -> ${state.coverSize})", state.coverSize > before * 1.1f)
+    ok("pinch grows covers ($before -> ${state.zoom})", state.zoom > before * 1.1f)
 
     page.close()
     scope.cancel()

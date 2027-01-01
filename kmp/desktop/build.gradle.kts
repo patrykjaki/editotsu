@@ -49,15 +49,16 @@ tasks.register<JavaExec>("tryMpv") {
 val macFiles = layout.buildDirectory.dir("macFiles")
 
 val macChrome by tasks.registering(Exec::class) {
-    val source = layout.projectDirectory.file("src/main/swift/MacChrome.swift")
+    val sources = fileTree("src/main/swift") { include("*.swift") }
     val library = macFiles.map { it.file("macos-arm64/libMacChrome.dylib") }
-    inputs.file(source)
+    inputs.files(sources)
     outputs.file(library)
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
     commandLine(
         "xcrun", "swiftc", "-O", "-emit-library", "-parse-as-library", "-module-name", "MacChrome",
-        "-target", "arm64-apple-macos14.0", source.asFile.path, "-o", library.get().asFile.path,
+        "-target", "arm64-apple-macos14.0", "-o", library.get().asFile.path,
     )
+    args(sources.files.sorted())
 }
 
 /** The app icon's picture in the sizes macOS asks for. */

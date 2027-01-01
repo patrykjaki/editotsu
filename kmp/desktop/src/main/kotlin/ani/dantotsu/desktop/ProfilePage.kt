@@ -98,7 +98,7 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
     val posts = if (part == 1) state.postsOf(user.id) else null
     BoxWithConstraints {
         val room = maxWidth - pageStart - pageEnd
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") {
                 Banner(banner, if (banner == null) 200.dp else 300.dp, list) { PersonHeader(user.name, user.avatar?.large ?: user.avatar?.medium, opened.face) { Follows(profile, state) } }
             }
