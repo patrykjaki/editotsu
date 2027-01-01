@@ -1,6 +1,10 @@
 package ani.dantotsu.desktop
 
 import ani.dantotsu.FileUrl
+import ani.dantotsu.animethemes.ThemeFileKind
+import ani.dantotsu.animethemes.ThemeTrack
+import ani.dantotsu.animethemes.ThemeWarningType
+import ani.dantotsu.media.Media
 import ani.dantotsu.media.novel.BookPart
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -35,6 +39,14 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     val images = (31..33).associateWith(::testCover)
     server.createContext("/art/") { exchange ->
         val bytes = images.getValue(exchange.requestURI.path.split('/')[2].toInt())
+        exchange.sendResponseHeaders(200, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+        exchange.close()
+    }
+    val silence = root.resolve("audio.ogg")
+    ffmpeg("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", "3", "-c:a", "libopus", silence.path)
+    server.createContext("/silent") { exchange ->
+        val bytes = (if (exchange.requestURI.path.endsWith(".ogg")) silence else movie).readBytes()
         exchange.sendResponseHeaders(200, bytes.size.toLong())
         exchange.responseBody.use { it.write(bytes) }
         exchange.close()
@@ -75,21 +87,28 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     manager.cancel(manga, retry = true)
     manager.enqueue(novel, art(32)) { folder, progress -> saveNovel(folder, "<p>Morning.</p><img src='art.png'>", progress) { page.readBytes() } }
     manager.enqueue(anime, art(33)) { folder, progress ->
-        try { saveVideo(folder.resolve("0"), FileUrl("http://127.0.0.1:${server.address.port}/clip", mapOf("X-Fixture" to "present")), progress) } catch (e: Exception) { e.printStackTrace(); throw e }
+        try { saveMedia(folder.resolve("0"), FileUrl("http://127.0.0.1:${server.address.port}/clip", mapOf("X-Fixture" to "present")), progress) } catch (e: Exception) { e.printStackTrace(); throw e }
         1
     }
     until("three downloads") { manager.library.value.saved.size == 3 || manager.library.value.queue.any { it.failed } }
+    val song = ThemeTrack(19, "ED 1", "Two moons", "", null, "$address/silent", emptyList(),
+        ThemeWarningType.NONE, entryId = 32, audioUrl = "$address/silent/audio.ogg")
+    val band = Media(id = 33, name = anime.title, nameRomaji = anime.title,
+        userPreferredName = anime.title, isAdult = false, cover = "$address/art/33")
+    for (kind in ThemeFileKind.entries) manager.song(band, song, kind)
+    until("song downloads") { manager.library.value.saved.size == 5 || manager.library.value.queue.any { it.failed } }
     server.stop(0)
-    check(manager.library.value.saved.size == 3) { manager.library.value.toString() }
+    check(manager.library.value.saved.size == 5)
     PrefManager.setVal(PrefName.OfflineMode, true)
     val state = AppState(scope, root)
     check(state.settingsPart == Part.DOWNLOADS && state.opened.last() == Opened.Settings)
     val reopened = state.downloads
-    until("restart") { reopened.library.value.saved.size == 3 }
+    until("restart") { reopened.library.value.saved.size == 5 }
     val copies = reopened.library.value.saved
     check(copies.all { it.intact() })
     for (copy in copies) {
         check(checkNotNull(copy.cover).readBytes().contentEquals(images.getValue(copy.info.mediaId)))
+        if (copy.info.kind == Medium.Song) continue
         check((copy.banner == null) == (copy.info == novel))
         check(copy.art?.total == 12 && copy.art.mean == 81)
         check(!copy.folder.resolve("title.json").readText().contains(address))
@@ -104,8 +123,19 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     PrefManager.setVal(PrefName.OfflineMode, true)
     try {
         for (copy in copies) {
-            state.openCopy(copy, listOf(copy))
+            if (copy.info.kind != Medium.Song) state.openCopy(copy, listOf(copy))
             when (copy.info.kind) {
+                Medium.Song -> {
+                    val audio = copy.info.source == ThemeFileKind.AUDIO.name
+                    check(copy.part(0).readBytes().contentEquals((if (audio) silence else movie).readBytes()))
+                    val player = SongPlayer(scope)
+                    player.audioOnly = audio
+                    player.start(listOf(copy.localSong()))
+                    check(player.playing?.url == copy.part(0).path)
+                    until("offline song ${copy.info.source}") { player.position > 0.25 }
+                    player.stop()
+                    continue
+                }
                 Medium.Manga -> {
                     val reader = checkNotNull(state.reading)
                     until("offline page") { reader.pictures.of(reader.chapter.images().first()).size != null }

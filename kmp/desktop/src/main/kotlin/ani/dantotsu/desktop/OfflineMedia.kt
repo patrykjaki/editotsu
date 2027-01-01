@@ -98,12 +98,12 @@ internal fun Downloads.video(watching: Watching) {
         text(R.string.episode_n, watching.episode?.number ?: watching.key), watching.key.toDoubleOrNull() ?: Double.MAX_VALUE, media.isAdult)
     val link = video.file.copy(headers = video.file.headers.toMap())
     enqueue(info, DownloadArt(media)) { folder, progress ->
-        saveVideo(folder.resolve("0"), link, progress)
+        saveMedia(folder.resolve("0"), link, progress)
         1
     }
 }
 
-internal suspend fun saveVideo(file: File, link: FileUrl, progress: (String) -> Unit) {
+internal suspend fun saveMedia(file: File, link: FileUrl, progress: (String) -> Unit, ogg: Boolean = false) {
     val request = Request.Builder().url(link.url).apply { link.headers.forEach { (key, value) -> header(key, value) } }.build()
     Injekt.get<NetworkHelper>().client.newCall(request).awaitSuccess().use { response ->
         require(response.code == 200)
@@ -111,7 +111,8 @@ internal suspend fun saveVideo(file: File, link: FileUrl, progress: (String) -> 
         val length = body.contentLength()
         // Accept ISO BMFF and Matroska/WebM. A successful response may instead be a playlist or an error page.
         val header = body.source().peek().readByteArray(12)
-        require(String(header, 4, 4, Charsets.US_ASCII) == "ftyp" || header.take(4) == listOf<Byte>(0x1a, 0x45, 0xdf.toByte(), 0xa3.toByte()))
+        if (ogg) require(String(header, 0, 4, Charsets.US_ASCII) == "OggS")
+        else require(String(header, 4, 4, Charsets.US_ASCII) == "ftyp" || header.take(4) == listOf<Byte>(0x1a, 0x45, 0xdf.toByte(), 0xa3.toByte()))
         var total = 0L
         val buffer = ByteArray(128 * 1024)
         file.outputStream().use { out ->
@@ -151,6 +152,7 @@ internal fun AppState.openCopy(copy: Saved, group: List<Saved>) {
     val index = group.indexOf(copy)
     when (info.kind) {
         Medium.Anime -> watch(media, info.key)
+        Medium.Song -> error("Use the song queue for local songs")
         Medium.Manga -> group.map { it.chapter() }.let { read(media, it[index], it) }
         Medium.Novel -> read(media, SavedNovel(group), index)
     }

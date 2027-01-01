@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Medium.label get() = text(when (this) {
+    Medium.Song -> R.string.nav_themes
     Medium.Anime -> R.string.anime
     Medium.Manga -> R.string.manga
     Medium.Novel -> R.string.extensions_type_novel
@@ -39,6 +40,9 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
     val manager = state.downloads
     val library by manager.library.collectAsState()
     val scope = rememberCoroutineScope()
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val player = remember(scope) { SongPlayer(scope) }
+    DisposableEffect(player) { onDispose { player.stop() } }
     var filter by remember { mutableStateOf<Medium?>(null) }
     var removing by remember { mutableStateOf<Saved?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -67,7 +71,7 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
     }
     BoxWithConstraints(place) {
         val columns = if (grid) ((maxWidth + 12.dp) / 136.dp).toInt().coerceIn(1, 8) else if (maxWidth >= 820.dp) 2 else 1
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = PAGE_TOP, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = PAGE_TOP, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { heading() }
@@ -84,6 +88,7 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                     Round(Icons.Tiles, text(R.string.grid_view), grid) { grid = true; PrefManager.setVal(PrefName.OfflineView, 1) }
                 }
             }
+            if (player.playing != null) item("playing") { SongControls(player) }
             library.problem?.let { item { Text(it, color = colors.error) } }
             if (library.queue.isNotEmpty()) item { Text(text(R.string.download_queue_header), style = MaterialTheme.typography.titleLarge) }
             items(library.queue) { pending ->
@@ -125,7 +130,8 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                 chosen.groupBy { it.info.source }.forEach { (source, entries) ->
                     val group = entries.sortedBy { it.info.order }
                     val info = group.first().info
-                    if (source.isNotBlank()) item { Text(source, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+                    val label = if (info.kind != Medium.Song) source else text(if (source == "AUDIO") R.string.theme_status_audio else R.string.video)
+                    if (label.isNotBlank()) item { Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
                     items(group, key = { it.folder.name }) { copy ->
                         Group {
                             Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -137,10 +143,18 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                                     Capsule(text(R.string.delete), true, colors.errorContainer, colors.onErrorContainer) { removing = null; manager.delete(copy) }
                                     Round(Icons.Close, text(R.string.cancel)) { removing = null }
                                 } else {
-                                    Round(if (info.kind == Medium.Anime) Icons.Play else Icons.Manga, text(if (info.kind == Medium.Anime) R.string.theme_play else R.string.read)) {
+                                    val playable = info.kind == Medium.Anime || info.kind == Medium.Song
+                                    Round(if (playable) Icons.Play else Icons.Manga, text(if (playable) R.string.theme_play else R.string.read)) {
                                         scope.launch {
-                                            if (withContext(Dispatchers.IO) { copy.intact() }) state.openCopy(copy, group)
-                                            else snackString("Incomplete copy. Delete and download again.")
+                                            if (!withContext(Dispatchers.IO) { copy.intact() }) snackString("Incomplete copy. Delete and download again.")
+                                            else if (info.kind == Medium.Song) {
+                                                player.audioOnly = source == "AUDIO"
+                                                player.start(group.map(Saved::localSong), group.indexOf(copy))
+                                                list.scrollToItem(2)
+                                            } else {
+                                                player.stop()
+                                                state.openCopy(copy, group)
+                                            }
                                         }
                                     }
                                     Round(Icons.Delete, text(R.string.delete)) { removing = copy }
@@ -162,8 +176,17 @@ private fun DownloadTitle(copies: List<Saved>, grid: Boolean, selected: Boolean,
     val cover = copies.firstNotNullOfOrNull { it.cover }
     val banner = copies.firstNotNullOfOrNull { it.banner } ?: cover
     val colors = MaterialTheme.colorScheme
-    val icon = if (info.kind == Medium.Anime) Icons.Anime else if (info.kind == Medium.Manga) Icons.Manga else Icons.TwoPages
-    val amount = count(if (info.kind == Medium.Anime) R.plurals.downloads_episode_count else R.plurals.downloads_chapter_count, copies.size)
+    val icon = when (info.kind) {
+        Medium.Anime -> Icons.Anime
+        Medium.Song -> Icons.Sound
+        Medium.Manga -> Icons.Manga
+        Medium.Novel -> Icons.TwoPages
+    }
+    val amount = when (info.kind) {
+        Medium.Song -> count(R.plurals.downloads_summary_song_count, copies.distinctBy { it.info.key.substringBeforeLast(':') }.size)
+        Medium.Anime -> count(R.plurals.downloads_episode_count, copies.size)
+        else -> count(R.plurals.downloads_chapter_count, copies.size)
+    }
     val back = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
     val front = if (selected) colors.onSecondaryContainer else colors.onSurface
 
@@ -174,7 +197,7 @@ private fun DownloadTitle(copies: List<Saved>, grid: Boolean, selected: Boolean,
             if (art != null) {
                 CoverScore(art.score, art.mean, Modifier.align(Alignment.BottomEnd))
                 if (art.ongoing) Releasing(Modifier.align(Alignment.BottomStart).padding(5.dp))
-                if (grid && art.total != null) Text(listOfNotNull(art.progress, art.total).joinToString(" | "),
+                if (info.kind != Medium.Song && grid && art.total != null) Text(listOfNotNull(art.progress, art.total).joinToString(" | "),
                     Modifier.background(colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(bottomEnd = 14.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
                     color = colors.onPrimary, style = MaterialTheme.typography.labelMedium)
             }
@@ -195,7 +218,7 @@ private fun DownloadTitle(copies: List<Saved>, grid: Boolean, selected: Boolean,
             poster(Modifier.size(88.dp, 132.dp))
             Column(Modifier.weight(1f).padding(bottom = 4.dp), Arrangement.spacedBy(5.dp)) {
                 Text(info.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = front)
-                val progress = art?.total?.let { listOfNotNull(art.progress, it).joinToString(" | ") }
+                val progress = art?.total?.takeUnless { info.kind == Medium.Song }?.let { listOfNotNull(art.progress, it).joinToString(" | ") }
                 Text(listOfNotNull(progress, amount, formatStorageSize(copies.sumOf { it.bytes })).joinToString("  •  "),
                     style = MaterialTheme.typography.bodyMedium, color = front, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -200,7 +200,7 @@ fun main(args: Array<String>) {
 
     if (args.getOrNull(2) == "songs") {
         PrefManager.setVal(PrefName.HideEpisodeSpoilers, true)
-        val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userProgress = 6), CoroutineScope(SupervisorJob() + Turns))
+        val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userProgress = 6), CoroutineScope(SupervisorJob() + Turns), state.downloads)
         songs.load = Load.Failed("offline")
         draw("retry", 1100, 360, frames = 20) { LazyColumn { songs(songs) } }
         val versions = (1..2).map { v ->

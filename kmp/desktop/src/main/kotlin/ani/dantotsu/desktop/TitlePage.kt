@@ -100,7 +100,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
         val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
-        val songsState = if (full != null && section == Section.SONGS) rememberSongs(full) else null
+        val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads) else null
         val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {

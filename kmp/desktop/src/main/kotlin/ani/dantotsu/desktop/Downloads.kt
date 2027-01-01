@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.channels.Channel
 import org.json.JSONObject
 
-internal enum class Medium { Anime, Manga, Novel }
+internal enum class Medium { Anime, Manga, Novel, Song }
 
 internal data class CopyInfo(
     val kind: Medium, val mediaId: Int, val title: String, val source: String,

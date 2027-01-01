@@ -53,21 +53,8 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
 
 /** Holds AnimeThemes lookup state and inline queue playback for one title page. */
-internal class SongsState(val media: Media, private val scope: CoroutineScope) {
+internal class SongsState(val media: Media, scope: CoroutineScope, val downloads: Downloads) : SongPlayer(scope, downloads) {
     var load by mutableStateOf<Load<AnimeThemesData?>>(Load.Loading)
-    var audioOnly by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.AnimeThemesAudioOnly))
-    var paused by mutableStateOf(false)
-    var queue by mutableStateOf<List<ThemeTrack>>(emptyList())
-        private set
-    var index by mutableIntStateOf(0)
-        private set
-    val playing get() = queue.getOrNull(index)
-    private var mpv: Mpv? = null
-    var session by mutableIntStateOf(0)
-        private set
-    private val lock = Any()
-    private var frame: Image? = null
-    private var drawn by mutableIntStateOf(0)
     private val revealed = mutableStateMapOf<Int, Boolean>()
     val expanded = mutableStateMapOf<Boolean, Boolean>()
     private val shield = PrefManager.getVal<Boolean>(PrefName.HideEpisodeSpoilers)
@@ -85,10 +72,42 @@ internal class SongsState(val media: Media, private val scope: CoroutineScope) {
     fun reveal(track: ThemeTrack) { revealed[track.entryId] = true }
     fun chosen(choice: ThemeChoice): ThemeTrack = choice.versions.getOrNull((selections[choice.auto.themeId] ?: 0) - 1)
         ?: ThemeQueue.preferredVersion(choice, ::hidden)
+}
 
+/** A null library plays only the files supplied by the offline library. */
+internal open class SongPlayer(private val scope: CoroutineScope, private val library: Downloads? = null) {
+    var audioOnly by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.AnimeThemesAudioOnly))
+    var paused by mutableStateOf(false)
+    var queue by mutableStateOf<List<ThemeTrack>>(emptyList())
+        private set
+    var index by mutableIntStateOf(0)
+        private set
+    val playing get() = queue.getOrNull(index)
+    private var mpv: Mpv? = null
+    val position get() = mpv?.get("time-pos")?.toDoubleOrNull() ?: 0.0
+    var session by mutableIntStateOf(0)
+        private set
+    private val lock = Any()
+    private var frame: Image? = null
+    private var drawn by mutableIntStateOf(0)
     fun start(tracks: List<ThemeTrack>, at: Int = 0) {
         val track = tracks.getOrNull(at) ?: return stop()
-        play(tracks, at, ThemeQueue.sources(track, audioOnly))
+        if (library == null) {
+            play(tracks, at, listOf(track.url))
+            return
+        }
+        val saved = library.library.value
+        val audio = saved.song(track, ThemeFileKind.AUDIO)?.part(0)?.path
+        val video = saved.song(track, ThemeFileKind.VIDEO)?.part(0)?.path
+        val offline = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+        val sources = ThemeQueue.sources(track, audioOnly, audio, video, offline)
+            .filter { !offline || it == audio || it == video }
+        if (sources.isEmpty()) {
+            stop()
+            snackString(text(R.string.theme_error_named, track.songTitle))
+            return
+        }
+        play(tracks, at, sources)
     }
 
     private fun play(tracks: List<ThemeTrack>, at: Int, sources: List<String>) {
@@ -168,9 +187,9 @@ private val themesRepository by lazy {
 }
 
 @Composable
-internal fun rememberSongs(media: Media): SongsState {
+internal fun rememberSongs(media: Media, downloads: Downloads): SongsState {
     val scope = rememberCoroutineScope()
-    val songs = remember(media.id) { SongsState(media, scope) }
+    val songs = remember(media.id) { SongsState(media, scope, downloads) }
     LaunchedEffect(media.id, songs.attempt) {
         if (songs.load is Load.Done) return@LaunchedEffect
         songs.load = Load.Loading
@@ -246,19 +265,8 @@ internal fun LazyListScope.songs(songs: SongsState) {
             if (app != null) Round(Icons.Filter, text(R.string.theme_video_settings)) { app.openSettings(Part.PLAYER) }
         }
     }
-    songs.playing?.let { current ->
-        item("now-playing") {
-            Column(Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp).card()) {
-                if (!songs.audioOnly) androidx.compose.runtime.key(songs.session) { songs.Picture() }
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                    Text(ThemeQueue.label(current), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (songs.index > 0) Round(Icons.Previous, text(R.string.previous)) { songs.start(songs.queue, songs.index - 1) }
-                    Round(if (songs.paused) Icons.PlayArrow else Icons.Pause, text(if (songs.paused) R.string.theme_play else R.string.theme_pause)) { songs.pause() }
-                    if (songs.index < songs.queue.lastIndex) Round(Icons.Next, text(R.string.next)) { songs.start(songs.queue, songs.index + 1) }
-                    Round(Icons.Close, text(R.string.close)) { songs.stop() }
-                }
-            }
-        }
+    if (songs.playing != null) item("now-playing") {
+        SongControls(songs, Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp))
     }
     for (ending in listOf(false, true)) {
         val section = choices.filter { it.isEnding == ending }
@@ -355,6 +363,22 @@ private fun SongCard(choice: ThemeChoice, songs: SongsState, first: Boolean, las
         }
         if (!hidden) Round(if (liked) Icons.Heart else Icons.HeartOutline, text(if (liked) R.string.theme_favourite_remove else R.string.theme_favourite_add), liked) {
             ThemeFavourites.toggle(songs.media.id, songs.media.userPreferredName, track)
+        }
+        if (!hidden) SongDownload(songs, track)
+    }
+}
+
+@Composable
+internal fun SongControls(songs: SongPlayer, modifier: Modifier = Modifier) {
+    val current = songs.playing ?: return
+    Column(modifier.card()) {
+        if (!songs.audioOnly) androidx.compose.runtime.key(songs.session) { songs.Picture() }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Text(ThemeQueue.label(current), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (songs.index > 0) Round(Icons.Previous, text(R.string.previous)) { songs.start(songs.queue, songs.index - 1) }
+            Round(if (songs.paused) Icons.PlayArrow else Icons.Pause, text(if (songs.paused) R.string.theme_play else R.string.theme_pause)) { songs.pause() }
+            if (songs.index < songs.queue.lastIndex) Round(Icons.Next, text(R.string.next)) { songs.start(songs.queue, songs.index + 1) }
+            Round(Icons.Close, text(R.string.close)) { songs.stop() }
         }
     }
 }
