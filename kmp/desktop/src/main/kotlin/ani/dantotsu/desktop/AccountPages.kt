@@ -286,38 +286,41 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 val total = item.totalProgress()
                 val score = mine.score
                 val isPicked = item.id in picked
-                Row(
-                    Modifier.fillMaxWidth().card { state.open(item, "list $kind $shown") },
-                    Arrangement.spacedBy(12.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = item.userPreferredName }.toggleable(isPicked, role = Role.Checkbox) { on ->
-                        if (on) picked[item.id] = item else picked.remove(item.id)
-                    }, Alignment.Center) {
-                        if (isPicked) Icon(Icons.Check, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
-                        else Box(Modifier.size(18.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
-                    }
-                    Small(item.cover, 40.dp, 56.dp, cardShape(8.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(item.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val meta = listOfNotNull(item.format?.let(::words), (item.anime?.seasonYear ?: item.startDate?.year)?.toString()).joinToString(" • ")
-                        if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text("$done / ${total ?: "?"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.width(58.dp), Alignment.Center) {
-                        if (!state.bulk.busy && canAdvance(mine, item)) {
-                            Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
-                                state.scheduleProgress(listOf(Advance(item, mine)))
+                val name = "row $kind $shown ${item.id}"
+                TitleMenu(item, { state.open(item, name) }) {
+                    Row(
+                        Modifier.fillMaxWidth().card { state.open(item, name) },
+                        Arrangement.spacedBy(12.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = item.userPreferredName }.toggleable(isPicked, role = Role.Checkbox) { on ->
+                            if (on) picked[item.id] = item else picked.remove(item.id)
+                        }, Alignment.Center) {
+                            if (isPicked) Icon(Icons.Check, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                            else Box(Modifier.size(18.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                        }
+                        Small(item.cover, 40.dp, 56.dp, cardShape(8.dp), Modifier.travels(name))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val meta = listOfNotNull(item.format?.let(::words), (item.anime?.seasonYear ?: item.startDate?.year)?.toString()).joinToString(" • ")
+                            if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("$done / ${total ?: "?"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.width(58.dp), Alignment.Center) {
+                            if (!state.bulk.busy && canAdvance(mine, item)) {
+                                Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
+                                    state.scheduleProgress(listOf(Advance(item, mine)))
+                                }
                             }
                         }
-                    }
-                    Row(Modifier.width(56.dp).clip(controlShape).clickable(role = Role.Button, onClickLabel = text(R.string.edit)) {
-                        state.edit(item)
-                    }.padding(vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                        if (score > 0) {
-                            Icon(Icons.Star, text(R.string.score), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
-                            Text("${score / 10}.${score % 10}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        } else Icon(Icons.Edit, text(R.string.edit), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.width(56.dp).clip(controlShape).clickable(role = Role.Button, onClickLabel = text(R.string.edit)) {
+                            state.edit(item)
+                        }.padding(vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                            if (score > 0) {
+                                Icon(Icons.Star, text(R.string.score), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
+                                Text("${score / 10}.${score % 10}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            } else Icon(Icons.Edit, text(R.string.edit), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

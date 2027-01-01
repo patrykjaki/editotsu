@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.toPixelMap
 import ani.dantotsu.connections.anilist.AnilistMutations.PostResult
 import ani.dantotsu.util.MarkdownFormat
@@ -69,7 +70,7 @@ import kotlinx.coroutines.SupervisorJob
 private const val SCALE = 1.5f
 
 /** Everything of a page on the thread that draws it, as in a window, also what waited for a time. */
-private object Turns : CoroutineDispatcher() {
+internal object Turns : CoroutineDispatcher() {
     private val waiting = ConcurrentLinkedQueue<Runnable>()
     override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
     fun take() { while (true) (waiting.poll() ?: return).run() }
@@ -97,6 +98,10 @@ fun main(args: Array<String>) {
         windowsLook(to, state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "journeys") {
+        journeys(to, File(args[1]), state)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "swipe") {
         swipe(to, state)
         exitProcess(0)
@@ -108,7 +113,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else Dispatchers.Unconfined
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -304,6 +309,16 @@ fun main(args: Array<String>) {
             }.take(if (date == today.toLocalDate()) 6 else date.dayOfWeek.value % 5)
         }
         draw("day", 1100, 760, frames = 12) { Week(shows, state, 0) }
+        for (mode in listOf(Look.DARK, Look.LIGHT)) {
+            state.change(look.copy(mode = mode))
+            draw("day-artwork-$mode", 1100, 760, frames = 30) {
+                androidx.compose.foundation.layout.Box {
+                    Glow(covers[1], Modifier.hazeSource(LocalPictures.current))
+                    Week(shows, state, 0)
+                }
+            }
+        }
+        state.change(look)
         draw("week", 1440, 800, frames = 12) { Week(shows, state, 0, true) }
         for (theme in listOf("PINK", "MONOCHROME (BETA)", Look.SYSTEM, Look.own(0xFFE0527A.toInt()))) {
             state.change(look.copy(theme = theme, black = theme == "PINK"))
@@ -432,6 +447,7 @@ fun main(args: Array<String>) {
     }
 
     if (args.getOrNull(2) == "setup") {
+        firstStartCheck(state)
         state.change(Look(Look.SYSTEM, Look.AUTO, false))
         draw("setup-system", 620, 540, frames = 12) { FirstStart(state, {}, SetupStep.THEME) }
         for (mode in listOf(Look.DARK, Look.LIGHT)) {
@@ -1129,7 +1145,7 @@ private fun faces(to: File, state: AppState) {
 
 /** Only the app itself changes these. */
 @Suppress("UNCHECKED_CAST")
-private fun AppState.put(name: String, value: Any?) {
+internal fun AppState.put(name: String, value: Any?) {
     val held = AppState::class.java.getDeclaredField("$name\$delegate").apply { isAccessible = true }.get(this)
     (held as MutableState<Any?>).value = value
 }

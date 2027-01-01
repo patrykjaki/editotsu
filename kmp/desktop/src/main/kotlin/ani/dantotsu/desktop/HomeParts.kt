@@ -188,7 +188,7 @@ private fun AiringLine(airing: Airing, open: Open, modifier: Modifier) {
     val name = "upcoming ${media.id} ${airing.episode}"
     TitleMenu(media, { open(media, name) }) {
         Row(modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+            AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).travels(name).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${airing.at.format(hour)}  •  ${text(R.string.episode_n, airing.episode)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)

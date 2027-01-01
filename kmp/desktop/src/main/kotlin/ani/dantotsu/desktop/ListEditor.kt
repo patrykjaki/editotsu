@@ -441,9 +441,12 @@ fun Capsule(
     Text(words, color = front, style = MaterialTheme.typography.labelLarge)
 }
 
-/** A small page over the others, with a [header] from edge to edge. It lies in the middle of what the sidebar leaves free. */
+/**
+ * A small page over the others, with a [header] from edge to edge. It lies in the middle of what the sidebar leaves free.
+ * With [back] a press beside it does nothing and Escape calls [back], for what nobody should lose by accident.
+ */
 @Composable
-fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.dp, content: @Composable () -> Unit) = Dialog(motion::leave, DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent)) {
+fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.dp, back: (() -> Unit)? = null, content: @Composable () -> Unit) = Dialog(back ?: motion::leave, DialogProperties(usePlatformDefaultWidth = false, scrimColor = Color.Transparent)) {
     LaunchedEffect(motion) { motion.come() }
     val calm = LocalCalm.current
     val colors = MaterialTheme.colorScheme
@@ -452,7 +455,7 @@ fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.
     DisposableEffect(Unit) { onDispose { openSheets-- } }
     Box(
         Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 0.5f * motion.shown.value.coerceIn(0f, 1f)) }
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = motion::leave)
+            .clickable(remember { MutableInteractionSource() }, indication = null) { if (back == null) motion.leave() }
             .padding(start = (pageStart - 16.dp).coerceAtLeast(16.dp), end = 16.dp, top = 40.dp, bottom = 16.dp),
         Alignment.Center,
     ) {

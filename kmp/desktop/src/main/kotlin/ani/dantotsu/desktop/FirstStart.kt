@@ -25,9 +25,20 @@ internal enum class SetupStep(val title: Int) {
     DONE(R.string.onboarding_done_title),
 }
 
+/** Only its own buttons close it. Escape goes back a step, like the phone's back gesture. */
 @Composable
-internal fun FirstStart(state: AppState, dismiss: () -> Unit, initial: SetupStep = SetupStep.WELCOME) {
-    var step by remember { mutableStateOf(initial) }
+internal fun FirstStartSheet(state: AppState, dismiss: () -> Unit, at: MutableState<SetupStep> = remember { mutableStateOf(SetupStep.WELCOME) }) {
+    val motion = rememberSheet(dismiss)
+    Sheet(motion, {}, widest = 660.dp, back = { at.value = SetupStep.entries[(at.value.ordinal - 1).coerceAtLeast(0)] }) {
+        FirstStart(state, motion::leave, at = at)
+    }
+}
+
+@Composable
+internal fun FirstStart(
+    state: AppState, dismiss: () -> Unit, initial: SetupStep = SetupStep.WELCOME, at: MutableState<SetupStep> = remember { mutableStateOf(initial) },
+) {
+    var step by at
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {

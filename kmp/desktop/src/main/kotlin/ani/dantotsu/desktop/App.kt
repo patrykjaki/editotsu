@@ -203,9 +203,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 PrefManager.setCustomVal("desktop_first_start_done", true)
                 showWelcome = false
             }
-            Sheet(rememberSheet(dismiss), {}, widest = 660.dp) {
-                FirstStart(state, dismiss)
-            }
+            FirstStartSheet(state, dismiss)
         }
         if (state.bulk.pending.isNotEmpty()) {
             Surface(Modifier.align(Alignment.BottomCenter).padding(20.dp), shape = cardShape(20.dp),

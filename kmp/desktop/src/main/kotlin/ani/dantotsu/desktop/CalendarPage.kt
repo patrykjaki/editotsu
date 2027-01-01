@@ -1,9 +1,11 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import ani.dantotsu.media.calendar.CalendarWeek
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -132,19 +135,22 @@ internal fun Week(
                     } else {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                             items(airing, key = { "${it.media.id} ${it.episode}" }) { item ->
-                                Row(
-                                    Modifier.fillMaxWidth().clip(cardShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
-                                        .clickable(role = Role.Button) { state.open(item.media, "week ${day.dayOfYear} ${item.episode}") }
-                                        .padding(8.dp),
-                                    Arrangement.spacedBy(10.dp),
-                                    Alignment.CenterVertically,
-                                ) {
-                                    Small(item.media.cover, 36.dp, 50.dp, cardShape(6.dp))
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(item.media.userPreferredName, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Text("${item.at.format(hour)} • ${text(R.string.episode_n_short, item.episode)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
-                                    }
+                                val name = "week ${item.media.id} ${item.at} ${item.episode}"
+                                TitleMenu(item.media, { state.open(item.media, name) }) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(cardShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
+                                            .clickable(role = Role.Button) { state.open(item.media, name) }
+                                            .padding(8.dp),
+                                        Arrangement.spacedBy(10.dp),
+                                        Alignment.CenterVertically,
+                                    ) {
+                                        Small(item.media.cover, 36.dp, 50.dp, cardShape(6.dp), Modifier.travels(name))
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(item.media.userPreferredName, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text("${item.at.format(hour)} • ${text(R.string.episode_n_short, item.episode)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                }
                                 }
                             }
                         }
@@ -160,13 +166,14 @@ internal fun Week(
                     val colors = MaterialTheme.colorScheme
                     val selected = at == chosen
                     val amount = filtered.getValue(date).size
-                    Column(Modifier.width(cell).clip(cardShape(14.dp))
-                        .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                    val shape = cardShape(14.dp)
+                    // Glass takes too much from the picture behind it for the day that is chosen, as for a page's main button.
+                    Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.glass(LocalPictures.current, shape))
                         .selectable(selected, role = Role.Tab) { day = date.toEpochDay() }.padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(date.format(dayName), style = MaterialTheme.typography.titleSmall,
                             color = if (selected) colors.onPrimaryContainer else if (date == today) colors.primary else colors.onSurface)
-                        Text(text(R.string.calendar_day_count, amount), style = MaterialTheme.typography.labelSmall,
+                        Text(if (cell >= 84.dp) count(R.plurals.downloads_episode_count, amount) else text(R.string.calendar_day_count, amount), maxLines = 1, style = MaterialTheme.typography.labelSmall,
                             color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
                     }
                 }
@@ -211,20 +218,24 @@ private fun CalendarEntry(item: Airing, state: AppState, now: Long, today: Boole
         minutes < 60 -> text(R.string.airing_in_minutes, minutes)
         else -> text(R.string.airing_in_hours, minutes / 60)
     }
-    Row(Modifier.fillMaxWidth().clip(cardShape(14.dp)).background(colors.surfaceContainerHigh)
-        .clickable(role = Role.Button) { state.open(media, "calendar ${item.at} ${item.episode}") }.padding(12.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box {
-            Small(media.cover, 64.dp, 90.dp, cardShape(10.dp))
-            CoverScore(mine.score, media.meanScore, Modifier.align(Alignment.BottomEnd))
-        }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Text(if (today) text(R.string.calendar_time_and_distance, time, distance) else time,
-                style = MaterialTheme.typography.labelLarge, color = if (delta <= 0) colors.onSurfaceVariant else colors.primary)
-            Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(text(R.string.episode_n, item.episode), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (mine.status != null) Text(if (mine.progress > 0) text(R.string.calendar_on_list_seen, mine.progress)
-                else text(R.string.calendar_on_list), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+    val name = "calendar ${media.id} ${item.at} ${item.episode}"
+    val mouse = remember { MutableInteractionSource() }
+    TitleMenu(media, { state.open(media, name) }) {
+        Row(Modifier.fillMaxWidth().lifts(mouse).card(cardShape(14.dp))
+            .clickable(mouse, LocalIndication.current, role = Role.Button) { state.open(media, name) }.padding(12.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Box {
+                Small(media.cover, 64.dp, 90.dp, cardShape(10.dp), Modifier.travels(name))
+                CoverScore(mine.score, media.meanScore, Modifier.align(Alignment.BottomEnd))
+            }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text(if (today) text(R.string.calendar_time_and_distance, time, distance) else time,
+                    style = MaterialTheme.typography.labelLarge, color = if (delta <= 0) colors.onSurfaceVariant else colors.primary)
+                Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(text(R.string.episode_n, item.episode), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                if (mine.status != null) Text(if (mine.progress > 0) text(R.string.calendar_on_list_seen, mine.progress)
+                    else text(R.string.calendar_on_list), style = MaterialTheme.typography.labelSmall, color = colors.primary)
+            }
         }
     }
 }
