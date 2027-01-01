@@ -104,12 +104,12 @@ fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -
 private val CARD @Composable get() = cardShape(16.dp)
 
 @Composable
-private fun Modifier.card(open: (() -> Unit)? = null) = fillMaxWidth().clip(CARD)
+internal fun Modifier.card(open: (() -> Unit)? = null) = fillMaxWidth().clip(CARD)
     .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f))
     .then(if (open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier).padding(16.dp)
 
 @Composable
-private fun Small(address: String?, width: Dp, height: Dp, shape: Shape, modifier: Modifier = Modifier) = AsyncImage(
+internal fun Small(address: String?, width: Dp, height: Dp, shape: Shape, modifier: Modifier = Modifier) = AsyncImage(
     picture(address, width.value.toInt() * 2, height.value.toInt() * 2), contentDescription = null,
     modifier.size(width, height).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentScale = ContentScale.Crop,
 )

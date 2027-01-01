@@ -76,6 +76,8 @@ private fun Page(state: AppState, opened: Opened.Title) {
     val sections = Section.entries.filter { when (it) {
         Section.EPISODES -> media.anime != null
         Section.CHAPTERS -> media.manga != null
+        Section.SONGS -> media.anime != null
+        Section.COMMENTS -> true
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
@@ -84,6 +86,8 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
         val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
+        val songsState = if (full != null && section == Section.SONGS) rememberSongs(full) else null
+        val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Banner(media.banner ?: media.cover, 360.dp, list) {
@@ -116,6 +120,8 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 null -> Unit
                 Section.EPISODES -> episodes?.let { episodes(it) }
                 Section.CHAPTERS -> { chapters?.let { chapters(it) }; novel?.let { novelChapters(it) } }
+                Section.SONGS -> songsState?.let { songs(it) }
+                Section.COMMENTS -> commentsState?.let { comments(it, state) }
                 Section.CAST -> item("cast") {
                     Column {
                         state.titleParts.forEach { part ->
@@ -142,7 +148,14 @@ private fun Page(state: AppState, opened: Opened.Title) {
     }
 }
 
-private enum class Section(val label: Int) { EPISODES(R.string.eps), CHAPTERS(R.string.chaps), CAST(R.string.characters), RELATED(R.string.relations) }
+private enum class Section(val label: Int) {
+    EPISODES(R.string.eps),
+    CHAPTERS(R.string.chaps),
+    SONGS(R.string.theme_section_openings),
+    COMMENTS(R.string.comments),
+    CAST(R.string.characters),
+    RELATED(R.string.relations),
+}
 
 @Composable
 fun Nothing() = Text(text(R.string.nothing_here), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
