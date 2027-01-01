@@ -379,8 +379,8 @@ private fun Tags(media: Media, open: (String) -> Unit) {
 @Composable
 private fun Orders(media: Media, state: AppState) {
     LaunchedEffect(media.id) { if (state.watchOrders[media.id].let { it == null || it is Load.Failed }) state.loadWatchOrder(media) }
-    Loaded(state.watchOrders[media.id], { state.loadWatchOrder(media) }, waiting = { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Working() } }) { orders ->
-        if (orders.isEmpty()) Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Text(text(R.string.no_watch_order_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Loaded(state.watchOrders[media.id], { state.loadWatchOrder(media) }, place = { InPanel(it) }) { orders ->
+        if (orders.isEmpty()) InPanel { Text(text(R.string.no_watch_order_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else Order(orders, state)
     }
 }

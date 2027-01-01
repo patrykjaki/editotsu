@@ -48,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
@@ -265,25 +266,31 @@ fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
 /** Material's own loading sign, which changes from shape to shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Working(size: Dp = 64.dp) = LoadingIndicator(Modifier.size(size))
+fun Working(size: Dp = 64.dp, modifier: Modifier = Modifier) = LoadingIndicator(modifier.size(size))
 
 /** Fades from waiting to the answer. */
 @Composable
 fun <T> Loaded(
     load: Load<T>?, retry: () -> Unit, modifier: Modifier = Modifier,
-    waiting: @Composable () -> Unit = { Middle { Working() } },
+    place: @Composable (@Composable () -> Unit) -> Unit = { Middle(it) },
+    waiting: @Composable () -> Unit = { place { Working() } },
     content: @Composable (T) -> Unit,
 ) = Fading(load ?: Load.Loading, { it::class }, modifier) {
     when (it) {
         is Load.Done -> content(it.value)
-        is Load.Failed -> Middle {
-            Text(it.message, style = MaterialTheme.typography.titleMedium)
+        is Load.Failed -> place {
+            Text(it.message, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(16.dp))
             OutlinedButton(retry) { Text(text(R.string.retry)) }
         }
         Load.Loading -> waiting()
     }
 }
+
+/** In the middle of a panel, which leaves no room for the sidebar. */
+@Composable
+fun InPanel(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
 
 /** In the middle of what is left beside the sidebar. */
 @Composable

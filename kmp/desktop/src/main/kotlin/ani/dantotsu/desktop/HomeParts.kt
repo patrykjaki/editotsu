@@ -167,9 +167,9 @@ internal fun upcoming(week: Map<LocalDate, List<Airing>>, mine: Map<Int, Mine>) 
 @Composable
 fun Upcoming(state: AppState) {
     LaunchedEffect(Unit) { if (state.week == null) state.loadWeek() }
-    Loaded(state.week, state::loadWeek, waiting = { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Working() } }) { week ->
+    Loaded(state.week, state::loadWeek, place = { InPanel(it) }) { week ->
         val mine = upcoming(week, state.mine)
-        if (mine.isEmpty()) return@Loaded Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Text(text(R.string.nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (mine.isEmpty()) return@Loaded InPanel { Text(text(R.string.nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
             mine.forEach { (date, airing) ->
                 item("$date") {

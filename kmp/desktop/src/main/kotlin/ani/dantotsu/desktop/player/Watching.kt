@@ -180,6 +180,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         private set
     var waits by mutableStateOf(true)
         private set
+    private var began = false
     var speed by mutableFloatStateOf(1f)
         private set
     var volume by mutableFloatStateOf(PrefManager.getCustomVal(VOLUME, 100f))
@@ -601,6 +602,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (phase != Phase.Playing) return
         when (name) {
             "time-pos" -> ((value as? Double ?: return) * 1000).toLong().let { time ->
+                began = true
                 waits = false
                 if (kotlin.math.abs(time - position) < STEP_MS) return
                 position = time
@@ -613,7 +615,8 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             "pause" -> { paused = value == true; if (paused) keep() }
             "mute" -> muted = value == true
             "video-params/aspect" -> (value as? Double)?.takeIf { it > 0 }?.let { shape = it }
-            "paused-for-cache" -> waits = value == true
+            // mpv says "no" as soon as it is asked, long before the first picture of a slow source.
+            "paused-for-cache" -> waits = value == true || !began
             "eof-reached" -> if (value == true) ended()
         }
     }
@@ -711,7 +714,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private fun forgetVideo() {
         letGoOfTorrent(last = false)
         position = 0; duration = 0; buffered = 0; keptAt = 0
-        waits = true; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
+        waits = true; began = false; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
         synchronized(lock) { picture?.close(); picture = null }
         drawn++

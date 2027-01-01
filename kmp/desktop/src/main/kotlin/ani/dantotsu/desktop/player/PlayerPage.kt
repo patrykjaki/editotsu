@@ -287,7 +287,7 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
         val open by animateFloatAsState(if (!small && (side != null || watching.changing != null)) 1f else 0f)
         Box(Modifier.fillMaxSize().padding(end = if (beside) EPISODES_WIDTH * open else 0.dp)) {
             Video(watching, state)
-            if (!playing || watching.waits) Working()
+            if (!playing || watching.waits) Working(72.dp, Modifier.align(Alignment.Center))
             if (watching.waits) watching.waitWords?.let { words ->
                 Text(words, Modifier.align(Alignment.Center).offset(y = 64.dp).clip(CAPSULE).background(DIM).padding(horizontal = 14.dp, vertical = 6.dp), Color.White, style = MaterialTheme.typography.labelLarge)
             }
@@ -344,7 +344,7 @@ private fun Offers(watching: Watching, controls: Boolean) {
     var old by remember(part) { mutableStateOf(false) }
     LaunchedEffect(part) { delay(OFFERED_MS); old = true }
     val wanted = PrefManager.getVal<Boolean>(PrefName.ShowTimeStampButton) && (!old || controls || !PrefManager.getVal<Boolean>(PrefName.AutoHideTimeStamps))
-    if (part != null && wanted) Capsule("${text(R.string.skip)} ${part.name}", true, Color.White, Color.Black, Icons.Forward) { watching.skip(part) }
+    if (part != null && wanted) Capsule("${text(R.string.skip)} ${part.name}", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Icons.Forward) { watching.skip(part) }
     val next = watching.upNext as? UpNextState.Shown ?: return
     val episode = watching.neighbour(1) ?: return
     val color = MaterialTheme.colorScheme.primary
@@ -451,7 +451,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
             BigPlay(watching, 44.dp)
             Press(Icons.Next, R.string.player_cd_next, enabled = watching.neighbour(1) != null) { watching.next() }
             Press(if (watching.muted || watching.volume == 0f) Icons.Silent else Icons.Loud, R.string.volume, press = watching::toggleMute)
-            if (wide) Bar(if (watching.muted) 0f else watching.volume / 100f, Modifier.width(84.dp), hold) { watching.setLoudness(it * 100f) }
+            if (wide) Bar(if (watching.muted) 0f else watching.volume / 100f, Modifier.width(84.dp), hold, MaterialTheme.colorScheme.primary) { watching.setLoudness(it * 100f) }
             if (watching.volume > 100f && !watching.muted) Text("${watching.volume.roundToInt()} %", Modifier.padding(start = 4.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Text("${clock(watching.position)} / ${clock(watching.duration)}", Modifier.padding(start = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             if (wide && watching.quality > 0 && PlayerButtons.VideoInfo.shown) Text(text(R.string.video_quality, watching.quality), Modifier.padding(start = 8.dp), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -640,7 +640,7 @@ internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {},
 internal fun Question(words: Int, modifier: Modifier, answer: (Boolean) -> Unit) = Row(modifier.clip(CAPSULE).background(DIM).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
     Text(text(words), color = Color.White, style = MaterialTheme.typography.labelLarge)
     Capsule(text(R.string.no), true, FAINT, Color.White) { answer(false) }
-    Capsule(text(R.string.yes), true, Color.White, Color.Black) { answer(true) }
+    Capsule(text(R.string.yes), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { answer(true) }
 }
 
 /** What lies over and beside a video is always dark, in the theme's colours. */
@@ -655,9 +655,6 @@ private fun SourceColumn(watching: Watching, phase: Phase.Choosing) {
     SourceHeader(watching, works = phase.more, close = watching::leaveList)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 16.dp), Arrangement.spacedBy(2.dp)) { SourceList(watching, phase) }
 }
-
-@Composable
-private fun Working() = Box(Modifier.fillMaxSize(), Alignment.Center) { Working(72.dp) }
 
 /** All episodes, with the one that plays in view. */
 @Composable

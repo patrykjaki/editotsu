@@ -73,6 +73,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     folder.resolve("signs.ass").writeText(ani.dantotsu.desktop.player.SUBTITLES)
     val asked = ConcurrentHashMap<String, String>()
     val log = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    val late = java.util.concurrent.atomic.AtomicBoolean(true)
     val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         executor = Executors.newCachedThreadPool { Thread(it).apply { isDaemon = true } }
         createContext("/") { call ->
@@ -81,6 +82,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
             log += "${call.requestMethod} ${call.requestURI} ${call.requestHeaders.entries.filter { it.key in listOf("User-agent", "Referer", "Range") }}"
             runCatching {
                 if (!file.isFile) { call.sendResponseHeaders(404, -1); return@runCatching }
+                if (file.extension == "mkv" && late.getAndSet(false)) Thread.sleep(3_000)
                 val from = call.requestHeaders.getFirst("Range")?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull()
                 val rest = file.length() - (from ?: 0)
                 call.responseHeaders["Accept-Ranges"] = "bytes"
@@ -121,7 +123,14 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     state.change(state.look.copy(theme = "OCEAN", mode = Look.DARK))
     check(!state.onVideo) { "the sidebar is gone before there is a video" }
     watching.choose(checkNotNull(list.stream(list.list.entries.first().refs.first())))
+    until("it is on its way") { watching.phase == Phase.Playing }
+    // A source that takes its time shows that it loads, until there is a picture.
+    Thread.sleep(1_500)
+    check(watching.position == 0L) { "the late video isn't late" }
+    check(watching.waits) { "nothing shows that it loads" }
+    page("player-loading")
     until("it plays") { watching.phase == Phase.Playing && watching.position > 1000 }
+    check(!watching.waits) { "it plays and still shows that it loads" }
     check(state.onVideo)
     until("its length is known") { watching.duration in 39_000L..41_500L }
     until("the source's English subtitles are chosen") { watching.subtitle == SubtitlePick.OfSource(0) }

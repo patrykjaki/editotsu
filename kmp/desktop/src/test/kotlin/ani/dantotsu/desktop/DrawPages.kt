@@ -646,6 +646,11 @@ fun main(args: Array<String>) {
         check(orders.isNotEmpty() && orders.all { it.items.count { item -> item.isCurrent } == 1 }) { "the title isn't in its own order" }
         state.ordersInPanel = null
         check(state.showsOrder(giants))
+        val loaded = state.watchOrders.getValue(giants.id)
+        state.watchOrders[giants.id] = Load.Failed(text(ani.dantotsu.R.string.watch_order_failed))
+        // Only drawn, the page itself asks again at once.
+        draw("panel-order-failed", 280, 400) { Loaded(state.watchOrders[giants.id], {}, place = { InPanel(it) }) {} }
+        state.watchOrders[giants.id] = loaded
         // As someone who saw the first two parts.
         state.watchOrders[giants.id] = Load.Done(orders.map { order -> order.copy(items = order.items.mapIndexed { index, it -> if (index in listOf(0, 4)) it.copy(listStatus = "COMPLETED") else it }) })
         // Signed in and in the middle of it.
