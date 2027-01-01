@@ -30,7 +30,7 @@ sealed class Sidebar
 
     readonly nint window;
     readonly Listener say;
-    readonly DesktopWindowXamlSource source = new();
+    readonly DesktopWindowXamlSource source;
     readonly AppWindowTitleBar bar;
     readonly InputNonClientPointerSource pointer;
     readonly Mica mica = new();
@@ -49,13 +49,12 @@ sealed class Sidebar
 
     public bool InFront { set => mica.InFront = value; }
 
-    public Sidebar(nint window, Listener say)
+    public Sidebar(nint window, DesktopWindowXamlSource source, Listener say)
     {
         this.window = window;
+        this.source = source;
         this.say = say;
         var frame = Win32Interop.GetWindowIdFromWindow(window);
-        bar = TakeTitleBar(frame);
-        pointer = InputNonClientPointerSource.GetForWindowId(frame);
         source.Initialize(frame);
 
         search.QuerySubmitted += (_, e) => say(Word.Sent, text: e.QueryText);
@@ -79,7 +78,6 @@ sealed class Sidebar
         view.BackRequested += (_, _) => say(Word.Back);
         // The folded sidebar has WinUI's own button. Java hears of it and then says how it is.
         view.PaneOpening += (_, _) => { if (!wide) say(Word.Fold); };
-        view.LayoutUpdated += GiveButtonsTheMouse;
 
         root = new Grid { Children = { view } };
         root.PreviewKeyDown += PassKeysOn;
@@ -92,6 +90,10 @@ sealed class Sidebar
             Native.SetFocus(window);
             say(Word.Leave, e.Request.Reason == XamlSourceFocusNavigationReason.Last ? 1 : 0);
         };
+        // Last: if anything before it fails, the title bar is as it was.
+        bar = TakeTitleBar(frame);
+        pointer = InputNonClientPointerSource.GetForWindowId(frame);
+        view.LayoutUpdated += GiveButtonsTheMouse;
     }
 
     /// <summary>The window is going. WinUI lays the sidebar out once more after that, when there is no title bar left.</summary>
@@ -208,6 +210,19 @@ sealed class Sidebar
         bar.PreferredTheme = TitleBarTheme.UseDefaultAppMode;
         bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Colors.Transparent;
         return bar;
+    }
+
+    /// <summary>
+    /// Undoes <see cref="TakeTitleBar"/>. False if it wasn't taken. Otherwise the window has a plain title bar above the page from now on:
+    /// WinUI doesn't let go of it completely, so the app can't draw its own there.
+    /// </summary>
+    public static bool GiveTitleBarBack(nint window)
+    {
+        var bar = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(window)).TitleBar;
+        if (!bar.ExtendsContentIntoTitleBar) return false;
+        bar.ResetToDefault();
+        bar.ExtendsContentIntoTitleBar = false;
+        return true;
     }
 
     /// <summary>Back, our icon, the name and the button that folds, in one row.</summary>

@@ -65,11 +65,11 @@ class TitleBar(ours: Boolean = false) {
 
     /** Leaves the strip to WinUI where the app was started with it. Without, or if that fails, the app draws it. */
     fun take(window: ComposeWindow, state: AppState) {
-        fun draw() { framed = false; take(window.windowHandle) }
-        if (!framed) return draw()
+        fun draw(plain: Boolean) { framed = false; if (!plain) take(window.windowHandle) }
+        if (!framed) return draw(plain = false)
         runCatching { WinFrame(state, window, ready = { frame = it; ours = true }, failed = ::draw) }.onFailure {
             Logger.log("WinUI: $it")
-            draw()
+            draw(plain = false)
         }
     }
 

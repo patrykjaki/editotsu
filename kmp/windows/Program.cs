@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Hosting;
 
 namespace Editotsu;
 
@@ -68,19 +69,25 @@ static unsafe class Program
 
     static void Start()
     {
+        DesktopWindowXamlSource? source = null;
         try
         {
             queue = DispatcherQueueController.CreateOnCurrentThread();
             queue.DispatcherQueue.EnsureSystemDispatcherQueue();
             _ = new App();
             Native.ShowMessagesToWinUI();
-            sidebar = new Sidebar(window, Say);
+            source = new DesktopWindowXamlSource();
+            sidebar = new Sidebar(window, source, Say);
             Say(Word.Ready);
         }
         catch (Exception e)
         {
             Log("WinUI: " + e);
-            Say(Word.Failed);
+            // 1: it came as far as the title bar, which now stays Windows' own.
+            var plain = false;
+            if (source != null) try { source.Dispose(); plain = Sidebar.GiveTitleBarBack(window); }
+            catch (Exception also) { Log("Title bar: " + also); }
+            Say(Word.Failed, plain ? 1 : 0);
         }
     }
 

@@ -48,9 +48,10 @@ private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
- * places of its functions as it starts Java. Exactly one of [ready] and [failed] is called, on the page's thread.
+ * places of its functions as it starts Java. Exactly one of [ready] and [failed] is called, on the page's thread; the latter with true if
+ * the window keeps a title bar of Windows that the app can't draw over.
  */
-class WinFrame(private val state: AppState, private val window: ComposeWindow, private val ready: (WinFrame) -> Unit, private val failed: () -> Unit) : Frame {
+class WinFrame(private val state: AppState, private val window: ComposeWindow, private val ready: (WinFrame) -> Unit, private val failed: (Boolean) -> Unit) : Frame {
     private val tell = checkNotNull(call("tell", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS)))
     private var wide = false
     private var marked = -1
@@ -81,7 +82,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 send(Order.NAMES, text = listOf(R.string.back, R.string.menu, R.string.search).joinToString("\n") { text(it) })
                 ready(this)
             }
-            Word.FAILED -> failed()
+            Word.FAILED -> failed(number != 0)
             Word.CHOSEN -> {
                 // WinUI marks what is pressed, but signing in is no page.
                 if (number == Frame.ACCOUNT && state.account == null) send(Order.SELECT, marked)
