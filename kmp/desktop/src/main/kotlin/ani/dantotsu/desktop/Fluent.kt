@@ -175,8 +175,8 @@ private val glyphs by lazy {
     )
 }
 
-/** For what Windows draws by itself. */
-internal fun glyph(icon: ImageVector) = glyphs.getValue(icon)
+/** For what Windows draws by itself: an empty page for an icon that isn't among them yet. */
+internal fun glyph(icon: ImageVector) = glyphs[icon] ?: 0xE7C3
 
 /** Windows 11 has the first, Windows 10 the second, with the same drawings at the same places. */
 @OptIn(ExperimentalTextApi::class)
