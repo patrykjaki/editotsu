@@ -43,12 +43,15 @@ Var WantsDelete
 !define MUI_BGCOLOR "F5F8F8"
 !define MUI_TEXTCOLOR "17212A"
 !define MUI_HEADERIMAGE
-!define MUI_HEADERIMAGE_BITMAP "work\header.bmp"
-!define MUI_HEADERIMAGE_UNBITMAP "work\header.bmp"
-!define MUI_HEADERIMAGE_BITMAP_STRETCH AspectFitHeight
-!define MUI_HEADERIMAGE_UNBITMAP_STRETCH AspectFitHeight
-!define MUI_WELCOMEFINISHPAGE_BITMAP "work\side.bmp"
-!define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH AspectFitHeight
+; For a screen at 100 %. Never stretched: for others there are larger ones, see FitPictures.
+!define MUI_HEADERIMAGE_BITMAP "work\header-100.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "work\header-100.bmp"
+!define MUI_HEADERIMAGE_BITMAP_STRETCH NoStretchNoCropNoAlign
+!define MUI_HEADERIMAGE_UNBITMAP_STRETCH NoStretchNoCropNoAlign
+!define MUI_WELCOMEFINISHPAGE_BITMAP "work\side-100.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH NoStretchNoCropNoAlign
+!define MUI_CUSTOMFUNCTION_GUIINIT FitPictures
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.FitPictures
 !define MUI_ABORTWARNING
 
 !insertmacro MUI_PAGE_WELCOME
@@ -85,6 +88,43 @@ FunctionEnd
 !macroend
 !insertmacro Bar ""
 !insertmacro Bar "un."
+
+; ---- Pictures as large as their places
+
+!macro Picture scale
+    ${If} $0 >= ${scale}
+        File "/oname=$PLUGINSDIR\modern-header.bmp" "work\header-${scale}.bmp"
+        File "/oname=$PLUGINSDIR\modern-wizard.bmp" "work\side-${scale}.bmp"
+    ${EndIf}
+!macroend
+
+!macro Pictures un
+Function ${un}FitPictures
+    ; The header's place is 100 by 35 of the window's own units, which is 150 by 57 pixels at 100 %. They grow with its font.
+    System::Call '*(i 0, i 0, i 100, i 35)p.r2'
+    System::Call 'user32::MapDialogRect(p $HWNDPARENT, p r2)'
+    System::Call '*$2(i, i, i .r0, i .r1)'
+    System::Free $2
+    IntOp $0 $0 * 100
+    IntOp $0 $0 / 150
+    IntOp $1 $1 * 100
+    IntOp $1 $1 / 56
+    ${If} $1 < $0
+        StrCpy $0 $1
+    ${EndIf}
+    ${If} $0 >= 125
+        !insertmacro Picture 125
+        !insertmacro Picture 150
+        !insertmacro Picture 175
+        !insertmacro Picture 200
+        !insertmacro Picture 250
+        !insertmacro Picture 300
+        SetBrandingImage /IMGID=1046 "$PLUGINSDIR\modern-header.bmp"
+    ${EndIf}
+FunctionEnd
+!macroend
+!insertmacro Pictures ""
+!insertmacro Pictures "un."
 
 ; ---- A running app
 
