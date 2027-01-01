@@ -109,7 +109,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         Section.SONGS -> media.anime != null
         Section.COMMENTS -> true
         Section.NEWS -> InfoSection.NEWS in state.titleParts
-        Section.REVIEWS -> InfoSection.REVIEWS in state.titleParts && !full?.review.isNullOrEmpty()
+        Section.REVIEWS -> InfoSection.REVIEWS in state.titleParts
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
@@ -119,6 +119,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
         val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads) else null
+        val reviewPages = if (full != null && section == Section.REVIEWS) rememberReviews(full) else null
         val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
         LaunchedEffect(full?.id, section) {
             if (full != null && section == Section.NEWS && state.news[full.id] == null) state.loadNews(full)
@@ -160,10 +161,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 Section.SONGS -> songsState?.let { songs(it) }
                 Section.COMMENTS -> commentsState?.let { comments(it, state) }
                 Section.NEWS -> newsSection(full, state)
-                Section.REVIEWS -> {
-                    val reviews = full.review.orEmpty()
-                    items(reviews, { it.id }) { review -> ReviewCard(review, state) }
-                }
+                Section.REVIEWS -> reviewPages?.let { reviews(it, state) }
                 Section.CAST -> item("cast") {
                     Column {
                         state.titleParts.forEach { part ->
@@ -194,34 +192,40 @@ private fun Page(state: AppState, opened: Opened.Title) {
 }
 
 @Composable
-private fun ReviewCard(review: Query.Review, state: AppState) {
-    var expanded by remember(review.id) { mutableStateOf(false) }
-    val body = remember(review.body) { plainText(review.body) }
+internal fun ReviewCard(review: Query.Review, state: AppState) {
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(review.id) { mutableStateOf(false) }
+    val content = remember(review.body) { reviewText(review.body) }
+    val body = remember(content) { plainText(commentBody(content, false)) }
+    var clipped by remember(review.body) { mutableStateOf(false) }
     Column(
         Modifier.padding(start = pageStart, end = pageEnd, bottom = 10.dp).fillMaxWidth().card(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            review.user?.let { user ->
-                Small(user.avatar?.medium, 30.dp, 30.dp, CircleShape)
-                Text(
-                    user.name.orEmpty(),
-                    Modifier.clip(controlShape).clickable(role = Role.Button) { state.openProfile(user.id, user.name.orEmpty()) },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            review.user?.let { Small(it.avatar?.medium, 30.dp, 30.dp, CircleShape) }
+            Column(Modifier.weight(1f)) {
+                review.user?.let { user ->
+                    Text(user.name.orEmpty(),
+                        Modifier.clip(controlShape).clickable(role = Role.Button) { state.openProfile(user.id, user.name.orEmpty()) },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold)
+                }
+                Text(ani.dantotsu.profile.activity.ActivityItemBuilder.getDateTime(review.createdAt),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.weight(1f))
             Box(Modifier.clip(controlShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
                 Text("${review.score} / 100", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
         }
         Text(review.summary, style = MaterialTheme.typography.titleSmall)
         if (body.isNotBlank()) {
-            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+            if (expanded) CommentText(content)
+            else Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 4, overflow = TextOverflow.Ellipsis, onTextLayout = { clipped = it.hasVisualOverflow })
         }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            if (body.length > 220) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (expanded || clipped || "••••" in body) {
                 Text(
                     text(if (expanded) R.string.theme_show_less else R.string.show_more),
                     Modifier.clip(controlShape).clickable(role = Role.Button) { expanded = !expanded }.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -229,8 +233,7 @@ private fun ReviewCard(review: Query.Review, state: AppState) {
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
-            Text("${review.rating} / ${review.ratingAmount} helpful", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-            Spacer(Modifier.weight(1f))
+            Text(text(R.string.review_helpful_count, review.rating, review.ratingAmount), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
             if (review.siteUrl.isNotBlank()) {
                 Text(
                     text(R.string.view_on_anilist),

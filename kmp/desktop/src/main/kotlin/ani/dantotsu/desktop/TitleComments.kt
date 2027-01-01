@@ -343,7 +343,7 @@ internal fun commentBody(content: String, reveal: Boolean): String =
     spoilers.replace(content) { if (reveal) it.groupValues.drop(1).first(String::isNotEmpty) else "••••" }
 
 @Composable
-private fun CommentText(content: String) {
+internal fun CommentText(content: String) {
     var reveal by remember(content) { mutableStateOf(false) }
     val visible = remember(content, reveal) { commentBody(content, reveal) }
     val words = remember(visible) {
