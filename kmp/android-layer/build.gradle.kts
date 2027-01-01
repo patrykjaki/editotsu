@@ -30,7 +30,7 @@ sourceSets.main {
 val androidNames by tasks.registering(Jar::class) {
     val sdk = providers.environmentVariable("ANDROID_HOME").orElse("${System.getProperty("user.home")}/Library/Android/sdk")
     val rewritten = file("suwayomi/compat").let { root ->
-        root.walk().filter { it.isFile }.map { it.relativeTo(root).path.substringBeforeLast('.') }.toSet()
+        root.walk().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath.substringBeforeLast('.') }.toSet()
     }
     archiveFileName = "android-names.jar"
     destinationDirectory = layout.buildDirectory.dir("androidNames")
