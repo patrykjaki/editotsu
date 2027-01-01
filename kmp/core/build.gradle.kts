@@ -146,7 +146,7 @@ sourceSets.main {
     java.setSrcDirs(listOf("src/main/java", texts, colours))
     kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts, colours))
     kotlin.exclude { file ->
-        !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).path !in appFiles
+        !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).invariantSeparatorsPath !in appFiles
     }
 }
 
