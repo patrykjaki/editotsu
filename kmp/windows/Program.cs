@@ -17,11 +17,13 @@ static unsafe class Program
     const uint Destroy = 2;
     const uint Size = 5;
     const uint Activate = 6;
+    const uint Command = 0x111;
     static nint window;
     static nint before;
     static delegate* unmanaged<int, int, char*, void> tell;
     static Sidebar? sidebar;
     static Media? media;
+    static Taskbar? taskbar;
     static DispatcherQueueController? queue;
 
     static int Main(string[] started)
@@ -57,13 +59,16 @@ static unsafe class Program
     {
         if (what == Begin) { Start(); return 0; }
         // WinUI's windows go with this one, and Java may still want something of them.
-        if (what == Destroy) { sidebar?.Leave(); sidebar = null; media = null; }
+        if (what == Destroy) { sidebar?.Leave(); sidebar = null; media = null; taskbar = null; }
+        // A press on a button in the taskbar: 0x1800 and its number.
+        if (what == Command && (first >> 16 & 0xFFFF) == 0x1800 && taskbar?.Pressed((int)(first & 0xFFFF)) is >= 0 and var pressed) { Say(Word.Media, pressed); return 0; }
         var answer = Native.CallWindowProcW(before, asked, what, first, second);
         if (sidebar == null) return answer;
         try
         {
             if (what == Activate) sidebar.InFront = (first & 0xFFFF) != 0;
             if (what == Size) sidebar.Fit();
+            if (what == Taskbar.Made) taskbar?.Again();
         }
         // Nothing may get out to Windows, that would end the app.
         catch (Exception e) { Log("WinUI: " + e); }
@@ -84,6 +89,8 @@ static unsafe class Program
             // The sidebar is fine without it.
             try { media = new Media(window, Say); }
             catch (Exception e) { Log("Media: " + e); }
+            try { taskbar = new Taskbar(window); }
+            catch (Exception e) { Log("Taskbar: " + e); }
             Say(Word.Ready);
         }
         catch (Exception e)
@@ -122,7 +129,7 @@ static unsafe class Program
         var words = new string(text);
         queue?.DispatcherQueue.TryEnqueue(() =>
         {
-            try { if ((Order)order == Order.Media) media?.Show(words); else sidebar?.Obey((Order)order, number, words); }
+            try { if ((Order)order == Order.Media) { taskbar?.Show(words); media?.Show(words); } else sidebar?.Obey((Order)order, number, words); }
             catch (Exception e) { Log($"WinUI: {(Order)order}: {e}"); }
         });
     }
