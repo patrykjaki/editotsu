@@ -63,6 +63,6 @@ fun GenrePage(state: AppState, genre: Opened.Genre) = Column(Modifier.fillMaxSiz
     val picture = state.genrePictures[genre.name]
     LaunchedEffect(picture) { picture?.let { state.artwork = it } }
     PageHeading(genre.name)
-    KindChips(kind) { kind = it }
-    MediaGrid(state.titlesOf(genre.name, kind), "genre ${genre.name}", state::open)
+    if (genre.rank == null) KindChips(kind) { kind = it }
+    MediaGrid(state.titlesOf(genre.copy(kind = kind)), "genre ${genre.name}", state::open)
 }

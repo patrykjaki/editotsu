@@ -4,7 +4,7 @@ import android.widget.FrameLayout
 import androidx.recyclerview.widget.RecyclerView
 import ani.dantotsu.R
 import ani.dantotsu.media.MediaContentBottomSheet
-import ani.dantotsu.media.MediaDetailsViewModel.WatchOrderItem
+import ani.dantotsu.media.WatchOrderItem
 import ani.dantotsu.others.SkeletonView
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName

@@ -128,6 +128,37 @@ fun main(args: Array<String>) {
         stores(state, look, File(args[3]), ::draw)
         exitProcess(0)
     }
+    // The panel beside a title: its facts, then the order of a long series with the title in its middle.
+    if (args.getOrNull(2) == "panel") {
+        ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
+        fun settle(ready: () -> Boolean) = repeat(60) { if (!ready()) Thread.sleep(250) }
+        fun title(id: Int): Media {
+            state.openTitle(id, "none")
+            settle { state.details[id] is Load.Done }
+            state.opened.clear()
+            return (state.details.getValue(id) as Load.Done).value
+        }
+        fun page(name: String, media: Media, width: Int = 1300) = draw(name, width, 800) { TitlePage(state, Opened.Title(media, "none")) }
+        check(state.panel.isOpen(PanelOf.TITLE))
+        val band = title(5680)
+        check(state.showsOrder(band)) { "a title with a sequel begins with its facts" }
+        state.ordersInPanel = false
+        page("panel-facts", band)
+        val giants = title(16498)
+        state.loadWatchOrder(giants)
+        settle { state.watchOrders[giants.id] is Load.Done }
+        val orders = (state.watchOrders[giants.id] as Load.Done).value
+        check(orders.isNotEmpty() && orders.all { it.items.count { item -> item.isCurrent } == 1 }) { "the title isn't in its own order" }
+        state.ordersInPanel = null
+        check(state.showsOrder(giants))
+        // As someone who saw the first two parts.
+        state.watchOrders[giants.id] = Load.Done(orders.map { order -> order.copy(items = order.items.mapIndexed { index, it -> if (index in listOf(0, 4)) it.copy(listStatus = "COMPLETED") else it }) })
+        page("panel-order", giants)
+        state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+        state.ordersInPanel = false
+        page("panel-manga-light", title(30002))
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "title") {
         val extensions = File(args[1], "extensions").apply { deleteRecursively() }
         ani.dantotsu.extensions.Extensions.start(extensions)

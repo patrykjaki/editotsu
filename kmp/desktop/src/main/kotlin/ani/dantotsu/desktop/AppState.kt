@@ -35,6 +35,12 @@ import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.RankingSearch
+import ani.dantotsu.media.WatchOrder
+import ani.dantotsu.media.WatchOrderItem
+import ani.dantotsu.media.rankingWords
+import ani.dantotsu.media.watchOrders
+import ani.dantotsu.connections.anilist.api.MediaRank
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
@@ -94,7 +100,7 @@ enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
 sealed interface Opened {
     val key get() = when (this) {
         is Title -> "title ${media.id}"
-        is Genre -> "genre $kind $name"
+        is Genre -> "genre $kind $name ${if (tag) "tag" else ""}${rank?.let { "${it.type} ${it.format}" }.orEmpty()}"
         is Person -> "character ${character.id}"
         is Staff -> "staff ${author.id}"
         is House -> "studio ${studio.id}"
@@ -106,7 +112,9 @@ sealed interface Opened {
 
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
     data class Title(val media: Media, val cover: String) : Opened
-    data class Genre(val name: String, val kind: Kind) : Opened
+
+    /** All titles of a genre, of a tag, or of the list in which a title holds a [rank]. */
+    data class Genre(val name: String, val kind: Kind, val tag: Boolean = false, val rank: MediaRank? = null) : Opened
     data object Settings : Opened
 
     /** The player. What it plays is [AppState.watching]. */
@@ -301,6 +309,12 @@ class AppState(private val scope: CoroutineScope) {
 
     val panel = SidePanel()
 
+    /** Whether a title's panel shows the order of its series instead of the facts; null until one of them was chosen. */
+    var ordersInPanel by mutableStateOf<Boolean?>(null)
+
+    /** The order comes first for a title with something before or after it. */
+    fun showsOrder(media: Media) = ordersInPanel ?: (media.prequel != null || media.sequel != null)
+
     /** Whether a small card tells more about the cover under the mouse. */
     var hoverCards by mutableStateOf(PrefManager.getCustomVal(HOVER_CARDS, true))
         private set
@@ -326,7 +340,7 @@ class AppState(private val scope: CoroutineScope) {
 
     /** A picture of a title from each genre. */
     val genrePictures = mutableStateMapOf<String, String>()
-    private val inGenre = mutableMapOf<Pair<String, Kind>, Listing<Media>>()
+    private val inGenre = mutableMapOf<Opened.Genre, Listing<Media>>()
 
     var query by mutableStateOf("")
         private set
@@ -505,6 +519,12 @@ class AppState(private val scope: CoroutineScope) {
     fun loadStudio(studio: Studio) = load({ studios[studio.id] = it }) {
         Anilist.query.getStudioDetails(studio.copy()) { known -> scope.launch { if (studios[studio.id] is Load.Loading) studios[studio.id] = Load.Done(known) } }
             .takeIf { !it.yearMedia.isNullOrEmpty() }
+    }
+
+    /** The order has the number of most titles; the others are searched for by name, as on the phone. */
+    fun openStop(item: WatchOrderItem) {
+        val id = item.anilistId.trim().toIntOrNull()?.takeIf { it > 0 }
+        if (id != null) openTitle(id, "order $id") else searchAnywhere(item.name, SearchIn.ANIME)
     }
 
     /** By title number: feed and alerts know little more than that. */
@@ -793,6 +813,7 @@ class AppState(private val scope: CoroutineScope) {
         rows.clear()
         details.clear()
         inGenre.clear()
+        watchOrders.clear()
         feeds.clear()
         profiles.clear()
         stats.clear()
@@ -869,9 +890,16 @@ class AppState(private val scope: CoroutineScope) {
         if (details[media.id].isMissing) loadDetails(media)
     }
 
-    fun openGenre(name: String, kind: Kind) {
-        show(Opened.Genre(name, kind))
-    }
+    fun openGenre(name: String, kind: Kind) = show(Opened.Genre(name, kind))
+
+    fun openTag(name: String, kind: Kind) = show(Opened.Genre(name, kind, tag = true))
+
+    fun openRanking(rank: MediaRank, kind: Kind) = show(Opened.Genre(rankingWords(rank), kind, rank = rank))
+
+    /** The orders to watch a title's series in, by its id. */
+    val watchOrders = mutableStateMapOf<Int, Load<List<WatchOrder>>>()
+
+    fun loadWatchOrder(media: Media) = load({ watchOrders[media.id] = if (it is Load.Failed) Load.Failed(text(R.string.watch_order_failed)) else it }) { watchOrders(media) }
 
     fun loadDetails(media: Media) = load({
         details[media.id] = it
@@ -961,8 +989,13 @@ class AppState(private val scope: CoroutineScope) {
         }
     }
 
-    fun titlesOf(genre: String, kind: Kind): Listing<Media> = inGenre.getOrPut(genre to kind) {
-        titles { page -> Anilist.query.searchAniManga(kind.api, page, PER_PAGE, sort = Anilist.sortBy[1], genres = mutableListOf(genre)) }
+    fun titlesOf(of: Opened.Genre): Listing<Media> = inGenre.getOrPut(of) {
+        val kind = of.kind.api
+        val one = mutableListOf(of.name)
+        if (of.rank == null) return@getOrPut titles { page -> Anilist.query.searchAniManga(kind, page, PER_PAGE, sort = Anilist.sortBy[1], genres = one.takeIf { !of.tag }, tags = one.takeIf { of.tag }) }
+        val by = RankingSearch.extras(of.rank, kind)
+        val year = by["seasonYear"]?.toInt()
+        titles { page -> Anilist.query.searchAniManga(kind, page, PER_PAGE, sort = by["sortBy"], format = by["format"], season = by["season"], seasonYear = year, startYear = year) }
     }
 
     private fun titles(ask: suspend (page: Int) -> AniMangaSearchResults?) =

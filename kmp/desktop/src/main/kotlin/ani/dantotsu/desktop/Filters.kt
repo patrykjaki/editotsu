@@ -243,7 +243,7 @@ private fun Section(name: String, chosen: String?, open: Boolean, fold: () -> Un
 /** The [first] ones and what is chosen; the rest on request. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> Options(all: List<T>, chosen: (T) -> Boolean, first: Int = FIRST, option: @Composable (T) -> Unit) {
+fun <T> Options(all: List<T>, chosen: (T) -> Boolean, first: Int = FIRST, option: @Composable (T) -> Unit) {
     var more by remember { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         all.filterIndexed { index, it -> more || all.size <= first + 2 || index < first || chosen(it) }.forEach { option(it) }
@@ -254,7 +254,7 @@ private fun <T> Options(all: List<T>, chosen: (T) -> Boolean, first: Int = FIRST
 }
 
 @Composable
-private fun Mark(name: String, wanted: Boolean, unwanted: Boolean, press: () -> Unit) {
+fun Mark(name: String, wanted: Boolean, unwanted: Boolean, press: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(
         when {

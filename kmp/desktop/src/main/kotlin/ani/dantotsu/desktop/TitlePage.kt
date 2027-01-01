@@ -45,6 +45,13 @@ import ani.dantotsu.shared.plainText
 
 @Composable
 fun TitlePage(state: AppState, opened: Opened.Title) {
+    val known = (state.details[opened.media.id] as? Load.Done)?.value
+    val media = known ?: opened.media
+    WithPanel(state, PanelOf.TITLE, { TitlePanel(known, state) }, head = if (media.anime != null) ({ TitlePanelViews(media, state) }) else null) { Page(state, opened) }
+}
+
+@Composable
+private fun Page(state: AppState, opened: Opened.Title) {
     val media = opened.media
     val list = rememberLazyListState()
     val load = state.details[media.id]
@@ -111,17 +118,15 @@ private enum class Section(val label: Int) { EPISODES(R.string.eps), CAST(R.stri
 @Composable
 fun Nothing() = Text(text(R.string.nothing_here), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-fun facts(media: Media, year: Int? = null): List<Pair<ImageVector, String>> {
-    fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
-    return listOfNotNull(
+fun facts(media: Media, year: Int? = null): List<Pair<ImageVector, String>> =
+    listOfNotNull(
         media.meanScore?.let { Icons.Star to "${it / 10}.${it % 10}" },
         media.format?.let { (if (media.manga != null) Icons.Manga else Icons.Anime) to words(it) },
-        media.anime?.totalEpisodes?.let { Icons.Episodes to count(it, "episode") },
-        media.manga?.totalChapters?.let { Icons.Episodes to count(it, "chapter") },
+        media.anime?.totalEpisodes?.let { Icons.Episodes to count(R.plurals.downloads_episode_count, it) },
+        media.manga?.totalChapters?.let { Icons.Episodes to count(R.plurals.downloads_chapter_count, it) },
         media.anime?.episodeDuration?.let { Icons.Time to "$it min" },
         (media.anime?.seasonYear ?: media.startDate?.year ?: year)?.let { Icons.Calendar to "$it" },
     )
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

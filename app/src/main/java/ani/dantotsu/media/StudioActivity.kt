@@ -190,11 +190,3 @@ class StudioActivity : AppCompatActivity(), AppBarLayout.OnOffsetChangedListener
         private const val STATE_SORT = "studio_works_sort"
     }
 }
-
-/** 950, 1.2k, 38k, 1.4M: the way like counts read. */
-internal fun compactCount(n: Int): String = when {
-    n < 1_000 -> n.toString()
-    n < 10_000 -> "%.1fk".format(java.util.Locale.US, n / 1_000.0).replace(".0k", "k")
-    n < 1_000_000 -> "${n / 1_000}k"
-    else -> "%.1fM".format(java.util.Locale.US, n / 1_000_000.0).replace(".0M", "M")
-}

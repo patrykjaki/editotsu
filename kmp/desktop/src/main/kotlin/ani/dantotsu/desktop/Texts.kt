@@ -8,3 +8,6 @@ fun text(id: Int, vararg values: Any): String =
 
 /** One of the Android app's lists of texts. */
 fun texts(id: Int): List<String> = currContext()?.resources?.getStringArray(id).orEmpty().toList()
+
+/** One of its texts that change with a number. */
+fun count(id: Int, number: Int): String = currContext()?.resources?.getQuantityString(id, number, number).orEmpty()

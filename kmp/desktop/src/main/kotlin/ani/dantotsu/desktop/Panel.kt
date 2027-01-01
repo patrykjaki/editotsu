@@ -60,7 +60,8 @@ val besidePanel: Modifier @Composable get() = Modifier.padding(end = pageEnd - P
 
 /** The kinds of pages that have a panel. Each one remembers whether it is open. */
 enum class PanelOf(val label: Int, val symbol: String) {
-    HOME(R.string.upcoming, "sidebar.right"), SEARCH(R.string.filter, "line.3.horizontal.decrease"), LIST(R.string.filter, "line.3.horizontal.decrease")
+    HOME(R.string.upcoming, "sidebar.right"), SEARCH(R.string.filter, "line.3.horizontal.decrease"), LIST(R.string.filter, "line.3.horizontal.decrease"),
+    TITLE(R.string.details, "sidebar.right")
 }
 
 class SidePanel {
@@ -96,6 +97,7 @@ class SidePanel {
 /** Null where the page on screen has no panel. */
 val AppState.panelHere: PanelOf?
     get() = when {
+        opened.lastOrNull() is Opened.Title -> PanelOf.TITLE
         opened.isNotEmpty() -> null
         tab == Tab.SEARCH && searchIn.kind != null -> PanelOf.SEARCH
         account == null -> null
@@ -106,9 +108,9 @@ val AppState.panelHere: PanelOf?
 
 fun AppState.togglePanel(): Boolean = panelHere?.let(panel::toggle) != null
 
-/** A page with a panel at its right side, with [more] beside its name. The page makes room for it; in a narrow window the panel lies over the page. */
+/** A page with a panel at its right side, with [more] beside its name or [head] instead of both. The page makes room for it; in a narrow window the panel lies over the page. */
 @Composable
-fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more: @Composable () -> Unit = {}, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more: @Composable () -> Unit = {}, head: (@Composable () -> Unit)? = null, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // Counted with the sidebar, which on Windows is not a part of the page.
     val fits = maxWidth + (DESKTOP_START - pageStart).coerceAtLeast(0.dp) >= ROOM_FOR_PANEL
     SideEffect { state.panel.fits(fits) }
@@ -123,6 +125,8 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
         val edge = colors.onSurface.copy(alpha = 0.08f)
         // On Windows it is a part of the window, parted from the page by a line.
         val back = if (fits && fluent) Modifier.drawBehind { drawRect(edge, size = Size(1.dp.toPx(), size.height)) }.padding(top = LocalTopRoom.current + 8.dp)
+        // Over a banner its small words need more behind them than glass.
+        else if (fits && of == PanelOf.TITLE) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.surface.copy(alpha = 0.72f))
         else if (fits) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.onSurface.copy(alpha = 0.04f))
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
@@ -134,6 +138,7 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
             CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
                 // The end belongs to the button that closes it.
                 Row(Modifier.fillMaxWidth().height(44.dp).padding(start = 16.dp, end = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    if (head != null) return@Row head()
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     more()
                 }
@@ -144,5 +149,5 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
     // Where the system draws the frame, it is one of the window's own buttons.
     if (LocalFrame.current == null) Box(
         Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
-    ) { Icon(if (of == PanelOf.HOME) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
+    ) { Icon(if (of.symbol == PanelOf.HOME.symbol) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }

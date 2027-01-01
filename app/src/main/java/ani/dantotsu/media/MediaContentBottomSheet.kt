@@ -73,7 +73,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
         binding.repliesRecyclerView.layoutManager = LinearLayoutManager(context)
 
         // If items were already provided, display immediately
-        val passedWatchOrderItems: ArrayList<MediaDetailsViewModel.WatchOrderItem>? =
+        val passedWatchOrderItems: ArrayList<WatchOrderItem>? =
             arguments?.getSerialized(ARG_ITEMS)
         val passedNewsItems: ArrayList<MediaDetailsViewModel.NewsItem>? =
             arguments?.getSerialized(ARG_ITEMS)
@@ -101,7 +101,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             if (mode == MODE_WATCH_ORDER) {
                 val orders = withContext(Dispatchers.IO) {
-                    model.getWatchOrders(media)
+                    watchOrders(media)
                 }
                 if (_binding == null) return@launch
                 binding.repliesRefresh.visibility = View.GONE
@@ -131,24 +131,16 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
     }
 
     private fun displayWatchOrder(
-        items: List<MediaDetailsViewModel.WatchOrderItem>,
+        items: List<WatchOrderItem>,
         media: Media?
     ) {
         binding.repliesEmpty.visibility = View.GONE
         binding.repliesRecyclerView.visibility = View.VISIBLE
-        // AniList's prequel/sequel chain decides when it could be read; the format guess otherwise
-        val optional = items.map {
-            !it.isCurrent && (it.mainStory?.not() ?: watchOrderOptional(it.mediaType, it.relationType))
-        }
-        val numbers = watchOrderNumbers(optional)
-        val numberById = items.indices.mapNotNull { i -> numbers[i]?.let { items[i].anilistId.trim() to it } }.toMap()
         val hide = PrefManager.getVal<Boolean>(PrefName.WatchOrderHideOptional)
-        val rows = items.indices
-            .filter { !(hide && optional[it]) }
-            .map { WatchOrderRow(items[it], optional[it], numbers[it], items[it].alternativeTo?.let(numberById::get)) }
+        val rows = watchOrderRows(items, hide)
         binding.repliesRecyclerView.adapter = WatchOrderAdapter(rows, media)
 
-        binding.optionalChip.isVisible = optional.any { it }
+        binding.optionalChip.isVisible = watchOrderRows(items, hideOptional = false).any { it.optional }
         binding.optionalChip.setOnCheckedChangeListener(null)
         binding.optionalChip.isChecked = !hide
         binding.optionalChip.setOnCheckedChangeListener { _, show ->
@@ -169,7 +161,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
     }
 
     /** A franchise with several orders (airing, novel, chronological) gets a picker under the title. */
-    private fun showOrders(orders: List<MediaDetailsViewModel.WatchOrder>, selected: Int, media: Media?) {
+    private fun showOrders(orders: List<WatchOrder>, selected: Int, media: Media?) {
         val order = orders[selected]
         binding.orderChip.visibility = if (orders.size > 1) View.VISIBLE else View.GONE
         // like the calendar filter: the chip names the choice and is filled when it isn't the first order
@@ -209,14 +201,6 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
         super.onDestroyView()
         _binding = null
     }
-
-    private class WatchOrderRow(
-        val item: MediaDetailsViewModel.WatchOrderItem,
-        val optional: Boolean,
-        val number: Int?,
-        /** the number of the entry this one can replace (a recap movie of a season) */
-        val alternativeOf: Int? = null,
-    )
 
     private inner class WatchOrderAdapter(
         private val rows: List<WatchOrderRow>,
@@ -281,38 +265,14 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             // the numbers carry the order, so a row says only where you are or that it is optional
             // finished: a check leads the label line; a row with no other label says "Completed"
             val finished = watchOrderCompleted(item.listStatus)
-            if (item.isCurrent) {
-                val here = context.getString(R.string.watch_order_here)
-                // a check alone next to "You are here" doesn't say what is checked
-                holder.binding.watchOrderRelation.text = if (finished) {
-                    context.getString(R.string.watch_order_here_completed, here, context.getString(R.string.watch_order_completed))
-                } else here
-                holder.binding.watchOrderRelation.visibility = View.VISIBLE
-                holder.binding.watchOrderChevron.visibility = View.INVISIBLE
-                holder.binding.watchOrderCard.setCardBackgroundColor(secondaryContainer)
-            } else {
-                val coming = if (item.upcoming) {
-                    watchOrderComingDate(item.startYear, item.startMonth, item.startDay)
-                        ?.let { context.getString(R.string.watch_order_coming, it) }
-                        ?: context.getString(R.string.watch_order_coming_soon)
-                } else null
-                val role = rows[position].alternativeOf?.let { context.getString(R.string.watch_order_alternative, it) }
-                    ?: if (isOptional) context.getString(R.string.watch_order_optional) else null
-                val upcoming = coming.takeUnless { finished }
-                holder.binding.watchOrderRelation.text = when {
-                    role != null && upcoming != null -> context.getString(R.string.watch_order_role_coming, role, upcoming.replaceFirstChar { it.lowercase() })
-                    role != null -> role
-                    upcoming != null -> upcoming
-                    finished -> context.getString(R.string.watch_order_completed)
-                    else -> ""
-                }
-                holder.binding.watchOrderRelation.visibility =
-                    if (holder.binding.watchOrderRelation.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-                holder.binding.watchOrderChevron.visibility = View.VISIBLE
-                holder.binding.watchOrderCard.setCardBackgroundColor(
-                    if (isOptional) android.graphics.Color.TRANSPARENT else surfaceCard,
-                )
-            }
+            val label = watchOrderLabel(row) { id, with -> context.getString(id, *with) }
+            holder.binding.watchOrderRelation.text = label
+            holder.binding.watchOrderRelation.visibility = if (label.isEmpty()) View.GONE else View.VISIBLE
+            holder.binding.watchOrderChevron.visibility = if (item.isCurrent) View.INVISIBLE else View.VISIBLE
+            holder.binding.watchOrderCard.setCardBackgroundColor(
+                if (item.isCurrent) secondaryContainer
+                else if (isOptional) android.graphics.Color.TRANSPARENT else surfaceCard,
+            )
             holder.binding.watchOrderRelation.setTextColor(
                 if (!item.isCurrent && (isOptional || watchOrderCompleted(item.listStatus))) {
                     context.getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
@@ -530,7 +490,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
 
         fun newWatchOrderInstance(
             title: String,
-            items: List<MediaDetailsViewModel.WatchOrderItem>
+            items: List<WatchOrderItem>
         ): MediaContentBottomSheet {
             return MediaContentBottomSheet().apply {
                 arguments = Bundle().apply {
@@ -556,10 +516,6 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
     }
 }
 
-/** "12ep × 24min." -> 12; unknown or zero counts ("0ep × ? min.", "") -> null. */
-internal fun watchOrderEpisodeCount(raw: String): Int? =
-    Regex("""^\s*(\d+)\s*ep""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
-
 /** A small check leading the row's label when the entry is finished; read out as "completed". */
 private fun watchOrderFinishedMark(label: android.widget.TextView, finished: Boolean) {
     val ctx = label.context
@@ -576,76 +532,4 @@ private fun watchOrderFinishedMark(label: android.widget.TextView, finished: Boo
     label.contentDescription = if (finished && label.text.toString() != completed) {
         ctx.getString(R.string.watch_order_finished_cd, label.text)
     } else null
-}
-
-/** One line: format, the year or years it aired ("Apr 12 – Jun 28, 2023" -> "2023"), episode count. */
-internal fun watchOrderMeta(format: String, airDate: String, episodes: String?): String =
-    listOf(format.trim(), watchOrderYears(airDate), episodes.orEmpty())
-        .filter { it.isNotEmpty() }.joinToString(" · ")
-
-/**
- * AniList's start date as precise as it is known: "Jul 8, 2027", "Jul 2027", "2027";
- * null when there is no year (the row then says "Coming soon").
- */
-internal fun watchOrderComingDate(
-    year: Int?,
-    month: Int?,
-    day: Int?,
-    locale: java.util.Locale = java.util.Locale.getDefault(),
-): String? {
-    if (year == null) return null
-    if (month == null || month !in 1..12) return year.toString()
-    val date = runCatching { java.time.LocalDate.of(year, month, day ?: 1) }.getOrNull()
-        ?: return year.toString()
-    val formatter = if (day == null) {
-        java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", locale)
-    } else {
-        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale)
-    }
-    return date.format(formatter)
-}
-
-/** on the user's list as seen: completed, or completed and being rewatched */
-internal fun watchOrderCompleted(listStatus: String?): Boolean =
-    listStatus == "COMPLETED" || listStatus == "REPEATING"
-
-/** "Jul 3 – Oct 6, 2024" -> "2024", "Oct 2025 – Mar 2026" -> "2025–2026"; nothing when no year is known. */
-internal fun watchOrderYears(airDate: String): String {
-    val years = Regex("""\b(19|20)\d{2}\b""").findAll(airDate).map { it.value }.distinct().toList()
-    return when (years.size) {
-        0 -> ""
-        1 -> years[0]
-        else -> "${years.first()}–${years.last()}"
-    }
-}
-
-/** AniList's relation as a label: "SIDE_STORY" -> "Side story"; nothing when there is none. */
-internal fun watchOrderRelation(raw: String?): String =
-    raw.orEmpty().replace('_', ' ').trim().lowercase().replaceFirstChar { it.uppercase() }
-
-/** where a row sits against the open title; with no open title in the list every row is [LATER] */
-internal enum class WatchOrderPlace { EARLIER, CURRENT, LATER }
-
-internal fun watchOrderPlace(position: Int, currentIndex: Int): WatchOrderPlace = when {
-    currentIndex < 0 || position > currentIndex -> WatchOrderPlace.LATER
-    position == currentIndex -> WatchOrderPlace.CURRENT
-    else -> WatchOrderPlace.EARLIER
-}
-
-/**
- * Entries the story doesn't need: extras by format (OVA, special, music video) or by what
- * AniList calls them (side story, spin-off, recap, alternative, other). A plain TV season or a
- * film with no such relation is part of the order.
- */
-internal fun watchOrderOptional(format: String, relation: String): Boolean {
-    val f = format.trim().lowercase()
-    val r = relation.trim().lowercase().replace('_', ' ')
-    return f in setOf("ova", "special", "tv special", "music", "pv", "cm") ||
-        r in setOf("side story", "spin off", "summary", "alternative", "other", "character", "compilation")
-}
-
-/** the number on each stop: main entries count 1, 2, 3; optional ones (null) don't take a number */
-internal fun watchOrderNumbers(optional: List<Boolean>): List<Int?> {
-    var n = 0
-    return optional.map { if (it) null else ++n }
 }

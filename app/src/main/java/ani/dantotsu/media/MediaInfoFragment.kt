@@ -174,12 +174,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
     private var hiddenSections = emptySet<InfoSection>()
 
     private fun bindOtherTitles(media: Media) {
-        val shown = media.userPreferredName
-        val names = if (InfoSection.OTHER_TITLES in hiddenSections) emptyList() else listOf(media.name, media.nameRomaji) + media.synonyms
-        val titles = names
-            .mapNotNull { it?.trim()?.takeIf { t -> t.isNotEmpty() && t != "null" } }
-            .distinctBy { it.lowercase() }
-            .filterNot { it.equals(shown, ignoreCase = true) }
+        val titles = if (InfoSection.OTHER_TITLES in hiddenSections) emptyList() else otherTitles(media)
         val list = binding.mediaInfoOtherTitles
         list.removeAllViews()
         binding.mediaInfoOtherTitlesTitle.isVisible = titles.isNotEmpty()
@@ -187,15 +182,9 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
         val ripple = android.util.TypedValue().also {
             requireContext().theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
         }.resourceId
-        val english = media.name?.trim()
-        val romaji = media.nameRomaji.trim()
-        titles.forEachIndexed { i, title ->
-            val kind = when {
-                title == english && english != romaji -> R.string.title_kind_english
-                title == romaji -> R.string.title_kind_romaji
-                title.any { java.lang.Character.UnicodeScript.of(it.code) in NATIVE_SCRIPTS } -> R.string.title_kind_native
-                else -> R.string.title_kind_alternative
-            }
+        titles.forEachIndexed { i, other ->
+            val title = other.name
+            val kind = other.kind
             list.addView(LinearLayout(requireContext()).apply {
                 orientation = LinearLayout.VERTICAL
                 minimumHeight = 48f.px
@@ -988,35 +977,7 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
                             bind.itemChipGroup,
                             false
                         ).root
-                        val rawContext = rank.context?.takeIf { it.isNotBlank() }
-                            ?: when (rank.type) {
-                                "POPULAR" -> "most popular"
-                                "RATED" -> "highest rated"
-                                else -> ""
-                            }
-                        val formattedContext = rawContext.split(" ")
-                            .filter { it.isNotBlank() }
-                            .joinToString(" ") { it.lowercase() }
-                            .replaceFirstChar(Char::titlecase)
-
-                        val isAllTime = rank.allTime == true || formattedContext.contains("All Time", ignoreCase = true)
-                        val seasonName = rank.season?.name?.lowercase()?.replaceFirstChar(Char::titlecase)
-
-                        val timePeriod = when {
-                            isAllTime -> if (formattedContext.contains("All Time", ignoreCase = true)) "" else "all time"
-                            seasonName != null && rank.year != null -> "$seasonName ${rank.year}"
-                            rank.year != null -> "${rank.year}"
-                            seasonName != null -> seasonName
-                            else -> ""
-                        }
-
-                        val rankingText = if (timePeriod.isNotEmpty()) {
-                            "$formattedContext $timePeriod"
-                        } else {
-                            formattedContext
-                        }
-
-                        chip.text = "#${rank.rank} $rankingText"
+                        chip.text = "#${rank.rank} ${rankingWords(rank)}"
                         chip.setSafeOnClickListener {
                             val intent = Intent(chip.context, SearchActivity::class.java).putExtra("search", true)
                             RankingSearch.extras(rank, type).forEach { (key, value) -> intent.putExtra(key, value) }
@@ -1289,7 +1250,3 @@ class MediaInfoFragment : Fragment(), ani.dantotsu.others.TabScrollable {
 }
 
 private const val OTHER_TITLES_SHOWN = 3
-private val NATIVE_SCRIPTS: Set<java.lang.Character.UnicodeScript> = setOf(
-    java.lang.Character.UnicodeScript.HAN, java.lang.Character.UnicodeScript.HIRAGANA, java.lang.Character.UnicodeScript.KATAKANA,
-    java.lang.Character.UnicodeScript.HANGUL,
-)

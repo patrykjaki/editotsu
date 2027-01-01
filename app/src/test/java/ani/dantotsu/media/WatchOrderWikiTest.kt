@@ -100,7 +100,7 @@ class WatchOrderWikiTest {
 
     @Test fun alternativesSitAfterWhatTheyReplace() {
         fun row(id: String, alt: String? = null) =
-            MediaDetailsViewModel.WatchOrderItem(id, id, "", id, "", alternativeTo = alt)
+            WatchOrderItem(id, id, "", id, "", alternativeTo = alt)
         val placed = watchOrderPlaceAlternatives(listOf(row("s1"), row("movie"), row("s2"), row("recap1", "s1"), row("recap2", "s1"), row("x", "gone")))
         assertEquals(listOf("s1", "recap1", "recap2", "movie", "s2", "x"), placed.map { it.anilistId })
     }
@@ -159,7 +159,7 @@ class WatchOrderWikiTest {
         )
         assertEquals(mapOf(5 to 2), sides)
         fun row(id: String, alt: String? = null, side: String? = null) =
-            MediaDetailsViewModel.WatchOrderItem(id, id, "", id, "", alternativeTo = alt, sideOf = side)
+            WatchOrderItem(id, id, "", id, "", alternativeTo = alt, sideOf = side)
         val placed = watchOrderPlaceAlternatives(listOf(row("1"), row("2"), row("3"), row("r", alt = "1"), row("m", side = "2")))
         assertEquals(listOf("1", "r", "2", "m", "3"), placed.map { it.anilistId })
     }

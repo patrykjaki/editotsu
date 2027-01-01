@@ -9,7 +9,7 @@ import java.util.Locale
  * Handles both AniList (popularity = user count) and MAL/Jikan rescue mode (popularity = rank,
  * favourites often null, lowercase season names).
  */
-internal object MediaInfoFormatter {
+object MediaInfoFormatter {
 
     private val shortMonths = DateFormatSymbols.getInstance(Locale.US).shortMonths
 
@@ -105,3 +105,11 @@ internal object MediaInfoFormatter {
 /** Scores read with one decimal everywhere; anything that isn't a number stays as the source wrote it. */
 internal fun oneDecimal(score: String?): String? =
     score?.toDoubleOrNull()?.let { String.format(Locale.US, "%.1f", it) } ?: score
+
+/** 950, 1.2k, 38k, 1.4M: the way like counts read. */
+internal fun compactCount(n: Int): String = when {
+    n < 1_000 -> n.toString()
+    n < 10_000 -> "%.1fk".format(java.util.Locale.US, n / 1_000.0).replace(".0k", "k")
+    n < 1_000_000 -> "${n / 1_000}k"
+    else -> "%.1fM".format(java.util.Locale.US, n / 1_000_000.0).replace(".0M", "M")
+}

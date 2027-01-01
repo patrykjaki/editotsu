@@ -165,7 +165,7 @@ internal fun watchOrderWikiChain(description: String?): Map<String, Boolean> {
 // the [TV] / [OVA] tags stay: "Amagami SS [TV]" and "Amagami SS [OVA]" are different links
 private fun watchOrderWikiKey(title: String) = title.lowercase().replace(Regex("""\s+"""), " ").trim()
 
-internal fun watchOrderWikiItems(order: WikiOrder, currentId: Int): List<MediaDetailsViewModel.WatchOrderItem> {
+internal fun watchOrderWikiItems(order: WikiOrder, currentId: Int): List<WatchOrderItem> {
     var currentSeen = false
     val chain = watchOrderWikiChain(order.description)
     // trust the chain only when it names at least two of the steps
@@ -176,7 +176,7 @@ internal fun watchOrderWikiItems(order: WikiOrder, currentId: Int): List<MediaDe
         val m = step.media?.takeIf { it.id > 0 } ?: return@mapNotNull null
         val current = !currentSeen && m.id == currentId
         if (current) currentSeen = true
-        MediaDetailsViewModel.WatchOrderItem(
+        WatchOrderItem(
             id = (m.idMal ?: 0).toString(),
             anilistId = m.id.toString(),
             image = m.coverImage?.large ?: m.coverImage?.extraLarge ?: "",
