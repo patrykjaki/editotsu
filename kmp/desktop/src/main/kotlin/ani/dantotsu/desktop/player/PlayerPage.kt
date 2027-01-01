@@ -265,6 +265,11 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
     val loudness = if (watching.muted) 0f else watching.volume
     var before by remember { mutableFloatStateOf(loudness) }
     LaunchedEffect(loudness) { if (loudness != before) { before = loudness; said = true; delay(SAID_MS); said = false } }
+    // Two fingers to the side go through the video here, so they can't go back as well.
+    DisposableEffect(chrome, playing) {
+        if (playing) chrome?.holdSwipe(true)
+        onDispose { if (playing) chrome?.holdSwipe(false) }
+    }
     LaunchedEffect(chrome, watching.shape) { chrome?.videoShape(watching.shape) }
     LaunchedEffect(chrome, playing && !watching.paused) {
         chrome?.keepAwake(playing && !watching.paused)

@@ -109,8 +109,12 @@ class MacChrome private constructor(library: File) : Frame {
 
     /** While something under the mouse [holds] the swipe to the right for itself, it doesn't go back. */
     fun holdSwipe(holds: Boolean) {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holds)
+        // A row of covers can let go after the player over it has taken hold.
+        holding += if (holds) 1 else -1
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_hold_swipe"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(holding > 0)
     }
+
+    private var holding = 0
 
     /** Whether two fingers are on the trackpad, over something that stops at a picture. */
     var fingers = false
