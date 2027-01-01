@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.toArgb
 import java.io.File
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -15,7 +17,7 @@ import java.lang.invoke.MethodType
 import javax.swing.SwingUtilities
 
 /** The sidebar and back button that macOS draws (MacChrome.swift). Null where there is no such thing. */
-class MacChrome private constructor(library: File) {
+class MacChrome private constructor(library: File) : Frame {
     private val linker = Linker.nativeLinker()
     private val symbols = SymbolLookup.libraryLookup(library.toPath(), Arena.global())
     private lateinit var select: (Int) -> Unit
@@ -36,8 +38,8 @@ class MacChrome private constructor(library: File) {
     )
 
     /** Colours the icons and the text cursor like the app's theme, and the window behind the page. */
-    fun tint(argb: Int, window: Int) {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tint"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(argb, window)
+    override fun tint(colours: ColorScheme) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tint"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(colours.primary.toArgb(), colours.surface.toArgb())
     }
 
     /** While something under the mouse [holds] the swipe to the right for itself, it doesn't go back. */
@@ -66,25 +68,25 @@ class MacChrome private constructor(library: File) {
     }
 
     /** Light, dark or as the system is, also for the menus: [Look.mode]. */
-    fun appearance(mode: Int) {
+    override fun appearance(mode: Int) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_appearance"), FunctionDescriptor.ofVoid(JAVA_INT)).invokeWithArguments(mode)
     }
 
     /** A number at the end of a row of the sidebar; none for 0. */
-    fun count(row: Int, number: Int) {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_count"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(row, number)
+    override fun count(tab: Tab, number: Int) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_count"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT)).invokeWithArguments(tab.ordinal, number)
     }
 
-    /** Who is shown at the bottom of the sidebar; an empty [name] for nobody. */
-    fun account(name: String, picture: String) = Arena.ofConfined().use {
+    /** Who is shown at the bottom of the sidebar; nobody has an empty name. */
+    override fun account(account: Account?): Unit = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_account"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS))
-            .invokeWithArguments(it.allocateFrom(name), it.allocateFrom(picture))
+            .invokeWithArguments(it.allocateFrom(account?.name.orEmpty()), it.allocateFrom(account?.picture.orEmpty()))
     }
 
     /** What is offered under the search field: words, a symbol, what the field shows once it is taken, and what stands at the end. */
-    fun suggest(items: List<List<String>>) = Arena.ofConfined().use {
+    override fun suggest(suggestions: List<Suggestion>): Unit = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_suggest"), FunctionDescriptor.ofVoid(ADDRESS))
-            .invokeWithArguments(it.allocateFrom(items.joinToString("\n") { item -> item.joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
+            .invokeWithArguments(it.allocateFrom(suggestions.map { item -> listOf(item.label, item.symbol, item.words, item.detail) }.joinToString("\n") { item -> item.joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") } }))
     }
 
     /** The menu of a right click: words, the name of Apple's symbol and what it does. */
@@ -119,8 +121,8 @@ class MacChrome private constructor(library: File) {
     }
 
     /** The button at the right end that opens and closes the side panel, with one of Apple's symbols and what it is for; no symbol for a page without a panel. */
-    fun panel(symbol: String, label: String) = Arena.ofConfined().use {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS)).invokeWithArguments(it.allocateFrom(symbol), it.allocateFrom(label))
+    override fun panel(of: PanelOf?): Unit = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS)).invokeWithArguments(it.allocateFrom(of?.symbol.orEmpty()), it.allocateFrom(of?.let { shown -> text(shown.label) }.orEmpty()))
     }
 
     /** The player has the window for itself: the sidebar and the buttons over the page are gone meanwhile. */
@@ -136,7 +138,7 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow(name), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(on)
     }
 
-    fun focusSearch() {
+    override fun focusSearch() {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_focus_search"), FunctionDescriptor.ofVoid()).invokeWithArguments()
     }
 
@@ -159,7 +161,7 @@ class MacChrome private constructor(library: File) {
     }
 
     /** [selected] is -1 while something is searched for. */
-    fun update(selected: Int, canGoBack: Boolean) {
+    override fun update(selected: Int, canGoBack: Boolean) {
         updateHandle.invokeWithArguments(selected, canGoBack)
     }
 
@@ -224,15 +226,6 @@ class MacChrome private constructor(library: File) {
     }
 
     companion object {
-        /** What [attach]'s `onSelect` is told when the account at the bottom of the sidebar was pressed. */
-        const val ACCOUNT = -2
-
-        /** The same for the button of the side panel. */
-        const val PANEL = -3
-
-        /** And for the settings beside the account. */
-        const val SETTINGS = -4
-
         private fun library() = System.getProperty("compose.application.resources.dir")?.let { File(it, "libMacChrome.dylib") }?.takeIf { it.exists() }
 
         /** The accent colour from the system's settings; null where there is no such library. */

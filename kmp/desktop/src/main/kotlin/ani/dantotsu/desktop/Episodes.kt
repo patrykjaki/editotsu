@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -180,7 +179,7 @@ private fun EpisodeCard(episode: WatchTitle.Shown, list: EpisodeList, modifier: 
 
 private val dates = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
-private fun shortDate(date: String) = try {
+fun shortDate(date: String) = try {
     LocalDate.parse(date).format(dates)
 } catch (_: DateTimeParseException) {
     date

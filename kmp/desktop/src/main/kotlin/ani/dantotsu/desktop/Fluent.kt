@@ -37,7 +37,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Icon as DrawnIcon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,6 +94,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.SystemFont
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -157,6 +164,10 @@ private val glyphs by lazy {
         Icons.Home to 0xE80F, Icons.Anime to 0xE8B2, Icons.Manga to 0xE736, Icons.Calendar to 0xE787, Icons.AnimeList to 0xE8FD, Icons.MangaList to 0xE8F1,
         Icons.Feed to 0xE8F2, Icons.Alerts to 0xEA8F, Icons.Person to 0xE77B, Icons.Settings to 0xE713, Icons.Search to 0xE721, Icons.Back to 0xE72B,
         Icons.Palette to 0xE790, Icons.Extension to 0xEA86, Icons.Info to 0xE946, Icons.Menu to 0xE700,
+        Icons.Star to 0xE735, Icons.Browser to 0xE774, Icons.Time to 0xE823, Icons.Edit to 0xE70F, Icons.Add to 0xE710, Icons.Delete to 0xE74D, Icons.Check to 0xE73E,
+        Icons.Down to 0xE70D, Icons.Close to 0xE711, Icons.Filter to 0xE71C, Icons.Refresh to 0xE72C, Icons.Play to 0xE768, Icons.PlayArrow to 0xE768, Icons.Pause to 0xE769,
+        Icons.Previous to 0xE892, Icons.Next to 0xE893, Icons.Sort to 0xE8CB, Icons.Forward to 0xEB9D, Icons.Subtitles to 0xE7F0, Icons.Loud to 0xE767, Icons.Silent to 0xE74F, Icons.Full to 0xE740, Icons.Small to 0xE73F,
+        Icons.Again to 0xE8EE, Icons.Heart to 0xEB52, Icons.HeartOutline to 0xEB51,
     )
 }
 
@@ -164,15 +175,26 @@ private val glyphs by lazy {
 @OptIn(ExperimentalTextApi::class)
 private val drawings = listOf("Segoe Fluent Icons", "Segoe MDL2 Assets").firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) }
 
-/** An icon around the page, as the system draws it. Where it has none, the app's own. */
+/** An icon as the system draws it. Where it has none, the app's own. */
 @Composable
-fun SystemIcon(icon: ImageVector, modifier: Modifier, colour: Color, size: Int = 16) {
+fun Icon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     val glyph = glyphs[icon].takeIf { LocalFluent.current && drawings != null }
-    if (glyph == null) return Icon(icon, contentDescription = null, modifier.size(if (LocalFluent.current) (size + 2).dp else 20.dp), tint = colour)
-    // Icons don't grow with the system's text size.
-    val asText = with(LocalDensity.current) { size.dp.toSp() }
-    Box(modifier.size((size + 2).dp).clearAndSetSemantics {}, Alignment.Center) { Text(Char(glyph).toString(), color = colour, fontFamily = drawings, fontSize = asText, lineHeight = asText, softWrap = false) }
+    if (glyph == null) return DrawnIcon(icon, contentDescription, modifier, tint)
+    val letters = rememberTextMeasurer(1)
+    Spacer(modifier.size(24.dp).clearAndSetSemantics { if (contentDescription != null) { this.contentDescription = contentDescription; role = Role.Image } }.drawBehind {
+        // Icons don't grow with the system's text size.
+        val high = (size.minDimension * GLYPH).toSp()
+        val drawn = letters.measure(Char(glyph).toString(), TextStyle(tint, high, fontFamily = drawings, lineHeight = high), softWrap = false)
+        drawText(drawn, topLeft = Offset((size.width - drawn.size.width) / 2, (size.height - drawn.size.height) / 2))
+    })
 }
+
+/** Windows' drawings go up to their edges, the app's own have some air around them. */
+private const val GLYPH = 16f / 18f
+
+/** For the frame around the page, where Windows wants its icons smaller. */
+@Composable
+fun SystemIcon(icon: ImageVector, modifier: Modifier, colour: Color, size: Int = 16) = Icon(icon, null, modifier.size(if (LocalFluent.current) (size + 2).dp else 20.dp), colour)
 
 /**
  * Windows is nearly grey, with one colour on it. So the surfaces keep only a third of what the theme tints them with, about as much as
@@ -442,29 +464,52 @@ fun FluentSearch(state: AppState, modifier: Modifier) {
                     if (words.isEmpty()) Text(text(R.string.search), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     field()
                 }
+                if (focused && words.isNotEmpty()) SystemIcon(Icons.Close, Modifier.clip(CONTROL).clickable(onClickLabel = text(R.string.clear)) { words = ""; state.suggest("") }.pointerHoverIcon(PointerIcon.Default), colors.onSurfaceVariant, 12)
                 SystemIcon(Icons.Search, Modifier, colors.onSurfaceVariant, 14)
             }
         }
-        if (focused && state.suggestions.isNotEmpty()) Popup(offset = with(LocalDensity.current) { IntOffset(0, 36.dp.roundToPx()) }) {
+        if (focused && state.suggestions.isNotEmpty()) Popup(offset = with(LocalDensity.current) { IntOffset(0, 34.dp.roundToPx()) }) {
             Column(Modifier.width(360.dp).fluentOverlay().padding(vertical = 4.dp)) {
-                state.suggestions.forEachIndexed { index, it -> Suggested(it, index == marked) { take(index) } }
+                state.suggestions.forEachIndexed { index, it -> Suggested(it, words, index == marked) { take(index) } }
             }
         }
     }
 }
 
+/** As in Microsoft's store: a title with its cover and what it is, words with the sign of a search, and what was [typed] stands out. */
 @Composable
-private fun Suggested(suggestion: Suggestion, marked: Boolean, take: () -> Unit) {
+private fun Suggested(suggestion: Suggestion, typed: String, marked: Boolean, take: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val title = suggestion.title
     Row(
-        Modifier.padding(horizontal = 4.dp).fillMaxWidth().height(36.dp).clip(CONTROL).background(if (marked) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(onClick = take).padding(horizontal = 10.dp),
+        Modifier.padding(horizontal = 4.dp).fillMaxWidth().height(if (title == null) 44.dp else 56.dp).clip(CONTROL).background(if (marked) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(onClick = take).padding(horizontal = 8.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        val icon = suggestion.title?.let { if (it.manga != null) Icons.Manga else Icons.Anime } ?: if (suggestion.searchedBefore) Icons.Time else Icons.Search
-        Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
-        Text(suggestion.label, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (suggestion.detail.isNotEmpty()) Text(suggestion.detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Box(Modifier.size(40.dp, if (title == null) 32.dp else 48.dp).clip(CONTROL).background(colors.onSurface.copy(alpha = 0.06f)), Alignment.Center) {
+            if (title != null) AsyncImage(picture(title.cover, 460, 657), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else SystemIcon(if (suggestion.searchedBefore) Icons.Time else Icons.Search, Modifier, colors.onSurface, 14)
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Text(standingOut(suggestion.label, typed), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (title != null) {
+                val kind = text(if (title.manga != null) R.string.manga else R.string.anime)
+                // A manga's format is called the same.
+                Text(listOf(kind, suggestion.detail.removePrefix(kind).trim()).filter { it.isNotEmpty() }.joinToString("  "), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** [words] with every beginning of a word that is [typed] in bold. */
+internal fun standingOut(words: String, typed: String) = buildAnnotatedString {
+    append(words)
+    val wanted = typed.trim()
+    if (wanted.isEmpty()) return@buildAnnotatedString
+    var at = words.indexOf(wanted, ignoreCase = true)
+    while (at >= 0) {
+        if (at == 0 || !words[at - 1].isLetterOrDigit()) addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), at, at + wanted.length)
+        at = words.indexOf(wanted, at + wanted.length, ignoreCase = true)
     }
 }
 

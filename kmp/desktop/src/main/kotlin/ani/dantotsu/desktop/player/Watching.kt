@@ -81,6 +81,10 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     var changing by mutableStateOf<Phase.Choosing?>(null)
         private set
     private var now: WatchedEpisode? = null
+
+    /** From the first picture on, also between two episodes; not while somebody has to choose what to play. */
+    var onVideo by mutableStateOf(false)
+        private set
     private var stream: Stream? = null
     private var request: PlaybackRequest? = null
 
@@ -153,7 +157,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
                 val known = if (choose) null else withContext(Dispatchers.IO) { streams.remembered(episode.episode) }
                 if (known != null) return@tries start(known)
                 if (!choose && streams.remembers()) snackString(text(R.string.auto_select_server_error))
-                list(episode) { phase = it }
+                list(episode) { phase = it; onVideo = false }
             }
         }
     }
@@ -177,11 +181,16 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     } catch (e: CancellationException) {
         throw e
     } catch (e: RefusedBySource) {
-        phase = Phase.Failed(e.message.orEmpty())
+        fail(e.message.orEmpty())
     } catch (e: Exception) {
         // The message can hold an address with a login in it.
         Logger.log("player: ${e::class.simpleName}")
-        phase = Phase.Failed(text(R.string.source_search_failed))
+        fail(text(R.string.source_search_failed))
+    }
+
+    private fun fail(why: String) {
+        phase = Phase.Failed(why)
+        onVideo = false
     }
 
     fun choose(chosen: Stream) {
@@ -214,8 +223,8 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         withContext(Dispatchers.IO) { streams.withDirectLink(chosen) }
         val video = chosen.video
         // The torrent engine and DRM aren't here yet.
-        if (TorrentLinks.isTorrentSource(video.file.url)) { phase = Phase.Failed(text(R.string.torrent_addon_not_available)); return }
-        if (video.drm != null) { phase = Phase.Failed(text(R.string.player_not_available_drm)); return }
+        if (TorrentLinks.isTorrentSource(video.file.url)) { fail(text(R.string.torrent_addon_not_available)); return }
+        if (video.drm != null) { fail(text(R.string.player_not_available_drm)); return }
         val asked = episode.request(chosen, episode.startAt())
         stream = chosen
         request = asked
@@ -223,6 +232,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         files = asked.externalSubtitles
         // From here on, as the length of the file is told only once.
         phase = Phase.Playing
+        onVideo = true
         withContext(Dispatchers.IO) {
             episode.begin()
             val player = player()
@@ -239,7 +249,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             mapOf("volume" to "$volume", "volume-max" to "100", "sub-auto" to "no", "sub-use-margins" to "yes", "embeddedfonts" to "yes", "alang" to "jpn,ja,eng,en,Japanese,English"),
             onPicture = ::show, onChange = { name, value -> scope.launch { changed(name, value) } },
             onLoaded = { scope.launch(Dispatchers.IO) { loaded() } },
-            onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) phase = Phase.Failed(problem) } },
+            onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } },
         ).also {
             mpv = it
             listOf("time-pos", "duration", "demuxer-cache-time", "volume").forEach(it::watchNumber)

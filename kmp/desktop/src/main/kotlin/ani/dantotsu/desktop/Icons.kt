@@ -45,7 +45,7 @@ object Icons {
     val Extension by icon("ic_extension")
     val Source by icon("ic_round_source_24")
     val Refresh by icon("ic_round_refresh_24")
-    val Sort by icon("ic_round_sort_24")
+    val Sort by icon("ic_round_sort_24", "sort")
     val MangaList by icon("ic_round_view_list_24")
 
     val Previous by icon("ic_round_skip_previous_24")
@@ -72,13 +72,14 @@ object Icons {
         }.build()
     }
 
-    private fun icon(file: String) = lazy {
+    /** With the same drawing and [name], two icons would be the same one, also where a system has a drawing of its own for each. */
+    private fun icon(file: String, name: String = file) = lazy {
         val drawing = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {
             DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(checkNotNull(it) { "No icon $file" }).documentElement
         }
         fun size(name: String) = drawing.getAttribute("android:viewport$name").toFloat()
         val paths = drawing.getElementsByTagName("path")
-        ImageVector.Builder(file, 24.dp, 24.dp, size("Width"), size("Height")).apply {
+        ImageVector.Builder(name, 24.dp, 24.dp, size("Width"), size("Height")).apply {
             repeat(paths.length) {
                 val path = paths.item(it) as Element
                 addPath(

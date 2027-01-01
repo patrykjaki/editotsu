@@ -45,11 +45,11 @@ private class MadeUpSource(private val address: String) : AnimeHttpSource() {
     override suspend fun getVideoList(episode: SEpisode): List<Video> {
         Thread.sleep(300)
         fun one(name: String, high: Int) = Video(
-            videoUrl = "$address/video$high.mkv?${episode.url.drop(1)}", videoTitle = name, resolution = high, headers = Headers.headersOf("User-Agent", "made-up", "Referer", "$address/"),
+            videoUrl = "$address/video$high.mkv?${episode.url.drop(1)}${name.substringBefore(" -").filter(Char::isLetter).takeIf { it != "Studio" }.orEmpty()}", videoTitle = name, resolution = high, headers = Headers.headersOf("User-Agent", "made-up", "Referer", "$address/"),
             subtitleTracks = listOf(Track("$address/signs.ass", "English"), Track("$address/signs.ass", "German")),
             timestamps = listOf(TimeStamp(10.0, 20.0, "Opening", ChapterType.Opening)),
         )
-        return listOf(one("Studio - 1080p", 1080), one("Studio - 720p", 720))
+        return listOf(one("Studio - 1080p", 1080), one("Studio - 720p", 720), one("Second Hall - 1080p", 1080), one("Garage - 1080p", 1080), one("Garage - 720p", 720))
     }
 }
 
@@ -65,6 +65,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
         "-map", "0", "-map", "1", "-map", "2", "-map", "3", "-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=eng", "-metadata:s:s:0", "language=eng",
         "-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-c:a", "aac", folder.resolve("video$high.mkv").path,
     )
+    ffmpeg("-f", "lavfi", "-i", "gradients=size=1900x1070:c0=0x184a6e:c1=0xd98b5f:c2=0x3f8f7a:nb_colors=3:x0=0:y0=0:x1=1900:y1=1070", "-frames:v", "1", folder.resolve("banner.png").path)
     folder.resolve("signs.ass").writeText(ani.dantotsu.desktop.player.SUBTITLES)
     val asked = ConcurrentHashMap<String, String>()
     val log = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -96,7 +97,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
         repeat(seconds * 20) { if (test()) return println("ok: $what"); Thread.sleep(50) }
         error("never happened: $what")
     }
-    val media = Media(anime = Anime(totalEpisodes = 3), id = ID, name = "Made Up Band", nameRomaji = "Made Up Band", userPreferredName = "Made Up Band", isAdult = false)
+    val media = Media(anime = Anime(totalEpisodes = 3), id = ID, name = "Made Up Band", nameRomaji = "Made Up Band", userPreferredName = "Made Up Band", isAdult = false).apply { banner = "$address/banner.png" }
     PrefManager.getAllCustomValsForMedia("").keys.filter { "$ID" in it }.forEach(PrefManager::removeCustomVal)
     PrefManager.setVal(PrefName.AskIndividualPlayer, false)
     // Somebody may sit at this computer.
@@ -114,8 +115,14 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     val list = checkNotNull((watching.phase as Phase.Choosing).list)
     println("list: ${list.list.entries.map { entry -> entry.refs.map { list.stream(it)?.video?.quality } }}")
     page("player-list")
+    page("player-list-narrow", 640, 800)
+    state.change(state.look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+    page("player-list-light")
+    state.change(state.look.copy(theme = "OCEAN", mode = Look.DARK))
+    check(!state.onVideo) { "the sidebar is gone before there is a video" }
     watching.choose(checkNotNull(list.stream(list.list.entries.first().refs.first())))
     until("it plays") { watching.phase == Phase.Playing && watching.position > 1000 }
+    check(state.onVideo)
     until("its length is known") { watching.duration in 39_000L..41_500L }
     until("the source's English subtitles are chosen") { watching.subtitle == SubtitlePick.OfSource(0) }
     until("the sound is Japanese") { watching.tracks.find { it.type == TrackType.AUDIO && it.selected }?.language == "jpn" }
@@ -138,6 +145,8 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     watching.changeStream()
     until("the list lies over the video") { watching.changing?.more == false }
     page("player-change")
+    page("player-change-small", 700, 500)
+    check(state.onVideo) { "changing the source left the video" }
     watching.leaveList()
     val left = watching.position
     state.back()

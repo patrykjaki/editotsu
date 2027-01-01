@@ -70,9 +70,12 @@ fun toast(res: Int) = snackString(res)
 @Suppress("UNUSED_PARAMETER")
 fun isOnline(context: Context): Boolean = true
 
+/** How this system opens a web page. Java's own way needs Java's windows. */
+var browse: (String) -> Unit = { Desktop.getDesktop().browse(URI(it)) }
+
 fun openLinkInBrowser(link: String?) {
     link ?: return
-    tryWith { Desktop.getDesktop().browse(URI(link)) }
+    tryWith { browse(link) }
 }
 
 /** The Android app goes back to the page that asked for the sign-in; a window is still there. */

@@ -82,12 +82,7 @@ fun main(vararg started: String) {
     // Dark window parts with the dark theme. Read once, before the first window.
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.laf.useScreenMenuBar", "true")
-    AndroidLayer.start(dataFolder().apply { onlyForMe() })
-    // In the background: the window doesn't wait for them.
-    thread(name = "extensions", isDaemon = true) {
-        Extensions.start(dataFolder().resolve("extensions"))
-        ExtensionStores.refresh()
-    }
+    startApp()
     // The browser comes back here after signing in. The link carries the login, so it is never written anywhere.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
         Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
@@ -103,37 +98,12 @@ fun main(vararg started: String) {
 /** Links that the system hands to the app, kept until the window is there. */
 private val links = Channel<String>(4, BufferOverflow.DROP_OLDEST)
 
-/** The folder holds the login: other users of the computer can't look inside. */
-private fun File.onlyForMe() {
-    mkdirs()
-    // Windows keeps the folder of each user from the others by itself.
-    if (Windows.here) return
-    setReadable(false, false); setWritable(false, false); setExecutable(false, false)
-    setReadable(true, true); setWritable(true, true); setExecutable(true, true)
-}
-
-private val arrows = mapOf(
-    Key.DirectionLeft to FocusDirection.Left, Key.DirectionRight to FocusDirection.Right,
-    Key.DirectionUp to FocusDirection.Up, Key.DirectionDown to FocusDirection.Down,
-)
-
 private const val FULL_SCREEN_SETTLES_MS = 1_200L
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
 /** One key per page, in the order of the sidebar. */
 private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight)
-
-/** Where each system keeps what an app remembers. */
-private fun dataFolder(): File {
-    val home = File(System.getProperty("user.home"))
-    val system = System.getProperty("os.name")
-    return when {
-        system.startsWith("Mac") -> home.resolve("Library/Application Support")
-        system.startsWith("Windows") -> System.getenv("APPDATA")?.let(::File) ?: home
-        else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: home.resolve(".local/share")
-    }.resolve("Editotsu")
-}
 
 private val storeIcon by lazy { Image.makeFromEncoded(checkNotNull(Windows::class.java.getResourceAsStream("/ic_launcher-playstore.png")) { "no icon" }.use { it.readBytes() }) }
 
@@ -218,10 +188,8 @@ private fun ApplicationScope.Editotsu() {
             }
             state.watching?.playerKey(event, state) == true || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
         },
-        // What nothing on the page wanted: the arrows go from cover to cover.
         onKeyEvent = { event ->
-            val way = arrows[event.key]
-            way != null && event.type == KeyEventType.KeyDown && focus?.moveFocus(way) == true
+            focus?.step(event) == true
         },
     ) {
         remember(window) {
@@ -239,12 +207,7 @@ private fun ApplicationScope.Editotsu() {
         }
         LaunchedEffect(window) {
             for (link in links) {
-                if (link.startsWith("editotsu://anilist")) state.signedIn(link)
-                // Started a second time without a link, the window only comes to the front.
-                else if (link.isNotEmpty()) repositoryIn(link)?.let {
-                    state.offeredRepository = it
-                    state.openSettings(Part.EXTENSIONS)
-                }
+                state.follow(link)
                 window.toFront()
                 window.isMinimized = false
                 if (Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) Desktop.getDesktop().requestForeground(true)
@@ -254,18 +217,10 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             chrome = MacChrome.attach(
                 title = window.title,
-                items = Tab.entries.filter { it != Tab.SEARCH }.map { text(it.label) to it.symbol },
+                items = Frame.tabs.map { text(it.label) to it.symbol },
                 sidebarWidth = SIDEBAR_WIDTH.value.toDouble(),
                 backX = DESKTOP_START.value.toDouble(),
-                onSelect = { chosen ->
-                    when {
-                        chosen == MacChrome.PANEL -> state.togglePanel()
-                        chosen == MacChrome.SETTINGS -> state.openSettings()
-                        chosen != MacChrome.ACCOUNT -> state.select(Tab.entries[chosen])
-                        state.account == null -> state.signIn()
-                        else -> state.openOwnProfile()
-                    }
-                },
+                onSelect = state::choose,
                 onBack = { state.back() },
                 onSearch = { state.suggest(it) },
                 onSubmit = { state.searchAnywhere(it) },
@@ -274,40 +229,23 @@ private fun ApplicationScope.Editotsu() {
                 onPinch = { state.resizeCovers(1f + it) },
             )
         }
-        LaunchedEffect(chrome, state.account) { chrome?.account(state.account?.name.orEmpty(), state.account?.picture.orEmpty()) }
-        LaunchedEffect(chrome, state.unread) { chrome?.count(Tab.ALERTS.ordinal, state.unread) }
-        LaunchedEffect(chrome, state.suggestions) {
-            chrome?.suggest(state.suggestions.map { listOf(it.label, it.symbol, it.words, it.detail) })
-        }
-        LaunchedEffect(chrome, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
-            val marked = when {
-                state.onOwnProfile -> MacChrome.ACCOUNT
-                state.tab == Tab.SEARCH || state.inSettings -> -1
-                else -> state.tab.ordinal
-            }
-            chrome?.update(marked, canGoBack = state.opened.isNotEmpty())
-        }
-        val panel = state.panelHere
-        LaunchedEffect(chrome, panel) { chrome?.panel(panel?.symbol.orEmpty(), panel?.let { text(it.label) }.orEmpty()) }
         focus = LocalFocusManager.current
         // Whoever changes the Mac's colour comes back from its settings.
         val inFront = LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
-        LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
-            val primary = MaterialTheme.colorScheme.primary
+            Feed(state, chrome)
             val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface
             val words = MaterialTheme.colorScheme.onSurface
             LaunchedEffect(surface, words) {
                 if (Windows.here) Windows.paintTitleBar(window.windowHandle, dark = surface.luminance() < 0.5f, surface.toArgb(), words.toArgb())
             }
-            LaunchedEffect(chrome, primary, surface) {
-                chrome?.tint(primary.toArgb(), surface.toArgb())
+            LaunchedEffect(surface) {
                 // What shows at the edges for a moment while the window is made larger.
                 val behind = java.awt.Color(surface.toArgb())
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
-            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
+            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalFrame provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
                 LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
             ) {
                 // The button under the thumb of many mice.
@@ -317,13 +255,6 @@ private fun ApplicationScope.Editotsu() {
             }
         }
     }
-}
-
-private fun AppState.editShown(): Boolean {
-    val title = opened.lastOrNull() as? Opened.Title ?: return false
-    if (account == null) return false
-    edit(title.media)
-    return true
 }
 
 /** The menu bar: everything the app can do, with its keys. */
@@ -358,18 +289,11 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         Item(text(R.string.cover_hold_edit), enabled = shown != null && state.account != null, shortcut = command(Key.E)) { state.editShown() }
     }
     Menu("Account") {
-        state.account?.let { accountActions(it, state).forEach { (name, _, act) -> Item(name) { act() } } }
-            ?: Item(text(R.string.login_with_anilist)) { state.signIn() }
+        if (state.account != null) state.accountActions().forEach { (name, _, act) -> Item(name) { act() } }
+        else Item(text(R.string.login_with_anilist)) { state.signIn() }
     }
     Menu("Window") {
         Item("Minimize", shortcut = command(Key.M)) { place.isMinimized = true }
         Item("Zoom") { place.placement = if (place.placement == WindowPlacement.Maximized) WindowPlacement.Floating else WindowPlacement.Maximized }
     }
 }
-
-/** Name, symbol and what it does. */
-private fun accountActions(account: Account, state: AppState): List<Triple<String, String, () -> Unit>> = listOf(
-    Triple(text(R.string.profile), "person.crop.circle") { state.openOwnProfile() },
-    Triple(text(R.string.view_on_anilist), "safari") { openLinkInBrowser("https://anilist.co/user/${account.name}") },
-    Triple(text(R.string.logout), "rectangle.portrait.and.arrow.right") { state.signOut() },
-)

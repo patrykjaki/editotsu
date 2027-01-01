@@ -1,5 +1,13 @@
 package ani.dantotsu.desktop.player
 
+import ani.dantotsu.desktop.systemColour
+import ani.dantotsu.desktop.colours
+import ani.dantotsu.desktop.Opened
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -35,7 +43,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
+import ani.dantotsu.desktop.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -90,7 +98,7 @@ import ani.dantotsu.desktop.Choices
 import ani.dantotsu.desktop.Icons
 import ani.dantotsu.desktop.LocalChrome
 import ani.dantotsu.desktop.LocalPageStart
-import ani.dantotsu.desktop.Windows
+import ani.dantotsu.desktop.windowSystem
 import ani.dantotsu.desktop.Working
 import ani.dantotsu.desktop.picture
 import ani.dantotsu.desktop.text
@@ -100,9 +108,6 @@ import ani.dantotsu.media.anime.WatchedEpisode
 import ani.dantotsu.media.anime.player.AudioTrackChoice
 import ani.dantotsu.media.anime.player.TrackType
 import coil3.compose.AsyncImage
-import java.awt.Point
-import java.awt.Toolkit
-import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.FilterMipmap
@@ -118,13 +123,28 @@ private const val TWICE_MS = 300L
 private val DIM = Color.Black.copy(alpha = 0.62f)
 private val FAINT = Color.White.copy(alpha = 0.16f)
 
-private val noPointer by lazy { PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "none")) }
-
 /** How much of the lower edge the controls cover. */
 private val CONTROLS_HEIGHT = 92.dp
 
 @Composable
 fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, listOpen: Boolean = false) {
+    val chrome = LocalChrome.current
+    val video = watching.onVideo
+    DisposableEffect(watching) {
+        onDispose {
+            // Another page can lie over this one; coming back, it is as it was.
+            if (closes) if (state.opened.none { it is Opened.Watch }) watching.close() else if (watching.phase == Phase.Playing && !watching.paused) watching.togglePause()
+        }
+    }
+    DisposableEffect(chrome, video) {
+        if (video) chrome?.watching(true)
+        onDispose { chrome?.watching(false); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
+    }
+    Crossfade(video) { if (it) VideoPage(state, watching, listOpen) else EpisodePage(state, watching) }
+}
+
+@Composable
+private fun VideoPage(state: AppState, watching: Watching, listOpen: Boolean) {
     val chrome = LocalChrome.current
     var touched by remember { mutableIntStateOf(0) }
     var shown by remember { mutableStateOf(true) }
@@ -132,44 +152,34 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, list
     var episodes by remember { mutableStateOf(listOpen) }
     val playing = watching.phase == Phase.Playing
     val controls = shown || watching.paused || !playing || watching.changing != null || watching.asksToTrack
-    DisposableEffect(watching) { onDispose { if (closes) watching.close() } }
     LaunchedEffect(touched, held, watching.paused) {
         shown = true
         if (held) return@LaunchedEffect
         delay(LEAVES_MS)
         shown = false
     }
-    DisposableEffect(chrome) {
-        chrome?.watching(true)
-        onDispose { chrome?.watching(false); chrome?.keepAwake(false); Windows.keepAwake(false) }
-    }
     LaunchedEffect(chrome, controls) { chrome?.windowButtons(controls) }
     LaunchedEffect(chrome, playing && !watching.paused) {
         chrome?.keepAwake(playing && !watching.paused)
-        Windows.keepAwake(playing && !watching.paused)
+        windowSystem.keepAwake(playing && !watching.paused)
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             awaitPointerEventScope { while (true) if (awaitPointerEvent(PointerEventPass.Initial).type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Scroll)) touched++ }
-        }.then(if (controls) Modifier else Modifier.pointerHoverIcon(noPointer, overrideDescendants = true)),
+        }.then(if (controls) Modifier else Modifier.pointerHoverIcon(windowSystem.noPointer, overrideDescendants = true)),
     ) {
         // In a window the video makes room for the list, on the whole screen the list lies over it.
         val beside = !state.fullScreen && maxWidth >= 900.dp
         val controlled = CONTROLS_HEIGHT / maxHeight
         LaunchedEffect(playing, controls, controlled) { if (playing) watching.liftSubtitles(if (controls) controlled else 0f) }
-        val open by animateFloatAsState(if (episodes) 1f else 0f)
+        val open by animateFloatAsState(if (episodes || watching.changing != null) 1f else 0f)
         Box(Modifier.fillMaxSize().padding(end = if (beside) EPISODES_WIDTH * open else 0.dp)) {
             Video(watching, state)
-            when (val phase = watching.changing ?: watching.phase) {
-                Phase.Starting -> Working()
-                is Phase.Choosing -> StreamPage(watching, phase)
-                is Phase.Failed -> Failure(watching, phase.message)
-                Phase.Playing -> if (watching.waits) Working()
-            }
+            if (!playing || watching.waits) Working()
             AnimatedVisibility(controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
                 Controls(state, watching, episodes, { episodes = !episodes }) { held = it }
             }
-            if (playing && watching.changing == null) {
+            if (playing) {
                 watching.part?.let { part ->
                     Row(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 104.dp)) {
                         Capsule("${text(R.string.skip)} ${part.name}", true, Color.White, Color.Black, Icons.Forward) { watching.skip(part) }
@@ -179,7 +189,11 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, list
             }
         }
         if (open > 0f) Box(Modifier.align(Alignment.CenterEnd).offset { IntOffset(((1f - open) * EPISODES_WIDTH.toPx()).roundToInt(), 0) }.width(EPISODES_WIDTH).fillMaxHeight()) {
-            EpisodeColumn(watching, if (beside) Color(0xFF101010) else Color.Black.copy(alpha = 0.82f))
+            val back = if (beside) Color(0xFF101010) else Color.Black.copy(alpha = 0.82f)
+            // It slides out with what was in it.
+            var sources by remember { mutableStateOf<Phase.Choosing?>(null) }
+            watching.changing?.let { sources = it } ?: run { if (episodes) sources = null }
+            sources?.let { SourceColumn(state, watching, it, back) } ?: EpisodeColumn(watching, back)
         }
     }
 }
@@ -210,7 +224,7 @@ private fun Video(watching: Watching, state: AppState) {
 
 @Composable
 private fun Controls(state: AppState, watching: Watching, listOpen: Boolean, toggleList: () -> Unit, hold: (Boolean) -> Unit) = Box(Modifier.fillMaxSize()) {
-    val overVideo = watching.phase == Phase.Playing && watching.changing == null
+    val overVideo = watching.phase == Phase.Playing
     if (overVideo) Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))))
     // The window's own buttons are at the left on a Mac, except on the whole screen.
     val start = if (LocalChrome.current != null && !state.fullScreen) 92.dp else 16.dp
@@ -364,18 +378,15 @@ private fun Question(watching: Watching, modifier: Modifier) = Row(modifier.clip
     Capsule(text(R.string.yes), true, Color.White, Color.Black) { watching.answerTracking(true) }
 }
 
+/** The same list as before the video, which goes on meanwhile. Always on dark here. */
 @Composable
-private fun Failure(watching: Watching, message: String) = Centered {
-    Text(message, color = Color.White, style = MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Capsule(text(R.string.retry), true, Color.White, Color.Black) { watching.open(watching.key) }
-        Capsule(text(R.string.select_source), true, FAINT, Color.White) { watching.open(watching.key, choose = true) }
+private fun SourceColumn(state: AppState, watching: Watching, phase: Phase.Choosing, back: Color) = MaterialTheme(remember(state.look, systemColour) { colours(state.look.theme, dark = true, black = false, systemColour) }, typography = MaterialTheme.typography) {
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Column(Modifier.fillMaxSize().background(back)) {
+            SourceHeader(watching, works = phase.more, close = watching::leaveList)
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 16.dp), Arrangement.spacedBy(2.dp)) { SourceList(watching, phase) }
+        }
     }
-}
-
-@Composable
-fun Centered(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize(), Alignment.Center) {
-    Column(Modifier.padding(24.dp).widthIn(max = 520.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) { content() }
 }
 
 @Composable
@@ -413,10 +424,12 @@ private fun EpisodeRow(episode: WatchTitle.Shown, watching: Watching) {
 /** The keys that video players share. True when one was meant for the player. */
 fun Watching.key(event: KeyEvent, state: AppState): Boolean {
     if (event.type != KeyEventType.KeyDown || event.isMetaPressed || event.isCtrlPressed || event.isAltPressed) return false
+    // Before the video it is a page like any other.
+    if (!onVideo) return false
     when (event.key) {
         Key.Escape -> if (changing != null) leaveList() else if (state.fullScreen) state.fullScreen = false else return false
         Key.F -> state.fullScreen = !state.fullScreen
-        else -> if (phase != Phase.Playing || changing != null) return false else when (event.key) {
+        else -> if (phase != Phase.Playing) return false else when (event.key) {
             Key.Spacebar, Key.K -> togglePause()
             Key.DirectionLeft, Key.J -> seekBy(-WatchedEpisode.seekSeconds)
             Key.DirectionRight, Key.L -> seekBy(WatchedEpisode.seekSeconds)

@@ -280,6 +280,9 @@ class AppState(private val scope: CoroutineScope) {
         show(Opened.Watch(media))
     }
 
+    /** The video has the window for itself. Before it, one chooses on a page like any other. */
+    val onVideo get() = watching?.onVideo == true
+
     private fun stopWatching() {
         if (watching == null || opened.any { it is Opened.Watch }) return
         watching?.close()

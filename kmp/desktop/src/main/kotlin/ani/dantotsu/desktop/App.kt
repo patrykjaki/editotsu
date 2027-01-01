@@ -105,8 +105,8 @@ fun App(state: AppState, systemSidebar: Boolean) {
     if (!LocalFluent.current) return Pages(state, systemSidebar, Modifier, wide = false)
     val window = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(window.base)) {
-        val sidebar = fluentSidebarWidth(maxWidth, state.watching != null, state.foldedSidebar)
-        val video = state.watching != null
+        val sidebar = fluentSidebarWidth(maxWidth, state.onVideo, state.foldedSidebar)
+        val video = state.onVideo
         val wide = sidebar > FLUENT_ICONS
         MaterialTheme(remember(window) { window.raised() }, typography = MaterialTheme.typography) {
             CompositionLocalProvider(LocalPageStart provides FLUENT_PAGE_START, LocalTopRoom provides TITLE_BAR) {
@@ -162,8 +162,8 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
     }
     Box {
         if (!systemSidebar && !fluent) {
-            if (state.watching == null) Sidebar(state, behindGlass)
-            if (state.opened.isNotEmpty() && state.watching == null) BackButton(state, behindGlass)
+            if (!state.onVideo) Sidebar(state, behindGlass)
+            if (state.opened.isNotEmpty() && !state.onVideo) BackButton(state, behindGlass)
         }
         state.editing?.let { media ->
             val known = state.details[media.id]

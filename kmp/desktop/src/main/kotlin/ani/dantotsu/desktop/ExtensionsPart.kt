@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +47,6 @@ import ani.dantotsu.settings.RepositoryAddress
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
-import java.awt.FileDialog
-import java.awt.Frame
 import java.net.URLDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -148,15 +145,11 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Capsule(text(R.string.extensions_menu_repositories), true, colors.primary, colors.onPrimary, Icons.Source) { managing = true }
                     Capsule("Add from file", !reading, icon = Icons.Add) {
-                        val files = FileDialog(null as Frame?, "", FileDialog.LOAD).apply {
-                            isMultipleMode = true
-                            setFilenameFilter { _, name -> name.endsWith(".apk", ignoreCase = true) }
-                            isVisible = true
-                        }.files
-                        if (files.isEmpty()) return@Capsule
-                        reading = true
-                        problem = null
                         scope.launch {
+                            val files = windowSystem.chooseFiles(".apk")
+                            if (files.isEmpty()) return@launch
+                            reading = true
+                            problem = null
                             val failed = withContext(Dispatchers.IO) {
                                 files.mapNotNull { file ->
                                     try {

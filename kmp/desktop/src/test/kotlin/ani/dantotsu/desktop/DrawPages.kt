@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,10 @@ fun main(args: Array<String>) {
 
     if (args.getOrNull(2) == "banner") {
         banner(to, state)
+        exitProcess(0)
+    }
+    if (args.getOrNull(2) == "suggestions") {
+        windowsSuggestions(to, state)
         exitProcess(0)
     }
     if (args.getOrNull(2) == "windows") {
@@ -372,6 +377,37 @@ private fun windowsLook(to: File, state: AppState) {
     state.browse(Kind.ANIME)
     draw("search", 1300, 740, dark)
     draw("search-narrow", 900, 640, dark)
+}
+
+/** The list under the search field on Windows, and the cross that empties the field. */
+private fun windowsSuggestions(to: File, state: AppState) {
+    val bold = standingOut("K-ON! and bacon, k-on", "k-on").spanStyles
+    check(bold.map { it.start to it.end } == listOf(0 to 4, 17 to 21)) { bold }
+    check(standingOut("Bacon", "con").spanStyles.isEmpty() && standingOut("Bacon", " ").spanStyles.isEmpty())
+    state.select(Tab.ANIME)
+    state.searchAnywhere("k-on")
+    for (mode in listOf(Look.DARK, Look.LIGHT)) {
+        val scene = ImageComposeScene(1475, 925, Density(1.25f)) {
+            EditotsuTheme(state.look.copy(theme = "GREEN", mode = mode), mac = false) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
+        }
+        var at = 0L
+        fun frames(count: Int) = repeat(count) { at += 16_000_000L; scene.render(at).close(); Thread.sleep(16) }
+        fun press(x: Float, y: Float) {
+            val spot = Offset(x * 1.25f, y * 1.25f)
+            listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release).forEach { scene.sendPointerEvent(it, spot, timeMillis = at / 1_000_000, button = PointerButton.Primary.takeIf { _ -> it != PointerEventType.Move }); frames(2) }
+        }
+        frames(60)
+        press(80f, 78f); frames(200)
+        to.resolve("suggestions-$mode.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        check(state.suggestions.any { it.title != null } && state.suggestions.last().title == null) { "offers ${state.suggestions}" }
+        if (mode == Look.LIGHT) {
+            press(192f, 78f); frames(30)
+            check(state.tab == Tab.ANIME && state.suggestions.isNotEmpty()) { "the cross didn't empty the field: ${state.tab}, ${state.suggestions.size}" }
+            to.resolve("suggestions-empty.png").writeBytes(checkNotNull(scene.render(at).encodeToData()).bytes)
+        }
+        scene.close()
+    }
+    println("the suggestions hold")
 }
 
 private fun windowsParts(to: File) {

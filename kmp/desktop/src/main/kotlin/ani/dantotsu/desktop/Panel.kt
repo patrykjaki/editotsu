@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -142,8 +141,8 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
             }
         }
     }
-    // On a Mac it is one of the window's own buttons.
-    if (LocalChrome.current == null) Box(
+    // Where the system draws the frame, it is one of the window's own buttons.
+    if (LocalFrame.current == null) Box(
         Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
     ) { Icon(if (of == PanelOf.HOME) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }

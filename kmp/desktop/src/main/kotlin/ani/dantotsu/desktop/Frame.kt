@@ -1,0 +1,198 @@
+package ani.dantotsu.desktop
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import ani.dantotsu.R
+import ani.dantotsu.extensions.AndroidLayer
+import ani.dantotsu.extensions.ExtensionStores
+import ani.dantotsu.extensions.Extensions
+import ani.dantotsu.openLinkInBrowser
+import java.awt.FileDialog
+import java.awt.Point
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
+import java.awt.image.BufferedImage
+import java.io.File
+import kotlin.concurrent.thread
+
+/**
+ * Sidebar, search field, back and panel button where the system draws them around the pages: SwiftUI's on a Mac, libadwaita's on
+ * Linux. [Feed] tells it what the app knows, and it calls [AppState] for what is pressed. Everything happens on the page's thread.
+ */
+interface Frame {
+    /** Null while nobody is signed in. */
+    fun account(account: Account?)
+
+    /** What is unread on [tab]. */
+    fun count(tab: Tab, number: Int)
+    fun suggest(suggestions: List<Suggestion>)
+
+    /** [selected] is the page that is marked in the sidebar: the place of a [Tab], [ACCOUNT], or -1 for none. */
+    fun update(selected: Int, canGoBack: Boolean)
+
+    /** The page's own panel at the right; null where it has none. */
+    fun panel(of: PanelOf?)
+
+    /** Light, dark or the system's choice, one of [Look]'s. */
+    fun appearance(mode: Int)
+    fun tint(colours: ColorScheme)
+    fun focusSearch()
+
+    companion object {
+        const val ACCOUNT = -2
+        const val PANEL = -3
+        const val SETTINGS = -4
+
+        /** What the sidebar lists. Searching has its own field. */
+        val tabs get() = Tab.entries.filter { it != Tab.SEARCH }
+    }
+}
+
+/** Null where the app draws everything itself. */
+val LocalFrame = staticCompositionLocalOf<Frame?> { null }
+
+/** A press in the frame, by the place of a [Tab] or one of [Frame]'s numbers. */
+fun AppState.choose(chosen: Int) {
+    when {
+        chosen == Frame.PANEL -> togglePanel()
+        chosen == Frame.SETTINGS -> openSettings()
+        chosen != Frame.ACCOUNT -> select(Tab.entries[chosen])
+        account == null -> signIn()
+        else -> openOwnProfile()
+    }
+}
+
+/** Keeps the [frame] up to date with the app. */
+@Composable
+fun Feed(state: AppState, frame: Frame?) {
+    LaunchedEffect(frame, state.account) { frame?.account(state.account) }
+    LaunchedEffect(frame, state.unread) { frame?.count(Tab.ALERTS, state.unread) }
+    LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }
+    LaunchedEffect(frame, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
+        val marked = when {
+            state.onOwnProfile -> Frame.ACCOUNT
+            state.tab == Tab.SEARCH || state.inSettings -> -1
+            else -> state.tab.ordinal
+        }
+        frame?.update(marked, canGoBack = state.opened.isNotEmpty())
+    }
+    val panel = state.panelHere
+    LaunchedEffect(frame, panel) { frame?.panel(panel) }
+    LaunchedEffect(frame, state.look.mode) { frame?.appearance(state.look.mode) }
+    val colours = MaterialTheme.colorScheme
+    LaunchedEffect(frame, colours) { frame?.tint(colours) }
+}
+
+/** What a link leads to that the system gave to the app. The one of a sign-in carries the login, so it is never written anywhere. */
+fun AppState.follow(link: String) {
+    if (link.startsWith("editotsu://anilist")) signedIn(link)
+    // Started a second time without a link, the window only comes to the front.
+    else if (link.isNotEmpty()) repositoryIn(link)?.let {
+        offeredRepository = it
+        openSettings(Part.EXTENSIONS)
+    }
+}
+
+/** Away from the topmost thing: a list of suggestions, a panel over the page, the page itself. False when there was none. */
+fun AppState.leave(): Boolean = stopSuggesting() || panel.leave() || back()
+
+private val arrows = mapOf(
+    Key.DirectionLeft to FocusDirection.Left, Key.DirectionRight to FocusDirection.Right,
+    Key.DirectionUp to FocusDirection.Up, Key.DirectionDown to FocusDirection.Down,
+)
+
+/** What nothing on the page wanted: the arrows go from cover to cover. */
+fun FocusManager.step(event: KeyEvent): Boolean {
+    val way = arrows[event.key]
+    return way != null && !event.isAltPressed && event.type == KeyEventType.KeyDown && moveFocus(way)
+}
+
+fun AppState.editShown(): Boolean {
+    val title = opened.lastOrNull() as? Opened.Title ?: return false
+    if (account == null) return false
+    edit(title.media)
+    return true
+}
+
+/** What can be done with the account: name, Apple's name of the symbol, and what it does. */
+fun AppState.accountActions(): List<Triple<String, String, () -> Unit>> {
+    val name = account?.name ?: return emptyList()
+    return listOf(
+        Triple(text(R.string.profile), "person.crop.circle") { openOwnProfile() },
+        Triple(text(R.string.view_on_anilist), "safari") { openLinkInBrowser("https://anilist.co/user/$name") },
+        Triple(text(R.string.logout), "rectangle.portrait.and.arrow.right") { signOut() },
+    )
+}
+
+/** What pages need from the window system they are in. */
+interface WindowSystem {
+    fun copy(words: String)
+
+    /** Files whose names end with [ending], chosen by the person; empty when they changed their mind. */
+    suspend fun chooseFiles(ending: String): List<File>
+
+    /** For a mouse that is in the way. */
+    val noPointer: PointerIcon
+
+    /** Keeps the screen on while something plays. */
+    fun keepAwake(on: Boolean)
+}
+
+/** Java's own windows, for everything but Linux. */
+private object JavasWindows : WindowSystem {
+    override fun copy(words: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(words), null)
+
+    override suspend fun chooseFiles(ending: String): List<File> = FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
+        isMultipleMode = true
+        setFilenameFilter { _, name -> name.endsWith(ending, ignoreCase = true) }
+        isVisible = true
+    }.files.toList()
+
+    override val noPointer by lazy { PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "none")) }
+    override fun keepAwake(on: Boolean) = Windows.keepAwake(on)
+}
+
+var windowSystem: WindowSystem = JavasWindows
+
+/** Before the first page: the app's folder, its settings, and in the background the extensions. */
+fun startApp() {
+    val folder = dataFolder().apply { onlyForMe() }
+    AndroidLayer.start(folder)
+    // In the background: the window doesn't wait for them.
+    thread(name = "extensions", isDaemon = true) {
+        Extensions.start(folder.resolve("extensions"))
+        ExtensionStores.refresh()
+    }
+}
+
+/** Where each system keeps what an app remembers. */
+internal fun dataFolder(): File {
+    val home = File(System.getProperty("user.home"))
+    val system = System.getProperty("os.name")
+    return when {
+        system.startsWith("Mac") -> home.resolve("Library/Application Support")
+        system.startsWith("Windows") -> System.getenv("APPDATA")?.let(::File) ?: home
+        else -> System.getenv("XDG_DATA_HOME")?.let(::File) ?: home.resolve(".local/share")
+    }.resolve("Editotsu")
+}
+
+/** The folder holds the login: other users of the computer can't look inside. */
+private fun File.onlyForMe() {
+    mkdirs()
+    // Windows keeps the folder of each user from the others by itself.
+    if (Windows.here) return
+    setReadable(false, false); setWritable(false, false); setExecutable(false, false)
+    setReadable(true, true); setWritable(true, true); setExecutable(true, true)
+}
