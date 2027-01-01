@@ -104,7 +104,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts")) Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk")) Turns else kotlin.coroutines.EmptyCoroutineContext
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -121,8 +121,10 @@ fun main(args: Array<String>) {
 
     if (args.getOrNull(2) == "bulk") {
         val titles = (1..4).map { id ->
-            Media(anime = Anime(totalEpisodes = 12), id = id, name = "Band $id", nameRomaji = "Band $id", userPreferredName = "Band $id",
-                isAdult = false, userStatus = "CURRENT", userProgress = id)
+            val title = listOf("Flowers After Rain", "The Long Way Home", "Two moons", "Winter")[id - 1]
+            val cover = File(args[1], "poster-$id.png").apply { writeBytes(testCover(31 + id % 3)) }
+            Media(anime = Anime(totalEpisodes = 12), id = id, name = title, nameRomaji = title, userPreferredName = title,
+                isAdult = false, userStatus = "CURRENT", userProgress = id, cover = cover.absolutePath, userScore = if (id == 2) 85 else 0)
         }
         val batch = titles.map { Advance(it, Mine(it)) }
         kotlinx.coroutines.runBlocking {
@@ -130,6 +132,10 @@ fun main(args: Array<String>) {
             val queue = BulkProgress(this, 25) { entries -> writes += entries.map { it.media.id } }
             queue.schedule(batch)
             check(queue.undo())
+            kotlinx.coroutines.delay(60)
+            check(writes.isEmpty())
+            queue.schedule(batch.take(1))
+            check(queue.pending.size == 1 && queue.undo())
             kotlinx.coroutines.delay(60)
             check(writes.isEmpty())
             queue.schedule(batch + batch)
@@ -142,6 +148,13 @@ fun main(args: Array<String>) {
         state.put("account", Account("Reader", null, null, 2, 1))
         draw("table", 1100, 620, frames = 20) {
             ListGrids(Kind.ANIME, state, lists, "Watching", listFilters(state, Kind.ANIME, lists, "Watching"), true) {}
+        }
+        state.change(look.copy(mode = Look.LIGHT))
+        draw("table-small", 720, 620, frames = 20) {
+            ListGrids(Kind.ANIME, state, lists, "Watching", listFilters(state, Kind.ANIME, lists, "Watching"), true) {}
+        }
+        draw("grid", 1100, 620, frames = 20) {
+            ListGrids(Kind.ANIME, state, lists, "Watching", listFilters(state, Kind.ANIME, lists, "Watching"), false) {}
         }
         exitProcess(0)
     }

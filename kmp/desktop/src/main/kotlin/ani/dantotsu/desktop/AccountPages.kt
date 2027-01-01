@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -63,6 +64,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -205,12 +209,19 @@ fun ListPage(kind: Kind, state: AppState) {
 }
 
 @Composable
-internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, initialTable: Boolean = false, choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
+internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, initialTable: Boolean = PrefManager.getCustomVal("desktop_table_$kind", false), choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
     val names = lists.keys.toList()
     // The covers come up one by one only with the page itself, not each time another list is looked at.
     var first by remember { mutableStateOf(true) }
     var asTable by rememberSaveable(kind) { mutableStateOf(initialTable) }
-    val picked = remember(kind, name) { mutableStateMapOf<Int, Media>() }
+    val visible = remember(lists, name) { lists[name].orEmpty().distinctBy { it.id } }
+    val picked = remember(kind, name, visible) { mutableStateMapOf<Int, Media>() }
+    fun table(enabled: Boolean) {
+        if (enabled == asTable) return
+        picked.clear()
+        asTable = enabled
+        PrefManager.setCustomVal("desktop_table_$kind", enabled)
+    }
     Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
@@ -221,14 +232,16 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ViewToggleButton(Icons.Tiles, !asTable) { asTable = false }
-                ViewToggleButton(Icons.MangaList, asTable) { asTable = true }
+                if (asTable && visible.isNotEmpty() && picked.size < visible.size) {
+                    Round(Icons.Check, text(R.string.list_sync_select_all)) { visible.forEach { picked[it.id] = it } }
+                }
+                Round(Icons.Tiles, text(R.string.grid_view), !asTable) { table(false) }
+                Round(Icons.MangaList, text(R.string.list_view), asTable) { table(true) }
             }
         }
         Chosen(filters, Modifier.padding(start = 14.dp))
     }
     var confirming by remember(kind, name) { mutableStateOf<List<Advance>?>(null) }
-    val visible = lists[name].orEmpty()
     val eligible = visible.filter { it.id in picked }.mapNotNull { item ->
         val before = state.mine[item.id] ?: Mine(item)
         if (canAdvance(before, item)) Advance(item, before) else null
@@ -236,7 +249,7 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
     if (asTable && picked.isNotEmpty()) {
         Row(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 8.dp).card(),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Text(text(R.string.list_sync_selected, visible.count { it.id in picked }, visible.size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Text(text(R.string.list_sync_selected, picked.size, visible.size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             if (eligible.isNotEmpty() && !state.bulk.busy) Capsule("+1 (${eligible.size})", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
                 confirming = eligible
             }
@@ -273,10 +286,10 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                     Arrangement.spacedBy(12.dp),
                     Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).toggleable(isPicked, role = Role.Checkbox) { on ->
+                    Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = item.userPreferredName }.toggleable(isPicked, role = Role.Checkbox) { on ->
                         if (on) picked[item.id] = item else picked.remove(item.id)
                     }, Alignment.Center) {
-                        if (isPicked) Icon(Icons.Check, item.userPreferredName, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                        if (isPicked) Icon(Icons.Check, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                         else Box(Modifier.size(18.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
                     }
                     Small(item.cover, 40.dp, 56.dp, cardShape(8.dp))
@@ -286,18 +299,20 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                         if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Text("$done / ${total ?: "?"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    if (!state.bulk.busy && canAdvance(mine, item)) {
-                        Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) { state.advance(item) }
+                    Box(Modifier.width(58.dp), Alignment.Center) {
+                        if (!state.bulk.busy && canAdvance(mine, item)) {
+                            Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) {
+                                state.scheduleProgress(listOf(Advance(item, mine)))
+                            }
+                        }
                     }
-                    if (score > 0) {
-                        Row(Modifier.clip(controlShape).clickable(role = Role.Button) { state.edit(item) }.padding(horizontal = 6.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-                            Icon(Icons.Star, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
+                    Row(Modifier.width(56.dp).clip(controlShape).clickable(role = Role.Button, onClickLabel = text(R.string.edit)) {
+                        state.edit(item)
+                    }.padding(vertical = 8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                        if (score > 0) {
+                            Icon(Icons.Star, text(R.string.score), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
                             Text("${score / 10}.${score % 10}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
-                    } else {
-                        Box(Modifier.clip(controlShape).clickable(role = Role.Button) { state.edit(item) }.padding(6.dp)) {
-                            Icon(Icons.Edit, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        } else Icon(Icons.Edit, text(R.string.edit), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -308,18 +323,6 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes), progress(it))
             }
         }
-    }
-}
-
-@Composable
-private fun ViewToggleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(34.dp).clip(controlShape)
-            .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(role = Role.RadioButton, onClick = onClick),
-        Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
