@@ -2,6 +2,7 @@ package ani.dantotsu.desktop
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -15,15 +16,26 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import ani.dantotsu.connections.anilist.api.Query
+import ani.dantotsu.openLinkInBrowser
+import ani.dantotsu.snackString
+import coil3.compose.AsyncImage
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -73,11 +85,13 @@ private fun Page(state: AppState, opened: Opened.Title) {
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
     DisposableEffect(media.id) { onDispose { if (state.startsAlone == media.id) state.startsAlone = null } }
     val full = (load as? Load.Done)?.value
+    var showCover by remember(media.id) { mutableStateOf(false) }
     val sections = Section.entries.filter { when (it) {
         Section.EPISODES -> media.anime != null
         Section.CHAPTERS -> media.manga != null
         Section.SONGS -> media.anime != null
         Section.COMMENTS -> true
+        Section.REVIEWS -> !full?.review.isNullOrEmpty()
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
@@ -96,7 +110,9 @@ private fun Page(state: AppState, opened: Opened.Title) {
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.Bottom,
                     ) {
-                        Cover(media, opened.cover, Modifier.width(168.dp))
+                        Box(Modifier.clip(COVER_SHAPE).clickable(role = Role.Button) { if (media.cover != null) showCover = true }) {
+                            Cover(media, opened.cover, Modifier.width(168.dp))
+                        }
                         Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(media.userPreferredName, Modifier.arrives(4), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             media.status?.let {
@@ -122,6 +138,10 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 Section.CHAPTERS -> { chapters?.let { chapters(it) }; novel?.let { novelChapters(it) } }
                 Section.SONGS -> songsState?.let { songs(it) }
                 Section.COMMENTS -> commentsState?.let { comments(it, state) }
+                Section.REVIEWS -> {
+                    val reviews = full.review.orEmpty()
+                    items(reviews, { it.id }) { review -> ReviewCard(review, state) }
+                }
                 Section.CAST -> item("cast") {
                     Column {
                         state.titleParts.forEach { part ->
@@ -145,6 +165,83 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 }
             }
         }
+        if (showCover && media.cover != null) {
+            CoverLightbox(media.cover!!, media.userPreferredName) { showCover = false }
+        }
+    }
+}
+
+@Composable
+private fun CoverLightbox(url: String, title: String, close: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.86f)).clickable(onClick = close).padding(32.dp),
+        Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            AsyncImage(
+                url,
+                contentDescription = title,
+                modifier = Modifier.heightIn(max = 700.dp).clip(cardShape(14.dp)),
+                contentScale = ContentScale.Fit,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Capsule("Copy link", true) {
+                    windowSystem.copy(url)
+                    snackString(text(R.string.copied_to_clipboard))
+                }
+                Capsule(text(R.string.close), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { close() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewCard(review: Query.Review, state: AppState) {
+    var expanded by remember(review.id) { mutableStateOf(false) }
+    val body = remember(review.body) { plainText(review.body) }
+    Column(
+        Modifier.padding(start = pageStart, end = pageEnd, bottom = 10.dp).fillMaxWidth().card(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            review.user?.let { user ->
+                Small(user.avatar?.medium, 30.dp, 30.dp, CircleShape)
+                Text(
+                    user.name.orEmpty(),
+                    Modifier.clip(controlShape).clickable(role = Role.Button) { state.openProfile(user.id, user.name.orEmpty()) },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.clip(controlShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                Text("${review.score} / 100", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text(review.summary, style = MaterialTheme.typography.titleSmall)
+        if (body.isNotBlank()) {
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            if (body.length > 220) {
+                Text(
+                    text(if (expanded) R.string.theme_show_less else R.string.show_more),
+                    Modifier.clip(controlShape).clickable(role = Role.Button) { expanded = !expanded }.padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            Text("${review.rating} / ${review.ratingAmount} helpful", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.weight(1f))
+            if (review.siteUrl.isNotBlank()) {
+                Text(
+                    text(R.string.view_on_anilist),
+                    Modifier.clip(controlShape).clickable(role = Role.Button) { openLinkInBrowser(review.siteUrl) }.padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
     }
 }
 
@@ -153,6 +250,7 @@ private enum class Section(val label: Int) {
     CHAPTERS(R.string.chaps),
     SONGS(R.string.theme_section_openings),
     COMMENTS(R.string.comments),
+    REVIEWS(R.string.reviews),
     CAST(R.string.characters),
     RELATED(R.string.relations),
 }
@@ -312,6 +410,13 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
         GlassButton({ browser.openUri(address) }) {
             Icon(Icons.Browser, contentDescription = null, Modifier.size(18.dp))
             Text(text(R.string.view_on_anilist))
+        }
+        GlassButton({
+            windowSystem.copy(address)
+            snackString(text(R.string.copied_to_clipboard))
+        }) {
+            Icon(Icons.Browser, contentDescription = null, Modifier.size(18.dp))
+            Text(text(R.string.share))
         }
     }
 }

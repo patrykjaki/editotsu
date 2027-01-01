@@ -106,7 +106,22 @@ fun HomePage(state: AppState) {
                 LaunchedEffect(banner) { state.artwork = banner }
                 Banner(banner, if (banner == null) 168.dp else 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
             }
-            if (current.isNotEmpty()) item("own") { Box(Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp)) { Own(account, state) } }
+            if (current.isNotEmpty()) item("own") {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 12.dp),
+                    Arrangement.SpaceBetween,
+                    Alignment.CenterVertically,
+                ) {
+                    Own(account, state)
+                    val pool = remember(rows) { rows.flatMap { it.media }.distinctBy { it.id } }
+                    if (pool.isNotEmpty()) {
+                        GlassButton({ pool.randomOrNull()?.let { state.open(it, "home random") } }) {
+                            Icon(Icons.Again, contentDescription = null, Modifier.size(18.dp))
+                            Text("Random")
+                        }
+                    }
+                }
+            }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
             items(rows, key = { it.key }) { row ->
                 if (row.key == watching) ContinueRow(row.heading, row.media, state::open, state::play, if (top) ({ pointed = it }) else null)
