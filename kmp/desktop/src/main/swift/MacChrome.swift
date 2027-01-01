@@ -233,9 +233,14 @@ struct SidebarView: View {
     private func accountRow(_ name: String, _ picture: URL?) -> some View {
         Button { chrome.select(Chrome.accountRow) } label: {
             HStack(spacing: 9 * size) {
-                AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
+                if let picture {
+                    AsyncImage(url: picture) { $0.resizable().scaledToFill() } placeholder: {
+                        Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
+                    }.id(picture).frame(width: 28 * size, height: 28 * size).clipShape(.circle)
+                } else {
                     Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
-                }.frame(width: 28 * size, height: 28 * size).clipShape(.circle)
+                        .frame(width: 28 * size, height: 28 * size).clipShape(.circle)
+                }
                 Text(name.isEmpty ? "Sign In" : name).font(.system(size: 13 * size, weight: .medium)).lineLimit(1)
                 Spacer(minLength: 0)
             }
