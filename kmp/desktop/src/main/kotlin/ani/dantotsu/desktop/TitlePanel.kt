@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -50,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -310,8 +312,16 @@ private fun Entry(row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: 
             if (label.isNotEmpty()) IconText(Icons.Check.takeIf { seen }, label, color = if (item.isCurrent || row.optional || seen) quiet else colors.primary, style = MaterialTheme.typography.labelMedium)
             Text(names[item] ?: item.name, color = front, style = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // One that isn't out says its date in the label.
-            val about = watchOrderMeta(item.mediaType, if (item.upcoming) "" else item.airDate, watchOrderEpisodeCount(item.episodes)?.let { text(R.string.cover_out_episodes, it) })
-            if (about.isNotEmpty()) Text(about, color = quiet, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val episodes = watchOrderEpisodeCount(item.episodes)
+            fun about(episodes: String?) = watchOrderMeta(item.mediaType, if (item.upcoming) "" else item.airDate, episodes)
+            val whole = about(episodes?.let { count(R.plurals.watch_order_episodes, it) })
+            val small = MaterialTheme.typography.bodySmall
+            val letters = rememberTextMeasurer()
+            // "28 ep" only where the whole word has no room.
+            if (whole.isNotEmpty()) BoxWithConstraints {
+                val fits = remember(whole, small, constraints) { letters.measure(whole, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth }
+                Text(if (fits) whole else about(episodes?.let { text(R.string.cover_out_episodes, it) }), color = quiet, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

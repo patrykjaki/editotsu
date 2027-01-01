@@ -267,7 +267,7 @@ fun Count(media: Media, modifier: Modifier) {
     val words = when (countMode()) {
         CoverCountMode.COVER -> when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
             is CoverPill.Progress -> pill.watched + pill.rest
-            is CoverPill.Out -> text(if (media.anime != null) R.string.cover_out_episodes else R.string.cover_out_chapters, pill.count)
+            is CoverPill.Out -> count(if (media.anime != null) R.plurals.watch_order_episodes else R.plurals.downloads_chapter_count, pill.count)
             null -> null
         }
         CoverCountMode.NEW -> coverUnseenCount(media.userProgress, media.userStatus, media.releasedCount())?.let(::coverCountLabel)
