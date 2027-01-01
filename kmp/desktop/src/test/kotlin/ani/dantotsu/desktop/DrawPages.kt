@@ -625,6 +625,16 @@ private fun windowsParts(to: File) {
     check(at(999, 0, fills = true) == Spot.CLOSE && at(500, 0, fills = true) == Spot.TITLE)
     check(TitleBar.command(Spot.MAXIMIZE, fills = true) == 0xF120L && TitleBar.command(Spot.MAXIMIZE, fills = false) == 0xF030L)
     check(listOf("pageAsked", "frameAsked").all { bar.callable(it).address() != 0L })
+    // A window around a video of 16:9 that somebody pulls larger: 16 beside the video, 40 above and below it, at most 1600 wide.
+    val room = VideoRoom(16.0 / 9, across = 16, down = 40, least = 480, most = 1600)
+    fun pulled(side: Int, left: Int, top: Int, right: Int, bottom: Int) = room.pulled(Edges(left, top, right, bottom), side)
+    check(pulled(2, 100, 100, 916 + 160, 590) == Edges(100, 100, 1076, 680)) { "the right edge, and the lower one follows" }
+    check(pulled(1, 300, 100, 1116, 590) == Edges(300, 100, 1116, 590)) { "nothing to do" }
+    check(pulled(6, 100, 100, 916, 680) == Edges(100, 100, 1076, 680)) { "the lower edge, and the right one follows" }
+    check(pulled(3, 100, 10, 916, 590) == Edges(100, 10, 1076, 590)) { "the upper edge goes up, the lower one stays" }
+    check(pulled(4, 0, 90, 916, 590) == Edges(0, 44, 916, 590)) { "the corner across stays" }
+    check(pulled(8, 0, 0, 4000, 200) == Edges(0, 0, 1616, 940) && pulled(8, 0, 0, 50, 50) == Edges(0, 0, 496, 310)) { "not too large, and not too small" }
+    check(Edges(100, 100, 300, 300).around(400, 100, Edges(50, 0, 1000, 1000)) == Edges(50, 150, 450, 250)) { "around its middle, on the screen" }
     println("the Windows parts hold")
 }
 
