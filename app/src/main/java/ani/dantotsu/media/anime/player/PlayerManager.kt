@@ -18,7 +18,6 @@ import com.google.common.util.concurrent.ListenableFuture
 import ani.dantotsu.defaultHeaders
 import ani.dantotsu.parsers.Subtitle
 import ani.dantotsu.parsers.Video
-import ani.dantotsu.parsers.VideoType
 import ani.dantotsu.toast
 import ani.dantotsu.torrent.TorrentServerManager
 import okhttp3.OkHttpClient
@@ -71,63 +70,28 @@ class PlayerManager(
         // Beta03: validated extension mpv per-file options for this extractor.
         mpvFileOptions: String = ""
     ): PlaybackRequest {
-        val headers = mutableMapOf<String, String>()
-        headers.putAll(defaultHeaders)
-        video.file.headers?.let {
-            headers.putAll(it)
-        }
+        val request = playbackRequest(
+            video = video,
+            defaultHeaders = defaultHeaders,
+            subtitles = subtitles,
+            startPositionMs = startPositionMs,
+            title = title,
+            seriesTitle = seriesTitle,
+            episodeNumber = episodeNumber,
+            coverUrl = coverUrl,
+            preferredSubLang = preferredSubLang,
+            fallbackSubLang = fallbackSubLang,
+            chosenSubtitle = chosenSubtitle,
+            embedUrl = embedUrl,
+            audioTracks = audioTracks,
+            mpvFileOptions = mpvFileOptions,
+            subtitleMime = DrmTransportPlan::subtitleMimeForType,
+        )
 
-        val selectedSub = subtitleToStartWith(subtitles.orEmpty(), preferredSubLang, chosenSubtitle)
-        val externalSubs = subtitles?.mapNotNull { sub ->
-            val rawUrl = sub.file.url
-            if (rawUrl.isBlank()) null
-            else {
-                val resolvedUrl = SubtitleSelectionResolver.resolveSubtitleUri(rawUrl, embedUrl, video.file.url)
-                ExternalSubtitle(
-                    url = resolvedUrl,
-                    title = sub.language,
-                    language = sub.language,
-                    selected = sub === selectedSub,
-                    // Beta03: preserve the source header context (adapter now
-                    // attaches video headers to sub.file) for sub-add transport.
-                    headers = sub.file.headers,
-                    // HOLD6: preserve authoritative parser MIME (Subtitle.type)
-                    // so opaque URLs keep ASS/SRT instead of defaulting to VTT.
-                    mimeType = DrmTransportPlan.subtitleMimeForType(sub.type),
-                    // HOLD7: deterministic stable key for exact intent
-                    // matching (propagated to SubtitleConfiguration.id).
-                    id = resolvedUrl
-                )
-            }
-        }?.sortedByDescending { it.selected }?.distinctBy { it.url } ?: emptyList()
-
-        val externalAudios = audioTracks.mapNotNull { audioTrack ->
-            val audioUrl = audioTrack.url
-            if (audioUrl.isNotBlank() && audioUrl != video.file.url) {
-                ExternalAudioTrack(
-                    url = audioUrl,
-                    language = audioTrack.lang,
-                    title = audioTrack.lang,
-                    // Beta03: extension audio Tracks carry no headers of their
-                    // own; inherit the video/source header context (same host).
-                    headers = headers
-                )
-            } else null
-        }
-
-        val uri = video.file.url
-        val sourceClass = when {
-            uri.contains("127.0.0.1") && (uri.contains("/stream") || uri.contains("hash=")) -> PlaybackSourceClass.TORRENT_LOCALHOST
-            video.format == VideoType.M3U8 || uri.contains(".m3u8", ignoreCase = true) -> PlaybackSourceClass.HLS
-            video.format == VideoType.DASH || uri.startsWith("http://", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true) -> PlaybackSourceClass.DIRECT_HTTP
-            uri.startsWith("content://", ignoreCase = true) -> PlaybackSourceClass.CONTENT_FD
-            else -> PlaybackSourceClass.LOCAL_FILE
-        }
-
-        val sourceLease: AutoCloseable? = if (sourceClass == PlaybackSourceClass.TORRENT_LOCALHOST) {
+        val sourceLease: AutoCloseable? = if (request.sourceClass == PlaybackSourceClass.TORRENT_LOCALHOST) {
             try {
-                val hash = uri.substringAfter("hash=").substringBefore("&")
-                val index = ani.dantotsu.torrent.TorrentLinks.fileIndex(uri)
+                val hash = request.uri.substringAfter("hash=").substringBefore("&")
+                val index = ani.dantotsu.torrent.TorrentLinks.fileIndex(request.uri)
                 if (hash.isNotEmpty()) {
                     Injekt.get<TorrentServerManager>().adoptPrebufferLease(hash, index)
                 } else null
@@ -136,30 +100,13 @@ class PlayerManager(
             }
         } else null
 
-        return PlaybackRequest(
-            uri = video.file.url,
-            startPositionMs = startPositionMs,
-            headers = headers,
-            title = title,
-            seriesTitle = seriesTitle,
-            episodeNumber = episodeNumber,
-            coverUrl = coverUrl,
-            mimeType = mimeType
-                // HOLD5 B4 + HOLD6 hardening: authoritative primary MIME.
-                // primaryMimeForFormat treats blank explicit as absent, so ""
-                // can never suppress an authoritative DASH/M3U8 format.
-                // MPV never reads request.mimeType — unaffected.
-                .let { DrmTransportPlan.primaryMimeForFormat(it, video.format) },
-            externalSubtitles = externalSubs,
-            externalAudioTracks = externalAudios,
-            preferredSubLang = preferredSubLang,
-            fallbackSubLang = fallbackSubLang,
-            sourceClass = sourceClass,
-            // Beta03: validated extension mpv per-file options.
-            extraMpvOptions = mpvFileOptions,
+        return request.copy(
+            // HOLD5 B4 + HOLD6 hardening: authoritative primary MIME.
+            // primaryMimeForFormat treats blank explicit as absent, so ""
+            // can never suppress an authoritative DASH/M3U8 format.
+            // MPV never reads request.mimeType — unaffected.
+            mimeType = DrmTransportPlan.primaryMimeForFormat(mimeType, video.format),
             sourceLease = sourceLease,
-            // MAX MERGE M4B DRM: carried for backend selection + session config.
-            drm = video.drm
         )
     }
 
@@ -324,10 +271,4 @@ class PlayerManager(
         val SEEK_BACK_COMMAND = SessionCommand("ani.editotsu.SEEK_BACK", Bundle.EMPTY)
         val SEEK_FORWARD_COMMAND = SessionCommand("ani.editotsu.SEEK_FORWARD", Bundle.EMPTY)
     }
-}
-
-/** The one file that loads with the video: [chosen] if it is in the wanted language, else the first that is. */
-internal fun subtitleToStartWith(subtitles: List<Subtitle>, language: String?, chosen: Subtitle?): Subtitle? {
-    val inLanguage = subtitles.filter { it.file.url.isNotBlank() && it.language.equals(language, ignoreCase = true) }
-    return inLanguage.firstOrNull { it === chosen } ?: inLanguage.firstOrNull()
 }

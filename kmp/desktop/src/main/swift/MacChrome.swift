@@ -36,6 +36,8 @@ import SwiftUI
     static let settingsButton: Int32 = -4
     var tint = Color.accentColor
     weak var window: NSWindow?
+    /// Everything that lies over the page.
+    var overlays: [NSView] = []
     var search: (String) -> Void = { _ in }
     var submit: (String) -> Void = { _ in }
     var takeSuggestion: (Int32) -> Void = { _ in }
@@ -686,6 +688,7 @@ public func attach(
             panel.frame = NSRect(x: frame.bounds.width - 48, y: frame.isFlipped ? 12 : frame.bounds.height - 48, width: 36, height: 36)
             panel.autoresizingMask = frame.isFlipped ? [.minXMargin, .maxYMargin] : [.minXMargin, .minYMargin]
             frame.addSubview(panel)
+            chrome.overlays = [sidebar, suggestions, back, panel]
         }
     }
     return true
@@ -748,3 +751,42 @@ public func accent() -> Int32 {
 
 @_cdecl("editotsu_less_motion")
 public func lessMotion() -> Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+/// The player takes the whole window.
+@_cdecl("editotsu_chrome_watching")
+public func watching(on: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            let chrome = Chrome.shared
+            NSAnimationContext.runAnimationGroup { _ in
+                chrome.overlays.forEach { $0.animator().isHidden = on }
+            }
+            chrome.window?.toolbar?.isVisible = !on
+            if on { chrome.window?.makeFirstResponder(chrome.window?.contentView) } else { showWindowButtons(true) }
+        }
+    }
+}
+
+@MainActor private func showWindowButtons(_ shown: Bool) {
+    guard #available(macOS 26.0, *), let window = Chrome.shared.window else { return }
+    for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(kind)?.animator().alphaValue = shown ? 1 : 0 }
+}
+
+@_cdecl("editotsu_chrome_window_buttons")
+public func windowButtons(shown: Bool) {
+    DispatchQueue.main.async { MainActor.assumeIsolated { showWindowButtons(shown) } }
+}
+
+@MainActor private var awake: NSObjectProtocol?
+
+/// While a video plays, the screen doesn't go dark.
+@_cdecl("editotsu_keep_awake")
+public func keepAwake(on: Bool) {
+    DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+            if let old = awake { ProcessInfo.processInfo.endActivity(old); awake = nil }
+            if on { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Playing a video") }
+        }
+    }
+}

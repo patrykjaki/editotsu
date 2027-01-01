@@ -105,6 +105,10 @@ fun main(args: Array<String>) {
         everyClassHolds(File(extensions, "translated"))
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "player") {
+        val problem = runCatching { player(to, state, ::draw) }.onFailure { it.printStackTrace() }
+        exitProcess(if (problem.isSuccess) 0 else 1)
+    }
     if (args.getOrNull(2) == "stores") {
         ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
         stores(state, look, File(args[3]), ::draw)

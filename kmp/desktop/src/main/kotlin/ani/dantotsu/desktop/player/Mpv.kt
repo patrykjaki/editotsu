@@ -170,7 +170,7 @@ class Mpv(
             Arena.ofConfined().use { arena ->
                 val size = arena.allocateFrom(JAVA_INT, wide, high)
                 val parameters = parameters(
-                    arena, SW_SIZE to size, SW_FORMAT to arena.allocateFrom("bgr0"),
+                    arena, SW_SIZE to size, SW_FORMAT to arena.allocateFrom("rgb0"),
                     SW_STRIDE to arena.allocateFrom(JAVA_LONG, stride), SW_POINTER to place,
                 )
                 if (Native.renderDraw.invoke(render, parameters) as Int >= 0) onPicture(picture(place, wide, high, stride))
@@ -181,7 +181,8 @@ class Mpv(
 
     /** A copy: the page may still show it while the next one is drawn. */
     private fun picture(place: MemorySegment, wide: Int, high: Int, stride: Long): Image {
-        val info = ImageInfo(wide, high, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
+        // mpv leaves the fourth byte empty. In a colour type with transparency it would make the window see-through there.
+        val info = ImageInfo(wide, high, ColorType.RGB_888X, ColorAlphaType.OPAQUE)
         return Image.makeRaster(info, Data.makeFromBytes(place.toArray(JAVA_BYTE)), stride.toInt())
     }
 

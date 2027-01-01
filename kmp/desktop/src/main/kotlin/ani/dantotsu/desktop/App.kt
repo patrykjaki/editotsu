@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
+import ani.dantotsu.desktop.player.PlayerPage
 import ani.dantotsu.messages
 import ani.dantotsu.snackString
 import dev.chrisbanes.haze.hazeSource
@@ -127,6 +128,8 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
                             is Opened.Post -> PostPage(state, opened)
                             is Opened.Profile -> ProfilePage(state, opened)
                             Opened.Settings -> SettingsPage(state)
+                            // Kept by the page: while it leaves, the app has let go of it already.
+                            is Opened.Watch -> remember { state.watching }?.let { PlayerPage(state, it) }
                             null -> TabPage(state, shown.tab, ownField = !systemSidebar)
                         }
                     }
@@ -136,8 +139,8 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
     }
     Box {
         if (!systemSidebar) {
-            Sidebar(state, behindGlass)
-            if (state.opened.isNotEmpty()) BackButton(state, behindGlass)
+            if (state.watching == null) Sidebar(state, behindGlass)
+            if (state.opened.isNotEmpty() && state.watching == null) BackButton(state, behindGlass)
         }
         state.editing?.let { media ->
             val known = state.details[media.id]

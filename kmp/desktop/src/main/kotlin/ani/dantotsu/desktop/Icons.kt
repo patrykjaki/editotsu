@@ -47,6 +47,23 @@ object Icons {
     val Sort by icon("ic_round_sort_24")
     val MangaList by icon("ic_round_view_list_24")
 
+    val Previous by icon("ic_round_skip_previous_24")
+    val Next by icon("ic_round_skip_next_24")
+    val Forward by icon("ic_round_fast_forward_24")
+    val Subtitles by icon("ic_round_subtitles_24")
+    val NoSubtitles by icon("ic_round_subtitles_off_24")
+    val Sound by icon("ic_round_audiotrack_24")
+    val Loud by icon("ic_round_volume_up_24")
+    val Silent by icon("ic_round_volume_off_24")
+    val Full by icon("ic_round_fullscreen_24")
+
+    /** A phone's player is always full, so there is no icon for leaving that. */
+    val Small by lazy {
+        ImageVector.Builder("fullscreen_exit", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(addPathNodes("M6,16h2v2a1,1 0,0 0,2 0v-3a1,1 0,0 0,-1 -1H6a1,1 0,0 0,0 2zM8,8H6a1,1 0,0 0,0 2h3a1,1 0,0 0,1 -1V6a1,1 0,0 0,-2 0zM15,19a1,1 0,0 0,1 -1v-2h2a1,1 0,0 0,0 -2h-3a1,1 0,0 0,-1 1v3a1,1 0,0 0,1 1zM16,8V6a1,1 0,0 0,-2 0v3a1,1 0,0 0,1 1h3a1,1 0,0 0,0 -2z"), fill = SolidColor(Color.Black))
+        }.build()
+    }
+
     /** The app on the phone has no panel at the side, so this one is drawn here. */
     val SidePanel by lazy {
         ImageVector.Builder("side_panel", 24.dp, 24.dp, 24f, 24f).apply {

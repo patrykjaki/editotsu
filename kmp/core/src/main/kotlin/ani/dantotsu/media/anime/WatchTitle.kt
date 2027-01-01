@@ -93,10 +93,10 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
         null
     }
 
-    private fun selected(): Selected = PrefManager.getNullableCustomVal("Selected-${media.id}", null, Selected::class.java)
+    internal fun selected(): Selected = PrefManager.getNullableCustomVal("Selected-${media.id}", null, Selected::class.java)
         ?: Selected(langIndex = DefaultLanguage.of(AnimeSources[0]), preferDub = PrefManager.getVal(PrefName.SettingsPreferDub))
 
-    private fun save(selected: Selected) {
+    internal fun save(selected: Selected) {
         media.selected = selected
         PrefManager.setCustomVal("Selected-${media.id}", selected)
         SelectedSource.nameFor(selected.sourceIndex, AnimeSources.names, listReady = true)?.let { PrefManager.setCustomVal("${SelectedSource.KEY}${media.id}", it) }

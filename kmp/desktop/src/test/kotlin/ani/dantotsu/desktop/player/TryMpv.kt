@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
 import org.jetbrains.skia.Image
 
-private val SUBTITLES = """
+internal val SUBTITLES = """
     [Script Info]
     PlayResX: 1920
     PlayResY: 1080

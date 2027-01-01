@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.totalProgress
@@ -160,14 +162,30 @@ private fun Story(words: String, modifier: Modifier) {
     }
 }
 
+/** The episode to go on with, once an extension has it. */
+@Composable
+private fun goesOn(media: Media, state: AppState): WatchTitle.Shown? {
+    val titles = remember(media.id) { state.episodesOf(media) }
+    val now by titles.state.collectAsState()
+    val progress = state.mine[media.id]?.progress ?: media.userProgress ?: 0
+    return remember(now, progress) { titles.next(progress)?.let { key -> now.episodes.find { it.key == key && it.playable } } }
+}
+
 /** What one can do with a title. One's own list comes first and says how far one is. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
     val browser = LocalUriHandler.current
     val mine = state.mine[media.id]
+    val goesOn = if (media.anime != null) goesOn(media, state) else null
+    goesOn?.let { episode ->
+        GlassButton({ state.watch(media, episode.key) }, main = true) {
+            Icon(Icons.PlayArrow, contentDescription = null, Modifier.size(20.dp))
+            Text(text(R.string.continue_episode, episode.number, "", "").trim())
+        }
+    }
     if (state.account != null && mine != null) {
-        GlassButton({ state.edit(media) }, main = true) {
+        GlassButton({ state.edit(media) }, main = goesOn == null) {
             Icon(if (mine.status == null) Icons.Add else Icons.Edit, contentDescription = null, Modifier.size(18.dp))
             val words = mine.status?.let { statusName(it, media) + if (mine.progress > 0) "  ${mine.progress} / ${media.totalProgress() ?: "?"}" else "" }
             Text(words ?: text(R.string.add_list))

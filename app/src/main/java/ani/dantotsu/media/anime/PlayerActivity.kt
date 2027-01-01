@@ -157,15 +157,6 @@ import ani.dantotsu.media.MediaType
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Resume-position prefs key (M7A G2 HOLD1): namespaced by media id, so
- * per-torrent synthetic identities isolate playback state — torrent B can
- * never restore torrent A's position, while real media keeps its exact
- * existing keys (behavior unchanged). Pure, JVM-tested (A → B → A).
- */
-internal fun resumePositionKey(mediaId: Int, episodeKey: String): String =
-    "${mediaId}_$episodeKey"
-
 @UnstableApi
 @SuppressLint("ClickableViewAccessibility")
 class PlayerActivity : AppCompatActivity(), PlaybackListener {

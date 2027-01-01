@@ -155,7 +155,7 @@ private fun EpisodeCard(episode: WatchTitle.Shown, list: EpisodeList, modifier: 
     val seen = episode.count <= list.progress
     val next = episode.key == list.next
     val share = remember(episode.key, list.now) { EpisodeProgress.share(list.media.id, episode.key) }
-    Column(modifier, Arrangement.spacedBy(8.dp)) {
+    Column(modifier.clip(EPISODE_SHAPE).clickable(episode.playable, role = Role.Button) { list.app.watch(list.media, episode.key) }, Arrangement.spacedBy(8.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(EPISODE_SHAPE).background(colors.surfaceContainerHigh)) {
             val picture = episode.picture?.url.takeIf { !hidden } ?: list.media.banner ?: list.media.cover
             AsyncImage(picture(picture, 640, 360), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

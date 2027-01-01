@@ -17,11 +17,10 @@ import ani.dantotsu.download.DownloadsManager
 import ani.dantotsu.download.SavedCopy
 import ani.dantotsu.download.setSavedCopy
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
+import ani.dantotsu.media.anime.loadSkipTimes
+import ani.dantotsu.media.anime.toAniSkipStamp
 import ani.dantotsu.media.anime.Episode
 import ani.dantotsu.media.anime.EpisodeMetadata
-import ani.dantotsu.others.firstNonEmptyProvider
-import ani.dantotsu.others.shouldQueryLiveSkip
-import ani.dantotsu.others.suspendNullOnError
 import ani.dantotsu.media.anime.SelectorDialogFragment
 import ani.dantotsu.media.anime.getEpisode
 import ani.dantotsu.media.anime.Anime
@@ -32,10 +31,8 @@ import ani.dantotsu.others.AniSkip
 import ani.dantotsu.others.Anify
 import ani.dantotsu.others.AniskipCsvFallback
 import ani.dantotsu.others.IdMappers
-import ani.dantotsu.others.IntroDbService
 import ani.dantotsu.others.Jikan
 import ani.dantotsu.others.Kitsu
-import ani.dantotsu.others.sanitizedStamps
 import ani.dantotsu.parsers.ListCache
 import ani.dantotsu.parsers.AnimeSources
 import ani.dantotsu.parsers.HAnimeSources
@@ -936,87 +933,11 @@ class MediaDetailsViewModel : ViewModel() {
             return post(result)
         }
 
-        // Provider fallback chain (upstream 36d57c56): live AniSkip API →
-        // offline CSV dump DB → IntroDB APIs. Live AniSkip needs a known
-        // duration; CSV/IntroDB bounded ranges may run without one, while
-        // open-ended credits still require duration (handled inside
-        // IntroDbService). Cancellation aborts the chain via rethrow.
-        val durationSec = duration.takeIf { it > 0 }
-        val durationMs = durationSec?.times(1000)
-        val result = firstNonEmptyProvider(
-            {
-                // Non-null asserted: shouldQueryLiveSkip is the single
-                // definition of this gate (unit-proved).
-                if (shouldQueryLiveSkip(malId, durationSec)) {
-                    AniSkip.getResult(malId!!, episodeNum, durationSec!!, useProxyForTimeStamps)
-                        ?.sanitizedStamps(durationSec)
-                } else {
-                    null
-                }
-            },
-            {
-                if (malId != null) {
-                    val ctx = currContext()
-                    if (ctx != null) {
-                        AniskipCsvFallback.getInstance(ctx).lookup(malId, episodeNum, durationSec)
-                    } else {
-                        null
-                    }
-                } else {
-                    null
-                }
-            },
-            {
-                val mediaVal = media.value
-                val imdbId = mediaVal?.idIMDB
-                    ?: mediaVal?.id?.let { suspendNullOnError { IdMappers.getImdbId(it) } }
-                // One mapper lookup serves both ids (TVDB is TheIntroDB v4's key).
-                val mappedIds = mediaVal?.id?.let { suspendNullOnError { IdMappers.getIds(it) } }
-                val tmdbId = mediaVal?.idTMDB?.toIntOrNull() ?: mappedIds?.tmdbId
-                val tvdbId = mappedIds?.tvdbId
-                // External season/episode via the existing mapper seam;
-                // S1 + local number is the documented fallback when the
-                // mapper cannot resolve (previous behavior).
-                val mapped = if (mediaVal != null) {
-                    suspendNullOnError {
-                        EpisodeMapper.mapEpisode(mediaVal, episodeNum, episode)
-                    }
-                } else {
-                    null
-                }
-                val season = (mapped?.season ?: 1).toString()
-                val ep = (mapped?.episode ?: episodeNum).toString()
-                IntroDbService.getSkipTimes(
-                    imdbId = imdbId,
-                    tmdbId = tmdbId,
-                    tvdbId = tvdbId,
-                    season = season,
-                    episode = ep,
-                    durationMs = durationMs
-                )
-            }
-        )?.sanitizedStamps(durationSec)
+        val result = loadSkipTimes(media.value, malId, episodeNum, duration, useProxyForTimeStamps, episode) { id, number, seconds ->
+            currContext()?.let { AniskipCsvFallback.getInstance(it).lookup(id, number, seconds) }
+        }
         timeStampsCache.store(episodeNum, result, durationKnown = duration > 0)
         post(result)
-    }
-
-    private fun eu.kanade.tachiyomi.animesource.model.TimeStamp.toAniSkipStamp(): AniSkip.Stamp {
-        val skipType = when (type) {
-            eu.kanade.tachiyomi.animesource.model.ChapterType.Opening -> "op"
-            eu.kanade.tachiyomi.animesource.model.ChapterType.Ending -> "ed"
-            eu.kanade.tachiyomi.animesource.model.ChapterType.Recap -> "recap"
-            eu.kanade.tachiyomi.animesource.model.ChapterType.MixedOp -> "mixed-op"
-            eu.kanade.tachiyomi.animesource.model.ChapterType.Other ->
-                name.lowercase().replace(" ", "-").ifEmpty { "other" }
-        }
-        return AniSkip.Stamp(
-            interval = AniSkip.AniSkipInterval(start, end),
-            skipType = skipType,
-            skipId = name,
-            // episodeLength represents total episode duration; use 0.0 as a sentinel since
-            // extension timestamps don't carry the full episode length
-            episodeLength = 0.0
-        )
     }
 
     suspend fun loadEpisodeSingleVideo(

@@ -31,6 +31,7 @@ dependencies {
 tasks.register<JavaExec>("drawPages") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "ani.dantotsu.desktop.DrawPagesKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     args(findProperty("to") ?: layout.buildDirectory.dir("pages").get().asFile.path, temporaryDir.path, findProperty("only") ?: "", findProperty("apk") ?: "")
 }
 

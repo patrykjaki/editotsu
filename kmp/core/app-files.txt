@@ -4,6 +4,7 @@ ani/dantotsu/connections/PendingDeletion.kt
 ani/dantotsu/connections/PendingProgressStore.kt
 ani/dantotsu/connections/PendingProgressUpdate.kt
 ani/dantotsu/connections/PendingSync.kt
+ani/dantotsu/connections/SendProgress.kt
 ani/dantotsu/connections/anilist/AniMangaSearchResults.kt
 ani/dantotsu/connections/anilist/Anilist.kt
 ani/dantotsu/connections/anilist/AnilistDownSignal.kt
@@ -79,8 +80,19 @@ ani/dantotsu/media/anime/EpisodeAudioHelper.kt
 ani/dantotsu/media/anime/EpisodeMetadata.kt
 ani/dantotsu/media/anime/EpisodeSpoilerShield.kt
 ani/dantotsu/media/anime/EpisodeTitles.kt
+ani/dantotsu/media/anime/PlaybackKeys.kt
+ani/dantotsu/media/anime/SkipTimes.kt
+ani/dantotsu/media/anime/player/AudioTrackChoice.kt
+ani/dantotsu/media/anime/player/EpisodeResumeKeys.kt
 ani/dantotsu/media/anime/player/ExtensionMpvArgs.kt
+ani/dantotsu/media/anime/player/MpvNetworkOptions.kt
+ani/dantotsu/media/anime/player/PlaybackModels.kt
+ani/dantotsu/media/anime/player/PlaybackRequestBuilder.kt
 ani/dantotsu/media/anime/player/PlayerDisplayFormat.kt
+ani/dantotsu/media/anime/player/ResumeStart.kt
+ani/dantotsu/media/anime/player/SubtitleLanguageMatch.kt
+ani/dantotsu/media/anime/player/SubtitleSelectionPolicy.kt
+ani/dantotsu/media/anime/player/TimeConverter.kt
 ani/dantotsu/media/anime/selector/BtihCanonicalizer.kt
 ani/dantotsu/media/anime/selector/CanonicalIndexParser.kt
 ani/dantotsu/media/anime/selector/EditotsuInternalData.kt
@@ -122,7 +134,9 @@ ani/dantotsu/notifications/comment/CommentStore.kt
 ani/dantotsu/notifications/subscription/SubscriptionStore.kt
 ani/dantotsu/others/AniSkip.kt
 ani/dantotsu/others/Anify.kt
+ani/dantotsu/others/AniskipCache.kt
 ani/dantotsu/others/IdMappers.kt
+ani/dantotsu/others/IntroDbService.kt
 ani/dantotsu/others/Jikan.kt
 ani/dantotsu/others/Kitsu.kt
 ani/dantotsu/others/LanguageMapper.kt
@@ -162,6 +176,7 @@ ani/dantotsu/settings/saving/internal/PreferenceInternal.kt
 ani/dantotsu/torrent/BatchEpisode.kt
 ani/dantotsu/torrent/ManualTorrentEntry.kt
 ani/dantotsu/torrent/ManualTorrentExtractor.kt
+ani/dantotsu/torrent/TorrentRelayLink.kt
 ani/dantotsu/util/HashedNames.kt
 ani/dantotsu/util/Logger.kt
 eu/kanade/tachiyomi/PreferenceScreen.kt

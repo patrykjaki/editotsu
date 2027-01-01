@@ -37,6 +37,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
+import ani.dantotsu.desktop.player.key as playerKey
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.extensions.Extensions
@@ -83,6 +84,7 @@ private val arrows = mapOf(
     Key.DirectionUp to FocusDirection.Up, Key.DirectionDown to FocusDirection.Down,
 )
 
+private const val FULL_SCREEN_SETTLES_MS = 1_200L
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
@@ -125,8 +127,24 @@ private fun ApplicationScope.Editotsu() {
             PrefManager.setCustomVal(WINDOW_HEIGHT, size.height.value.toInt())
         }
     }
+    LaunchedEffect(place) {
+        snapshotFlow { state.fullScreen }.collect { full ->
+            if (full != (place.placement == WindowPlacement.Fullscreen)) place.placement = if (full) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        }
+    }
+    // Only once the window has settled: on its way to the whole screen it still says that it isn't there.
+    LaunchedEffect(place) {
+        snapshotFlow { place.placement == WindowPlacement.Fullscreen }.collectLatest { full ->
+            delay(FULL_SCREEN_SETTLES_MS)
+            state.fullScreen = full
+        }
+    }
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = {
+            // It remembers how far one was.
+            state.watching?.close()
+            exitApplication()
+        },
         state = place,
         title = "Editotsu",
         onPreviewKeyEvent = { event ->
@@ -146,7 +164,7 @@ private fun ApplicationScope.Editotsu() {
                     else -> null
                 }
             }
-            event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
+            state.watching?.playerKey(event, state) == true || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
         },
         // What nothing on the page wanted: the arrows go from cover to cover.
         onKeyEvent = { event ->

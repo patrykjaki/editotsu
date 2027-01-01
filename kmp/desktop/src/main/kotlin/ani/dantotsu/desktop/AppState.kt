@@ -7,8 +7,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ani.dantotsu.desktop.player.Mpv
+import ani.dantotsu.desktop.player.Watching
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
+import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistLogin
@@ -98,12 +101,16 @@ sealed interface Opened {
         is Post -> "post $id"
         is Profile -> "profile $id"
         Settings -> "settings"
+        is Watch -> "watch ${media.id}"
     }
 
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
     data class Title(val media: Media, val cover: String) : Opened
     data class Genre(val name: String, val kind: Kind) : Opened
     data object Settings : Opened
+
+    /** The player. What it plays is [AppState.watching]. */
+    data class Watch(val media: Media) : Opened
     data class Person(val character: Character) : Opened
     data class Staff(val author: Author) : Opened
     data class House(val studio: Studio) : Opened
@@ -245,6 +252,31 @@ class AppState(private val scope: CoroutineScope) {
 
     fun episodesOf(media: Media): WatchTitle = watched.getOrPut(media.id) { WatchTitle(media, scope) }
 
+    /** What the player plays. It ends with the page. */
+    var watching by mutableStateOf<Watching?>(null)
+        private set
+
+    /** Whether the window takes the whole screen. The window follows it, and tells when somebody changed it there. */
+    var fullScreen by mutableStateOf(false)
+    private var fullBefore = false
+
+    fun watch(media: Media, episode: String) {
+        if (!Mpv.isThere) return snackString("mpv isn't installed")
+        watching?.close()
+        fullBefore = fullScreen
+        watching = Watching(media, episodesOf(media), scope) {
+            mine[media.id]?.let { mine[media.id] = it.copy(status = media.userStatus ?: it.status, progress = media.userProgress ?: it.progress) }
+        }.also { it.open(episode) }
+        show(Opened.Watch(media))
+    }
+
+    private fun stopWatching() {
+        if (watching == null || opened.any { it is Opened.Watch }) return
+        watching?.close()
+        watching = null
+        fullScreen = fullBefore
+    }
+
     /** The title whose list editor is open. */
     var editing by mutableStateOf<Media?>(null)
 
@@ -310,6 +342,7 @@ class AppState(private val scope: CoroutineScope) {
     fun select(new: Tab) {
         editing = null
         opened.clear()
+        stopWatching()
         tab = new
         val load: Load<*>? = when (new) {
             Tab.HOME -> home
@@ -722,12 +755,17 @@ class AppState(private val scope: CoroutineScope) {
     /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
     private suspend fun loadAccountQuietly() {
         attempt { Anilist.query.getUserData() }
+        sendWhatWaits()
         showAccount()
     }
+
+    /** Progress that couldn't be sent when it was made. */
+    private fun sendWhatWaits() { if (!Anilist.token.isNullOrEmpty()) syncPendingProgressUpdates() }
 
     private suspend fun loadAccount() {
         showAccount()
         attempt { Anilist.query.getUserData() }
+        sendWhatWaits()
         showAccount()
         if (account != null && tab.needsAccount) loadTab()
     }
@@ -811,13 +849,13 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     /** False when there was nothing to go back from. */
-    fun back(): Boolean = opened.removeLastOrNull() != null
+    fun back(): Boolean = (opened.removeLastOrNull() != null).also { stopWatching() }
 
     /** Asks again for what is on screen. */
     fun refresh() {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Genre, Opened.Settings -> Unit
+            is Opened.Genre, Opened.Settings, is Opened.Watch -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)
             is Opened.House -> loadStudio(shown.studio)

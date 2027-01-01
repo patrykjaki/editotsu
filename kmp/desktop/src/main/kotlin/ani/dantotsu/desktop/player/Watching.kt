@@ -1,0 +1,482 @@
+package ani.dantotsu.desktop.player
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import ani.dantotsu.R
+import ani.dantotsu.media.Media
+import ani.dantotsu.media.anime.EpisodeStreams
+import ani.dantotsu.media.anime.RefusedBySource
+import ani.dantotsu.media.anime.Skip
+import ani.dantotsu.media.anime.Stream
+import ani.dantotsu.media.anime.StreamList
+import ani.dantotsu.media.anime.SubtitlePick
+import ani.dantotsu.media.anime.WatchTitle
+import ani.dantotsu.media.anime.WatchedEpisode
+import ani.dantotsu.media.anime.player.ExternalSubtitle
+import ani.dantotsu.media.anime.player.MpvNetworkOptions
+import ani.dantotsu.media.anime.player.PlaybackRequest
+import ani.dantotsu.media.anime.player.PlayerTrack
+import ani.dantotsu.media.anime.player.TrackType
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.snackString
+import ani.dantotsu.desktop.text
+import ani.dantotsu.torrent.TorrentLinks
+import ani.dantotsu.util.Logger
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.skia.Image
+
+/** What is on instead of the video, or [PLAYING]. */
+sealed interface Phase {
+    /** Something chosen before is looked for. */
+    data object Starting : Phase
+
+    /** Somebody has to choose. [more] while others may still come. */
+    class Choosing(val list: StreamList?, val more: Boolean) : Phase
+    data object Playing : Phase
+    class Failed(val message: String) : Phase
+}
+
+private const val VOLUME = "desktop_volume"
+private const val KEEP_EVERY_MS = 5_000L
+
+/** Shorter steps of the time aren't worth drawing the controls again. */
+private const val STEP_MS = 200L
+
+/**
+ * One title being watched, from episode to episode. It outlives no page: [close] ends it. [onSeen] hears that the lists may have
+ * changed.
+ */
+class Watching(val media: Media, val titles: WatchTitle, private val scope: CoroutineScope, private val onSeen: () -> Unit) {
+    private val streams = EpisodeStreams(titles)
+    private val lock = Any()
+    private var job: Job? = null
+    private var seenJob: Job? = null
+    private var mpv: Mpv? = null
+    private var size = 0 to 0
+    private var closed = false
+
+    var key by mutableStateOf("")
+        private set
+    var phase by mutableStateOf<Phase>(Phase.Starting)
+        private set
+    /** The list of streams over a video that goes on. */
+    var changing by mutableStateOf<Phase.Choosing?>(null)
+        private set
+    private var now: WatchedEpisode? = null
+    private var stream: Stream? = null
+    private var request: PlaybackRequest? = null
+
+    /** Each change is a new picture to draw. */
+    var drawn by mutableLongStateOf(0L)
+        private set
+    private var picture: Image? = null
+
+    var position by mutableLongStateOf(0L)
+        private set
+    var duration by mutableLongStateOf(0L)
+        private set
+    var buffered by mutableLongStateOf(0L)
+        private set
+    var paused by mutableStateOf(false)
+        private set
+    var waits by mutableStateOf(true)
+        private set
+    var speed by mutableFloatStateOf(1f)
+        private set
+    var volume by mutableFloatStateOf(PrefManager.getCustomVal(VOLUME, 100f))
+        private set
+    var muted by mutableStateOf(false)
+        private set
+    var tracks by mutableStateOf<List<PlayerTrack>>(emptyList())
+        private set
+    var files by mutableStateOf<List<ExternalSubtitle>>(emptyList())
+        private set
+    var subtitle by mutableStateOf<SubtitlePick>(SubtitlePick.Off)
+        private set
+    var skips by mutableStateOf<List<Skip>>(emptyList())
+        private set
+    var asksToTrack by mutableStateOf(false)
+        private set
+    private var skipped = emptySet<Skip>()
+    private var seen = false
+    private var keptAt = 0L
+
+    val episode: WatchTitle.Shown? get() = titles.state.value.episodes.find { it.key == key }
+    val source: String get() = titles.state.value.let { it.sources.getOrNull(it.source).orEmpty() }
+    val speeds: List<Float> get() = now?.speeds.orEmpty()
+
+    /** The part one is in, when it can be skipped. */
+    val part: Skip? get() = skips.find { position in it.from until it.to - 1000 }
+
+    /** The one before or after, without fillers when those are left out. */
+    fun neighbour(step: Int): WatchTitle.Shown? {
+        val order = titles.state.value.let { if (it.newestFirst) it.episodes.reversed() else it.episodes }
+        val at = order.indexOfFirst { it.key == key }
+        if (at < 0) return null
+        return if (step < 0) order.getOrNull(at - 1) else order.drop(at + 1).firstOrNull { !it.filler || !WatchedEpisode.skipsFiller }
+    }
+
+    /** Plays [key], or shows what there is to choose from. */
+    fun open(key: String, choose: Boolean = false) {
+        if (closed) return
+        keep()
+        job?.cancel()
+        mpv?.command("stop")
+        this.key = key
+        phase = Phase.Starting
+        changing = null
+        forgetVideo()
+        val episode = WatchedEpisode(titles, key)
+        now = episode
+        asksToTrack = episode.asksToTrack
+        speed = episode.speed()
+        job = scope.launch {
+            tries {
+                val known = if (choose) null else withContext(Dispatchers.IO) { streams.remembered(episode.episode) }
+                if (known != null) return@tries start(known)
+                if (!choose && streams.remembers()) snackString(text(R.string.auto_select_server_error))
+                list(episode) { phase = it }
+            }
+        }
+    }
+
+    private suspend fun list(episode: WatchedEpisode, show: (Phase.Choosing) -> Unit) {
+        fun made(more: Boolean) = Phase.Choosing(streams.list(episode.episode), more)
+        show(withContext(Dispatchers.IO) { made(more = true) })
+        val asking = currentCoroutineContext().job
+        withContext(Dispatchers.IO) {
+            streams.load(episode.episode) {
+                val some = made(more = true)
+                // One that comes too late has nothing to say anymore.
+                scope.launch { if (asking.isActive) show(some) }
+            }
+        }
+        show(withContext(Dispatchers.IO) { made(more = false) })
+    }
+
+    private suspend fun tries(what: suspend () -> Unit) = try {
+        what()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RefusedBySource) {
+        phase = Phase.Failed(e.message.orEmpty())
+    } catch (e: Exception) {
+        // The message can hold an address with a login in it.
+        Logger.log("player: ${e::class.simpleName}")
+        phase = Phase.Failed(text(R.string.source_search_failed))
+    }
+
+    fun choose(chosen: Stream) {
+        val episode = now ?: return
+        val again = changing != null
+        if (again) keep()
+        job?.cancel()
+        changing = null
+        streams.choose(episode.episode, chosen)
+        job = scope.launch { tries { start(chosen) } }
+    }
+
+    /** The list, over the video if there is one. */
+    fun changeStream() {
+        val episode = now ?: return
+        if (changing != null) return leaveList()
+        if (phase != Phase.Playing) return open(key, choose = true)
+        changing = Phase.Choosing(null, more = true)
+        job = scope.launch { tries { list(episode) { changing = it } } }
+    }
+
+    fun leaveList() {
+        job?.cancel()
+        changing = null
+    }
+
+    private suspend fun start(chosen: Stream) {
+        val episode = now ?: return
+        phase = Phase.Starting
+        withContext(Dispatchers.IO) { streams.withDirectLink(chosen) }
+        val video = chosen.video
+        // The torrent engine and DRM aren't here yet.
+        if (TorrentLinks.isTorrentSource(video.file.url)) { phase = Phase.Failed(text(R.string.torrent_addon_not_available)); return }
+        if (video.drm != null) { phase = Phase.Failed(text(R.string.player_not_available_drm)); return }
+        val asked = episode.request(chosen, episode.startAt())
+        stream = chosen
+        request = asked
+        forgetVideo()
+        files = asked.externalSubtitles
+        // From here on, as the length of the file is told only once.
+        phase = Phase.Playing
+        withContext(Dispatchers.IO) {
+            episode.begin()
+            val player = player()
+            player["speed"] = "$speed"
+            player["pause"] = "no"
+            player["sid"] = "no"
+            if (!player.command("loadfile", asked.uri, "replace", "-1", episode.options(asked))) throw IOException("loadfile was refused")
+            chosen.extractor.onVideoPlayed(video)
+        }
+    }
+
+    private fun player(): Mpv = synchronized(lock) {
+        mpv ?: Mpv(
+            mapOf("volume" to "$volume", "volume-max" to "100", "sub-auto" to "no", "sub-use-margins" to "yes", "embeddedfonts" to "yes", "alang" to "jpn,ja,eng,en,Japanese,English"),
+            onPicture = ::show, onChange = { name, value -> scope.launch { changed(name, value) } },
+            onLoaded = { scope.launch(Dispatchers.IO) { loaded() } },
+            onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) phase = Phase.Failed(problem) } },
+        ).also {
+            mpv = it
+            listOf("time-pos", "duration", "demuxer-cache-time", "volume").forEach(it::watchNumber)
+            listOf("pause", "paused-for-cache", "eof-reached", "mute").forEach(it::watchSwitch)
+            it.resize(size.first, size.second)
+        }
+    }
+
+    private fun show(new: Image) {
+        synchronized(lock) {
+            if (closed) return new.close()
+            picture?.close()
+            picture = new
+        }
+        drawn++
+    }
+
+    /** Nothing takes the picture away while [draw] uses it. */
+    fun withPicture(draw: (Image) -> Unit) = synchronized(lock) { picture?.let(draw) }
+
+    fun resize(width: Int, height: Int) {
+        size = width to height
+        mpv?.resize(width, height)
+    }
+
+    /** The file is open: what belongs to it can be added and chosen. */
+    private fun loaded() {
+        val player = mpv ?: return
+        val episode = now ?: return
+        val asked = request ?: return
+        asked.externalAudioTracks.forEach { player.command("audio-add", it.url, "auto", it.title.orEmpty(), it.language.orEmpty()) }
+        val found = tracksOf(player)
+        episode.audio(found)?.let { player["aid"] = "${it.id}" }
+        val pick = episode.subtitle(asked, found)
+        show(pick)
+        scope.launch {
+            if (now !== episode) return@launch
+            tracks = tracksOf(player)
+            subtitle = pick
+            if (skips.isEmpty()) findSkips(episode)
+        }
+    }
+
+    private fun findSkips(episode: WatchedEpisode) {
+        val from = stream ?: return
+        scope.launch(Dispatchers.IO) {
+            val length = mpv?.get("duration")?.toDoubleOrNull() ?: 0.0
+            val found = try {
+                episode.skips(from, (length * 1000).toLong())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.log("skip times: ${e::class.simpleName}")
+                emptyList()
+            }
+            scope.launch { if (now === episode) skips = found }
+        }
+    }
+
+    private fun tracksOf(player: Mpv): List<PlayerTrack> = Json.parseToJsonElement(player["track-list"] ?: "[]").jsonArray.mapNotNull { one ->
+        val it = one as JsonObject
+        fun word(name: String) = it[name]?.jsonPrimitive?.contentOrNull
+        fun on(name: String) = it[name]?.jsonPrimitive?.booleanOrNull == true
+        PlayerTrack(
+            id = it["id"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null,
+            type = when (word("type")) { "audio" -> TrackType.AUDIO; "sub" -> TrackType.SUBTITLE; else -> TrackType.VIDEO },
+            name = word("title"), language = word("lang"), codec = word("codec"), selected = on("selected"), external = on("external"),
+            externalFilename = word("external-filename"), default = on("default"), forced = on("forced"),
+        )
+    }
+
+    /** A file of the source's is only fetched once it is wanted, with what the source wants to hear. */
+    private fun show(pick: SubtitlePick) {
+        val player = mpv ?: return
+        when (pick) {
+            SubtitlePick.Off -> player["sid"] = "no"
+            is SubtitlePick.InVideo -> player["sid"] = "${pick.id}"
+            is SubtitlePick.OfSource -> {
+                val file = request?.externalSubtitles?.getOrNull(pick.index) ?: return
+                val there = tracksOf(player).find { it.type == TrackType.SUBTITLE && it.externalFilename == file.url }
+                if (there != null) { player["sid"] = "${there.id}"; return }
+                MpvNetworkOptions.extractUserAgent(file.headers)?.let { player["user-agent"] = it }
+                MpvNetworkOptions.extractReferrer(file.headers)?.let { player["referrer"] = it }
+                MpvNetworkOptions.formatHeaderFields(file.headers).takeIf { it.isNotBlank() }?.let { player["http-header-fields"] = it }
+                player.command("sub-add", file.url, "select", file.title.orEmpty(), file.language.orEmpty())
+            }
+        }
+    }
+
+    fun chooseSubtitle(pick: SubtitlePick) {
+        subtitle = pick
+        val asked = request ?: return
+        now?.keepSubtitle(pick, asked, tracks)
+        scope.launch(Dispatchers.IO) { show(pick) }
+    }
+
+    fun chooseAudio(track: PlayerTrack) {
+        now?.keepAudio(track)
+        mpv?.set("aid", "${track.id}")
+        tracks = tracks.map { if (it.type == TrackType.AUDIO) it.copy(selected = it.id == track.id) else it }
+    }
+
+    private fun changed(name: String, value: Any?) {
+        if (phase != Phase.Playing) return
+        when (name) {
+            "time-pos" -> ((value as? Double ?: return) * 1000).toLong().let { time ->
+                waits = false
+                if (kotlin.math.abs(time - position) < STEP_MS) return
+                position = time
+                moved()
+            }
+            "duration" -> duration = ((value as? Double ?: return) * 1000).toLong()
+            "demuxer-cache-time" -> buffered = ((value as? Double ?: 0.0) * 1000).toLong()
+            "volume" -> (value as? Double)?.let { volume = it.toFloat() }
+            "pause" -> { paused = value == true; if (paused) keep() }
+            "mute" -> muted = value == true
+            "paused-for-cache" -> waits = value == true
+            "eof-reached" -> if (value == true) ended()
+        }
+    }
+
+    private fun moved() {
+        if (kotlin.math.abs(position - keptAt) >= KEEP_EVERY_MS) keep()
+        val inside = part
+        if (inside != null && inside !in skipped && WatchedEpisode.skips(inside)) skip(inside)
+        if (duration > 0 && !seen && position.toFloat() / duration > WatchedEpisode.enough) saw()
+    }
+
+    fun skip(part: Skip) {
+        skipped = skipped + part
+        seekTo(part.to)
+    }
+
+    /** Enough of it was watched: the lists hear of it once, and the next one gets ready. */
+    private fun saw() {
+        seen = true
+        val episode = now ?: return
+        if (!asksToTrack) tellLists(episode)
+        neighbour(1)?.let { titles.episode(it.key) }?.let { next ->
+            scope.launch(Dispatchers.IO) { runCatching { streams.loadAhead(next) }.onFailure { if (it is CancellationException) throw it } }
+        }
+    }
+
+    private fun tellLists(episode: WatchedEpisode) {
+        if (!episode.syncs(ended = true)) return
+        seenJob = scope.launch {
+            try {
+                withContext(Dispatchers.IO) { episode.seen(::snackString) }
+                onSeen()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.log("progress: ${e::class.simpleName}")
+            }
+        }
+    }
+
+    fun answerTracking(yes: Boolean) {
+        val episode = now ?: return
+        episode.answerTracking(yes)
+        asksToTrack = false
+        if (yes && seen) tellLists(episode)
+    }
+
+    private fun ended() {
+        // The very start of a file also says so for a moment.
+        if (duration <= 0 || position < duration - 5_000) return
+        if (!seen) saw()
+        keep()
+        paused = true
+        if (WatchedEpisode.goesOn) next()
+    }
+
+    fun next() = neighbour(1)?.let { open(it.key) } ?: snackString(text(R.string.no_next_episode))
+    fun previous() { neighbour(-1)?.let { open(it.key) } }
+
+    /** Remembers the place. */
+    private fun keep() {
+        if (phase != Phase.Playing || position <= 0) return
+        keptAt = position
+        now?.keepPlace(position, duration)
+    }
+
+    private fun forgetVideo() {
+        position = 0; duration = 0; buffered = 0; keptAt = 0
+        waits = true; paused = false; seen = false
+        tracks = emptyList(); files = emptyList(); skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
+        synchronized(lock) { picture?.close(); picture = null }
+        drawn++
+    }
+
+    fun togglePause() {
+        if (phase != Phase.Playing) return
+        // Pressed at the end, it starts over.
+        if (paused && duration > 0 && position >= duration - 500) seekTo(0)
+        pause(!paused)
+    }
+
+    private fun pause(on: Boolean) { mpv?.set("pause", if (on) "yes" else "no") }
+
+    /** In milliseconds. [exact] is off while the handle is dragged, as it then keeps up. */
+    fun seekTo(to: Long, exact: Boolean = true) {
+        if (phase != Phase.Playing) return
+        val place = to.coerceIn(0, maxOf(0, duration - 100))
+        position = place
+        mpv?.command("seek", "${place / 1000.0}", if (exact) "absolute+exact" else "absolute+keyframes")
+    }
+
+    fun seekBy(seconds: Int) = seekTo(position + seconds * 1000L)
+
+    fun setLoudness(to: Float) {
+        volume = to.coerceIn(0f, 100f)
+        if (muted) mpv?.set("mute", "no")
+        mpv?.set("volume", "$volume")
+        PrefManager.setCustomVal(VOLUME, volume)
+    }
+
+    fun toggleMute() { mpv?.set("mute", if (muted) "no" else "yes") }
+
+    fun changeSpeed(to: Float) {
+        speed = to
+        now?.keepSpeed(to)
+        mpv?.set("speed", "$to")
+    }
+
+    /** The next slower or faster one. */
+    fun changeSpeed(step: Int) { speeds.getOrNull(speeds.indexOf(speed) + step)?.let(::changeSpeed) }
+
+    /** Keeps the place and lets go of everything. */
+    fun close() {
+        if (closed) return
+        keep()
+        closed = true
+        job?.cancel()
+        val old = synchronized(lock) { picture?.close(); picture = null; mpv.also { mpv = null } } ?: return
+        old["pause"] = "yes"
+        // It waits for its threads, and this one has a page to draw.
+        kotlin.concurrent.thread(name = "mpv closes", isDaemon = true) { old.close() }
+    }
+}

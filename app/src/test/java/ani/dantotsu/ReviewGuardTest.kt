@@ -388,9 +388,10 @@ class ReviewGuardTest {
     /** Offline the player said it with a plain toast, online with its own pill. */
     @Test
     fun `the player shows saved progress the same way offline`() {
-        val update = source("connections/UpdateProgress.kt")
-        assertTrue("tellProgress(R.string.progress_saved_episode," in update)
-        assertTrue("tellProgress(R.string.progress_sync_later," in update)
+        val update = source("connections/SendProgress.kt")
+        assertTrue("tell(R.string.progress_saved_episode," in update)
+        assertTrue("tell(R.string.progress_sync_later," in update)
+        assertTrue("sendProgress(media, progressInt, rescueMode, ::tellProgress)" in source("connections/UpdateProgress.kt"))
         assertFalse("toast(currContext()?.getString(R.string.progress_sync_later" in update)
     }
 

@@ -123,6 +123,19 @@ class MacChrome private constructor(library: File) {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS)).invokeWithArguments(it.allocateFrom(symbol), it.allocateFrom(label))
     }
 
+    /** The player has the window for itself: the sidebar and the buttons over the page are gone meanwhile. */
+    fun watching(on: Boolean) = switch("editotsu_chrome_watching", on)
+
+    /** Close, minimize and zoom, which leave with the controls of the player. */
+    fun windowButtons(shown: Boolean) = switch("editotsu_chrome_window_buttons", shown)
+
+    /** The screen doesn't go dark. */
+    fun keepAwake(on: Boolean) = switch("editotsu_keep_awake", on)
+
+    private fun switch(name: String, on: Boolean) {
+        linker.downcallHandle(symbols.findOrThrow(name), FunctionDescriptor.ofVoid(JAVA_BOOLEAN)).invokeWithArguments(on)
+    }
+
     fun focusSearch() {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_focus_search"), FunctionDescriptor.ofVoid()).invokeWithArguments()
     }
