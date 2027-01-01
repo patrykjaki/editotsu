@@ -118,13 +118,12 @@ private fun Small(address: String?, width: Dp, height: Dp, shape: Shape, modifie
 @Composable
 private fun Writer(user: User?, at: Int, place: String, state: AppState, face: String? = "face $place") = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
     Row(
-        Modifier.clip(CAPSULE).clickable(user != null, role = Role.Button) { user?.let { state.openProfile(it.id, it.name.orEmpty(), face) } }.padding(end = 12.dp),
+        Modifier.weight(1f).clip(CAPSULE).clickable(user != null, role = Role.Button) { user?.let { state.openProfile(it.id, it.name.orEmpty(), face) } }.padding(end = 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
         Box(if (face != null) Modifier.travels(face) else Modifier) { Small(user?.avatar?.medium, 32.dp, 32.dp, CircleShape) }
-        Text(user?.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
+        Text(user?.name.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    Spacer(Modifier.weight(1f))
     Text(ActivityItemBuilder.getDateTime(at), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
 }
 
@@ -135,37 +134,51 @@ private fun Writer(user: User?, at: Int, place: String, state: AppState, face: S
 @Composable
 fun PostCard(post: Activity, state: AppState, atWriter: Boolean = false, open: (() -> Unit)? = null) = Box(Modifier.clip(CARD)) {
     val media = post.media
+    val body = (post.text ?: post.message)?.let(::plainText)?.takeIf { it.isNotEmpty() }
     if (media != null) SoftColors(media.coverImage?.medium, Modifier.matchParentSize(), 0.45f, left = 0f, sideways = true)
+    @Composable
+    fun Actions() = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.End), Alignment.CenterVertically) {
+        var liked by remember(post.id) { mutableStateOf(post.isLiked == true) }
+        Like(liked, post.likeCount ?: 0) { working ->
+            state.like(post.id, "ACTIVITY") { ok ->
+                if (ok) {
+                    post.likeCount = (post.likeCount ?: 0) + if (liked) -1 else 1
+                    post.isLiked = !liked
+                    liked = !liked
+                }
+                working(false)
+            }
+        }
+        IconText(Icons.Feed, "${post.replyCount}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+    }
     Column(Modifier.card(open), Arrangement.spacedBy(12.dp)) {
         Writer(post.user ?: post.messenger, post.createdAt, "post ${post.id}", state, if (atWriter) null else "face post ${post.id}")
         if (media != null) Row(
-            Modifier.clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }.fillMaxWidth(),
-            Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+            Modifier.fillMaxWidth(),
+            Arrangement.spacedBy(16.dp), Alignment.Top,
         ) {
-            Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, cardShape(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(ActivityItemBuilder.formatListActivityStatus(post.status, post.progress), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                Text(media.title?.userPreferred.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }) {
+                Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, cardShape(10.dp))
             }
-        }
-        (post.text ?: post.message)?.let(::plainText)?.takeIf { it.isNotEmpty() }?.let {
-            if (open == null) SelectionContainer { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            else Text(it, style = MaterialTheme.typography.bodyLarge, maxLines = 8, overflow = TextOverflow.Ellipsis)
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.End), Alignment.CenterVertically) {
-            var liked by remember(post.id) { mutableStateOf(post.isLiked == true) }
-            Like(liked, post.likeCount ?: 0) { working ->
-                state.like(post.id, "ACTIVITY") { ok ->
-                    if (ok) {
-                        post.likeCount = (post.likeCount ?: 0) + if (liked) -1 else 1
-                        post.isLiked = !liked
-                        liked = !liked
-                    }
-                    working(false)
+            Column(Modifier.weight(1f).height(103.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(ActivityItemBuilder.formatListActivityStatus(post.status, post.progress), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(media.title?.userPreferred.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (body == null) {
+                    Spacer(Modifier.weight(1f))
+                    Actions()
                 }
             }
-            IconText(Icons.Feed, "${post.replyCount}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
+        if (body != null) {
+            if (open == null) SelectionContainer { Text(body, style = MaterialTheme.typography.bodyLarge) }
+            else Text(body, style = MaterialTheme.typography.bodyLarge, maxLines = 8, overflow = TextOverflow.Ellipsis)
+        }
+        if (media == null || body != null) Actions()
     }
 }
 
