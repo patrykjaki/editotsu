@@ -13,7 +13,10 @@ java { targetCompatibility = JavaVersion.VERSION_25 }
 
 // The font and the icons of the Android app, from its own folder.
 sourceSets.main { resources.srcDir("../../app/src/main/res") }
-tasks.processResources { include("font/*.ttf", "drawable/ic_*.xml", "mipmap-*/ic_launcher.webp") }
+tasks.processResources {
+    from("../../app/src/main/ic_launcher-playstore.png")
+    include("font/*.ttf", "drawable/ic_*.xml", "ic_launcher-playstore.png")
+}
 
 dependencies {
     implementation(project(":shared"))

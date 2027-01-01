@@ -72,7 +72,6 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -328,7 +327,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
         if (wide) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 back()
-                Image(remember { appIcons().first().toComposeImageBitmap() }, null, Modifier.size(16.dp))
+                Image(remember { appIcon(64) }, null, Modifier.size(16.dp))
                 Text("Editotsu", Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 fold()
             }

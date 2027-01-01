@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toAwtImage
@@ -65,7 +66,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.FilterMipmap
+import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.MipmapMode
+import org.jetbrains.skia.RRect
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 
 fun main(vararg started: String) {
     val link = started.firstOrNull().orEmpty()
@@ -128,11 +135,18 @@ private fun dataFolder(): File {
     }.resolve("Editotsu")
 }
 
-/** The Android app's icon in several sizes: each system takes the nearest for title bar, taskbar and window switcher. */
-internal fun appIcons() = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").map { size ->
-    val file = checkNotNull(Windows::class.java.getResourceAsStream("/mipmap-$size/ic_launcher.webp")) { "no icon for $size" }
-    Image.makeFromEncoded(file.use { it.readBytes() }).toComposeImageBitmap().toAwtImage()
+private val storeIcon by lazy { Image.makeFromEncoded(checkNotNull(Windows::class.java.getResourceAsStream("/ic_launcher-playstore.png")) { "no icon" }.use { it.readBytes() }) }
+
+/** The app's icon with round corners, [size] pixels wide. Not the one in the mipmap folders: that is still the old app's. */
+internal fun appIcon(size: Int): ImageBitmap {
+    val surface = Surface.makeRasterN32Premul(size, size)
+    surface.canvas.clipRRect(RRect.makeXYWH(0f, 0f, size.toFloat(), size.toFloat(), size * 0.22f), true)
+    surface.canvas.drawImageRect(storeIcon, Rect.makeWH(storeIcon.width.toFloat(), storeIcon.height.toFloat()), Rect.makeWH(size.toFloat(), size.toFloat()), FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), null, true)
+    return surface.makeImageSnapshot().toComposeImageBitmap()
 }
+
+/** Each system takes the nearest for title bar, taskbar and window switcher. */
+private fun appIcons() = listOf(16, 20, 24, 32, 40, 48, 64, 256).map { appIcon(it).toAwtImage() }
 
 private fun systemsColour() = if (Windows.here) Windows.accent() else MacChrome.systemColour()
 

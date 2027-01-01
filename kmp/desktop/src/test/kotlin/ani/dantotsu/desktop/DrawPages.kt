@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.geometry.Rect
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.PrefManager
@@ -390,7 +391,9 @@ private fun windowsParts(to: File) {
         check(OneApp(file).tell(it))
         check(heard.poll(2, java.util.concurrent.TimeUnit.SECONDS) == it)
     }
-    check(appIcons().map { it.width } == listOf(48, 72, 96, 144, 192))
+    // Teal is this app's icon. The purple one in the mipmap folders is the old app's.
+    val icon = appIcon(256).toPixelMap()
+    check(icon[128, 55].let { it.green > 0.6f && it.red < 0.4f } && icon[0, 0].alpha == 0f) { "not the app's icon" }
     // Places in the title bar, as Windows asks for them: a window of 1000 x 700 with edges of 8.
     val bar = TitleBar()
     bar.strip = Rect(0f, 0f, 1000f, 48f)
