@@ -58,8 +58,10 @@ import ani.dantotsu.shared.plainText
 @Composable
 fun TitlePage(state: AppState, opened: Opened.Title) {
     val known = (state.details[opened.media.id] as? Load.Done)?.value
-    val media = known ?: opened.media
-    WithPanel(state, PanelOf.TITLE, { TitlePanel(known, state) }, head = if (media.anime != null) ({ TitlePanelViews(media, state) }) else null) { Page(state, opened) }
+    WithPanel(state, PanelOf.TITLE, { TitlePanel(known, state) }, head = if (opened.media.anime != null) ({
+        // Only the whole title knows what comes before and after it.
+        known?.let { TitlePanelViews(it, state) }
+    }) else null) { Page(state, opened) }
 }
 
 @Composable

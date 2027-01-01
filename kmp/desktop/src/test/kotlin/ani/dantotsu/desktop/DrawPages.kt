@@ -97,13 +97,13 @@ fun main(args: Array<String>) {
     }
 
     /** Far enough into the animations that everything has arrived. */
-    fun draw(name: String, width: Int, height: Int, system: String = "mac", content: @Composable () -> Unit) {
+    fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE)) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
-        repeat(90) {
-            scene.render(it * 33_000_000L).close()
-            Thread.sleep(4)
+        repeat(frames) {
+            scene.render(it * 3_000_000_000L / frames).close()
+            Thread.sleep(360L / frames)
         }
         val picture = scene.render(3_000_000_000L)
         to.resolve("$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
@@ -163,6 +163,18 @@ fun main(args: Array<String>) {
         state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
         state.ordersInPanel = false
         page("panel-manga-light", title(30002))
+        exitProcess(0)
+    }
+    // The whole window from its usual size down to the smallest one.
+    if (args.getOrNull(2) == "sizes") {
+        ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
+        fun window(name: String) = listOf(1180 to 760, 1000 to 650, 820 to 560, 640 to 480).forEach { (width, height) -> draw("$name-$width", width, height, frames = 20) { App(state, systemSidebar = false) } }
+        state.select(Tab.ANIME)
+        repeat(60) { if (state.rows[Kind.ANIME] !is Load.Done) Thread.sleep(250) }
+        window("anime")
+        state.openTitle(5680, "none")
+        repeat(60) { if (state.details[5680] !is Load.Done) Thread.sleep(250) }
+        window("title")
         exitProcess(0)
     }
     if (args.getOrNull(2) == "title") {

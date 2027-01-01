@@ -310,7 +310,7 @@ private fun Entry(row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: 
             if (label.isNotEmpty()) IconText(Icons.Check.takeIf { seen }, label, color = if (item.isCurrent || row.optional || seen) quiet else colors.primary, style = MaterialTheme.typography.labelMedium)
             Text(names[item] ?: item.name, color = front, style = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // One that isn't out says its date in the label.
-            val about = watchOrderMeta(item.mediaType, if (item.upcoming) "" else item.airDate, watchOrderEpisodeCount(item.episodes)?.let { count(R.plurals.watch_order_episodes, it) })
+            val about = watchOrderMeta(item.mediaType, if (item.upcoming) "" else item.airDate, watchOrderEpisodeCount(item.episodes)?.let { text(R.string.cover_out_episodes, it) })
             if (about.isNotEmpty()) Text(about, color = quiet, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
