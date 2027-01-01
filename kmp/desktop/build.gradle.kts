@@ -96,6 +96,8 @@ compose.desktop.application {
     mainClass = "ani.dantotsu.desktop.MainKt"
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     nativeDistributions {
+        // Somewhere else than the app that may be running: -PappFolder=folder
+        findProperty("appFolder")?.let { outputBaseDir = file(it) }
         appResourcesRootDir = macFiles
         // The Android layer and extensions reach for more than can be listed safely.
         includeAllModules = true
@@ -120,6 +122,38 @@ compose.desktop.application {
         }
     }
 }
+
+/**
+ * Java starts cold each time unless it finds the classes of a start in a prepared file. The finished app starts once without a window,
+ * notes what it needed and packs that. Java ignores the file if it doesn't fit, so a start can only get faster by it.
+ */
+abstract class PrepareStart : DefaultTask() {
+    @get:Internal abstract val apps: DirectoryProperty
+    @get:Inject abstract val programs: ExecOperations
+
+    @TaskAction
+    fun prepare() {
+        val app = apps.get().asFile.walk().maxDepth(3).first { it.name == "Editotsu.app" }
+        val inside = app.resolve("Contents/app")
+        val ready = inside.resolve("start.aot")
+        val noted = temporaryDir.resolve("start.aotconf")
+        fun start(vararg options: String) = programs.exec {
+            commandLine(app.resolve("Contents/MacOS/Editotsu"))
+            environment("JAVA_TOOL_OPTIONS", (options.toList() + "-Deditotsu.rehearse=$temporaryDir/start" + "-Djava.awt.headless=true").joinToString(" "))
+        }
+        start("-XX:AOTMode=record", "-XX:AOTConfiguration=$noted")
+        start("-XX:AOTMode=create", "-XX:AOTConfiguration=$noted", "-XX:AOTCache=$ready")
+        inside.resolve("Editotsu.cfg").run { writeText(readText().replace("[JavaOptions]\n", "[JavaOptions]\njava-options=-XX:AOTCache=\$APPDIR/start.aot\n")) }
+        // What is added later breaks the seal.
+        programs.exec { commandLine("codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", app) }
+    }
+}
+
+val prepareStart by tasks.registering(PrepareStart::class) {
+    apps = (findProperty("appFolder")?.let { layout.projectDirectory.dir(it.toString()) } ?: layout.buildDirectory.dir("compose/binaries").get())
+    onlyIf { System.getProperty("os.name").startsWith("Mac") }
+}
+tasks.matching { it.name == "createDistributable" }.configureEach { finalizedBy(prepareStart) }
 
 /** Prints what a test program is started with, for tests that stop it halfway. */
 tasks.register("testClasspath") {

@@ -807,6 +807,7 @@ class AppState(private val scope: CoroutineScope) {
     /** All of them say something about the account: scores, progress, adult titles. */
     private fun forgetPages() {
         home = null
+        LastHome.forget()
         week = null
         genres = null
         lists.clear()
@@ -859,7 +860,7 @@ class AppState(private val scope: CoroutineScope) {
                     HomeRow(text(if (it.source.isAnime) R.string.because_you_watched else R.string.because_you_read, it.source.title), "because ${it.source.id}", it.items)
                 }
             }.orEmpty() else listOfNotNull(HomeLayoutDefaults.keyOf(row)?.let { HomeRow(names[row], it, media[it].orEmpty()) })
-        }.filter { it.media.isNotEmpty() }
+        }.filter { it.media.isNotEmpty() }.also { rows -> Anilist.userid?.let { LastHome.save(rows, it) } }
     }
 
     fun loadList(kind: Kind, quietly: Boolean = false) = load({ lists[kind] = it }, quietly) {
@@ -1050,7 +1051,11 @@ class AppState(private val scope: CoroutineScope) {
     init {
         restoreLogin()
         showAccount()
+        // As it was the last time, until AniList has answered.
+        val last = Anilist.userid?.takeIf { account != null }?.let(LastHome::read)
+        home = last?.let { Load.Done(it) }
         select(if (account != null) Tab.HOME else Tab.ANIME)
+        if (last != null) loadHome(quietly = true)
         if (account != null) scope.launch { loadAccountQuietly() }
         scope.launch {
             Refresh.changes.collect {

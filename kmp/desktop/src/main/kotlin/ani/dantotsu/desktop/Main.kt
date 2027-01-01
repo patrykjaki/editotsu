@@ -75,6 +75,7 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 
 fun main(vararg started: String) {
+    System.getProperty("editotsu.rehearse")?.let { Rehearsal.run(File(it)) }
     val link = started.firstOrNull().orEmpty()
     val app = OneApp(dataFolder().resolve("running"))
     // Elsewhere the system makes sure by itself that there is only one.

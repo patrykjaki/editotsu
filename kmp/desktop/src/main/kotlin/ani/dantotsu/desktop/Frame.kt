@@ -176,8 +176,8 @@ interface SecretStore {
 var secretStore: SecretStore? = null
 
 /** Before the first page: the app's folder, its settings, and in the background the extensions. */
-fun startApp() {
-    val folder = dataFolder().apply { onlyForMe() }
+fun startApp(folder: File = dataFolder()) {
+    folder.onlyForMe()
     AndroidLayer.start(folder)
     // In the background: the window doesn't wait for them.
     thread(name = "extensions", isDaemon = true) {
