@@ -68,9 +68,10 @@ import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 
 /** Only what already does something here. */
-private enum class Part(val label: Int, val icon: ImageVector) {
+enum class Part(val label: Int, val icon: ImageVector) {
     APPEARANCE(R.string.settings_appearance, Icons.Palette),
     HOME(R.string.home_layout_show, Icons.Home),
+    EXTENSIONS(R.string.extensions, Icons.Extension),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
     ABOUT(R.string.about, Icons.Info),
 }
@@ -82,7 +83,7 @@ private val BOX = RoundedCornerShape(14.dp)
 fun SettingsPage(state: AppState) {
     LaunchedEffect(Unit) { state.artwork = null }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd)) {
-        var chosen by remember { mutableStateOf<Part?>(null) }
+        var chosen by state::settingsPart
         val calm = LocalCalm.current
         if (maxWidth >= 640.dp) Row {
             Column(
@@ -123,16 +124,17 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) = Column(
     when (part) {
         Part.APPEARANCE -> Appearance(state)
         Part.HOME -> HomeRows(state)
+        Part.EXTENSIONS -> ExtensionsPart()
         Part.ACCOUNT -> AccountPart(state)
         Part.ABOUT -> About()
     }
 }
 
 @Composable
-private fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(BOX).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))) { content() }
+fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(BOX).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))) { content() }
 
 @Composable
-private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

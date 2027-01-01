@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -92,6 +94,58 @@ fun main(args: Array<String>) {
         to.resolve("$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
         scene.close()
         println("drew $name")
+    }
+
+    if (args.getOrNull(2) == "title") {
+        val extensions = File(args[1], "extensions").apply { deleteRecursively() }
+        ani.dantotsu.extensions.Extensions.start(extensions)
+        fun title(id: Int, name: String) = Media(anime = Anime(), id = id, name = name, nameRomaji = name, userPreferredName = name, isAdult = false).also {
+            state.open(it, "none")
+            state.opened.removeLast()
+            repeat(40) { _ -> if (state.details[id] !is Load.Done) Thread.sleep(250) }
+            state.mine[id] = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
+        }
+        fun page(name: String, media: Media, width: Int = 1300, height: Int = 1500, start: androidx.compose.ui.unit.Dp? = null) =
+            draw(name, width, height) { CompositionLocalProvider(LocalPageStart provides (start ?: LocalPageStart.current)) { TitlePage(state, Opened.Title(media, "none")) } }
+        val band = title(5680, "K-ON!")
+        val full = (state.details.getValue(band.id) as Load.Done).value
+        state.episodesOf(full)
+        Thread.sleep(6000)
+        page("title-no-extension", band)
+        // An earlier search leads to the title it ended at, also after a restart, and to words only where no title is known for them.
+        val history = PrefManager.getVal<List<ani.dantotsu.media.SearchHistory>>(PrefName.SortedAnimeSH)
+        PrefManager.setVal(PrefName.SortedAnimeSH, listOf("light music club", "zzqq").map { ani.dantotsu.media.SearchHistory(it, System.currentTimeMillis()) })
+        FoundTitles.remember("light music club", full)
+        state.suggest("")
+        check(state.suggestions.any { it.title?.id == band.id && it.words.isEmpty() }) { "an old search doesn't open its title: ${state.suggestions}" }
+        check(state.suggestions.none { it.words == "light music club" } && state.suggestions.any { it.words == "zzqq" })
+        state.suggest("light mus")
+        check(state.suggestions.first().title?.id == band.id) { "typing its beginning doesn't offer it: ${state.suggestions}" }
+        state.take(0)
+        check((state.opened.lastOrNull() as? Opened.Title)?.media?.id == band.id)
+        state.opened.removeLast()
+        PrefManager.setVal(PrefName.SortedAnimeSH, history)
+        println("old searches open their titles")
+        args.getOrNull(3)?.takeIf { it.isNotEmpty() }?.let { apk ->
+            println("added " + ani.dantotsu.extensions.Extensions.add(File(apk)))
+            state.episodesOf(full).follow(ani.dantotsu.extensions.Extensions.anime.value)
+            repeat(60) { if (state.episodesOf(full).state.value.search == ani.dantotsu.media.anime.WatchTitle.Search.RUNNING) Thread.sleep(500) }
+            state.episodesOf(full).state.value.let { println("${it.search}, ${it.episodes.size} episodes, playable ${it.episodes.count { one -> one.playable }}, next ${state.episodesOf(full).next(4)}") }
+            page("title-extension", band)
+            state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
+            page("title-narrow", band, 390, 1500, 16.dp)
+            page("title-light", band)
+            state.settingsPart = Part.EXTENSIONS
+            draw("extensions", 1180, 500) { SettingsPage(state) }
+            state.change(look)
+        }
+        state.sections[band.id] = 2
+        page("title-related", band, height = 1000)
+        val long = title(21, "ONE PIECE")
+        state.episodesOf((state.details.getValue(long.id) as Load.Done).value)
+        Thread.sleep(8000)
+        page("title-long", long)
+        exitProcess(0)
     }
 
     // Hard edges and strong colours: squares and stripes would show here first.

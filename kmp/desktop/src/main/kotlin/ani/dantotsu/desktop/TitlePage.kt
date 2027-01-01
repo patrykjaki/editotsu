@@ -1,8 +1,10 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +25,10 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,34 +46,69 @@ import ani.dantotsu.shared.plainText
 fun TitlePage(state: AppState, opened: Opened.Title) {
     val media = opened.media
     val list = rememberLazyListState()
+    val load = state.details[media.id]
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
-    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            Banner(media.banner ?: media.cover, 360.dp, list) {
-                Row(
-                    Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Cover(media, opened.cover, Modifier.width(168.dp))
-                    Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        media.status?.let {
-                            Text(words(it), Modifier.arrives(3), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+    val full = (load as? Load.Done)?.value
+    val sections = Section.entries.filter { it != Section.EPISODES || media.anime != null }
+    val section = sections[(state.sections[media.id] ?: 0).coerceIn(sections.indices)]
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                Banner(media.banner ?: media.cover, 360.dp, list) {
+                    Row(
+                        Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Cover(media, opened.cover, Modifier.width(168.dp))
+                        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            media.status?.let {
+                                Text(words(it), Modifier.arrives(3), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            }
+                            Text(media.userPreferredName, Modifier.arrives(4), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(media.userPreferredName, Modifier.arrives(4), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            item {
+                // A fixed height keeps the wheel from jumping while the rest is on its way.
+                Box(if (load is Load.Done) Modifier else Modifier.height(240.dp)) {
+                    Loaded(load, retry = { state.loadDetails(media) }) { Details(it, state) }
+                }
+            }
+            if (full == null) return@LazyColumn
+            item("sections") {
+                Pills(sections.map { text(it.label) to null }, sections.indexOf(section), Modifier.padding(start = pageStart, end = pageEnd, top = 8.dp, bottom = 8.dp)) { state.sections[media.id] = it }
+            }
+            when (section) {
+                Section.EPISODES -> episodes?.let { episodes(it) }
+                Section.CAST -> item("cast") {
+                    Column {
+                        FaceRow(text(R.string.characters), full.characters.orEmpty().map { it.face(state) })
+                        FaceRow(text(R.string.staff), full.staff.orEmpty().map { it.face(state) })
+                        if (full.characters.isNullOrEmpty() && full.staff.isNullOrEmpty()) Nothing()
+                    }
+                }
+                Section.RELATED -> item("related") {
+                    val place = "title ${media.id}"
+                    Column {
+                        CoverRow(text(R.string.relations), full.relations.orEmpty(), "$place relations", state::open) { other ->
+                            other.relation?.let { Note(if (other.manga != null) Icons.Manga else Icons.Anime, words(it)) }
+                        }
+                        CoverRow(text(R.string.recommended), full.recommendations.orEmpty(), "$place recommended", state::open)
+                        if (full.relations.isNullOrEmpty() && full.recommendations.isNullOrEmpty()) Nothing()
                     }
                 }
             }
         }
-        item {
-            // A fixed height keeps the wheel from jumping while the rest is on its way.
-            val load = state.details[media.id]
-            Box(if (load is Load.Done) Modifier else Modifier.height(240.dp)) {
-                Loaded(load, retry = { state.loadDetails(media) }) { Details(it, state) }
-            }
-        }
     }
 }
+
+private enum class Section(val label: Int) { EPISODES(R.string.eps), CAST(R.string.characters), RELATED(R.string.relations) }
+
+@Composable
+fun Nothing() = Text(text(R.string.nothing_here), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 fun facts(media: Media, year: Int? = null): List<Pair<ImageVector, String>> {
     fun count(number: Int, one: String) = if (number == 1) "1 $one" else "$number ${one}s"
@@ -97,16 +137,27 @@ private fun Details(media: Media, state: AppState) = Column {
             media.genres.forEach { genre -> SuggestionChip({ state.openGenre(genre, if (media.manga != null) Kind.MANGA else Kind.ANIME) }, { Text(genre) }) }
         }
         media.description?.let(::plainText)?.takeIf { it.isNotEmpty() && it != "null" }?.let {
-            SelectionContainer { Text(it, Modifier.arrives(4).widthIn(max = 760.dp), style = MaterialTheme.typography.bodyLarge) }
+            Story(it, Modifier.arrives(4))
         }
     }
-    val place = "title ${media.id}"
-    CoverRow(text(R.string.relations), media.relations.orEmpty(), "$place relations", state::open) { other ->
-        other.relation?.let { Note(if (other.manga != null) Icons.Manga else Icons.Anime, words(it)) }
+}
+
+private const val STORY_LINES = 4
+
+/** Only its beginning, as the episodes come after it. */
+@Composable
+private fun Story(words: String, modifier: Modifier) {
+    var whole by remember(words) { mutableStateOf(false) }
+    var longer by remember(words) { mutableStateOf(false) }
+    Column(modifier.widthIn(max = 760.dp).animateContentSize(moving())) {
+        SelectionContainer {
+            Text(words, style = MaterialTheme.typography.bodyLarge, maxLines = if (whole) Int.MAX_VALUE else STORY_LINES, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!whole) longer = it.hasVisualOverflow })
+        }
+        if (longer) Text(
+            text(if (whole) R.string.theme_show_less else R.string.show_more), Modifier.padding(top = 4.dp).clip(CAPSULE).clickable(role = Role.Button) { whole = !whole }.padding(vertical = 6.dp),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
+        )
     }
-    FaceRow(text(R.string.characters), media.characters.orEmpty().map { it.face(state) })
-    FaceRow(text(R.string.staff), media.staff.orEmpty().map { it.face(state) })
-    CoverRow(text(R.string.recommended), media.recommendations.orEmpty(), "$place recommended", state::open)
 }
 
 /** What one can do with a title. One's own list comes first and says how far one is. */
@@ -121,6 +172,7 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
             val words = mine.status?.let { statusName(it, media) + if (mine.progress > 0) "  ${mine.progress} / ${media.totalProgress() ?: "?"}" else "" }
             Text(words ?: text(R.string.add_list))
         }
+        if (canAdvance(mine, media)) GlassButton({ state.advance(media) }) { Text("+1") }
         GlassButton({ state.toggleFavourite(media) }) {
             HeartIcon(mine.favourite, MaterialTheme.colorScheme.onSurface)
             mine.favourites?.let { Text("%,d".format(it), Modifier.rolls(it)) }

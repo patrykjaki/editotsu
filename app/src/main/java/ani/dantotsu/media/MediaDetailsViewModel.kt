@@ -18,7 +18,7 @@ import ani.dantotsu.download.SavedCopy
 import ani.dantotsu.download.setSavedCopy
 import ani.dantotsu.download.DownloadsManager.Companion.compareName
 import ani.dantotsu.media.anime.Episode
-import ani.dantotsu.media.EpisodeMapper
+import ani.dantotsu.media.anime.EpisodeMetadata
 import ani.dantotsu.others.firstNonEmptyProvider
 import ani.dantotsu.others.shouldQueryLiveSkip
 import ani.dantotsu.others.suspendNullOnError
@@ -35,7 +35,6 @@ import ani.dantotsu.others.IdMappers
 import ani.dantotsu.others.IntroDbService
 import ani.dantotsu.others.Jikan
 import ani.dantotsu.others.Kitsu
-import ani.dantotsu.others.TmdbService
 import ani.dantotsu.others.sanitizedStamps
 import ani.dantotsu.parsers.ListCache
 import ani.dantotsu.parsers.AnimeSources
@@ -743,56 +742,7 @@ class MediaDetailsViewModel : ViewModel() {
     suspend fun loadAnifyEpisodes(s: Media) {
         tryWithSuspend {
             if (anifyEpisodes.value == null) {
-                val anilistId = s.id.takeIf { it != 0 }
-                val malId = s.idMAL
-                var episodes = Anify.fetchAndParseMetadata(anilistId = anilistId, malId = malId)
-                // MAX MERGE M5 correction 3 (upstream 36d57c56 TMDB
-                // fallback, fixed): resolve every relevant local episode
-                // through EpisodeMapper, fetch each required TMDB season
-                // once, and translate rows back to local keys AND local
-                // Episode.number. Local domain: authoritative total when
-                // known, else already-known local episode keys; with
-                // neither, omit rather than inject unverified S1 data.
-                if (episodes.isEmpty()) {
-                    val tmdbId = s.idTMDB?.toIntOrNull()
-                        ?: suspendNullOnError { IdMappers.getIds(s.id)?.tmdbId }
-                    if (tmdbId != null && tmdbId > 0) {
-                        val total = s.anime?.totalEpisodes ?: 0
-                        val localKeys = if (total > 0) {
-                            (1..total).map { it.toString() }
-                        } else {
-                            s.anime?.episodes?.keys?.toList().orEmpty()
-                        }
-                        val tmdbEpisodes = if (localKeys.isNotEmpty()) {
-                            TmdbService.resolveTmdbEpisodes(
-                                localKeys,
-                                mapEpisode = { key ->
-                                    EpisodeMapper.mapEpisode(s, key.toIntOrNull() ?: 1)
-                                },
-                                fetchSeason = { season ->
-                                    TmdbService.getEpisodeDetails(tmdbId, season)
-                                }
-                            )
-                        } else {
-                            emptyMap()
-                        }
-                        if (tmdbEpisodes.isNotEmpty()) {
-                            episodes = tmdbEpisodes
-                        }
-                    } else {
-                        // no id mapping yet (a new season, usually): find the
-                        // season by title and the show's own start date
-                        val start = s.startDate?.let { d ->
-                            val (y, m, day) = Triple(d.year, d.month, d.day)
-                            if (y != null && m != null && day != null) "%04d-%02d-%02d".format(y, m, day) else null
-                        }
-                        if (start != null) {
-                            TmdbService.findEpisodesByAirDate(listOf(s.name, s.nameRomaji), start)
-                                ?.let { episodes = it }
-                        }
-                    }
-                }
-                anifyEpisodes.postValue(episodes)
+                anifyEpisodes.postValue(EpisodeMetadata.aniZip(s))
             }
         }
     }

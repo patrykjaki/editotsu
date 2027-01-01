@@ -53,7 +53,9 @@ ani/dantotsu/media/Author.kt
 ani/dantotsu/media/CarouselLogoPolicy.kt
 ani/dantotsu/media/CarouselLogoResolver.kt
 ani/dantotsu/media/Character.kt
+ani/dantotsu/media/DefaultLanguage.kt
 ani/dantotsu/media/EpisodeMapper.kt
+ani/dantotsu/media/EpisodeOrder.kt
 ani/dantotsu/media/GenreTagGroups.kt
 ani/dantotsu/media/ListEditorRules.kt
 ani/dantotsu/media/ListEntrySave.kt
@@ -67,11 +69,15 @@ ani/dantotsu/media/SearchFilterPolicy.kt
 ani/dantotsu/media/SearchHistory.kt
 ani/dantotsu/media/SearchStatePolicy.kt
 ani/dantotsu/media/Selected.kt
+ani/dantotsu/media/SelectedSource.kt
 ani/dantotsu/media/Studio.kt
 ani/dantotsu/media/SubtitleTypes.kt
 ani/dantotsu/media/anime/Anime.kt
+ani/dantotsu/media/anime/ContinueEpisode.kt
 ani/dantotsu/media/anime/Episode.kt
 ani/dantotsu/media/anime/EpisodeAudioHelper.kt
+ani/dantotsu/media/anime/EpisodeMetadata.kt
+ani/dantotsu/media/anime/EpisodeSpoilerShield.kt
 ani/dantotsu/media/anime/EpisodeTitles.kt
 ani/dantotsu/media/anime/player/ExtensionMpvArgs.kt
 ani/dantotsu/media/anime/player/PlayerDisplayFormat.kt
@@ -114,9 +120,11 @@ ani/dantotsu/media/manga/MangaChapter.kt
 ani/dantotsu/media/user/UserListFilterPolicy.kt
 ani/dantotsu/notifications/comment/CommentStore.kt
 ani/dantotsu/notifications/subscription/SubscriptionStore.kt
+ani/dantotsu/others/AniSkip.kt
 ani/dantotsu/others/Anify.kt
 ani/dantotsu/others/IdMappers.kt
 ani/dantotsu/others/Jikan.kt
+ani/dantotsu/others/Kitsu.kt
 ani/dantotsu/others/MalScraper.kt
 ani/dantotsu/others/TmdbService.kt
 ani/dantotsu/parsers/AnimeParser.kt

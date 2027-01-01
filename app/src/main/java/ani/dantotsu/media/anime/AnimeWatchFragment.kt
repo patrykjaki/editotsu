@@ -258,58 +258,12 @@ class AnimeWatchFragment : Fragment(), AnimeWatchAdapter.ScanlatorSelectionListe
                         ?: model.getKitsuEpisodes().value?.also { media.anime?.kitsuEpisodes = it }
                     val anifyMap = media.anime?.anifyEpisodes
                         ?: model.getAnifyEpisodes().value?.also { media.anime?.anifyEpisodes = it }
-                    val metadataPriority = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource)
-                    episodes.forEach { (i, episode) ->
-                        val epNum = episode.number
-                        // 1. Jikan (Lowest for metadata, primary source for filler flag)
-                        if (fillerMap != null) {
-                            val fillerEp = fillerMap[epNum]
-                                ?: fillerMap.getEpisode(epNum)
-                            if (fillerEp != null) {
-                                episode.filler = episode.filler || fillerEp.filler
-                                episode.date = fillerEp.date ?: episode.date
-                            }
-                        }
-
-                        val applyKitsu = {
-                            if (kitsuMap != null) {
-                                val kitsuEp = kitsuMap[epNum]
-                                    ?: kitsuMap.getEpisode(epNum)
-                                if (kitsuEp != null) {
-                                    episode.desc = kitsuEp.desc ?: episode.desc
-                                    episode.thumb = kitsuEp.thumb ?: episode.thumb
-                                }
-                            }
-                        }
-
-                        val applyAniZip = {
-                            if (anifyMap != null) {
-                                val anifyEp = anifyMap[epNum]
-                                    ?: anifyMap.getEpisode(epNum)
-                                if (anifyEp != null) {
-                                    episode.desc = anifyEp.desc ?: episode.desc
-                                    episode.thumb = anifyEp.thumb ?: episode.thumb
-                                    episode.rating = anifyEp.extra?.get("rating") ?: episode.rating
-                                    val airDate = anifyEp.extra?.get("airDate")
-                                    if (!airDate.isNullOrBlank()) {
-                                        episode.date = airDate.substringBefore("T")
-                                    }
-                                }
-                            }
-                        }
-
-                        if (metadataPriority == 0) {
-                            applyAniZip()
-                            applyKitsu()
-                        } else {
-                            applyKitsu()
-                            applyAniZip()
-                        }
-
-                        // Title fallback order: AniZip English -> Kitsu -> Jikan/MAL -> "Episode X"
-                        episode.title = EpisodeTitles.fromMetadata(media.anime, epNum)
-                            ?: EpisodeTitles.fallback(i, episode)
+                    media.anime?.let {
+                        it.fillerEpisodes = fillerMap
+                        it.kitsuEpisodes = kitsuMap
+                        it.anifyEpisodes = anifyMap
                     }
+                    EpisodeMetadata.addTo(episodes, media.anime, kitsuWins = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource) == 0)
                     // the picker may have loaded streams into the cached episodes
                     ani.dantotsu.media.anime.selector.EpisodeStreamCarryOver.carryAll(media.anime?.episodes, episodes)
                     media.anime?.episodes = episodes

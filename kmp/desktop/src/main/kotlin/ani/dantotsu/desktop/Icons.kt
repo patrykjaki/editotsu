@@ -41,6 +41,9 @@ object Icons {
     val Close by icon("ic_round_close_24")
     val Filter by icon("ic_round_tune_24")
     val Settings by icon("ic_round_settings_24")
+    val Extension by icon("ic_extension")
+    val Refresh by icon("ic_round_refresh_24")
+    val Sort by icon("ic_round_sort_24")
     val MangaList by icon("ic_round_view_list_24")
 
     /** The app on the phone has no panel at the side, so this one is drawn here. */

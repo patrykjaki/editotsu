@@ -327,41 +327,13 @@ class AnimeWatchAdapter(
             if (media.anime?.episodes != null && media.anime.episodes!!.isNotEmpty()) {
                 val episodes = media.anime.episodes!!.keys.toTypedArray()
 
-                val anilistEp = (media.userProgress ?: 0).plus(1)
-                val appEp = PrefManager.getCustomVal<String?>(
-                    "${media.id}_current_ep", ""
-                )?.let { MediaNameAdapter.findEpisodeNumber(it)?.toInt() ?: it.toIntOrNull() } ?: 1
-
-                val maxAvailableEp = episodes.maxOfOrNull { key ->
-                    MediaNameAdapter.findEpisodeNumber(key) ?: media.anime?.episodes?.get(key)?.number?.let { MediaNameAdapter.findEpisodeNumber(it) } ?: 0f
-                } ?: episodes.size.toFloat()
-
-                // If user progress already completed all available episodes, hide continue button
-                if (media.userProgress != null && media.userProgress!!.toFloat() >= maxAvailableEp && (media.userProgress ?: 0) >= appEp) {
-                    binding.sourceContinue.visibility = View.GONE
-                    binding.sourceProgressBar.visibility = View.GONE
-                    replayLast(episodes)
-                    return
-                }
-
-                val targetEpNum = (if (anilistEp > appEp) anilistEp else appEp).toFloat()
-
-                // Find matching episode key in media.anime.episodes
-                var matchingKey: String? = episodes.find { key ->
-                    val epObj = media.anime.episodes?.get(key)
-                    MediaNameAdapter.findEpisodeNumber(key) == targetEpNum ||
-                    (epObj?.number != null && MediaNameAdapter.findEpisodeNumber(epObj.number) == targetEpNum)
-                }
-
-                if (matchingKey == null) {
-                    val targetIdx = targetEpNum.toInt() - 1
-                    if (targetIdx in episodes.indices) {
-                        matchingKey = episodes[targetIdx]
-                    }
-                }
-
-                var continueEp = matchingKey
-                if (continueEp != null && episodes.contains(continueEp)) {
+                val continueEp = ContinueEpisode.find(
+                    media.anime.episodes!!,
+                    media.userProgress,
+                    PrefManager.getCustomVal<String?>("${media.id}_current_ep", ""),
+                    PrefManager.getVal(PrefName.WatchPercentage),
+                ) { EpisodeProgress.share(media.id, it) }
+                if (continueEp != null) {
                     handleProgress(
                         binding.itemMediaProgressCont,
                         binding.itemMediaProgress,
@@ -369,58 +341,35 @@ class AnimeWatchAdapter(
                         media.id,
                         continueEp
                     )
-                    val progressWeight = (binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams).weight
-                    if (progressWeight > PrefManager.getVal<Float>(PrefName.WatchPercentage)) {
-                        val e = episodes.indexOf(continueEp)
-                        if (e != -1 && e + 1 < episodes.size) {
-                            continueEp = episodes[e + 1]
-                            handleProgress(
-                                binding.itemMediaProgressCont,
-                                binding.itemMediaProgress,
-                                binding.itemMediaProgressEmpty,
-                                media.id,
-                                continueEp
-                            )
-                        } else {
-                            // User watched the last available episode
-                            continueEp = null
-                        }
+                    continueEpisodeKey = continueEp
+                    binding.sourceContinue.visibility = View.VISIBLE
+                    val ep = media.anime.episodes!![continueEp]!!
+
+                    val cleanedTitle = ep.title?.let { MediaNameAdapter.removeEpisodeNumber(it) }
+
+                    val continueThumb = ep.thumb ?: FileUrl[media.banner ?: media.cover]
+                    if (continueThumb?.url != lastContinueImageUrl) {
+                        lastContinueImageUrl = continueThumb?.url
+                        binding.itemMediaImage.loadImage(continueThumb, 0)
                     }
+                    binding.itemEpisodeFillerView.isVisible = ep.filler
+                    binding.itemContinueFiller.isVisible = ep.filler
 
-                    if (continueEp != null && episodes.contains(continueEp)) {
-                        continueEpisodeKey = continueEp
-                        binding.sourceContinue.visibility = View.VISIBLE
-                        val ep = media.anime.episodes!![continueEp]!!
-
-                        val cleanedTitle = ep.title?.let { MediaNameAdapter.removeEpisodeNumber(it) }
-
-                        val continueThumb = ep.thumb ?: FileUrl[media.banner ?: media.cover]
-                        if (continueThumb?.url != lastContinueImageUrl) {
-                            lastContinueImageUrl = continueThumb?.url
-                            binding.itemMediaImage.loadImage(continueThumb, 0)
+                    binding.mediaSourceContinueText.text =
+                        binding.root.context.getString(
+                            R.string.continue_episode, ep.number, "", cleanedTitle
+                        )
+                    binding.sourceContinue.setOnClickListener {
+                        fragment.onEpisodeClick(continueEp)
+                    }
+                    if (fragment.continueEp) {
+                        if (
+                            (binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams)
+                                .weight < PrefManager.getVal<Float>(PrefName.WatchPercentage)
+                        ) {
+                            binding.sourceContinue.performClick()
+                            fragment.continueEp = false
                         }
-                        binding.itemEpisodeFillerView.isVisible = ep.filler
-                        binding.itemContinueFiller.isVisible = ep.filler
-
-                        binding.mediaSourceContinueText.text =
-                            binding.root.context.getString(
-                                R.string.continue_episode, ep.number, "", cleanedTitle
-                            )
-                        binding.sourceContinue.setOnClickListener {
-                            fragment.onEpisodeClick(continueEp)
-                        }
-                        if (fragment.continueEp) {
-                            if (
-                                (binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams)
-                                    .weight < PrefManager.getVal<Float>(PrefName.WatchPercentage)
-                            ) {
-                                binding.sourceContinue.performClick()
-                                fragment.continueEp = false
-                            }
-                        }
-                    } else {
-                        binding.sourceContinue.visibility = View.GONE
-                        replayLast(episodes)
                     }
                 } else {
                     binding.sourceContinue.visibility = View.GONE

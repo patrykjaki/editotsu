@@ -32,6 +32,7 @@ import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
 import ani.dantotsu.media.SearchStatePolicy
@@ -227,7 +228,19 @@ class AppState(private val scope: CoroutineScope) {
         PrefManager.setVal(PrefName.UseOLED, look.black)
     }
 
-    fun openSettings() = show(Opened.Settings)
+    /** The part of the settings that is on screen; null for the first one, or for the list of them in a narrow window. */
+    var settingsPart by mutableStateOf<Part?>(null)
+
+    fun openSettings(part: Part? = null) {
+        settingsPart = part
+        show(Opened.Settings)
+    }
+
+    /** What was found for the titles that were opened, so that going back to one finds it as it was. */
+    private val watched = HashMap<Int, WatchTitle>()
+    val sections = mutableStateMapOf<Int, Int>()
+
+    fun episodesOf(media: Media): WatchTitle = watched.getOrPut(media.id) { WatchTitle(media, scope) }
 
     /** The title whose list editor is open. */
     var editing by mutableStateOf<Media?>(null)
@@ -552,10 +565,27 @@ class AppState(private val scope: CoroutineScope) {
         suggesting?.cancel()
         suggestions = emptyList()
         when {
-            taken.title != null -> open(taken.title, "suggested ${taken.title.id}")
+            taken.title != null -> {
+                FoundTitles.remember(taken.words.ifEmpty { taken.label }, taken.title)
+                open(taken.title, "suggested ${taken.title.id}")
+            }
             taken.words.isEmpty() -> browse(kindToSuggest)
             else -> searchAnywhere(taken.words)
         }
+    }
+
+    private val knownTitles get() = (rows.values.flatMap { (it as? Load.Done)?.value.orEmpty().values } + lists.values.flatMap { (it as? Load.Done)?.value.orEmpty().values }).flatten()
+
+    private fun titled(title: Media) = Suggestion(
+        "", title.userPreferredName, title = title,
+        detail = listOfNotNull(title.format?.let(::words), (title.anime?.seasonYear ?: title.startDate?.year)?.toString()).joinToString("  "),
+    )
+
+    /** An earlier search as the title it led to, else as the title on one's pages that begins like it, else as words to search for again. */
+    private fun endedAt(search: String): Suggestion {
+        val title = FoundTitles.all().find { it.words.equals(search, ignoreCase = true) }?.title
+            ?: knownTitles.filter { title -> listOfNotNull(title.userPreferredName, title.name, title.nameRomaji).any { it.startsWith(search, ignoreCase = true) } }.minByOrNull { it.userPreferredName.length }
+        return title?.let(::titled) ?: Suggestion(search, searchedBefore = true)
     }
 
     /** The latest searches while the field is empty, then titles: known ones at once, the others when AniList has answered. */
@@ -567,7 +597,10 @@ class AppState(private val scope: CoroutineScope) {
         if (words.isEmpty()) {
             // An emptied field ends the search, unless filters still say what is wanted.
             if (tab == Tab.SEARCH) if (searchIn.kind != null && SearchStatePolicy.hasActiveFilters(filters)) search(text = "") else select(beforeSearch)
-            suggestions = recent.take(5).map { Suggestion(it, searchedBefore = true) } + Suggestion("", "Browse with filters")
+            val found = FoundTitles.all().filter { kindHere == null || (it.title.manga != null) == (kind == Kind.MANGA) }
+            val times = PrefManager.getVal<List<SearchHistory>>(kind.searches).filter { word -> found.none { it.words.equals(word.search, ignoreCase = true) } }
+                .map { it.time to endedAt(it.search) } + found.map { it.at to titled(it.title) }
+            suggestions = times.sortedByDescending { it.first }.map { it.second }.distinctBy { it.title?.id ?: it.words }.take(5) + Suggestion("", "Browse with filters")
             return
         }
         val before = recent.filter { it.startsWith(words, ignoreCase = true) && !it.equals(words, ignoreCase = true) }.take(2)
@@ -580,13 +613,9 @@ class AppState(private val scope: CoroutineScope) {
             // Both kinds; more of the one that the page is about.
             val beside = other.take(if (kindHere == null) room / 2 else room / 3)
             val first = main.take(room - beside.size)
-            suggestions = searches.map { Suggestion(it, searchedBefore = true) } + (first + other.take(room - first.size)).map { title ->
-                val year = title.anime?.seasonYear ?: title.startDate?.year
-                Suggestion("", title.userPreferredName, title = title, detail = listOfNotNull(title.format?.let(::words), year?.toString()).joinToString("  "))
-            } + Suggestion(words, "Show all results")
+            suggestions = (searches.map(::endedAt) + (first + other.take(room - first.size)).map { titled(it) }).distinctBy { it.title?.id ?: it.words } + Suggestion(words, "Show all results")
         }
-        val known = (rows.values.flatMap { (it as? Load.Done)?.value.orEmpty().values } + lists.values.flatMap { (it as? Load.Done)?.value.orEmpty().values })
-            .flatten().filter { it.nearTo(words) < FAR }
+        val known = knownTitles.filter { it.nearTo(words) < FAR }
         show(known)
         suggesting = scope.launch {
             delay(TYPING_MS)
@@ -737,6 +766,7 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     fun open(media: Media, cover: String) {
+        if (tab == Tab.SEARCH && opened.isEmpty() && query.isNotBlank()) FoundTitles.remember(query, media)
         show(Opened.Title(media, cover))
         if (details[media.id].isMissing) loadDetails(media)
     }
