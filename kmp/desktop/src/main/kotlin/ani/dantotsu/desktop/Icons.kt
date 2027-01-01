@@ -76,6 +76,11 @@ object Icons {
         }.build()
     }
 
+    private val named = HashMap<String, ImageVector>()
+
+    /** The one that a setting of the Android app names by its number. */
+    fun of(number: Int): ImageVector? = ani.dantotsu.R.ICONS[number]?.let { file -> named.getOrPut(file) { icon(file).value } }
+
     /** With the same drawing and [name], two icons would be the same one, also where a system has a drawing of its own for each. */
     private fun icon(file: String, name: String = file) = lazy {
         val drawing = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {

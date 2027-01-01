@@ -14,6 +14,7 @@ import ani.dantotsu.NoPaddingArrayAdapter
 import ani.dantotsu.R
 import ani.dantotsu.media.anime.player.LivelyControls
 import ani.dantotsu.media.anime.player.PlayerButtons
+import ani.dantotsu.media.anime.player.showPlaying
 import ani.dantotsu.media.anime.player.PlayerDress
 import ani.dantotsu.media.anime.player.PlayerLook
 import ani.dantotsu.settings.saving.PrefManager

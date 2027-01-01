@@ -16,7 +16,7 @@ interface PlaybackListener {
     fun onSnapshotChanged(snapshot: PlaybackSnapshot) {}
 }
 
-interface PlaybackEngine {
+interface PlaybackEngine : VideoPipelineTarget {
 
     val positionMs: Long
     val durationMs: Long
@@ -69,7 +69,7 @@ interface PlaybackEngine {
     val supportsSubtitleDelay: Boolean get() = true
     val supportsAudioDelay: Boolean get() = true
     fun applySubtitleStyle(style: SubtitleStyle)
-    fun applyVideoPipeline(config: VideoPipelineConfig) {}
+    override fun applyVideoPipeline(config: VideoPipelineConfig) {}
     /** Whether [applyVideoPipeline] does anything (night mode, colour, deband, upscaler). */
     val supportsVideoPipeline: Boolean get() = true
     fun setResizeMode(mode: ResizeMode)

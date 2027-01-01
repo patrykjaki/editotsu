@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ani.dantotsu.R
+import ani.dantotsu.desktop.dataFolder
+import ani.dantotsu.desktop.text
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.EpisodeStreams
 import ani.dantotsu.media.anime.RefusedBySource
@@ -16,14 +18,27 @@ import ani.dantotsu.media.anime.StreamList
 import ani.dantotsu.media.anime.SubtitlePick
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.anime.WatchedEpisode
+import ani.dantotsu.media.anime.nextup.UpNext
+import ani.dantotsu.media.anime.nextup.UpNextMoment
+import ani.dantotsu.media.anime.nextup.UpNextState
+import ani.dantotsu.media.anime.player.ActiveVideoPipeline
 import ani.dantotsu.media.anime.player.ExternalSubtitle
 import ani.dantotsu.media.anime.player.MpvNetworkOptions
+import ani.dantotsu.media.anime.player.MpvSubtitleStyleMapper
 import ani.dantotsu.media.anime.player.PlaybackRequest
 import ani.dantotsu.media.anime.player.PlayerTrack
+import ani.dantotsu.media.anime.player.ResizeMode
+import ani.dantotsu.media.anime.player.SubtitleStylingStore
 import ani.dantotsu.media.anime.player.TrackType
+import ani.dantotsu.media.anime.player.VideoPipelineConfig
+import ani.dantotsu.media.anime.player.VideoPipelinePrefsMapper
+import ani.dantotsu.media.anime.player.VideoPipelineTarget
+import ani.dantotsu.media.anime.player.holdSpeed
+import ani.dantotsu.media.anime.player.mpvProperties
+import ani.dantotsu.media.anime.player.originFromSourceClass
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
-import ani.dantotsu.desktop.text
 import ani.dantotsu.torrent.TorrentLinks
 import ani.dantotsu.util.Logger
 import java.io.IOException
@@ -66,13 +81,14 @@ private const val STEP_MS = 200L
  * One title being watched, from episode to episode. It outlives no page: [close] ends it. [onSeen] hears that the lists may have
  * changed.
  */
-class Watching(val media: Media, val titles: WatchTitle, private val scope: CoroutineScope, private val onSeen: () -> Unit) {
+class Watching(val media: Media, val titles: WatchTitle, private val scope: CoroutineScope, private val onSeen: () -> Unit) : VideoPipelineTarget {
     private val streams = EpisodeStreams(titles)
     private val lock = Any()
     private var job: Job? = null
     private var seenJob: Job? = null
     private var mpv: Mpv? = null
     private var size = 0 to 0
+    private val nextUp = UpNext()
     private var closed = false
 
     var key by mutableStateOf("")
@@ -123,6 +139,16 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     var skips by mutableStateOf<List<Skip>>(emptyList())
         private set
     var asksToTrack by mutableStateOf(false)
+        private set
+
+    /** The next episode is offered near the end of this one; [UpNextState.Shown.ring] says how near. */
+    var upNext by mutableStateOf<UpNextState>(UpNextState.Hidden)
+        private set
+
+    /** Faster for as long as the mouse is held. */
+    var hurries by mutableStateOf(false)
+        private set
+    var fills by mutableStateOf(savedFill())
         private set
     private var skipped = emptySet<Skip>()
     private var seen = false
@@ -269,6 +295,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             episode.begin()
             val player = player()
             player["speed"] = "$speed"
+            wearSettings()
             player["pause"] = "no"
             player["sid"] = "no"
             if (!player.command("loadfile", asked.uri, "replace", "-1", episode.options(asked))) throw IOException("loadfile was refused")
@@ -278,7 +305,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     private fun player(): Mpv = synchronized(lock) {
         mpv ?: Mpv(
-            mapOf("volume" to "$volume", "volume-max" to "100", "sub-auto" to "no", "sub-use-margins" to "yes", "embeddedfonts" to "yes", "alang" to "jpn,ja,eng,en,Japanese,English"),
+            mapOf("volume" to "$volume", "volume-max" to "$loudest", "sub-auto" to "no", "embeddedfonts" to "yes", "sub-fonts-dir" to subtitleFonts(dataFolder()).path, "alang" to "jpn,ja,eng,en,Japanese,English"),
             onPicture = ::show, onChange = { name, value -> scope.launch { changed(name, value) } },
             onLoaded = { scope.launch(Dispatchers.IO) { loaded() } },
             onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } },
@@ -287,7 +314,30 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             listOf("time-pos", "duration", "demuxer-cache-time", "volume", "video-params/aspect").forEach(it::watchNumber)
             listOf("pause", "paused-for-cache", "eof-reached", "mute").forEach(it::watchSwitch)
             it.resize(size.first, size.second)
+            ActiveVideoPipeline.attach(this)
         }
+    }
+
+    override fun applyVideoPipeline(config: VideoPipelineConfig) {
+        mpv?.wear(config)
+    }
+
+    /** Everything from the settings that can change while something plays. */
+    fun wearSettings() {
+        val player = mpv ?: return
+        player.wear(VideoPipelinePrefsMapper.fromPrefs())
+        player.set(fills.mpvProperties())
+        request?.let { player.set(MpvSubtitleStyleMapper.properties(SubtitleStylingStore.style(originFromSourceClass(it.sourceClass, isDownload = false)))) }
+    }
+
+    private val fillKey get() = "${media.id}_fullscreenInt"
+    private fun savedFill() = ResizeMode.entries.getOrElse(PrefManager.getCustomVal(fillKey, PrefManager.getVal<Int>(PrefName.Resize))) { ResizeMode.FIT }
+
+    /** Remembered for this title, as on the phone. */
+    fun fill(mode: ResizeMode) {
+        fills = mode
+        PrefManager.setCustomVal(fillKey, mode.ordinal)
+        mpv?.set(mode.mpvProperties())
     }
 
     private fun show(new: Image) {
@@ -408,7 +458,26 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (kotlin.math.abs(position - keptAt) >= KEEP_EVERY_MS) keep()
         val inside = part
         if (inside != null && inside !in skipped && WatchedEpisode.skips(inside)) skip(inside)
+        upNext = nextUp.stateAt(
+            key,
+            UpNextMoment(
+                position, duration, skips.filter { it.type == "ed" }.map { it.from },
+                hasNext = PrefManager.getVal(PrefName.UpNextButton) && neighbour(1) != null, autoplays = WatchedEpisode.goesOn,
+            ),
+        )
         if (duration > 0 && !seen && position.toFloat() / duration > WatchedEpisode.enough) saw()
+    }
+
+    /** This episode ends without the next one. */
+    fun stayHere() {
+        nextUp.stop(key)
+        upNext = UpNextState.Hidden
+    }
+
+    fun hurry(on: Boolean) {
+        if (on == hurries || on && phase != Phase.Playing) return
+        hurries = on
+        mpv?.set("speed", "${if (on) maxOf(holdSpeed(), speed) else speed}")
     }
 
     fun skip(part: Skip) {
@@ -453,7 +522,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (!seen) saw()
         keep()
         paused = true
-        if (WatchedEpisode.goesOn) next()
+        if (WatchedEpisode.goesOn && !nextUp.isStopped(key)) next()
     }
 
     fun next() = neighbour(1)?.let { open(it.key) } ?: snackString(text(R.string.no_next_episode))
@@ -468,7 +537,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     private fun forgetVideo() {
         position = 0; duration = 0; buffered = 0; keptAt = 0
-        waits = true; paused = false; seen = false
+        waits = true; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
         synchronized(lock) { picture?.close(); picture = null }
         drawn++
@@ -493,8 +562,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     fun seekBy(seconds: Int) = seekTo(position + seconds * 1000L)
 
+    /** How loud it may get, in percent: more than all where the settings allow that. */
+    val loudest: Float get() = 100f + PrefManager.getVal<Int>(PrefName.VolumeBoostCap)
+
     fun setLoudness(to: Float) {
-        volume = to.coerceIn(0f, 100f)
+        volume = to.coerceIn(0f, loudest)
         if (muted) mpv?.set("mute", "no")
         mpv?.set("volume", "$volume")
         PrefManager.setCustomVal(VOLUME, volume)
@@ -520,6 +592,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         keep()
         closed = true
         job?.cancel()
+        ActiveVideoPipeline.detach(this)
         val old = synchronized(lock) { picture?.close(); picture = null; mpv.also { mpv = null } } ?: return
         old["pause"] = "yes"
         // It waits for its threads, and this one has a page to draw.

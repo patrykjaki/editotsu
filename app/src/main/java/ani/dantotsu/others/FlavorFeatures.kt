@@ -9,4 +9,7 @@ import ani.dantotsu.BuildConfig
  */
 object FlavorFeatures {
     val googleServices: Boolean = !BuildConfig.FLAVOR.contains("fdroid")
+
+    /** Whether the player lets the graphics card work on the picture (deband, upscaler). */
+    const val GPU_VIDEO = true
 }

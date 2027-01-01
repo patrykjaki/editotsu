@@ -99,5 +99,8 @@ object MainActivity {
         fun online() = Unit
     }
 
-    fun showNoInternet() = snackString("No internet connection")
+    fun showNoInternet() = snackString(R.string.no_internet_connection)
+
+    /** What the home page is made of has changed. */
+    fun accountChanged() = Refresh.all()
 }

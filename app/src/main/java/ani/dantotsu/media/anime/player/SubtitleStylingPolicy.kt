@@ -141,4 +141,29 @@ object SubtitleStylingStore {
 
     fun shouldUseSource(origin: PlaybackOrigin): Boolean =
         shouldUseSourceSubtitleStyling(currentMode(), origin, customPrefs())
+
+    /** How subtitles look for a video from [origin]: as their file says, or as chosen in the settings. */
+    fun style(origin: PlaybackOrigin): SubtitleStyle =
+        if (shouldUseSource(origin)) SubtitleStyle(
+            mode = SubtitleStyleMode.SOURCE,
+            sourceScale = PrefManager.getVal<Float>(PrefName.SourceSubScale),
+        ) else custom()
+
+    /** As chosen in the settings. */
+    fun custom(): SubtitleStyle {
+        // Exact internal names: with sub-font-provider=none mpv looks for nothing similar and a
+        // miss renders blank subtitles (see MpvSubtitleFonts).
+        val font = MpvSubtitleFonts.forIndex(PrefManager.getVal<Int>(PrefName.Font))
+        return SubtitleStyle(
+            mode = SubtitleStyleMode.CUSTOM,
+            fontFamily = font.family,
+            bold = font.bold,
+            fontSizeSp = PrefManager.getVal<Int>(PrefName.FontSize).toFloat(),
+            textColor = PrefManager.getVal<Int>(PrefName.PrimaryColor),
+            borderColor = PrefManager.getVal<Int>(PrefName.SecondaryColor),
+            backgroundColor = PrefManager.getVal<Int>(PrefName.SubBackground),
+            borderWidth = PrefManager.getVal<Float>(PrefName.SubStroke),
+            bottomMarginDp = PrefManager.getVal<Float>(PrefName.SubBottomMargin).toInt(),
+        )
+    }
 }

@@ -27,7 +27,9 @@ package ani.dantotsu.media.anime.player
  */
 data class MpvSubtitleFont(
     val family: String,
-    val fileName: String
+    val fileName: String,
+    /** mpv is given the family only, so the bold one of a family has to be asked for. */
+    val bold: Boolean = false,
 )
 
 object MpvSubtitleFonts {
@@ -40,7 +42,7 @@ object MpvSubtitleFonts {
 
     private val byIndex: Map<Int, MpvSubtitleFont> = mapOf(
         0 to MpvSubtitleFont("Poppins SemiBold", "Poppins-SemiBold.ttf"),
-        1 to MpvSubtitleFont("Poppins", "Poppins-Bold.ttf"),
+        1 to MpvSubtitleFont("Poppins", "Poppins-Bold.ttf", bold = true),
         2 to MpvSubtitleFont("Poppins", "Poppins.ttf"),
         3 to MpvSubtitleFont("Poppins Thin", "Poppins-Thin.ttf"),
         4 to MpvSubtitleFont("Century Gothic", "Century-Gothic.ttf"),
@@ -53,18 +55,3 @@ object MpvSubtitleFonts {
     /** File names this mapping expects MpvBootstrap to stage into fonts-dir. */
     val bundledFileNames: Set<String> = byIndex.values.map { it.fileName }.toSet()
 }
-
-/**
- * Pure helper so unit tests can pin the subtitle-font bootstrap contract
- * without an Android Context.
- *
- * NOTE: only options accepted by the bundled libmpv may be listed here.
- * `sub-fallback-fonts` was removed in beta06: the bundled build rejects it
- * via setOptionString (rc<0), and bootstrap treats init options as
- * required, so a single rejected safety-net option failed entire player
- * init on device (field report, beta05). Exact family names above are the
- * fix; no fallback chain is applied.
- */
-fun defaultSubtitleFontOptions(): List<MpvInitOption> = listOf(
-    MpvInitOption("sub-font", MpvSettingValue.StringValue(MpvSubtitleFonts.DEFAULT.family))
-)

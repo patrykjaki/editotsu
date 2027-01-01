@@ -299,3 +299,18 @@ fun verifySetting(mpvClient: MpvClient, setting: MpvInitOption, currentTiming: V
         }
     }
 }
+
+/**
+ * Pure helper so unit tests can pin the subtitle-font bootstrap contract
+ * without an Android Context.
+ *
+ * NOTE: only options accepted by the bundled libmpv may be listed here.
+ * `sub-fallback-fonts` was removed in beta06: the bundled build rejects it
+ * via setOptionString (rc<0), and bootstrap treats init options as
+ * required, so a single rejected safety-net option failed entire player
+ * init on device (field report, beta05). Exact family names above are the
+ * fix; no fallback chain is applied.
+ */
+fun defaultSubtitleFontOptions(): List<MpvInitOption> = listOf(
+    MpvInitOption("sub-font", MpvSettingValue.StringValue(MpvSubtitleFonts.DEFAULT.family))
+)

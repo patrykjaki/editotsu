@@ -95,6 +95,8 @@ data class SubtitleStyle(
     val mode: SubtitleStyleMode = SubtitleStyleMode.SOURCE,
     val fontFamily: String? = null,
     val fontFile: File? = null,
+    /** Two of the fonts share one family name; this says which one is meant. */
+    val bold: Boolean = false,
     val fontSizeSp: Float = 20f,
     val textColor: Int = 0xFFFFFFFF.toInt(),
     val borderColor: Int = 0xFF000000.toInt(),

@@ -22,6 +22,8 @@ import ani.dantotsu.media.anime.player.upscaler.CunnyUpscalerProvider
 import ani.dantotsu.media.anime.player.upscaler.UpscalerBundleManager
 import ani.dantotsu.MainActivity
 import ani.dantotsu.settings.PlayerSettingsActivity
+import ani.dantotsu.settings.pickColor
+import ani.dantotsu.media.anime.player.pick
 import ani.dantotsu.settings.ThemeSwatchPicker
 import ani.dantotsu.settings.rows.ChoiceOption
 import ani.dantotsu.settings.rows.ChoiceSheet
@@ -183,7 +185,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             ThemeSwatchPicker.bindColorDot(slot, color)
             slot.getChildAt(0).contentDescription = String.format(Locale.US, "#%08X", color)
         },
-        kind = Kind.Action { host, _ -> (host.activity as? PlayerSettingsActivity)?.pickColor(key, title) },
+        kind = Kind.Action { host, _ -> host.pickColor(key, title) },
     )
 
     private val subtitlePreview = customRow(
@@ -226,7 +228,8 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
             // Smooths colour banding in dark gradients; CPU uses ffmpeg gradfun, GPU uses libmpv's deband.
             segmentsRow(
                 PrefName.VideoDebandMode.name, R.string.deband_mode,
-                listOf(textSegment(R.string.deband_off), textSegment(R.string.deband_cpu), textSegment(R.string.deband_gpu)),
+                listOfNotNull(textSegment(R.string.deband_off), textSegment(R.string.deband_cpu),
+                    textSegment(R.string.deband_gpu).takeIf { FlavorFeatures.GPU_VIDEO }),
                 icon = R.drawable.ic_round_gradient_24, keys = listOf(PrefName.VideoDebandMode),
                 get = { DEBAND_KEYS.indexOf(PrefManager.getVal<String>(PrefName.VideoDebandMode)).coerceAtLeast(0) },
             ) { _, i ->

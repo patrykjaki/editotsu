@@ -119,8 +119,13 @@ private fun TitleFacts(media: Media, state: AppState) {
         val producers = anime?.producers.orEmpty().filter { it.id != "null" && it.id != anime?.mainStudio?.id && it.name.isNotBlank() }
         if (producers.isNotEmpty()) item("producers") {
             Part(R.string.producers) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    producers.forEach { studio -> Link(studio.name) { state.open(studio) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    producers.forEachIndexed { index, studio ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Link(studio.name) { state.open(studio) }
+                            if (index < producers.lastIndex) Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
                 }
             }
         }

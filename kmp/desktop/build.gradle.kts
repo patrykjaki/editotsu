@@ -15,7 +15,9 @@ java { targetCompatibility = JavaVersion.VERSION_25 }
 sourceSets.main { resources.srcDir("../../app/src/main/res") }
 tasks.processResources {
     from("../../app/src/main/ic_launcher-playstore.png")
-    include("font/*.ttf", "drawable/ic_*.xml", "ic_launcher-playstore.png")
+    include("font/*.ttf", "font/*.TTF", "drawable/ic_*.xml", "ic_launcher-playstore.png")
+    // Further ones that the lists of settings name.
+    include("drawable/*_24.xml", "drawable/cast_warning.xml", "drawable/blur_on.xml", "drawable/adjust.xml", "drawable/stacks.xml", "drawable/trail_length_short.xml")
 }
 
 dependencies {

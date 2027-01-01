@@ -78,18 +78,23 @@ object VideoPipelinePrefsMapper {
     )
 }
 
+/** What plays the video and takes its picture and sound settings. */
+interface VideoPipelineTarget {
+    fun applyVideoPipeline(config: VideoPipelineConfig)
+}
+
 /**
  * Holds a WeakReference to the ACTIVE playback engine so settings screens can re-apply the
  * pipeline live without owning the player lifecycle (CP2 amendment: live re-application).
  */
 object ActiveVideoPipeline {
-    @Volatile private var engineRef: java.lang.ref.WeakReference<PlaybackEngine>? = null
+    @Volatile private var engineRef: java.lang.ref.WeakReference<VideoPipelineTarget>? = null
 
-    fun attach(engine: PlaybackEngine) {
+    fun attach(engine: VideoPipelineTarget) {
         engineRef = java.lang.ref.WeakReference(engine)
     }
 
-    fun detach(engine: PlaybackEngine) {
+    fun detach(engine: VideoPipelineTarget) {
         if (engineRef?.get() === engine) engineRef = null
     }
 

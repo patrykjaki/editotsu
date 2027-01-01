@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -182,6 +184,8 @@ fun startApp(folder: File = dataFolder()) {
     listOf("macos.metal", "windows.direct3D").forEach { System.setProperty("skiko.rendering.${it}SynchronousLiveResize", "true") }
     folder.onlyForMe()
     AndroidLayer.start(folder)
+    // Windows lie beside each other here: a click into another one doesn't mean that nobody watches anymore.
+    if (!PrefManager.contains(PrefName.FocusPause)) PrefManager.setVal(PrefName.FocusPause, false)
     // In the background: the window doesn't wait for them.
     thread(name = "extensions", isDaemon = true) {
         Extensions.start(folder.resolve("extensions"))

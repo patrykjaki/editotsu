@@ -8,6 +8,8 @@ import ani.dantotsu.media.anime.player.showActive
 import ani.dantotsu.media.anime.player.ExtendedTimeBar
 import ani.dantotsu.media.MediaSingleton
 import ani.dantotsu.media.anime.player.PlayerButtons
+import ani.dantotsu.media.anime.player.showInfoDot
+import ani.dantotsu.media.anime.player.showPlaying
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.app.PendingIntent

@@ -262,6 +262,16 @@ fun main(args: Array<String>) {
     val dark = File.createTempFile("dark", ".png").apply { deleteOnExit() }
     ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
     draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }
+    if (args.getOrNull(2) == "options") {
+        state.settingsPart = Part.PLAYER
+        draw("player-options", 1180, 3900, frames = 20) { SettingsPage(state) }
+        draw("player-options-win", 1180, 1500, system = "windows", frames = 20) { SettingsPage(state) }
+        draw("player-options-linux", 1180, 1500, system = "linux", frames = 20) { SettingsPage(state) }
+        draw("player-options-narrow", 390, 1500, frames = 20) { CompositionLocalProvider(LocalPageStart provides 16.dp) { SettingsPage(state) } }
+        draw("player-options-found", 900, 700, frames = 20) { Column(Modifier.padding(32.dp)) { FoundSettings("subtitle") } }
+        draw("colour", 900, 700, frames = 40) { ColourSheet("Subtitle background", androidx.compose.ui.graphics.Color(0xB3406080), clear = true, {}) {} }
+        exitProcess(0)
+    }
     draw("settings-wide", 1180, 760) { SettingsPage(state) }
     draw("settings-narrow", 390, 700) { CompositionLocalProvider(LocalPageStart provides 16.dp) { SettingsPage(state) } }
     state.change(look.copy(theme = Look.SYSTEM))

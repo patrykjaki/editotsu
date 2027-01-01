@@ -1,6 +1,5 @@
 package ani.dantotsu.media.anime.player
 
-import android.graphics.Color
 import kotlin.math.roundToInt
 
 object MpvSubtitleStyleMapper {
@@ -41,6 +40,27 @@ object MpvSubtitleStyleMapper {
     fun sourceScaling(scale: Float): Pair<String, Double> {
         val s = scale.toDouble().coerceIn(0.5, 2.0)
         return if (kotlin.math.abs(s - 1.0) < 0.001) "no" to 1.0 else "scale" to s
+    }
+
+    /** What mpv is told for [style], in this order. */
+    fun properties(style: SubtitleStyle): Map<String, Any> = when (style.mode) {
+        SubtitleStyleMode.SOURCE -> {
+            val (override, scale) = sourceScaling(style.sourceScale)
+            linkedMapOf("sub-ass-override" to override, "sub-use-margins" to "yes", "sub-scale" to scale)
+        }
+        SubtitleStyleMode.CUSTOM -> linkedMapOf(
+            "sub-ass-override" to "force",
+            // forced styles would use the black bars too: left-aligned lyrics hung over the video's edge
+            "sub-use-margins" to "no",
+            "sub-scale" to 1.0,
+            "sub-font-size" to spToMpvScaledSize(style.fontSizeSp).toDouble(),
+            "sub-margin-y" to dpToMpvScaledMargin(style.bottomMarginDp).toDouble(),
+            "sub-color" to colorToMpvHex(style.textColor),
+            "sub-border-color" to colorToMpvHex(style.borderColor),
+            "sub-back-color" to colorToMpvHex(style.backgroundColor),
+            "sub-border-size" to strokeToMpvBorder(style.borderWidth),
+            "sub-bold" to if (style.bold) "yes" else "no",
+        ) + listOfNotNull(style.fontFamily?.takeIf { it.isNotBlank() }?.let { "sub-font" to it })
     }
 
     fun dpToMpvScaledMargin(marginDp: Int, density: Float = 1.0f): Int {

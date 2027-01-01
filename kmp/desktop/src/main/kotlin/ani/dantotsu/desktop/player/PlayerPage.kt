@@ -1,18 +1,8 @@
 package ani.dantotsu.desktop.player
 
-import ani.dantotsu.desktop.systemColour
-import ani.dantotsu.desktop.colours
-import ani.dantotsu.desktop.fading
-import ani.dantotsu.desktop.lifts
-import ani.dantotsu.desktop.moving
-import ani.dantotsu.desktop.Opened
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -50,11 +40,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import ani.dantotsu.desktop.Icon
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,7 +68,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,6 +83,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -95,6 +91,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -104,21 +101,35 @@ import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.CAPSULE
 import ani.dantotsu.desktop.Capsule
 import ani.dantotsu.desktop.Choices
+import ani.dantotsu.desktop.Icon
 import ani.dantotsu.desktop.Icons
 import ani.dantotsu.desktop.LocalChrome
 import ani.dantotsu.desktop.LocalPageStart
-import ani.dantotsu.desktop.windowSystem
+import ani.dantotsu.desktop.Opened
 import ani.dantotsu.desktop.Working
+import ani.dantotsu.desktop.arrives
+import ani.dantotsu.desktop.colours
+import ani.dantotsu.desktop.fading
+import ani.dantotsu.desktop.lifts
+import ani.dantotsu.desktop.moving
 import ani.dantotsu.desktop.picture
+import ani.dantotsu.desktop.systemColour
 import ani.dantotsu.desktop.text
+import ani.dantotsu.desktop.windowSystem
 import ani.dantotsu.media.anime.SubtitlePick
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.anime.WatchedEpisode
+import ani.dantotsu.media.anime.nextup.UpNextState
 import ani.dantotsu.media.anime.player.AudioTrackChoice
 import ani.dantotsu.media.anime.player.TrackType
+import ani.dantotsu.media.anime.player.holdSpeed
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.MipmapMode
@@ -127,6 +138,10 @@ import org.jetbrains.skia.Rect as SkiaRect
 private val EPISODES_WIDTH = 320.dp
 private const val LEAVES_MS = 2_800L
 private const val TWICE_MS = 300L
+private const val HELD_MS = 450L
+
+/** As long as the phone shows what can be skipped. */
+private const val OFFERED_MS = 5_000L
 
 /** Over a video everything is white on dark, whatever the theme. */
 private val DIM = Color.Black.copy(alpha = 0.62f)
@@ -167,6 +182,9 @@ private fun VideoPage(state: AppState, watching: Watching, listOpen: Boolean) {
         delay(LEAVES_MS)
         shown = false
     }
+    // Back from the settings, what was changed there counts.
+    LaunchedEffect(watching) { withContext(Dispatchers.IO) { watching.wearSettings() } }
+    PausesBehind(watching)
     LaunchedEffect(chrome, controls) { chrome?.windowButtons(controls) }
     LaunchedEffect(chrome, watching.shape) { chrome?.videoShape(watching.shape) }
     LaunchedEffect(chrome, playing && !watching.paused) {
@@ -190,9 +208,11 @@ private fun VideoPage(state: AppState, watching: Watching, listOpen: Boolean) {
                 Controls(state, watching, episodes, { episodes = !episodes }) { held = it }
             }
             if (playing) {
-                watching.part?.let { part ->
-                    Row(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 104.dp)) {
-                        Capsule("${text(R.string.skip)} ${part.name}", true, Color.White, Color.Black, Icons.Forward) { watching.skip(part) }
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 104.dp), Arrangement.spacedBy(10.dp), Alignment.End) { Offers(watching, controls) }
+                AnimatedVisibility(watching.hurries, Modifier.align(Alignment.TopCenter).padding(top = 64.dp), fadeIn(fading()), fadeOut(fading())) {
+                    Row(Modifier.clip(CAPSULE).background(DIM).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                        Icon(Icons.Forward, contentDescription = null, Modifier.size(20.dp), tint = Color.White)
+                        Text(times(maxOf(holdSpeed(), watching.speed)), color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 if (watching.asksToTrack) Question(watching, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
@@ -208,6 +228,44 @@ private fun VideoPage(state: AppState, watching: Watching, listOpen: Boolean) {
     }
 }
 
+/** What one can jump over, and the next episode when this one is nearly over. */
+@Composable
+private fun Offers(watching: Watching, controls: Boolean) {
+    val part = watching.part
+    var old by remember(part) { mutableStateOf(false) }
+    LaunchedEffect(part) { delay(OFFERED_MS); old = true }
+    val wanted = PrefManager.getVal<Boolean>(PrefName.ShowTimeStampButton) && (!old || controls || !PrefManager.getVal<Boolean>(PrefName.AutoHideTimeStamps))
+    if (part != null && wanted) Capsule("${text(R.string.skip)} ${part.name}", true, Color.White, Color.Black, Icons.Forward) { watching.skip(part) }
+    val next = watching.upNext as? UpNextState.Shown ?: return
+    val episode = watching.neighbour(1) ?: return
+    val color = MaterialTheme.colorScheme.primary
+    Row(Modifier.arrives().clip(CAPSULE).background(DIM).clickable(role = Role.Button) { watching.next() }.padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).drawBehind {
+            val line = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(FAINT, 0f, 360f, false, style = line)
+            next.ring?.let { drawArc(color, -90f, 360f * it, false, style = line) }
+        }, Alignment.Center) { Icon(Icons.Next, contentDescription = null, Modifier.size(20.dp), tint = Color.White) }
+        Column {
+            Text(text(R.string.up_next), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium)
+            Text(text(R.string.episode_n, episode.number), color = Color.White, style = MaterialTheme.typography.titleSmall)
+        }
+        Box(Modifier.size(32.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = watching::stayHere), Alignment.Center) {
+            Icon(Icons.Close, text(if (next.ring != null) R.string.up_next_stop else R.string.close), Modifier.size(16.dp), tint = Color.White)
+        }
+    }
+}
+
+/** Waits while another window is in front, where the settings want that, and goes on by itself if it was this that paused it. */
+@Composable
+private fun PausesBehind(watching: Watching) {
+    val front = LocalWindowInfo.current.isWindowFocused
+    var paused by remember { mutableStateOf(false) }
+    LaunchedEffect(front) {
+        if (front) { if (paused && watching.paused) watching.togglePause(); paused = false }
+        else if (PrefManager.getVal(PrefName.FocusPause) && watching.phase == Phase.Playing && !watching.paused) { paused = true; watching.togglePause() }
+    }
+}
+
 /** One press pauses, two fill the screen. The pause doesn't wait to see whether a second press comes. */
 @Composable
 private fun Video(watching: Watching, state: AppState) {
@@ -215,7 +273,15 @@ private fun Video(watching: Watching, state: AppState) {
     Canvas(Modifier.fillMaxSize().onSizeChanged { watching.resize(it.width, it.height) }.pointerInput(watching) {
         awaitEachGesture {
             awaitFirstDown()
-            if (waitForUpOrCancellation() == null) return@awaitEachGesture
+            // Held, it goes faster until it is let go.
+            var held = false
+            val up = try {
+                withTimeout(HELD_MS) { waitForUpOrCancellation() }
+            } catch (e: PointerEventTimeoutCancellationException) {
+                if (!watching.paused && PrefManager.getVal(PrefName.FastForward)) { held = true; watching.hurry(true) }
+                try { waitForUpOrCancellation() } finally { watching.hurry(false) }
+            }
+            if (up == null || held) return@awaitEachGesture
             val now = System.currentTimeMillis()
             watching.togglePause()
             if (now - last < TWICE_MS) { state.fullScreen = !state.fullScreen; last = 0 } else last = now
@@ -264,6 +330,7 @@ private fun Controls(state: AppState, watching: Watching, listOpen: Boolean, tog
             Press(Icons.Next, R.string.player_cd_next, enabled = watching.neighbour(1) != null) { watching.next() }
             Press(if (watching.muted || watching.volume == 0f) Icons.Silent else Icons.Loud, R.string.volume, press = watching::toggleMute)
             Bar(if (watching.muted) 0f else watching.volume / 100f, Modifier.width(84.dp), hold) { watching.setLoudness(it * 100f) }
+            if (watching.volume > 100f && !watching.muted) Text("${watching.volume.roundToInt()} %", Modifier.padding(start = 4.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Text("${clock(watching.position)} / ${clock(watching.duration)}", Modifier.padding(start = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             Spacer(Modifier.weight(1f))
             val skip = WatchedEpisode.skipSeconds
@@ -360,7 +427,7 @@ private fun SeekBar(watching: Watching, hold: (Boolean) -> Unit) {
 
 /** A line with a handle, from 0 to 1. [hold] hears when it is taken and let go. */
 @Composable
-internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {}, color: Color = Color.White, track: Color = FAINT, behind: DrawScope.() -> Unit = {}, set: (Float) -> Unit) {
+internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {}, color: Color = Color.White, track: Color = FAINT, handle: Boolean = false, behind: DrawScope.() -> Unit = {}, set: (Float) -> Unit) {
     // What these do can change while it is held.
     val sets by rememberUpdatedState(set)
     val holds by rememberUpdatedState(hold)
@@ -391,7 +458,7 @@ internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {},
             behind()
             drawRoundRect(color, size = Size(size.width * value.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(size.height / 2))
         })
-        if (over || held) Canvas(Modifier.fillMaxSize()) { drawCircle(color, 7.dp.toPx(), Offset(size.width * value.coerceIn(0f, 1f), center.y)) }
+        if (handle || over || held) Canvas(Modifier.fillMaxSize()) { drawCircle(color, 7.dp.toPx(), Offset(size.width * value.coerceIn(0f, 1f), center.y)) }
     }
 }
 
@@ -451,7 +518,7 @@ fun Watching.key(event: KeyEvent, state: AppState): Boolean {
     // Before the video it is a page like any other.
     if (!onVideo) return false
     when (event.key) {
-        Key.Escape -> if (changing != null) leaveList() else if (state.fullScreen) state.fullScreen = false else return false
+        Key.Escape -> if (changing != null) leaveList() else if ((upNext as? UpNextState.Shown)?.ring != null) stayHere() else if (state.fullScreen) state.fullScreen = false else return false
         Key.F -> state.fullScreen = !state.fullScreen
         else -> if (phase != Phase.Playing) return false else when (event.key) {
             Key.Spacebar, Key.K -> togglePause()

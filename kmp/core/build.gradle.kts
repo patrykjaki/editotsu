@@ -13,6 +13,9 @@ val appMain: File = file("../../app/src/main")
 /** The app's texts as the `R.string`, `R.array` and `R.plurals` its code asks for, read from the same files. */
 abstract class Texts : DefaultTask() {
     @get:InputFiles abstract val sources: ConfigurableFileCollection
+
+    /** Icons, fonts and layouts: the settings name them. */
+    @get:InputFiles abstract val files: ConfigurableFileCollection
     @get:OutputDirectory abstract val target: DirectoryProperty
 
     @TaskAction
@@ -43,9 +46,25 @@ abstract class Texts : DefaultTask() {
             lists.forEach { (key, values) -> appendLine("        public static final int $key = list($values);") }
             appendLine("    }\n\n    /** For one, for more. */\n    public static final class plurals {")
             counts.forEach { (key, values) -> appendLine("        public static final int $key = list($values);") }
+            appendLine("    }\n")
+            appendLine("    /** The icon behind a number. */\n    public static final Map<Integer, String> ICONS = new HashMap<>();\n")
+            appendLine("    private static int icon(int id, String file) {\n        ICONS.put(id, file);\n        return id;\n    }\n")
+            appendLine("    public static final class drawable {")
+            names("drawable").forEachIndexed { at, name -> appendLine("        public static final int $name = icon(${at + 1}, \"$name\");") }
+            appendLine("    }")
+            for (kind in listOf("layout", "font")) {
+                appendLine("\n    public static final class $kind {")
+                names(kind).forEachIndexed { at, name -> appendLine("        public static final int $name = ${at + 1};") }
+                appendLine("    }")
+            }
+            appendLine("\n    public static final class id {")
+            files.files.filter { it.parentFile.name == "layout" }.flatMap { page -> Regex("@\\+id/(\\w+)").findAll(page.readText()).map { it.groupValues[1] } }.toSortedSet()
+                .forEachIndexed { at, name -> appendLine("        public static final int $name = ${at + 1};") }
             appendLine("    }\n}")
         })
     }
+
+    private fun names(folder: String) = files.files.filter { it.parentFile.name == folder }.map { it.nameWithoutExtension }.toSortedSet()
 
     /** What Android makes of a text in a resource file. */
     private fun plain(raw: String): String {
@@ -68,6 +87,7 @@ abstract class Texts : DefaultTask() {
 
 val texts by tasks.registering(Texts::class) {
     sources.from(fileTree(appMain.resolve("res/values")) { include("*.xml") })
+    files.from(fileTree(appMain.resolve("res")) { include("drawable/*", "font/*", "layout/*") })
     target = layout.buildDirectory.dir("generated/texts")
 }
 

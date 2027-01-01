@@ -954,35 +954,7 @@ class MpvPlaybackEngine(
 
     private fun setResizeModeInternal(mode: ResizeMode) {
         try {
-            when (mode) {
-                ResizeMode.FIT -> {
-                    mpvClient.setPropertyString("keepaspect", "yes")
-                    mpvClient.setPropertyDouble("video-aspect-override", -1.0)
-                    mpvClient.setPropertyDouble("video-zoom", 0.0)
-                    mpvClient.setPropertyDouble("panscan", 0.0)
-                }
-                ResizeMode.ZOOM -> {
-                    mpvClient.setPropertyString("keepaspect", "yes")
-                    mpvClient.setPropertyDouble("video-aspect-override", -1.0)
-                    mpvClient.setPropertyDouble("panscan", 1.0)
-                }
-                ResizeMode.STRETCH -> {
-                    mpvClient.setPropertyString("keepaspect", "no")
-                    mpvClient.setPropertyDouble("panscan", 0.0)
-                    mpvClient.setPropertyDouble("video-zoom", 0.0)
-                    mpvClient.setPropertyDouble("video-aspect-override", -1.0)
-                }
-                ResizeMode.FOUR_THREE -> {
-                    mpvClient.setPropertyString("keepaspect", "yes")
-                    mpvClient.setPropertyDouble("video-aspect-override", 4.0 / 3.0)
-                    mpvClient.setPropertyDouble("panscan", 0.0)
-                }
-                ResizeMode.SIXTEEN_NINE -> {
-                    mpvClient.setPropertyString("keepaspect", "yes")
-                    mpvClient.setPropertyDouble("video-aspect-override", 16.0 / 9.0)
-                    mpvClient.setPropertyDouble("panscan", 0.0)
-                }
-            }
+            setProperties(mode.mpvProperties())
         } catch (_: Exception) {}
     }
 
@@ -1414,38 +1386,17 @@ class MpvPlaybackEngine(
         }
     }
 
+    private fun setProperties(all: Map<String, Any>) = all.forEach { (key, value) ->
+        when (value) {
+            is Int -> mpvClient.setPropertyInt(key, value)
+            is Number -> mpvClient.setPropertyDouble(key, value.toDouble())
+            is String -> mpvClient.setPropertyString(key, value)
+        }
+    }
+
     private fun applySubtitleStyleInternal(style: SubtitleStyle) {
         try {
-            when (style.mode) {
-                SubtitleStyleMode.SOURCE -> {
-                    val (override, scale) = MpvSubtitleStyleMapper.sourceScaling(style.sourceScale)
-                    mpvClient.setPropertyString("sub-ass-override", override)
-                    mpvClient.setPropertyString("sub-use-margins", "yes")
-                    mpvClient.setPropertyDouble("sub-scale", scale)
-                }
-                SubtitleStyleMode.CUSTOM -> {
-                    mpvClient.setPropertyString("sub-ass-override", "force")
-                    // forced styles would use the black bars too: left-aligned lyrics hung over the video's edge
-                    mpvClient.setPropertyString("sub-use-margins", "no")
-                    mpvClient.setPropertyDouble("sub-scale", 1.0)
-                    val scaledFontSize = MpvSubtitleStyleMapper.spToMpvScaledSize(style.fontSizeSp)
-                    val scaledMargin = MpvSubtitleStyleMapper.dpToMpvScaledMargin(style.bottomMarginDp)
-                    val primaryHex = MpvSubtitleStyleMapper.colorToMpvHex(style.textColor)
-                    val outlineHex = MpvSubtitleStyleMapper.colorToMpvHex(style.borderColor)
-                    val backgroundHex = MpvSubtitleStyleMapper.colorToMpvHex(style.backgroundColor)
-
-                    mpvClient.setPropertyDouble("sub-font-size", scaledFontSize.toDouble())
-                    mpvClient.setPropertyDouble("sub-margin-y", scaledMargin.toDouble())
-                    mpvClient.setPropertyString("sub-color", primaryHex)
-                    mpvClient.setPropertyString("sub-border-color", outlineHex)
-                    mpvClient.setPropertyString("sub-back-color", backgroundHex)
-                    mpvClient.setPropertyDouble("sub-border-size", MpvSubtitleStyleMapper.strokeToMpvBorder(style.borderWidth))
-
-                    if (!style.fontFamily.isNullOrBlank()) {
-                        mpvClient.setPropertyString("sub-font", style.fontFamily)
-                    }
-                }
-            }
+            setProperties(MpvSubtitleStyleMapper.properties(style))
         } catch (_: Exception) {}
     }
 
@@ -1476,14 +1427,7 @@ class MpvPlaybackEngine(
             )
 
             // 1. Scalar properties (zero latency)
-            resolved.scalarProperties.forEach { (key, value) ->
-                when (value) {
-                    is Int -> mpvClient.setPropertyInt(key, value)
-                    is Double -> mpvClient.setPropertyDouble(key, value)
-                    is Float -> mpvClient.setPropertyDouble(key, value.toDouble())
-                    is String -> mpvClient.setPropertyString(key, value)
-                }
-            }
+            setProperties(resolved.scalarProperties)
 
             // 2. Deband options & video filter commands
             resolved.debandOptions.forEach { (k, v) ->

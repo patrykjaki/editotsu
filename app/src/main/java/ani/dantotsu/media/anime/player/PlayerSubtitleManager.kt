@@ -103,45 +103,12 @@ class PlayerSubtitleManager(
         val engine = getEngine() ?: return
         val resolvedOrigin = origin ?: lastPlaybackOrigin
         lastPlaybackOrigin = resolvedOrigin
-        // Beta07 styling policy: streams default to Editotsu styling,
-        // torrents/downloads/local default to source styling. Centralized
-        // in SubtitleStylingStore; no source-type conditionals here.
-        val useSourceStyling = SubtitleStylingStore.shouldUseSource(resolvedOrigin)
-
-        if (useSourceStyling) {
-            engine.applySubtitleStyle(
-                SubtitleStyle(
-                    mode = SubtitleStyleMode.SOURCE,
-                    sourceScale = PrefManager.getVal<Float>(PrefName.SourceSubScale),
-                )
-            )
-        } else {
-            val fontSize = PrefManager.getVal<Int>(PrefName.FontSize).toFloat()
-            val textColor = PrefManager.getVal<Int>(PrefName.PrimaryColor)
-            val borderColor = PrefManager.getVal<Int>(PrefName.SecondaryColor)
-            val bgColor = PrefManager.getVal<Int>(PrefName.SubBackground)
-            val borderWidth = PrefManager.getVal<Float>(PrefName.SubStroke)
-            val bottomMargin = PrefManager.getVal<Float>(PrefName.SubBottomMargin).toInt()
-            // Family strings must be exact internal font names: with
-            // sub-font-provider=none mpv performs no fuzzy matching and a
-            // miss renders blank subtitles (see MpvSubtitleFonts).
-            val font = MpvSubtitleFonts.forIndex(PrefManager.getVal<Int>(PrefName.Font))
-            val fontFile = File(activity.filesDir, "fonts/${font.fileName}")
-
-            engine.applySubtitleStyle(
-                SubtitleStyle(
-                    mode = SubtitleStyleMode.CUSTOM,
-                    fontFamily = font.family,
-                    fontFile = if (fontFile.exists()) fontFile else null,
-                    fontSizeSp = fontSize,
-                    textColor = textColor,
-                    borderColor = borderColor,
-                    backgroundColor = bgColor,
-                    borderWidth = borderWidth,
-                    bottomMarginDp = bottomMargin
-                )
-            )
-        }
+        val style = SubtitleStylingStore.style(resolvedOrigin)
+        val font = MpvSubtitleFonts.forIndex(PrefManager.getVal<Int>(PrefName.Font))
+        val fontFile = File(activity.filesDir, "fonts/${font.fileName}")
+        engine.applySubtitleStyle(
+            if (style.mode == SubtitleStyleMode.CUSTOM && fontFile.exists()) style.copy(fontFile = fontFile) else style
+        )
     }
 
     fun setActiveServerSubtitle(sub: Subtitle?, explicitUserAction: Boolean = false) {

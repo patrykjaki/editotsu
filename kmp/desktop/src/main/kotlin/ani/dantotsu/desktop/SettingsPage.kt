@@ -65,6 +65,7 @@ import ani.dantotsu.R
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.screens.PlayerScreen
 import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 
@@ -72,6 +73,7 @@ import kotlin.math.roundToInt
 enum class Part(val label: Int, val icon: ImageVector) {
     APPEARANCE(R.string.settings_appearance, Icons.Palette),
     HOME(R.string.home_layout_show, Icons.Home),
+    PLAYER(R.string.settings_player, Icons.Play),
     EXTENSIONS(R.string.extensions, Icons.Extension),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
     ABOUT(R.string.about, Icons.Info),
@@ -85,24 +87,32 @@ fun SettingsPage(state: AppState) {
     LaunchedEffect(Unit) { state.artwork = null }
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd)) {
         var chosen by state::settingsPart
+        var words by remember { mutableStateOf("") }
         val calm = LocalCalm.current
         val density = LocalDensity.current
         if (maxWidth >= 640.dp) Row {
             Column(
                 Modifier.width(210.dp).padding(top = PAGE_TOP), Arrangement.spacedBy(2.dp),
-            ) { Text(text(R.string.settings), Modifier.padding(start = 10.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineMedium); Part.entries.forEach { PartRow(it, it == (chosen ?: Part.APPEARANCE), 38.dp) { chosen = it } } }
-            AnimatedContent(chosen ?: Part.APPEARANCE, Modifier.weight(1f), transitionSpec = { swap(calm, density) }) { part ->
-                CompositionLocalProvider(LocalPart provides this) { Details(part, state, back = null) }
+            ) { Text(text(R.string.settings), Modifier.padding(start = 10.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineMedium)
+                SmallField(words, text(R.string.search_settings), Modifier.padding(bottom = 10.dp)) { words = it }
+                Part.entries.forEach { PartRow(it, words.isBlank() && it == (chosen ?: Part.APPEARANCE), 38.dp) { words = ""; chosen = it } }
+            }
+            AnimatedContent((chosen ?: Part.APPEARANCE).takeIf { words.isBlank() }, Modifier.weight(1f), transitionSpec = { swap(calm, density) }) { part ->
+                CompositionLocalProvider(LocalPart provides this) { if (part != null) Details(part, state, back = null) else Found(words, Modifier.padding(start = 32.dp)) }
             }
         } else AnimatedContent(chosen, transitionSpec = { pageChange(if (targetState != null) 1 else -1, calm) }) { part ->
             if (part != null) CompositionLocalProvider(LocalPart provides this) { Details(part, state) { chosen = null } }
             else Column(Modifier.fillMaxSize().padding(top = PAGE_TOP), Arrangement.spacedBy(4.dp)) {
                 Text(text(R.string.settings), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
-                Part.entries.forEach { PartRow(it, false, 52.dp) { chosen = it } }
+                SmallField(words, text(R.string.search_settings), Modifier.padding(bottom = 8.dp)) { words = it }
+                if (words.isBlank()) Part.entries.forEach { PartRow(it, false, 52.dp) { chosen = it } } else Found(words, Modifier, top = 0.dp)
             }
         }
     }
 }
+
+@Composable
+private fun Found(words: String, place: Modifier, top: Dp = PAGE_TOP) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(place).widthIn(max = 720.dp).padding(top = top, bottom = 24.dp)) { FoundSettings(words) }
 
 @Composable
 private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit) {
@@ -128,6 +138,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
         when (part) {
             Part.APPEARANCE -> Appearance(state)
             Part.HOME -> HomeRows(state)
+            Part.PLAYER -> SettingRows(PlayerScreen)
             Part.EXTENSIONS -> Unit
             Part.ACCOUNT -> AccountPart(state)
             Part.ABOUT -> About()
@@ -165,11 +176,7 @@ private fun Appearance(state: AppState) {
     }
     Group {
         Line(text(R.string.settings_section_covers)) {
-            Row(Modifier.height(34.dp).clip(controlShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
-                Sign("−", state.zoom > 0.71f) { state.zoomBy(1 / 1.1f) }
-                Text("${(state.zoom * 100).roundToInt()} %", style = MaterialTheme.typography.titleSmall)
-                Sign("+", state.zoom < 1.79f) { state.zoomBy(1.1f) }
-            }
+            Steps("${(state.zoom * 100).roundToInt()} %", state.zoom > 0.71f, state.zoom < 1.79f) { state.zoomBy(if (it > 0) 1.1f else 1 / 1.1f) }
         }
         Divider()
         Line("Hover preview") { Toggle(state.hoverCards, state::showHoverCards) }

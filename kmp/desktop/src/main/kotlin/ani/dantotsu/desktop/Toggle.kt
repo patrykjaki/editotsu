@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -57,7 +59,8 @@ private const val STILL_MS = 80L
 @Composable
 fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
     if (LocalFluent.current) return FluentToggle(on, set)
-    if (!LocalMac.current) return Switch(on, set, Modifier.scale(0.8f))
+    // As wide and high as it is drawn, so that it ends where the other controls end.
+    if (!LocalMac.current) return Box(Modifier.size(42.dp, 26.dp), Alignment.Center) { Switch(on, set, Modifier.requiredSize(52.dp, 32.dp).scale(0.8f)) }
     val chrome = LocalChrome.current ?: return DrawnToggle(on, set)
     // The system's has one size, also in a small window.
     CompositionLocalProvider(LocalDensity provides (LocalWindowDensity.current ?: LocalDensity.current)) { SystemToggle(chrome, on, set) }

@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
@@ -159,8 +160,17 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
             }
             return@Sheet
         }
-        FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-            statuses.indices.forEach { StatusChip(statusName(statuses[it], media), it == status) { choose(it) } }
+        BoxWithConstraints {
+            // Three beside each other, and two where three long words don't fit.
+            val across = if (maxWidth >= 360.dp) 3 else 2
+            Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                statuses.indices.chunked(across).forEach { line ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        line.forEach { StatusChip(statusName(statuses[it], media), it == status, Modifier.weight(1f)) { choose(it) } }
+                        repeat(across - line.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
 
         fun reach(number: Int?) {
@@ -293,14 +303,14 @@ private fun Setting(name: String, content: @Composable () -> Unit) = Row(Modifie
 }
 
 @Composable
-private fun StatusChip(name: String, chosen: Boolean, choose: () -> Unit) {
+private fun StatusChip(name: String, chosen: Boolean, modifier: Modifier, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val back by animateColorAsState(if (chosen) colors.primary else colors.surfaceContainerHighest, fading())
     val front by animateColorAsState(if (chosen) colors.onPrimary else colors.onSurface, fading())
     val corner by animateDpAsState(if (chosen) 18.dp else 10.dp, moving())
     Box(
-        Modifier.pops(chosen, 0.08f).height(36.dp).clip(if (LocalFluent.current) controlShape else RoundedCornerShape(corner)).background(back)
-            .selectable(chosen, role = Role.RadioButton, onClick = choose).padding(horizontal = 16.dp), Alignment.Center,
+        modifier.pops(chosen, 0.08f).height(36.dp).clip(if (LocalFluent.current) controlShape else RoundedCornerShape(corner)).background(back)
+            .selectable(chosen, role = Role.RadioButton, onClick = choose).padding(horizontal = 8.dp), Alignment.Center,
     ) { Text(name, color = front, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
 }
 
@@ -336,7 +346,7 @@ private fun Amount(
 
 /** A round one that gives way as on the phone. */
 @Composable
-private fun SquishyButton(
+fun SquishyButton(
     icon: ImageVector, name: String, possible: Boolean, back: Color = MaterialTheme.colorScheme.secondaryContainer, front: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     size: Dp = 40.dp, press: () -> Unit,
 ) {
@@ -417,11 +427,6 @@ fun Line(name: String, content: @Composable () -> Unit) = Row(Modifier.fillMaxWi
     Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     content()
 }
-
-@Composable
-fun Sign(sign: String, possible: Boolean, onClick: () -> Unit) = Box(
-    Modifier.size(38.dp, 34.dp).clickable(possible, role = Role.Button, onClick = onClick), Alignment.Center,
-) { Text(sign, color = MaterialTheme.colorScheme.primary.copy(alpha = if (possible) 1f else 0.3f), style = MaterialTheme.typography.titleMedium) }
 
 @Composable
 fun Capsule(
