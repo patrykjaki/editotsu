@@ -58,6 +58,8 @@ import ani.dantotsu.torrent.TorrentRelayLink
 import ani.dantotsu.torrent.TorrentSwitch
 import ani.dantotsu.util.Logger
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -824,7 +826,32 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         ActiveVideoPipeline.detach(this)
         val old = synchronized(lock) { picture?.close(); picture = null; mpv.also { mpv = null } } ?: return
         old["pause"] = "yes"
-        // It waits for its threads, and this one has a page to draw.
-        kotlin.concurrent.thread(name = "mpv closes", isDaemon = true) { old.close() }
+        LeavingPlayers.close(old)
+    }
+}
+
+/**
+ * Players that are on their way out. The app's end waits for them, after its window is gone: on Windows a process that ends while mpv is
+ * being taken down stays there for good.
+ */
+private object LeavingPlayers {
+    private const val LONGEST_MS = 3_000L
+    private val threads = ConcurrentHashMap.newKeySet<Thread>()
+
+    init {
+        Runtime.getRuntime().addShutdownHook(Thread {
+            val until = System.nanoTime() + LONGEST_MS * 1_000_000
+            // At least one: join(0) would wait without an end.
+            threads.forEach { it.join(((until - System.nanoTime()) / 1_000_000).coerceAtLeast(1)) }
+        })
+    }
+
+    /** mpv waits for its threads, and the one that calls this has a page to draw. */
+    fun close(player: Mpv) {
+        val leaving = thread(name = "mpv closes", isDaemon = true, start = false) {
+            try { player.close() } finally { threads -= Thread.currentThread() }
+        }
+        threads += leaving
+        leaving.start()
     }
 }

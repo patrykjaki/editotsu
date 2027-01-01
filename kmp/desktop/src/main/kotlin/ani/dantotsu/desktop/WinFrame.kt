@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -39,12 +40,13 @@ import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
+import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, SENT, LEAVE, KEY }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, FOCUS, SEARCH }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -55,6 +57,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     private val tell = checkNotNull(call("tell", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS)))
     private var wide = false
     private var marked = -1
+
+    /** A press on a suggestion takes the keyboard from the field first. */
+    private val leavesField = Timer(200) { state.stopSuggesting() }.apply { isRepeats = false }
 
     /** Takes the keyboard back to the page, to its end if true. */
     internal var leaves: (Boolean) -> Unit = {}
@@ -79,7 +84,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     private fun hear(word: Word, number: Int, text: String) {
         when (word) {
             Word.READY -> {
-                send(Order.NAMES, text = listOf(R.string.back, R.string.menu, R.string.search).joinToString("\n") { text(it) })
+                send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.extensions_more_options), text(R.string.search), text(R.string.settings), "Fold sidebar", text(R.string.about)).joinToString("\n"))
                 ready(this)
             }
             Word.FAILED -> failed(number != 0)
@@ -90,6 +95,12 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
             }
             Word.BACK -> state.back()
             Word.FOLD -> state.foldSidebar()
+            Word.ABOUT -> state.openSettings(Part.ABOUT)
+            // Asked with an empty field on the results, it would leave them.
+            Word.TYPED -> { leavesField.stop(); if (number == 0 || text.isNotBlank() || state.tab != Tab.SEARCH) state.suggest(text) }
+            Word.LEFT -> leavesField.restart()
+            // Its place says something only about the list it was in.
+            Word.TAKEN -> if (text == "$lists" && state.suggestions === offered) state.take(number)
             Word.SENT -> state.searchAnywhere(text)
             Word.LEAVE -> leaves(number != 0)
             Word.KEY -> press(number)
@@ -129,11 +140,11 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     }
 
     override fun account(account: Account?) {
-        val rows = listOf(row(Frame.ACCOUNT, Icons.Person, account?.name ?: text(R.string.account_login)), row(Frame.SETTINGS, Icons.Settings, text(R.string.settings)))
+        val rows = listOf(row(Frame.ACCOUNT, Icons.Person, account?.name ?: text(R.string.account_login), account?.picture), row(Frame.SETTINGS, Icons.Settings, text(R.string.settings)))
         send(Order.FOOTER, text = "\n" + rows.joinToString("\n"))
     }
 
-    private fun row(number: Int, icon: ImageVector, name: String) = "$number\t${glyph(icon)}\t$name"
+    private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"
 
     override fun count(tab: Tab, number: Int) = send(Order.COUNT, tab.ordinal, "$number")
 
@@ -143,7 +154,20 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         send(Order.BACK, if (canGoBack) 1 else 0)
     }
 
-    override fun suggest(suggestions: List<Suggestion>) {}
+    /** The list the sidebar shows, and how many there were up to it. */
+    private var offered = emptyList<Suggestion>()
+    private var lists = 0
+
+    override fun suggest(suggestions: List<Suggestion>) {
+        offered = suggestions
+        send(Order.SUGGEST, ++lists, suggestions.joinToString("\n") {
+            val icon = if (it.searchedBefore) Icons.Time else Icons.Search
+            listOf("${glyph(icon)}", it.label, it.about().orEmpty(), it.title?.cover.orEmpty()).joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") }
+        })
+    }
+
+    /** What stands in the search field. */
+    fun words(words: String) = send(Order.WORDS, text = words)
 
     /** The page draws the button of its panel itself. */
     override fun panel(of: PanelOf?) {}
@@ -151,8 +175,11 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     /** [dark] follows what is on screen. */
     override fun appearance(mode: Int) {}
 
-    /** What shows for a moment where the sidebar was, until the page has drawn itself there. It would be white. */
-    override fun tint(colours: ColorScheme) = paint(window.contentPane, java.awt.Color(colours.base.toArgb()))
+    override fun tint(colours: ColorScheme) {
+        send(Order.TINT, colours.primary.toArgb(), if (colours.surface == Color.Black) "black" else "")
+        // What shows for a moment where the sidebar was, until the page has drawn itself there. It would be white.
+        paint(window.contentPane, java.awt.Color(colours.base.toArgb()))
+    }
 
     private fun paint(part: Component, behind: java.awt.Color) {
         part.background = behind
@@ -180,6 +207,7 @@ fun RoomForSidebar(state: AppState, frame: WinFrame?, width: Dp) {
     val pixels = with(density) { width.roundToPx() }
     LaunchedEffect(frame, hasRoom, state.foldedSidebar) { frame?.fold(state.foldedSidebar, hasRoom) }
     LaunchedEffect(frame, pixels) { frame?.width(pixels) }
+    LaunchedEffect(frame, state.tab, state.query) { frame?.words(if (state.tab == Tab.SEARCH) state.query else "") }
     DisposableEffect(frame) { onDispose { frame?.width(0) } }
     val focus = LocalFocusManager.current
     val here = remember { FocusRequester() }
