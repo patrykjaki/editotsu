@@ -1,0 +1,63 @@
+# The Windows installer, built and then tried on a computer that has never seen the app. It makes no release.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example 2.0.0-alpha01"
+        default: "2.0.0"
+        required: true
+  push:
+    branches: ["windows/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Bash can't read scripts with the line ends of Windows.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Java, libmpv and NSIS from the last time
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: kmp/windows/installer/cache
+          key: windows-parts-${{ hashFiles('kmp/windows/installer/parts.env') }}
+      - name: Android's classes, which the app is built against
+        run: |
+          [ -f "$ANDROID_HOME/platforms/android-36/android.jar" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat" "platforms;android-36"
+      - name: Build
+        env:
+          VERSION: ${{ inputs.version || '2.0.0' }}
+        run: bash kmp/windows/installer/build.sh "-PappVersion=$VERSION" --console=plain
+      - name: Install, start, update and remove
+        shell: powershell
+        run: |
+          kmp\windows\installer\check.ps1 (Get-Item kmp\windows\installer\out\*-setup.exe).FullName
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Editotsu-windows-x64-setup
+          path: kmp/windows/installer/out/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0

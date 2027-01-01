@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf out
-"${DOTNET:-dotnet}" publish Editotsu.csproj -c Release -p:Platform=x64 -o out/program
+# The installer gives a version.
+"${DOTNET:-dotnet}" publish Editotsu.csproj -c Release -p:Platform=x64 -o out/program ${EDITOTSU_VERSION:+-p:Version=$EDITOTSU_VERSION -p:FileVersion=$EDITOTSU_NUMBERS}
 (cd .. && ./gradlew :desktop:windowsZip "$@")
 unzip -q ../desktop/build/Editotsu-windows-test.zip -d out
 cp -r out/program/. out/Editotsu/
