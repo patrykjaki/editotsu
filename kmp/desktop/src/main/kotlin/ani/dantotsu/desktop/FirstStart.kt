@@ -65,7 +65,7 @@ internal fun FirstStart(state: AppState, dismiss: () -> Unit, initial: SetupStep
             }
             SetupStep.REPOSITORIES -> SetupRepositories()
             SetupStep.DONE -> Group {
-                listOf(Part.HOME, Part.PLAYER, Part.READER, Part.SOURCES).forEachIndexed { index, part ->
+                listOf(Part.HOME, Part.PLAYER, Part.READER, Part.SOURCES, Part.FAQ).forEachIndexed { index, part ->
                     if (index > 0) Divider()
                     Line(text(part.label), part.icon) {
                         Round(Icons.Settings, text(part.label)) { dismiss(); state.openSettings(part) }

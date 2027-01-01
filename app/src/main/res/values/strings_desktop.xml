@@ -1,0 +1,12 @@
+<resources>
+    <string name="desktop_faq_intro">Editotsu is an anime and manga library based on Dantotsu. You can browse without an account or sign in with AniList to see your lists and progress.</string>
+    <string name="desktop_faq_sources">Open Settings › Extensions. Choose Anime, Manga or Novel, open the repository manager, and add a repository you trust. Review the confirmation before adding it. Available extensions appear in the same section.</string>
+    <string name="desktop_faq_backup_question">How do I back up or restore my settings?</string>
+    <string name="desktop_faq_backup">Open Settings › Data and storage › Backups. Choose Back up to save a file, or Restore to review a backup before applying it. You can also restore a backup on the first setup screen.</string>
+    <string name="desktop_faq_download">Use Download in the player for a direct video file, or right-click a chapter to download it. Open Settings › Downloads to check the queue, retry a failed transfer or open a saved copy. Video downloads include embedded tracks only.</string>
+    <string name="desktop_faq_songs">Open Songs on an anime page. Choose video or audio, then select an opening or ending. Use the version menu to change the recording. The heart saves a favourite. The download button saves a local copy in Settings › Downloads.</string>
+    <string name="desktop_faq_match">Open Watch or Read and choose Wrong title? under the source selector. Search for the title and select the correct edition.</string>
+    <string name="desktop_faq_skip">Check Skip segments in Settings › Player. The buttons appear only when timestamps are available for the episode.</string>
+    <string name="desktop_faq_login">Open Settings › Account and choose Sign in with AniList. Finish in your browser and allow it to return to Editotsu. If the login expires, start again from the app.</string>
+    <string name="desktop_faq_keys">Use the arrow keys to move between covers. Press Return to open a title. In the player, press Space to pause or resume.</string>
+</resources>

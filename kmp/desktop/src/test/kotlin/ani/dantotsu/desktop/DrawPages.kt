@@ -100,7 +100,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) == "preferences") Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help")) Turns else kotlin.coroutines.EmptyCoroutineContext
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -219,6 +219,21 @@ fun main(args: Array<String>) {
         val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)
         val comments = CommentsState(media, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         draw("comments", 1100, 400, frames = 20) { LazyColumn { comments(comments, state) } }
+        exitProcess(0)
+    }
+
+    if (args.getOrNull(2) == "help") {
+        for (mode in listOf(Look.DARK, Look.LIGHT)) {
+            state.change(look.copy(mode = mode))
+            for (part in listOf(Part.FAQ, Part.CONTRIBUTORS)) {
+                state.settingsPart = part
+                draw("help-$mode-$part", if (mode == Look.LIGHT) 720 else 1100, 900, frames = 20) { SettingsPage(state) }
+            }
+        }
+        draw("answer", 560, 600, frames = 12) {
+            androidx.compose.foundation.layout.Column { DesktopFaq("songs") }
+        }
+        draw("done", 520, 530, frames = 12) { FirstStart(state, {}, SetupStep.DONE) }
         exitProcess(0)
     }
 

@@ -19,6 +19,7 @@ object Icons {
     val Calendar by icon("ic_round_calendar_today_24")
     val Back by icon("ic_round_arrow_back_ios_new_24")
     val Star by icon("ic_round_star_24")
+    val Help by icon("ic_round_help_24")
     val Info by icon("ic_round_info_24")
     val Link by icon("format_link_24")
     val Browser by icon("ic_round_open_in_new_24")

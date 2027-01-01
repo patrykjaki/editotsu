@@ -105,6 +105,8 @@ enum class Part(val label: Int, val icon: ImageVector) {
     COMMENTS(R.string.comments, Icons.Feed),
     DOWNLOADS(R.string.downloads, Icons.Download),
     DATA(R.string.label_data_storage, Icons.Folder),
+    FAQ(R.string.faq, Icons.Help),
+    CONTRIBUTORS(R.string.devs, Icons.Person),
     ABOUT(R.string.about, Icons.Info),
 }
 
@@ -195,6 +197,8 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.PRIVACY -> PrivacyPart(state)
             Part.COMMENTS -> CommentsPart()
             Part.DATA -> SettingRows(DataHere)
+            Part.FAQ -> DesktopFaq()
+            Part.CONTRIBUTORS -> ContributorList()
             Part.ABOUT -> About()
         }
     }

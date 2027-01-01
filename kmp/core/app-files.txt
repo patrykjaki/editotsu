@@ -46,6 +46,7 @@ ani/dantotsu/connections/anilist/api/User.kt
 ani/dantotsu/connections/comments/CommentsAPI.kt
 ani/dantotsu/connections/comments/CommentsOptIn.kt
 ani/dantotsu/connections/crashlytics/CrashlyticsInterface.kt
+ani/dantotsu/connections/github/Contributors.kt
 ani/dantotsu/connections/mal/JikanQueries.kt
 ani/dantotsu/connections/mal/MAL.kt
 ani/dantotsu/connections/mal/MALKeystore.kt
@@ -232,6 +233,7 @@ ani/dantotsu/sections/RowList.kt
 ani/dantotsu/sections/SectionOrder.kt
 ani/dantotsu/settings/CurrentNovelReaderSettings.kt
 ani/dantotsu/settings/CurrentReaderSettings.kt
+ani/dantotsu/settings/Developer.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt
 ani/dantotsu/settings/RepositoryAddress.kt
