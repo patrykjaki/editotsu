@@ -32,7 +32,7 @@ class NewsRowsTest {
         val day = 24L * 60 * 60 * 1000
         val cal = Calendar.getInstance().apply { clear(); set(2026, Calendar.NOVEMBER, 18, 12, 0) }
         val now = cal.timeInMillis
-        fun item(t: Long?) = MediaDetailsViewModel.NewsItem("t", "u", t?.let { Date(it) })
+        fun item(t: Long?) = NewsItem("t", "u", t?.let { Date(it) })
         val rows = newsRows(
             listOf(item(now - 40 * day), item(null), item(now - day), item(now - 20 * day), item(now - 15 * day)),
             now,

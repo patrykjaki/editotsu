@@ -39,6 +39,7 @@ object Icons {
     }
     val Spoiler by icon("format_spoiler_24")
     val Feed by icon("ic_round_comment_24")
+    val News by icon("ic_round_article_24")
     val Alerts by icon("ic_round_notifications_24")
     val Edit by icon("ic_round_edit_note_24")
     val Add by icon("ic_round_add_circle_24")

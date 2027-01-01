@@ -56,12 +56,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.MediaInfoFormatter
 import ani.dantotsu.media.WatchOrder
 import ani.dantotsu.media.WatchOrderItem
 import ani.dantotsu.media.WatchOrderRow
+import ani.dantotsu.media.mangaupdates.AdaptationSeasons
+import ani.dantotsu.media.mangaupdates.MangaAnimeUtil
 import ani.dantotsu.media.otherTitles
 import ani.dantotsu.media.rankingWords
 import ani.dantotsu.media.spoilerChipRevealed
@@ -71,6 +74,7 @@ import ani.dantotsu.media.watchOrderLabel
 import ani.dantotsu.media.watchOrderMeta
 import ani.dantotsu.media.watchOrderRows
 import ani.dantotsu.media.watchOrderShortNames
+import ani.dantotsu.profile.User
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
@@ -93,6 +97,11 @@ private fun TitleFacts(media: Media, state: AppState) {
     val browser = LocalUriHandler.current
     val kind = if (media.manga != null) Kind.MANGA else Kind.ANIME
     val anime = media.anime
+    LaunchedEffect(media.id, state.titleParts) {
+        if (media.manga != null && InfoSection.ADAPTATION in state.titleParts && state.adaptations[media.id] == null) {
+            state.loadAdaptation(media)
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = EDGE, top = 8.dp, end = EDGE, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item("facts") {
             val author = (anime?.author ?: media.manga?.author)?.takeIf { !it.name.isNullOrBlank() }
@@ -132,6 +141,43 @@ private fun TitleFacts(media: Media, state: AppState) {
         }
         state.titleParts.forEach { part ->
             when (part) {
+                InfoSection.ADAPTATION -> {
+                    val adaptation = (state.adaptations[media.id] as? Load.Done)?.value
+                    if (media.manga != null && adaptation != null && adaptation.hasAdaptation) item("adaptation") {
+                        Part(R.string.anime_adaptation) { AdaptationNotes(adaptation) }
+                    }
+                }
+                InfoSection.FOLLOWING -> {
+                    val base = media.users.orEmpty()
+                    if (base.isNotEmpty() && state.account != null) item("following") {
+                        val users = remember(base, state.mine[media.id], state.account, media.id) {
+                            val list = ArrayList(base)
+                            val mine = state.mine[media.id]
+                            val myStatus = mine?.status ?: media.userStatus
+                            val myId = Anilist.userid
+                            if (myId != null && myStatus != null) {
+                                list.add(
+                                    0,
+                                    User(
+                                        id = myId,
+                                        name = text(R.string.you),
+                                        pfp = state.account?.picture ?: Anilist.avatar,
+                                        banner = "",
+                                        status = myStatus,
+                                        score = (mine?.score ?: media.userScore).toFloat(),
+                                        progress = mine?.progress ?: media.userProgress,
+                                        totalEpisodes = media.anime?.totalEpisodes ?: media.manga?.totalChapters,
+                                        nextAiringEpisode = media.anime?.nextAiringEpisode,
+                                    ),
+                                )
+                            }
+                            list
+                        }
+                        Part(R.string.following) {
+                            Folded(users) { user -> FollowerRow(user, media, state) }
+                        }
+                    }
+                }
                 InfoSection.RANKINGS -> {
                     val ranks = media.rankings.orEmpty()
                     if (ranks.isNotEmpty()) item("rankings") {
@@ -180,6 +226,93 @@ private fun TitleFacts(media: Media, state: AppState) {
 }
 
 private val EDGE = 20.dp
+
+/** "Vol 1–7 · Ch 1–58", "Ch 126 onward", or whatever part of that is known. */
+private fun adaptationSpan(season: AdaptationSeasons.Season): String {
+    fun range(from: String?, to: String?): String? = when {
+        from != null && to != null && from != to -> "$from\u2013$to"
+        else -> from ?: to
+    }
+    val vol = range(season.start?.volume, season.end?.volume)?.let { text(R.string.adaptation_volume, it) }
+    val ch = range(season.start?.chapter, season.end?.chapter)?.let { text(R.string.adaptation_chapter, it) }
+    val span = listOfNotNull(vol, ch).joinToString(" · ")
+    return if (season.ongoing && span.isNotEmpty()) text(R.string.adaptation_onward, span) else span
+}
+
+@Composable
+private fun AdaptationNotes(adaptation: MangaAnimeUtil.AnimeAdaptation) {
+    val seasons = remember(adaptation) { AdaptationSeasons.parse(adaptation.animeStart, adaptation.animeEnd) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (AdaptationSeasons.unreadable(seasons)) {
+            adaptation.animeStart?.takeIf { it.isNotBlank() }?.let { AdaptationRow(text(R.string.adaptation_start), it) }
+            adaptation.animeEnd?.takeIf { it.isNotBlank() }?.let { AdaptationRow(text(R.string.adaptation_end), it) }
+        } else {
+            seasons.forEach { season ->
+                val seasonLabel = season.label
+                val label = when {
+                    seasonLabel == null -> text(R.string.adaptation_anime)
+                    seasonLabel.all(Char::isDigit) -> text(R.string.adaptation_season, seasonLabel)
+                    else -> seasonLabel
+                }
+                adaptationSpan(season).takeIf { it.isNotEmpty() }?.let { AdaptationRow(label, it) }
+            }
+            AdaptationSeasons.readFrom(seasons)?.let {
+                AdaptationRow(text(R.string.adaptation_read_from), text(R.string.adaptation_chapter, it), accent = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdaptationRow(label: String, value: String, accent: Boolean = false) {
+    Row(
+        Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { windowSystem.copy(value) }.padding(vertical = 2.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            value,
+            color = if (accent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (accent) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun FollowerRow(user: User, media: Media, state: AppState) {
+    val colors = MaterialTheme.colorScheme
+    val score = (user.score ?: 0f) / 10.0
+    Row(
+        Modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openProfile(user.id, user.name, user.pfp) }.padding(vertical = 6.dp, horizontal = 4.dp),
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically,
+    ) {
+        if (user.pfp != null) {
+            Small(user.pfp, 36.dp, 36.dp, CircleShape)
+        } else {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(colors.surfaceContainerHighest), Alignment.Center) {
+                Icon(Icons.Person, contentDescription = null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(user.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            user.status?.takeIf { it.isNotBlank() }?.let { raw ->
+                Text(statusName(raw, media), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("${user.progress ?: 0} / ${user.totalEpisodes ?: "~"}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            if (score > 0.0) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Star, contentDescription = null, Modifier.size(13.dp), tint = colors.primary)
+                    Text("%.1f".format(score), color = colors.onSurface, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
 
 private class Fact(val name: Int, val value: String, val strong: Boolean, val open: (() -> Unit)?)
 

@@ -44,6 +44,9 @@ import ani.dantotsu.connections.anilist.api.User
 import ani.dantotsu.connections.anilist.api.UserAvatar
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.NewsItem
+import ani.dantotsu.media.manga.Manga
+import ani.dantotsu.media.mangaupdates.MangaAnimeUtil
 import ani.dantotsu.animethemes.*
 import androidx.compose.foundation.lazy.LazyColumn
 import ani.dantotsu.media.anime.Anime
@@ -105,7 +108,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk")) Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info")) Turns else kotlin.coroutines.EmptyCoroutineContext
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -118,6 +121,70 @@ fun main(args: Array<String>) {
         to.resolve("$name.png").writeBytes(checkNotNull(picture.encodeToData()).bytes)
         scene.close()
         println("drew $name")
+    }
+
+    if (args.getOrNull(2) == "title-info") {
+        val cover = File(args[1], "poster-info.png").apply { writeBytes(testCover(31)) }.absolutePath
+        val banner = File(args[1], "banner-info.png").apply { writeBytes(testCover(32)) }.absolutePath
+        val followers = arrayListOf(
+            ani.dantotsu.profile.User(id = 10, name = "Aoi", pfp = cover, banner = "", status = "CURRENT", score = 90f, progress = 64, totalEpisodes = 140),
+            ani.dantotsu.profile.User(id = 11, name = "Ren", pfp = null, banner = "", status = "COMPLETED", score = 0f, progress = 140, totalEpisodes = 140),
+            ani.dantotsu.profile.User(id = 12, name = "Sora", pfp = banner, banner = "", status = "PLANNING", score = 0f, progress = 0, totalEpisodes = 140),
+        )
+        val manga = Media(
+            manga = Manga(totalChapters = 140, totalVolumes = 15),
+            id = 501,
+            name = "Flowers After Rain",
+            nameRomaji = "Ame no Ato no Hana",
+            userPreferredName = "Flowers After Rain",
+            isAdult = false,
+            status = "RELEASING",
+            cover = cover,
+            banner = banner,
+            meanScore = 84,
+            popularity = 12400,
+            favourites = 1890,
+            format = "MANGA",
+            description = "A quiet story about two friends rebuilding an old bookshop by the harbor.",
+            genres = arrayListOf("Drama", "Slice of Life"),
+            users = followers,
+            relations = arrayListOf(),
+        )
+        state.put("account", Account("Reader", cover, null, 20, 12))
+        state.details[manga.id] = Load.Done(manga)
+        state.mine[manga.id] = Mine(manga)
+        state.adaptations[manga.id] = Load.Done(
+            MangaAnimeUtil.AnimeAdaptation(
+                hasAdaptation = true,
+                animeStart = "Vol 1, Chap 1 (S1) / Vol 7, Chap 59 (S2)",
+                animeEnd = "Vol 7, Chap 58 (S1) / Vol 12, Chap 104 (S2)",
+            ),
+        )
+        val now = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        state.news[manga.id] = Load.Done(
+            listOf(
+                NewsItem("\"Flowers After Rain\" Season 3 Announced with Teaser Visual", "https://www.animenewsnetwork.com/news/2027-01-01/season-3", java.util.Date(now - 3 * 60 * 60 * 1000)),
+                NewsItem("Official PV 2 Released", "https://www.youtube.com/watch?v=dQw4w9WgXcQ", java.util.Date(now - 2 * day)),
+                NewsItem("Author shares new harbor illustration for volume 15", "https://x.com/official/status/12345", java.util.Date(now - 40 * day)),
+                NewsItem("Special anthology booklet announced", "https://natalie.mu/comic/news/999", null),
+            ),
+        )
+        // Sections for manga: CHAPTERS(0), COMMENTS(1), NEWS(2), CAST(3), RELATED(4)
+        state.sections[manga.id] = 2
+        if (!state.panel.isOpen(PanelOf.TITLE)) state.panel.toggle(PanelOf.TITLE)
+        draw("title-info-dark", 1440, 900, frames = 25) { TitlePage(state, Opened.Title(manga, "test")) }
+        state.change(look.copy(mode = Look.LIGHT))
+        draw("title-info-light", 1440, 900, frames = 25) { TitlePage(state, Opened.Title(manga, "test")) }
+
+        // Empty / failed news and absent adaptation + signed-out followers
+        state.news[manga.id] = Load.Failed("offline")
+        state.adaptations[manga.id] = Load.Done(MangaAnimeUtil.AnimeAdaptation(hasAdaptation = false))
+        state.put("account", null)
+        draw("title-info-empty-light", 1440, 900, frames = 20) { TitlePage(state, Opened.Title(manga, "test")) }
+        state.change(look)
+        draw("title-info-empty-dark", 1440, 900, frames = 20) { TitlePage(state, Opened.Title(manga, "test")) }
+        exitProcess(0)
     }
 
     if (args.getOrNull(2) == "bulk") {

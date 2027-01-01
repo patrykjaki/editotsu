@@ -97,8 +97,8 @@ private fun saveHomeRows(rows: RowList<Int>) {
 
 /** The parts of a title's page that there are here; the saved order has the phone's others as well. */
 private val TITLE_PARTS = setOf(
-    InfoSection.DESCRIPTION, InfoSection.OTHER_TITLES, InfoSection.TRAILER, InfoSection.GENRES, InfoSection.TAGS, InfoSection.RANKINGS, InfoSection.LINKS,
-    InfoSection.RELATIONS, InfoSection.CHARACTERS, InfoSection.STAFF, InfoSection.RECOMMENDED, InfoSection.WATCH_ORDER,
+    InfoSection.ADAPTATION, InfoSection.DESCRIPTION, InfoSection.OTHER_TITLES, InfoSection.FOLLOWING, InfoSection.TRAILER, InfoSection.GENRES, InfoSection.TAGS, InfoSection.RANKINGS, InfoSection.LINKS,
+    InfoSection.WATCH_ORDER, InfoSection.NEWS, InfoSection.REVIEWS, InfoSection.RELATIONS, InfoSection.CHARACTERS, InfoSection.STAFF, InfoSection.RECOMMENDED,
 )
 
 /** The phone's sheet for the parts of a title's page. */

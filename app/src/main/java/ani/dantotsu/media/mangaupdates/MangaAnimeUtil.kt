@@ -1,26 +1,16 @@
 package ani.dantotsu.media.mangaupdates
 
-import android.annotation.SuppressLint
-import android.os.Handler
-import android.os.Looper
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import ani.dantotsu.client
-import ani.dantotsu.currActivity
 import ani.dantotsu.media.Media
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import okhttp3.Headers
-import okhttp3.Request
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.regex.Pattern
-import kotlin.coroutines.resume
 
 object MangaAnimeUtil {
 

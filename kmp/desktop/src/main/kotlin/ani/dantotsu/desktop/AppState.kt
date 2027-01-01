@@ -50,8 +50,11 @@ import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
 import ani.dantotsu.media.SearchStatePolicy
 import ani.dantotsu.media.Studio
+import ani.dantotsu.media.NewsItem
 import ani.dantotsu.media.WatchOrder
 import ani.dantotsu.media.WatchOrderItem
+import ani.dantotsu.media.mangaupdates.MangaAnimeUtil
+import ani.dantotsu.media.mediaNews
 import ani.dantotsu.media.anime.Stream
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.isUnlinkedPlayback
@@ -998,6 +1001,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         details.clear()
         inGenre.clear()
         watchOrders.clear()
+        news.clear()
+        adaptations.clear()
         feeds.clear()
         profiles.clear()
         stats.clear()
@@ -1183,6 +1188,18 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     val watchOrders = mutableStateMapOf<Int, Load<List<WatchOrder>>>()
 
     fun loadWatchOrder(media: Media) = load({ watchOrders[media.id] = if (it is Load.Failed) Load.Failed(text(R.string.watch_order_failed)) else it }) { watchOrders(media) }
+
+    /** News items for a title, by its id. */
+    val news = mutableStateMapOf<Int, Load<List<NewsItem>>>()
+
+    fun loadNews(media: Media) = load({ news[media.id] = it }) { mediaNews(media) }
+
+    /** Anime adaptation notes for a manga title, by its id. */
+    val adaptations = mutableStateMapOf<Int, Load<MangaAnimeUtil.AnimeAdaptation>>()
+
+    fun loadAdaptation(media: Media) = load({ adaptations[media.id] = it }) {
+        MangaAnimeUtil.getAnimeAdaptation(MangaAnimeUtil.getSeriesFromMedia(media))
+    }
 
     fun loadDetails(media: Media) = load({
         details[media.id] = it

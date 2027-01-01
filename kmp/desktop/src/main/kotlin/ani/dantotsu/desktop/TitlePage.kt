@@ -25,13 +25,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import ani.dantotsu.connections.anilist.api.Query
+import ani.dantotsu.media.NewsItem
+import ani.dantotsu.media.NewsKind
+import ani.dantotsu.media.NewsPreviews
+import ani.dantotsu.media.NewsRow
+import ani.dantotsu.media.newsKind
+import ani.dantotsu.media.newsRows
+import ani.dantotsu.media.newsSite
+import ani.dantotsu.media.newsTitleWithoutShow
+import ani.dantotsu.media.youtubeId
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.snackString
+import coil3.compose.AsyncImage
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jsoup.parser.Parser
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -87,7 +108,8 @@ private fun Page(state: AppState, opened: Opened.Title) {
         Section.CHAPTERS -> media.manga != null
         Section.SONGS -> media.anime != null
         Section.COMMENTS -> true
-        Section.REVIEWS -> !full?.review.isNullOrEmpty()
+        Section.NEWS -> InfoSection.NEWS in state.titleParts
+        Section.REVIEWS -> InfoSection.REVIEWS in state.titleParts && !full?.review.isNullOrEmpty()
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
@@ -98,6 +120,9 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
         val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads) else null
         val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
+        LaunchedEffect(full?.id, section) {
+            if (full != null && section == Section.NEWS && state.news[full.id] == null) state.loadNews(full)
+        }
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Banner(media.banner ?: media.cover, 360.dp, list) {
@@ -134,6 +159,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 Section.CHAPTERS -> { chapters?.let { chapters(it) }; novel?.let { novelChapters(it) } }
                 Section.SONGS -> songsState?.let { songs(it) }
                 Section.COMMENTS -> commentsState?.let { comments(it, state) }
+                Section.NEWS -> newsSection(full, state)
                 Section.REVIEWS -> {
                     val reviews = full.review.orEmpty()
                     items(reviews, { it.id }) { review -> ReviewCard(review, state) }
@@ -222,9 +248,140 @@ private enum class Section(val label: Int) {
     CHAPTERS(R.string.chaps),
     SONGS(R.string.nav_themes),
     COMMENTS(R.string.comments),
+    NEWS(R.string.news),
     REVIEWS(R.string.reviews),
     CAST(R.string.characters),
     RELATED(R.string.relations),
+}
+
+private fun LazyListScope.newsSection(media: Media, state: AppState) {
+    when (val load = state.news[media.id]) {
+        null, Load.Loading -> item("news-loading") {
+            Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Working() }
+        }
+        is Load.Failed -> item("news-empty") {
+            Text(text(R.string.no_news_found), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        is Load.Done -> {
+            val items = load.value
+            if (items.isEmpty()) {
+                item("news-empty") {
+                    Text(text(R.string.no_news_found), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                return
+            }
+            val now = System.currentTimeMillis()
+            val rows = newsRows(items, now)
+            val showNames = listOfNotNull(media.name, media.nameRomaji, media.nameMAL, media.userPreferredName)
+            val fallback = media.banner ?: media.cover
+            itemsIndexed(rows, key = { index, row ->
+                when (row) {
+                    is NewsRow.Header -> "news-h-${row.year}-${row.month}"
+                    is NewsRow.Entry -> "news-e-$index-${row.item.url}"
+                }
+            }) { _, row ->
+                when (row) {
+                    is NewsRow.Header -> Text(
+                        newsHeaderText(row),
+                        Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp, bottom = 6.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    is NewsRow.Entry -> NewsCard(row.item, showNames, fallback, now)
+                }
+            }
+        }
+    }
+}
+
+private fun newsHeaderText(row: NewsRow.Header): String {
+    val month = row.month
+    return when {
+        month == null -> text(R.string.news_this_week)
+        row.year < 0 -> text(R.string.news_undated)
+        else -> {
+            val cal = Calendar.getInstance().apply { clear(); set(row.year, month, 1) }
+            SimpleDateFormat("LLLL yyyy", Locale.getDefault()).format(cal.time)
+                .replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        }
+    }
+}
+
+private fun newsDateText(timeMs: Long, nowMs: Long): String {
+    val diffMs = (nowMs - timeMs).coerceAtLeast(0L)
+    val weekMs = 7L * 24 * 60 * 60 * 1000
+    if (diffMs < weekMs) {
+        val minutes = (diffMs / 60_000L).toInt()
+        return when {
+            minutes < 1 -> text(R.string.time_just_now)
+            minutes < 60 -> count(R.plurals.time_minutes_ago, minutes)
+            minutes < 24 * 60 -> count(R.plurals.time_hours_ago, minutes / 60)
+            else -> count(R.plurals.time_days_ago, minutes / (24 * 60))
+        }
+    }
+    return SimpleDateFormat("MMM d", Locale.getDefault()).format(java.util.Date(timeMs))
+}
+
+@Composable
+private fun NewsCard(item: NewsItem, showNames: List<String>, fallbackImage: String?, nowMs: Long) {
+    val colors = MaterialTheme.colorScheme
+    val title = remember(item.title, showNames) { newsTitleWithoutShow(Parser.unescapeEntities(item.title, false), showNames) }
+    val meta = remember(item.url, item.date, nowMs) {
+        val site = newsSite(item.url)
+        val date = item.date?.time?.let { newsDateText(it, nowMs) }
+        listOfNotNull(site.ifEmpty { null }, date).joinToString(" · ")
+    }
+    val kind = remember(item.url) { newsKind(item.url) }
+    val videoId = remember(item.url, kind) { if (kind == NewsKind.VIDEO) youtubeId(item.url) else null }
+    var preview by remember(item.url) { mutableStateOf(NewsPreviews.cached(item.url)?.takeIf { it.isNotEmpty() }) }
+    LaunchedEffect(item.url, videoId) {
+        if (videoId == null && preview == null && NewsPreviews.cached(item.url) == null && item.url.startsWith("http")) {
+            val found = withContext(Dispatchers.IO) { NewsPreviews.fetch(item.url) }
+            if (found != null) preview = found
+        }
+    }
+    val kindIcon = when (kind) {
+        NewsKind.VIDEO -> Icons.PlayArrow
+        NewsKind.POST -> Icons.Feed
+        NewsKind.ARTICLE -> Icons.News
+    }
+    val imageUrl = when {
+        videoId != null -> "https://i.ytimg.com/vi/$videoId/mqdefault.jpg"
+        preview != null -> preview
+        else -> fallbackImage
+    }
+    val showOverlayIcon = videoId != null || (preview == null && fallbackImage != null)
+
+    Row(
+        Modifier.padding(start = pageStart, end = pageEnd, bottom = 8.dp).fillMaxWidth()
+            .card()
+            .clickable(enabled = item.url.isNotEmpty(), role = Role.Button) { openLinkInBrowser(item.url) },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(10.dp)).background(colors.surfaceContainerHighest),
+            Alignment.Center,
+        ) {
+            if (imageUrl != null) {
+                AsyncImage(picture(imageUrl, 240, 135), contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (showOverlayIcon) {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), Alignment.Center) {
+                        Icon(kindIcon, contentDescription = null, Modifier.size(22.dp), tint = Color.White)
+                    }
+                }
+            } else {
+                Icon(kindIcon, contentDescription = null, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (meta.isNotEmpty()) {
+                Text(meta, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable

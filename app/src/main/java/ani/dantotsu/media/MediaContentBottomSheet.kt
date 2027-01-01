@@ -75,7 +75,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
         // If items were already provided, display immediately
         val passedWatchOrderItems: ArrayList<WatchOrderItem>? =
             arguments?.getSerialized(ARG_ITEMS)
-        val passedNewsItems: ArrayList<MediaDetailsViewModel.NewsItem>? =
+        val passedNewsItems: ArrayList<NewsItem>? =
             arguments?.getSerialized(ARG_ITEMS)
 
         if (mode == MODE_WATCH_ORDER && !passedWatchOrderItems.isNullOrEmpty()) {
@@ -179,7 +179,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
         displayWatchOrder(order.items, media)
     }
 
-    private fun displayNews(items: List<MediaDetailsViewModel.NewsItem>) {
+    private fun displayNews(items: List<NewsItem>) {
         binding.repliesEmpty.visibility = View.GONE
         binding.repliesRecyclerView.visibility = View.VISIBLE
         val media: Media? = startMedia ?: model.getMedia().value
@@ -340,7 +340,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
     }
 
     private inner class NewsAdapter(
-        items: List<MediaDetailsViewModel.NewsItem>,
+        items: List<NewsItem>,
         private val showNames: List<String>,
         /** The show's art, for entries whose page has no picture of its own. */
         private val fallbackImage: String?,
@@ -382,7 +382,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
             }
         }
 
-        private fun bindEntry(b: ItemNewsBinding, item: MediaDetailsViewModel.NewsItem) {
+        private fun bindEntry(b: ItemNewsBinding, item: NewsItem) {
             val title = newsTitleWithoutShow(Parser.unescapeEntities(item.title, false), showNames)
             b.newsTitle.text = title
             val site = newsSite(item.url)
@@ -503,7 +503,7 @@ class MediaContentBottomSheet : BottomSheetDialogFragment() {
 
         fun newNewsInstance(
             title: String,
-            items: List<MediaDetailsViewModel.NewsItem>
+            items: List<NewsItem>
         ): MediaContentBottomSheet {
             return MediaContentBottomSheet().apply {
                 arguments = Bundle().apply {

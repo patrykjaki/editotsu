@@ -92,6 +92,7 @@ ani/dantotsu/media/MediaInfoFormatter.kt
 ani/dantotsu/media/MediaInfoWords.kt
 ani/dantotsu/media/MediaNameAdapter.kt
 ani/dantotsu/media/MediaType.kt
+ani/dantotsu/media/NewsRows.kt
 ani/dantotsu/media/PeopleFacts.kt
 ani/dantotsu/media/RankingSearch.kt
 ani/dantotsu/media/SearchFilterPolicy.kt
@@ -180,6 +181,8 @@ ani/dantotsu/media/manga/Manga.kt
 ani/dantotsu/media/manga/MangaCache.kt
 ani/dantotsu/media/manga/MangaChapter.kt
 ani/dantotsu/media/manga/PageFetch.kt
+ani/dantotsu/media/mangaupdates/AdaptationSeasons.kt
+ani/dantotsu/media/mangaupdates/MangaAnimeUtil.kt
 ani/dantotsu/media/manga/mangareader/ChapterTransitionPolicy.kt
 ani/dantotsu/media/manga/mangareader/PageBorders.kt
 ani/dantotsu/media/manga/mangareader/PageOnScreen.kt
