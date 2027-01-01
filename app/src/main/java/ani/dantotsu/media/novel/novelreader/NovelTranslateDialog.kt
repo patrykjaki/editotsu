@@ -107,7 +107,7 @@ class NovelTranslateDialog : BottomSheetDialogFragment() {
                 if (!isAdded || _binding == null) return@launch
                 binding.translateProgress.visibility = View.GONE
                 binding.translateResultContainer.visibility = View.VISIBLE
-                binding.translateResultText.text = "Translation failed: ${e.localizedMessage ?: "Unknown error"}"
+                binding.translateResultText.text = getString(R.string.novel_translate_failed)
             }
         }
     }

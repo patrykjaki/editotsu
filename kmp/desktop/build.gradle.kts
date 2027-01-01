@@ -13,9 +13,19 @@ java { targetCompatibility = JavaVersion.VERSION_25 }
 
 // The font and the icons of the Android app, from its own folder.
 sourceSets.main { resources.srcDir("../../app/src/main/res") }
+
+/** Fonts that the Android app's reader of novels brings along. */
+val readium by configurations.creating { isTransitive = false }
+val novelFonts by tasks.registering(Sync::class) {
+    from({ readium.map(::zipTree) }) { include("assets/readium/fonts/*.otf", "assets/readium/readium-css/fonts/AccessibleDfA.otf", "assets/readium/readium-css/fonts/iAWriterDuospace-Regular.ttf", "assets/readium/readium-css/fonts/LICENSE*") }
+    eachFile { path = "font/novel/$name" }
+    includeEmptyDirs = false
+    into(layout.buildDirectory.dir("novelFonts"))
+}
+sourceSets.main { resources.srcDir(novelFonts) }
 tasks.processResources {
     from("../../app/src/main/ic_launcher-playstore.png")
-    include("font/*.ttf", "font/*.TTF", "drawable/ic_*.xml", "ic_launcher-playstore.png")
+    include("font/*.ttf", "font/*.TTF", "font/novel/*", "drawable/ic_*.xml", "ic_launcher-playstore.png")
     // Further ones that the lists of settings name.
     include("drawable/*_24.xml", "drawable/cast_warning.xml", "drawable/blur_on.xml", "drawable/adjust.xml", "drawable/stacks.xml", "drawable/trail_length_short.xml", "drawable/backup_restore.xml")
 }
@@ -29,6 +39,7 @@ fun torrents(system: String): Any =
     if (system == "macos") files("libs/libtorrent4j-macos-arm64-2.1.0-39-built-in-crypto.jar") else "org.libtorrent4j:libtorrent4j-$system:${libs.versions.libtorrent4j.get()}"
 
 dependencies {
+    readium("org.readium.kotlin-toolkit:readium-navigator:${libs.versions.readium.get()}@aar")
     implementation(project(":shared"))
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)

@@ -72,22 +72,11 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
             }
         }
 
-        val fontLabels = listOf(
-            "Default",
-            "Sans-Serif",
-            "Serif",
-            "Monospace",
-            "Poppins",
-            "OpenDyslexic",
-            "Cursive",
-            "AccessibleDfA",
-            "IA Writer Duospace"
-        )
         val currentFont = PrefManager.getCustomVal(ExtraNovelReaderPrefs.PREF_FONT_FAMILY, "Default")
         val fontIdToName = mutableMapOf<Int, String>()
         binding.fontChipGroup.removeAllViews()
         var selectedFontChipId = View.NO_ID
-        fontLabels.forEach { name ->
+        NovelLook.fonts.forEach { name ->
             val chip = makeFilterChip(name)
             fontIdToName[chip.id] = name
             if (name == currentFont) selectedFontChipId = chip.id
@@ -118,7 +107,7 @@ class NovelReaderSettingsDialogFragment : BottomSheetDialogFragment() {
         binding.fontSize.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) {
                 val value = binding.fontSize.text.toString().toIntOrNull() ?: 100
-                val clamped = value.coerceIn(50, 300)
+                val clamped = value.coerceIn(NovelLook.LEAST_SIZE, NovelLook.LARGEST_SIZE)
                 PrefManager.setCustomVal(ExtraNovelReaderPrefs.PREF_FONT_SIZE_PX, clamped)
                 binding.fontSize.setText(clamped.toString())
                 activity.applySettings()

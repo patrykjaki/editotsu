@@ -49,8 +49,6 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
-import ani.dantotsu.desktop.player.key as playerKey
-import ani.dantotsu.desktop.reader.key as readerKey
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.extensions.Extensions
@@ -168,8 +166,7 @@ internal fun ApplicationScope.Editotsu() {
     Window(
         onCloseRequest = {
             // It remembers how far one was.
-            state.watching?.close()
-            state.reading?.close()
+            state.closeAll()
             exitApplication()
         },
         state = place,
@@ -192,7 +189,7 @@ internal fun ApplicationScope.Editotsu() {
                     else -> null
                 }
             }
-            state.watching?.playerKey(event, state) == true || state.reading?.readerKey(event, state) == true || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
+            state.pageKey(event) || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
         },
         onKeyEvent = { event ->
             focus?.step(event) == true

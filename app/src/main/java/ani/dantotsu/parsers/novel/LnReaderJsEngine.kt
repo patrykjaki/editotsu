@@ -252,7 +252,13 @@ object LnReaderJsEngine {
                 }
             })
 
-            qjs.evaluate(SYNC_PROMISE_JS)
+            // quickjs-kt (desktop) drains native Promise jobs automatically and requires the
+            // native Promise constructor for async eval; quickjs-android (0.9.2) does not drain
+            // microtasks, so it needs SyncPromise.
+            qjs.evaluate("globalThis.__pCheck = false; Promise.resolve().then(function() { globalThis.__pCheck = true; });")
+            if (qjs.evaluate("globalThis.__pCheck === true") != true) {
+                qjs.evaluate(SYNC_PROMISE_JS)
+            }
             qjs.evaluate(POLYFILL_JS)
             qjs.evaluate(STRING_HELPERS_JS)
             qjs.evaluate(HTMLPARSER_JS)
@@ -475,6 +481,7 @@ Object.defineProperties(module, {
         get: function() { return exports; }
     }
 });
+undefined;
 """.trimIndent()
 
     private val REQUIRE_SHIM_JS = """
@@ -1284,8 +1291,12 @@ function load(html) {
             enumerable: true
         });
         Object.defineProperty(obj, 'type', { value: 'tag', enumerable: true });
-        for(var i=0; i<nodeIds.length; i++) {
-            obj[i] = wrap([nodeIds[i]]);
+        if (nodeIds.length === 1) {
+            Object.defineProperty(obj, 0, { value: obj, enumerable: false, configurable: true });
+        } else {
+            for(var i=0; i<nodeIds.length; i++) {
+                obj[i] = wrap([nodeIds[i]]);
+            }
         }
         return obj;
     }

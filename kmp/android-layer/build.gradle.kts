@@ -8,17 +8,18 @@ plugins {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_21; suppressWarnings = true } }
 tasks.compileJava { options.isWarnings = false; options.release = 21 }
 
-// Not used yet: the browser (Chromium, for sites with a check) and the JavaScript engine. Both are large.
+// Not used yet: the browser (Chromium, for sites with a check) and a second JavaScript engine. The first one is rewritten in src, over a
+// library of a tenth of the size.
 val leftOut = listOf(
     "xyz/nulldev/androidcompat/webkit/Kcef*", "xyz/nulldev/androidcompat/webkit/CefHelper.kt",
-    "xyz/nulldev/androidcompat/AndroidCompatInitializer.kt", "app/cash/quickjs/**", "com/squareup/duktape/**",
+    "xyz/nulldev/androidcompat/AndroidCompatInitializer.kt", "app/cash/quickjs/QuickJs.java", "com/squareup/duktape/**",
     "com/android/webview/**", "org/chromium/**",
 )
 
 sourceSets.main {
     java.setSrcDirs(listOf("suwayomi/compat"))
     java.exclude(leftOut)
-    kotlin.setSrcDirs(listOf("suwayomi/compat", "suwayomi/config", "suwayomi/loader"))
+    kotlin.setSrcDirs(listOf("src/main/kotlin", "suwayomi/compat", "suwayomi/config", "suwayomi/loader"))
     kotlin.exclude(leftOut)
 }
 
@@ -46,6 +47,7 @@ dependencies {
     api(libs.serialization.json)
     api(libs.rxjava)
     api(libs.jsoup)
+    implementation("io.github.dokar3:quickjs-kt-jvm:1.1.5")
     api("com.fasterxml.jackson.core:jackson-annotations:2.23")
     api("io.insert-koin:koin-core:4.2.2")
     api("net.dongliu:apk-parser:2.6.10")

@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,28 +92,54 @@ private val GRAY = Color(0xFF222222)
 
 @Composable
 fun ReaderPage(state: AppState, reading: Reading, closes: Boolean = true, side: Side? = null) {
-    val chrome = LocalChrome.current
     DisposableEffect(reading) {
         // Another page can lie over this one; coming back, it is as it was.
         onDispose { if (closes && state.opened.none { it is Opened.Read }) reading.close() }
     }
+    val usual = MaterialTheme.colorScheme.surface
+    ReaderFrame(
+        state, when (reading.settings.backgroundColor) { 1 -> Color.Black; 2 -> GRAY; 3 -> Color.White; else -> usual }, reading.settings.keepScreenOn,
+        stays = reading.asks != null || reading.leaf == null, hint = if (!reading.settings.hidePageNumbers && reading.pages > 0) place(reading) else null,
+        side, Side.CHAPTERS, top = { open, toggle -> TopBar(state, reading, open, toggle) }, bottom = if (reading.pages > 0) ({ hold -> BottomBar(reading, hold) }) else null,
+        drawer = { shown, choose, close -> ReaderDrawer(state, reading, shown, choose, close) }, over = {
+            if (reading.asks != null) {
+                // Who leaves without an answer sees only the question.
+                if (reading.insists) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+                Question(R.string.auto_update_reader, Modifier.align(if (reading.insists) Alignment.Center else Alignment.TopCenter).padding(top = if (reading.insists) 0.dp else 72.dp)) { yes ->
+                    val leaves = reading.insists
+                    reading.answer(yes)
+                    if (leaves) state.back()
+                }
+            }
+        },
+    ) { touch -> Pages(reading, touch) }
+}
+
+/**
+ * What all readers have: pages on [back], with bars over them that come and go, and a column beside them for one of the [S]. The bars
+ * stay while [stays]; without them [hint] says where one is.
+ */
+@Composable
+internal fun <S : Any> ReaderFrame(
+    state: AppState, back: Color, awake: Boolean, stays: Boolean, hint: String?, side: S?, usual: S,
+    top: @Composable (S?, (S) -> Unit) -> Unit, bottom: (@Composable ((Boolean) -> Unit) -> Unit)?,
+    drawer: @Composable (S, (S) -> Unit, () -> Unit) -> Unit, over: @Composable BoxScope.() -> Unit = {}, pages: @Composable (() -> Unit) -> Unit,
+) {
+    val chrome = LocalChrome.current
     DisposableEffect(chrome) {
         chrome?.watching(true)
         onDispose { chrome?.watching(false); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
     }
-    val awake = reading.settings.keepScreenOn
     LaunchedEffect(chrome, awake) { chrome?.keepAwake(awake); windowSystem.keepAwake(awake) }
     var shown by remember { mutableStateOf(true) }
     var near by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(false) }
     var touched by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(side) }
-    var last by remember { mutableStateOf(side ?: Side.CHAPTERS) }
+    var last by remember { mutableStateOf(side ?: usual) }
     LaunchedEffect(Unit) { delay(LEAVES_MS); if (touched == 0) shown = false }
-    val controls = shown || near || held || reading.asks != null || reading.leaf == null
+    val controls = shown || near || held || stays
     LaunchedEffect(chrome, controls) { chrome?.windowButtons(controls) }
-    val usual = MaterialTheme.colorScheme.surface
-    val back = when (reading.settings.backgroundColor) { 1 -> Color.Black; 2 -> GRAY; 3 -> Color.White; else -> usual }
     BoxWithConstraints(Modifier.fillMaxSize().background(back).pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) awaitPointerEvent(PointerEventPass.Initial).let { event -> near = event.type != PointerEventType.Exit && event.changes.first().position.y.let { it < EDGE.toPx() || it > size.height - EDGE.toPx() } }
@@ -123,32 +150,26 @@ fun ReaderPage(state: AppState, reading: Reading, closes: Boolean = true, side: 
         val out by animateFloatAsState(if (open != null) 1f else 0f, fading())
         open?.let { last = it }
         Box(Modifier.fillMaxSize().padding(end = if (beside) EPISODES_WIDTH * out else 0.dp)) {
-            OnDark(state, dark = back.luminance() < 0.5f) { Pages(reading) { touched++; shown = !controls || near } }
+            OnDark(state, dark = back.luminance() < 0.5f) {
+                pages { touched++; shown = !controls || near }
+                if (!controls && hint != null) Text(
+                    hint, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(CAPSULE).background(DIM).padding(horizontal = 10.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelMedium,
+                )
+            }
             OnDark(state) {
                 AnimatedVisibility(controls, Modifier.align(Alignment.TopCenter), fadeIn(fading()) + slideInVertically(moving()) { -it / 3 }, fadeOut(fading()) + slideOutVertically(fading()) { -it / 3 }) {
-                    TopBar(state, reading, open) { open = if (open == it) null else it }
+                    top(open) { open = if (open == it) null else it }
                 }
-                AnimatedVisibility(controls && reading.pages > 0, Modifier.align(Alignment.BottomCenter), fadeIn(fading()) + slideInVertically(moving()) { it / 3 }, fadeOut(fading()) + slideOutVertically(fading()) { it / 3 }) {
-                    BottomBar(reading) { held = it }
+                AnimatedVisibility(controls && bottom != null, Modifier.align(Alignment.BottomCenter), fadeIn(fading()) + slideInVertically(moving()) { it / 3 }, fadeOut(fading()) + slideOutVertically(fading()) { it / 3 }) {
+                    bottom?.invoke { held = it }
                 }
-                if (!controls && !reading.settings.hidePageNumbers && reading.pages > 0) Text(
-                    place(reading), Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).clip(CAPSULE).background(DIM).padding(horizontal = 10.dp, vertical = 2.dp), color = Color.White, style = MaterialTheme.typography.labelMedium,
-                )
-                if (reading.asks != null) {
-                    // Who leaves without an answer sees only the question.
-                    if (reading.insists) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
-                    Question(R.string.auto_update_reader, Modifier.align(if (reading.insists) Alignment.Center else Alignment.TopCenter).padding(top = if (reading.insists) 0.dp else 72.dp)) { yes ->
-                        val leaves = reading.insists
-                        reading.answer(yes)
-                        if (leaves) state.back()
-                    }
-                }
+                over()
             }
         }
         if (out > 0f) Box(Modifier.align(Alignment.CenterEnd).offset { IntOffset(((1f - out) * EPISODES_WIDTH.toPx()).roundToInt(), 0) }.width(EPISODES_WIDTH).fillMaxHeight()) {
             OnDark(state) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = if (beside) 1f else 0.96f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
-                    ReaderDrawer(state, reading, last, { open = it }) { open = null }
+                    drawer(last, { open = it }) { open = null }
                 }
             }
         }
@@ -162,13 +183,25 @@ private fun here(reading: Reading) = reading.shown.let { if (it.first == it.last
 
 /** Solid, as the pages under it are mostly white. */
 @Composable
-private fun Floating(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+internal fun Floating(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
     modifier.shadow(6.dp, controlShape).clip(controlShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), controlShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 6.dp, vertical = 4.dp),
     Arrangement.spacedBy(4.dp), Alignment.CenterVertically, content,
 )
 
 @Composable
-private fun TopBar(state: AppState, reading: Reading, side: Side?, toggle: (Side) -> Unit) = Row(
+private fun TopBar(state: AppState, reading: Reading, side: Side?, toggle: (Side) -> Unit) {
+    val from = reading.titles.state.value.from
+    val source = from.sources.getOrNull(from.source).takeIf { PrefManager.getVal(PrefName.ShowSource) }
+    ReaderTop(state, reading.chapter.displayName(), listOfNotNull(reading.media.userPreferredName, source).joinToString(" • ")) {
+        if (!reading.isPaged) Press(if (reading.scrolls) Icons.Pause else Icons.Scroll, R.string.reader_play_pause, on = reading.scrolls) { reading.scrolls = !reading.scrolls }
+        Press(Icons.MangaList, R.string.chaps, on = side == Side.CHAPTERS) { toggle(Side.CHAPTERS) }
+        Press(Icons.Tiles, R.string.reader_pages, on = side == Side.PAGES) { toggle(Side.PAGES) }
+        Press(Icons.Settings, R.string.reader_settings, on = side == Side.LAYOUT) { toggle(Side.LAYOUT) }
+    }
+}
+
+@Composable
+internal fun ReaderTop(state: AppState, name: String, about: String, buttons: @Composable RowScope.() -> Unit) = Row(
     // The window's own buttons are at the left on a Mac, except on the whole screen.
     Modifier.fillMaxWidth().padding(start = if (LocalChrome.current != null && !state.fullScreen) 92.dp else 12.dp, end = 12.dp, top = 10.dp),
     Arrangement.SpaceBetween, Alignment.CenterVertically,
@@ -176,18 +209,13 @@ private fun TopBar(state: AppState, reading: Reading, side: Side?, toggle: (Side
     Floating(Modifier.weight(1f, fill = false)) {
         Press(Icons.Back, R.string.player_cd_back) { state.back() }
         Column(Modifier.widthIn(max = 420.dp).padding(start = 4.dp, end = 18.dp)) {
-            Text(reading.chapter.displayName(), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val from = reading.titles.state.value.from
-            val source = from.sources.getOrNull(from.source).takeIf { PrefManager.getVal(PrefName.ShowSource) }
-            Text(listOfNotNull(reading.media.userPreferredName, source).joinToString(" • "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(about, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
     Spacer(Modifier.width(12.dp))
     Floating {
-        if (!reading.isPaged) Press(if (reading.scrolls) Icons.Pause else Icons.Scroll, R.string.reader_play_pause, on = reading.scrolls) { reading.scrolls = !reading.scrolls }
-        Press(Icons.MangaList, R.string.chaps, on = side == Side.CHAPTERS) { toggle(Side.CHAPTERS) }
-        Press(Icons.Tiles, R.string.reader_pages, on = side == Side.PAGES) { toggle(Side.PAGES) }
-        Press(Icons.Settings, R.string.reader_settings, on = side == Side.LAYOUT) { toggle(Side.LAYOUT) }
+        buttons()
         Press(if (state.fullScreen) Icons.Small else Icons.Full, R.string.full) { state.fullScreen = !state.fullScreen }
     }
 }
@@ -214,7 +242,7 @@ private fun BottomBar(reading: Reading, hold: (Boolean) -> Unit) = Box(Modifier.
 }
 
 @Composable
-private fun Count(number: String) = Text(number, Modifier.widthIn(min = 28.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1)
+internal fun Count(number: String) = Text(number, Modifier.widthIn(min = 28.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1)
 
 @Composable
 private fun Beside(reading: Reading, by: Int, icon: ImageVector) =

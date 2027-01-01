@@ -43,6 +43,10 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
         Segment(R.drawable.ic_round_screen_rotation_24, R.string.dual_page_auto),
         Segment(R.drawable.ic_round_menu_book_24, R.string.dual_page_force),
     )
+    val novelLayouts = listOf(
+        Segment(R.drawable.ic_round_amp_stories_24, R.string.reader_layout_paged),
+        Segment(R.drawable.ic_round_view_column_24, R.string.novel_layout_scrolled),
+    )
 
     override fun sections() = listOf(
         Section(R.string.default_manga_settings, listOf(
@@ -71,10 +75,7 @@ object ReaderScreen : SettingsScreen("reading", R.string.settings_reading, R.dra
                 advanced = true),
         )),
         Section(R.string.default_novel_settings, listOf(
-            segmentedRow(PrefName.LayoutNovel, R.string.layout, R.drawable.ic_round_view_column_24, listOf(
-                Segment(R.drawable.ic_round_amp_stories_24, R.string.reader_layout_paged),
-                Segment(R.drawable.ic_round_view_column_24, R.string.novel_layout_scrolled),
-            )),
+            segmentedRow(PrefName.LayoutNovel, R.string.layout, R.drawable.ic_round_view_column_24, novelLayouts),
             segmentedRow(PrefName.DualPageModeNovel, R.string.dual_page, R.drawable.ic_round_menu_book_24, dualPage),
             switchRow(PrefName.UseDarkThemeNovel, R.string.use_dark_theme, icon = R.drawable.ic_round_brightness_4_24),
             switchRow(PrefName.UseOledThemeNovel, R.string.use_oled_theme, icon = R.drawable.ic_round_brightness_4_24),

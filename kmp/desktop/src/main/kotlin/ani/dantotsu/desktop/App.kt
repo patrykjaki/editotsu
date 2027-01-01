@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.desktop.reader.NovelReaderPage
 import ani.dantotsu.media.Media
 import ani.dantotsu.desktop.player.PlayerPage
 import ani.dantotsu.desktop.reader.ReaderPage
@@ -160,6 +161,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                             // Kept by the page: while it leaves, the app has let go of it already.
                             is Opened.Watch -> remember { state.watching }?.let { PlayerPage(state, it) }
                             is Opened.Read -> remember { state.reading }?.let { ReaderPage(state, it) }
+                            is Opened.Novel -> remember { state.novel }?.let { NovelReaderPage(state, it) }
                             null -> TabPage(state, shown.tab, ownField = !systemSidebar && !wide)
                         }
                     }

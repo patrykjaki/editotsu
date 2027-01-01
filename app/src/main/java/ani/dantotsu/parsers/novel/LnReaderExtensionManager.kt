@@ -170,7 +170,7 @@ class LnReaderExtensionManager(private val context: Context) {
         return installPlugin(item)
     }
 
-    private fun isNewerVersion(remote: String, installed: String): Boolean {
+    internal fun isNewerVersion(remote: String, installed: String): Boolean {
         if (remote == installed) return false
         val rParts = remote.split("-", limit = 2)[0].split(".").mapNotNull { it.toIntOrNull() }
         val iParts = installed.split("-", limit = 2)[0].split(".").mapNotNull { it.toIntOrNull() }

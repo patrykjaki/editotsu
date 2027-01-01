@@ -107,14 +107,6 @@ import java.io.ObjectOutputStream
 import kotlin.math.min
 import kotlin.properties.Delegates
 
-data class NovelReaderTheme(
-    val name: String,
-    val lightFg: Int,
-    val lightBg: Int,
-    val darkFg: Int,
-    val darkBg: Int
-)
-
 private const val PAGE_SCROLL_JS =
     "(function(){var e=document.scrollingElement;" +
         "return [e.scrollLeft,e.clientWidth,e.scrollWidth,e.scrollTop,e.clientHeight,e.scrollHeight];})()"
@@ -162,50 +154,7 @@ class NovelReaderActivity : AppCompatActivity() {
     private var lastObservedWebView: WebView? = null
     private var applySettingsJob: Job? = null
 
-    val themes = arrayListOf(
-        NovelReaderTheme(
-            name = "Default",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#FFFFFF"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#121212")
-        ),
-        NovelReaderTheme(
-            name = "Forest",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#E7F6E7"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#084D08")
-        ),
-        NovelReaderTheme(
-            name = "Ocean",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#E4F0F9"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#0A2E3E")
-        ),
-        NovelReaderTheme(
-            name = "Sunset",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#FDEDE6"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#441517")
-        ),
-        NovelReaderTheme(
-            name = "Desert",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#FDF5E6"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#523B19")
-        ),
-        NovelReaderTheme(
-            name = "Galaxy",
-            lightFg = AndroidColor.parseColor("#000000"),
-            lightBg = AndroidColor.parseColor("#F2F2F2"),
-            darkFg = AndroidColor.parseColor("#FFFFFF"),
-            darkBg = AndroidColor.parseColor("#000000")
-        )
-    )
+    val themes get() = NovelLook.themes
 
     var defaultSettings = CurrentNovelReaderSettings()
 
@@ -510,8 +459,7 @@ class NovelReaderActivity : AppCompatActivity() {
             ?: pub.metadata.title
             ?: "stream_${System.currentTimeMillis()}"
 
-        val illegalCharsRegex = Regex("[^a-zA-Z0-9._-]")
-        sanitizedBookId = bookId.replace(illegalCharsRegex, "_")
+        sanitizedBookId = NovelPlace.name(bookId)
 
         val authors = pub.metadata.authors.joinToString(", ") { it.name }.ifBlank { null }
         binding.novelReaderTitle.text = listOfNotNull(pub.metadata.title, authors).joinToString(" · ")
@@ -888,10 +836,10 @@ class NovelReaderActivity : AppCompatActivity() {
     // region Text Selection & Actions
     private val selectionActionModeCallback = object : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-            menu.add(Menu.NONE, 1001, Menu.NONE, "Dictionary")
+            menu.add(Menu.NONE, 1001, Menu.NONE, getString(R.string.novel_dictionary))
                 .setIcon(R.drawable.ic_round_search_24)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-            menu.add(Menu.NONE, 1002, Menu.NONE, "Translate")
+            menu.add(Menu.NONE, 1002, Menu.NONE, getString(R.string.translate_sheet_title))
                 .setIcon(R.drawable.ic_round_translate_24)
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
             menu.add(Menu.NONE, 1003, Menu.NONE, getString(R.string.reader_tts))
@@ -1175,23 +1123,10 @@ class NovelReaderActivity : AppCompatActivity() {
     }
 
     private fun buildEpubPreferences(): EpubPreferences {
-        val theme = themes.firstOrNull { it.name.equals(defaultSettings.currentThemeName, ignoreCase = true) }
-            ?: themes.first()
-
+        val theme = NovelLook.theme(defaultSettings.currentThemeName)
         val useDark = defaultSettings.useDarkTheme
         val isOled = defaultSettings.useOledTheme
-
-        val bgInt = when {
-            isOled -> AndroidColor.BLACK
-            useDark -> theme.darkBg
-            else -> theme.lightBg
-        }
-
-        val fgInt = when {
-            isOled -> AndroidColor.WHITE
-            useDark -> theme.darkFg
-            else -> theme.lightFg
-        }
+        val (bgInt, fgInt) = theme.colours(useDark, isOled)
 
         val readiumTheme = if (useDark || isOled) ReadiumTheme.DARK else ReadiumTheme.LIGHT
 
@@ -1240,12 +1175,6 @@ class NovelReaderActivity : AppCompatActivity() {
 
         val isBold = PrefManager.getCustomVal(ExtraNovelReaderPrefs.PREF_BOLD_FONT, false)
 
-        val marginFactor = when {
-            defaultSettings.margin in 0.001f..0.4f -> (defaultSettings.margin / 0.06).toDouble().coerceIn(0.2, 4.0)
-            defaultSettings.margin > 0.4f -> defaultSettings.margin.toDouble().coerceIn(0.2, 4.0)
-            else -> 1.0
-        }
-
         return EpubPreferences(
             backgroundColor = ReadiumColor(bgInt),
             textColor = ReadiumColor(fgInt),
@@ -1254,7 +1183,7 @@ class NovelReaderActivity : AppCompatActivity() {
             fontWeight = if (isBold) 2.0 else null,
             fontSize = fontSizeMultiplier,
             lineHeight = defaultSettings.lineHeight.toDouble().takeIf { it > 0 },
-            pageMargins = marginFactor,
+            pageMargins = NovelLook.marginFactor(defaultSettings.margin),
             letterSpacing = letterSpacingEm.takeIf { it > 0 },
             wordSpacing = wordSpacingPx.takeIf { it > 0 },
             paragraphSpacing = paraSpacingPx.takeIf { it > 0 },

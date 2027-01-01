@@ -75,14 +75,15 @@ private fun Page(state: AppState, opened: Opened.Title) {
     val full = (load as? Load.Done)?.value
     val sections = Section.entries.filter { when (it) {
         Section.EPISODES -> media.anime != null
-        Section.CHAPTERS -> media.manga != null && media.format != "NOVEL"
+        Section.CHAPTERS -> media.manga != null
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
     val section = sections.getOrNull((state.sections[media.id] ?: 0).coerceIn(0, (sections.size - 1).coerceAtLeast(0)))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
-        val chapters = if (full != null && section == Section.CHAPTERS) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
+        val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
+        val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Banner(media.banner ?: media.cover, 360.dp, list) {
@@ -114,7 +115,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
             when (section) {
                 null -> Unit
                 Section.EPISODES -> episodes?.let { episodes(it) }
-                Section.CHAPTERS -> chapters?.let { chapters(it) }
+                Section.CHAPTERS -> { chapters?.let { chapters(it) }; novel?.let { novelChapters(it) } }
                 Section.CAST -> item("cast") {
                     Column {
                         state.titleParts.forEach { part ->
@@ -215,11 +216,29 @@ private fun ReadOn(media: Media, state: AppState) {
         state.startsAlone = null
         state.read(media, next)
     }
-    if (next == null) return
-    GlassButton({ state.read(media, next) }, main = true) {
-        Icon(Icons.Manga, contentDescription = null, Modifier.size(18.dp))
-        Text(text(R.string.continue_chapter, next.number, "").trim(), Modifier.widthIn(max = 320.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (next != null) ReadButton(text(R.string.continue_chapter, next.number, "").trim()) { state.read(media, next) }
+}
+
+private val Media.isNovel get() = manga != null && format == "NOVEL"
+
+/** Goes on with a novel where one was. */
+@Composable
+private fun ReadNovel(media: Media, state: AppState) {
+    val title = remember(media.id) { state.novelOf(media) }
+    val now by title.state.collectAsState()
+    val next = nextOf(title, now, state) ?: return
+    LaunchedEffect(next.link) {
+        if (state.startsAlone != media.id) return@LaunchedEffect
+        state.startsAlone = null
+        state.read(media, next)
     }
+    ReadButton(next.name) { state.read(media, next) }
+}
+
+@Composable
+private fun ReadButton(words: String, press: () -> Unit) = GlassButton(press, main = true) {
+    Icon(Icons.Manga, contentDescription = null, Modifier.size(18.dp))
+    Text(words, Modifier.widthIn(max = 320.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** Saikou's outlined button for the list. As wide as it needs, not as the page. */
@@ -257,7 +276,7 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
             Text(text(R.string.continue_episode, episode.number, "", "").trim())
         }
     }
-    if (media.manga != null && media.format != "NOVEL") ReadOn(media, state)
+    if (media.isNovel) ReadNovel(media, state) else if (media.manga != null) ReadOn(media, state)
     if (state.account != null && mine != null) {
         ListButton({ state.edit(media) }) {
             Icon(if (mine.status == null) Icons.Add else Icons.Edit, contentDescription = null, Modifier.size(18.dp))

@@ -1,5 +1,8 @@
 package ani.dantotsu.extensions
 
+import ani.dantotsu.currContext
+import ani.dantotsu.parsers.novel.LnReaderExtensionManager
+import ani.dantotsu.parsers.novel.LnReaderInstalledPlugin
 import ani.dantotsu.util.Logger
 import com.android.apksig.ApkVerifier
 import com.googlecode.d2j.dex.Dex2jar
@@ -34,6 +37,10 @@ object Extensions {
     private val mangaFound = MutableStateFlow<List<MangaExtension.Installed>>(emptyList())
     val anime: StateFlow<List<AnimeExtension.Installed>> = animeFound
     val manga: StateFlow<List<MangaExtension.Installed>> = mangaFound
+
+    /** Novels come from scripts, which have a place and a manager of their own. */
+    val novelPlugins by lazy { LnReaderExtensionManager(checkNotNull(currContext())) }
+    val novels: StateFlow<List<LnReaderInstalledPlugin>> get() = novelPlugins.installedPluginsFlow
 
     private lateinit var folder: File
 

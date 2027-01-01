@@ -4,18 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import ani.dantotsu.media.novel.novelreader.NovelPlace
 import ani.dantotsu.media.novel.novelreader.NovelReaderActivity
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.UUID
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 object HtmlToEpubUtils {
 
-    internal fun epubIdentifier(seed: String): String =
-        "urn:uuid:${UUID.nameUUIDFromBytes(seed.toByteArray(Charsets.UTF_8))}"
+    internal fun epubIdentifier(seed: String): String = NovelPlace.identifier(seed)
 
     fun streamToReader(
         context: Context,

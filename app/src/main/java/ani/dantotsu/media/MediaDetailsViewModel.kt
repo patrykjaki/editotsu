@@ -25,6 +25,7 @@ import ani.dantotsu.media.anime.SelectorDialogFragment
 import ani.dantotsu.media.anime.getEpisode
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.media.manga.Manga
+import ani.dantotsu.media.novel.chaptersOf
 import ani.dantotsu.media.manga.MangaChapter
 import ani.dantotsu.media.mangaupdates.MangaAnimeUtil
 import ani.dantotsu.others.AniSkip
@@ -1151,27 +1152,7 @@ class MediaDetailsViewModel : ViewModel() {
                     novelLoaded[i] = emptyList()
                     return@tryWithSuspend
                 }
-                val book = source.loadBook(novelResponse.link, novelResponse.extra)
-                if (book == null || book.links.isEmpty()) {
-                    novelLoaded[i] = emptyList()
-                    return@tryWithSuspend
-                }
-                val chapterResponses = book.links.mapIndexed { index, fileUrl ->
-                    val chapterName = fileUrl.headers?.get("X-Chapter-Name") ?: "Chapter ${index + 1}"
-                    val releaseTime = fileUrl.headers?.get("X-Release-Time")
-                    val chapterNumber = fileUrl.headers?.get("X-Chapter-Number")
-                    ShowResponse(
-                        name = chapterName,
-                        link = fileUrl.url,
-                        coverUrl = novelResponse.coverUrl,
-                        extra = mutableMapOf<String, String>().apply {
-                            releaseTime?.let { put("releaseTime", it) }
-                            chapterNumber?.let { put("chapterNumber", it) }
-                            put("sourceName", source.name)
-                        }
-                    )
-                }
-                novelLoaded[i] = chapterResponses
+                novelLoaded[i] = source.chaptersOf(novelResponse)
             }
             source?.searchFailed = done == null
             if (done == null && !novelLoaded.containsKey(i)) {

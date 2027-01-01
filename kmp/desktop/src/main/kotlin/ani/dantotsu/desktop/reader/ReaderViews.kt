@@ -77,6 +77,7 @@ import ani.dantotsu.settings.CurrentReaderSettings.ImageQuality
 import ani.dantotsu.settings.CurrentReaderSettings.Layouts
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -132,50 +133,55 @@ internal fun Pages(reading: Reading, press: () -> Unit) {
         LaunchedEffect(roomy) { reading.room(roomy) }
         reading.zoom.room = androidx.compose.ui.geometry.Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         if (reading.leaf == null) Box(Modifier.fillMaxSize(), Alignment.Center) { if (reading.state(reading.chapter) == Waiting.FAILED) Failure(R.string.failed_to_load) { reading.retry(reading.chapter) } else Working(72.dp) }
-        else if (reading.isPaged) Turned(reading, maxWidth, maxHeight) else Strip(reading, maxWidth, maxHeight)
+        else if (reading.isPaged) Turned(reading, reading::leaf, reading::beside, reading::to, reading::flips, reading.isVertical, reading.isReversed, maxWidth, maxHeight, reading.zoom) { LeafView(reading, it, maxWidth, maxHeight) } else Strip(reading, maxWidth, maxHeight)
     }
 }
 
-/** One leaf at a time. Two fingers pull it along, and it stays there until they are lifted. */
+/**
+ * One [leaf] of [book] at a time. Two fingers pull it along, and it stays there until they are lifted. While this is there, [flips] turns
+ * with the same motion.
+ */
 @Composable
-private fun Turned(reading: Reading, wide: Dp, high: Dp) {
+internal fun <L : Any> Turned(
+    book: Any, leaf: () -> L?, beside: (L, Int) -> L?, to: (L) -> Unit, flips: KMutableProperty0<(Int) -> Unit>, vertical: Boolean, reversed: Boolean,
+    wide: Dp, high: Dp, zoom: Zoom? = null, view: @Composable (L) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val calm = LocalCalm.current
-    val vertical = reading.isVertical
-    val way = if (reading.isReversed) -1 else 1
+    val way = if (reversed) -1 else 1
     val length = with(LocalDensity.current) { (if (vertical) high else wide).toPx() }
 
     /** How far the next leaf is in, from -1 to 1. */
     val pulled = remember { mutableFloatStateOf(0f) }
     val runs = remember { arrayOfNulls<Job>(1) }
     fun settle(by: Int) {
-        val now = reading.leaf ?: return
-        val next = if (by == 0) null else reading.beside(now, by)
+        val now = leaf() ?: return
+        val next = if (by == 0) null else beside(now, by)
         runs[0]?.cancel()
         runs[0] = scope.launch {
             if (!calm) animate(pulled.floatValue, if (next != null) by.toFloat() else 0f, animationSpec = spring(0.95f, 520f, 0.001f)) { at, _ -> pulled.floatValue = at }
             Snapshot.withMutableSnapshot {
                 pulled.floatValue = 0f
-                if (next != null) reading.to(next)
+                if (next != null) to(next)
             }
-            if (next != null) reading.zoom.reset()
+            if (next != null) zoom?.reset()
         }
     }
-    DisposableEffect(reading, vertical, way, calm) {
-        val usual = reading.flips
-        reading.flips = { by ->
+    DisposableEffect(book, vertical, way, calm) {
+        val usual = flips.get()
+        flips.set { by ->
             // Pressed again before it is there: that page counts as turned.
-            val now = reading.leaf
+            val now = leaf()
             if (runs[0]?.isActive == true && abs(pulled.floatValue) > 0.02f && now != null) {
                 runs[0]?.cancel()
-                reading.beside(now, if (pulled.floatValue > 0) 1 else -1)?.let(reading::to)
+                beside(now, if (pulled.floatValue > 0) 1 else -1)?.let(to)
                 pulled.floatValue = 0f
             }
             settle(by)
         }
-        onDispose { reading.flips = usual }
+        onDispose { flips.set(usual) }
     }
-    Box(Modifier.fillMaxSize().pointerInput(reading, vertical, way) {
+    Box(Modifier.fillMaxSize().pointerInput(book, vertical, way) {
         awaitPointerEventScope {
             var quiet: Job? = null
             var fast = 0f
@@ -185,15 +191,15 @@ private fun Turned(reading: Reading, wide: Dp, high: Dp) {
                 if (event.type != PointerEventType.Scroll) continue
                 val by = event.changes.first().scrollDelta
                 event.changes.forEach { it.consume() }
-                if (reading.zoom.isOn) { reading.zoom.move(Offset(-by.x, -by.y) * WHEEL.toPx()); continue }
+                if (zoom?.isOn == true) { zoom.move(Offset(-by.x, -by.y) * WHEEL.toPx()); continue }
                 val along = if (abs(by.x) > abs(by.y)) by.x * (if (vertical) 1 else way) else by.y * (if (vertical) way else 1)
                 // A wheel moves in whole steps, each of them one page.
-                if (by.x == 0f && abs(by.y) >= 1f && by.y % 1f == 0f && pulled.floatValue == 0f) { if (!done) reading.flips(if (along > 0) 1 else -1); done = true }
+                if (by.x == 0f && abs(by.y) >= 1f && by.y % 1f == 0f && pulled.floatValue == 0f) { if (!done) flips.get()(if (along > 0) 1 else -1); done = true }
                 else if (!done) {
                     runs[0]?.cancel()
-                    val to = (pulled.floatValue + along * WHEEL.toPx() / length).coerceIn(-1f, 1f)
-                    val there = reading.leaf?.let { reading.beside(it, if (to > 0) 1 else -1) } != null
-                    pulled.floatValue = if (there) to else to * 0.5f
+                    val far = (pulled.floatValue + along * WHEEL.toPx() / length).coerceIn(-1f, 1f)
+                    val there = leaf()?.let { beside(it, if (far > 0) 1 else -1) } != null
+                    pulled.floatValue = if (there) far else far * 0.5f
                     fast = along
                     if (abs(pulled.floatValue) > TURNS_AT * 2 && there) { done = true; settle(if (pulled.floatValue > 0) 1 else -1) }
                 }
@@ -206,13 +212,13 @@ private fun Turned(reading: Reading, wide: Dp, high: Dp) {
             }
         }
     }) {
-        val now = reading.leaf ?: return@Box
-        val to = if (pulled.floatValue > 0f) 1 else if (pulled.floatValue < 0f) -1 else 0
-        val shown = listOfNotNull(0 to now, if (to != 0) reading.beside(now, to)?.let { to to it } else null)
-        shown.forEach { (place, leaf) ->
-            androidx.compose.runtime.key(leaf) {
-                Box(Modifier.fillMaxSize().offset { ((place - pulled.floatValue) * length * way).roundToInt().let { if (vertical) IntOffset(0, it) else IntOffset(it, 0) } }.then(if (place == 0) with(reading.zoom) { Modifier.zoomed() } else Modifier)) {
-                    LeafView(reading, leaf, wide, high)
+        val now = leaf() ?: return@Box
+        val side = if (pulled.floatValue > 0f) 1 else if (pulled.floatValue < 0f) -1 else 0
+        val shown = listOfNotNull(0 to now, if (side != 0) beside(now, side)?.let { side to it } else null)
+        shown.forEach { (place, one) ->
+            androidx.compose.runtime.key(one) {
+                Box(Modifier.fillMaxSize().offset { ((place - pulled.floatValue) * length * way).roundToInt().let { if (vertical) IntOffset(0, it) else IntOffset(it, 0) } }.then(if (place == 0 && zoom != null) with(zoom) { Modifier.zoomed() } else Modifier)) {
+                    view(one)
                 }
             }
         }
@@ -352,9 +358,9 @@ private fun OnePage(reading: Reading, image: ani.dantotsu.parsers.MangaImage, wi
 }
 
 @Composable
-private fun Failure(words: Int, again: () -> Unit) = Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-    Text(text(words), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    Capsule(text(R.string.reader_page_retry), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Icons.Refresh, again)
+internal fun Failure(words: Int, action: Int = R.string.reader_page_retry, color: Color = Color.Unspecified, again: () -> Unit) = Column(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+    Text(text(words), color = color, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    Capsule(text(action), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Icons.Refresh, again)
 }
 
 /** What was read and what comes, between two chapters. */

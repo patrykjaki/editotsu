@@ -67,11 +67,20 @@ fun repositoryIn(link: String): OfferedRepository? {
     val given = rest.substringAfter('?', "").substringBefore('#').split('&').associate { it.substringBefore('=') to it.substringAfter('=', "") }
     return try {
         val address = URLDecoder.decode(given["url"].orEmpty(), Charsets.UTF_8)
-        val type = RepoLink.mediaType(scheme, given["type"])?.takeIf { it != MediaType.NOVEL } ?: return null
+        val type = RepoLink.mediaType(scheme, given["type"]) ?: return null
         OfferedRepository(address, type).takeIf { RepositoryAddress.problem(address, type) == null }
     } catch (_: IllegalArgumentException) {
         null
     }
+}
+
+/** What the page calls extensions of one kind. */
+private enum class ExtensionWords(val type: MediaType, val label: Int, val search: Int, val noneInstalled: Int, val noRepositories: Int, val repositories: Int) {
+    ANIME(MediaType.ANIME, R.string.extensions_type_anime, R.string.extensions_search_anime, R.string.extensions_empty_installed_anime, R.string.extensions_empty_repos_anime, R.string.anime_add_repository),
+    MANGA(MediaType.MANGA, R.string.extensions_type_manga, R.string.extensions_search_manga, R.string.extensions_empty_installed_manga, R.string.extensions_empty_repos_manga, R.string.manga_add_repository),
+    NOVEL(MediaType.NOVEL, R.string.extensions_type_novel, R.string.extensions_search_novel, R.string.extensions_empty_installed_novel, R.string.extensions_empty_repos_novel, R.string.novel_add_repository);
+
+    companion object { fun of(type: MediaType) = entries.first { it.type == type } }
 }
 
 /** One line of the lists, installed or not. */
@@ -85,9 +94,11 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
     val colors = MaterialTheme.colorScheme
     val anime by Extensions.anime.collectAsState()
     val manga by Extensions.manga.collectAsState()
+    val novels by Extensions.novels.collectAsState()
     val stores by ExtensionStores.state.collectAsState()
     var type by remember { mutableStateOf(MediaType.ANIME) }
-    var browsing by remember { mutableStateOf(anime.isEmpty() && manga.isEmpty() && stores.repositories.isNotEmpty()) }
+    val called = ExtensionWords.of(type)
+    var browsing by remember { mutableStateOf(anime.isEmpty() && manga.isEmpty() && novels.isEmpty() && stores.repositories.isNotEmpty()) }
     var words by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(PrefManager.getVal<String>(PrefName.LangSort)) }
     var managing by remember { mutableStateOf(false) }
@@ -96,8 +107,8 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
     val problems = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(state.offeredRepository) { state.offeredRepository?.let { type = it.type; managing = true } }
 
-    val updates = remember(stores.offers, anime, manga) { ExtensionStores.updates(stores.offers) }
-    val installed = remember(type, anime, manga, stores.offers, updates) {
+    val updates = remember(stores.offers, anime, manga, novels) { ExtensionStores.updates(stores.offers) }
+    val installed = remember(type, anime, manga, novels, stores.offers, updates) {
         val offered = stores.offers.associateBy { it.packageName }
         fun entry(name: String, packageName: String, lang: String, version: String, adult: Boolean) = ListedExtension(
             packageName, name,
@@ -107,8 +118,11 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
             ),
             offered[packageName]?.icon, updates[packageName], installed = true,
         )
-        if (type == MediaType.ANIME) anime.map { entry(it.name, it.pkgName, it.lang, ExtensionRowText.version(it.libVersion, it.versionName), it.isNsfw) }
-        else manga.map { entry(it.name, it.pkgName, it.lang, ExtensionRowText.version(it.libVersion, it.versionName), it.isNsfw) }
+        when (called) {
+            ExtensionWords.ANIME -> anime.map { entry(it.name, it.pkgName, it.lang, ExtensionRowText.version(it.libVersion, it.versionName), it.isNsfw) }
+            ExtensionWords.MANGA -> manga.map { entry(it.name, it.pkgName, it.lang, ExtensionRowText.version(it.libVersion, it.versionName), it.isNsfw) }
+            ExtensionWords.NOVEL -> novels.map { entry(it.name, it.id, it.lang, it.version, false) }
+        }
     }
     val adult = PrefManager.getVal<Boolean>(PrefName.NSFWExtension)
     val others = remember(type, stores.offers, installed, adult) { installed.map { it.packageName }.toSet().let { here -> stores.offers.filter { it.type == type && it.packageName !in here && (adult || !it.adult) } } }
@@ -175,11 +189,11 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
                 }
                 problem?.let { Text(text(R.string.installation_failed, it), color = colors.error) }
                 FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp), Arrangement.spacedBy(8.dp)) {
-                    Pills(listOf(R.string.extensions_type_anime, R.string.extensions_type_manga).map { text(it) to null }, if (type == MediaType.ANIME) 0 else 1) { type = if (it == 0) MediaType.ANIME else MediaType.MANGA }
+                    Pills(ExtensionWords.entries.map { text(it.label) to null }, called.ordinal) { type = ExtensionWords.entries[it].type }
                     Pills(listOf(text(R.string.extensions_filter_installed) to installed.size, text(R.string.extensions_filter_available) to others.size), if (browsing) 1 else 0) { browsing = it == 1 }
                 }
                 if (if (browsing) others.isNotEmpty() else installed.size > 8) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SmallField(words, text(if (type == MediaType.ANIME) R.string.extensions_search_anime else R.string.extensions_search_manga), Modifier.weight(1f)) { words = it }
+                    SmallField(words, text(called.search), Modifier.weight(1f)) { words = it }
                     val languages = LanguageMapper.Companion.Language.entries
                     if (browsing) Picker(
                         languages.map { if (it == LanguageMapper.Companion.Language.ALL) text(R.string.extensions_language_all) else LanguageMapper.getLanguageName(it.code) },
@@ -192,11 +206,10 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
             }
         }
         if (shown.isEmpty() && !(browsing && stores.asking && repositories.isNotEmpty())) item("empty") {
-            val anime = type == MediaType.ANIME
             val (said, more) = when {
                 words.isNotBlank() -> text(R.string.extensions_empty_search, words.trim()) to text(R.string.extensions_empty_search_subtitle)
-                !browsing -> text(if (anime) R.string.extensions_empty_installed_anime else R.string.extensions_empty_installed_manga) to text(R.string.extensions_empty_installed_subtitle)
-                repositories.isEmpty() -> text(if (anime) R.string.extensions_empty_repos_anime else R.string.extensions_empty_repos_manga) to text(R.string.extensions_empty_repos_subtitle)
+                !browsing -> text(called.noneInstalled) to text(R.string.extensions_empty_installed_subtitle)
+                repositories.isEmpty() -> text(called.noRepositories) to text(R.string.extensions_empty_repos_subtitle)
                 others.isEmpty() && installed.isNotEmpty() && stores.offers.any { it.type == type } -> text(R.string.extensions_empty_all_installed) to text(R.string.extensions_empty_all_installed_subtitle)
                 else -> text(R.string.extensions_empty_available) to "Check the language and your repositories."
             }
@@ -209,7 +222,7 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
                 }
             }
         }
-        items(shown, { "${it.packageName} ${it.offer?.repository}" }) { ExtensionRow(it, it.packageName in stores.working, problems[it.packageName]) { bringIn(it) } }
+        items(shown, { "${it.packageName} ${it.offer?.repository}" }) { ExtensionRow(it, it.packageName in stores.working, problems[it.packageName], { if (called == ExtensionWords.NOVEL) Extensions.novelPlugins.uninstallPlugin(it.packageName) else Extensions.remove(it.packageName) }) { bringIn(it) } }
     }
     if (managing) Repositories(type, repositories, state.offeredRepository?.takeIf { it.type == type }, added = { browsing = true; words = "" }) {
         managing = false
@@ -218,7 +231,7 @@ fun ExtensionsPart(state: AppState, modifier: Modifier = Modifier, heading: @Com
 }
 
 @Composable
-private fun ExtensionRow(entry: ListedExtension, working: Boolean, problem: String?, bringIn: () -> Unit) {
+private fun ExtensionRow(entry: ListedExtension, working: Boolean, problem: String?, remove: () -> Unit, bringIn: () -> Unit) {
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
@@ -240,7 +253,7 @@ private fun ExtensionRow(entry: ListedExtension, working: Boolean, problem: Stri
                 !entry.installed -> Capsule(text(R.string.extensions_row_install), true, onClick = bringIn)
                 else -> {
                     if (entry.offer != null) Capsule(text(R.string.extensions_row_update), true, colors.primary, colors.onPrimary, onClick = bringIn)
-                    Twice(text(R.string.extensions_row_uninstall), text(R.string.extensions_uninstall_title, entry.name), entry.packageName) { scope.launch(Dispatchers.IO) { Extensions.remove(entry.packageName) } }
+                    Twice(text(R.string.extensions_row_uninstall), text(R.string.extensions_uninstall_title, entry.name), entry.packageName) { scope.launch(Dispatchers.IO) { remove() } }
                 }
             }
         }
@@ -287,7 +300,7 @@ internal fun Repositories(type: MediaType, all: List<ExtensionStores.Repository>
             }
             return@Sheet
         }
-        Text(text(if (type == MediaType.ANIME) R.string.anime_add_repository else R.string.manga_add_repository), style = MaterialTheme.typography.titleLarge)
+        Text(text(ExtensionWords.of(type).repositories), style = MaterialTheme.typography.titleLarge)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallField(typed, text(R.string.add_repository_hint), Modifier.weight(1f), Icons.Source, enter = ::ask) { typed = it; problem = null }

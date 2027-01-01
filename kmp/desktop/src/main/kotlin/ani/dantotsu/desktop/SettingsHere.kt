@@ -16,6 +16,8 @@ internal val WORK_HERE = setOf(
     // the pages of a manga
     "LayoutReader", "Direction", "DualPageModeReader", "ReaderTapZones", "AutoDetectWebtoon", "CropBorders", "Padding", "WrapImages", "KeepScreenOn", "HideScrollBar", "HidePageNumbers", "ShowSource",
     "MangaDefaultView", "IncludeMangaList",
+    // the words of a novel
+    "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize", "KeepScreenOnNovel",
     // how things look
     "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
     // what is saved
@@ -28,14 +30,13 @@ internal val WORK_HERE = setOf(
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */
 internal val ONLY_ON_PHONES = setOf(
     "upscaler", "Gestures", "PlayerSwipes", "DoubleTap", "RotationPlayer", "PlayerButtonBackgrounds", "Cast", "UseInternalCast",
-    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "KeepScreenOnNovel", "Rotation", "OverScrollMode", "TrueColors", "LongClickImage", "HorizontalScrollBar", "TorrentWifiOnly", "TorrentBatterySaving",
+    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "Rotation", "OverScrollMode", "TrueColors", "LongClickImage", "HorizontalScrollBar", "TorrentWifiOnly", "TorrentBatterySaving",
 )
 
 /** Not built here yet. */
 internal val STILL_MISSING = setOf(
     "PlayerLook", "AnimeDefaultView", "ShowYtButton",
     "AnimeThemesPreferredResolution", "AnimeThemesPreferredSource", "AnimeThemesPreferredCredits", "AnimeThemesPreferredSubtitles",
-    "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize",
 )
 
 /** Numbers that are typed. */

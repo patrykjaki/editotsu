@@ -37,8 +37,7 @@ import ani.dantotsu.desktop.LocalFrame
 import ani.dantotsu.desktop.LocalHeaderAbove
 import ani.dantotsu.desktop.SystemMenus
 import ani.dantotsu.desktop.leave
-import ani.dantotsu.desktop.player.key as playerKey
-import ani.dantotsu.desktop.reader.key as readerKey
+import ani.dantotsu.desktop.pageKey
 import ani.dantotsu.desktop.step
 import ani.dantotsu.openLinkInBrowser
 import org.jetbrains.skia.FontMgr
@@ -58,7 +57,7 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
     private var focus: FocusManager? = null
 
     /** Before anything on the page hears of a key. */
-    fun before(event: KeyEvent) = state.watching?.playerKey(event, state) == true || state.reading?.readerKey(event, state) == true
+    fun before(event: KeyEvent) = state.pageKey(event)
 
     /** What nothing on the page wanted. */
     fun after(event: KeyEvent): Boolean {

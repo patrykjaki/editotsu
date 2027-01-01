@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import ani.dantotsu.R
 import ani.dantotsu.extensions.Extensions
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaNameAdapter
+import ani.dantotsu.media.SourceChoice
 import ani.dantotsu.media.SourceSearch
 import ani.dantotsu.media.anime.EpisodeProgress
 import ani.dantotsu.media.manga.MangaChapter
@@ -44,10 +46,10 @@ import ani.dantotsu.media.manga.chapterDate
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 
-private val CARD_GAP = 12.dp
-private val LEAST_WIDTH = 300.dp
+internal val CHAPTER_GAP = 12.dp
+internal val CHAPTER_WIDTH = 300.dp
 private val TILE_WIDTH = 76.dp
-private const val AT_ONCE = 100
+internal const val CHAPTERS_AT_ONCE = 100
 
 /** Everything the list needs, made outside of it, as a lazy list only draws what is on screen. */
 class ChapterList(
@@ -65,12 +67,12 @@ fun rememberChapters(media: Media, state: AppState, width: Dp): ChapterList {
     LaunchedEffect(titles, extensions) { titles.follow(extensions) }
     val progress = state.mine[media.id]?.progress ?: media.userProgress ?: 0
     val next = remember(now, progress) { titles.next(progress) }
-    val parts = remember(now.chapters) { now.chapters.chunked(AT_ONCE) }
+    val parts = remember(now.chapters) { now.chapters.chunked(CHAPTERS_AT_ONCE) }
     var chosen by remember(media.id) { mutableStateOf<Int?>(null) }
     val part = (chosen ?: parts.indexOfFirst { part -> part.any { it === next } }).coerceIn(0, maxOf(0, parts.lastIndex))
     var compact by remember { mutableStateOf(PrefManager.getVal<Int>(PrefName.MangaDefaultView) == 1) }
-    val least = if (compact) TILE_WIDTH else LEAST_WIDTH
-    val columns = ((width + CARD_GAP) / (least + CARD_GAP)).toInt().coerceIn(1, if (compact) 16 else 3)
+    val least = if (compact) TILE_WIDTH else CHAPTER_WIDTH
+    val columns = ((width + CHAPTER_GAP) / (least + CHAPTER_GAP)).toInt().coerceIn(1, if (compact) 16 else 3)
     return ChapterList(media, state, titles, now, progress, next, columns, compact, { compact = !compact; PrefManager.setVal(PrefName.MangaDefaultView, if (compact) 1 else 0) }, parts, part) { chosen = it }
 }
 
@@ -85,24 +87,28 @@ fun LazyListScope.chapters(list: ChapterList) {
             if (list.now.chapters.isNotEmpty()) Round(if (list.compact) Icons.MangaList else Icons.Tiles, text(if (list.compact) R.string.list else R.string.compact), press = list.turnCompact)
         }
     }
-    val shown = list.parts.getOrNull(list.part).orEmpty()
+    readCards(list.now.from, list.parts, list.part, list.choosePart, { it.short }, list.columns) { chapter ->
+        ActionMenu({ list.actions(chapter) }) { if (list.compact) ChapterTile(chapter, list) else ChapterCard(chapter, list) }
+    }
+}
+
+/** One of [parts] in [columns], with the way to the others over it. [short] names a chapter in a few letters. */
+internal fun <T> LazyListScope.readCards(from: SourceChoice, parts: List<List<T>>, part: Int, choosePart: (Int) -> Unit, short: (T) -> String, columns: Int, card: @Composable (T) -> Unit) {
+    val shown = parts.getOrNull(part).orEmpty()
     if (shown.isEmpty()) return item("none") {
-        if (list.now.from.search == SourceSearch.RUNNING) Box(Modifier.fillMaxWidth().padding(start = pageStart, top = 40.dp), Alignment.Center) { Working() } else if (list.now.from.sources.isNotEmpty()) Nothing()
+        if (from.search == SourceSearch.RUNNING) Box(Modifier.fillMaxWidth().padding(start = pageStart, top = 40.dp), Alignment.Center) { Working() } else if (from.sources.isNotEmpty()) Nothing()
     }
-    if (list.parts.size > 1) item("parts") {
-        Pills(list.parts.map { "${it.first().short} - ${it.last().short}" to null }, list.part, Modifier.padding(start = pageStart, end = pageEnd, top = 4.dp, bottom = 4.dp), list.choosePart)
+    if (parts.size > 1) item("parts") {
+        Pills(parts.map { "${short(it.first())} - ${short(it.last())}" to null }, part, Modifier.padding(start = pageStart, end = pageEnd, top = 4.dp, bottom = 4.dp), choosePart)
     }
-    val rows = shown.chunked(list.columns)
-    items(rows.size, { "chapters ${list.part} $it" }) { row ->
-        Row(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = CARD_GAP), Arrangement.spacedBy(CARD_GAP)) {
+    val rows = shown.chunked(columns)
+    items(rows.size, { "chapters $part $it" }) { row ->
+        Row(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = CHAPTER_GAP), Arrangement.spacedBy(CHAPTER_GAP)) {
             rows[row].forEachIndexed { index, chapter ->
-                val order = if (row < 6) row * list.columns + index else 0
                 // The menu puts its own box around what it is for, so the width is given outside of it.
-                Box(Modifier.weight(1f).arrives(order)) {
-                    ActionMenu({ list.actions(chapter) }) { if (list.compact) ChapterTile(chapter, list) else ChapterCard(chapter, list) }
-                }
+                Box(Modifier.weight(1f).arrives(if (row < 6) row * columns + index else 0)) { card(chapter) }
             }
-            repeat(list.columns - rows[row].size) { Spacer(Modifier.weight(1f)) }
+            repeat(columns - rows[row].size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -118,25 +124,33 @@ private fun ChapterList.actions(chapter: MangaChapter) = listOfNotNull(
 /** As on the phone: its name, when it came and from whom, and an eye once it is read. */
 @Composable
 private fun ChapterCard(chapter: MangaChapter, list: ChapterList) {
+    val share = remember(chapter, list.now) { EpisodeProgress.share(list.media.id, chapter.number) }
+    ReadCard(chapter === list.next, chapter.count <= list.progress, share, { list.app.read(list.media, chapter) }) { ChapterWords(chapter, it, Modifier.weight(1f)) }
+}
+
+/** A chapter that is [next], or [read], or read as far as [share] says; [words] get the colour that fits. */
+@Composable
+internal fun ReadCard(next: Boolean, read: Boolean, share: Float?, press: () -> Unit, words: @Composable RowScope.(Color) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val read = chapter.count <= list.progress
-    val next = chapter === list.next
-    val share = remember(chapter, list.now) { EpisodeProgress.share(list.media.id, chapter.number) }?.takeIf { it > 0.02f }
-    Box(Modifier.fillMaxWidth().height(68.dp).clip(cardShape(16.dp)).background(if (next) colors.secondaryContainer else colors.surfaceContainerHigh).clickable(role = Role.Button) { list.app.read(list.media, chapter) }) {
+    Box(Modifier.fillMaxWidth().height(68.dp).clip(cardShape(16.dp)).background(if (next) colors.secondaryContainer else colors.surfaceContainerHigh).clickable(role = Role.Button, onClick = press)) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            ChapterWords(chapter, if (next) colors.onSecondaryContainer else if (read) colors.onSurfaceVariant else colors.onSurface, Modifier.weight(1f))
+            words(if (next) colors.onSecondaryContainer else if (read) colors.onSurfaceVariant else colors.onSurface)
             if (read) Icon(Icons.Seen, text(R.string.mark_read), Modifier.size(20.dp), tint = colors.onSurfaceVariant)
             else if (next) Text(text(R.string.up_next), Modifier.clip(controlShape).background(colors.primary).padding(horizontal = 9.dp, vertical = 2.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelMedium)
         }
-        if (share != null && !read) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(share).height(3.dp).background(colors.primary))
+        if (share != null && share > 0.02f && !read) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(share).height(3.dp).background(colors.primary))
     }
 }
 
 /** The name of a chapter over when it came and who translated it. */
 @Composable
-fun ChapterWords(chapter: MangaChapter, color: Color, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(chapter.displayName(), color = color, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    val about = listOfNotNull(chapterDate(chapter.date).ifEmpty { null }, chapter.scanlator?.takeIf { it.isNotBlank() && it != "Unknown" }?.replaceFirstChar(Char::uppercase))
+fun ChapterWords(chapter: MangaChapter, color: Color, modifier: Modifier = Modifier) = ChapterWords(
+    chapter.displayName(), listOfNotNull(chapterDate(chapter.date).ifEmpty { null }, chapter.scanlator?.takeIf { it.isNotBlank() && it != "Unknown" }?.replaceFirstChar(Char::uppercase)), color, modifier,
+)
+
+@Composable
+internal fun ChapterWords(name: String, about: List<String>, color: Color, modifier: Modifier = Modifier) = Column(modifier) {
+    Text(name, color = color, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (about.isNotEmpty()) Text(about.joinToString(" • "), color = color.copy(alpha = color.alpha * 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 

@@ -2,9 +2,11 @@ package ani.dantotsu.extensions
 
 import ani.dantotsu.R
 import ani.dantotsu.currContext
+import ani.dantotsu.getAppString
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ExtensionRepoMeta
 import ani.dantotsu.parsers.ExtensionRepoMetaHelper
+import ani.dantotsu.parsers.novel.LnReaderPluginItem
 import ani.dantotsu.settings.ExtensionRowText
 import ani.dantotsu.settings.RepositoryAddress
 import ani.dantotsu.settings.paging.AvailableExtensionMeta
@@ -38,8 +40,9 @@ object ExtensionStores {
     data class Offer(
         val type: MediaType, val name: String, val packageName: String, val versionName: String, val versionCode: Long, val lib: Double,
         val lang: String, val adult: Boolean, val icon: String, val repository: String, val repositoryName: String?, internal val file: String,
+        internal val plugin: LnReaderPluginItem? = null,
     ) {
-        val version get() = ExtensionRowText.version(lib, versionName)
+        val version get() = if (plugin != null) versionName else ExtensionRowText.version(lib, versionName)
     }
 
     data class Repository(val type: MediaType, val address: String, val about: ExtensionRepoMeta?) {
@@ -106,7 +109,10 @@ object ExtensionStores {
             ExtensionRepoMetaHelper.selectOriginEntry(
                 offers.filter { it.type == one.type }, one.packageName, ExtensionRepoMetaHelper.getInstalledRepo(one.packageName), Offer::packageName, Offer::repository,
             )?.takeIf { ExtensionRepoMetaHelper.isUpdate(one.versionName, one.versionCode, one.lib, it.versionName, it.versionCode, it.lib) }?.let { one.packageName to it }
-        }.toMap()
+        }.toMap() + Extensions.novels.value.mapNotNull { one ->
+            ExtensionRepoMetaHelper.selectOriginEntry(offers.filter { it.type == MediaType.NOVEL }, one.id, ExtensionRepoMetaHelper.getInstalledRepo(one.id), Offer::packageName, Offer::repository)
+                ?.takeIf { it.plugin != null && Extensions.novelPlugins.isNewerVersion(it.versionName, one.version) }?.let { one.id to it }
+        }
     }
 
     /**
@@ -143,6 +149,10 @@ object ExtensionStores {
     }
 
     private suspend fun bring(offer: Offer) = withContext(Dispatchers.IO) {
+        offer.plugin?.let { plugin ->
+            if (!Extensions.novelPlugins.installPlugin(plugin)) throw IOException(getAppString(R.string.themes_download_failed))
+            return@withContext ExtensionRepoMetaHelper.saveInstalledExtensionRepo(offer.packageName, offer.repository, offer.repositoryName)
+        }
         val file = File.createTempFile("extension", ".apk")
         try {
             val answer = Injekt.get<NetworkHelper>().client.newCall(GET(offer.file)).awaitSuccess()
@@ -166,6 +176,7 @@ object ExtensionStores {
                 listOf(
                     async { api.findAnimeExtensions().map { it.run { Offer(MediaType.ANIME, name, pkgName, versionName, versionCode, libVersion, lang, isNsfw, iconUrl, repository, repoName, api.getAnimeApkUrl(this)) } } },
                     async { api.findMangaExtensions().map { it.run { Offer(MediaType.MANGA, name, pkgName, versionName, versionCode, libVersion, lang, isNsfw, iconUrl, repository, repoName, api.getMangaApkUrl(this)) } } },
+                    async { novels() },
                 ).awaitAll().flatten()
             }
             // The answers brought the names along.
@@ -176,9 +187,15 @@ object ExtensionStores {
         now.update { it.copy(asking = false) }
     }
 
+    /** One repository after another: a plugin doesn't say which it came from. */
+    private suspend fun novels() = addresses(MediaType.NOVEL).flatMap { address ->
+        val name = ExtensionRepoMetaHelper.getRepoBadgeName(address)
+        Extensions.novelPlugins.findAvailablePlugins(listOf(address)).map { it.run { Offer(MediaType.NOVEL, this.name, id, version, 0, 0.0, lang, false, iconUrl, address, name, url, this) } }
+    }
+
     private fun addresses(type: MediaType) = PrefManager.getVal<Set<String>>(RepositoryAddress.prefFor(type)).toSet()
 
-    private fun kept() = listOf(MediaType.ANIME, MediaType.MANGA).flatMap { type ->
+    private fun kept() = listOf(MediaType.ANIME, MediaType.MANGA, MediaType.NOVEL).flatMap { type ->
         addresses(type).map { Repository(type, it, ExtensionRepoMetaHelper.getCachedMeta(it)) }.sortedBy { it.name.lowercase() }
     }
 }

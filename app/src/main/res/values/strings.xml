@@ -2444,6 +2444,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="reader_play_pause">Play or pause auto-scroll</string>
     <string name="reader_tts">Read aloud</string>
     <string name="reader_tts_play_pause">Play or pause read aloud</string>
+    <string name="novel_dictionary">Dictionary</string>
+    <string name="novel_dictionary_nothing">No definition found</string>
+    <string name="novel_translate_failed">Couldn\'t translate this text</string>
     <string name="reader_tts_speed">Read aloud speed</string>
     <string name="reader_tts_stop">Stop reading aloud</string>
     <string name="reader_decrease">Decrease</string>

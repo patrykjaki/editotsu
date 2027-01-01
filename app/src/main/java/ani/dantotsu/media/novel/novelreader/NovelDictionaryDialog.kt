@@ -18,10 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import okhttp3.Request
 import java.io.IOException
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class NovelDictionaryDialog : BottomSheetDialogFragment() {
@@ -41,7 +39,7 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val rawWord = arguments?.getString(ARG_WORD).orEmpty().trim()
-        val word = rawWord.filter { it.isLetterOrDigit() || it == '-' || it == '\'' }
+        val word = WordMeaning.word(rawWord)
 
         binding.dictWordTitle.text = word
         if (word.isBlank()) {
@@ -61,53 +59,27 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val encoded = URLEncoder.encode(word.lowercase(), "UTF-8")
-                val url = "https://api.dictionaryapi.dev/api/v2/entries/en/$encoded"
                 // App client (connect/read timeouts) plus a call limit, and a
                 // cancellable call so closing the sheet stops the request.
-                val response = dictionaryClient.newCall(Request.Builder().url(url).build()).await().use {
+                val response = dictionaryClient.newCall(Request.Builder().url(WordMeaning.address(word)).build()).await().use {
                     if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
                     it.body.string()
                 }
-                val json = JSONArray(response)
-                if (json.length() == 0) throw Exception("Empty result")
-
-                val firstEntry = json.getJSONObject(0)
-                val phonetic = firstEntry.optString("phonetic", "")
-                val meanings = firstEntry.optJSONArray("meanings") ?: JSONArray()
-
-                val parsedMeanings = mutableListOf<ParsedMeaning>()
-                for (i in 0 until meanings.length()) {
-                    val m = meanings.getJSONObject(i)
-                    val pos = m.optString("partOfSpeech", "")
-                    val defs = m.optJSONArray("definitions") ?: JSONArray()
-                    val defPairs = mutableListOf<Pair<String, String?>>()
-                    for (j in 0 until defs.length().coerceAtMost(3)) {
-                        val d = defs.getJSONObject(j)
-                        val defText = d.optString("definition", "")
-                        val example = d.optString("example", "").takeIf { it.isNotBlank() }
-                        if (defText.isNotBlank()) {
-                            defPairs.add(defText to example)
-                        }
-                    }
-                    if (defPairs.isNotEmpty()) {
-                        parsedMeanings.add(ParsedMeaning(pos, defPairs))
-                    }
-                }
+                val meaning = WordMeaning.read(response)
 
                 withContext(Dispatchers.Main) {
                     if (!isAdded || _binding == null) return@withContext
                     binding.dictProgress.visibility = View.GONE
-                    if (phonetic.isNotBlank()) {
-                        binding.dictPhonetic.text = phonetic
+                    if (meaning.phonetic.isNotBlank()) {
+                        binding.dictPhonetic.text = meaning.phonetic
                         binding.dictPhonetic.visibility = View.VISIBLE
                     } else {
                         binding.dictPhonetic.visibility = View.GONE
                     }
 
-                    if (parsedMeanings.isEmpty()) {
+                    if (meaning.parts.isEmpty()) {
                         binding.dictError.visibility = View.VISIBLE
-                        binding.dictError.text = "No definitions available"
+                        binding.dictError.text = getString(R.string.novel_dictionary_nothing)
                         return@withContext
                     }
 
@@ -115,10 +87,10 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
                     binding.dictMeaningsContainer.removeAllViews()
 
                     val ctx = requireContext()
-                    for (meaning in parsedMeanings) {
+                    for (part in meaning.parts) {
                         // Part of speech badge
                         val posView = TextView(ctx).apply {
-                            text = meaning.partOfSpeech.replaceFirstChar { it.uppercase() }
+                            text = part.name.replaceFirstChar { it.uppercase() }
                             setTypeface(typeface, Typeface.BOLD_ITALIC)
                             setTextColor(Color.parseColor("#80FFFFFF"))
                             textSize = 13f
@@ -126,16 +98,16 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
                         }
                         binding.dictMeaningsContainer.addView(posView)
 
-                        meaning.definitions.forEachIndexed { idx, (def, ex) ->
+                        part.definitions.forEachIndexed { idx, definition ->
                             val defView = TextView(ctx).apply {
-                                text = "${idx + 1}. $def"
+                                text = "${idx + 1}. ${definition.text}"
                                 setTextColor(Color.WHITE)
                                 textSize = 14f
                                 setPadding(0, 4, 0, 2)
                             }
                             binding.dictMeaningsContainer.addView(defView)
 
-                            if (ex != null) {
+                            definition.example?.let { ex ->
                                 val exView = TextView(ctx).apply {
                                     text = "   \"$ex\""
                                     setTypeface(typeface, Typeface.ITALIC)
@@ -155,7 +127,7 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
                     if (!isAdded || _binding == null) return@withContext
                     binding.dictProgress.visibility = View.GONE
                     binding.dictError.visibility = View.VISIBLE
-                    binding.dictError.text = "No definition found for \"$word\""
+                    binding.dictError.text = getString(R.string.novel_dictionary_nothing)
                 }
             }
         }
@@ -165,11 +137,6 @@ class NovelDictionaryDialog : BottomSheetDialogFragment() {
         _binding = null
         super.onDestroyView()
     }
-
-    private data class ParsedMeaning(
-        val partOfSpeech: String,
-        val definitions: List<Pair<String, String?>>
-    )
 
     companion object {
         const val TAG = "NovelDictionaryDialog"

@@ -11,7 +11,7 @@ import ani.dantotsu.R
 import ani.dantotsu.media.Media
 
 /** [symbol] is the name of the icon among Apple's symbols. */
-private class Entry(label: String, val symbol: String, onClick: () -> Unit) : ContextMenuItem(label, onClick)
+internal class MenuEntry(label: String, val symbol: String, onClick: () -> Unit) : ContextMenuItem(label, onClick)
 
 /** Right-click menus, also those of selected text, as the system draws them: [show] gets name, Apple's name of the icon, and what it does. */
 class SystemMenus(private val show: (List<Triple<String, String, () -> Unit>>) -> Unit) : ContextMenuRepresentation {
@@ -20,7 +20,7 @@ class SystemMenus(private val show: (List<Triple<String, String, () -> Unit>>) -
         val open = state.status is ContextMenuState.Status.Open
         LaunchedEffect(open) {
             if (!open) return@LaunchedEffect
-            show(items().map { Triple(it.label, (it as? Entry)?.symbol.orEmpty(), it.onClick) })
+            show(items().map { Triple(it.label, (it as? MenuEntry)?.symbol.orEmpty(), it.onClick) })
             state.status = ContextMenuState.Status.Closed
         }
     }
@@ -33,13 +33,13 @@ fun TitleMenu(media: Media, open: () -> Unit, content: @Composable () -> Unit) {
     ContextMenuArea({
         val mine = state?.mine?.get(media.id) ?: Mine(media)
         listOfNotNull(
-            Entry(text(R.string.theme_versions_open), "arrow.up.forward.square", open),
-            state?.takeIf { canAdvance(mine, media) }?.let { Entry(if (media.manga != null) text(R.string.mark_read) + " +1" else text(R.string.mark_watched) + " +1", "plus.circle") { it.advance(media) } },
-            state?.let { Entry(if (mine.status == null) text(R.string.add_list) else text(R.string.cover_hold_edit), "square.and.pencil") { it.edit(media) } },
-            state?.let { Entry(if (mine.favourite) text(R.string.theme_favourite_remove) else text(R.string.add_fav), if (mine.favourite) "heart.slash" else "heart") { it.toggleFavourite(media) } },
-            media.shareLink?.let { Entry(text(R.string.view_on_anilist), "safari") { browser.openUri(it) } },
-            media.shareLink?.let { Entry(text(R.string.repo_copy_link), "link") { windowSystem.copy(it) } },
-            Entry(text(R.string.cover_hold_copy), "doc.on.doc") { windowSystem.copy(media.userPreferredName) },
+            MenuEntry(text(R.string.theme_versions_open), "arrow.up.forward.square", open),
+            state?.takeIf { canAdvance(mine, media) }?.let { MenuEntry(if (media.manga != null) text(R.string.mark_read) + " +1" else text(R.string.mark_watched) + " +1", "plus.circle") { it.advance(media) } },
+            state?.let { MenuEntry(if (mine.status == null) text(R.string.add_list) else text(R.string.cover_hold_edit), "square.and.pencil") { it.edit(media) } },
+            state?.let { MenuEntry(if (mine.favourite) text(R.string.theme_favourite_remove) else text(R.string.add_fav), if (mine.favourite) "heart.slash" else "heart") { it.toggleFavourite(media) } },
+            media.shareLink?.let { MenuEntry(text(R.string.view_on_anilist), "safari") { browser.openUri(it) } },
+            media.shareLink?.let { MenuEntry(text(R.string.repo_copy_link), "link") { windowSystem.copy(it) } },
+            MenuEntry(text(R.string.cover_hold_copy), "doc.on.doc") { windowSystem.copy(media.userPreferredName) },
         )
     }, content = content)
 }
@@ -51,7 +51,7 @@ fun TabMenu(tab: Tab, state: AppState, content: @Composable () -> Unit) = Action
 /** Any list of things to do: name, Apple's name of the icon, and what it does. */
 @Composable
 fun ActionMenu(actions: () -> List<Triple<String, String, () -> Unit>>, content: @Composable () -> Unit) =
-    ContextMenuArea({ actions().map { (name, symbol, act) -> Entry(name, symbol, act) } }, content = content)
+    ContextMenuArea({ actions().map { (name, symbol, act) -> MenuEntry(name, symbol, act) } }, content = content)
 
 fun AppState.tabActions(tab: Tab): List<Triple<String, String, () -> Unit>> {
     val at = tabs.indexOf(tab)
@@ -70,10 +70,10 @@ fun LinkMenu(name: String?, link: String, open: (() -> Unit)?, content: @Composa
     val browser = LocalUriHandler.current
     ContextMenuArea({
         listOfNotNull(
-            open?.let { Entry(text(R.string.theme_versions_open), "arrow.up.forward.square", it) },
-            Entry(text(R.string.view_on_anilist), "safari") { browser.openUri(link) },
-            Entry(text(R.string.repo_copy_link), "link") { windowSystem.copy(link) },
-            name?.let { Entry("Copy Name", "doc.on.doc") { windowSystem.copy(it) } },
+            open?.let { MenuEntry(text(R.string.theme_versions_open), "arrow.up.forward.square", it) },
+            MenuEntry(text(R.string.view_on_anilist), "safari") { browser.openUri(link) },
+            MenuEntry(text(R.string.repo_copy_link), "link") { windowSystem.copy(link) },
+            name?.let { MenuEntry("Copy Name", "doc.on.doc") { windowSystem.copy(it) } },
         )
     }, content = content)
 }

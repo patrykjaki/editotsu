@@ -179,8 +179,7 @@ private fun open(app: Application, plain: Boolean): Session {
                 PrefManager.setCustomVal(WINDOW_HEIGHT, h)
             }
         }
-        state.watching?.close()
-        state.reading?.close()
+        state.closeAll()
         windowSystem.keepAwake(false)
         page.close()
         scope.cancel()

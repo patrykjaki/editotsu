@@ -30,6 +30,7 @@ import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.currContext
 import ani.dantotsu.desktop.player.Mpv
 import ani.dantotsu.desktop.player.Watching
+import ani.dantotsu.desktop.reader.NovelReading
 import ani.dantotsu.foryou.ForYou
 import ani.dantotsu.foryou.ForYouRows
 import ani.dantotsu.getAppString
@@ -54,12 +55,17 @@ import ani.dantotsu.media.anime.Stream
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.deleteFromList
+import ani.dantotsu.media.novel.NovelBook
+import ani.dantotsu.media.novel.NovelTitle
+import ani.dantotsu.media.novel.OnlineNovel
+import ani.dantotsu.media.novel.OwnNovel
 import ani.dantotsu.media.rankingWords
 import ani.dantotsu.media.saveListEntry
 import ani.dantotsu.media.totalProgress
 import ani.dantotsu.media.user.ListSort
 import ani.dantotsu.media.user.UserListFilter
 import ani.dantotsu.media.watchOrders
+import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -119,6 +125,7 @@ sealed interface Opened {
         Settings -> "settings"
         is Watch -> "watch ${media.id}"
         is Read -> "read ${media.id}"
+        is Novel -> "novel ${media.id}"
     }
 
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
@@ -133,6 +140,9 @@ sealed interface Opened {
 
     /** The reader. What is read in it is [AppState.reading]. */
     data class Read(val media: Media) : Opened
+
+    /** The reader of novels. What is read in it is [AppState.novel]. */
+    data class Novel(val media: Media) : Opened
     data class Person(val character: Character) : Opened
     data class Staff(val author: Author) : Opened
     data class House(val studio: Studio) : Opened
@@ -298,6 +308,7 @@ class AppState(private val scope: CoroutineScope) {
     private var pinchEnds: Job? = null
 
     fun pinch(factor: Float) {
+        novel?.let { return it.pinch(factor) }
         reading?.let { return it.zoom.by(factor) }
         zoom = (zoom * factor).coerceIn(0.7f, 1.8f)
         pinching = true
@@ -381,6 +392,29 @@ class AppState(private val scope: CoroutineScope) {
         show(Opened.Read(media))
     }
 
+    private val novels = HashMap<Int, NovelTitle>()
+
+    fun novelOf(media: Media): NovelTitle = novels.getOrPut(media.id) { NovelTitle(media, scope) }
+
+    /** The novel that is being read. It ends with the page. */
+    var novel by mutableStateOf<NovelReading?>(null)
+        private set
+
+    fun read(media: Media, chapter: ShowResponse) {
+        val title = novelOf(media)
+        read(media, OnlineNovel(title), title.order.indexOf(chapter))
+    }
+
+    /** A novel that lies on this computer, where one was in it. */
+    fun read(media: Media, book: OwnNovel) = read(media, book, book.lastFile())
+
+    private fun read(media: Media, book: NovelBook, file: Int) {
+        novel?.close()
+        fullBefore = fullScreen
+        novel = NovelReading(media, book, scope).also { it.open(file) }
+        show(Opened.Novel(media))
+    }
+
     private fun progressSent(media: Media) {
         mine[media.id]?.let { mine[media.id] = it.copy(status = media.userStatus ?: it.status, progress = media.userProgress ?: it.progress) }
     }
@@ -393,14 +427,22 @@ class AppState(private val scope: CoroutineScope) {
         }
     }
 
-    /** Nothing but the video, or the pages of a manga, is in the window. */
-    val alone get() = onVideo || reading != null
+    /** Pages of a manga or a novel are in the window, and nothing else. */
+    val reads get() = reading != null || novel != null
+
+    /** Nothing but the video, or what is being read, is in the window. */
+    val alone get() = onVideo || reads
+
+    /** Before the app ends: everything remembers how far one was. */
+    fun closeAll() {
+        watching?.close()
+        reading?.close()
+        novel?.close()
+    }
 
     private fun stopReading() {
-        if (reading == null || opened.any { it is Opened.Read }) return
-        reading?.close()
-        reading = null
-        fullScreen = fullBefore
+        if (reading != null && opened.none { it is Opened.Read }) { reading?.close(); reading = null; fullScreen = fullBefore }
+        if (novel != null && opened.none { it is Opened.Novel }) { novel?.close(); novel = null; fullScreen = fullBefore }
     }
 
     private fun stopWatching() {
@@ -1074,7 +1116,7 @@ class AppState(private val scope: CoroutineScope) {
     fun refresh() {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Genre, Opened.Settings, is Opened.Watch, is Opened.Read -> Unit
+            is Opened.Genre, Opened.Settings, is Opened.Watch, is Opened.Read, is Opened.Novel -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)
             is Opened.House -> loadStudio(shown.studio)

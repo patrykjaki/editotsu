@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,23 +81,26 @@ import kotlin.math.roundToInt
 enum class Side(val label: Int) { CHAPTERS(R.string.chaps), PAGES(R.string.reader_pages), LAYOUT(R.string.layout) }
 
 @Composable
-internal fun ReaderDrawer(state: AppState, reading: Reading, side: Side, choose: (Side) -> Unit, close: () -> Unit) = Column(Modifier.fillMaxSize()) {
+internal fun ReaderDrawer(state: AppState, reading: Reading, side: Side, choose: (Side) -> Unit, close: () -> Unit) = DrawerFrame(Side.entries.map { it.label }, side.ordinal, { choose(Side.entries[it]) }, close) {
+    when (Side.entries[it]) {
+        Side.CHAPTERS -> ChapterColumn(state, reading)
+        Side.PAGES -> PageColumn(reading)
+        Side.LAYOUT -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp)) { SettingRows(reading, { rows(reading) }) }
+    }
+}
+
+/** What a column beside the pages has on top, and under it the one of [sides] that is [shown]. */
+@Composable
+internal fun DrawerFrame(sides: List<Int>, shown: Int, choose: (Int) -> Unit, close: () -> Unit, content: @Composable (Int) -> Unit) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().height(60.dp).padding(start = 8.dp, end = 12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Pills(Side.entries.map { text(it.label) to null }, side.ordinal) { choose(Side.entries[it]) }
+        Pills(sides.map { text(it) to null }, shown, choose = choose)
         Round(Icons.Close, text(R.string.close), press = close)
     }
-    AnimatedContent(side, Modifier.fillMaxSize(), { fadeIn(fading()) togetherWith fadeOut(fading()) }) {
-        when (it) {
-            Side.CHAPTERS -> ChapterColumn(state, reading)
-            Side.PAGES -> PageColumn(reading)
-            Side.LAYOUT -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 20.dp), Arrangement.spacedBy(12.dp)) { SettingRows(reading, { rows(reading) }) }
-        }
-    }
+    AnimatedContent(shown, Modifier.fillMaxSize(), { fadeIn(fading()) togetherWith fadeOut(fading()) }) { content(it) }
 }
 
 @Composable
 private fun ChapterColumn(state: AppState, reading: Reading) {
-    val colors = MaterialTheme.colorScheme
     val now by reading.titles.state.collectAsState()
     val all = reading.chapters.let { if (now.from.newestFirst) it.reversed() else it }
     val list = rememberLazyListState(maxOf(0, all.indexOfFirst { it === reading.chapter } - 2))
@@ -104,16 +109,24 @@ private fun ChapterColumn(state: AppState, reading: Reading) {
         itemsIndexed(all) { index, chapter ->
             val here = chapter === reading.chapter
             val read = chapter.count <= progress
-            val shape = if (here) cardShape(16.dp) else androidx.compose.foundation.shape.RoundedCornerShape(if (index == 0) 14.dp else 4.dp, if (index == 0) 14.dp else 4.dp, if (index == all.lastIndex) 14.dp else 4.dp, if (index == all.lastIndex) 14.dp else 4.dp)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(if (here) colors.secondaryContainer else colors.surfaceContainerHigh).semantics { selected = here }
-                    .clickable(!here, role = Role.Button) { reading.choose(chapter) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-            ) {
-                ChapterWords(chapter, if (here) colors.onSecondaryContainer else if (read) colors.onSurfaceVariant else colors.onSurface, Modifier.weight(1f))
-                if (read) Icon(Icons.Seen, text(R.string.mark_read), Modifier.size(18.dp), tint = if (here) colors.onSecondaryContainer else colors.onSurfaceVariant)
-            }
+            PickRow(index == 0, index == all.lastIndex, here, read, { reading.choose(chapter) }) { ChapterWords(chapter, it, Modifier.weight(1f)) }
         }
+    }
+}
+
+/** A line of a joined list of chapters, with [words] in the colour they get. */
+@Composable
+internal fun PickRow(first: Boolean, last: Boolean, here: Boolean, read: Boolean, choose: () -> Unit, words: @Composable RowScope.(Color) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val top = if (first) 14.dp else 4.dp
+    val end = if (last) 14.dp else 4.dp
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(if (here) cardShape(16.dp) else RoundedCornerShape(top, top, end, end)).background(if (here) colors.secondaryContainer else colors.surfaceContainerHigh).semantics { selected = here }
+            .clickable(!here, role = Role.Button, onClick = choose).padding(horizontal = 14.dp, vertical = 8.dp),
+        Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+    ) {
+        words(if (here) colors.onSecondaryContainer else if (read) colors.onSurfaceVariant else colors.onSurface)
+        if (read) Icon(Icons.Seen, text(R.string.mark_read), Modifier.size(18.dp), tint = if (here) colors.onSecondaryContainer else colors.onSurfaceVariant)
     }
 }
 

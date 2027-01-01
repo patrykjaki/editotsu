@@ -71,6 +71,7 @@ object Icons {
     val Subtitles by icon("ic_round_subtitles_24")
     val NoSubtitles by icon("ic_round_subtitles_off_24")
     val Sound by icon("ic_round_audiotrack_24")
+    val Aloud by icon("ic_round_volume_up_24")
     val Screenshot by icon("ic_round_screenshot_24")
     val SkipsNothing by icon("ic_auto_skip_off_24")
     val Float by icon("ic_round_picture_in_picture_alt_24")

@@ -120,7 +120,7 @@ fun main(args: Array<String>) {
         everyClassHolds(File(extensions, "translated"))
         exitProcess(0)
     }
-    val plays = mapOf("player" to ::player, "shares" to ::shares, "reads" to ::reads)[args.getOrNull(2)]
+    val plays = mapOf("player" to ::player, "shares" to ::shares, "reads" to ::reads, "novels" to ::novels)[args.getOrNull(2)]
     if (plays != null) {
         val problem = runCatching { plays(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
         exitProcess(if (problem.isSuccess) 0 else 1)

@@ -25,7 +25,7 @@ data class SourceChoice(
  * Whoever extends this has the state that pages show, with [from] in it.
  */
 abstract class SourcedTitle<T>(val media: Media, protected val scope: CoroutineScope, private val all: BaseSources) {
-    protected abstract val from: SourceChoice
+    abstract val from: SourceChoice
     protected abstract fun change(by: (SourceChoice) -> SourceChoice)
 
     /** Puts what was [found] into the state. */

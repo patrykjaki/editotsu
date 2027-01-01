@@ -173,6 +173,13 @@ ani/dantotsu/media/manga/mangareader/PageBorders.kt
 ani/dantotsu/media/manga/mangareader/PageOnScreen.kt
 ani/dantotsu/media/manga/mangareader/PageSize.kt
 ani/dantotsu/media/manga/mangareader/TapZones.kt
+ani/dantotsu/media/novel/NovelChapters.kt
+ani/dantotsu/media/novel/novelreader/ChapterPosition.kt
+ani/dantotsu/media/novel/novelreader/Extranovelreaderprefs.kt
+ani/dantotsu/media/novel/novelreader/NovelLook.kt
+ani/dantotsu/media/novel/novelreader/NovelPlace.kt
+ani/dantotsu/media/novel/novelreader/NovelTextTranslator.kt
+ani/dantotsu/media/novel/novelreader/WordMeaning.kt
 ani/dantotsu/media/user/UserListFilterPolicy.kt
 ani/dantotsu/notifications/comment/CommentStore.kt
 ani/dantotsu/notifications/subscription/SubscriptionStore.kt
@@ -201,6 +208,9 @@ ani/dantotsu/parsers/NovelParser.kt
 ani/dantotsu/parsers/StreamTypeDetector.kt
 ani/dantotsu/parsers/TitleMatch.kt
 ani/dantotsu/parsers/VideoExtractor.kt
+ani/dantotsu/parsers/novel/LnReaderExtensionManager.kt
+ani/dantotsu/parsers/novel/LnReaderJsEngine.kt
+ani/dantotsu/parsers/novel/LnReaderNovelParser.kt
 ani/dantotsu/parsers/novel/LnReaderPlugin.kt
 ani/dantotsu/parsers/novel/NovelExtension.kt
 ani/dantotsu/profile/ChartBuilder.kt
@@ -208,6 +218,7 @@ ani/dantotsu/profile/User.kt
 ani/dantotsu/profile/activity/ActivityItemBuilder.kt
 ani/dantotsu/sections/RowList.kt
 ani/dantotsu/sections/SectionOrder.kt
+ani/dantotsu/settings/CurrentNovelReaderSettings.kt
 ani/dantotsu/settings/CurrentReaderSettings.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt

@@ -115,7 +115,7 @@ fun colours(theme: String, dark: Boolean, black: Boolean, system: Color): ColorS
 }
 
 /** The font files of the Android app. */
-private val poppins = FontFamily(
+internal val poppins = FontFamily(
     Font("font/poppins.ttf", FontWeight.Normal),
     Font("font/poppins_semi_bold.ttf", FontWeight.SemiBold),
     Font("font/poppins_bold.ttf", FontWeight.Bold),

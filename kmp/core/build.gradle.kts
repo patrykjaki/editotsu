@@ -169,6 +169,7 @@ dependencies {
     implementation("com.android.tools.build:apksig:${libs.versions.agp.get()}")
     implementation("androidx.annotation:annotation:1.9.1")
     compileOnly("org.jetbrains.compose.runtime:runtime:1.13.0")
+    compileOnly("org.jspecify:jspecify:1.0.0")
 }
 
 /** Loads an apk and asks it for something: -Papk=path -Pquery=title */

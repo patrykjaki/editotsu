@@ -129,15 +129,15 @@ class LnReaderNovelParser(
         }
     }
 
+    /** The text of a chapter, or null when the source has none. */
+    suspend fun chapterHtml(chapterPath: String): String? {
+        val raw = engineCall("parseChapter", """["${chapterPath.jsEscape()}"]""")
+        return runCatching { json.decodeFromString<String>(raw) }.getOrDefault(raw).takeUnless { it.isBlank() || it == "null" }
+    }
+
     suspend fun loadChapterHtml(chapterPath: String): String {
         return try {
-            val raw = engineCall("parseChapter", """["${chapterPath.jsEscape()}"]""")
-            val decoded = runCatching { json.decodeFromString<String>(raw) }.getOrDefault(raw)
-            if (decoded.isBlank() || decoded == "null") {
-                "<html><body><p>No content available for this chapter.</p></body></html>"
-            } else {
-                decoded
-            }
+            chapterHtml(chapterPath) ?: "<html><body><p>No content available for this chapter.</p></body></html>"
         } catch (e: Exception) {
             Logger.log("LnReaderNovelParser[${plugin.id}].loadChapterHtml error: ${e.message}")
             "<html><body><p>Failed to load chapter: ${e.message}</p></body></html>"
@@ -161,7 +161,7 @@ class LnReaderNovelParser(
             .replace("\r", "\\r")
             .replace("`", "\\`")
 
-    private fun resolveUrl(path: String): String {
+    internal fun resolveUrl(path: String): String {
         if (path.isBlank() || path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) {
             return path
         }
