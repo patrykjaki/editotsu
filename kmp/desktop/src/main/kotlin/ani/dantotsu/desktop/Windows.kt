@@ -123,7 +123,7 @@ object Windows {
         listOf(
             listOf(key, "/ve", "/d", "URL:Editotsu"),
             listOf(key, "/v", "URL Protocol", "/d", ""),
-            listOf("$key\\shell\\open\\command", "/ve", "/d", linkCommand(folder.path, System.getProperty("java.home"))),
+            listOf("$key\\shell\\open\\command", "/ve", "/d", System.getProperty("editotsu.exe")?.let { "\"$it\" \"%1\"" } ?: linkCommand(folder.path, System.getProperty("java.home"))),
         ).forEach { ProcessBuilder(listOf("reg", "add") + it.map(::quoted) + "/f").redirectErrorStream(true).start().apply { inputStream.readAllBytes() }.waitFor() }
     }
 

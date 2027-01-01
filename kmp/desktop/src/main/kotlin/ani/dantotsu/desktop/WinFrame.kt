@@ -1,0 +1,196 @@
+package ani.dantotsu.desktop
+
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
+import ani.dantotsu.R
+import java.awt.Component
+import java.awt.Container
+import java.awt.EventQueue
+import java.awt.KeyboardFocusManager
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import java.lang.foreign.Arena
+import java.lang.foreign.FunctionDescriptor
+import java.lang.foreign.Linker
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout.ADDRESS
+import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.foreign.ValueLayout.JAVA_LONG
+import java.lang.invoke.MethodHandles
+import java.lang.invoke.MethodType
+
+/** What the sidebar says. The same order as in Program.cs. */
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, SENT, LEAVE, KEY }
+
+/** What the sidebar is told. The same order as in Program.cs. */
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, FOCUS, SEARCH }
+
+/**
+ * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
+ * places of its functions as it starts Java. Exactly one of [ready] and [failed] is called, on the page's thread.
+ */
+class WinFrame(private val state: AppState, private val window: ComposeWindow, private val ready: (WinFrame) -> Unit, private val failed: () -> Unit) : Frame {
+    private val tell = checkNotNull(call("tell", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS)))
+    private var wide = false
+    private var marked = -1
+
+    /** Takes the keyboard back to the page, to its end if true. */
+    internal var leaves: (Boolean) -> Unit = {}
+
+    init {
+        val told = MethodHandles.lookup().bind(this, "told", MethodType.methodType(Void.TYPE, Int::class.java, Int::class.java, MemorySegment::class.java))
+        val listener = Linker.nativeLinker().upcallStub(told, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, ADDRESS), Arena.global())
+        checkNotNull(call("open", FunctionDescriptor.ofVoid(JAVA_LONG, ADDRESS))).invokeWithArguments(window.windowHandle, listener)
+    }
+
+    private fun send(order: Order, number: Int = 0, text: String = "") {
+        Arena.ofConfined().use { tell.invokeWithArguments(order.ordinal, number, it.allocateFrom(text, Charsets.UTF_16LE)) }
+    }
+
+    /** Called on the window's thread. */
+    @Suppress("unused")
+    private fun told(word: Int, number: Int, text: MemorySegment) {
+        val words = text.reinterpret(Long.MAX_VALUE).getString(0, Charsets.UTF_16LE)
+        EventQueue.invokeLater { hear(Word.entries[word], number, words) }
+    }
+
+    private fun hear(word: Word, number: Int, text: String) {
+        when (word) {
+            Word.READY -> {
+                send(Order.NAMES, text = listOf(R.string.back, R.string.menu, R.string.search).joinToString("\n") { text(it) })
+                ready(this)
+            }
+            Word.FAILED -> failed()
+            Word.CHOSEN -> {
+                // WinUI marks what is pressed, but signing in is no page.
+                if (number == Frame.ACCOUNT && state.account == null) send(Order.SELECT, marked)
+                state.choose(number)
+            }
+            Word.BACK -> state.back()
+            Word.FOLD -> state.foldSidebar()
+            Word.SENT -> state.searchAnywhere(text)
+            Word.LEAVE -> leaves(number != 0)
+            Word.KEY -> press(number)
+        }
+    }
+
+    /** One of the app's own keys, pressed while the sidebar had the keyboard: the page gets it as if it had been pressed there. */
+    private fun press(key: Int) {
+        val page = window.mostRecentFocusOwner ?: return
+        val held = when (key) { KeyEvent.VK_ESCAPE -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(page, KeyEvent(page, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, punctuation[key] ?: key, KeyEvent.CHAR_UNDEFINED))
+    }
+
+    /** In pixels; 0 where there is none, as beside a video. */
+    fun width(pixels: Int) = send(Order.WIDTH, pixels)
+
+    /** Folded, there are only icons. [hasRoom] says whether the window is large enough for more. */
+    fun fold(folded: Boolean, hasRoom: Boolean) {
+        wide = hasRoom && !folded
+        send(Order.WIDE, if (wide) 1 else if (hasRoom) 0 else -1)
+    }
+
+    /** Whether the sidebar and the window's buttons are for a dark page. */
+    fun dark(dark: Boolean) = send(Order.DARK, if (dark) 1 else 0)
+
+    /** The keyboard goes to the sidebar, to its end if [backwards]. */
+    fun focus(backwards: Boolean) = send(Order.FOCUS, if (backwards) 1 else 0)
+
+    /** False while there is no search field. */
+    fun search(): Boolean = (wide && !state.alone).also { if (it) focusSearch() }
+
+    override fun focusSearch() = send(Order.SEARCH)
+
+    override fun tabs(tabs: List<Tab>) {
+        val rows = tabs.mapIndexed { at, tab -> (if (beginsGroup(tabs, at)) "\n" else "") + row(tab.ordinal, tab.icon, text(tab.label)) }
+        send(Order.TABS, Tab.SEARCH.ordinal, (listOf(row(Tab.SEARCH.ordinal, Icons.Search, text(R.string.search))) + rows).joinToString("\n"))
+    }
+
+    override fun account(account: Account?) {
+        val rows = listOf(row(Frame.ACCOUNT, Icons.Person, account?.name ?: text(R.string.account_login)), row(Frame.SETTINGS, Icons.Settings, text(R.string.settings)))
+        send(Order.FOOTER, text = "\n" + rows.joinToString("\n"))
+    }
+
+    private fun row(number: Int, icon: ImageVector, name: String) = "$number\t${glyph(icon)}\t$name"
+
+    override fun count(tab: Tab, number: Int) = send(Order.COUNT, tab.ordinal, "$number")
+
+    override fun update(selected: Int, canGoBack: Boolean) {
+        marked = if (selected != -1) selected else if (state.inSettings) Frame.SETTINGS else Tab.SEARCH.ordinal
+        send(Order.SELECT, marked)
+        send(Order.BACK, if (canGoBack) 1 else 0)
+    }
+
+    override fun suggest(suggestions: List<Suggestion>) {}
+
+    /** The page draws the button of its panel itself. */
+    override fun panel(of: PanelOf?) {}
+
+    /** [dark] follows what is on screen. */
+    override fun appearance(mode: Int) {}
+
+    /** What shows for a moment where the sidebar was, until the page has drawn itself there. It would be white. */
+    override fun tint(colours: ColorScheme) = paint(window.contentPane, java.awt.Color(colours.base.toArgb()))
+
+    private fun paint(part: Component, behind: java.awt.Color) {
+        part.background = behind
+        if (part is Container) part.components.forEach { paint(it, behind) }
+    }
+
+    companion object {
+        /** Whether the program around Java has a sidebar to give. */
+        val offered get() = System.getProperty("editotsu.frame.open") != null
+
+        /** Windows' numbers of these keys are not Java's. */
+        private val punctuation = mapOf(188 to KeyEvent.VK_COMMA, 187 to KeyEvent.VK_EQUALS, 189 to KeyEvent.VK_MINUS, 219 to KeyEvent.VK_OPEN_BRACKET)
+
+        private fun call(name: String, takes: FunctionDescriptor) = System.getProperty("editotsu.frame.$name")?.toLong()
+            ?.let { Linker.nativeLinker().downcallHandle(MemorySegment.ofAddress(it), takes) }
+    }
+}
+
+/** The room the sidebar lies over, [width] wide. Going through the page with Tab, the keyboard comes from here to the sidebar and back. */
+@Composable
+fun RoomForSidebar(state: AppState, frame: WinFrame?, width: Dp) {
+    val window = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val hasRoom = window.containerSize.width >= with(density) { FLUENT_WIDE_FROM.toPx() }
+    val pixels = with(density) { width.roundToPx() }
+    LaunchedEffect(frame, hasRoom, state.foldedSidebar) { frame?.fold(state.foldedSidebar, hasRoom) }
+    LaunchedEffect(frame, pixels) { frame?.width(pixels) }
+    DisposableEffect(frame) { onDispose { frame?.width(0) } }
+    val focus = LocalFocusManager.current
+    val here = remember { FocusRequester() }
+    // While it only passes through on its way back.
+    val leaving = remember { booleanArrayOf(false) }
+    SideEffect {
+        frame?.leaves = { backwards ->
+            leaving[0] = true
+            here.requestFocus()
+            focus.moveFocus(if (backwards) FocusDirection.Previous else FocusDirection.Next)
+            leaving[0] = false
+        }
+    }
+    Box(Modifier.width(width).fillMaxHeight().focusRequester(here).onFocusChanged { if (it.isFocused && !leaving[0]) frame?.focus(window.keyboardModifiers.isShiftPressed) }.focusable())
+}

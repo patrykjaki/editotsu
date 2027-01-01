@@ -175,6 +175,9 @@ private val glyphs by lazy {
     )
 }
 
+/** For what Windows draws by itself. */
+internal fun glyph(icon: ImageVector) = glyphs.getValue(icon)
+
 /** Windows 11 has the first, Windows 10 the second, with the same drawings at the same places. */
 @OptIn(ExperimentalTextApi::class)
 private val drawings = listOf("Segoe Fluent Icons", "Segoe MDL2 Assets").firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) }
@@ -264,6 +267,12 @@ fun Modifier.shadedForButtons(): Modifier {
 fun FluentTitleBar(video: Boolean) {
     val bar = LocalTitleBar.current
     val colors = MaterialTheme.colorScheme
+    if (bar.framed) {
+        val dark = video || colors.surface.luminance() < 0.5f
+        LaunchedEffect(bar.frame, dark) { bar.frame?.dark(dark) }
+        if (video) Box(Modifier.fillMaxWidth().height(TITLE_BAR).background(Color.Black))
+        return
+    }
     val front = if (video) Color.White else colors.onSurface
     val quiet = if (LocalWindowInfo.current.isWindowFocused) 1f else 0.55f
     Box(Modifier.fillMaxWidth().height(TITLE_BAR).background(if (video) Color.Black else Color.Transparent).onGloballyPositioned { bar.strip = it.boundsInWindow() }) {
@@ -341,15 +350,18 @@ private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR)
 /** Where a new group begins. Once somebody has put the pages into their own order there are none. */
 private val breaks = groups.runningFold(0) { at, group -> at + group.size }.drop(1)
 
+internal fun beginsGroup(tabs: List<Tab>, at: Int) = tabs == groups.flatten() && at in breaks
+
 /** As in other Windows apps: the pages in groups, the account and the settings at the bottom. */
 @Composable
 fun FluentSidebar(state: AppState, width: Dp) {
+    val bar = LocalTitleBar.current
+    if (bar.framed) return RoomForSidebar(state, bar.frame, width)
     val wide = width > WIDE - 40.dp
     // Windows lets the desktop shine through here. This is a breath of the theme's colour in its place; black stays black.
     val look = MaterialTheme.colorScheme
     val (upper, lower) = if (look.surface == Color.Black) Color.Transparent to Color.Transparent else look.primary.copy(alpha = 0.10f) to look.tertiary.copy(alpha = 0.05f)
     Column(Modifier.width(width).fillMaxHeight().background(Brush.verticalGradient(listOf(upper, lower))).padding(horizontal = 4.dp, vertical = 4.dp).selectableGroup(), Arrangement.spacedBy(2.dp)) {
-        val bar = LocalTitleBar.current
         val colors = MaterialTheme.colorScheme
         val goesBack = state.opened.isNotEmpty()
         val back = @Composable { HeadButton(bar, "back", Icons.Back, text(R.string.back), goesBack) { state.back() } }
@@ -368,7 +380,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
             if (LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { FLUENT_WIDE_FROM.toPx() }) fold()
             NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
         }
-        TabRows(state, 36.dp, 2.dp, space = { if (state.tabs == groups.flatten() && it in breaks) 12.dp else 0.dp }) { tab ->
+        TabRows(state, 36.dp, 2.dp, space = { if (beginsGroup(state.tabs, it)) 12.dp else 0.dp }) { tab ->
             val unread = state.unread.takeIf { tab == Tab.ALERTS && it > 0 }
             val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
             NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
