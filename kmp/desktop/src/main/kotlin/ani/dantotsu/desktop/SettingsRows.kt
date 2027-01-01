@@ -137,6 +137,17 @@ fun SettingRows(of: Any, sections: () -> List<Section>, fits: (Setting) -> Boole
 fun FoundSettings(words: String) {
     val host = rememberHost()
     val hits = remember(words) { SettingsIndex.search(host.activity, words).filter { it.entry.row.isHere && it.entry.row.kind !is Kind.Custom } }
+    val state = LocalApp.current
+    if (state != null) {
+        fun matches(vararg labels: Int) = labels.any { text(it).contains(words.trim(), ignoreCase = true) }
+        val notifications = matches(R.string.settings_section_notifications)
+        val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode)
+        val comments = matches(R.string.comments)
+        if (notifications) { RowsHeading(text(R.string.settings_section_notifications)); NotificationChoice(state) }
+        if (privacy) { RowsHeading(text(R.string.settings_section_privacy)); PrivacyPart(state) }
+        if (comments) CommentsPart()
+        if (hits.isEmpty() && (notifications || privacy || comments)) return
+    }
     if (hits.isEmpty()) return Text(text(R.string.no_settings_found), Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     Group {
         hits.forEachIndexed { index, hit ->

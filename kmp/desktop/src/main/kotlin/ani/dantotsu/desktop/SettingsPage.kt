@@ -100,6 +100,9 @@ enum class Part(val label: Int, val icon: ImageVector) {
     EXTENSIONS(R.string.extensions, Icons.Extension),
     SOURCES(R.string.settings_sources, Icons.Source),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
+    NOTIFICATIONS(R.string.settings_section_notifications, Icons.Alerts),
+    PRIVACY(R.string.settings_section_privacy, Icons.Lock),
+    COMMENTS(R.string.comments, Icons.Feed),
     DOWNLOADS(R.string.downloads, Icons.Download),
     DATA(R.string.label_data_storage, Icons.Folder),
     ABOUT(R.string.about, Icons.Info),
@@ -122,7 +125,7 @@ fun SettingsPage(state: AppState) {
                 Modifier.width(210.dp).padding(top = PAGE_TOP), Arrangement.spacedBy(2.dp),
             ) { Text(text(R.string.settings), Modifier.padding(start = 10.dp, bottom = 16.dp), style = MaterialTheme.typography.headlineMedium)
                 SmallField(words, text(R.string.search_settings), Modifier.padding(bottom = 10.dp)) { words = it }
-                Part.entries.forEach { PartRow(it, words.isBlank() && it == (chosen ?: Part.APPEARANCE), 38.dp) { words = ""; chosen = it } }
+                PartList(38.dp, (chosen ?: Part.APPEARANCE).takeIf { words.isBlank() }) { words = ""; chosen = it }
             }
             AnimatedContent((chosen ?: Part.APPEARANCE).takeIf { words.isBlank() }, Modifier.weight(1f), transitionSpec = { swap(calm, density) }) { part ->
                 CompositionLocalProvider(LocalPart provides this) { if (part != null) Details(part, state, back = null) else Found(words, Modifier.padding(start = 32.dp)) }
@@ -132,7 +135,7 @@ fun SettingsPage(state: AppState) {
             else Column(Modifier.fillMaxSize().padding(top = PAGE_TOP), Arrangement.spacedBy(4.dp)) {
                 Text(text(R.string.settings), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
                 SmallField(words, text(R.string.search_settings), Modifier.padding(bottom = 8.dp)) { words = it }
-                if (words.isBlank()) Part.entries.forEach { PartRow(it, false, 52.dp) { chosen = it } } else Found(words, Modifier, top = 0.dp)
+                if (words.isBlank()) PartList(52.dp, null) { chosen = it } else Found(words, Modifier, top = 0.dp)
             }
         }
     }
@@ -140,6 +143,23 @@ fun SettingsPage(state: AppState) {
 
 @Composable
 private fun Found(words: String, place: Modifier, top: Dp = PAGE_TOP) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(place).widthIn(max = 720.dp).padding(top = top, bottom = 24.dp)) { FoundSettings(words) }
+
+@Composable
+private fun PartList(height: Dp, selected: Part?, choose: (Part) -> Unit) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(selected) {
+        val index = selected?.ordinal ?: return@LaunchedEffect
+        val layout = list.layoutInfo
+        val item = layout.visibleItemsInfo.find { it.index == index }
+        if (item == null || item.offset < 0 || item.offset + item.size > layout.viewportEndOffset) list.scrollToItem(index)
+    }
+    androidx.compose.foundation.lazy.LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items(Part.entries.size) { i ->
+            val part = Part.entries[i]
+            PartRow(part, selected == part, height) { choose(part) }
+        }
+    }
+}
 
 @Composable
 private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit) {
@@ -171,6 +191,9 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.EXTENSIONS, Part.DOWNLOADS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)
             Part.ACCOUNT -> AccountPart(state)
+            Part.NOTIFICATIONS -> NotificationChoice(state)
+            Part.PRIVACY -> PrivacyPart(state)
+            Part.COMMENTS -> CommentsPart()
             Part.DATA -> SettingRows(DataHere)
             Part.ABOUT -> About()
         }
@@ -268,7 +291,7 @@ private fun Themes(look: Look, choose: (String) -> Unit) {
             Text(text(R.string.theme), style = MaterialTheme.typography.titleSmall)
             Text(themeName(pointed ?: look.theme), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
         }
-        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Look.themes.forEach { theme ->
                 val chosen = theme == look.theme
                 val color = remember(theme, dark, look.black, systemColour) { colours(theme, dark, look.black, systemColour) }
@@ -328,7 +351,7 @@ private fun DrawScope.smallWindow(colors: ColorScheme) {
 @Composable
 internal fun NotificationChoice(state: AppState) {
     Group {
-        Line(text(R.string.settings_section_notifications), Icons.Alerts) {
+        Line(text(R.string.anilist), Icons.Alerts) {
             if (state.askingAlerts) Working(24.dp) else Toggle(state.systemAlerts, state::changeSystemAlerts)
         }
     }
@@ -348,10 +371,12 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
             Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
         }
     }
+}
+
+@Composable
+internal fun PrivacyPart(state: AppState) {
     var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
     var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
-    var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
-    NotificationChoice(state)
     Group {
         Line(text(R.string.incognito_mode), Icons.Unseen) {
             Toggle(incognito) { on ->
@@ -367,6 +392,11 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
             }
         }
     }
+}
+
+@Composable
+internal fun CommentsPart() {
+    var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
     if (commentsOn) Group {
         Line(text(R.string.comments)) {
             Toggle(commentsOn) { on ->

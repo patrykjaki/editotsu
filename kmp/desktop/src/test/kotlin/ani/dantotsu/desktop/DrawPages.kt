@@ -100,10 +100,12 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE)) {
+        val context = if (args.getOrNull(2) == "preferences") Turns else kotlin.coroutines.EmptyCoroutineContext
+        val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
         repeat(frames) {
+            if (context === Turns) Turns.take()
             scene.render(it * 3_000_000_000L / frames).close()
             Thread.sleep(360L / frames)
         }
@@ -217,6 +219,24 @@ fun main(args: Array<String>) {
         val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)
         val comments = CommentsState(media, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         draw("comments", 1100, 400, frames = 20) { LazyColumn { comments(comments, state) } }
+        exitProcess(0)
+    }
+
+    if (args.getOrNull(2) == "preferences") {
+        for (part in listOf(Part.ACCOUNT, Part.NOTIFICATIONS, Part.PRIVACY, Part.COMMENTS, Part.APPEARANCE)) {
+            state.settingsPart = part
+            draw("preferences-$part", 1100, 700, frames = 12) { SettingsPage(state) }
+        }
+        state.change(look.copy(mode = Look.LIGHT))
+        state.settingsPart = null
+        draw("search-privacy", 580, 280, frames = 12) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalApp provides state) {
+                androidx.compose.foundation.layout.Column { FoundSettings("incognito") }
+            }
+        }
+        draw("narrow", 720, 520, frames = 12) { SettingsPage(state) }
+        state.settingsPart = Part.PRIVACY
+        draw("privacy", 720, 520, frames = 12) { SettingsPage(state) }
         exitProcess(0)
     }
 
