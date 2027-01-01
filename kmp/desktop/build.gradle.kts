@@ -106,3 +106,10 @@ compose.desktop.application {
         }
     }
 }
+
+/** Prints what a test program is started with, for tests that stop it halfway. */
+tasks.register("testClasspath") {
+    val path = sourceSets.test.get().runtimeClasspath
+    inputs.files(path)
+    doLast { println(path.asPath) }
+}

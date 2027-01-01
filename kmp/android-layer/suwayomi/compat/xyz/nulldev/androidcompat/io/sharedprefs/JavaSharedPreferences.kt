@@ -14,6 +14,8 @@ import com.russhwolf.settings.serialization.decodeValue
 import com.russhwolf.settings.serialization.decodeValueOrNull
 import com.russhwolf.settings.serialization.encodeValue
 import io.github.oshai.kotlinlogging.KotlinLogging
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -28,9 +30,7 @@ import java.util.Properties
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.io.path.Path
-import kotlin.io.path.copyTo
 import kotlin.io.path.createParentDirectories
-import kotlin.io.path.deleteExisting
 import kotlin.io.path.deleteIfExists
 import kotlin.io.path.exists
 import kotlin.io.path.inputStream
@@ -225,6 +225,10 @@ class JavaSharedPreferences(
     @OptIn(ExperimentalAtomicApi::class)
     private var pendingAsyncSave = AtomicBoolean(false)
 
+    // Editotsu: what is still on its way when the app ends is written too.
+    @OptIn(ExperimentalAtomicApi::class)
+    private val lastSave = Thread { if (pendingAsyncSave.load()) save(getSnapshot()) }.also { Runtime.getRuntime().addShutdownHook(it) }
+
     private fun save(properties: Properties): Boolean =
         synchronized(file) {
             try {
@@ -239,9 +243,8 @@ class JavaSharedPreferences(
                         properties.storeToXML(it, null)
                     }
 
-                    file.deleteIfExists()
-                    tempFile.copyTo(file)
-                    tempFile.deleteExisting()
+                    // Editotsu: in one step. Deleting the old file first loses everything when the app ends right then.
+                    Files.move(tempFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                 }
 
                 return true
