@@ -54,6 +54,10 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
     private val anime = checkNotNull(media.anime)
     private var listed: Map<String, Episode> = emptyMap()
 
+    companion object {
+        fun downloadId(folder: String) = ani.dantotsu.media.localMediaId(folder, true)
+    }
+
     /** The episode itself, with the streams that were loaded into it. */
     fun episode(key: String): Episode? = found?.get(key)
 

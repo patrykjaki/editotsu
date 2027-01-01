@@ -108,6 +108,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.desktop.video
 import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.CAPSULE
 import ani.dantotsu.desktop.Capsule
@@ -423,6 +424,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
                     snackString(text(if (on) R.string.auto_skip else R.string.disabled_auto_skip))
                 }
             }
+            if (!watching.isOwnFile) Press(Icons.Download, R.string.download) { state.downloads.video(watching) }
             if (PlayerButtons.Screenshot.shown) Press(Icons.Screenshot, R.string.player_cd_screenshot) { watching.screenshot() }
             if (PlayerButtons.SleepTimer.shown) Sleep(watching)
         }

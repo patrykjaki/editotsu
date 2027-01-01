@@ -38,6 +38,7 @@ object Icons {
     val Picture by icon("ic_round_photo_size_select_actual_24")
     val Unseen by icon("ic_round_visibility_off_24")
     val Grip by icon("ic_round_drag_handle_24")
+    val Download by icon("ic_download_24")
     val Folder by icon("ic_round_folder_24")
     val Heart by icon("ic_round_favorite_24")
     val HeartOutline by icon("ic_round_favorite_border_24")

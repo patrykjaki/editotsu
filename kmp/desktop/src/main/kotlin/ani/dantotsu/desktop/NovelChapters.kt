@@ -47,7 +47,10 @@ fun LazyListScope.novelChapters(list: NovelList) {
     val numbers = list.now.chapters.withIndex().associate { (at, one) -> one to if (list.now.from.newestFirst) list.now.chapters.size - at else at + 1 }
     readCards(list.now.from, list.parts, list.part, list.choosePart, { numbers[it].toString() }, list.columns) { chapter ->
         val read = remember(chapter, list.app.novel) { list.title.part(chapter) }
-        ActionMenu({ listOf(Triple(text(R.string.theme_versions_open), "book") { list.app.read(list.media, chapter) }) }) {
+        ActionMenu({ listOf(
+            Triple(text(R.string.theme_versions_open), "book") { list.app.read(list.media, chapter) },
+            Triple(text(R.string.download), "arrow.down.circle") { list.app.downloads.novel(list, chapter) },
+        ) }) {
             ReadCard(chapter === list.next, read >= NovelRecord.READ, read.toFloat(), { list.app.read(list.media, chapter) }) { ChapterWords(chapter.name, listOfNotNull(chapter.releaseTime), it, Modifier.weight(1f)) }
         }
     }

@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import eu.kanade.tachiyomi.network.NetworkHelper
 import okhttp3.Request
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -98,7 +98,7 @@ class ReadTitle(media: Media, scope: CoroutineScope) : SourcedTitle<MangaChapter
             val file = File(link.url.removePrefix("file://"))
             if (file.exists()) return@withContext decode(file.readBytes())
             val request = Request.Builder().url(link.url).apply { link.headers.forEach { (name, value) -> addHeader(name, value) } }.build()
-            runCatching { Injekt.get<OkHttpClient>().newCall(request).execute().use { if (it.isSuccessful) decode(it.body.bytes()) else null } }.getOrNull()
+            runCatching { Injekt.get<NetworkHelper>().client.newCall(request).execute().use { if (it.isSuccessful) decode(it.body.bytes()) else null } }.getOrNull()
         }
     }
 }

@@ -53,7 +53,7 @@ private const val SCROLL_AHEAD = 5
 private const val SHIFTED = "desktop_shifted_pages"
 
 /** The manga that is being read. Everything here is called from the window's own thread. */
-class Reading(val media: Media, val titles: ReadTitle, private val scope: CoroutineScope, private val progressSent: () -> Unit) {
+class Reading(val media: Media, val titles: ReadTitle, private val scope: CoroutineScope, private val saved: List<MangaChapter>? = null, private val progressSent: () -> Unit) {
     private val record = ReadingRecord(media)
     private val order = mutableStateListOf<MangaChapter>()
     val chapters: List<MangaChapter> get() = order
@@ -111,7 +111,10 @@ class Reading(val media: Media, val titles: ReadTitle, private val scope: Corout
 
     val zoom = Zoom()
     var scrolls by mutableStateOf(false)
-    val pictures = PagePictures(scope) { image -> titles.loadPage(image) { it.takeIf(::isPicture) } }
+    val pictures = PagePictures(scope) { image ->
+        if (saved != null) java.io.File(image.url.url).readBytes().takeIf(::isPicture)
+        else titles.loadPage(image) { it.takeIf(::isPicture) }
+     }
 
     val isPaged get() = settings.layout == Layouts.PAGED
     val isReversed get() = isReversedReadingDirection(settings.direction)
@@ -161,7 +164,7 @@ class Reading(val media: Media, val titles: ReadTitle, private val scope: Corout
 
     /** Begins with [new], on the page where one was. Without pages, one stays where one is. */
     fun open(new: MangaChapter, atEnd: Boolean = false) {
-        if (order.none { it === new }) { order.clear(); order.addAll(titles.order(new)) }
+        if (order.none { it === new }) { order.clear(); order.addAll(saved ?: titles.order(new)) }
         if (chapterNow == null) { chapter = new; chapterNow = new }
         leaf = null
         bring(new) {
@@ -325,7 +328,7 @@ class Reading(val media: Media, val titles: ReadTitle, private val scope: Corout
     }
 
     private fun read(one: MangaChapter) {
-        if (one.number in told) return
+        if (saved != null || one.number in told) return
         when (record.sync()) {
             ChapterProgressSync.NONE -> Unit
             ChapterProgressSync.ASK -> asks = one
@@ -355,7 +358,7 @@ class Reading(val media: Media, val titles: ReadTitle, private val scope: Corout
 
     fun close() {
         if (chapterNow != null && begun != null) {
-            if (isAtEnd) { if (asks == null) read(chapter) } else if (record.countsFromZero(chapter) && told.isEmpty() && record.sync() == ChapterProgressSync.UPDATE) tell(chapter, begun = true)
+            if (isAtEnd) { if (asks == null) read(chapter) } else if (saved == null && record.countsFromZero(chapter) && told.isEmpty() && record.sync() == ChapterProgressSync.UPDATE) tell(chapter, begun = true)
         }
         asks = null
         pictures.close()

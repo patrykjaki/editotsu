@@ -118,6 +118,7 @@ private val MangaChapter.short get() = MediaNameAdapter.findChapterNumber(number
 /** As when a chapter is held on the phone. */
 private fun ChapterList.actions(chapter: MangaChapter) = listOfNotNull(
     Triple(text(R.string.theme_versions_open), "book") { app.read(media, chapter) },
+    Triple(text(R.string.download), "arrow.down.circle") { app.downloads.manga(this, chapter) },
     if (app.account != null && chapter.count > progress && chapter.count < 9999f) Triple(text(R.string.mark_read_up_to, chapter.short).removeSuffix("?"), "checkmark.circle") { app.readUpTo(media, chapter.count.toInt()) } else null,
 )
 

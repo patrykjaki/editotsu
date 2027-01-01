@@ -160,6 +160,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     var onVideo by mutableStateOf(false)
         private set
     private var stream: Stream? = null
+    internal val downloadableVideo get() = stream?.video?.takeIf { phase == Phase.Playing && !isOwnFile && torrent == null }
     private var request: PlaybackRequest? = null
 
     /** Each change is a new picture to draw. */
@@ -484,7 +485,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             tracks = tracksOf(player)
             subtitle = pick
             added = pick as? SubtitlePick.Added
-            if (skips.isEmpty()) findSkips(episode)
+            if (stream?.extractor?.server?.offline != true && skips.isEmpty()) findSkips(episode)
         }
     }
 
@@ -651,6 +652,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private fun saw() {
         seen = true
         val episode = now ?: return
+        if (stream?.extractor?.server?.offline == true) return
         if (!asksToTrack) tellLists(episode)
         neighbour(1)?.let { titles.episode(it.key) }?.let { next ->
             scope.launch(Dispatchers.IO) { runCatching { streams.loadAhead(next) }.onFailure { if (it is CancellationException) throw it } }

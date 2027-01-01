@@ -111,6 +111,19 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "downloads") {
+        try {
+            offlineCheck { name, app ->
+                state.change(app.look)
+                draw(name, 1100, 800, frames = 25) { SettingsPage(app) }
+            }
+        } catch (failure: Throwable) {
+            failure.printStackTrace()
+            exitProcess(1)
+        }
+        exitProcess(0)
+    }
+
     // Whether Java takes every class of some extensions: -Papk=one.apk:another.apk
     if (args.getOrNull(2) == "classes") {
         val extensions = File(args[1], "extensions").apply { deleteRecursively() }

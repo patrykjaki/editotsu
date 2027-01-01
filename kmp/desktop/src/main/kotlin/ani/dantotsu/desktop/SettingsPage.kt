@@ -104,6 +104,7 @@ enum class Part(val label: Int, val icon: ImageVector) {
     EXTENSIONS(R.string.extensions, Icons.Extension),
     SOURCES(R.string.settings_sources, Icons.Source),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
+    DOWNLOADS(R.string.downloads, Icons.Download),
     DATA(R.string.label_data_storage, Icons.Folder),
     ABOUT(R.string.about, Icons.Info),
 }
@@ -162,6 +163,7 @@ private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit)
 private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
     val place = Modifier.fillMaxSize().padding(start = if (back == null) 32.dp else 0.dp).widthIn(max = 720.dp)
     // Can be hundreds of lines, so it scrolls by itself.
+    if (part == Part.DOWNLOADS) return DownloadsPart(state, place) { PartHeading(part, back) }
     if (part == Part.EXTENSIONS) return ExtensionsPart(state, place) { PartHeading(part, back) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(place).padding(top = PAGE_TOP, bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
         PartHeading(part, back)
@@ -170,7 +172,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.HOME -> ArrangePart(state)
             Part.PLAYER -> SettingRows(PlayerScreen)
             Part.READER -> SettingRows(ReaderScreen)
-            Part.EXTENSIONS -> Unit
+            Part.EXTENSIONS, Part.DOWNLOADS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)
             Part.ACCOUNT -> AccountPart(state)
             Part.DATA -> SettingRows(DataHere)
@@ -358,7 +360,7 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
         Line(text(R.string.offline_mode)) {
             Switch(checked = offlineMode, onCheckedChange = { on ->
                 offlineMode = on
-                PrefManager.setVal(PrefName.OfflineMode, on)
+                state.changeOffline(on)
             })
         }
         Divider()

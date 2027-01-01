@@ -225,7 +225,7 @@ data class Account(val name: String, val picture: String?, val banner: String?, 
 /** What the home page shows: the rows that are turned on, in the person's order. */
 data class HomeRow(val heading: String, val key: String, val media: List<Media>)
 
-class AppState(private val scope: CoroutineScope) {
+class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) {
     var tab by mutableStateOf(Tab.ANIME)
         private set
     val rows = mutableStateMapOf<Kind, Load<Map<String, List<Media>>>>()
@@ -385,10 +385,12 @@ class AppState(private val scope: CoroutineScope) {
     var reading by mutableStateOf<Reading?>(null)
         private set
 
-    fun read(media: Media, chapter: MangaChapter) {
+    internal val downloads by lazy { Downloads(scope, downloadFolder ?: File(currContext()!!.filesDir, "downloads")) }
+
+    fun read(media: Media, chapter: MangaChapter, saved: List<MangaChapter>? = null) {
         reading?.close()
         fullBefore = fullScreen
-        reading = Reading(media, chaptersOf(media), scope) { progressSent(media) }.also { it.open(chapter) }
+        reading = Reading(media, if (saved == null) chaptersOf(media) else ReadTitle(media, scope), scope, saved) { progressSent(media) }.also { it.open(chapter) }
         show(Opened.Read(media))
     }
 
@@ -408,7 +410,7 @@ class AppState(private val scope: CoroutineScope) {
     /** A novel that lies on this computer, where one was in it. */
     fun read(media: Media, book: OwnNovel) = read(media, book, book.lastFile())
 
-    private fun read(media: Media, book: NovelBook, file: Int) {
+    internal fun read(media: Media, book: NovelBook, file: Int) {
         novel?.close()
         fullBefore = fullScreen
         novel = NovelReading(media, book, scope).also { it.open(file) }
@@ -978,7 +980,22 @@ class AppState(private val scope: CoroutineScope) {
 
     private var alertPollJob: Job? = null
 
+    private val offline get() = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
+
+    fun changeOffline(on: Boolean) {
+        PrefManager.setVal(PrefName.OfflineMode, on)
+        if (on) {
+            alertPollJob?.cancel()
+            downloads.cancelAll()
+            settingsPart = Part.DOWNLOADS
+        } else {
+            startAlertPolling()
+            loadTab()
+        }
+    }
+
     private fun startAlertPolling() {
+        if (offline) return
         if (alertPollJob?.isActive == true || Anilist.token.isNullOrEmpty()) return
         alertPollJob = scope.launch {
             while (!Anilist.token.isNullOrEmpty()) {
@@ -1272,17 +1289,21 @@ class AppState(private val scope: CoroutineScope) {
         // As it was the last time, until AniList has answered.
         val last = Anilist.userid?.takeIf { account != null }?.let(LastHome::read)
         home = last?.let { Load.Done(it) }
-        select(SidebarTabs.start.takeIf { account != null || !it.needsAccount } ?: Tab.ANIME)
-        if (last != null) loadHome(quietly = true)
-        if (account != null) scope.launch { loadAccountQuietly() }
+        tab = SidebarTabs.start.takeIf { account != null || !it.needsAccount } ?: Tab.ANIME
+        if (offline) openSettings(Part.DOWNLOADS) else {
+            select(tab)
+            if (last != null) loadHome(quietly = true)
+            if (account != null) scope.launch { loadAccountQuietly() }
+        }
         scope.launch {
             Refresh.changes.collect {
+                if (offline) return@collect
                 if (home is Load.Done) loadHome(quietly = true)
                 lists.keys.toList().forEach { loadList(it, quietly = true) }
             }
         }
         // What couldn't be sent the last time.
-        scope.launch(Dispatchers.IO) {
+        if (!offline) scope.launch(Dispatchers.IO) {
             syncPendingProgressUpdates()
             syncPendingDeletions()
         }

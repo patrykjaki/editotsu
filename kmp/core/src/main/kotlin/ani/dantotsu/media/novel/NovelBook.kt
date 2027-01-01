@@ -52,8 +52,10 @@ class OnlineNovel(private val title: NovelTitle) : NovelBook() {
     override val chapters = all.mapIndexed { index, one -> Chapter(one.name, index, about = one.releaseTime) }
     override val files = all.size
 
+    suspend fun html(file: Int) = (parser as? LnReaderNovelParser)?.chapterHtml(all[file].link) ?: error("No text")
+
     override suspend fun text(file: Int): BookText {
-        val html = (parser as? LnReaderNovelParser)?.chapterHtml(all[file].link) ?: error("No text")
+        val html = html(file)
         return withContext(Dispatchers.Default) { BookText.titled(all[file].name, BookText.of(html)) }
     }
 
