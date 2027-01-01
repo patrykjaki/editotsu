@@ -1,94 +1,283 @@
 package ani.dantotsu.linux
 
 import androidx.compose.ui.graphics.Color
+import ani.dantotsu.BuildConfig
+import ani.dantotsu.R
+import ani.dantotsu.browse
+import ani.dantotsu.desktop.AppState
+import ani.dantotsu.desktop.Frame
+import ani.dantotsu.desktop.choose
+import ani.dantotsu.desktop.editShown
+import ani.dantotsu.desktop.follow
+import ani.dantotsu.desktop.leave
+import ani.dantotsu.desktop.startApp
+import ani.dantotsu.desktop.systemColour
+import ani.dantotsu.desktop.text
+import ani.dantotsu.desktop.windowSystem
+import ani.dantotsu.settings.saving.PrefManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.gnome.adw.AboutDialog
 import org.gnome.adw.Application
 import org.gnome.adw.ApplicationWindow
 import org.gnome.adw.Breakpoint
 import org.gnome.adw.BreakpointCondition
-import org.gnome.adw.HeaderBar
-import org.gnome.adw.NavigationPage
-import org.gnome.adw.NavigationSplitView
+import org.gnome.adw.ShortcutsDialog
+import org.gnome.adw.ShortcutsItem
+import org.gnome.adw.ShortcutsSection
 import org.gnome.adw.StyleManager
-import org.gnome.adw.ToolbarView
+import org.gnome.adw.Toast
+import org.gnome.adw.ToastOverlay
+import org.gnome.gio.AppInfo
 import org.gnome.gio.ApplicationFlags
-import org.gnome.glib.GLib
-import org.gnome.gtk.Box
-import org.gnome.gtk.Button
-import org.gnome.gtk.Image
-import org.gnome.gtk.Label
-import org.gnome.gtk.ListBox
-import org.gnome.gtk.Orientation
-import org.gnome.gtk.SelectionMode
+import org.gnome.gio.Menu
+import org.gnome.gio.SimpleAction
+import org.gnome.gtk.Settings
 
-/** A libadwaita window with a Compose page in it, to find out whether that works. `--plain` draws without the graphics chip. */
+private const val WINDOW_WIDTH = "desktop_window_width"
+private const val WINDOW_HEIGHT = "desktop_window_height"
+
+private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", "tachiyomi://", "mihon://")
+
+/** Editotsu for Linux: a native libadwaita window around the shared Compose pages. `--plain` draws without the GPU. */
 fun main(args: Array<String>) {
     // Java's own windows aren't used, and looking for them needs X11.
     System.setProperty("java.awt.headless", "true")
-    val app = Application("ani.editotsu.LinuxTest", ApplicationFlags.NON_UNIQUE)
-    app.onActivate { open(app, plain = "--plain" in args) }
-    app.run(emptyArray())
+    startApp()
+    browse = { AppInfo.launchDefaultForUri(it, null) }
+
+    // HANDLES_COMMAND_LINE keeps URL fragments (the part after # in OAuth callbacks), which HANDLES_OPEN drops.
+    val app = Application("ani.editotsu.desktop", ApplicationFlags.HANDLES_COMMAND_LINE)
+    var session: Session? = null
+
+    fun ensureOpen(plain: Boolean): Session = session ?: open(app, plain).also { session = it }
+
+    app.onActivate {
+        ensureOpen(plain = false).window.present()
+    }
+    app.onCommandLine { cmd ->
+        val raw = cmd?.getArguments()?.map { it.toString() }.orEmpty()
+        val plain = "--plain" in raw
+        val link = raw.firstOrNull { arg -> handledSchemes.any { arg.startsWith(it, ignoreCase = true) } }
+        val active = ensureOpen(plain)
+        // Login links carry the token in the fragment: never log or print them.
+        if (link != null) active.state.follow(link)
+        active.window.present()
+        0
+    }
+    app.run(args)
 }
 
-private fun open(app: Application, plain: Boolean) {
-    val state = TestState()
+private class Session(val window: ApplicationWindow, val state: AppState)
+
+private fun open(app: Application, plain: Boolean): Session {
+    val scope = CoroutineScope(SupervisorJob() + GtkMainDispatcher)
+    val state = AppState(scope)
+    val look = SystemLook()
     val report = Report()
+
     val style = StyleManager.getDefault()
-    state.dark = style.getDark()
-    style.onNotify("dark") { state.dark = style.getDark() }
-    fun accent() = style.getAccentColorRgba().let { state.accent = Color(it.readRed(), it.readGreen(), it.readBlue()) }
-        .also { report.accent = "${style.getAccentColor()}, ${if (style.getSystemSupportsAccentColors()) "from the system" else "the system has none"}" }
-    accent()
-    style.onNotify("accent-color-rgba") { accent() }
-
-    val goBack = Button.fromIconName("go-previous-symbolic").apply { setTooltipText("Back"); setVisible(false) }
-    val page = PageWidget(report, plain, back = { (state.opened != null).also { state.back() } }) { TestPage(state) }
-    goBack.onClicked { state.back() }
-
-    val copy = Button.withLabel("Copy report")
-    copy.onClicked {
-        copy.getClipboard().setText(report.toString())
-        println(report)
-        copy.setLabel("Copied")
-        GLib.timeoutAddOnce(1500) { copy.setLabel("Copy report") }
+    look.dark = style.getDark()
+    style.onNotify("dark") { look.dark = style.getDark() }
+    fun syncAccent() {
+        val rgba = style.getAccentColorRgba()
+        systemColour = Color(rgba.readRed(), rgba.readGreen(), rgba.readBlue())
+        report.accent = "${style.getAccentColor()}, ${if (style.getSystemSupportsAccentColors()) "from the system" else "the system has none"}"
     }
-    val content = NavigationPage(
-        ToolbarView().apply {
-            addTopBar(HeaderBar().apply { packStart(goBack); packEnd(copy) })
-            setContent(page.widget)
-        }, Part.ROWS.label,
-    )
-    // The page changes this by itself too, when it is swiped away.
+    syncAccent()
+    style.onNotify("accent-color-rgba") { syncAccent() }
+
+    Settings.getDefault()?.let { settings ->
+        fun syncCalm() {
+            look.calm = !(settings.getProperty("gtk-enable-animations") as? Boolean ?: true)
+        }
+        fun syncFont() {
+            look.font = parseFontFamily(settings.getProperty("gtk-font-name") as? String)
+        }
+        syncCalm()
+        syncFont()
+        settings.onNotify("gtk-enable-animations") { syncCalm() }
+        settings.onNotify("gtk-font-name") { syncFont() }
+    }
+
+    val window = ApplicationWindow(app).apply {
+        setTitle("Editotsu")
+        setDefaultSize(PrefManager.getCustomVal(WINDOW_WIDTH, 1180), PrefManager.getCustomVal(WINDOW_HEIGHT, 780))
+        setSizeRequest(360, 300)
+    }
+    windowSystem = GtkWindows(app, window)
+
+    val mainMenu = Menu().apply {
+        appendSection(null, Menu().apply {
+            append(text(R.string.settings), "app.settings")
+            append("Keyboard Shortcuts", "app.shortcuts")
+            append("${text(R.string.about)} Editotsu", "app.about")
+        })
+        appendSection(null, Menu().apply {
+            append(text(R.string.copy_report), "app.copy-report")
+        })
+    }
+
+    lateinit var page: PageWidget
+    lateinit var frame: LinuxFrame
+    frame = LinuxFrame(state, style, window.getDisplay(), mainMenu) { page.widget.grabFocus() }
+    val linuxApp = LinuxApp(state, look, frame) { items -> frame.showMenu(page.widget, page.pointer, items) }
+    page = PageWidget(report, plain, linuxApp, back = { state.leave() })
+    frame.setPageWidget(page.widget)
+
+    val toasts = ToastOverlay().apply { setChild(frame.split) }
+    window.setContent(toasts)
+
+    var narrow = false
+    window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
+        onApply { narrow = true; frame.split.setCollapsed(true) }
+        onUnapply { narrow = false; frame.split.setCollapsed(state.onVideo) }
+    })
+
+    window.onNotify("is-active") { page.inFront = window.isActive() }
+    window.onNotify("fullscreened") {
+        val full = window.isFullscreen()
+        if (state.fullScreen != full) state.fullScreen = full
+    }
+
+    var lastVideo = false
+    var lastFull = false
     page.widget.addTickCallback { _, _ ->
-        if (goBack.getVisible() != (state.opened != null)) goBack.setVisible(state.opened != null)
+        val onVideo = state.onVideo
+        if (onVideo != lastVideo) {
+            lastVideo = onVideo
+            frame.split.setCollapsed(narrow || onVideo)
+        }
+        val full = state.fullScreen
+        if (full != lastFull) {
+            lastFull = full
+            frame.setTopBarsRevealed(!full)
+            if (full != window.isFullscreen()) {
+                if (full) window.fullscreen() else window.unfullscreen()
+            }
+        }
         true
     }
 
-    val split = NavigationSplitView()
-    OwnIcons.add(split.getDisplay(), listOf("ic_round_edit_note_24"))
-    val rows = ListBox().apply { setSelectionMode(SelectionMode.SINGLE); addCssClass("navigation-sidebar") }
-    Part.entries.forEach { part ->
-        rows.append(Box(Orientation.HORIZONTAL, 12).apply { append(Image.fromIconName(part.icon)); append(Label(part.label)) })
-    }
-    rows.onRowActivated { row ->
-        val part = Part.entries[row?.getIndex() ?: return@onRowActivated]
-        state.show(part)
-        content.setTitle(part.label)
-        split.setShowContent(true)
-    }
-    split.setSidebar(NavigationPage(ToolbarView().apply { addTopBar(HeaderBar()); setContent(rows) }, "Editotsu test"))
-    split.setContent(content)
-    split.setMinSidebarWidth(200.0)
+    registerActions(app, window, state, frame, report, toasts)
 
-    val window = ApplicationWindow(app)
-    window.setTitle("Editotsu Linux test")
-    window.setDefaultSize(1180, 760)
-    window.setSizeRequest(360, 300)
-    window.setContent(split)
-    window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
-        onApply { split.setCollapsed(true) }
-        onUnapply { split.setCollapsed(false) }
-    })
+    window.onCloseRequest {
+        if (!window.isFullscreen() && !window.isMaximized()) {
+            val w = window.getWidth()
+            val h = window.getHeight()
+            if (w > 0 && h > 0) {
+                PrefManager.setCustomVal(WINDOW_WIDTH, w)
+                PrefManager.setCustomVal(WINDOW_HEIGHT, h)
+            }
+        }
+        state.watching?.close()
+        windowSystem.keepAwake(false)
+        page.close()
+        scope.cancel()
+        false
+    }
+
     window.present()
-    rows.selectRow(rows.getRowAtIndex(0))
     page.widget.grabFocus()
+    return Session(window, state)
+}
+
+private fun registerActions(
+    app: Application,
+    window: ApplicationWindow,
+    state: AppState,
+    frame: LinuxFrame,
+    report: Report,
+    toasts: ToastOverlay,
+) {
+    fun appAction(name: String, vararg accels: String, run: () -> Unit) {
+        val action = SimpleAction(name, null)
+        action.onActivate { run() }
+        app.addAction(action)
+        if (accels.isNotEmpty()) app.setAccelsForAction("app.$name", accels.toList().toTypedArray())
+    }
+    fun winAction(name: String, vararg accels: String, run: () -> Unit) {
+        val action = SimpleAction(name, null)
+        action.onActivate { run() }
+        window.addAction(action)
+        if (accels.isNotEmpty()) app.setAccelsForAction("win.$name", accels.toList().toTypedArray())
+    }
+
+    appAction("settings", "<Control>comma") { state.openSettings() }
+    appAction("shortcuts", "<Control>question") { showShortcuts(window) }
+    appAction("about") { showAbout(window) }
+    appAction("copy-report") {
+        window.getClipboard().setText(report.toString())
+        toasts.addToast(Toast("Report copied"))
+    }
+
+    winAction("search", "<Control>f") { frame.focusSearch() }
+    winAction("panel", "F9") { state.choose(Frame.PANEL) }
+    winAction("refresh", "<Control>r") { state.refresh() }
+    winAction("back", "<Alt>Left", "<Control>bracketleft") { state.back() }
+    winAction("zoom-in", "<Control>plus", "<Control>equal") { state.resizeCovers(1.1f) }
+    winAction("zoom-out", "<Control>minus") { state.resizeCovers(1 / 1.1f) }
+    winAction("zoom-reset", "<Control>0") { state.usualCoverSize() }
+    winAction("edit", "<Control>e") { state.editShown() }
+    winAction("fullscreen", "F11") { state.fullScreen = !state.fullScreen }
+
+    Frame.tabs.forEachIndexed { index, tab ->
+        if (index < 9) {
+            winAction("tab-${index + 1}", "<Control>${index + 1}") { state.select(tab) }
+        }
+    }
+}
+
+private fun showAbout(window: ApplicationWindow) {
+    AboutDialog().apply {
+        setApplicationName("Editotsu")
+        setVersion(BuildConfig.VERSION_NAME)
+        setApplicationIcon("ani.editotsu.desktop")
+        setWebsite("https://github.com/patrykjaki/editotsu")
+        setIssueUrl("https://github.com/patrykjaki/editotsu/issues")
+    }.present(window)
+}
+
+private fun showShortcuts(window: ApplicationWindow) {
+    fun section(title: String, vararg items: Pair<String, String>) = ShortcutsSection<org.gnome.gobject.GObject>(title).apply {
+        items.forEach { (label, accel) -> add(ShortcutsItem(label, accel)) }
+    }
+    val dialog = ShortcutsDialog()
+    dialog.add(section(
+        "Navigation",
+        text(R.string.search) to "<Control>f",
+        text(R.string.back) to "<Alt>Left <Control>bracketleft",
+        text(R.string.refresh) to "<Control>r",
+        "Side Panel" to "F9",
+        text(R.string.settings) to "<Control>comma",
+    ))
+    dialog.add(section(
+        "View",
+        "Larger Covers" to "<Control>plus",
+        "Smaller Covers" to "<Control>minus",
+        "Actual Size" to "<Control>0",
+        "Full Screen" to "F11",
+    ))
+    dialog.add(section(
+        "Player",
+        "Play / Pause" to "space k",
+        "Seek Back / Forward" to "Left Right j l",
+        "Skip" to "s",
+        "Mute" to "m",
+        "Playback Speed" to "bracketleft bracketright",
+        "Full Screen" to "f",
+    ))
+    dialog.present(window)
+}
+
+/** Strips Pango's trailing size/weight tokens (e.g. `"Adwaita Sans 11"` -> `"Adwaita Sans"`). */
+private fun parseFontFamily(pango: String?): String {
+    if (pango.isNullOrBlank()) return ""
+    val parts = pango.trim().split(Regex("\\s+")).toMutableList()
+    if (parts.lastOrNull()?.toDoubleOrNull() != null) parts.removeLast()
+    while (parts.size > 1 && parts.last().lowercase() in setOf("bold", "italic", "oblique", "light", "medium", "semibold", "regular", "condensed")) {
+        parts.removeLast()
+    }
+    return parts.joinToString(" ")
 }

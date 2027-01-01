@@ -3,6 +3,9 @@
 package ani.dantotsu.linux
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +21,7 @@ import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.text.input.CommitTextCommand
 import androidx.compose.ui.text.input.SetComposingTextCommand
@@ -35,13 +39,17 @@ interface Host {
     /** Whether a text field is being typed into. */
     fun typing(on: Boolean) {}
     val clipboard: Clipboard?
+
+    /** Keys that the page doesn't get, and those it had no use for. */
+    fun before(event: KeyEvent) = false
+    fun after(event: KeyEvent) = false
 }
 
 /**
  * A Compose page without a window of its own: it draws where it is told to and hears of mouse, trackpad and keys from outside.
  * All of it on one thread, the one of [dispatcher]. Places are in pixels.
  */
-class Page(dispatcher: CoroutineDispatcher, host: Host, content: @Composable () -> Unit) : AutoCloseable {
+class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Composable () -> Unit) : AutoCloseable {
     init {
         registerSkikoComposeImplementation()
     }
@@ -50,7 +58,15 @@ class Page(dispatcher: CoroutineDispatcher, host: Host, content: @Composable () 
     private var stale = true
     private var buttons = PointerButtons()
 
+    /** Whether the window is the one in front. */
+    var inFront by mutableStateOf(true)
+    private var room by mutableStateOf(IntSize.Zero)
+
     private val context = object : PlatformContext.Empty() {
+        override val windowInfo = object : WindowInfo {
+            override val isWindowFocused get() = inFront
+            override val containerSize get() = room
+        }
         override val clipboard get() = host.clipboard ?: super.clipboard
         override fun setPointerIcon(pointerIcon: PointerIcon) = host.pointer(pointerIcon)
         override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
@@ -81,6 +97,7 @@ class Page(dispatcher: CoroutineDispatcher, host: Host, content: @Composable () 
         if (scene.size == size && scene.density.density == scale) return
         scene.density = Density(scale)
         scene.size = size
+        room = size
         stale = true
     }
 
@@ -113,8 +130,10 @@ class Page(dispatcher: CoroutineDispatcher, host: Host, content: @Composable () 
     enum class Step { BEGIN, MOVE, END }
 
     /** False when nothing on the page wanted it. */
-    fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean) =
-        scene.sendKeyEvent(KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, codePoint, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift))
+    fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
+        val event = KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, codePoint, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift)
+        return host.before(event) || scene.sendKeyEvent(event) || host.after(event)
+    }
 
     fun write(text: String) = typing?.onEditCommand?.invoke(listOf(CommitTextCommand(text, 1)))
 

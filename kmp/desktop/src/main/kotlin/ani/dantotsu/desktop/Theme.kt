@@ -158,10 +158,10 @@ val LocalMac = staticCompositionLocalOf { false }
 
 /** The app's own colours everywhere. Only the letters are the system's on a Mac and on Windows, to go with the parts drawn like its own. */
 @Composable
-fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, content: @Composable () -> Unit) {
+fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark, systemColour, fluent) { colours(look.theme, dark, look.black, systemColour).let { if (fluent) it.calmer() else it } },
-        typography = remember(mac, fluent) { if (mac) macTypography else if (fluent) fluentTypography else typography(poppins) },
+        remember(look, dark, systemColour, fluent, gtkFont) { colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
+        typography = remember(mac, fluent, gtkFont) { if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins) },
     ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, content = content) }
 }

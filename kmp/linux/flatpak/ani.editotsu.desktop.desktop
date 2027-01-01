@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Editotsu
+Comment=Anime and manga client
+Exec=editotsu %u
+Icon=ani.editotsu.desktop
+Terminal=false
+Categories=AudioVideo;Video;Network;
+MimeType=x-scheme-handler/editotsu;x-scheme-handler/dantotsu;x-scheme-handler/aniyomi;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;
+StartupWMClass=ani.editotsu.desktop

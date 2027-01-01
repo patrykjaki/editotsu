@@ -13,14 +13,14 @@ import ani.dantotsu.media.Media
 /** [symbol] is the name of the icon among Apple's symbols. */
 private class Entry(label: String, val symbol: String, onClick: () -> Unit) : ContextMenuItem(label, onClick)
 
-/** Right-click menus, also those of selected text, as macOS draws them. */
-class MacMenus(private val chrome: MacChrome) : ContextMenuRepresentation {
+/** Right-click menus, also those of selected text, as the system draws them: [show] gets name, Apple's name of the icon, and what it does. */
+class SystemMenus(private val show: (List<Triple<String, String, () -> Unit>>) -> Unit) : ContextMenuRepresentation {
     @Composable
     override fun Representation(state: ContextMenuState, items: () -> List<ContextMenuItem>) {
         val open = state.status is ContextMenuState.Status.Open
         LaunchedEffect(open) {
             if (!open) return@LaunchedEffect
-            chrome.menu(items().map { Triple(it.label, (it as? Entry)?.symbol.orEmpty(), it.onClick) })
+            show(items().map { Triple(it.label, (it as? Entry)?.symbol.orEmpty(), it.onClick) })
             state.status = ContextMenuState.Status.Closed
         }
     }

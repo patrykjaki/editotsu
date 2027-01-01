@@ -141,7 +141,10 @@ private val segoe = "Segoe UI Variable Text".let { name ->
 }
 
 /** Windows' sizes: 14 for text, 12 for the small print, 20 and 28 for headings, and never bolder than semibold. */
-val fluentTypography = typography(segoe).run {
+val fluentTypography = quiet(segoe)
+
+/** The same for the font of another system. */
+internal fun quiet(font: FontFamily) = typography(font).run {
     fun TextStyle.sized(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = copy(fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp, fontWeight = weight)
     copy(
         headlineLarge = headlineLarge.sized(40, 52, FontWeight.SemiBold),

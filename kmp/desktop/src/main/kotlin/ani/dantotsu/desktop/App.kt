@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -60,7 +61,10 @@ val pageStart: Dp @Composable get() = LocalPageStart.current
 val PAGE_END = 24.dp
 
 /** Where a page without a picture on top starts: below the back button. */
-val PAGE_TOP @Composable get() = if (LocalFluent.current) 44.dp else 60.dp
+val PAGE_TOP @Composable get() = if (LocalHeaderAbove.current) 16.dp else if (LocalFluent.current) 44.dp else 60.dp
+
+/** As in GNOME's apps: sidebar and header bar are beside and above the page, and nothing of the window lies over it. */
+val LocalHeaderAbove = staticCompositionLocalOf { false }
 
 private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
     val key = if (opened == null) tab.name else "$depth ${opened.key}"
@@ -102,6 +106,7 @@ private fun rememberPages(state: AppState): Transition<Shown> {
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(state: AppState, systemSidebar: Boolean) {
+    if (LocalHeaderAbove.current) return CompositionLocalProvider(LocalPageStart provides FLUENT_PAGE_START) { Pages(state, systemSidebar, Modifier, wide = false) }
     if (!LocalFluent.current) return Pages(state, systemSidebar, Modifier, wide = false)
     val window = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(window.base)) {
@@ -176,7 +181,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
         }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
     }
 }
 

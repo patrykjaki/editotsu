@@ -108,7 +108,7 @@ private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Ke
 private val storeIcon by lazy { Image.makeFromEncoded(checkNotNull(Windows::class.java.getResourceAsStream("/ic_launcher-playstore.png")) { "no icon" }.use { it.readBytes() }) }
 
 /** The app's icon with round corners, [size] pixels wide. Not the one in the mipmap folders: that is still the old app's. */
-internal fun appIcon(size: Int): ImageBitmap {
+fun appIcon(size: Int): ImageBitmap {
     val surface = Surface.makeRasterN32Premul(size, size)
     surface.canvas.clipRRect(RRect.makeXYWH(0f, 0f, size.toFloat(), size.toFloat(), size * 0.22f), true)
     surface.canvas.drawImageRect(storeIcon, Rect.makeWH(storeIcon.width.toFloat(), storeIcon.height.toFloat()), Rect.makeWH(size.toFloat(), size.toFloat()), FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR), null, true)
@@ -246,7 +246,7 @@ private fun ApplicationScope.Editotsu() {
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
             CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalFrame provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
-                LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
+                LocalContextMenuRepresentation provides (chrome?.let { SystemMenus(it::menu) } ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
             ) {
                 // The button under the thumb of many mice.
                 Box(Modifier.onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { if (it.buttons.isBackPressed) state.back() }) {

@@ -10,11 +10,10 @@ plugins {
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
 java { targetCompatibility = JavaVersion.VERSION_25 }
 
-// The icons of the Android app, from its own folder.
-sourceSets.main { resources.srcDir("../../app/src/main/res") }
-tasks.processResources { include("drawable/ic_round_edit_note_24.xml") }
-
 dependencies {
+    implementation(project(":shared"))
+    implementation(project(":core"))
+    implementation(project(":desktop"))
     implementation(compose.desktop.common)
     runtimeOnly(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
@@ -22,21 +21,39 @@ dependencies {
     implementation("org.java-gi:adw:1.0.0-RC3")
 }
 
-/** Everything in one file for a Linux machine: `java -jar editotsu-linux-test.jar`. */
-tasks.register<Jar>("oneFile") {
-    archiveFileName = "editotsu-linux-test.jar"
+/** What the app needs on Linux x64, whatever system builds it: everything of its own, with Linux's part of Skia. */
+val linuxParts by configurations.creating {
+    extendsFrom(configurations.implementation.get(), configurations.runtimeOnly.get())
+    attributes {
+        attributeProvider(Usage.USAGE_ATTRIBUTE, provider { objects.named<Usage>(Usage.JAVA_RUNTIME) })
+        attribute(org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.attribute, org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm)
+    }
+    exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-arm64")
+    exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-x64")
+    exclude("org.jetbrains.skiko", "skiko-awt-runtime-windows-x64")
+}
+dependencies { linuxParts(compose.desktop.linux_x64) }
+
+/** A folder to unpack and start on Linux (`./editotsu.sh`), keeping every jar's service files intact. */
+tasks.register<Zip>("linuxZip") {
+    archiveFileName = "Editotsu-linux-test.zip"
     destinationDirectory = layout.buildDirectory
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     isZip64 = true
-    manifest { attributes("Main-Class" to "ani.dantotsu.linux.MainKt", "Enable-Native-Access" to "ALL-UNNAMED") }
-    from(sourceSets.main.get().output)
-    from(configurations.runtimeClasspath.map { files -> files.map { if (it.isDirectory) it else zipTree(it) } })
-    exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "module-info.class", "META-INF/versions/*/module-info.class", "**/*.dylib*", "**/*.dll*", "**/icudtl.dat.windows")
+    into("Editotsu") {
+        from("src/main/linux") {
+            filePermissions { unix("rwxr-xr-x") }
+        }
+        into("lib") {
+            from(tasks.jar, linuxParts)
+            eachFile { name = "${name.removeSuffix(".jar")}-${file.parentFile.name.take(8)}.jar" }
+        }
+    }
 }
 
-/** Plays through the test page without GTK, on any system. */
+/** Plays through the app without GTK, on any system. */
 tasks.register<JavaExec>("tryPage") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "ani.dantotsu.linux.TryPageKt"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     args(findProperty("to") ?: temporaryDir.path)
 }

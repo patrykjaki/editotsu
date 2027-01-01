@@ -43,7 +43,7 @@ class Report {
     override fun toString() = buildString {
         fun system(name: String) = System.getenv(name) ?: "?"
         val release = runCatching { File("/etc/os-release").readLines().first { it.startsWith("PRETTY_NAME=") }.substringAfter('=').trim('"') }.getOrDefault("?")
-        appendLine("Editotsu Linux test 4")
+        appendLine("Editotsu Linux test 5")
         appendLine("System: $release, ${system("XDG_CURRENT_DESKTOP")}, ${system("XDG_SESSION_TYPE")}, Java ${Runtime.version()}, ${System.getProperty("os.arch")}")
         appendLine("GTK ${Gtk.getMajorVersion()}.${Gtk.getMinorVersion()}.${Gtk.getMicroVersion()}, libadwaita ${Adw.getMajorVersion()}.${Adw.getMinorVersion()}.${Adw.getMicroVersion()}")
         appendLine("Drawn by: $painter")

@@ -1,9 +1,9 @@
 package ani.dantotsu.linux
 
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
@@ -46,8 +46,11 @@ object GtkLoop : CoroutineDispatcher() {
     override fun dispatch(context: CoroutineContext, block: Runnable) { GLib.idleAddOnce { block.run() } }
 }
 
-/** A widget that shows a Compose page. [back] is asked for by Escape, Alt+Left and the mouse's back button. */
-class PageWidget(private val report: Report, private val plain: Boolean, private val back: () -> Boolean, content: @Composable () -> Unit) {
+/** For a mouse that is in the way of a video. */
+object NoPointer : PointerIcon
+
+/** A widget that shows [app]. [back] is asked for by the mouse's back button. */
+class PageWidget(private val report: Report, private val plain: Boolean, private val app: LinuxApp, private val back: () -> Boolean) {
     val widget = Picture().apply {
         setContentFit(ContentFit.FILL)
         setCanShrink(true)
@@ -69,6 +72,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
                 PointerIcon.Text -> "text"
                 PointerIcon.Hand -> "pointer"
                 PointerIcon.Crosshair -> "crosshair"
+                NoPointer -> "none"
                 else -> null
             },
         )
@@ -80,7 +84,16 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         }
 
         override val clipboard = SystemClipboard(widget)
-    }, content)
+        override fun before(event: KeyEvent) = app.before(event)
+        override fun after(event: KeyEvent) = app.after(event)
+    }) { app.Content() }
+
+    var inFront by page::inFront
+
+    /** Where the mouse is, in GTK's own measure. */
+    val pointer get() = mouse / scale
+
+    fun close() = page.close()
 
     init {
         widget.addTickCallback { _, clock -> frame(clock.getFrameTime() * 1000); true }
@@ -190,8 +203,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         fun send(value: Int, state: Set<ModifierType>, down: Boolean): Boolean {
             val alt = ModifierType.ALT_MASK in state
             val known = keyOf(value) ?: return false
-            if (page.key(known, down, Gdk.keyvalToUnicode(value), ModifierType.CONTROL_MASK in state, alt, ModifierType.SHIFT_MASK in state)) return true
-            return down && (known == Key.Escape || alt && known == Key.DirectionLeft) && back().also { if (it) report.saw(if (alt) "Alt+Left" else "Escape") }
+            return page.key(known, down, Gdk.keyvalToUnicode(value), ModifierType.CONTROL_MASK in state, alt, ModifierType.SHIFT_MASK in state)
         }
         keys.onKeyPressed { value, _, state -> send(value, state, true) }
         keys.onKeyReleased { value, _, state -> send(value, state, false) }
@@ -202,7 +214,12 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
 /** Less than any real distance, more than what rounding gets wrong. */
 private const val NEARLY = 0.01f
 
-/** What doesn't write a letter, and the letters that do something together with Ctrl. */
+private val letterKeys = listOf(
+    Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
+    Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
+)
+
+/** GTK's numbers of the keys. Letters only arrive here when no text field is being typed into, or together with Ctrl. */
 private fun keyOf(value: Int): Key? = when (value) {
     0xFF08 -> Key.Backspace
     0xFF09, 0xFE20 -> Key.Tab
@@ -218,16 +235,19 @@ private fun keyOf(value: Int): Key? = when (value) {
     0xFF57 -> Key.MoveEnd
     0xFFFF -> Key.Delete
     0x20 -> Key.Spacebar
-    else -> when (value or 0x20) {
-        'a'.code -> Key.A
-        'c'.code -> Key.C
-        'v'.code -> Key.V
-        'x'.code -> Key.X
-        'y'.code -> Key.Y
-        'z'.code -> Key.Z
-        else -> null
-    }
+    '['.code -> Key.LeftBracket
+    ']'.code -> Key.RightBracket
+    '+'.code -> Key.Plus
+    '='.code -> Key.Equals
+    '-'.code -> Key.Minus
+    ','.code -> Key.Comma
+    0xFFC6 -> Key.F9
+    0xFFC8 -> Key.F11
+    in '0'.code..'9'.code -> digitKeys[value - '0'.code]
+    else -> letterKeys.getOrNull((value or 0x20) - 'a'.code)
 }
+
+private val digitKeys = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
 
 /** GTK's clipboard, as Java's own needs X11. Only text. */
 @OptIn(ExperimentalComposeUiApi::class)

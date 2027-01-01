@@ -1,0 +1,90 @@
+@file:OptIn(InternalComposeUiApi::class, ExperimentalTextApi::class)
+
+package ani.dantotsu.linux
+
+import androidx.compose.foundation.LocalContextMenuRepresentation
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.LocalSystemTheme
+import androidx.compose.ui.SystemTheme
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.SystemFont
+import androidx.compose.ui.unit.dp
+import ani.dantotsu.desktop.App
+import ani.dantotsu.desktop.AppState
+import ani.dantotsu.desktop.EditotsuTheme
+import ani.dantotsu.desktop.Feed
+import ani.dantotsu.desktop.Frame
+import ani.dantotsu.desktop.LocalCalm
+import ani.dantotsu.desktop.LocalCoverWidth
+import ani.dantotsu.desktop.LocalFrame
+import ani.dantotsu.desktop.LocalHeaderAbove
+import ani.dantotsu.desktop.SystemMenus
+import ani.dantotsu.desktop.leave
+import ani.dantotsu.desktop.player.key as playerKey
+import ani.dantotsu.desktop.step
+import ani.dantotsu.openLinkInBrowser
+import org.jetbrains.skia.FontMgr
+
+/** What GNOME's settings say about how apps look. */
+class SystemLook {
+    var dark by mutableStateOf(false)
+    var calm by mutableStateOf(false)
+    var font by mutableStateOf("")
+}
+
+/** One entry of a right-click menu: its name, Apple's name of an icon that isn't used here, and what it does. */
+typealias MenuItems = List<Triple<String, String, () -> Unit>>
+
+/** The whole app as one page, for the window to put its sidebar and header bar around. */
+class LinuxApp(private val state: AppState, private val look: SystemLook, private val frame: Frame?, private val menu: (MenuItems) -> Unit) {
+    private var focus: FocusManager? = null
+
+    /** Before anything on the page hears of a key. */
+    fun before(event: KeyEvent) = state.watching?.playerKey(event, state) == true
+
+    /** What nothing on the page wanted. */
+    fun after(event: KeyEvent): Boolean {
+        val down = event.type == KeyEventType.KeyDown
+        if (down && (event.key == Key.Escape || event.key == Key.DirectionLeft && event.isAltPressed)) return state.leave()
+        return focus?.step(event) == true
+    }
+
+    @Composable
+    fun Content() = CompositionLocalProvider(LocalSystemTheme provides if (look.dark) SystemTheme.Dark else SystemTheme.Light) {
+        val font = remember(look.font) { family(look.font) }
+        EditotsuTheme(state.look, mac = false, fluent = false, gtkFont = font) {
+            focus = LocalFocusManager.current
+            Feed(state, frame)
+            CompositionLocalProvider(
+                LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides look.calm, LocalCoverWidth provides 148.dp * state.coverSize,
+                LocalUriHandler provides InBrowser, LocalContextMenuRepresentation provides remember { SystemMenus(menu) },
+            ) { Gestures(state) { App(state, systemSidebar = true) } }
+        }
+    }
+
+    private fun family(name: String) =
+        if (name.isEmpty() || FontMgr.default.matchFamily(name).count() == 0) FontFamily.Default
+        else FontFamily(SystemFont(name, FontWeight.Normal), SystemFont(name, FontWeight.SemiBold))
+
+    private object InBrowser : UriHandler {
+        override fun openUri(uri: String) = openLinkInBrowser(uri)
+    }
+}

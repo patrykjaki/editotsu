@@ -1,0 +1,88 @@
+id: ani.editotsu.desktop
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk25
+command: editotsu
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --talk-name=org.freedesktop.ScreenSaver
+  - --env=PATH=/app/jre/bin:/app/bin:/usr/bin
+  - --env=JAVA_HOME=/app/jre
+
+modules:
+  - name: openjdk
+    buildsystem: simple
+    build-commands:
+      - /usr/lib/sdk/openjdk25/install.sh
+
+  - name: libass
+    config-opts:
+      - --disable-static
+    sources:
+      - type: git
+        url: https://github.com/libass/libass.git
+        tag: 0.17.3
+
+  - name: libplacebo
+    buildsystem: meson
+    config-opts:
+      - -Dtests=false
+      - -Ddemos=false
+      - -Dvulkan=enabled
+      - -Dopengl=enabled
+    sources:
+      - type: git
+        url: https://code.videolan.org/videolan/libplacebo.git
+        tag: v7.349.0
+
+  - name: mpv
+    buildsystem: meson
+    config-opts:
+      - -Dlibmpv=true
+      - -Dcplayer=false
+      - -Dmanpage-build=disabled
+      - -Dlua=disabled
+      - -Djavascript=disabled
+      - -Dwayland=enabled
+      - -Dx11=enabled
+      - -Degl=enabled
+      - -Dvulkan=enabled
+      - -Dpipewire=enabled
+      - -Dpulse=enabled
+    sources:
+      - type: git
+        url: https://github.com/mpv-player/mpv.git
+        tag: v0.40.0
+
+  - name: editotsu
+    buildsystem: simple
+    build-commands:
+      - install -d /app/share/editotsu/lib /app/bin
+      - cp -a lib/. /app/share/editotsu/lib/
+      - |
+        cat <<'EOF' > /app/bin/editotsu
+        #!/usr/bin/env sh
+        set -e
+        exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
+        EOF
+      - chmod 755 /app/bin/editotsu
+      - install -Dm644 ani.editotsu.desktop.desktop /app/share/applications/ani.editotsu.desktop.desktop
+      - install -Dm644 ani.editotsu.desktop.metainfo.xml /app/share/metainfo/ani.editotsu.desktop.metainfo.xml
+      - install -Dm644 ic_launcher-playstore.png /app/share/icons/hicolor/512x512/apps/ani.editotsu.desktop.png
+    sources:
+      # Unpack Editotsu-linux-test.zip next to this manifest (or point to the built Editotsu/ directory) before running flatpak-builder.
+      - type: dir
+        path: Editotsu
+      - type: file
+        path: ani.editotsu.desktop.desktop
+      - type: file
+        path: ani.editotsu.desktop.metainfo.xml
+      - type: file
+        path: ../../../app/src/main/ic_launcher-playstore.png

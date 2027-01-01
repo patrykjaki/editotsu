@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ani.editotsu.desktop</id>
+  <name>Editotsu</name>
+  <summary>Anime and manga client</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <launchable type="desktop-id">ani.editotsu.desktop.desktop</launchable>
+  <url type="homepage">https://github.com/patrykjaki/editotsu</url>
+  <url type="bugtracker">https://github.com/patrykjaki/editotsu/issues</url>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="2.0.0" date="2027-01-01" />
+  </releases>
+</component>
