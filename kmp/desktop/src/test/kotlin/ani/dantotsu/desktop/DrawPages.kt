@@ -608,6 +608,23 @@ private fun windowsParts(to: File) {
         check(OneApp(file).tell(it))
         check(heard.poll(2, java.util.concurrent.TimeUnit.SECONDS) == it)
     }
+    // Windows' Credential Manager, with a made-up secret in a made-up place.
+    if (Windows.here) {
+        val place = to.resolve("windows secrets ż")
+        val secrets = WindowsSecrets(place)
+        // About as long as a real one, and with letters that take more than one byte.
+        val secret = "made-up.".repeat(140) + "ż"
+        try {
+            check(secrets.get("token") == null)
+            check(secrets.set("token", "older") && secrets.set("token", secret) && secrets.get("token") == secret) { "not kept" }
+            check(WindowsSecrets(to).get("token") == null) { "another copy's login" }
+            // The app then leaves it where it was.
+            check(!secrets.set("token", "x".repeat(3000)) && secrets.get("token") == secret) { "too long" }
+        } finally {
+            secrets.delete("token")
+        }
+        check(secrets.get("token") == null) { "still there" }
+    }
     // Teal is this app's icon. The purple one in the mipmap folders is the old app's.
     val icon = appIcon(256).toPixelMap()
     check(icon[128, 55].let { it.green > 0.6f && it.red < 0.4f } && icon[0, 0].alpha == 0f) { "not the app's icon" }

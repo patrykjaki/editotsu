@@ -84,7 +84,7 @@ fun main(vararg started: String) {
     System.setProperty("apple.awt.application.appearance", "system")
     System.setProperty("apple.laf.useScreenMenuBar", "true")
     startApp()
-    secretStore = MacChrome.keychain()
+    secretStore = if (Windows.here) WindowsSecrets(dataFolder()) else MacChrome.keychain()
     // The browser comes back here after signing in. The link carries the login, so it is never written anywhere.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
         Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
