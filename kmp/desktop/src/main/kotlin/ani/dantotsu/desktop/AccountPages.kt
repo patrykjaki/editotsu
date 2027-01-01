@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -206,24 +208,101 @@ private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media
     val names = lists.keys.toList()
     // The covers come up one by one only with the page itself, not each time another list is looked at.
     var first by remember { mutableStateOf(true) }
+    var asTable by rememberSaveable(kind) { mutableStateOf(false) }
+    val picked = remember(kind, name) { mutableStateMapOf<Int, Media>() }
     Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
-        Pills(lists.map { (name, media) -> name to media.size }, names.indexOf(name)) {
-            first = false
-            choose(names[it])
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Pills(lists.map { (name, media) -> name to media.size }, names.indexOf(name)) {
+                    first = false
+                    picked.clear()
+                    choose(names[it])
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                ViewToggleButton(Icons.Tiles, !asTable) { asTable = false }
+                ViewToggleButton(Icons.MangaList, asTable) { asTable = true }
+            }
         }
         Chosen(filters, Modifier.padding(start = 14.dp))
     }
+    if (asTable && picked.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 8.dp).card(),
+            Arrangement.spacedBy(10.dp),
+            Alignment.CenterVertically,
+        ) {
+            Text("${picked.size} selected", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Capsule("+1 all", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
+                picked.values.toList().forEach { item ->
+                    val mine = state.mine[item.id]
+                    if (mine != null && canAdvance(mine, item)) state.advance(item)
+                }
+                picked.clear()
+            }
+            Capsule(text(R.string.cancel), true) { picked.clear() }
+        }
+    }
     val calm = LocalCalm.current
     val density = LocalDensity.current
-    AnimatedContent(name, Modifier.weight(1f), transitionSpec = { beside(names.indexOf(targetState) >= names.indexOf(initialState), calm, density) }) { shown ->
+    AnimatedContent(name to asTable, Modifier.weight(1f), transitionSpec = { beside(names.indexOf(targetState.first) >= names.indexOf(initialState.first), calm, density) }) { (shown, table) ->
         val media = lists[shown].orEmpty().distinctBy { it.id }
         if (media.isEmpty()) Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
+        else if (table) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(media, key = { it.id }) { item ->
+                val mine = state.mine[item.id]
+                val done = mine?.progress ?: item.userProgress ?: 0
+                val total = item.totalProgress()
+                val score = mine?.score ?: item.userScore
+                val isPicked = item.id in picked
+                Row(
+                    Modifier.fillMaxWidth().card { state.open(item, "list $kind $shown") },
+                    Arrangement.spacedBy(12.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = isPicked, onCheckedChange = { on -> if (on) picked[item.id] = item else picked.remove(item.id) })
+                    Small(item.cover, 40.dp, 56.dp, cardShape(8.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(item.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val meta = listOfNotNull(item.format?.let(::words), (item.anime?.seasonYear ?: item.startDate?.year)?.toString()).joinToString(" • ")
+                        if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("$done / ${total ?: "?"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    if (mine != null && canAdvance(mine, item)) {
+                        Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) { state.advance(item) }
+                    }
+                    if (score > 0) {
+                        Row(Modifier.clip(controlShape).clickable(role = Role.Button) { state.edit(item) }.padding(horizontal = 6.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                            Icon(Icons.Star, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
+                            Text("${score / 10}.${score % 10}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Box(Modifier.clip(controlShape).clickable(role = Role.Button) { state.edit(item) }.padding(6.dp)) {
+                            Icon(Icons.Edit, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
         else CoverGrid {
             itemsIndexed(media, key = { _, it -> it.id }) { index, it ->
                 val comes = if (first && index < 20) Modifier.arrives(index) else Modifier
                 CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes), progress(it))
             }
         }
+    }
+}
+
+@Composable
+private fun ViewToggleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, active: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(34.dp).clip(controlShape)
+            .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickable(role = Role.RadioButton, onClick = onClick),
+        Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
