@@ -215,11 +215,10 @@ sealed class Sidebar
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(new TextBlock { Text = parts[1], TextTrimming = TextTrimming.CharacterEllipsis });
         if (parts[2].Length > 0) words.Children.Add(new TextBlock { Text = parts[2], FontSize = 12, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
-        FrameworkElement picture = parts[3].Length == 0
-            ? new FontIcon { Glyph = Glyph(parts[0]), FontSize = 14 }
-            : new Border { CornerRadius = new CornerRadius(4), Background = new ImageBrush { ImageSource = Picture(parts[3], 64), Stretch = Stretch.UniformToFill } };
+        FrameworkElement picture = Picture(parts[3]) is { } cover
+            ? new Border { Height = 46, CornerRadius = new CornerRadius(4), Background = new ImageBrush { ImageSource = cover, Stretch = Stretch.UniformToFill } }
+            : new FontIcon { Height = 32, Glyph = Glyph(parts[0]), FontSize = 14 };
         picture.Width = 32;
-        picture.Height = parts[3].Length == 0 ? 32 : 46;
         var row = new Grid { Tag = at, ColumnSpacing = 10, Padding = new Thickness(0, 4, 0, 4) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -232,13 +231,14 @@ sealed class Sidebar
 
     static string Glyph(string number) => ((char)int.Parse(number)).ToString();
 
-    static BitmapImage Picture(string address, int width) => new(new Uri(address)) { DecodePixelWidth = width };
+    /// <summary>Null without an address, or with one that isn't any.</summary>
+    static BitmapImage? Picture(string address) => Uri.TryCreate(address, UriKind.Absolute, out var place) ? new(place) { DecodePixelWidth = 64 } : null;
 
     /// <summary>A round picture in the place of a row's icon.</summary>
-    static ImageIcon Face(string address)
+    static ImageIcon Face(ImageSource picture)
     {
         const float size = 20;
-        var icon = new ImageIcon { Source = Picture(address, 64), Width = size, Height = size };
+        var icon = new ImageIcon { Source = picture, Width = size, Height = size };
         var visual = ElementCompositionPreview.GetElementVisual(icon);
         var half = new Vector2(size / 2);
         visual.Clip = visual.Compositor.CreateRectangleClip(0, 0, size, size, half, half, half, half);
@@ -255,7 +255,7 @@ sealed class Sidebar
             if (line.Length == 0) { list.Add(new NavigationViewItemSeparator()); continue; }
             var parts = line.Split('\t');
             var number = int.Parse(parts[0]);
-            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = parts[3].Length > 0 ? Face(parts[3]) : new FontIcon { Glyph = Glyph(parts[1]) } };
+            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : new FontIcon { Glyph = Glyph(parts[1]) } };
             rows[number] = row;
             list.Add(row);
             Badge(number);
