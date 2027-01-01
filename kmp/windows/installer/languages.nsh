@@ -1,27 +1,7 @@
 ; What NSIS has no words of its own for, in every language the installer speaks. The translations are from Tauri's installer:
 ; https://github.com/tauri-apps/tauri/tree/f93b5893c0f6072e554313135b30531ed0e05ab3/crates/tauri-bundler/src/bundle/windows/nsis/languages
 ;
-; MIT License
-;
-; Copyright (c) 2017 - Present Tauri Apps Contributors
-;
-; Permission is hereby granted, free of charge, to any person obtaining a copy
-; of this software and associated documentation files (the "Software"), to deal
-; in the Software without restriction, including without limitation the rights
-; to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-; copies of the Software, and to permit persons to whom the Software is
-; furnished to do so, subject to the following conditions:
-;
-; The above copyright notice and this permission notice shall be included in all
-; copies or substantial portions of the Software.
-;
-; THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-; IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-; FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-; AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-; LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-; OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-; SOFTWARE.
+; Their licence: licences/Tauri.txt
 
 !insertmacro MUI_LANGUAGE "English"
 LangString CREATE_DESKTOP ${LANG_ENGLISH} "Create desktop shortcut"

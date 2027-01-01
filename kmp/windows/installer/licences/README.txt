@@ -11,5 +11,9 @@ mpv's library (resources\libmpv-2.dll), LGPL 2.1 or later, with FFmpeg in it und
   Source: https://github.com/mpv-player/mpv, and how it was built: https://github.com/zhongfly/mpv-winbuild
   You may put another build of it in its place.
 
+Four texts of the installer, in 24 languages, from Tauri's installer, MIT
+  Its licence: Tauri.txt
+  Source: https://github.com/tauri-apps/tauri
+
 Windows App SDK by Microsoft
   Its licence: https://aka.ms/windowsappsdk/license

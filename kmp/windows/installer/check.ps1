@@ -37,6 +37,29 @@ function Start-App {
     Start-Sleep 8
     $it
 }
+Add-Type -ReferencedAssemblies System.Drawing @'
+using System; using System.Collections.Generic; using System.Drawing; using System.Runtime.InteropServices;
+public static class Window {
+    [DllImport("user32")] static extern bool SetProcessDpiAwarenessContext(IntPtr how);
+    [DllImport("user32")] static extern uint GetDpiForWindow(IntPtr window);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Box box);
+    [DllImport("user32")] static extern bool PrintWindow(IntPtr window, IntPtr to, uint how);
+    struct Box { public int Left, Top, Right, Bottom; }
+    // How many colours the page has, beside the sidebar and below the title bar: WinUI draws those, and the app the rest.
+    public static int Colours(IntPtr window) {
+        SetProcessDpiAwarenessContext((IntPtr)(-4));
+        Box box; GetWindowRect(window, out box);
+        var scale = GetDpiForWindow(window) / 96.0;
+        var found = new HashSet<int>();
+        using (var picture = new Bitmap(box.Right - box.Left, box.Bottom - box.Top)) {
+            using (var pen = Graphics.FromImage(picture)) { var to = pen.GetHdc(); PrintWindow(window, to, 2); pen.ReleaseHdc(to); }
+            for (var y = (int)(60 * scale); y < picture.Height - 20 * scale; y += 3)
+                for (var x = (int)(300 * scale); x < picture.Width - 20 * scale; x += 3) found.Add(picture.GetPixel(x, y).ToArgb());
+        }
+        return found.Count;
+    }
+}
+'@
 function Remove-App {
     # It copies itself away and goes on from there, so its own end says nothing.
     $null = Run "$folder\Uninstall.exe" '/S'
@@ -69,6 +92,10 @@ try {
     '== starting'
     $app = Start-App
     Check 'the window is open' (-not $app.HasExited -and $app.MainWindowHandle -ne 0)
+    # An empty window has one colour, or a few. Writing alone has more, from its soft edges.
+    $colours = 0
+    foreach ($i in 1..20) { $colours = [Window]::Colours($app.MainWindowHandle); if ($colours -gt 30) { break }; Start-Sleep 1 }
+    Check "the app draws its page, in $colours colours" ($colours -gt 30)
     $log = Get-Content "$folder\editotsu.log" -Raw
     Check 'the log has no errors' ($log -notmatch '(?m)^(Java|WinUI|Error|Title bar): ')
     if ($log) { ($log -split "`n" | Select-Object -Last 15) -join "`n" }
