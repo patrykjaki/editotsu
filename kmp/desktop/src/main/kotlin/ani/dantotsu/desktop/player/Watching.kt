@@ -131,6 +131,9 @@ private const val BIGGEST_SUBTITLE = 20_000_000L
 /** Shorter steps of the time aren't worth drawing the controls again. */
 private const val STEP_MS = 200L
 
+/** No notch of the wheel for so long: that was the last one. */
+private const val AIM_MS = 200L
+
 /**
  * One title being watched, from episode to episode. It outlives no page: [close] ends it. [onSeen] hears that the lists may have
  * changed.
@@ -172,6 +175,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     var position by mutableLongStateOf(0L)
         private set
+    /** Where the wheel leads, until the video follows. */
+    private var aim by mutableStateOf<Long?>(null)
+    private var following: Job? = null
+    /** What the controls show: the [position], or where the wheel leads. */
+    val placeShown: Long get() = aim ?: position
     var duration by mutableLongStateOf(0L)
         private set
     var buffered by mutableLongStateOf(0L)
@@ -713,6 +721,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     private fun forgetVideo() {
         letGoOfTorrent(last = false)
+        letGoOfAim()
         position = 0; duration = 0; buffered = 0; keptAt = 0
         waits = true; began = false; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
@@ -779,6 +788,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (phase != Phase.Playing) return
         val place = to.coerceIn(0, maxOf(0, duration - 100))
         position = place
+        letGoOfAim()
         if (exact) ani.dantotsu.desktop.windowSystem.mediaSeeked(place)
         val shared = torrent
         if (shared != null && exact) return jump(shared, place)
@@ -790,6 +800,20 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     }
 
     fun seekBy(seconds: Int) = seekTo(position + seconds * 1000L)
+
+    /** For a wheel, whose notches come one by one: only the controls show them at once, the video goes there when no more come. */
+    fun aimBy(ms: Long) {
+        if (phase != Phase.Playing) return
+        aim = (placeShown + ms).coerceIn(0, maxOf(0, duration - 100))
+        following?.cancel()
+        following = scope.launch { delay(AIM_MS); aim?.let { seekTo(it) } }
+    }
+
+    private fun letGoOfAim() {
+        following?.cancel()
+        following = null
+        aim = null
+    }
 
     /** How loud it may get, in percent: more than all where the settings allow that. */
     val loudest: Float get() = 100f + PrefManager.getVal<Int>(PrefName.VolumeBoostCap)
