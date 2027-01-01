@@ -114,20 +114,26 @@ private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit)
 }
 
 @Composable
-private fun Details(part: Part, state: AppState, back: (() -> Unit)?) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = if (back == null) 32.dp else 0.dp, top = PAGE_TOP, bottom = 24.dp).widthIn(max = 720.dp), Arrangement.spacedBy(16.dp),
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        back?.let { Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it), Alignment.Center) { Icon(Icons.Back, text(R.string.back), Modifier.size(18.dp)) } }
-        Text(text(part.label), style = MaterialTheme.typography.headlineMedium)
+private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
+    val place = Modifier.fillMaxSize().padding(start = if (back == null) 32.dp else 0.dp).widthIn(max = 720.dp)
+    // Can be hundreds of lines, so it scrolls by itself.
+    if (part == Part.EXTENSIONS) return ExtensionsPart(state, place) { PartHeading(part, back) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).then(place).padding(top = PAGE_TOP, bottom = 24.dp), Arrangement.spacedBy(16.dp)) {
+        PartHeading(part, back)
+        when (part) {
+            Part.APPEARANCE -> Appearance(state)
+            Part.HOME -> HomeRows(state)
+            Part.EXTENSIONS -> Unit
+            Part.ACCOUNT -> AccountPart(state)
+            Part.ABOUT -> About()
+        }
     }
-    when (part) {
-        Part.APPEARANCE -> Appearance(state)
-        Part.HOME -> HomeRows(state)
-        Part.EXTENSIONS -> ExtensionsPart()
-        Part.ACCOUNT -> AccountPart(state)
-        Part.ABOUT -> About()
-    }
+}
+
+@Composable
+private fun PartHeading(part: Part, back: (() -> Unit)?) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    back?.let { Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it), Alignment.Center) { Icon(Icons.Back, text(R.string.back), Modifier.size(18.dp)) } }
+    Text(text(part.label), style = MaterialTheme.typography.headlineMedium)
 }
 
 @Composable
@@ -298,9 +304,17 @@ private fun AccountPart(state: AppState) = Group {
     }
 }
 
+private val disclaimer = listOf(
+    R.string.disclaimer_app_title to R.string.disclaimer_app, R.string.disclaimer_content_title to R.string.disclaimer_content,
+    R.string.disclaimer_links_title to R.string.disclaimer_links, R.string.disclaimer_stores_title to R.string.disclaimer_stores,
+    R.string.disclaimer_liability_title to R.string.disclaimer_liability, R.string.disclaimer_use_title to R.string.disclaimer_use,
+    R.string.disclaimer_contact_title to R.string.disclaimer_contact,
+)
+
 @Composable
 private fun About() {
     val browser = LocalUriHandler.current
+    var reading by remember { mutableStateOf(false) }
     Group {
         Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             Text("Editotsu", style = MaterialTheme.typography.headlineMedium)
@@ -310,6 +324,17 @@ private fun About() {
         Link("GitHub") { browser.openUri("https://github.com/patrykjaki/editotsu") }
         Divider()
         Link("Discord") { browser.openUri("https://discord.gg/eSbwDzfHSH") }
+        Divider()
+        Box(Modifier.clickable(role = Role.Button) { reading = true }) { Line(text(R.string.disclaimer)) {} }
+    }
+    if (reading) Sheet(rememberSheet { reading = false }, {}) {
+        Text(text(R.string.disclaimer), style = MaterialTheme.typography.titleLarge)
+        disclaimer.forEach { (title, words) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(text(title), style = MaterialTheme.typography.titleSmall)
+                Text(text(words), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

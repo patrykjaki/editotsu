@@ -397,9 +397,10 @@ class AnimeExtensionManager(
             ?: findAvailableFor(this)
         if (availableExt == null) return false
 
-        if (availableExt.versionName.isNotBlank() && availableExt.versionName == versionName) return false
-
-        return (availableExt.versionCode > versionCode || availableExt.libVersion > (libVersion + 0.001))
+        return ani.dantotsu.parsers.ExtensionRepoMetaHelper.isUpdate(
+            versionName, versionCode, libVersion,
+            availableExt.versionName, availableExt.versionCode, availableExt.libVersion,
+        )
     }
 
     private fun updatePendingUpdatesCount() {

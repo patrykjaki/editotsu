@@ -37,6 +37,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -275,12 +281,15 @@ private fun MarkName(name: String, wanted: Boolean, unwanted: Boolean) = Text(
 )
 
 @Composable
-fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, type: (String) -> Unit) {
+fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Search, enter: (() -> Unit)? = null, type: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
-    BasicTextField(value, type, modifier.fillMaxWidth(), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
+    val keys = if (enter == null) Modifier else Modifier.onPreviewKeyEvent { event ->
+        (event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown && value.isNotBlank()) enter() }
+    }
+    BasicTextField(value, type, modifier.fillMaxWidth().then(keys), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
         Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), CAPSULE).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Icon(Icons.Search, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+            Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Text(hint, color = colors.onSurfaceVariant, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()

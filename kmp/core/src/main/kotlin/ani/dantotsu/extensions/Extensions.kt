@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.extension.util.ExtensionLibs
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.SourceFactory
@@ -50,12 +51,16 @@ object Extensions {
         }
     }
 
-    /** Takes [apk] in, or updates the one that is there. Returns its name. Throws with a reason when it can't be used. */
+    /**
+     * Takes [apk] in, or updates the one that is there. Returns its name. Throws with a reason when it can't be used, also when it
+     * isn't the [expected] package.
+     */
     @Synchronized
-    fun add(apk: File): String {
+    fun add(apk: File, expected: String? = null): String {
         val signer = signer(apk) ?: throw IOException("The file has no valid signature")
         val name = ApkFile(apk).use { it.apkMeta.packageName }
         if (!packageName.matches(name)) throw IOException("The file has no valid name")
+        if (expected != null && name != expected) throw IOException("The file is another extension")
         val place = File(folder, "$name.apk")
         if (place.exists() && signer(place) != signer) throw IOException("The installed version is from somebody else. Remove it first.")
         // Tried before it takes the old one's place.
@@ -112,7 +117,7 @@ object Extensions {
         val major = parts[0].toDoubleOrNull()
         val lib = stated.firstNotNullOfOrNull { about[it]?.toDoubleOrNull()?.takeIf { number -> number != 0.0 } }
             ?: (if (animeClasses != null && major != null && major >= 10) major else parts.take(2).joinToString(".").toDoubleOrNull())
-        val known = if (animeClasses != null) lib != null && lib.toInt() in 12..16 else lib != null && lib in 1.2..2.09
+        val known = if (animeClasses != null) lib != null && lib.toInt() in ExtensionLibs.ANIME_LIB_VERSION_MIN..ExtensionLibs.ANIME_LIB_VERSION_MAX else lib != null && lib in ExtensionLibs.MANGA_LIB_VERSION_MIN..ExtensionLibs.MANGA_LIB_VERSION_MAX + 0.09
         if (lib == null || !known) throw IOException("Made for version ${lib ?: version} of the interface, which isn't supported")
 
         val jar = File(jars, "${meta.packageName}-${meta.versionCode}-${sum(apk)}.jar")

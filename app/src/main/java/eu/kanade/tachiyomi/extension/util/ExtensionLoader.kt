@@ -64,12 +64,6 @@ internal object ExtensionLoader {
     private const val XX_METADATA_NSFW = ".nsfw"
     private const val XX_METADATA_HAS_README = ".hasReadme"
     private const val XX_METADATA_HAS_CHANGELOG = ".hasChangelog"
-    const val ANIME_LIB_VERSION_MIN = 12
-    // the adapter bridges extensions-lib up to 16; 17+ extensions would load and then fail on missing APIs
-    const val ANIME_LIB_VERSION_MAX = 16
-
-    const val MANGA_LIB_VERSION_MIN = 1.2
-    const val MANGA_LIB_VERSION_MAX = 2.0
 
     val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or
             PackageManager.GET_META_DATA or
@@ -474,10 +468,10 @@ internal object ExtensionLoader {
             }
         }
         val majorLibVersion = libVersion?.toInt()
-        if (libVersion == null || majorLibVersion == null || majorLibVersion < ANIME_LIB_VERSION_MIN || majorLibVersion > ANIME_LIB_VERSION_MAX) {
+        if (libVersion == null || majorLibVersion == null || majorLibVersion < ExtensionLibs.ANIME_LIB_VERSION_MIN || majorLibVersion > ExtensionLibs.ANIME_LIB_VERSION_MAX) {
             Logger.log(
                 "Lib version is $libVersion, while only versions " +
-                        "$ANIME_LIB_VERSION_MIN to $ANIME_LIB_VERSION_MAX are allowed"
+                        "${ExtensionLibs.ANIME_LIB_VERSION_MIN} to ${ExtensionLibs.ANIME_LIB_VERSION_MAX} are allowed"
             )
             return AnimeLoadResult.Error
         }
@@ -619,10 +613,10 @@ internal object ExtensionLoader {
             val parts = versionName.split('.')
             if (parts.size >= 2) "${parts[0]}.${parts[1]}".toDoubleOrNull() else versionName.toDoubleOrNull()
         }
-        if (libVersion == null || libVersion < MANGA_LIB_VERSION_MIN || libVersion > (MANGA_LIB_VERSION_MAX + 0.09)) {
+        if (libVersion == null || libVersion < ExtensionLibs.MANGA_LIB_VERSION_MIN || libVersion > (ExtensionLibs.MANGA_LIB_VERSION_MAX + 0.09)) {
             Logger.log(
                 "Lib version is $libVersion, while only versions " +
-                        "$MANGA_LIB_VERSION_MIN to $MANGA_LIB_VERSION_MAX are allowed"
+                        "${ExtensionLibs.MANGA_LIB_VERSION_MIN} to ${ExtensionLibs.MANGA_LIB_VERSION_MAX} are allowed"
             )
             return MangaLoadResult.Error
         }

@@ -10,25 +10,25 @@ class AddRepositoryValidationTest {
 
     @Test
     fun isValidUrl_acceptsUppercaseSchemeAndTrailingSlash() {
-        assertNull(AddRepositoryBottomSheet.isValidUrl("HTTPS://example.com/repo.json/", MediaType.ANIME))
-        assertNull(AddRepositoryBottomSheet.isValidUrl("HTTPS://example.com/plugins.json/", MediaType.NOVEL))
+        assertNull(RepositoryAddress.problem("HTTPS://example.com/repo.json/", MediaType.ANIME))
+        assertNull(RepositoryAddress.problem("HTTPS://example.com/plugins.json/", MediaType.NOVEL))
     }
 
     @Test
     fun isValidUrl_rejectsWhitespaceInShortPath() {
-        assertNotNull(AddRepositoryBottomSheet.isValidUrl("foo bar/baz", MediaType.ANIME))
-        assertNotNull(AddRepositoryBottomSheet.isValidUrl("owner/repo/my branch", MediaType.MANGA))
+        assertNotNull(RepositoryAddress.problem("foo bar/baz", MediaType.ANIME))
+        assertNotNull(RepositoryAddress.problem("owner/repo/my branch", MediaType.MANGA))
     }
 
     @Test
     fun getRepoUrl_stripsTrailingSlashAndRewritesGithubBlob() {
         assertEquals(
             "https://example.com/repo.json",
-            AddRepositoryBottomSheet.getRepoUrl("https://example.com/repo.json/"),
+            RepositoryAddress.of("https://example.com/repo.json/"),
         )
         assertEquals(
             "https://raw.githubusercontent.com/owner/repo/main/index.min.json",
-            AddRepositoryBottomSheet.getRepoUrl("https://github.com/owner/repo/blob/main/index.min.json"),
+            RepositoryAddress.of("https://github.com/owner/repo/blob/main/index.min.json"),
         )
     }
 
@@ -36,7 +36,7 @@ class AddRepositoryValidationTest {
     @Test
     fun isValidUrl_rejectsTextThatIsNotARepo() {
         listOf("foo", "", " ", "a/b/c/d", "javascript:alert(1)").forEach {
-            assertNotNull(it, AddRepositoryBottomSheet.isValidUrl(it, MediaType.ANIME))
+            assertNotNull(it, RepositoryAddress.problem(it, MediaType.ANIME))
         }
     }
 }

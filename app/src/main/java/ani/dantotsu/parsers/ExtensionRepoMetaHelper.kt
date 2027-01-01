@@ -312,6 +312,13 @@ object ExtensionRepoMetaHelper {
         }
     }
 
+    /** Whether a repository offers something newer than what is installed. The same version name is never an update. */
+    fun isUpdate(
+        installedName: String, installedCode: Long, installedLib: Double,
+        offeredName: String, offeredCode: Long, offeredLib: Double,
+    ): Boolean = (offeredName.isBlank() || offeredName != installedName) &&
+        (offeredCode > installedCode || offeredLib > installedLib + 0.001)
+
     fun installedOrigin(pkgName: String, fieldRepo: String?): String? {
         return fieldRepo ?: getInstalledRepo(pkgName)
     }

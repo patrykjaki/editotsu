@@ -32,7 +32,7 @@ object ExtensionEmptyState {
             else -> Kind.NO_AVAILABLE
         }
 
-    fun repositories(type: MediaType): Set<String> = PrefManager.getVal(AddRepositoryBottomSheet.prefFor(type))
+    fun repositories(type: MediaType): Set<String> = PrefManager.getVal(RepositoryAddress.prefFor(type))
 
     private fun MaterialButton.setAction(icon: Int, label: Int, onClick: () -> Unit) {
         setIconResource(icon)

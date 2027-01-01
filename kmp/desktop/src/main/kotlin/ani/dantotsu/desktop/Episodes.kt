@@ -140,7 +140,7 @@ private fun SourceBar(list: EpisodeList) {
 }
 
 @Composable
-private fun Round(icon: ImageVector, name: String, on: Boolean = false, press: () -> Unit) {
+fun Round(icon: ImageVector, name: String, on: Boolean = false, press: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.size(36.dp).clip(CAPSULE).background(if (on) colors.primary.copy(alpha = 0.24f) else colors.onSurface.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = press), Alignment.Center) {
         Icon(icon, name, Modifier.size(18.dp), tint = colors.onSurface)
@@ -216,7 +216,7 @@ private fun WrongTitle(list: EpisodeList, close: () -> Unit) {
     Sheet(sheet, {}) {
         Text(text(R.string.wrong), style = MaterialTheme.typography.titleLarge)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallField(words, text(R.string.search), Modifier.weight(1f)) { words = it }
+            SmallField(words, text(R.string.search), Modifier.weight(1f), enter = ::search) { words = it }
             Capsule(text(R.string.search), words.isNotBlank()) { search() }
         }
         when (val now = found) {

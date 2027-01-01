@@ -12,7 +12,7 @@ import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.extension.anime.model.AvailableAnimeSources
 import eu.kanade.tachiyomi.extension.manga.model.AvailableMangaSources
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
-import eu.kanade.tachiyomi.extension.util.ExtensionLoader
+import eu.kanade.tachiyomi.extension.util.ExtensionLibs
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
@@ -73,7 +73,7 @@ internal class ExtensionGithubApi {
             .filter {
                 val libVersion = it.extractLibVersion()
                 val majorLibVersion = libVersion.toInt()
-                majorLibVersion >= ExtensionLoader.ANIME_LIB_VERSION_MIN && majorLibVersion <= ExtensionLoader.ANIME_LIB_VERSION_MAX
+                majorLibVersion >= ExtensionLibs.ANIME_LIB_VERSION_MIN && majorLibVersion <= ExtensionLibs.ANIME_LIB_VERSION_MAX
             }
             .map {
                 AnimeExtension.Available(
@@ -423,7 +423,7 @@ internal class ExtensionGithubApi {
         return this
             .filter {
                 val libVersion = it.extractLibVersion()
-                libVersion >= ExtensionLoader.MANGA_LIB_VERSION_MIN && libVersion <= ExtensionLoader.MANGA_LIB_VERSION_MAX
+                libVersion >= ExtensionLibs.MANGA_LIB_VERSION_MIN && libVersion <= ExtensionLibs.MANGA_LIB_VERSION_MAX
             }
             .map {
                 MangaExtension.Available(

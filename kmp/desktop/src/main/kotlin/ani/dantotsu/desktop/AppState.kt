@@ -231,6 +231,9 @@ class AppState(private val scope: CoroutineScope) {
     /** The part of the settings that is on screen; null for the first one, or for the list of them in a narrow window. */
     var settingsPart by mutableStateOf<Part?>(null)
 
+    /** From a link on a web page; it is added only when the person says so. */
+    var offeredRepository by mutableStateOf<OfferedRepository?>(null)
+
     fun openSettings(part: Part? = null) {
         settingsPart = part
         show(Opened.Settings)

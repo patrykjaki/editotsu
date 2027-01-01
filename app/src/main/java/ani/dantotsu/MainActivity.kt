@@ -70,6 +70,7 @@ import ani.dantotsu.profile.ProfileActivity
 import ani.dantotsu.profile.activity.FeedActivity
 import ani.dantotsu.profile.notification.NotificationActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.RepositoryAddress
 import ani.dantotsu.settings.ExtensionsActivity
 import ani.dantotsu.settings.SettingsDialogFragment
 import ani.dantotsu.settings.saving.PrefManager
@@ -892,7 +893,7 @@ class MainActivity : AppCompatActivity() {
                 val mediaType = ani.dantotsu.settings.RepoLink.mediaType(uri.scheme, uri.getQueryParameter("type"))
                     ?: throw Exception("Repo import needs type=anime|manga|novel")
                 val name = mediaType.name.lowercase().replaceFirstChar { it.uppercase() }
-                AddRepositoryBottomSheet.isValidUrl(url, mediaType)?.let { error ->
+                RepositoryAddress.problem(url, mediaType)?.let { error ->
                     toast(error)
                     return
                 }

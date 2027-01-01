@@ -1,7 +1,7 @@
 package ani.dantotsu.home
 
 import ani.dantotsu.media.MediaType
-import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.RepositoryAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -49,19 +49,19 @@ class OnboardingGateTest {
 
     @Test
     fun validatesAndNormalizesRepoUrls() {
-        assertNull(AddRepositoryBottomSheet.isValidUrl("https://example.com/repo.json", MediaType.ANIME))
-        assertNull(AddRepositoryBottomSheet.isValidUrl("owner/repo", MediaType.ANIME))
-        assertNull(AddRepositoryBottomSheet.isValidUrl("owner/repo/main", MediaType.MANGA))
-        assertNotNull(AddRepositoryBottomSheet.isValidUrl("https://example.com/not-a-repo.html", MediaType.ANIME))
-        assertNotNull(AddRepositoryBottomSheet.isValidUrl("justonepart", MediaType.MANGA))
+        assertNull(RepositoryAddress.problem("https://example.com/repo.json", MediaType.ANIME))
+        assertNull(RepositoryAddress.problem("owner/repo", MediaType.ANIME))
+        assertNull(RepositoryAddress.problem("owner/repo/main", MediaType.MANGA))
+        assertNotNull(RepositoryAddress.problem("https://example.com/not-a-repo.html", MediaType.ANIME))
+        assertNotNull(RepositoryAddress.problem("justonepart", MediaType.MANGA))
 
         assertEquals(
             "https://raw.githubusercontent.com/owner/repo/repo/repo.json",
-            AddRepositoryBottomSheet.getRepoUrl("owner/repo"),
+            RepositoryAddress.of("owner/repo"),
         )
         assertEquals(
             "https://example.com/index.min.json",
-            AddRepositoryBottomSheet.getRepoUrl("https://example.com/index.min.json"),
+            RepositoryAddress.of("https://example.com/index.min.json"),
         )
     }
 }

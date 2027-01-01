@@ -15,6 +15,7 @@ import ani.dantotsu.databinding.ItemRepositoryBinding
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.parsers.ParserTestActivity
 import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.RepositoryAddress
 import ani.dantotsu.settings.ProxyDialogFragment
 import ani.dantotsu.settings.SettingsGroupActivity
 import ani.dantotsu.settings.data.ProcessRestart
@@ -145,7 +146,7 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
     internal fun parseNumber(text: String, range: IntRange): Int? =
         text.trim().toIntOrNull()?.takeIf { it in range }
 
-    private fun repoPref(type: MediaType) = AddRepositoryBottomSheet.prefFor(type)
+    private fun repoPref(type: MediaType) = RepositoryAddress.prefFor(type)
 
     private fun showRepos(list: ViewGroup, type: MediaType) {
         list.removeAllViews()

@@ -56,6 +56,7 @@ import ani.dantotsu.onDone
 import ani.dantotsu.toast
 import ani.dantotsu.others.ShapeMorphView
 import ani.dantotsu.settings.AddRepositoryBottomSheet
+import ani.dantotsu.settings.RepositoryAddress
 import ani.dantotsu.settings.AppearanceScreen
 import ani.dantotsu.settings.FAQActivity
 import ani.dantotsu.settings.data.BackupRestore
@@ -919,7 +920,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
 
             val mediaType = selectedMediaType()
-            val error = AddRepositoryBottomSheet.isValidUrl(raw, mediaType)
+            val error = RepositoryAddress.problem(raw, mediaType)
             if (error != null) {
                 b.onboardingRepoInputLayout.isErrorEnabled = true
                 b.onboardingRepoInputLayout.error = error
@@ -927,7 +928,7 @@ class OnboardingActivity : AppCompatActivity(), SettingsHost {
             }
             b.onboardingRepoInputLayout.error = null
             b.onboardingRepoInputLayout.isErrorEnabled = false
-            val finalUrl = AddRepositoryBottomSheet.getRepoUrl(raw)
+            val finalUrl = RepositoryAddress.of(raw)
             if (AddRepositoryBottomSheet.hasRepo(finalUrl, mediaType)) {
                 showStatus(R.string.onboarding_repo_already_added)
                 return

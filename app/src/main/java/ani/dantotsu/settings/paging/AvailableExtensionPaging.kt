@@ -22,20 +22,6 @@ import ani.dantotsu.settings.saving.PrefName
 import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 
-data class AvailableExtensionMeta<T>(
-    val pkgName: (T) -> String,
-    val name: (T) -> String,
-    val lang: (T) -> String,
-    val repository: (T) -> String,
-    val repoName: (T) -> String?,
-    val isNsfw: (T) -> Boolean,
-    val iconUrl: (T) -> String,
-    val displayVersion: (T) -> String,
-    val isLanguage: (T, code: String) -> Boolean = { ext, code -> lang(ext) == code },
-    /** Listed first and labelled, whatever language is picked. */
-    val isRecommended: (T) -> Boolean = { false },
-)
-
 /** [available] in pages, by the search and the extension settings. */
 internal class AvailableExtensionPagingSource<T : Any>(
     private val available: List<T>,
@@ -45,16 +31,9 @@ internal class AvailableExtensionPagingSource<T : Any>(
 
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, T> {
         val position = params.key ?: 0
-        val isNsfwEnabled: Boolean = PrefManager.getVal(PrefName.NSFWExtension)
-        val filtered = if (searchQuery.isEmpty()) {
-            available
-        } else {
-            available.filter { meta.name(it).contains(searchQuery, ignoreCase = true) }
-        }
-        val lang: String = PrefManager.getVal(PrefName.LangSort)
-        val langFiltered = if (lang != "all") filtered.filter { meta.isLanguage(it, lang) || meta.isRecommended(it) } else filtered
-        val finalList = (if (isNsfwEnabled) langFiltered else langFiltered.filterNot(meta.isNsfw))
-            .sortedByDescending(meta.isRecommended)
+        val finalList = meta.shown(
+            available, searchQuery, PrefManager.getVal(PrefName.LangSort), PrefManager.getVal(PrefName.NSFWExtension),
+        )
         return try {
             val sublist = finalList.subList(
                 fromIndex = position,

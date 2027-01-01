@@ -83,7 +83,7 @@ abstract class AvailableExtensionsFragment<T : Any>(private val type: MediaType)
         ExtensionRefresh.bind(binding.extensionsSwipeRefresh, viewLifecycleOwner, type)
         adapter.addLoadStateListener(loadStateListener)
         // A repository that offers nothing leaves the list as it was, so the empty page is drawn again here.
-        PrefManager.getLiveVal(AddRepositoryBottomSheet.prefFor(type), emptySet<String>()).asLiveStringSet()
+        PrefManager.getLiveVal(RepositoryAddress.prefFor(type), emptySet<String>()).asLiveStringSet()
             .observe(viewLifecycleOwner) { viewModel.invalidatePager() }
         return binding.root
     }

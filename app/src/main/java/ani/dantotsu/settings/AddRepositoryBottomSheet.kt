@@ -137,7 +137,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
     /** From the arguments, so the sheet still knows its list after the screen was recreated. */
     private val mediaType by lazy { MediaType.valueOf(requireArguments().getString(ARG_TYPE)!!) }
-    private val repositories: Set<String> get() = PrefManager.getVal(prefFor(mediaType))
+    private val repositories: Set<String> get() = PrefManager.getVal(RepositoryAddress.prefFor(mediaType))
     private var adapter: GroupieAdapter = GroupieAdapter()
 
     override fun onCreateView(
@@ -193,7 +193,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
 
         fun submit() {
             val input = binding.repositoryInput.text?.toString()?.trim().orEmpty()
-            val error = isValidUrl(input)
+            val error = RepositoryAddress.problem(input, mediaType)
             if (error == null) {
                 acceptUrl(input)
             } else {
@@ -273,7 +273,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
     }
 
     private fun acceptUrl(url: String) {
-        val finalUrl = getRepoUrl(url)
+        val finalUrl = RepositoryAddress.of(url)
         context?.let { context ->
             addRepoWarning(context) {
                 addRepo(finalUrl, mediaType)
@@ -282,10 +282,6 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
             }
         }
     }
-
-    private fun isValidUrl(input: String): String? = Companion.isValidUrl(input, mediaType)
-
-    private fun getRepoUrl(input: String): String = Companion.getRepoUrl(input)
 
     private fun onRepositoryRemoved(url: String, mediaType: MediaType) {
         removeRepo(url, mediaType)
@@ -315,68 +311,6 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         fun openOwnRepositories(context: Context) =
             context.openInBrowser("https://github.com/${ownAccount(context)}?tab=repositories")
 
-        fun isValidUrl(input: String, mediaType: MediaType): String? {
-            val trimmed = input.trim()
-            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
-                if (mediaType == MediaType.NOVEL) {
-                    if (!trimmed.removeSuffix("/").endsWith(".json", ignoreCase = true)) {
-                        return "Link must end in .json"
-                    }
-                } else {
-                    val clean = trimmed.removeSuffix("/")
-                    if (!clean.endsWith("index.min.json", ignoreCase = true) &&
-                        !clean.endsWith("repo.json", ignoreCase = true) &&
-                        !clean.endsWith("index.json", ignoreCase = true) &&
-                        !clean.endsWith("index.pb", ignoreCase = true)
-                    ) {
-                        return "Link must end in repo.json, index.json, index.min.json or index.pb"
-                    }
-                }
-                return null
-            }
-
-            val parts = trimmed.split("/")
-            if (parts.size !in 2..3) {
-                return "Enter a repository link or user/repo"
-            }
-
-            val username = parts[0]
-            val repo = parts[1]
-            val branch = if (parts.size == 3) parts[2] else "repo"
-
-            if (username.isBlank() || repo.isBlank()) {
-                return "Username and repository name cannot be empty"
-            }
-            if (parts.size == 3 && branch.isBlank()) {
-                return "Branch name cannot be empty"
-            }
-            if (parts.any { p -> p.any { it.isWhitespace() } }) {
-                return "Repository path cannot contain spaces"
-            }
-
-            return null
-        }
-
-        fun getRepoUrl(input: String): String {
-            val trimmed = input.trim()
-            if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
-                val cleaned = trimmed.removeSuffix("/")
-                return if (cleaned.contains("github.com", ignoreCase = true) && cleaned.contains("/blob/")) {
-                    cleaned.replace(Regex("(?i)github\\.com"), "raw.githubusercontent.com")
-                        .replaceFirst("/blob/", "/")
-                } else {
-                    cleaned
-                }
-            }
-
-            val parts = trimmed.split("/")
-            val username = parts[0]
-            val repo = parts[1]
-            val branch = if (parts.size == 3) parts[2] else "repo"
-
-            return "https://raw.githubusercontent.com/$username/$repo/$branch/repo.json"
-        }
-
         /** [address] is shown when it came from a link: then the person hasn't seen it yet. */
         fun addRepoWarning(context: Context, address: String? = null, onRepositoryAdded: () -> Unit) {
             val warning = context.getString(R.string.add_repository_warning)
@@ -390,18 +324,12 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
                 .show()
         }
 
-        internal fun prefFor(mediaType: MediaType): PrefName = when (mediaType) {
-            MediaType.ANIME -> PrefName.AnimeExtensionRepos
-            MediaType.MANGA -> PrefName.MangaExtensionRepos
-            MediaType.NOVEL -> PrefName.NovelExtensionRepos
-        }
-
         fun hasRepo(url: String, mediaType: MediaType): Boolean =
-            PrefManager.getVal<Set<String>>(prefFor(mediaType)).contains(url)
+            PrefManager.getVal<Set<String>>(RepositoryAddress.prefFor(mediaType)).contains(url)
 
         fun addRepo(input: String, mediaType: MediaType) {
-            val validLink = getRepoUrl(input)
-            val pref = prefFor(mediaType)
+            val validLink = RepositoryAddress.of(input)
+            val pref = RepositoryAddress.prefFor(mediaType)
             val updated = PrefManager.getVal<Set<String>>(pref).plus(validLink)
             PrefManager.setVal(pref, updated)
             CoroutineScope(Dispatchers.IO).launch {
@@ -415,7 +343,7 @@ class AddRepositoryBottomSheet : BottomSheetDialogFragment() {
         }
 
         fun removeRepo(input: String, mediaType: MediaType) {
-            val pref = prefFor(mediaType)
+            val pref = RepositoryAddress.prefFor(mediaType)
             val updated = PrefManager.getVal<Set<String>>(pref).minus(input)
             PrefManager.setVal(pref, updated)
             CoroutineScope(Dispatchers.IO).launch {

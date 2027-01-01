@@ -193,7 +193,7 @@ fun KindChips(chosen: Kind, choose: (Kind) -> Unit) =
 /** Material's own loading sign, which changes from shape to shape. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun Working() = LoadingIndicator(Modifier.size(64.dp))
+fun Working(size: Dp = 64.dp) = LoadingIndicator(Modifier.size(size))
 
 /** Fades from waiting to the answer. */
 @Composable

@@ -96,6 +96,11 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "stores") {
+        ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
+        stores(state, look, File(args[3]), ::draw)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "title") {
         val extensions = File(args[1], "extensions").apply { deleteRecursively() }
         ani.dantotsu.extensions.Extensions.start(extensions)

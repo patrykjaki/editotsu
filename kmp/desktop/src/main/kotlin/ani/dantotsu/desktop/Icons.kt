@@ -42,6 +42,7 @@ object Icons {
     val Filter by icon("ic_round_tune_24")
     val Settings by icon("ic_round_settings_24")
     val Extension by icon("ic_extension")
+    val Source by icon("ic_round_source_24")
     val Refresh by icon("ic_round_refresh_24")
     val Sort by icon("ic_round_sort_24")
     val MangaList by icon("ic_round_view_list_24")

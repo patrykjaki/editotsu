@@ -91,13 +91,16 @@ compose.desktop.application {
         macOS {
             bundleID = "ani.editotsu.desktop"
             iconFile = macFiles.map { it.file("Editotsu.icns") }
-            // AniList's sign-in page comes back through this link.
+            // AniList's sign-in page comes back through the first link; the others are on web pages that offer a repository.
             infoPlist {
                 extraKeysRawXml = """
     <key>CFBundleURLTypes</key>
     <array><dict>
         <key>CFBundleURLName</key><string>ani.editotsu.desktop</string>
         <key>CFBundleURLSchemes</key><array><string>editotsu</string></array>
+    </dict><dict>
+        <key>CFBundleURLName</key><string>Extension repository</string>
+        <key>CFBundleURLSchemes</key><array><string>dantotsu</string><string>aniyomi</string><string>tachiyomi</string><string>mihon</string></array>
     </dict></array>"""
             }
         }

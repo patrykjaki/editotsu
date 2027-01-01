@@ -38,6 +38,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
 import ani.dantotsu.extensions.AndroidLayer
+import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.extensions.Extensions
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
@@ -56,7 +57,10 @@ fun main() {
     System.setProperty("apple.laf.useScreenMenuBar", "true")
     AndroidLayer.start(dataFolder().apply { onlyForMe() })
     // In the background: the window doesn't wait for them.
-    thread(name = "extensions", isDaemon = true) { Extensions.start(dataFolder().resolve("extensions")) }
+    thread(name = "extensions", isDaemon = true) {
+        Extensions.start(dataFolder().resolve("extensions"))
+        ExtensionStores.refresh()
+    }
     // The browser comes back here after signing in. The link carries the login, so it is never written anywhere.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
         Desktop.getDesktop().setOpenURIHandler { links.trySend(it.uri.toString()) }
@@ -160,6 +164,10 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(window) {
             for (link in links) {
                 if (link.startsWith("editotsu://anilist")) state.signedIn(link)
+                else repositoryIn(link)?.let {
+                    state.offeredRepository = it
+                    state.openSettings(Part.EXTENSIONS)
+                }
                 window.toFront()
                 if (Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND)) Desktop.getDesktop().requestForeground(true)
             }
