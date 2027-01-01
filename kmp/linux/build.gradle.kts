@@ -34,6 +34,9 @@ val linuxParts by configurations.creating {
 }
 dependencies { linuxParts(compose.desktop.linux_x64) }
 
+// Also written by an unpacked folder, for links to find the app.
+tasks.processResources { from("flatpak") { include("*.desktop") } }
+
 /** A folder to unpack and start on Linux (`./editotsu.sh`), keeping every jar's service files intact. */
 tasks.register<Zip>("linuxZip") {
     archiveFileName = "Editotsu-linux-test.zip"

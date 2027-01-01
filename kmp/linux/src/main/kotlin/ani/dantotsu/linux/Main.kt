@@ -33,8 +33,11 @@ import org.gnome.gio.AppInfo
 import org.gnome.gio.ApplicationFlags
 import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
+import org.gnome.gtk.License
 import org.gnome.gtk.Settings
+import kotlin.system.exitProcess
 
+internal const val APP_ID = "ani.editotsu.desktop"
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
@@ -48,7 +51,7 @@ fun main(args: Array<String>) {
     browse = { AppInfo.launchDefaultForUri(it, null) }
 
     // HANDLES_COMMAND_LINE keeps URL fragments (the part after # in OAuth callbacks), which HANDLES_OPEN drops.
-    val app = Application("ani.editotsu.desktop", ApplicationFlags.HANDLES_COMMAND_LINE)
+    val app = Application(APP_ID, ApplicationFlags.HANDLES_COMMAND_LINE)
     var session: Session? = null
 
     fun ensureOpen(plain: Boolean): Session = session ?: open(app, plain).also { session = it }
@@ -66,7 +69,11 @@ fun main(args: Array<String>) {
         active.window.present()
         0
     }
-    app.run(args)
+    LinkHandler.register()
+    // GLib takes the first word for the program's name and puts it into its warnings. That must never be a link with a login in it.
+    val ended = app.run(arrayOf(APP_ID, *args))
+    // Threads of the network and of mpv would keep the process for a while.
+    exitProcess(ended)
 }
 
 private class Session(val window: ApplicationWindow, val state: AppState)
@@ -213,6 +220,7 @@ private fun registerActions(
         toasts.addToast(Toast("Report copied"))
     }
 
+    winAction("close", "<Control>w", "<Control>q") { window.close() }
     winAction("search", "<Control>f") { frame.focusSearch() }
     winAction("panel", "F9") { state.choose(Frame.PANEL) }
     winAction("refresh", "<Control>r") { state.refresh() }
@@ -234,7 +242,8 @@ private fun showAbout(window: ApplicationWindow) {
     AboutDialog().apply {
         setApplicationName("Editotsu")
         setVersion(BuildConfig.VERSION_NAME)
-        setApplicationIcon("ani.editotsu.desktop")
+        setApplicationIcon(APP_ID)
+        setLicenseType(License.GPL_3_0)
         setWebsite("https://github.com/patrykjaki/editotsu")
         setIssueUrl("https://github.com/patrykjaki/editotsu/issues")
     }.present(window)

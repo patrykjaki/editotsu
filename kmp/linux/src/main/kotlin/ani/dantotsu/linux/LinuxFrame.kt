@@ -37,6 +37,7 @@ import org.gnome.gtk.Box
 import org.gnome.gtk.Button
 import org.gnome.gtk.CssProvider
 import org.gnome.gtk.EventControllerFocus
+import org.gnome.gtk.EventControllerKey
 import org.gnome.gtk.GestureClick
 import org.gnome.gtk.Gtk
 import org.gnome.gtk.Image
@@ -47,6 +48,7 @@ import org.gnome.gtk.Orientation
 import org.gnome.gtk.PolicyType
 import org.gnome.gtk.Popover
 import org.gnome.gtk.PopoverMenu
+import org.gnome.gtk.PropagationPhase
 import org.gnome.gtk.ScrolledWindow
 import org.gnome.gtk.SearchEntry
 import org.gnome.gtk.SelectionMode
@@ -67,6 +69,10 @@ private fun Tab.drawable(): String = when (this) {
     Tab.SEARCH -> "ic_round_search_24"
 }
 
+/** GTK's numbers of the keys. */
+private const val KEY_UP = 0xFF52
+private const val KEY_DOWN = 0xFF54
+
 private val extraIcons = listOf("ic_round_edit_note_24", "ic_round_tune_24", "ic_round_search_24")
 
 /**
@@ -83,7 +89,6 @@ class LinuxFrame(
     private val css = CssProvider()
     private val tabs = Frame.tabs
     private val badges = mutableMapOf<Tab, Label>()
-    private var syncing = false
     private var shownSuggestions: List<Suggestion> = emptyList()
     private var avatarUrl: String? = null
     private var activePopover: PopoverMenu? = null
@@ -114,8 +119,8 @@ class LinuxFrame(
         setMarginBottom(6)
     }
     private val suggestionList = ListBox().apply {
-        setSelectionMode(SelectionMode.NONE)
-        addCssClass("boxed-list")
+        setSelectionMode(SelectionMode.SINGLE)
+        addCssClass("navigation-sidebar")
     }
     private val suggestionsPopover = Popover().apply {
         setParent(search)
@@ -237,9 +242,9 @@ class LinuxFrame(
             }
             rows.append(row)
         }
-        rows.onRowSelected { row ->
-            if (syncing || row == null) return@onRowSelected
-            val tab = tabs.getOrNull(row.getIndex()) ?: return@onRowSelected
+        // Also for the row that is selected already: from a title that leads back to the page it was opened from.
+        rows.onRowActivated { row ->
+            val tab = row?.let { tabs.getOrNull(it.getIndex()) } ?: return@onRowActivated
             state.choose(tab.ordinal)
             split.setShowContent(true)
             focusPage()
@@ -279,11 +284,25 @@ class LinuxFrame(
     private fun wireSearch() {
         search.onSearchChanged { state.suggest(search.getText().orEmpty()) }
         search.onActivate {
-            suggestionsPopover.popdown()
-            state.searchAnywhere(search.getText().orEmpty())
-            split.setShowContent(true)
-            focusPage()
+            val chosen = suggestionList.getSelectedRow()
+            if (chosen != null) take(chosen.getIndex())
+            else {
+                state.searchAnywhere(search.getText().orEmpty())
+                split.setShowContent(true)
+                focusPage()
+            }
         }
+        // Before the field gets them: it would only move its cursor to the start or the end.
+        val keys = EventControllerKey().apply { setPropagationPhase(PropagationPhase.CAPTURE) }
+        keys.onKeyPressed { value, _, _ ->
+            val step = when (value) { KEY_DOWN -> 1; KEY_UP -> -1; else -> 0 }
+            if (step == 0 || shownSuggestions.isEmpty()) return@onKeyPressed false
+            val at = (suggestionList.getSelectedRow()?.getIndex() ?: -1) + step
+            // Above the first one is the field itself again.
+            if (at < 0) suggestionList.unselectAll() else suggestionList.getRowAtIndex(at)?.let(suggestionList::selectRow)
+            true
+        }
+        search.addController(keys)
         search.onStopSearch {
             suggestionsPopover.popdown()
             if (!search.getText().isNullOrEmpty()) search.setText("")
@@ -292,20 +311,21 @@ class LinuxFrame(
         }
         val focus = EventControllerFocus()
         focus.onLeave {
-            GLib.timeoutAddOnce(150) {
-                if (!search.hasFocus()) suggestionsPopover.popdown()
-            }
+            // A press on a suggestion comes first.
+            GLib.timeoutAddOnce(150) { if (!focus.containsFocus()) state.stopSuggesting() }
         }
         search.addController(focus)
 
         suggestionList.onRowActivated { row ->
-            val index = row?.getIndex() ?: return@onRowActivated
-            if (index !in shownSuggestions.indices) return@onRowActivated
-            suggestionsPopover.popdown()
-            state.take(index)
-            split.setShowContent(true)
-            focusPage()
+            if (row != null) take(row.getIndex())
         }
+    }
+
+    private fun take(index: Int) {
+        if (index !in shownSuggestions.indices) return
+        state.take(index)
+        split.setShowContent(true)
+        focusPage()
     }
 
     private fun wireAccountMenu() {
@@ -388,16 +408,9 @@ class LinuxFrame(
 
     override fun update(selected: Int, canGoBack: Boolean) {
         goBack.setVisible(canGoBack)
-        syncing = true
-        try {
-            val index = tabs.indexOfFirst { it.ordinal == selected }
-            if (index >= 0) rows.selectRow(rows.getRowAtIndex(index))
-            else rows.unselectAll()
-            if (selected == Frame.ACCOUNT) accountButton.addCssClass("accent")
-            else accountButton.removeCssClass("accent")
-        } finally {
-            syncing = false
-        }
+        val index = tabs.indexOfFirst { it.ordinal == selected }
+        if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
+        if (selected == Frame.ACCOUNT) accountButton.addCssClass("accent") else accountButton.removeCssClass("accent")
     }
 
     override fun panel(of: PanelOf?) {

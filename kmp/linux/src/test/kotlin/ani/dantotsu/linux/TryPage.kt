@@ -93,6 +93,9 @@ fun main(args: Array<String>) {
     )
     tabIcons.forEach { ok("svg for $it", OwnIcons.svg(it).contains("<path")) }
 
+    val odd = LinkHandler.command("/home/a b/100% \$fun/editotsu.sh")
+    ok("a folder with odd letters starts: $odd", odd == "Exec=\"/home/a b/100%% \\\\\$fun/editotsu.sh\" %u")
+
     // 2. Initial draw feeds the frame.
     frames(15, "1-initial")
     ok("frame received tint", frame.tinted)
