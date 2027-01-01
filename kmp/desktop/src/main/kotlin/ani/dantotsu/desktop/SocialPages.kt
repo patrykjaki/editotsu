@@ -29,14 +29,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.snackString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -65,8 +72,53 @@ import coil3.compose.AsyncImage
 @Composable
 fun FeedPage(state: AppState) {
     if (state.account == null) return SignInPage(Tab.FEED, state)
+    var composing by remember { mutableStateOf(false) }
+    var draft by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        Choice(listOf(text(R.string.following), text(R.string.global)), if (state.everyone) 1 else 0, { state.everyone = it == 1 }, Modifier.padding(start = pageStart, top = 12.dp, bottom = 12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 12.dp, bottom = 12.dp),
+            Arrangement.SpaceBetween,
+            Alignment.CenterVertically,
+        ) {
+            Choice(listOf(text(R.string.following), text(R.string.global)), if (state.everyone) 1 else 0, { state.everyone = it == 1 })
+            GlassButton({ composing = !composing }, main = !composing) {
+                Icon(if (composing) Icons.Close else Icons.Add, contentDescription = null, Modifier.size(18.dp))
+                Text(if (composing) text(R.string.cancel) else "New post")
+            }
+        }
+        if (composing) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 12.dp).card(),
+                Arrangement.spacedBy(10.dp),
+                Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("Share an update on AniList…") },
+                    maxLines = 4,
+                )
+                Capsule("Post", !sending && draft.isNotBlank(), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
+                    val body = draft.trim()
+                    if (body.isEmpty()) return@Capsule
+                    sending = true
+                    scope.launch {
+                        val res = withContext(Dispatchers.IO) { Anilist.mutation.postActivity(body) }
+                        sending = false
+                        if (res.ok) {
+                            draft = ""
+                            composing = false
+                            state.loadFeed()
+                        } else {
+                            snackString(res.message.ifBlank { text(R.string.failed_to_load) })
+                        }
+                    }
+                }
+            }
+        }
         val feed = state.feed
         LaunchedEffect(state.everyone) { if (feed == null) state.loadFeed() }
         feed?.let { Cards(text(R.string.feed), it, { post -> post.id }, state::loadFeed) { post -> PostCard(post, state) { state.openPost(post.id, post) } } }
@@ -208,10 +260,41 @@ private fun Like(liked: Boolean, count: Int, toggle: (working: (Boolean) -> Unit
 /** The post stays on the left while its replies scroll beside it; one below the other where there is no room for both. */
 @Composable
 fun PostPage(state: AppState, opened: Opened.Post) = Loaded(state.replies[opened.id], { state.loadPost(opened) }) { (post, answers) ->
+    var replyDraft by remember(opened.id) { mutableStateOf("") }
+    var sending by remember(opened.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     BoxWithConstraints {
         val wide = maxWidth - pageStart - pageEnd >= CARD_WIDTH * 2
         val replies: LazyListScope.() -> Unit = {
             item("replies") { Text(text(R.string.replies), style = MaterialTheme.typography.titleLarge) }
+            if (state.account != null) {
+                item("reply-compose") {
+                    Row(Modifier.fillMaxWidth().card(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = replyDraft,
+                            onValueChange = { replyDraft = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Write a reply…") },
+                            maxLines = 4,
+                        )
+                        Capsule("Reply", !sending && replyDraft.isNotBlank(), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
+                            val body = replyDraft.trim()
+                            if (body.isEmpty()) return@Capsule
+                            sending = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) { Anilist.mutation.postReply(post.id, body) }
+                                sending = false
+                                if (res.ok) {
+                                    replyDraft = ""
+                                    state.loadPost(opened)
+                                } else {
+                                    snackString(res.message.ifBlank { text(R.string.failed_to_load) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (answers.isEmpty()) item("none") { Text(text(R.string.nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             itemsIndexed(answers, { _, it -> it.id }) { index, it -> Box(Modifier.arrives(index + 1)) { ReplyCard(it, state) } }
         }
