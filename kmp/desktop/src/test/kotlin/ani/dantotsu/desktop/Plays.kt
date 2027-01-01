@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.desktop.player.Side
 import androidx.compose.runtime.Composable
 import ani.dantotsu.desktop.player.Phase
 import ani.dantotsu.desktop.player.PlayerPage
@@ -110,7 +111,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
 
     state.watch(media, first)
     val watching = checkNotNull(state.watching)
-    fun page(name: String, width: Int = 1300, height: Int = 760) = draw(name, width, height) { PlayerPage(state, watching, closes = false, listOpen = name.endsWith("episodes")) }
+    fun page(name: String, width: Int = 1300, height: Int = 760) = draw(name, width, height) { PlayerPage(state, watching, closes = false, side = when { name.endsWith("episodes") -> Side.EPISODES; "tracks" in name -> Side.TRACKS; else -> null }, tracksAt = if ("online" in name) 1 else if ("sync" in name) 2 else 0) }
     until("nothing is remembered, so there is a list") { (watching.phase as? Phase.Choosing)?.more == false }
     val list = checkNotNull((watching.phase as Phase.Choosing).list)
     println("list: ${list.list.entries.map { entry -> entry.refs.map { list.stream(it)?.video?.quality } }}")
@@ -142,6 +143,30 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     page("player-paused")
     page("player-small", 700, 500)
     page("player-episodes")
+    page("player-tracks")
+    page("player-tracks-sync")
+    watching.online.words = "Made Up Band Episode 1"
+    watching.online.found = listOf("English" to "Wyzie", "English" to "OpenSubtitles", "German" to "SubSource", "Spanish" to "Wyzie").mapIndexed { index, (language, from) ->
+        ani.dantotsu.connections.subtitles.OnlineSubtitle("$index", "[Studio] Made Up Band - 01 (1080p) $language", from, language, if (index == 0) "ASS" else "SRT") { ani.dantotsu.connections.subtitles.SubtitleText.of("1\n00:00:00,000 --> 00:00:39,000\nFrom somebody else\n") }
+    }
+    kotlinx.coroutines.runBlocking { watching.add(watching.online.found!!.first()) }
+    until("a subtitle from elsewhere is on") { watching.subtitle is SubtitlePick.Added && watching.tracks.any { it.type == TrackType.SUBTITLE && it.selected && it.external } }
+    Thread.sleep(300)
+    page("player-tracks-online")
+    watching.delaySubtitles(500)
+    watching.delaySubtitles(-100)
+    check(watching.subtitleDelay == 400L)
+    page("player-tracks-sync-late")
+    watching.delaySubtitles(null)
+    check(watching.subtitleDelay == 0L)
+    val shots = folder.resolve("shots")
+    watching.screenshot(shots)
+    until("a picture of the video is saved") { shots.listFiles().orEmpty().any { it.length() > 1000 } }
+    println(shots.list().orEmpty().toList())
+    watching.small = true
+    page("player-float", 440, 248)
+    watching.small = false
+    watching.chooseSubtitle(SubtitlePick.InVideo(watching.tracks.first { it.type == TrackType.SUBTITLE && !it.external }.id))
     watching.changeStream()
     until("the list lies over the video") { watching.changing?.more == false }
     page("player-change")
@@ -167,6 +192,12 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     check(again.neighbour(1) == null)
     again.next()
     check(again.episode?.number == "3")
+    kotlinx.coroutines.runBlocking { again.add(words) }
+    until("a file of one's own is on") { again.subtitle is SubtitlePick.Added }
+    again.sleepIn(-1)
+    state.back()
+    state.watch(media, titles.state.value.episodes.first { it.number == "3" }.key)
+    until("it is still on the next time") { state.watching?.subtitle is SubtitlePick.Added && state.watching?.phase == Phase.Playing }
     state.back()
     server.stop(0)
     println("the player works from the list to the next episode")

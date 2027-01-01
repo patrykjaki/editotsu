@@ -140,6 +140,9 @@ class MacChrome private constructor(library: File) : Frame {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_video_shape"), FunctionDescriptor.ofVoid(JAVA_DOUBLE)).invokeWithArguments(wide)
     }
 
+    /** A small window in the corner, over those of all other apps, and back to what it was. */
+    fun float(on: Boolean) = switch("editotsu_chrome_float", on)
+
     /** Close, minimize and zoom, which leave with the controls of the player. */
     fun windowButtons(shown: Boolean) = switch("editotsu_chrome_window_buttons", shown)
 

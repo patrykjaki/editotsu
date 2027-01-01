@@ -11,6 +11,7 @@ internal val WORK_HERE = setOf(
     "SubStroke", "SubBottomMargin",
     // what can be skipped, and the next episode
     "TimeStampsEnabled", "ShowTimeStampButton", "AutoHideTimeStamps", "AutoSkipOPED", "AutoSkipRecap", "AutoPlay", "UpNextButton", "AutoSkipFiller", "UseProxyForTimeStamps",
+    "OnlineSubtitlesEnabled", "OnlineSubtitleProviders", "OnlineSubtitleLanguages", "Pip", "PlayerButtons",
     "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
     // how things look
     "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
@@ -26,7 +27,7 @@ internal val ONLY_ON_PHONES = setOf(
 
 /** Not built here yet. */
 internal val STILL_MISSING = setOf(
-    "OnlineSubtitlesEnabled", "OnlineSubtitleProviders", "OnlineSubtitleLanguages", "Pip", "PlayerButtons", "PlayerLook", "AnimeDefaultView", "ShowYtButton",
+    "PlayerLook", "AnimeDefaultView", "ShowYtButton",
     "AnimeThemesPreferredResolution", "AnimeThemesPreferredSource", "AnimeThemesPreferredCredits", "AnimeThemesPreferredSubtitles",
     "LayoutReader", "Direction", "DualPageModeReader", "ReaderTapZones", "AutoDetectWebtoon", "TrueColors", "CropBorders", "Padding", "WrapImages", "KeepScreenOn", "LongClickImage", "HideScrollBar",
     "HorizontalScrollBar", "HidePageNumbers", "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize", "ShowSource",

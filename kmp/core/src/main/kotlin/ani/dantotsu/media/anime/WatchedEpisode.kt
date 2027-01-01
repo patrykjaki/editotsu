@@ -1,5 +1,8 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.connections.subtitles.SubtitleText
+import ani.dantotsu.currContext
+import java.io.File
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.sendProgress
@@ -34,6 +37,9 @@ sealed interface SubtitlePick {
     data object Off : SubtitlePick
     data class OfSource(val index: Int) : SubtitlePick
     data class InVideo(val id: Int) : SubtitlePick
+
+    /** Found online, or a file of this computer. [path] is the app's own copy. */
+    data class Added(val id: String, val title: String, val provider: String, val language: String, val path: String) : SubtitlePick
 }
 
 /** What is remembered about watching one episode. The Android app's player keeps the same things under the same names. */
@@ -83,6 +89,7 @@ class WatchedEpisode(private val titles: WatchTitle, val key: String) {
 
     /** The one chosen before, else the one in the language of the settings, first from the source's own files. */
     fun subtitle(request: PlaybackRequest, tracks: List<PlayerTrack>): SubtitlePick {
+        added()?.let { return it }
         val saved = PrefManager.getNullableCustomVal(subtitleKey, null, String::class.java)
         if (saved == "None") return SubtitlePick.Off
         SubtitleLanguageMatch.parseEmbeddedKey(saved)?.let { key ->
@@ -94,11 +101,32 @@ class WatchedEpisode(private val titles: WatchTitle, val key: String) {
         return SubtitleLanguageMatch.bestEmbedded(tracks, saved.takeIf(SubtitleLanguageMatch::isLanguageChoice), wantedLanguage)?.let { SubtitlePick.InVideo(it.id) } ?: SubtitlePick.Off
     }
 
+    /** The one that was added to this episode, if its file is still there. */
+    private fun added(): SubtitlePick.Added? = EpisodeSubtitleStore.getSavedSubtitle(media.id, episode.number)?.let { saved ->
+        saved.filePath?.takeIf { File(it).length() > 0 }?.let { SubtitlePick.Added(saved.id, saved.displayName, saved.provider, saved.language, it) }
+    }
+
+    /** Keeps [text] with the episode. Nothing when it couldn't be written, or when [isWanted] no longer holds. */
+    fun addSubtitle(id: String, title: String, provider: String, language: String, text: SubtitleText, isWanted: () -> Boolean): SubtitlePick.Added? {
+        val folder = currContext()?.filesDir ?: return null
+        val file = File.createTempFile("added", ".${text.extension}")
+        try {
+            file.writeText(text.text)
+            val kept = EpisodeSubtitleStore.saveSubtitleIfCurrent(folder, media.id, episode.number, EpisodeSubtitleStore.SavedEpisodeSubtitle(id, title, provider, language), file, isWanted)
+            return if (kept) added() else null
+        } finally {
+            file.delete()
+        }
+    }
+
     fun keepSubtitle(pick: SubtitlePick, request: PlaybackRequest, tracks: List<PlayerTrack>) {
+        if (pick is SubtitlePick.Added) return
+        currContext()?.let { EpisodeSubtitleStore.clearSavedSubtitle(it, media.id, episode.number) }
         val words = when (pick) {
             SubtitlePick.Off -> "None"
             is SubtitlePick.OfSource -> request.externalSubtitles[pick.index].language
             is SubtitlePick.InVideo -> tracks.find { it.id == pick.id }?.let { SubtitleLanguageMatch.embeddedKey(it.id, it.language, it.name) }
+            is SubtitlePick.Added -> null
         } ?: return
         PrefManager.setCustomVal(subtitleKey, words)
     }

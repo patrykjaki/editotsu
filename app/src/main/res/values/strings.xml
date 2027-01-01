@@ -1842,6 +1842,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="no_local_subtitles_desc">Tap \'Import Subtitle\' above to load a subtitle file from your storage</string>
     <string name="other_server_subs">Other servers for ep</string>
     <string name="embedded_stream_subs">Embedded video tracks</string>
+    <string name="subtitle_failed">Couldn\'t load the subtitle</string>
     <string name="searching_subtitles">Searching subtitles…</string>
     <string name="delete_subtitle">Delete</string>
 

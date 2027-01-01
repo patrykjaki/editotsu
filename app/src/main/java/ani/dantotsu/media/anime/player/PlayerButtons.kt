@@ -21,5 +21,8 @@ enum class PlayerButtons(@param:StringRes val label: Int) {
 
     val shown: Boolean get() = name in PrefManager.getVal<Set<String>>(PrefName.PlayerButtons)
 
-    companion object
+    companion object {
+        /** The ones this player has; a computer's has nothing to lock. */
+        var offered: List<PlayerButtons> = entries
+    }
 }

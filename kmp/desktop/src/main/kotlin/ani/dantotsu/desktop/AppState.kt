@@ -38,6 +38,7 @@ import ani.dantotsu.media.Character
 import ani.dantotsu.media.ListEdit
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.anime.player.PlayerButtons
 import ani.dantotsu.media.RankingSearch
 import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
@@ -1127,6 +1128,7 @@ class AppState(private val scope: CoroutineScope) {
 
     // Last, so that everything above is there.
     init {
+        PlayerButtons.offered = PlayerButtons.entries - PlayerButtons.Lock - PlayerButtons.WatchParty
         restoreLogin()
         showAccount()
         // As it was the last time, until AniList has answered.

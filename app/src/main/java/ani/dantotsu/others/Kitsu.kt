@@ -86,7 +86,9 @@ object Kitsu {
                 val searchUrl = "https://kitsu.io/api/edge/anime?filter[text]=$title&page[limit]=1"
                 val searchRes = client.get(searchUrl).parsed<KitsuAnimeSearch>()
                 
-                val animeId = searchRes.data?.firstOrNull()?.id ?: return@tryWithSuspend null
+                // The search always finds something, for a title it doesn't know just another show.
+                val names = listOfNotNull(media.name, media.nameRomaji, media.userPreferredName) + media.synonyms
+                val animeId = searchRes.data?.firstOrNull()?.takeIf { it.attributes?.isCalled(names) == true }?.id ?: return@tryWithSuspend null
                 media.idKitsu = animeId
                 
                 Logger.log("Kitsu : Used REST API Method (2nd Priority)")
@@ -194,8 +196,23 @@ object Kitsu {
     @Serializable
     data class AnimeData(
         val id: String? = null,
-        val type: String? = null
+        val type: String? = null,
+        val attributes: AnimeAttributes? = null
     )
+
+    @Serializable
+    data class AnimeAttributes(
+        val canonicalTitle: String? = null,
+        val titles: Map<String, String?>? = null,
+        val abbreviatedTitles: List<String?>? = null
+    ) {
+        /** Whether one of its titles is one of [names], spaces, signs and case aside. */
+        fun isCalled(names: List<String>): Boolean {
+            fun plain(name: String) = name.lowercase().filter { it.isLetterOrDigit() }
+            val own = (listOf(canonicalTitle) + titles.orEmpty().values + abbreviatedTitles.orEmpty()).mapNotNull { it?.let(::plain)?.ifEmpty { null } }.toSet()
+            return names.any { plain(it) in own }
+        }
+    }
 
     @Serializable
     data class KitsuEpisodes(

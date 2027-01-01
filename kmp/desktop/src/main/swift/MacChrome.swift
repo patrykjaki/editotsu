@@ -882,6 +882,7 @@ public func watching(on: Bool) {
 
     func set(_ new: Double) {
         guard let window = Chrome.shared.window, new != shape else { return }
+        if new == 0 { float(false) }
         shape = new
         if told.isEmpty {
             told = [(NSWindow.willEnterFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, true)].map { name, fits in
@@ -891,6 +892,29 @@ public func watching(on: Bool) {
             }
         }
         if !window.styleMask.contains(.fullScreen) { fit(window) }
+    }
+
+    private var large: (frame: NSRect, least: NSSize)?
+
+    /// Small, in the lower right corner and over everything else, also in other spaces.
+    func float(_ on: Bool) {
+        guard let window = Chrome.shared.window, on != (large != nil), !window.styleMask.contains(.fullScreen) else { return }
+        if on {
+            large = (window.frame, window.minSize)
+            let ratio = shape > 0 ? shape : 16.0 / 9
+            window.minSize = NSSize(width: 260, height: 260 / ratio)
+            window.level = .floating
+            window.collectionBehavior.insert(.canJoinAllSpaces)
+            let room = window.screen?.visibleFrame ?? window.frame
+            let wide = min(440, room.width / 3).rounded()
+            window.setFrame(NSRect(x: room.maxX - wide - 20, y: room.minY + 20, width: wide, height: (wide / ratio).rounded()), display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        } else if let old = large {
+            large = nil
+            window.level = .normal
+            window.collectionBehavior.remove(.canJoinAllSpaces)
+            window.minSize = old.least
+            window.setFrame(old.frame, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        }
     }
 
     private func free(_ window: NSWindow) { window.resizeIncrements = NSSize(width: 1, height: 1) }
@@ -904,7 +928,8 @@ public func watching(on: Bool) {
             return resize(window, to: old.size)
         }
         if before == nil { before = (window.frame.size, window.minSize) }
-        window.minSize = NSSize(width: 480, height: 480 / shape)
+        // The next episode can have another shape, also in the corner.
+        window.minSize = NSSize(width: large == nil ? 480 : 260, height: (large == nil ? 480 : 260) / shape)
         window.aspectRatio = NSSize(width: shape, height: 1)
         let room = window.screen?.visibleFrame.size ?? window.frame.size
         let wide = min(window.frame.width, room.width, room.height * shape)
@@ -919,8 +944,16 @@ public func watching(on: Bool) {
             new.origin.x = max(room.minX, min(new.minX, room.maxX - new.width))
             new.origin.y = max(room.minY, min(new.minY, room.maxY - new.height))
         }
-        window.setFrame(new.integral, display: true)
+        // Only the place is rounded: on half a point, "integral" would make it one larger.
+        new.origin = NSPoint(x: new.minX.rounded(), y: new.minY.rounded())
+        window.setFrame(new, display: true)
     }
+}
+
+@_cdecl("editotsu_chrome_float")
+public func floatWindow(on: Bool) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { VideoShape.shared.float(on) } }
 }
 
 @_cdecl("editotsu_chrome_video_shape")

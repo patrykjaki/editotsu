@@ -44,6 +44,12 @@ ani/dantotsu/connections/mal/MALOAuth.kt
 ani/dantotsu/connections/mal/MALQueries.kt
 ani/dantotsu/connections/mal/MalModels.kt
 ani/dantotsu/connections/subtitles/OnlineSubtitleLanguages.kt
+ani/dantotsu/connections/subtitles/OnlineSubtitles.kt
+ani/dantotsu/connections/subtitles/OpenSubtitlesRestApi.kt
+ani/dantotsu/connections/subtitles/StremioSubtitles.kt
+ani/dantotsu/connections/subtitles/SubSourceSubtitles.kt
+ani/dantotsu/connections/subtitles/SubtitleText.kt
+ani/dantotsu/connections/subtitles/WyzieSubtitles.kt
 ani/dantotsu/foryou/ForYou.kt
 ani/dantotsu/foryou/ForYouMapper.kt
 ani/dantotsu/foryou/ForYouQueries.kt
@@ -93,9 +99,11 @@ ani/dantotsu/media/anime/Episode.kt
 ani/dantotsu/media/anime/EpisodeAudioHelper.kt
 ani/dantotsu/media/anime/EpisodeMetadata.kt
 ani/dantotsu/media/anime/EpisodeSpoilerShield.kt
+ani/dantotsu/media/anime/EpisodeSubtitleStore.kt
 ani/dantotsu/media/anime/EpisodeTitles.kt
 ani/dantotsu/media/anime/PlaybackKeys.kt
 ani/dantotsu/media/anime/SkipTimes.kt
+ani/dantotsu/media/anime/SleepTimer.kt
 ani/dantotsu/media/anime/nextup/UpNext.kt
 ani/dantotsu/media/anime/player/AudioTrackChoice.kt
 ani/dantotsu/media/anime/player/EpisodeResumeKeys.kt
@@ -112,6 +120,7 @@ ani/dantotsu/media/anime/player/PlayerLook.kt
 ani/dantotsu/media/anime/player/PlayerSwipes.kt
 ani/dantotsu/media/anime/player/PlayerSyncSession.kt
 ani/dantotsu/media/anime/player/ResumeStart.kt
+ani/dantotsu/media/anime/player/ScreenshotName.kt
 ani/dantotsu/media/anime/player/SubtitleLanguageMatch.kt
 ani/dantotsu/media/anime/player/SubtitleSelectionPolicy.kt
 ani/dantotsu/media/anime/player/SubtitleStylingPolicy.kt
@@ -119,6 +128,7 @@ ani/dantotsu/media/anime/player/TimeConverter.kt
 ani/dantotsu/media/anime/player/VideoPipelineConfig.kt
 ani/dantotsu/media/anime/player/VideoPipelineResolver.kt
 ani/dantotsu/media/anime/player/VideoPipelineWiring.kt
+ani/dantotsu/media/anime/player/WebVttRepair.kt
 ani/dantotsu/media/anime/selector/BtihCanonicalizer.kt
 ani/dantotsu/media/anime/selector/CanonicalIndexParser.kt
 ani/dantotsu/media/anime/selector/EditotsuInternalData.kt

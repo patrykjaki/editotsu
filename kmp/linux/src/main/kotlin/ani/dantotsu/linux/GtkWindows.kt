@@ -16,6 +16,9 @@ import org.gnome.gtk.FileFilter
 class GtkWindows(private val app: Application, private val window: ApplicationWindow) : WindowSystem {
     private var inhibitCookie = 0
 
+    /** Wayland leaves that to the person. */
+    override val floats = false
+
     override fun copy(words: String) {
         GLib.idleAddOnce { window.getClipboard().setText(words) }
     }

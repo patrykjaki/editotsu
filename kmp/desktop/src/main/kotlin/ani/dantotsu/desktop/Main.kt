@@ -135,6 +135,8 @@ internal fun ApplicationScope.Editotsu() {
         }
     }
     val titleBar = remember { TitleBar() }
+    /** Where the window was before it went into the corner. */
+    var large by remember { mutableStateOf<java.awt.Rectangle?>(null) }
     var focus by remember { mutableStateOf<FocusManager?>(null) }
     var chrome by remember { mutableStateOf<MacChrome?>(null) }
     val place = rememberWindowState(
@@ -204,6 +206,20 @@ internal fun ApplicationScope.Editotsu() {
         }
         chrome?.let { Menus(state, place, it) }
         LaunchedEffect(window) { titleBar.take(window.windowHandle) }
+        // A Mac does it by itself, in the shape of the video.
+        val floats = state.watching?.small == true && state.onVideo
+        LaunchedEffect(window, chrome, floats) {
+            chrome?.float(floats) ?: run {
+                if (floats) large = window.bounds else if (large == null) return@run
+                window.isAlwaysOnTop = floats
+                window.minimumSize = if (floats) Dimension(320, 180) else Dimension(640, 480)
+                if (floats) {
+                    val room = window.graphicsConfiguration.bounds
+                    val edge = window.toolkit.getScreenInsets(window.graphicsConfiguration)
+                    window.setBounds(room.x + room.width - edge.right - 440 - 20, room.y + room.height - edge.bottom - 248 - 20, 440, 248)
+                } else { large?.let { window.bounds = it }; large = null }
+            }
+        }
         if (Windows.here) LaunchedEffect(window, state.fullScreen) {
             runCatching { Windows.fillScreen(window.windowHandle, state.fullScreen) }.onFailure { Logger.log("Full screen: $it") }
         }

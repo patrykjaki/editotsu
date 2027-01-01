@@ -389,7 +389,7 @@ object PlayerScreen : SettingsScreen("player", R.string.settings_player, R.drawa
                 visible = { FlavorFeatures.googleServices }),
             switchRow(PrefName.RotationPlayer, R.string.show_rotate_button, icon = R.drawable.ic_round_screen_rotation_alt_24),
             multiRow(PrefName.PlayerButtons, R.string.player_extra_buttons, R.drawable.ic_round_view_list_24,
-                PlayerButtons.entries.map { it.name }, { c -> PlayerButtons.entries.map { c.getString(it.label) } }),
+                PlayerButtons.offered.map { it.name }, { c -> PlayerButtons.offered.map { c.getString(it.label) } }),
             switchRow(PrefName.PlayerButtonBackgrounds, R.string.player_button_backgrounds,
                 R.string.player_button_backgrounds_desc, icon = R.drawable.ic_round_play_circle_24),
             actionRow(PrefName.PlayerLook.name, R.string.player_look, icon = R.drawable.ic_round_auto_awesome_24,

@@ -1,5 +1,16 @@
 package ani.dantotsu.desktop.player
 
+import kotlinx.coroutines.delay
+import java.io.File
+import ani.dantotsu.media.anime.player.SyncDelayOverride
+import ani.dantotsu.media.anime.player.ScreenshotName
+import ani.dantotsu.media.anime.player.PlayerSyncSession
+import ani.dantotsu.media.anime.SleepTimer
+import ani.dantotsu.media.anime.Episode
+import ani.dantotsu.connections.subtitles.SubtitleText
+import ani.dantotsu.connections.subtitles.OnlineSubtitles
+import ani.dantotsu.connections.subtitles.OnlineSubtitle
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +71,36 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.skia.Image
 
+/** The subtitles that others offer for the episode. They stay while the list is closed. */
+class OnlineSearch(private val scope: CoroutineScope) {
+    private var job: Job? = null
+    var words by mutableStateOf("")
+    var provider by mutableStateOf<String?>(null)
+    var language by mutableStateOf<String?>(null)
+    /** Null before anything was looked for. */
+    var found by mutableStateOf<List<OnlineSubtitle>?>(null)
+        internal set
+    var searches by mutableStateOf(false)
+        private set
+
+    fun search(media: Media, episode: Episode) {
+        job?.cancel()
+        searches = true
+        job = scope.launch {
+            val all = withContext(Dispatchers.IO) { runCatching { OnlineSubtitles.find(media, episode, words) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(emptyList()) }
+            found = all
+            provider = provider?.takeIf { one -> all.any { it.provider == one } }
+            language = language?.takeIf { one -> all.any { it.language == one } }
+            searches = false
+        }
+    }
+
+    fun forget() {
+        job?.cancel()
+        words = ""; provider = null; language = null; found = null; searches = false
+    }
+}
+
 /** What is on instead of the video, or [PLAYING]. */
 sealed interface Phase {
     /** Something chosen before is looked for. */
@@ -73,6 +114,9 @@ sealed interface Phase {
 
 private const val VOLUME = "desktop_volume"
 private const val KEEP_EVERY_MS = 5_000L
+
+/** More than any subtitle has: somebody took another file. */
+private const val BIGGEST_SUBTITLE = 20_000_000L
 
 /** Shorter steps of the time aren't worth drawing the controls again. */
 private const val STEP_MS = 200L
@@ -90,6 +134,10 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private var size = 0 to 0
     private val nextUp = UpNext()
     private var closed = false
+    private val sleep = SleepTimer()
+    private var sleepJob: Job? = null
+
+    init { PlayerSyncSession.reset() }
 
     var key by mutableStateOf("")
         private set
@@ -136,6 +184,19 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         private set
     var subtitle by mutableStateOf<SubtitlePick>(SubtitlePick.Off)
         private set
+    /** What was added to this episode, also while another one is on. */
+    var added by mutableStateOf<SubtitlePick.Added?>(null)
+        private set
+    val online = OnlineSearch(scope)
+    var subtitleDelay by mutableLongStateOf(PlayerSyncSession.subtitle.effective(PrefManager.getVal<Int>(PrefName.SubtitleDelayMs).toLong()))
+        private set
+    var audioDelay by mutableLongStateOf(PlayerSyncSession.audio.effective(PrefManager.getVal<Int>(PrefName.AudioDelayMs).toLong()))
+        private set
+    var sleeps by mutableStateOf<SleepTimer.Mode>(SleepTimer.Mode.Off)
+        private set
+    /** The height of the picture as it comes from the source. */
+    var quality by mutableIntStateOf(0)
+        private set
     var skips by mutableStateOf<List<Skip>>(emptyList())
         private set
     var asksToTrack by mutableStateOf(false)
@@ -155,6 +216,8 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private var keptAt = 0L
 
     val episode: WatchTitle.Shown? get() = titles.state.value.episodes.find { it.key == key }
+    /** The episode as its source has it. */
+    val playing: Episode? get() = now?.episode
     val source: String get() = titles.state.value.let { it.sources.getOrNull(it.source).orEmpty() }
     val speeds: List<Float> get() = now?.speeds.orEmpty()
 
@@ -181,6 +244,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         forgetVideo()
         val episode = WatchedEpisode(titles, key)
         now = episode
+        online.forget()
         asksToTrack = episode.asksToTrack
         speed = episode.speed()
         job = scope.launch {
@@ -311,7 +375,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } },
         ).also {
             mpv = it
-            listOf("time-pos", "duration", "demuxer-cache-time", "volume", "video-params/aspect").forEach(it::watchNumber)
+            listOf("time-pos", "duration", "demuxer-cache-time", "volume", "video-params/aspect", "video-params/h").forEach(it::watchNumber)
             listOf("pause", "paused-for-cache", "eof-reached", "mute").forEach(it::watchSwitch)
             it.resize(size.first, size.second)
             ActiveVideoPipeline.attach(this)
@@ -325,6 +389,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     /** Everything from the settings that can change while something plays. */
     fun wearSettings() {
         val player = mpv ?: return
+        readDelays()
         player.wear(VideoPipelinePrefsMapper.fromPrefs())
         player.set(fills.mpvProperties())
         request?.let { player.set(MpvSubtitleStyleMapper.properties(SubtitleStylingStore.style(originFromSourceClass(it.sourceClass, isDownload = false)))) }
@@ -371,6 +436,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             if (now !== episode) return@launch
             tracks = tracksOf(player)
             subtitle = pick
+            added = pick as? SubtitlePick.Added
             if (skips.isEmpty()) findSkips(episode)
         }
     }
@@ -409,6 +475,10 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         when (pick) {
             SubtitlePick.Off -> player["sid"] = "no"
             is SubtitlePick.InVideo -> player["sid"] = "${pick.id}"
+            is SubtitlePick.Added -> {
+                val there = tracksOf(player).find { it.type == TrackType.SUBTITLE && it.externalFilename == pick.path }
+                if (there != null) player["sid"] = "${there.id}" else player.command("sub-add", pick.path, "select", pick.title, pick.language)
+            }
             is SubtitlePick.OfSource -> {
                 val file = request?.externalSubtitles?.getOrNull(pick.index) ?: return
                 val there = tracksOf(player).find { it.type == TrackType.SUBTITLE && it.externalFilename == file.url }
@@ -421,7 +491,50 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         }
     }
 
+    /** Gets [found] and shows it. What is chosen meanwhile counts more. */
+    suspend fun add(found: OnlineSubtitle) = add(found.id, found.title, found.provider, found.language) { found.fetch() }
+
+    suspend fun add(file: File) = add(file.path, file.name, text(R.string.tab_local), "") { file.takeIf { it.length() < BIGGEST_SUBTITLE }?.let { SubtitleText.of(it.readText(), it.name) } }
+
+    private suspend fun add(id: String, title: String, provider: String, language: String, load: suspend () -> SubtitleText?) {
+        val episode = now ?: return
+        val mine = ++wanted
+        val pick = withContext(Dispatchers.IO) {
+            try {
+                load()?.let { text -> episode.addSubtitle(id, title, provider, language, text) { wanted == mine } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.log("subtitle: ${e::class.simpleName}")
+                null
+            }
+        }
+        if (wanted != mine || now !== episode) return
+        if (pick == null) return snackString(text(R.string.subtitle_failed))
+        // The same place can hold another file now.
+        withContext(Dispatchers.IO) { mpv?.let { player -> tracksOf(player).filter { it.externalFilename == pick.path }.forEach { player.command("sub-remove", "${it.id}") } } }
+        added = pick
+        chooseSubtitle(pick)
+    }
+
+    @Volatile private var wanted = 0
+
+    fun delaySubtitles(by: Long?) = delay(PlayerSyncSession.subtitle, PrefName.SubtitleDelayMs, if (by == null) 0 else subtitleDelay + by)
+    fun delayAudio(by: Long?) = delay(PlayerSyncSession.audio, PrefName.AudioDelayMs, if (by == null) 0 else audioDelay + by)
+
+    private fun readDelays() {
+        subtitleDelay = PlayerSyncSession.subtitle.effective(PrefManager.getVal<Int>(PrefName.SubtitleDelayMs).toLong())
+        audioDelay = PlayerSyncSession.audio.effective(PrefManager.getVal<Int>(PrefName.AudioDelayMs).toLong())
+    }
+
+    private fun delay(what: SyncDelayOverride, setting: PrefName, to: Long) {
+        what.set(to, PrefManager.getVal<Int>(setting).toLong())
+        readDelays()
+        scope.launch(Dispatchers.IO) { wearSettings() }
+    }
+
     fun chooseSubtitle(pick: SubtitlePick) {
+        wanted++
         subtitle = pick
         val asked = request ?: return
         now?.keepSubtitle(pick, asked, tracks)
@@ -446,6 +559,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             "duration" -> duration = ((value as? Double ?: return) * 1000).toLong()
             "demuxer-cache-time" -> buffered = ((value as? Double ?: 0.0) * 1000).toLong()
             "volume" -> (value as? Double)?.let { volume = it.toFloat() }
+            "video-params/h" -> quality = (value as? Double)?.toInt() ?: 0
             "pause" -> { paused = value == true; if (paused) keep() }
             "mute" -> muted = value == true
             "video-params/aspect" -> (value as? Double)?.takeIf { it > 0 }?.let { shape = it }
@@ -463,6 +577,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             UpNextMoment(
                 position, duration, skips.filter { it.type == "ed" }.map { it.from },
                 hasNext = PrefManager.getVal(PrefName.UpNextButton) && neighbour(1) != null, autoplays = WatchedEpisode.goesOn,
+                overlaysBlocked = small, sleepsBeforeNext = sleep.stopsWithin(duration - position, System.currentTimeMillis()),
             ),
         )
         if (duration > 0 && !seen && position.toFloat() / duration > WatchedEpisode.enough) saw()
@@ -522,6 +637,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (!seen) saw()
         keep()
         paused = true
+        if (sleep.onEpisodeEnded()) { sleeps = sleep.mode; return snackString(text(R.string.sleep_timer_stopped)) }
         if (WatchedEpisode.goesOn && !nextUp.isStopped(key)) next()
     }
 
@@ -538,10 +654,49 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private fun forgetVideo() {
         position = 0; duration = 0; buffered = 0; keptAt = 0
         waits = true; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
-        tracks = emptyList(); files = emptyList(); skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
+        tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
         synchronized(lock) { picture?.close(); picture = null }
         drawn++
     }
+
+    /** One of [SleepTimer.CHOICES_MINUTES]. */
+    fun sleepIn(minutes: Int) {
+        sleepJob?.cancel()
+        when {
+            minutes == 0 -> { sleep.cancel(); snackString(text(R.string.sleep_timer_cancelled)) }
+            minutes < 0 -> { sleep.setEndOfEpisode(); snackString(text(R.string.sleep_timer_set_episode)) }
+            else -> {
+                sleep.setMinutes(minutes, System.currentTimeMillis())
+                snackString(text(R.string.sleep_timer_set_minutes, minutes))
+                sleepJob = scope.launch {
+                    // By the clock, as a computer that slept meanwhile doesn't count on.
+                    while (!sleep.onDeadline(System.currentTimeMillis())) delay(1_000)
+                    sleeps = sleep.mode
+                    pause(true)
+                    snackString(text(R.string.sleep_timer_paused))
+                }
+            }
+        }
+        sleeps = sleep.mode
+    }
+
+    val sleepChoice get() = sleep.checkedChoice()
+    val sleepMinutes get() = sleep.remainingMinutes(System.currentTimeMillis())
+
+    /** The picture as it is now, in its own size, among the person's pictures. */
+    fun screenshot(folder: File = File(System.getProperty("user.home"), "Pictures/Editotsu")) {
+        val player = mpv ?: return
+        if (phase != Phase.Playing) return snackString(text(R.string.screenshot_not_ready))
+        val file = File(folder, ScreenshotName.episode(media.userPreferredName, episode?.number, position))
+        scope.launch(Dispatchers.IO) {
+            folder.mkdirs()
+            val done = player.command("screenshot-to-file", file.path, "subtitles") && file.length() > 0
+            snackString(text(if (done) R.string.screenshot_saved else R.string.screenshot_failed))
+        }
+    }
+
+    /** Only a small window in the corner, over all others. */
+    var small by mutableStateOf(false)
 
     fun togglePause() {
         if (phase != Phase.Playing) return
@@ -592,6 +747,9 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         keep()
         closed = true
         job?.cancel()
+        sleepJob?.cancel()
+        online.forget()
+        PlayerSyncSession.reset()
         ActiveVideoPipeline.detach(this)
         val old = synchronized(lock) { picture?.close(); picture = null; mpv.also { mpv = null } } ?: return
         old["pause"] = "yes"

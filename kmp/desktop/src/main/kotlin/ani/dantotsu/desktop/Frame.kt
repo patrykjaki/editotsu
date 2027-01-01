@@ -156,6 +156,9 @@ interface WindowSystem {
     /** Where the person wants a file, called [name] unless they say otherwise; null when they changed their mind. */
     suspend fun saveFile(name: String): File?
 
+    /** Whether a window can be kept above all others. */
+    val floats: Boolean get() = true
+
     /** For a mouse that is in the way. */
     val noPointer: PointerIcon
 

@@ -9,6 +9,8 @@ import ani.dantotsu.connections.subtitles.OpenSubtitlesRestApi
 import ani.dantotsu.connections.subtitles.StremioSub
 import ani.dantotsu.connections.subtitles.SubSourceSub
 import ani.dantotsu.connections.subtitles.SubSourceSubtitles
+import ani.dantotsu.connections.subtitles.SubtitleText
+import ani.dantotsu.connections.subtitles.stripAssPositioning
 import ani.dantotsu.connections.subtitles.WyzieSub
 import ani.dantotsu.defaultHeaders
 import ani.dantotsu.media.Media
@@ -523,28 +525,9 @@ class PlayerSubtitleManager(
                         return@launch
                     }
 
-                    val detectedFormat = when {
-                        subtitleContent.trimStart().startsWith("WEBVTT") -> "VTT"
-                        subtitleContent.contains("[Script Info]") || subtitleContent.contains("\\[Events\\]") -> "ASS"
-                        subtitleContent.contains("<tt ") || subtitleContent.contains("<tt>") -> "TTML"
-                        else -> "SRT"
-                    }
-
-                    val cleanedContent = if (detectedFormat == "ASS") {
-                        stripAssPositioning(subtitleContent)
-                    } else {
-                        WebVttRepair.repair(subtitleContent)
-                    }
-
-                    val extension = when (detectedFormat) {
-                        "VTT" -> "vtt"
-                        "ASS" -> "ass"
-                        "TTML" -> "ttml"
-                        else -> "srt"
-                    }
-
-                    val subtitleFile = File(activity.cacheDir, "online_subtitle_${id.hashCode()}.$extension")
-                    subtitleFile.writeText(cleanedContent)
+                    val readable = SubtitleText.of(subtitleContent)
+                    val subtitleFile = File(activity.cacheDir, "online_subtitle_${id.hashCode()}.${readable.extension}")
+                    subtitleFile.writeText(readable.text)
 
                     // HOLD1 item 2 + HOLD2 blocker 2: persist only under the
                     // captured identity; re-check the gate immediately
@@ -582,7 +565,7 @@ class PlayerSubtitleManager(
                         ) {
                             return@withContext
                         }
-                        applySubtitleFromFile(subtitleFile, lang, detectedFormat, displayName, id, provider)
+                        applySubtitleFromFile(subtitleFile, lang, readable.format, displayName, id, provider)
                     }
                 }
             } catch (e: Exception) {
@@ -614,21 +597,9 @@ class PlayerSubtitleManager(
             val result = SubSourceSubtitles.downloadSubtitleContent(sub.id)
             if (result != null) {
                 val (filename, content) = result
-                val detectedFormat = when {
-                    filename.endsWith(".vtt", ignoreCase = true) || content.trimStart().startsWith("WEBVTT") -> "VTT"
-                    filename.endsWith(".ass", ignoreCase = true) || filename.endsWith(".ssa", ignoreCase = true) || content.contains("[Script Info]") -> "ASS"
-                    filename.endsWith(".ttml", ignoreCase = true) || content.contains("<tt>") -> "TTML"
-                    else -> "SRT"
-                }
-                val cleaned = if (detectedFormat == "ASS") stripAssPositioning(content) else WebVttRepair.repair(content)
-                val ext = when (detectedFormat) {
-                    "VTT" -> "vtt"
-                    "ASS" -> "ass"
-                    "TTML" -> "ttml"
-                    else -> "srt"
-                }
-                val cacheFile = File(activity.cacheDir, "online_subtitle_${sub.id.hashCode()}.$ext")
-                cacheFile.writeText(cleaned)
+                val readable = SubtitleText.of(content, filename)
+                val cacheFile = File(activity.cacheDir, "online_subtitle_${sub.id.hashCode()}.${readable.extension}")
+                cacheFile.writeText(readable.text)
                 val display = sub.releaseName.ifBlank { sub.lang }
                 val curMedia = runCatching { PlayerActivity.media.id }.getOrNull()
                 val curEp = model.getEpisode().value?.number
@@ -655,7 +626,7 @@ class PlayerSubtitleManager(
                     ) {
                         return@withContext
                     }
-                    applySubtitleFromFile(cacheFile, sub.lang, detectedFormat, display, sub.id, "SubSource")
+                    applySubtitleFromFile(cacheFile, sub.lang, readable.format, display, sub.id, "SubSource")
                 }
             } else {
                 withContext(Dispatchers.Main) {
@@ -770,68 +741,6 @@ class PlayerSubtitleManager(
         } catch (e: Exception) {
             snackString("Failed to load subtitle: ${e.message}", activity)
         }
-    }
-
-    private fun stripAssPositioning(assContent: String): String {
-        val lines = assContent.lines().toMutableList()
-        var inEvents = false
-        var inStyles = false
-        val styleFormatMap = mutableMapOf<String, Int>()
-
-        for (i in lines.indices) {
-            val line = lines[i]
-            val trimmedLine = line.trim()
-            if (trimmedLine.equals("[Events]", ignoreCase = true)) {
-                inEvents = true
-                inStyles = false
-                continue
-            } else if (trimmedLine.equals("[V4+ Styles]", ignoreCase = true) ||
-                trimmedLine.equals("[V4 Styles]", ignoreCase = true)
-            ) {
-                inStyles = true
-                inEvents = false
-                continue
-            } else if (trimmedLine.startsWith("[") && trimmedLine.endsWith("]")) {
-                inEvents = false
-                inStyles = false
-                continue
-            }
-
-            if (inStyles) {
-                if (trimmedLine.startsWith("Format:", ignoreCase = true)) {
-                    val parts = trimmedLine.substringAfter(":").split(",")
-                    styleFormatMap.clear()
-                    parts.forEachIndexed { index, name ->
-                        styleFormatMap[name.trim().lowercase(Locale.ROOT)] = index
-                    }
-                } else if (trimmedLine.startsWith("Style:", ignoreCase = true) && styleFormatMap.isNotEmpty()) {
-                    val styleContent = trimmedLine.substringAfter("Style:")
-                    val parts = styleContent.split(",").toMutableList()
-                    val alignIdx = styleFormatMap["alignment"]
-                    if (alignIdx != null && alignIdx < parts.size) {
-                        parts[alignIdx] = "2"
-                    }
-                    val marginVIdx = styleFormatMap["marginv"]
-                    if (marginVIdx != null && marginVIdx < parts.size) {
-                        parts[marginVIdx] = "0"
-                    }
-                    lines[i] = "Style: ${parts.joinToString(",")}"
-                }
-            }
-
-            if (inEvents && (trimmedLine.startsWith("Dialogue:", ignoreCase = true) ||
-                        trimmedLine.startsWith("Comment:", ignoreCase = true))
-            ) {
-                var modifiedLine = line
-                modifiedLine = modifiedLine.replace(Regex("\\\\pos\\([^)]*\\)"), "")
-                modifiedLine = modifiedLine.replace(Regex("\\\\move\\([^)]*\\)"), "")
-                modifiedLine = modifiedLine.replace(Regex("\\\\an[1-9]"), "")
-                modifiedLine = modifiedLine.replace(Regex("\\\\a[1-9]+"), "")
-                modifiedLine = modifiedLine.replace(Regex("\\\\org\\([^)]*\\)"), "")
-                lines[i] = modifiedLine
-            }
-        }
-        return lines.joinToString("\n")
     }
 
     fun resolveSubtitleUrl(subtitleUrl: String, vararg baseUrls: String): String {

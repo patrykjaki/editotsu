@@ -22,14 +22,13 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.R
 import ani.dantotsu.media.anime.player.SubtitleLanguageMatch
+import ani.dantotsu.connections.subtitles.OnlineSubtitles
 import ani.dantotsu.connections.subtitles.OpenSubRestItem
-import ani.dantotsu.connections.subtitles.OpenSubtitlesRestApi
 import ani.dantotsu.connections.subtitles.StremioSub
-import ani.dantotsu.connections.subtitles.StremioSubtitles
 import ani.dantotsu.connections.subtitles.SubSourceSub
-import ani.dantotsu.connections.subtitles.SubSourceSubtitles
 import ani.dantotsu.connections.subtitles.WyzieSub
-import ani.dantotsu.connections.subtitles.WyzieSubtitles
+import ani.dantotsu.connections.subtitles.mapLanguageCode
+import ani.dantotsu.connections.subtitles.matchesLanguage
 import ani.dantotsu.databinding.BottomSheetSubtitlesBinding
 import ani.dantotsu.databinding.ItemSubtitleCardBinding
 import ani.dantotsu.getThemeColor
@@ -76,74 +75,6 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
     private var selectedProviderFilter = "All"
     private var selectedLanguageFilter = "All"
     private var currentOnlineResults: List<Any> = emptyList()
-
-    private fun mapLanguageCode(isoCode: String): String = when (isoCode.lowercase(Locale.ROOT)) {
-        "eng", "en", "en-us", "en-gb" -> "English"
-        "spa", "es", "es-es", "es-419", "es-la" -> "Spanish"
-        "fra", "fr", "fr-fr" -> "French"
-        "deu", "de", "de-de" -> "German"
-        "ita", "it", "it-it" -> "Italian"
-        "por", "pt", "pt-br", "pt-pt" -> "Portuguese"
-        "rus", "ru", "ru-ru" -> "Russian"
-        "jpn", "ja", "ja-jp" -> "Japanese"
-        "zho", "chi", "zh", "zh-cn", "zh-tw" -> "Chinese"
-        "ara", "ar", "ar-me", "ar-sa" -> "Arabic"
-        "hin", "hi" -> "Hindi"
-        "kor", "ko", "ko-kr" -> "Korean"
-        "pol", "pl", "pl-pl" -> "Polish"
-        "tur", "tr", "tr-tr" -> "Turkish"
-        "hun", "hu" -> "Hungarian"
-        "ron", "ro", "ro-ro" -> "Romanian"
-        "ell", "el", "el-gr" -> "Greek"
-        "cze", "cs" -> "Czech"
-        "swe", "sv", "sv-se" -> "Swedish"
-        "dan", "da" -> "Danish"
-        "fin", "fi" -> "Finnish"
-        "nor", "no" -> "Norwegian"
-        "nld", "nl" -> "Dutch"
-        "tha", "th" -> "Thai"
-        "vie", "vi" -> "Vietnamese"
-        "ind", "id" -> "Indonesian"
-        "ukr", "uk", "uk-uk" -> "Ukrainian"
-        "heb", "he", "he-il" -> "Hebrew"
-        "bul", "bg" -> "Bulgarian"
-        "hrv", "hr" -> "Croatian"
-        "slk", "sk" -> "Slovak"
-        "slv", "sl" -> "Slovenian"
-        "mon", "mn" -> "Mongolian"
-        "srp", "sr" -> "Serbian"
-        else -> isoCode
-    }
-
-    private fun matchesLanguage(langText: String, filterLanguage: String): Boolean {
-        if (filterLanguage.equals("All", ignoreCase = true)) return true
-        val mapped = mapLanguageCode(langText)
-        if (mapped.contains(filterLanguage, ignoreCase = true)) return true
-        if (langText.contains(filterLanguage, ignoreCase = true)) return true
-
-        val matchCodes = when (filterLanguage.lowercase(Locale.ROOT)) {
-            "english" -> listOf("eng", "en", "en-us", "en-gb")
-            "spanish" -> listOf("spa", "es", "es-es", "es-419", "es-la")
-            "french" -> listOf("fra", "fre", "fr", "fr-fr")
-            "german" -> listOf("deu", "ger", "de", "de-de")
-            "portuguese" -> listOf("por", "pt", "pt-br", "pt-pt")
-            "arabic" -> listOf("ara", "ar", "ar-me", "ar-sa")
-            "russian" -> listOf("rus", "ru", "ru-ru")
-            "japanese" -> listOf("jpn", "ja", "ja-jp")
-            "chinese" -> listOf("zho", "chi", "zh", "zh-cn", "zh-tw")
-            "hindi" -> listOf("hin", "hi")
-            "korean" -> listOf("kor", "ko", "ko-kr")
-            "polish" -> listOf("pol", "pl")
-            "turkish" -> listOf("tur", "tr")
-            "indonesian" -> listOf("ind", "id")
-            "vietnamese" -> listOf("vie", "vi")
-            "thai" -> listOf("tha", "th")
-            "italian" -> listOf("ita", "it")
-            else -> listOf(filterLanguage.lowercase(Locale.ROOT))
-        }
-        val lower = langText.lowercase(Locale.ROOT)
-        return matchCodes.any { lower.contains(it) }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -483,50 +414,7 @@ class SubtitleDialogFragment : BottomSheetDialogFragment() {
                 )
                 currentSeasonEpisode = seasonEpisode
 
-                val onlineSubs = mutableListOf<Any>()
-                if (imdbId != null) {
-                    // 1. Fetch Wyzie Subtitles
-                    try {
-                        val wyzieSubs = WyzieSubtitles.getWyzieSubtitles(imdbId, seasonEpisode.season, seasonEpisode.episode)
-                        onlineSubs.addAll(wyzieSubs)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    // 2. Fetch SubSource Subtitles (from AnymeX / CloudStream)
-                    try {
-                        val subSourceSubs = SubSourceSubtitles.getSubtitles(imdbId, targetEpisodeNum, seasonEpisode.season)
-                        onlineSubs.addAll(subSourceSubs)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    // 3. Fetch OpenSubtitles REST API (from CloudStream)
-                    try {
-                        val openSubRest = OpenSubtitlesRestApi.search(imdbId, targetEpisodeNum, seasonEpisode.season, queryText)
-                        onlineSubs.addAll(openSubRest)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-
-                    // 4. Fetch Stremio / OpenSubtitles (filter out mismatched S1E1 files)
-                    try {
-                        val fetchedStremio = StremioSubtitles.getSubtitles(media, seasonEpisode.season, seasonEpisode.episode)
-                        val existingUrls = onlineSubs.mapNotNull {
-                            when (it) {
-                                is WyzieSub -> it.url
-                                is StremioSub -> it.url
-                                else -> null
-                            }
-                        }.toSet()
-                        val uniqueStremio = fetchedStremio.filter { sub ->
-                            sub.url !in existingUrls && (!sub.id.contains(":1:1") || targetEpisodeNum == 1)
-                        }
-                        onlineSubs.addAll(uniqueStremio)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
+                val onlineSubs = OnlineSubtitles.search(media, imdbId, seasonEpisode, targetEpisodeNum, queryText)
 
                 withContext(Dispatchers.Main) {
                     binding.onlineLoadingLayout.isVisible = false
