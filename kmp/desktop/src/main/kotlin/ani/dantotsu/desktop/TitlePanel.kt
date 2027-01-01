@@ -455,7 +455,7 @@ private fun Stop(step: Step, names: Map<WatchOrderItem, String>, next: Boolean, 
                 }
             }
             Entry(
-                row, names, next, COVER, MaterialTheme.typography.titleSmall,
+                state, row, names, next, COVER, MaterialTheme.typography.titleSmall,
                 Modifier.fillMaxHeight().clip(cardShape(16.dp)).background(if (current) colors.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent)
                     .clickable(enabled = !current, role = Role.Button) { state.openStop(row.item) }.padding(horizontal = 8.dp),
             )
@@ -471,19 +471,23 @@ private fun Stop(step: Step, names: Map<WatchOrderItem, String>, next: Boolean, 
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = RAIL, bottom = 4.dp)) {
-                step.extras.forEach { extra -> Entry(extra, names, false, 36.dp, MaterialTheme.typography.bodyMedium, Modifier.clip(cardShape(12.dp)).clickable(role = Role.Button) { state.openStop(extra.item) }.padding(horizontal = 8.dp, vertical = 5.dp)) }
+                step.extras.forEach { extra -> Entry(state, extra, names, false, 36.dp, MaterialTheme.typography.bodyMedium, Modifier.clip(cardShape(12.dp)).clickable(role = Role.Button) { state.openStop(extra.item) }.padding(horizontal = 8.dp, vertical = 5.dp)) }
             }
         }
     }
 }
 
 @Composable
-private fun Entry(row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: Boolean, cover: Dp, title: TextStyle, modifier: Modifier) {
+private fun Entry(state: AppState, row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: Boolean, cover: Dp, title: TextStyle, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val item = row.item
     val seen = watchOrderCompleted(item.listStatus)
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        AsyncImage(
+        val id = item.anilistId.trim().toIntOrNull()?.takeIf { it > 0 && !item.isCurrent }
+        if (id != null) {
+            LinkedCover((state.details[id] as? Load.Done)?.value, names[item] ?: item.name, item.image,
+                "order $id", cover, cover / COVER_RATIO) { state.openStop(item) }
+        } else AsyncImage(
             picture(item.image, 230, 328), null,
             Modifier.width(cover).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(if (row.optional) 8.dp else 12.dp)).background(colors.surfaceContainerHighest), contentScale = ContentScale.Crop,
         )

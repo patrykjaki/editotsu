@@ -204,7 +204,7 @@ private fun DownloadTitle(copies: List<Saved>, grid: Boolean, selected: Boolean,
         }
     }
 
-    val action = Modifier.fillMaxWidth().clip(cardShape(16.dp)).clickable(role = Role.Button, onClick = open)
+    val action = Modifier.fillMaxWidth().liftRow().clip(cardShape(16.dp)).clickable(role = Role.Button, onClick = open)
     if (grid) Column(action.background(if (selected) back else Color.Transparent), Arrangement.spacedBy(5.dp)) {
         poster(Modifier.fillMaxWidth().aspectRatio(COVER_RATIO))
         if (LocalTaste.current.titles) Text(info.title, Modifier.padding(horizontal = 4.dp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, color = front)

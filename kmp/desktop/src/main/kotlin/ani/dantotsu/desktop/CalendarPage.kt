@@ -138,7 +138,7 @@ internal fun Week(
                                 val name = "week ${item.media.id} ${item.at} ${item.episode}"
                                 TitleMenu(item.media, { state.open(item.media, name) }) {
                                     Row(
-                                        Modifier.fillMaxWidth().clip(cardShape(10.dp))
+                                        Modifier.fillMaxWidth().liftRow().clip(cardShape(10.dp))
                                             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
                                             .clickable(role = Role.Button) { state.open(item.media, name) }
                                             .padding(8.dp),

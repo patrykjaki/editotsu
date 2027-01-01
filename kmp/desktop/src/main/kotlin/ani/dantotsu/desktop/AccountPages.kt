@@ -289,7 +289,7 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 val name = "row $kind $shown ${item.id}"
                 TitleMenu(item, { state.open(item, name) }) {
                     Row(
-                        Modifier.fillMaxWidth().card { state.open(item, name) },
+                        Modifier.fillMaxWidth().liftRow().card { state.open(item, name) },
                         Arrangement.spacedBy(12.dp),
                         Alignment.CenterVertically,
                     ) {

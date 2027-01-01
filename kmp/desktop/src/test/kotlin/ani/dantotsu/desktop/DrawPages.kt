@@ -100,6 +100,7 @@ fun main(args: Array<String>) {
     }
     if (args.getOrNull(2) == "journeys") {
         journeys(to, File(args[1]), state)
+        cardJourneys(to, File(args[1]), state)
         exitProcess(0)
     }
     if (args.getOrNull(2) == "swipe") {
@@ -113,7 +114,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else Dispatchers.Unconfined
+        val context = if (args.getOrNull(2) in listOf("downloads", "preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else Dispatchers.Unconfined
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }

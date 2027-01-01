@@ -1,6 +1,9 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import ani.dantotsu.media.Media
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,6 +126,38 @@ fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -
     }
 }
 
+/** Keep the existing press behaviour on rows with independent child actions. */
+@Composable
+internal fun Modifier.liftRow(): Modifier {
+    val mouse = remember { MutableInteractionSource() }
+    return lifts(mouse).hoverable(mouse)
+}
+
+@Composable
+internal fun LinkedCover(media: Media?, title: String, address: String?, name: String, width: Dp, height: Dp, open: () -> Unit) {
+    val picture = @Composable {
+        AsyncImage(picture(address, 460, 657), title,
+            Modifier.size(width, height).liftRow().travels(name).clip(cardShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(role = Role.Button, onClick = open), contentScale = ContentScale.Crop)
+    }
+    // A feed excerpt does not say whether this title is already on the list or a favourite.
+    if (media != null) TitleMenu(media, open, picture)
+    else ActionMenu({
+        listOfNotNull(
+            Triple(text(R.string.theme_versions_open), "arrow.up.forward.square", open),
+            title.takeIf { it.isNotBlank() }?.let { Triple(text(R.string.cover_hold_copy), "doc.on.doc") { windowSystem.copy(it) } },
+        )
+    }, picture)
+}
+
+@Composable
+private fun ActivityCover(state: AppState, source: ani.dantotsu.connections.anilist.api.Media, name: String, width: Dp, height: Dp) {
+    val known = (state.details[source.id] as? Load.Done)?.value
+    LinkedCover(known, source.title?.userPreferred.orEmpty(), known?.cover ?: source.coverImage?.large ?: source.coverImage?.medium,
+        name, width, height) { state.openTitle(source.id, name) }
+}
+
 private val CARD @Composable get() = cardShape(16.dp)
 
 @Composable
@@ -179,9 +214,7 @@ fun PostCard(post: Activity, state: AppState, atWriter: Boolean = false, open: (
             Modifier.fillMaxWidth(),
             Arrangement.spacedBy(16.dp), Alignment.Top,
         ) {
-            Box(Modifier.clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }) {
-                Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, cardShape(10.dp))
-            }
+            ActivityCover(state, media, "post ${post.id}", 72.dp, 103.dp)
             Column(Modifier.weight(1f).height(103.dp)) {
                 Column(
                     Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") },
@@ -288,7 +321,7 @@ private fun AlertCard(alert: Notification, state: AppState) {
         else -> null
     }
     Row(Modifier.card(open), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        if (media != null) Small(media.coverImage?.medium, 48.dp, 68.dp, cardShape(10.dp)) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
+        if (media != null) ActivityCover(state, media, "alert ${alert.id}", 48.dp, 68.dp) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
         Column {
             val content = remember(alert) { ActivityItemBuilder.buildContent(checkNotNull(currContext()), alert) }
             Text(buildAnnotatedString {

@@ -85,7 +85,7 @@ private fun ContinueCard(media: Media, open: Open, play: Open?, modifier: Modifi
     TitleMenu(media, { open(media, name) }) {
         if (point == null) HoverCard(media, mouse)
         Box(modifier.lifts(mouse).aspectRatio(WIDE).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
-            AsyncImage(picture(media.banner ?: media.cover, 900, 506), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            AsyncImage(picture(media.banner ?: media.cover, 900, 506), null, Modifier.fillMaxSize().travels(name), contentScale = ContentScale.Crop)
             // White on a dark foot in every theme, as it lies on a picture.
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.88f))))
@@ -187,7 +187,7 @@ private fun AiringLine(airing: Airing, open: Open, modifier: Modifier) {
     val media = airing.media
     val name = "upcoming ${media.id} ${airing.episode}"
     TitleMenu(media, { open(media, name) }) {
-        Row(modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Row(modifier.fillMaxWidth().liftRow().clip(cardShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).travels(name).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
