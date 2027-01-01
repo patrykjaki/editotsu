@@ -1,6 +1,15 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,75 +43,167 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
     var removing by remember { mutableStateOf<Saved?>(null) }
     val colors = MaterialTheme.colorScheme
     val kinds = listOf(null) + Medium.entries
-    val groups = remember(library.saved, filter) {
-        library.saved.filter { filter == null || it.info.kind == filter }.groupBy { Triple(it.info.kind, it.info.mediaId, it.info.source) }
-            .values.map { group -> group.sortedBy { it.info.order } }
+    var deleting by remember { mutableStateOf<List<Saved>?>(null) }
+    var query by remember { mutableStateOf("") }
+    var grid by remember { mutableStateOf(PrefManager.getVal<Int>(PrefName.OfflineView) == 1) }
+    var selected by remember { mutableStateOf<Pair<Medium, Int>?>(null) }
+    val titles = remember(library.saved) { library.saved.groupBy { it.info.kind to it.info.mediaId } }
+    val groups = remember(titles, filter, query) {
+        titles.filter { (key, copies) ->
+            (filter == null || key.first == filter) && copies.first().info.title.contains(query.trim(), ignoreCase = true)
+        }.values.toList()
     }
-    LazyColumn(place, contentPadding = PaddingValues(top = PAGE_TOP, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { heading() }
-        item {
-            val free by produceState(0L, library.saved) { value = withContext(Dispatchers.IO) { manager.available() } }
-            val used = library.saved.sumOf { it.bytes }
-            Column(Modifier.fillMaxWidth().clip(cardShape(16.dp)).background(colors.secondaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Folder, null, Modifier.size(20.dp), tint = colors.onSecondaryContainer)
-                    Text(if (used == 0L) "0 B" else formatStorageSize(used), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = colors.onSecondaryContainer)
-                    if (free > 0) Text(text(R.string.downloads_free_space, formatStorageSize(free)), style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
-                }
-                Box(Modifier.fillMaxWidth().height(6.dp).clip(controlShape).background(colors.surface)) {
-                    if (used > 0 && free > 0) Box(Modifier.fillMaxWidth((used.toFloat() / (used + free)).coerceAtLeast(0.01f)).fillMaxHeight().background(colors.primary))
-                }
+    val free by produceState(0L, library.saved) { value = withContext(Dispatchers.IO) { manager.available() } }
+    val used = library.saved.sumOf { it.bytes }
+    deleting?.let { copies ->
+        Sheet(rememberSheet { deleting = null }, {}) {
+            Text(copies.first().info.title, style = MaterialTheme.typography.titleLarge)
+            Text(text(R.string.offline_delete_message))
+            SheetButtons(R.string.delete, true, { deleting = null }) {
+                deleting = null
+                copies.forEach(manager::delete)
             }
         }
-        library.problem?.let { item { Text(it, color = colors.error) } }
-        if (library.queue.isNotEmpty()) item { Text(text(R.string.download_queue_header), style = MaterialTheme.typography.titleLarge) }
-        items(library.queue) { pending ->
-            Group {
-                Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    ChapterWords(pending.info.title, listOf(pending.info.label, pending.status), if (pending.failed) colors.error else colors.onSurface, Modifier.weight(1f))
-                    if (pending.failed) Capsule(text(R.string.retry), true) { manager.cancel(pending.info, retry = true) }
-                    Round(Icons.Close, text(R.string.cancel)) { manager.cancel(pending.info) }
-                }
-            }
-        }
-        item {
-            Pills(kinds.map { kind -> (kind?.label ?: text(R.string.all)) to library.saved.count { kind == null || it.info.kind == kind } }, kinds.indexOf(filter)) { filter = kinds[it] }
-        }
-        if (groups.isEmpty()) item {
-            Group {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text(R.string.downloads_no_titles), style = MaterialTheme.typography.titleMedium)
-                    Text("Right-click a manga or novel chapter and choose Download. For direct video files, use Download in the player. Only embedded audio and subtitles are saved.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                }
-            }
-        }
-        groups.forEach { group ->
-            val info = group.first().info
+    }
+    BoxWithConstraints(place) {
+        val columns = if (grid) ((maxWidth + 12.dp) / 136.dp).toInt().coerceIn(1, 8) else if (maxWidth >= 820.dp) 2 else 1
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = PAGE_TOP, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                ChapterWords(info.title, listOfNotNull(info.kind.label, info.source.takeIf(String::isNotBlank), if (group.size > 1) formatStorageSize(group.sumOf { it.bytes }) else null), colors.onSurface, Modifier.padding(top = 8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { heading() }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(if (used == 0L) "0 B" else formatStorageSize(used), style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                        if (free > 0) Text(text(R.string.downloads_free_space, formatStorageSize(free)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
             }
-            items(group, key = { it.folder.name }) { copy ->
+            item {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    SmallField(query, text(R.string.offline_search_anime), Modifier.weight(1f)) { query = it; selected = null }
+                    Round(Icons.MangaList, text(R.string.list_view), !grid) { grid = false; PrefManager.setVal(PrefName.OfflineView, 0) }
+                    Round(Icons.Tiles, text(R.string.grid_view), grid) { grid = true; PrefManager.setVal(PrefName.OfflineView, 1) }
+                }
+            }
+            library.problem?.let { item { Text(it, color = colors.error) } }
+            if (library.queue.isNotEmpty()) item { Text(text(R.string.download_queue_header), style = MaterialTheme.typography.titleLarge) }
+            items(library.queue) { pending ->
                 Group {
                     Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(copy.info.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(formatStorageSize(copy.bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        if (removing == copy) {
-                            Capsule(text(R.string.delete), true, colors.errorContainer, colors.onErrorContainer) { removing = null; manager.delete(copy) }
-                            Round(Icons.Close, text(R.string.cancel)) { removing = null }
-                        } else {
-                            Round(if (info.kind == Medium.Anime) Icons.Play else Icons.Manga, text(if (info.kind == Medium.Anime) R.string.theme_play else R.string.read)) {
-                                scope.launch {
-                                    if (withContext(Dispatchers.IO) { copy.intact() }) state.openCopy(copy, group)
-                                    else snackString("Incomplete copy. Delete and download again.")
+                        ChapterWords(pending.info.title, listOf(pending.info.label, pending.status), if (pending.failed) colors.error else colors.onSurface, Modifier.weight(1f))
+                        if (pending.failed) Capsule(text(R.string.retry), true) { manager.cancel(pending.info, retry = true) }
+                        Round(Icons.Close, text(R.string.cancel)) { manager.cancel(pending.info) }
+                    }
+                }
+            }
+            item {
+                Pills(kinds.map { kind -> (kind?.label ?: text(R.string.all)) to titles.keys.count { kind == null || it.first == kind } }, kinds.indexOf(filter)) { filter = kinds[it]; selected = null }
+            }
+            if (groups.isEmpty()) item {
+                Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
+                    Icon(Icons.Download, null, Modifier.size(56.dp).background(colors.secondaryContainer, CircleShape).padding(14.dp), tint = colors.onSecondaryContainer)
+                    Text(text(if (query.isBlank()) R.string.downloads_no_titles else R.string.offline_empty_search_title), style = MaterialTheme.typography.titleMedium)
+                    if (query.isBlank()) Text("Right-click a chapter or use Download in the player. Direct video files include embedded tracks only.",
+                        Modifier.widthIn(max = 420.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+            }
+            groups.chunked(columns).forEach { row ->
+                item {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                        row.forEach { copies ->
+                            val info = copies.first().info
+                            val key = info.kind to info.mediaId
+                            Box(Modifier.weight(1f)) {
+                                ActionMenu({ listOf(Triple(text(R.string.downloads_delete_title), "trash") { deleting = copies }) }) {
+                                    DownloadTitle(copies, grid, selected == key) { selected = if (selected == key) null else key }
                                 }
                             }
-                            Round(Icons.Delete, text(R.string.delete)) { removing = copy }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                val chosen = row.find { (it.first().info.kind to it.first().info.mediaId) == selected } ?: return@forEach
+                chosen.groupBy { it.info.source }.forEach { (source, entries) ->
+                    val group = entries.sortedBy { it.info.order }
+                    val info = group.first().info
+                    if (source.isNotBlank()) item { Text(source, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+                    items(group, key = { it.folder.name }) { copy ->
+                        Group {
+                            Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(copy.info.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(formatStorageSize(copy.bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                }
+                                if (removing == copy) {
+                                    Capsule(text(R.string.delete), true, colors.errorContainer, colors.onErrorContainer) { removing = null; manager.delete(copy) }
+                                    Round(Icons.Close, text(R.string.cancel)) { removing = null }
+                                } else {
+                                    Round(if (info.kind == Medium.Anime) Icons.Play else Icons.Manga, text(if (info.kind == Medium.Anime) R.string.theme_play else R.string.read)) {
+                                        scope.launch {
+                                            if (withContext(Dispatchers.IO) { copy.intact() }) state.openCopy(copy, group)
+                                            else snackString("Incomplete copy. Delete and download again.")
+                                        }
+                                    }
+                                    Round(Icons.Delete, text(R.string.delete)) { removing = copy }
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DownloadTitle(copies: List<Saved>, grid: Boolean, selected: Boolean, open: () -> Unit) {
+    val copy = copies.first()
+    val info = copy.info
+    val art = copy.art
+    val cover = copies.firstNotNullOfOrNull { it.cover }
+    val banner = copies.firstNotNullOfOrNull { it.banner } ?: cover
+    val colors = MaterialTheme.colorScheme
+    val icon = if (info.kind == Medium.Anime) Icons.Anime else if (info.kind == Medium.Manga) Icons.Manga else Icons.TwoPages
+    val amount = count(if (info.kind == Medium.Anime) R.plurals.downloads_episode_count else R.plurals.downloads_chapter_count, copies.size)
+    val back = if (selected) colors.secondaryContainer else colors.surfaceContainerHigh
+    val front = if (selected) colors.onSecondaryContainer else colors.onSurface
+
+    @Composable fun poster(modifier: Modifier) {
+        Box(modifier.clip(COVER_SHAPE).background(colors.surfaceContainerHighest)) {
+            if (cover != null) AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Icon(icon, null, Modifier.align(Alignment.Center).size(28.dp), tint = colors.onSurfaceVariant)
+            if (art != null) {
+                CoverScore(art.score, art.mean, Modifier.align(Alignment.BottomEnd))
+                if (art.ongoing) Releasing(Modifier.align(Alignment.BottomStart).padding(5.dp))
+                if (grid && art.total != null) Text(listOfNotNull(art.progress, art.total).joinToString(" | "),
+                    Modifier.background(colors.primary, androidx.compose.foundation.shape.RoundedCornerShape(bottomEnd = 14.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = colors.onPrimary, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+
+    val action = Modifier.fillMaxWidth().clip(cardShape(16.dp)).clickable(role = Role.Button, onClick = open)
+    if (grid) Column(action.background(if (selected) back else Color.Transparent), Arrangement.spacedBy(5.dp)) {
+        poster(Modifier.fillMaxWidth().aspectRatio(COVER_RATIO))
+        if (LocalTaste.current.titles) Text(info.title, Modifier.padding(horizontal = 4.dp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall, color = front)
+        IconText(icon, amount, Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = front.copy(alpha = 0.78f), style = MaterialTheme.typography.bodySmall)
+    } else Box(action.background(back)) {
+        if (banner != null) {
+            AsyncImage(banner, null, Modifier.fillMaxWidth().height(100.dp), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxWidth().height(100.dp).background(Brush.verticalGradient(listOf(back.copy(alpha = 0.2f), back, back))))
+        }
+        Row(Modifier.padding(12.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
+            poster(Modifier.size(88.dp, 132.dp))
+            Column(Modifier.weight(1f).padding(bottom = 4.dp), Arrangement.spacedBy(5.dp)) {
+                Text(info.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = front)
+                val progress = art?.total?.let { listOfNotNull(art.progress, it).joinToString(" | ") }
+                Text(listOfNotNull(progress, amount, formatStorageSize(copies.sumOf { it.bytes })).joinToString("  •  "),
+                    style = MaterialTheme.typography.bodyMedium, color = front, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, Modifier.size(16.dp), tint = front)
+                    Text(info.kind.label, style = MaterialTheme.typography.labelMedium, color = front)
+                }
+            }
+            Icon(if (selected) Icons.Close else Icons.Down, null, Modifier.size(22.dp), tint = front)
         }
     }
 }

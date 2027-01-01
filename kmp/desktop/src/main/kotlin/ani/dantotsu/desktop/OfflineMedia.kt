@@ -31,7 +31,7 @@ internal fun Downloads.manga(list: ChapterList, chapter: MangaChapter) {
     val from = list.now.from
     val info = CopyInfo(Medium.Manga, list.media.id, list.media.userPreferredName,
         listOfNotNull(from.credit, chapter.scanlator).joinToString(" • "), chapter.number, chapter.displayName(), chapter.count.toDouble(), list.media.isAdult)
-    enqueue(info) { folder, progress ->
+    enqueue(info, DownloadArt(list.media)) { folder, progress ->
         fun checkSource() = check(list.titles.from.credit == from.credit)
         checkSource()
         val copy = chapter.copy()
@@ -54,7 +54,7 @@ internal fun Downloads.novel(list: NovelList, chapter: ShowResponse) {
     if (index < 0 || list.title.from.credit != list.now.from.credit) return snackString("Choose the chapter again.")
     val book = OnlineNovel(list.title)
     val info = CopyInfo(Medium.Novel, list.media.id, book.name, list.now.from.credit, book.place(index).first, chapter.name, index.toDouble(), list.media.isAdult)
-    enqueue(info) { folder, progress ->
+    enqueue(info, DownloadArt(list.media)) { folder, progress ->
         saveNovel(folder, book.html(index), progress) { book.picture(index, it) }
     }
 }
@@ -97,7 +97,7 @@ internal fun Downloads.video(watching: Watching) {
     val info = CopyInfo(Medium.Anime, media.id, media.userPreferredName, watching.source, watching.key,
         text(R.string.episode_n, watching.episode?.number ?: watching.key), watching.key.toDoubleOrNull() ?: Double.MAX_VALUE, media.isAdult)
     val link = video.file.copy(headers = video.file.headers.toMap())
-    enqueue(info) { folder, progress ->
+    enqueue(info, DownloadArt(media)) { folder, progress ->
         saveVideo(folder.resolve("0"), link, progress)
         1
     }

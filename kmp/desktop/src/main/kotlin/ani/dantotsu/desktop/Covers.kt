@@ -262,15 +262,18 @@ private fun Corner(color: Color, on: Color, shape: RoundedCornerShape, modifier:
     }
 
 @Composable
-private fun Score(media: Media, modifier: Modifier) {
+private fun Score(media: Media, modifier: Modifier) = CoverScore(media.userScore, media.meanScore, modifier)
+
+@Composable
+internal fun CoverScore(userScore: Int, meanScore: Int?, modifier: Modifier) {
     if (!LocalTaste.current.score) return
-    val mine = media.userScore > 0
-    val score = if (mine) media.userScore else media.meanScore ?: return
+    val mine = userScore > 0
+    val score = if (mine) userScore else meanScore ?: return
     if (score == 0) return
     val colors = MaterialTheme.colorScheme
     val content = if (mine) colors.onTertiary else colors.onPrimary
     Corner(if (mine) colors.tertiary else colors.primary, content, RoundedCornerShape(topStart = 20.dp), modifier, PaddingValues(start = 10.dp, end = if (LocalTaste.current.shape == CoverShape.ROUND) 12.dp else 6.dp)) {
-        Text(cardScoreText(media.userScore, media.meanScore))
+        Text(cardScoreText(userScore, meanScore))
         Icon(if (mine) Icons.Person else Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
     }
 }
@@ -345,7 +348,7 @@ fun words(name: String): String =
 
 /** The green dot of the Android app: new episodes or chapters still come out. */
 @Composable
-private fun Releasing(modifier: Modifier) = Box(modifier.size(14.dp).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
+internal fun Releasing(modifier: Modifier) = Box(modifier.size(14.dp).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
 
 @Composable
 fun IconText(icon: ImageVector?, words: String, modifier: Modifier = Modifier, color: Color, style: TextStyle = LocalTextStyle.current) =

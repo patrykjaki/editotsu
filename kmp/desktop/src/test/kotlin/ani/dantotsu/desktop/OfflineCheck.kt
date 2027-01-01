@@ -30,6 +30,15 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
         }
         exchange.close()
     }
+    val address = "http://127.0.0.1:${server.address.port}"
+    fun art(id: Int) = DownloadArt("$address/art/$id", if (id == 32) null else "$address/art/$id/banner", 0, 81, 12, 3, id == 31)
+    val images = (31..33).associateWith(::testCover)
+    server.createContext("/art/") { exchange ->
+        val bytes = images.getValue(exchange.requestURI.path.split('/')[2].toInt())
+        exchange.sendResponseHeaders(200, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+        exchange.close()
+    }
     server.start()
     PrefManager.setVal(PrefName.OfflineMode, false)
     val started = CompletableDeferred<Unit>()
@@ -57,15 +66,15 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     until("late completion discarded") { root.listFiles()!!.none { it.isDirectory } }
     check(manager.library.value.saved.isEmpty())
     var attempt = 0
-    manager.enqueue(manga) { folder, _ ->
+    manager.enqueue(manga, art(31)) { folder, _ ->
         if (++attempt == 1) error("interrupted")
         repeat(2) { folder.resolve(it.toString()).writeBytes(page.readBytes()) }
         2
     }
     until("failure") { manager.library.value.queue.singleOrNull()?.failed == true }
     manager.cancel(manga, retry = true)
-    manager.enqueue(novel) { folder, progress -> saveNovel(folder, "<p>Morning.</p><img src='art.png'>", progress) { page.readBytes() } }
-    manager.enqueue(anime) { folder, progress ->
+    manager.enqueue(novel, art(32)) { folder, progress -> saveNovel(folder, "<p>Morning.</p><img src='art.png'>", progress) { page.readBytes() } }
+    manager.enqueue(anime, art(33)) { folder, progress ->
         try { saveVideo(folder.resolve("0"), FileUrl("http://127.0.0.1:${server.address.port}/clip", mapOf("X-Fixture" to "present")), progress) } catch (e: Exception) { e.printStackTrace(); throw e }
         1
     }
@@ -79,6 +88,13 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
     until("restart") { reopened.library.value.saved.size == 3 }
     val copies = reopened.library.value.saved
     check(copies.all { it.intact() })
+    for (copy in copies) {
+        check(checkNotNull(copy.cover).readBytes().contentEquals(images.getValue(copy.info.mediaId)))
+        check((copy.banner == null) == (copy.info == novel))
+        check(copy.art?.total == 12 && copy.art.mean == 81)
+        check(!copy.folder.resolve("title.json").readText().contains(address))
+    }
+    println("Local covers, optional banner and metadata survived restart")
     check(copies.single { it.info == anime }.part(0).readBytes().contentEquals(movie.readBytes()))
     val book = SavedNovel(copies.filter { it.info == novel })
     runBlocking {
@@ -100,8 +116,13 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
             println("Opened offline ${copy.info.kind}")
             state.back()
         }
+        PrefManager.setVal(PrefName.OfflineView, 0)
         draw("downloads", state)
+        PrefManager.setVal(PrefName.OfflineView, 1)
+        draw("downloads-grid", state)
         state.change(state.look.copy(mode = Look.LIGHT))
+        draw("downloads-grid-light", state)
+        PrefManager.setVal(PrefName.OfflineView, 0)
         draw("downloads-light", state)
         copies.forEach(reopened::delete)
         until("remove") { reopened.library.value.saved.isEmpty() && copies.none { it.folder.exists() } }
@@ -112,4 +133,24 @@ internal fun offlineCheck(draw: (String, AppState) -> Unit) {
         scope.cancel()
         root.deleteRecursively()
     }
+}
+
+private fun testCover(id: Int): ByteArray {
+    val canvas = java.awt.image.BufferedImage(320, 480, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val paint = canvas.createGraphics()
+    val base = listOf(0x5F3B87, 0x134D6A, 0x962D50)[id - 31]
+    paint.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(base), 180f, 440f, java.awt.Color(0xFFBD80))
+    paint.fillRect(0, 0, 320, 480)
+    paint.color = java.awt.Color(0xFFF4C2)
+    paint.fillOval(36 + (id - 31) * 55, 84, 150, 150)
+    repeat(5) { ridge ->
+        paint.color = java.awt.Color(base).darker().let { java.awt.Color(it.red, it.green, it.blue, 130) }
+        val points = java.awt.Polygon()
+        for (x in 0..320) points.addPoint(x, 254 + ridge * 40 + (42 * kotlin.math.sin(x / 62.0 + ridge + id)).toInt())
+        points.addPoint(320, 480)
+        points.addPoint(0, 480)
+        paint.fillPolygon(points)
+    }
+    paint.dispose()
+    return java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(canvas, "png", it) }.toByteArray()
 }

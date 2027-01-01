@@ -34,6 +34,9 @@ internal data class CopyInfo(
 }
 
 internal data class Saved(val info: CopyInfo, val folder: File, val bytes: Long, val count: Int) {
+    val cover = folder.resolve("cover").takeIf { it.isFile }
+    val banner = folder.resolve("banner").takeIf { it.isFile }
+    val art = DownloadArt.read(folder)
     fun part(index: Int) = folder.resolve(index.toString())
     fun intact() = (0 until count).all { part(it).length() > 0 } && (0 until count).sumOf { part(it).length() } == bytes
 
@@ -56,7 +59,7 @@ internal class Downloads(private val scope: CoroutineScope, private val root: Fi
     private val state = MutableStateFlow(Library())
     val library = state.asStateFlow()
     private val waiting = Channel<Job>(Channel.UNLIMITED)
-    private class Task(val transfer: Transfer) { lateinit var job: Job }
+    private class Task(val art: DownloadArt?, val transfer: Transfer) { lateinit var job: Job }
     private val tasks = mutableMapOf<CopyInfo, Task>()
     private val abandoned = Regex("[.]part-([0-9]+)-[0-9a-f-]{36}")
     private val scan = scope.launch(Dispatchers.IO) {
@@ -88,7 +91,7 @@ internal class Downloads(private val scope: CoroutineScope, private val root: Fi
     }
 
     @Synchronized
-    fun enqueue(info: CopyInfo, transfer: Transfer) {
+    fun enqueue(info: CopyInfo, art: DownloadArt? = null, transfer: Transfer) {
         if (PrefManager.getVal<Boolean>(PrefName.OfflineMode)) return snackString("Turn off offline mode to download.")
         scope.launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
             scan.join()
@@ -97,15 +100,15 @@ internal class Downloads(private val scope: CoroutineScope, private val root: Fi
                 if (tasks.keys.any { it.sameTitle(info) && it.key == info.key } || state.value.saved.any { it.info.sameTitle(info) && it.info.key == info.key }) {
                     snackString("Already in Downloads")
                 } else {
-                    start(info, transfer)
+                    start(info, art, transfer)
                     snackString("Queued in Settings → Downloads")
                 }
             }
         }
     }
 
-    private fun start(info: CopyInfo, transfer: Transfer) {
-        val task = Task(transfer)
+    private fun start(info: CopyInfo, art: DownloadArt?, transfer: Transfer) {
+        val task = Task(art, transfer)
         tasks[info] = task
         state.value = state.value.copy(queue = state.value.queue + Pending(info, text(R.string.downloads_queued)))
         task.job = scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
@@ -119,6 +122,8 @@ internal class Downloads(private val scope: CoroutineScope, private val root: Fi
                 val count = transfer(stage) { status(info, task, it) }
                 require(count in 1..100000)
                 val bytes = (0 until count).sumOf { stage.resolve(it.toString()).length().also { size -> require(size > 0) } }
+                ensureActive()
+                art?.save(stage, state.value.saved.firstOrNull { it.info.mediaId == info.mediaId && it.info.kind == info.kind && it.cover != null })
                 stage.resolve("copy.json").writeText(info.json().put("count", count).put("bytes", bytes).toString())
                 synchronized(this@Downloads) {
                     ensureActive()
@@ -151,7 +156,7 @@ internal class Downloads(private val scope: CoroutineScope, private val root: Fi
         val task = tasks.remove(info) ?: return
         task.job.cancel()
         state.value = state.value.copy(queue = state.value.queue.filterNot { it.info == info })
-        if (retry) enqueue(info, task.transfer)
+        if (retry) enqueue(info, task.art, task.transfer)
     }
 
     @Synchronized
