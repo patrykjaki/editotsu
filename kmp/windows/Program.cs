@@ -30,6 +30,8 @@ static unsafe class Program
         Native.LogInto(Path.Combine(Here, "editotsu.log"));
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("Error: " + e.ExceptionObject);
         Environment.CurrentDirectory = Here;
+        // The media panel looks for the shortcut in the start menu that has the same one, and takes the name from it. Before the first window.
+        Native.SetCurrentProcessExplicitAppUserModelID("ani.editotsu.desktop");
         var java = new Thread(() =>
         {
             try
