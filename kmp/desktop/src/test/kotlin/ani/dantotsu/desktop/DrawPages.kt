@@ -113,6 +113,22 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "calendar-mine") {
+        val today = ZonedDateTime.now()
+        val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userStatus = "CURRENT")
+        val week = (0L..6L).associate { today.toLocalDate().plusDays(it) to listOf(Airing(media, "4", today.plusDays(it))) }
+        val lists = mapOf("Watching" to listOf(media))
+        state.put("account", Account("Reader", null, null, 2, 1))
+        state.lists[Kind.ANIME] = Load.Done(lists)
+        state.mine[31] = Mine(media)
+        check(calendarMine(week, state.mine, lists).values.all { it.size == 1 })
+        draw("mine", 1100, 620, frames = 20) { Week(week, state, true) }
+        state.mine[31] = Mine(media).copy(status = null)
+        check(state.mine.size == 1 && calendarMine(week, state.mine, lists).values.all { it.isEmpty() })
+        draw("removed", 1100, 620, frames = 20) { Week(week, state, true) }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "discussion") {
         check(commentBody("||hidden|| ~!also!~ >!third!<", false) == "•••• •••• ••••")
         check(commentBody("||hidden||", true) == "hidden")
