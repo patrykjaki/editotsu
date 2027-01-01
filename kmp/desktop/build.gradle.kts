@@ -79,7 +79,17 @@ val macIcon by tasks.registering(Exec::class) {
     )
 }
 
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(macChrome) }
+val macMpv by tasks.registering(Exec::class) {
+    val script = layout.projectDirectory.file("src/main/mac/bundle-mpv.sh")
+    val outDir = macFiles.map { it.dir("macos-arm64") }
+    val marker = macFiles.map { it.file("macos-arm64/libmpv.2.dylib") }
+    inputs.file(script)
+    outputs.file(marker)
+    onlyIf { System.getProperty("os.name").startsWith("Mac") && findProperty("bundleMpv") != "false" && File("/opt/homebrew/lib/libmpv.2.dylib").exists() }
+    commandLine("sh", script.asFile.path, outDir.get().asFile.path, "/opt/homebrew/lib/libmpv.2.dylib")
+}
+
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(macChrome, macMpv) }
 tasks.matching { it.name == "run" || it.name == "createDistributableImpl" || it.name == "createDistributable" }.configureEach { dependsOn(macIcon) }
 
 compose.desktop.application {
