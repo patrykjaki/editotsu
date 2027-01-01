@@ -12,6 +12,8 @@ internal val WORK_HERE = setOf(
     // what can be skipped, and the next episode
     "TimeStampsEnabled", "ShowTimeStampButton", "AutoHideTimeStamps", "AutoSkipOPED", "AutoSkipRecap", "AutoPlay", "UpNextButton", "AutoSkipFiller", "UseProxyForTimeStamps",
     "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
+    // how things look
+    "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
 )
 
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */

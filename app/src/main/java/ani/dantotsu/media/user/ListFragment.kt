@@ -1,5 +1,6 @@
 package ani.dantotsu.media.user
 
+import ani.dantotsu.media.attach
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View

@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.media.CoverSize
+import ani.dantotsu.media.CoverShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -100,9 +102,17 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
-/** The width of covers, which a pinch changes. */
-val COVER_WIDTH = 148.dp
-private val COVER_CORNER @Composable get() = if (LocalFluent.current) 6.dp else 14.dp
+/** The width of covers, as chosen in the settings. */
+val COVER_WIDTH @Composable get() = when (LocalTaste.current.size) {
+    CoverSize.SMALL -> 120.dp
+    CoverSize.NORMAL -> 148.dp
+    CoverSize.LARGE -> 190.dp
+}
+private val COVER_CORNER @Composable get() = when (LocalTaste.current.shape) {
+    CoverShape.ROUND -> 24.dp
+    CoverShape.SOFT -> if (LocalFluent.current) 6.dp else 14.dp
+    CoverShape.SQUARE -> 4.dp
+}
 const val COVER_RATIO = 0.7f
 val COVER_SHAPE @Composable get() = RoundedCornerShape(COVER_CORNER)
 
@@ -213,12 +223,15 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
                 })
             }
-            Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                note?.takeIf { !it.below }?.let {
+            val taste = LocalTaste.current
+            // In words under the title, also where a page has nothing of its own to say there.
+            val said = note ?: if (taste.count == CoverCountMode.BELOW || taste.count == CoverCountMode.NEW) progress(media) else null
+            if (taste.titles || said != null) Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                said?.takeIf { !it.below }?.let {
                     IconText(it.icon, it.words, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
-                Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal), minLines = if (note?.below == true) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                note?.takeIf { it.below }?.let { Text(it.words, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+                if (taste.titles) Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal), minLines = if (said?.below == true) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                said?.takeIf { it.below }?.let { Text(it.words, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
             }
         }
     }
@@ -250,12 +263,13 @@ private fun Corner(color: Color, on: Color, shape: RoundedCornerShape, modifier:
 
 @Composable
 private fun Score(media: Media, modifier: Modifier) {
+    if (!LocalTaste.current.score) return
     val mine = media.userScore > 0
     val score = if (mine) media.userScore else media.meanScore ?: return
     if (score == 0) return
     val colors = MaterialTheme.colorScheme
     val content = if (mine) colors.onTertiary else colors.onPrimary
-    Corner(if (mine) colors.tertiary else colors.primary, content, RoundedCornerShape(topStart = 20.dp), modifier, PaddingValues(start = 10.dp, end = 6.dp)) {
+    Corner(if (mine) colors.tertiary else colors.primary, content, RoundedCornerShape(topStart = 20.dp), modifier, PaddingValues(start = 10.dp, end = if (LocalTaste.current.shape == CoverShape.ROUND) 12.dp else 6.dp)) {
         Text(cardScoreText(media.userScore, media.meanScore))
         Icon(if (mine) Icons.Person else Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
     }
@@ -264,7 +278,7 @@ private fun Score(media: Media, modifier: Modifier) {
 /** How far one is, or how many are out of what isn't on one's list: "2 | 9 | 11", "7 ep". Turned off or changed by the phone's own setting. */
 @Composable
 fun Count(media: Media, modifier: Modifier) {
-    val words = when (countMode()) {
+    val words = when (LocalTaste.current.count ?: countMode()) {
         CoverCountMode.COVER -> when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
             is CoverPill.Progress -> pill.watched + pill.rest
             is CoverPill.Out -> count(if (media.anime != null) R.plurals.watch_order_episodes else R.plurals.downloads_chapter_count, pill.count)
@@ -277,6 +291,7 @@ fun Count(media: Media, modifier: Modifier) {
     Corner(colors.primary, colors.onPrimary, RoundedCornerShape(bottomEnd = 20.dp), modifier, PaddingValues(start = 8.dp, end = 12.dp)) { Text(words, maxLines = 1) }
 }
 
+/** As chosen in the settings; the covers read it again when that changes. */
 fun countMode() = CoverCountMode.of(PrefManager.getVal(PrefName.CoverEpisodeCount))
 
 @Composable

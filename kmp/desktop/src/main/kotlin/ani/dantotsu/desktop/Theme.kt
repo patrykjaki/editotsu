@@ -40,15 +40,21 @@ data class Look(val theme: String, val mode: Int, val black: Boolean) {
         /** Made out of the system's own colour. The Android app calls it Material You, and both keep it in the same place. */
         const val SYSTEM = "SYSTEM"
 
+        /** Made out of a colour the person chose, which stands behind this word. */
+        private const val OWN = "OWN "
+        fun own(colour: Int) = OWN + colour
+        fun ownColour(theme: String): Int? = theme.takeIf { it.startsWith(OWN) }?.removePrefix(OWN)?.toIntOrNull()
+
         /** Until somebody picks a theme it is the system's. */
         private fun savedTheme(): String =
-            if (PrefManager.getVal(PrefName.UseMaterialYou) || !PrefManager.contains(PrefName.Theme)) SYSTEM else PrefManager.getVal(PrefName.Theme)
+            if (PrefManager.getVal(PrefName.UseCustomTheme)) own(PrefManager.getVal(PrefName.CustomThemeInt))
+            else if (PrefManager.getVal(PrefName.UseMaterialYou) || !PrefManager.contains(PrefName.Theme)) SYSTEM else PrefManager.getVal(PrefName.Theme)
 
         fun saved() = Look(savedTheme(), PrefManager.getVal(PrefName.DarkMode), PrefManager.getVal(PrefName.UseOLED))
     }
 }
 
-fun themeName(theme: String) = theme.substringBefore(' ').lowercase().replaceFirstChar(Char::uppercase)
+fun themeName(theme: String) = if (Look.ownColour(theme) != null) text(ani.dantotsu.R.string.use_custom_theme) else theme.substringBefore(' ').lowercase().replaceFirstChar(Char::uppercase)
 
 /** The colour chosen in the system's settings, as the Mac's accent colour is; its usual blue until that is known. */
 var systemColour by mutableStateOf(Color(0xFF007AFF))
@@ -81,6 +87,7 @@ private fun systemColours(from: Color, dark: Boolean, black: Boolean): ColorSche
 /** The theme's colours from the Android app's own files, or from the [system]'s colour. */
 fun colours(theme: String, dark: Boolean, black: Boolean, system: Color): ColorScheme {
     if (theme == Look.SYSTEM) return systemColours(system, dark, black)
+    Look.ownColour(theme)?.let { return systemColours(Color(it), dark, black) }
     val all = if (dark) ThemeColors.DARK else ThemeColors.LIGHT
     val name = themeName(theme)
     val items = (all[name + "OLED"].takeIf { dark && black } ?: all[name] ?: all.getValue("Ocean")).split(';').associate { it.substringBefore('=') to it.substringAfter('=') }
@@ -167,13 +174,13 @@ val LocalMac = staticCompositionLocalOf { false }
 
 /** The app's own colours everywhere, and its own letters for names and headings. */
 @Composable
-fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, content: @Composable () -> Unit) {
+fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
         remember(look, dark, systemColour, fluent, gtkFont) { colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
-        typography = remember(mac, fluent, gtkFont) {
+        typography = remember(mac, fluent, gtkFont, taste.systemFont) {
             val own = if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins)
-            if (PrefManager.getVal(PrefName.UseSystemFont)) own else own.named()
+            if (taste.systemFont) own else own.named()
         },
-    ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, content = content) }
+    ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, LocalTaste provides taste, LocalMovingBanners provides taste.movingBanners, content = content) }
 }

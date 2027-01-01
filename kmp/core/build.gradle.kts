@@ -57,6 +57,9 @@ abstract class Texts : DefaultTask() {
                 names(kind).forEachIndexed { at, name -> appendLine("        public static final int $name = ${at + 1};") }
                 appendLine("    }")
             }
+            appendLine("\n    public static final class style {")
+            all("style").map(::name).toSortedSet().forEachIndexed { at, name -> appendLine("        public static final int $name = ${at + 1};") }
+            appendLine("    }")
             appendLine("\n    public static final class id {")
             files.files.filter { it.parentFile.name == "layout" }.flatMap { page -> Regex("@\\+id/(\\w+)").findAll(page.readText()).map { it.groupValues[1] } }.toSortedSet()
                 .forEachIndexed { at, name -> appendLine("        public static final int $name = ${at + 1};") }

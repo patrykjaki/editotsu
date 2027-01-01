@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -175,18 +176,33 @@ private fun Appearance(state: AppState) {
         }
     }
     Group {
-        Line(text(R.string.settings_section_covers)) {
+        Line(text(R.string.player_scale_zoom)) {
             Steps("${(state.zoom * 100).roundToInt()} %", state.zoom > 0.71f, state.zoom < 1.79f) { state.zoomBy(if (it > 0) 1.1f else 1 / 1.1f) }
         }
         Divider()
-        Line("Hover preview") { Toggle(state.hoverCards, state::showHoverCards) }
-        Divider()
-        Line(text(R.string.banner_animations)) { Toggle(state.movingBanners, state::moveBanners) }
+        Line(text(R.string.use_system_font)) { Toggle(state.taste.systemFont) { PrefManager.setVal(PrefName.UseSystemFont, it); state.readTaste() } }
     }
+    SettingRows(LooksScreen)
 }
 
 /** One dot for each theme, in its main colour. The name of the chosen one, or of the one under the mouse, stands beside them. */
 @OptIn(ExperimentalLayoutApi::class)
+/** A theme out of any colour. Until there is one it shows that it could be all of them. */
+@Composable
+private fun OwnColour(look: Look, dark: Boolean, choose: (Int) -> Unit) {
+    val now = Look.ownColour(look.theme)
+    var opens by remember { mutableStateOf(false) }
+    val color = now?.let { remember(it, dark) { colours(look.theme, dark, look.black, systemColour) } }
+    val name = text(R.string.use_custom_theme)
+    val wheel = remember { Brush.sweepGradient((0..6).map { Color.hsv(it * 60f % 360f, 0.55f, 0.95f) }) }
+    Box(
+        Modifier.size(36.dp).pops(now != null).border(2.5.dp, color?.primary ?: Color.Transparent, CircleShape).padding(5.dp).clip(CircleShape).then(if (color != null) Modifier.background(color.primary) else Modifier.background(wheel))
+            .semantics { contentDescription = name }.selectable(now != null, role = Role.RadioButton) { opens = true },
+        Alignment.Center,
+    ) { Icon(Icons.Palette, contentDescription = null, Modifier.size(16.dp), tint = color?.onPrimary ?: Color.Black.copy(alpha = 0.7f)) }
+    if (opens) ColourSheet(name, Color(now ?: PrefManager.getVal(PrefName.CustomThemeInt)), clear = false, { opens = false }) { choose(it.toArgb()) }
+}
+
 @Composable
 private fun Themes(look: Look, choose: (String) -> Unit) {
     val dark = look.isDark()
@@ -211,6 +227,7 @@ private fun Themes(look: Look, choose: (String) -> Unit) {
                     Alignment.Center,
                 ) { if (theme == Look.SYSTEM) Icon(Icons.Settings, contentDescription = null, Modifier.size(16.dp), tint = color.onPrimary) }
             }
+            OwnColour(look, dark) { choose(Look.own(it)) }
         }
     }
 }

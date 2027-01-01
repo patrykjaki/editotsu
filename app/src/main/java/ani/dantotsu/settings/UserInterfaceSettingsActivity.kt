@@ -1,5 +1,9 @@
 package ani.dantotsu.settings
 
+import ani.dantotsu.media.COVER_COUNT_DETAILS
+import ani.dantotsu.media.COVER_COUNT_LABELS
+import ani.dantotsu.media.pick
+import ani.dantotsu.media.edit
 import android.view.View
 import android.view.ViewGroup
 import ani.dantotsu.media.CoverHold
@@ -38,16 +42,6 @@ import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.toast
 import ani.dantotsu.themes.ThemeSwitch
 import ani.dantotsu.util.Logger
-
-/** Same order as [ani.dantotsu.media.CoverCountMode]. */
-private val COVER_COUNT_LABELS = listOf(
-    R.string.cover_episode_count_cover, R.string.cover_episode_count_below, R.string.cover_episode_count_new,
-    R.string.cover_episode_count_off,
-)
-private val COVER_COUNT_DETAILS = listOf(
-    R.string.cover_episode_count_cover_detail, R.string.cover_episode_count_below_detail,
-    R.string.cover_episode_count_new_detail,
-)
 
 /** Same order as [ani.dantotsu.media.MediaTabs.opening]. */
 private val TITLE_OPENS_ON = listOf(R.string.title_opens_on_last, R.string.info, R.string.title_opens_on_main)

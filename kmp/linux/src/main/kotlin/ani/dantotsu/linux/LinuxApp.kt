@@ -69,11 +69,11 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
     @Composable
     fun Content() = CompositionLocalProvider(LocalSystemTheme provides if (look.dark) SystemTheme.Dark else SystemTheme.Light) {
         val font = remember(look.font) { family(look.font) }
-        EditotsuTheme(state.look, mac = false, fluent = false, gtkFont = font) {
+        EditotsuTheme(state.look, mac = false, fluent = false, gtkFont = font, taste = state.taste) {
             focus = LocalFocusManager.current
             Feed(state, frame)
             CompositionLocalProvider(
-                LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides look.calm,
+                LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides (look.calm || state.taste.time == 0f),
                 LocalUriHandler provides InBrowser, LocalContextMenuRepresentation provides remember { SystemMenus(menu) },
             ) { Gestures(state) { App(state, systemSidebar = true) } }
         }

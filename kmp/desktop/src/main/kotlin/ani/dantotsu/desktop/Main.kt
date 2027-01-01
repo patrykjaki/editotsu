@@ -235,7 +235,7 @@ internal fun ApplicationScope.Editotsu() {
         // Whoever changes the Mac's colour comes back from its settings.
         val inFront = LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
-        EditotsuTheme(state.look, mac = chrome != null) {
+        EditotsuTheme(state.look, mac = chrome != null, taste = state.taste) {
             Feed(state, chrome)
             val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface
             val words = MaterialTheme.colorScheme.onSurface
@@ -247,7 +247,7 @@ internal fun ApplicationScope.Editotsu() {
                 val behind = java.awt.Color(surface.toArgb())
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
-            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalFrame provides chrome,
+            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides (calm || state.taste.time == 0f), LocalChrome provides chrome, LocalFrame provides chrome,
                 LocalContextMenuRepresentation provides (chrome?.let { SystemMenus(it::menu) } ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
             ) {
                 // The button under the thumb of many mice.

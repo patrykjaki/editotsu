@@ -145,7 +145,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 },
                 contentKey = { it.key },
             ) { shown ->
-                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state, LocalMovingBanners provides state.movingBanners) {
+                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state) {
                     pages.SaveableStateProvider(shown.key) {
                         when (val opened = shown.opened) {
                             is Opened.Title -> TitlePage(state, opened)

@@ -263,6 +263,16 @@ fun main(args: Array<String>) {
     ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
     draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }
     if (args.getOrNull(2) == "options") {
+        state.settingsPart = Part.APPEARANCE
+        draw("looks", 1180, 1500, frames = 20) { SettingsPage(state) }
+        state.change(look.copy(theme = Look.own(0xFFE0527A.toInt())))
+        draw("looks-own", 1180, 1500, system = "windows", frames = 20) { SettingsPage(state) }
+        state.change(look)
+        val some = (1..7).map { val name = listOf("Guitar Hero", "A very long name that needs two whole lines", "Blue")[it % 3]; Media(anime = ani.dantotsu.media.anime.Anime(), id = it, name = name, nameRomaji = name, userPreferredName = name, isAdult = false).apply { meanScore = 60 + it * 4; userProgress = it } }
+        for ((name, taste) in listOf("usual" to Taste(), "round" to Taste(shape = ani.dantotsu.media.CoverShape.ROUND, size = ani.dantotsu.media.CoverSize.LARGE),
+            "square" to Taste(shape = ani.dantotsu.media.CoverShape.SQUARE, size = ani.dantotsu.media.CoverSize.SMALL, titles = false, score = false))) {
+            draw("covers-$name", 1180, 360, frames = 30) { CompositionLocalProvider(LocalTaste provides taste) { Column { CoverRow("Recently updated", some, "x", { _, _ -> }) } } }
+        }
         state.settingsPart = Part.PLAYER
         draw("player-options", 1180, 3900, frames = 20) { SettingsPage(state) }
         draw("player-options-win", 1180, 1500, system = "windows", frames = 20) { SettingsPage(state) }

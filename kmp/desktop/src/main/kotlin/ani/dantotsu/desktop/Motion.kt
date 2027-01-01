@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
@@ -59,19 +61,27 @@ import kotlinx.coroutines.launch
 /** The person asked the system for less movement: things fade, nothing travels or grows. */
 val LocalCalm = staticCompositionLocalOf { false }
 
+/** How long things move, as chosen in the settings; 1 is as made. */
+@Volatile
+var pace: Float = PrefManager.getVal<Float>(PrefName.AnimationSpeed)
+
+/** A spring takes half as long when it is four times as stiff. */
+private fun stiff(made: Float) = made / (pace * pace).coerceAtLeast(0.01f)
+private fun lasts(made: Int) = (made * pace).toInt()
+
 /** For what moves or grows: goes a little past its goal and swings back. */
-fun <T> moving(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.68f, stiffness = 320f)
+fun <T> moving(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.68f, stiffness = stiff(320f))
 
 /** For a thing let go of: a clear wobble. */
-fun <T> wobbling(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.5f, stiffness = 560f)
+fun <T> wobbling(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.5f, stiffness = stiff(560f))
 
 /** For colours and fading, which never go past their goal. */
-fun <T> fading(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness = 700f)
+fun <T> fading(): FiniteAnimationSpec<T> = spring(Spring.DampingRatioNoBouncy, stiffness = stiff(700f))
 
 /** Pages have no back of their own. So the old one is gone before the new one can be read, or their words lie over each other. */
 private const val GONE_MS = 60
-private fun leaving() = fadeOut(tween(GONE_MS, easing = LinearEasing))
-private fun arriving() = fadeIn(tween(150, GONE_MS))
+private fun leaving() = fadeOut(tween(lasts(GONE_MS), easing = LinearEasing))
+private fun arriving() = fadeIn(tween(lasts(150), lasts(GONE_MS)))
 
 /** [forward] is 1 into something, -1 back out of it and 0 to something beside it. */
 fun pageChange(forward: Int, calm: Boolean): ContentTransform = when {
@@ -96,12 +106,12 @@ const val SWIPE_MS = 300
 fun AnimatedContentTransitionScope<*>.beside(right: Boolean, calm: Boolean, density: Density): ContentTransform {
     if (calm) return fadeIn(tween(150)) togetherWith fadeOut(tween(150))
     fun way(far: Dp) = with(density) { far.roundToPx() } * if (right) 1 else -1
-    return (arriving() + slideInHorizontally(spring(0.88f, 480f)) { way(18.dp) }) togetherWith (leaving() + slideOutHorizontally(tween(GONE_MS)) { -way(12.dp) })
+    return (arriving() + slideInHorizontally(spring(0.88f, stiff(480f))) { way(18.dp) }) togetherWith (leaving() + slideOutHorizontally(tween(lasts(GONE_MS))) { -way(12.dp) })
 }
 
 /** One part of a page for another, under a heading that stays where it is. */
 fun swap(calm: Boolean, density: Density): ContentTransform {
-    val comes = if (calm) arriving() else arriving() + slideInVertically(spring(0.88f, 480f)) { with(density) { 8.dp.roundToPx() } }
+    val comes = if (calm) arriving() else arriving() + slideInVertically(spring(0.88f, stiff(480f))) { with(density) { 8.dp.roundToPx() } }
     return comes togetherWith leaving()
 }
 

@@ -73,18 +73,27 @@ import ani.dantotsu.settings.rows.Row as Setting
 // The settings of the Android app, from its own lists, drawn for a window: what it is on the left, what it is set to on the right.
 
 /** What a list of settings asks for. After each change everything on the page is read again. */
-class RowsHost : SettingsHost {
+class RowsHost(private val changed: () -> Unit = {}) : SettingsHost {
     override val activity = AppCompatActivity(checkNotNull(currContext()))
     var turn by mutableIntStateOf(0)
         private set
 
-    override fun refresh() { turn++ }
+    override fun refresh() {
+        turn++
+        changed()
+    }
+}
+
+@Composable
+private fun rememberHost(): RowsHost {
+    val state = LocalApp.current
+    return remember { RowsHost { state?.readTaste() } }
 }
 
 /** All of [screen] that works on a computer. */
 @Composable
 fun SettingRows(screen: SettingsScreen) {
-    val host = remember { RowsHost() }
+    val host = rememberHost()
     var expanded by remember(screen) { mutableStateOf(emptySet<Int>()) }
     val items = host.turn.let { ScreenItems.build(screen.sections(), expanded) { it.isHere && it.visible() } }
     // A heading and what belongs to it.
@@ -113,7 +122,7 @@ fun SettingRows(screen: SettingsScreen) {
 /** What fits [words], from everywhere in the settings. Each one can be changed right where it is found. */
 @Composable
 fun FoundSettings(words: String) {
-    val host = remember { RowsHost() }
+    val host = rememberHost()
     val hits = remember(words) { SettingsIndex.search(host.activity, words).filter { it.entry.row.isHere && it.entry.row.kind !is Kind.Custom } }
     if (hits.isEmpty()) return Text(text(R.string.no_settings_found), Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     Group {

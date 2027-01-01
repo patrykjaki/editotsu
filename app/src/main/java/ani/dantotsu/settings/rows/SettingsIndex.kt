@@ -34,7 +34,7 @@ object SettingsIndex {
         return entries()
             .filter { runCatching { it.row.visible() }.getOrDefault(false) }
             .mapNotNull { entry ->
-                val title = context.getString(entry.row.title)
+                val title = entry.row.titleText(context).toString()
                 val summary = entry.row.summary?.let(context::getString)
                 val keywords = entry.row.keywords.joinToString(" ") { context.getString(it) }
                 val screen = context.getString(entry.screen.title)

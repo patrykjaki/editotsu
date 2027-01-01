@@ -180,7 +180,6 @@ data class Mine(val status: String?, val progress: Int, val score: Int, val priv
 
 private const val FOLDED_SIDEBAR = "desktop_sidebar_folded"
 private const val ZOOM = "desktop_zoom"
-private const val HOVER_CARDS = "desktop_hover_cards"
 
 /** What the list under the search field offers: a [title] to open, or words to search for. [label] is what the list calls it. */
 data class Suggestion(
@@ -265,7 +264,10 @@ class AppState(private val scope: CoroutineScope) {
         // As in the Android app: pure black is only for dark.
         look = if (new.mode == Look.LIGHT) new.copy(black = false) else new
         PrefManager.setVal(PrefName.UseMaterialYou, look.theme == Look.SYSTEM)
-        if (look.theme != Look.SYSTEM) PrefManager.setVal(PrefName.Theme, look.theme)
+        val own = Look.ownColour(look.theme)
+        PrefManager.setVal(PrefName.UseCustomTheme, own != null)
+        if (own != null) PrefManager.setVal(PrefName.CustomThemeInt, own)
+        else if (look.theme != Look.SYSTEM) PrefManager.setVal(PrefName.Theme, look.theme)
         PrefManager.setVal(PrefName.DarkMode, look.mode)
         PrefManager.setVal(PrefName.UseOLED, look.black)
     }
@@ -333,20 +335,12 @@ class AppState(private val scope: CoroutineScope) {
     fun showsOrder(media: Media) = ordersInPanel ?: (media.prequel != null || media.sequel != null)
 
     /** Whether a small card tells more about the cover under the mouse. */
-    var hoverCards by mutableStateOf(PrefManager.getCustomVal(HOVER_CARDS, true))
+    var taste by mutableStateOf(Taste.saved())
         private set
 
-    var movingBanners by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.BannerAnimations))
-        private set
-
-    fun moveBanners(on: Boolean) {
-        movingBanners = on
-        PrefManager.setVal(PrefName.BannerAnimations, on)
-    }
-
-    fun showHoverCards(on: Boolean) {
-        hoverCards = on
-        PrefManager.setCustomVal(HOVER_CARDS, on)
+    fun readTaste() {
+        taste = Taste.saved()
+        pace = taste.time
     }
 
     /** The picture whose colours the page has. */

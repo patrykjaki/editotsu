@@ -71,7 +71,7 @@ private class Beside(private val gap: Int) : PopupPositionProvider {
 /** Tells more about a cover once the mouse rests on it. It stays while the mouse goes over to it. */
 @Composable
 fun HoverCard(media: Media, mouse: InteractionSource) {
-    val state = LocalApp.current?.takeIf { it.hoverCards } ?: return
+    val state = LocalApp.current?.takeIf { it.taste.hoverCards } ?: return
     LaunchedEffect(media.id) { state.saw(media) }
     val over by mouse.collectIsHoveredAsState()
     // Asked before the card is there, so that it doesn't grow under the mouse.

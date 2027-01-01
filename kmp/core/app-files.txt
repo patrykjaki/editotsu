@@ -55,11 +55,15 @@ ani/dantotsu/media/Author.kt
 ani/dantotsu/media/CarouselLogoPolicy.kt
 ani/dantotsu/media/CarouselLogoResolver.kt
 ani/dantotsu/media/Character.kt
+ani/dantotsu/media/CoverCountLabels.kt
 ani/dantotsu/media/CoverCountRules.kt
+ani/dantotsu/media/CoverShape.kt
+ani/dantotsu/media/CoverSize.kt
 ani/dantotsu/media/DefaultLanguage.kt
 ani/dantotsu/media/EpisodeMapper.kt
 ani/dantotsu/media/EpisodeOrder.kt
 ani/dantotsu/media/GenreTagGroups.kt
+ani/dantotsu/media/InfoSection.kt
 ani/dantotsu/media/ListEditorRules.kt
 ani/dantotsu/media/ListEntrySave.kt
 ani/dantotsu/media/LogoLookupChain.kt
@@ -183,6 +187,7 @@ ani/dantotsu/parsers/novel/NovelExtension.kt
 ani/dantotsu/profile/ChartBuilder.kt
 ani/dantotsu/profile/User.kt
 ani/dantotsu/profile/activity/ActivityItemBuilder.kt
+ani/dantotsu/sections/SectionOrder.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt
 ani/dantotsu/settings/RepositoryAddress.kt
