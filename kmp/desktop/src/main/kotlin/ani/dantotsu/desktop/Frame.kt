@@ -130,6 +130,8 @@ fun Feed(state: AppState, frame: Frame?) {
 /** What a link leads to that the system gave to the app. The one of a sign-in carries the login, so it is never written anywhere. */
 fun AppState.follow(link: String) {
     if (link.startsWith("editotsu://anilist")) signedIn(link)
+    // From a notification.
+    else if (link.trimEnd('/') == "editotsu://alerts") select(Tab.ALERTS)
     // Started a second time without a link, the window only comes to the front.
     else if (link.isNotEmpty()) repositoryIn(link)?.let {
         offeredRepository = it
