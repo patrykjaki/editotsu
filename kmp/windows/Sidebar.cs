@@ -67,7 +67,7 @@ sealed class Sidebar
         // 1: nothing was typed, the field was only gone to.
         search.GotFocus += (_, _) => say(Word.Typed, 1, search.Text);
         search.LostFocus += (_, _) => say(Word.Left);
-        search.QuerySubmitted += (_, e) => { if (e.ChosenSuggestion is FrameworkElement { Tag: int taken }) say(Word.Taken, taken); else say(Word.Sent, text: e.QueryText); };
+        search.QuerySubmitted += (_, e) => { if (e.ChosenSuggestion is FrameworkElement { Tag: int taken }) say(Word.Taken, taken, suggested.ToString()); else say(Word.Sent, text: e.QueryText); };
         back = HeadButton("\uE72B", () => say(Word.Back));
         more = HeadButton("\uE712", () => Menu().ShowAt(more));
         // The field is not given to the view as its own: that empties the list for a moment whenever it comes or goes.
@@ -132,7 +132,7 @@ sealed class Sidebar
                 search.Focus(FocusState.Keyboard);
                 break;
             case Order.Words: if (search.Text != text) search.Text = text; break;
-            case Order.Suggest: Suggest(text); break;
+            case Order.Suggest: suggested = number; Suggest(text); break;
         }
     }
 
@@ -198,6 +198,9 @@ sealed class Sidebar
         entry.Click += (_, _) => press();
         return entry;
     }
+
+    /// <summary>The number of the list that is shown. Java wants it back with what is taken from it, as it may have a newer one by then.</summary>
+    int suggested;
 
     /// <summary>One suggestion a line: its icon, its name, what it is, and the address of its cover. The last two can be empty.</summary>
     void Suggest(string text)

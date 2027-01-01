@@ -99,7 +99,8 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
             // Asked with an empty field on the results, it would leave them.
             Word.TYPED -> { leavesField.stop(); if (number == 0 || text.isNotBlank() || state.tab != Tab.SEARCH) state.suggest(text) }
             Word.LEFT -> leavesField.restart()
-            Word.TAKEN -> state.take(number)
+            // Its place says something only about the list it was in.
+            Word.TAKEN -> if (text == "$lists" && state.suggestions === offered) state.take(number)
             Word.SENT -> state.searchAnywhere(text)
             Word.LEAVE -> leaves(number != 0)
             Word.KEY -> press(number)
@@ -153,10 +154,17 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         send(Order.BACK, if (canGoBack) 1 else 0)
     }
 
-    override fun suggest(suggestions: List<Suggestion>) = send(Order.SUGGEST, text = suggestions.joinToString("\n") {
-        val icon = if (it.searchedBefore) Icons.Time else Icons.Search
-        listOf("${glyph(icon)}", it.label, it.about().orEmpty(), it.title?.cover.orEmpty()).joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") }
-    })
+    /** The list the sidebar shows, and how many there were up to it. */
+    private var offered = emptyList<Suggestion>()
+    private var lists = 0
+
+    override fun suggest(suggestions: List<Suggestion>) {
+        offered = suggestions
+        send(Order.SUGGEST, ++lists, suggestions.joinToString("\n") {
+            val icon = if (it.searchedBefore) Icons.Time else Icons.Search
+            listOf("${glyph(icon)}", it.label, it.about().orEmpty(), it.title?.cover.orEmpty()).joinToString("\t") { part -> part.replace(Regex("\\s+"), " ") }
+        })
+    }
 
     /** What stands in the search field. */
     fun words(words: String) = send(Order.WORDS, text = words)
