@@ -360,13 +360,19 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
                 state.changeOffline(on)
             })
         }
-        Divider()
+    }
+    if (commentsOn) Group {
         Line(text(R.string.comments)) {
-            Switch(checked = commentsOn, onCheckedChange = { on ->
-                commentsOn = on
+            Toggle(commentsOn) { on ->
                 CommentsOptIn.setEnabled(on)
-            })
+                commentsOn = CommentsOptIn.isEnabled()
+            }
         }
+        Text(text(R.string.comments_button_desc), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    } else CommentsConsent {
+        CommentsOptIn.setEnabled(true)
+        commentsOn = CommentsOptIn.isEnabled()
     }
 }
 

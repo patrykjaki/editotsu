@@ -61,8 +61,7 @@ internal class CommentsState(val media: Media, private val scope: CoroutineScope
 
     fun enable() {
         CommentsOptIn.setEnabled(true)
-        enabled = true
-        refresh()
+        enabled = CommentsOptIn.isEnabled()
     }
 
     fun refresh() {
@@ -153,23 +152,19 @@ internal fun rememberComments(media: Media): CommentsState {
     return state
 }
 
+@Composable
+internal fun CommentsConsent(enable: () -> Unit) {
+    Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(text(R.string.comments_off_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(text(R.string.comments_off_info), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        Capsule(text(R.string.comments_enable), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, onClick = enable)
+    }
+}
+
 internal fun LazyListScope.comments(comments: CommentsState, app: AppState) {
     if (!comments.enabled) {
         item("comments-optin") {
-            Column(
-                Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp).fillMaxWidth().card(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(text(R.string.comments), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Comments are hosted on Dantotsu's third-party server and disabled until you opt in.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Capsule("Enable comments", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
-                    comments.enable()
-                }
-            }
+            Box(Modifier.padding(start = pageStart, end = pageEnd, top = 12.dp)) { CommentsConsent(comments::enable) }
         }
         return
     }

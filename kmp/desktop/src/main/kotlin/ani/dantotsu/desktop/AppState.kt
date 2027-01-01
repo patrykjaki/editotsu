@@ -1284,6 +1284,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     // Last, so that everything above is there.
     init {
         PlayerButtons.offered = PlayerButtons.entries - PlayerButtons.Lock - PlayerButtons.WatchParty
+        ani.dantotsu.connections.comments.CommentsOptIn.resetOnce()
         restoreLogin()
         showAccount()
         // As it was the last time, until AniList has answered.

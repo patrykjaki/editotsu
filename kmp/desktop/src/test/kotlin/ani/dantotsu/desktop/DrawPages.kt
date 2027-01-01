@@ -113,6 +113,16 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "consent") {
+        check(!ani.dantotsu.connections.comments.CommentsOptIn.isEnabled())
+        state.settingsPart = Part.ACCOUNT
+        draw("settings", 1100, 800, frames = 20) { SettingsPage(state) }
+        val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)
+        val comments = CommentsState(media, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        draw("comments", 1100, 400, frames = 20) { LazyColumn { comments(comments, state) } }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "songs") {
         val songs = SongsState(Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false))
         songs.load = Load.Failed("offline")
