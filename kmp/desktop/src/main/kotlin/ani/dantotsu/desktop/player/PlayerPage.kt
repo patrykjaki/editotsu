@@ -149,6 +149,11 @@ import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect as SkiaRect
 
+internal fun systemEpisodeTitle(number: String, title: String): String {
+    val label = text(R.string.episode_n, number)
+    return listOfNotNull(label, title.trim().takeIf { it.isNotBlank() && it != number && it != label }).joinToString(" • ")
+}
+
 internal val EPISODES_WIDTH = 340.dp
 
 /** What the column beside the video shows. The sources come and go by themselves. */
@@ -207,7 +212,7 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
     ) {
         if (watching.phase == Phase.Playing) {
             val ep = watching.episode
-            val title = ep?.let { listOfNotNull("Episode ${it.number}", it.title.takeIf(String::isNotBlank)).joinToString(" — ") } ?: watching.key
+            val title = systemEpisodeTitle(ep?.number ?: watching.key, ep?.title.orEmpty())
             windowSystem.mediaSession(
                 MediaNow(
                     id = "${watching.media.id}_${watching.key}",

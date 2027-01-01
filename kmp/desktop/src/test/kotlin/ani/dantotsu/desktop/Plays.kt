@@ -59,6 +59,9 @@ private class MadeUpSource(private val address: String) : AnimeHttpSource() {
  * A page that leaves closes what it plays, which the pictures here must not.
  */
 fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () -> Unit) -> Unit) {
+    val label = text(ani.dantotsu.R.string.episode_n, "2")
+    check(ani.dantotsu.desktop.player.systemEpisodeTitle("2", label) == label)
+    check(ani.dantotsu.desktop.player.systemEpisodeTitle("2", "Spring") == "$label • Spring")
     val folder = to.resolve("made-up").apply { mkdirs() }
     val words = folder.resolve("words.srt").apply { writeText("1\n00:00:00,000 --> 00:00:39,000\nFrom inside the video\n") }
     for (high in listOf(1080, 720)) ffmpeg(
