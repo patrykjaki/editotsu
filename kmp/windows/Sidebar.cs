@@ -41,7 +41,8 @@ sealed class Sidebar
     readonly Mica mica = new();
     readonly Grid root;
     readonly NavigationView view;
-    readonly AutoSuggestBox search = new() { QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8) };
+    // What was typed stays while the arrows go through the suggestions: those are pictures with words, and no text for the field.
+    readonly AutoSuggestBox search = new() { QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
     readonly StackPanel head;
     readonly Button back;
     readonly Button more;
