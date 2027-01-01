@@ -274,6 +274,8 @@ fun FluentTitleBar(video: Boolean) {
     if (bar.framed) {
         val dark = video || colors.surface.luminance() < 0.5f
         LaunchedEffect(bar.frame, dark) { bar.frame?.dark(dark) }
+        val calm = LocalCalm.current
+        LaunchedEffect(bar.frame, calm) { bar.frame?.calm(calm) }
         if (video) Box(Modifier.fillMaxWidth().height(TITLE_BAR).background(Color.Black))
         return
     }
