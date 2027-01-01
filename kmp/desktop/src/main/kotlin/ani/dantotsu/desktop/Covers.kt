@@ -229,7 +229,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
             }
             val taste = LocalTaste.current
             // In words under the title, also where a page has nothing of its own to say there.
-            val said = note ?: if (taste.count == CoverCountMode.BELOW || taste.count == CoverCountMode.NEW) progress(media) else null
+            val said = note ?: progress(media, taste.count ?: countMode())
             if (taste.titles || said != null) Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                 said?.takeIf { !it.below }?.let {
                     IconText(it.icon, it.words, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
@@ -286,17 +286,21 @@ internal fun CoverScore(userScore: Int, meanScore: Int?, modifier: Modifier) {
 @Composable
 fun Count(media: Media, modifier: Modifier) {
     val words = when (LocalTaste.current.count ?: countMode()) {
-        CoverCountMode.COVER -> when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
-            is CoverPill.Progress -> pill.watched + pill.rest
-            is CoverPill.Out -> text(if (media.anime != null) R.string.cover_out_episodes else R.string.cover_out_chapters, pill.count)
-            null -> null
-        }
+        CoverCountMode.COVER -> countWords(media)
         CoverCountMode.NEW -> coverUnseenCount(media.userProgress, media.userStatus, media.releasedCount())?.let(::coverCountLabel)
         else -> null
     } ?: return
     val colors = MaterialTheme.colorScheme
     Corner(colors.primary, colors.onPrimary, RoundedCornerShape(bottomEnd = 20.dp), modifier, PaddingValues(start = if (LocalTaste.current.shape == CoverShape.ROUND) 12.dp else 8.dp, end = 12.dp)) { Text(words, maxLines = 1) }
 }
+
+/** The same on the cover and under the title. */
+internal fun countWords(media: Media): String? =
+    when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
+        is CoverPill.Progress -> pill.watched + pill.rest
+        is CoverPill.Out -> text(if (media.anime != null) R.string.cover_out_episodes else R.string.cover_out_chapters, pill.count)
+        null -> null
+    }
 
 /** As chosen in the settings; the covers read it again when that changes. */
 fun countMode() = CoverCountMode.of(PrefManager.getVal(PrefName.CoverEpisodeCount))

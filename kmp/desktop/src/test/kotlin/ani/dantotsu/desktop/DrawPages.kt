@@ -142,6 +142,19 @@ fun main(args: Array<String>) {
             Media(manga = Manga(totalChapters = 140), id = 704, name = "Winter Harbor", nameRomaji = "Winter Harbor", userPreferredName = "Winter Harbor",
                 isAdult = false, status = releasing, cover = posters[3], meanScore = 88),
         )
+        // Each choice says something else, and nothing is left of the count when it is off.
+        val watched = row.first { it.userStatus == "CURRENT" }
+        check(progress(watched, ani.dantotsu.media.CoverCountMode.OFF) == null) { "the count is off and still under the title" }
+        listOf(ani.dantotsu.media.CoverCountMode.BELOW, ani.dantotsu.media.CoverCountMode.NEW).forEach {
+            check(progress(watched, it)?.words == countWords(watched)) { "$it has no count under the title" }
+        }
+        draw("covers-count", 980, 1300, frames = 20) {
+            Column(Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+                ani.dantotsu.media.CoverCountMode.entries.forEach { count ->
+                    CompositionLocalProvider(LocalTaste provides Taste(count = count)) { CoverRow(count.name, row, "covers-count-$count", { _, _ -> }) }
+                }
+            }
+        }
         for (mode in listOf(Look.DARK, Look.LIGHT)) {
             val tag = if (mode == Look.DARK) "dark" else "light"
             state.change(look.copy(mode = mode))

@@ -328,7 +328,7 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
         else CoverGrid {
             itemsIndexed(media, key = { _, it -> it.id }) { index, it ->
                 val comes = if (first && index < 20) Modifier.arrives(index) else Modifier
-                CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes), progress(it))
+                CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes))
             }
         }
     }
@@ -394,10 +394,11 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
     }
 }
 
-/** How far one is: "5 / 12". Null for titles that weren't started. */
-fun progress(media: Media): Note? {
+/** The line under a title, as the phone writes it for the same [mode]: how far one is, "4 | 10 | 24", or when it goes on. */
+fun progress(media: Media, mode: CoverCountMode = countMode()): Note? {
+    if (mode == CoverCountMode.OFF) return null
     // The cover itself says how far one is, so the line says when it goes on.
-    if (countMode() == CoverCountMode.COVER) return nextEpisode(media.anime?.nextAiringEpisode, media.timeUntilAiring)?.let { next ->
+    if (mode == CoverCountMode.COVER) return nextEpisode(media.anime?.nextAiringEpisode, media.timeUntilAiring)?.let { next ->
         val time = when (next.unit) {
             AiringUnit.MINUTES -> R.string.airing_in_minutes
             AiringUnit.HOURS -> R.string.airing_in_hours
@@ -405,9 +406,7 @@ fun progress(media: Media): Note? {
         }
         Note(null, text(R.string.cover_next_episode, next.episode, text(time, next.amount)), below = true)
     }
-    val done = media.userProgress?.takeIf { it > 0 } ?: return null
-    val all = media.anime?.totalEpisodes ?: media.manga?.totalChapters
-    return Note(if (media.manga != null) Icons.Manga else Icons.Anime, "$done / ${all ?: "?"}")
+    return countWords(media)?.let { Note(null, it, below = true) }
 }
 
 @Composable
