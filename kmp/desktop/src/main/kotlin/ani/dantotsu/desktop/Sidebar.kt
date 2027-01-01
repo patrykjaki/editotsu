@@ -59,7 +59,7 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(tab.icon, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
-            Text(text(tab.label), Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.titleSmall)
+            Text(text(tab.label), Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
             if (tab == Tab.ALERTS && state.unread > 0) Text("${state.unread}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -73,7 +73,7 @@ fun Sidebar(state: AppState, behind: HazeState) = Column(
         ) {
             if (account?.picture == null) Icon(Icons.Person, contentDescription = null, Modifier.size(24.dp))
             else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(28.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            Text(account?.name ?: text(R.string.account_login), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(account?.name ?: text(R.string.account_login), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button) { state.openSettings() }, Alignment.Center) {
             Icon(Icons.Settings, text(R.string.settings), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

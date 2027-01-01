@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,9 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,13 +42,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.countdown
 import ani.dantotsu.media.totalProgress
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -51,17 +62,17 @@ private const val WIDE = 16f / 9
 
 /** What one is in the middle of, as wide pictures. [point] hears which one the mouse is on, where that shows it elsewhere already. */
 @Composable
-fun ContinueRow(heading: String, media: List<Media>, open: Open, point: ((Media?) -> Unit)? = null) {
+fun ContinueRow(heading: String, media: List<Media>, open: Open, play: Open? = null, point: ((Media?) -> Unit)? = null) {
     if (media.isEmpty()) return
     Heading(heading)
     val width = LocalCoverWidth.current * 2.4f
     ArrowRow(width / WIDE) {
-        itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it -> ContinueCard(it, open, Modifier.width(width).arrives(index), point) }
+        itemsIndexed(media.distinctBy { it.id }, key = { _, it -> it.id }) { index, it -> ContinueCard(it, open, play?.takeIf { PrefManager.getVal(PrefName.ContinueWatchingPlayButton) }, Modifier.width(width).arrives(index), point) }
     }
 }
 
 @Composable
-private fun ContinueCard(media: Media, open: Open, modifier: Modifier, point: ((Media?) -> Unit)?) {
+private fun ContinueCard(media: Media, open: Open, play: Open?, modifier: Modifier, point: ((Media?) -> Unit)?) {
     val mouse = remember { MutableInteractionSource() }
     if (point != null) {
         val hovered by mouse.collectIsHoveredAsState()
@@ -80,17 +91,34 @@ private fun ContinueCard(media: Media, open: Open, modifier: Modifier, point: ((
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f), Color.Black.copy(alpha = 0.88f))))
                     .padding(start = 14.dp, end = 14.dp, top = 44.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp),
             ) {
-                Text(media.userPreferredName, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val done = media.userProgress ?: 0
                 val all = media.totalProgress()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val soft = Color.White.copy(alpha = 0.8f)
-                    Text(nextEpisode(media), Modifier.weight(1f), color = soft, style = MaterialTheme.typography.labelLarge)
-                    Text("$done / ${all ?: "?"}", color = soft, style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                        Text(media.userPreferredName, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(nextEpisode(media), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
+                    }
+                    play?.let { PlayButton { it(media, name) } }
                 }
                 Progress(done, media.anime?.nextAiringEpisode ?: all, all)
             }
+            Count(media, Modifier.align(Alignment.TopStart))
         }
+    }
+}
+
+/** The flower the phone's player has around its play button. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PlayButton(play: () -> Unit) {
+    val mouse = remember { MutableInteractionSource() }
+    val hovered by mouse.collectIsHoveredAsState()
+    val turn by animateFloatAsState(if (hovered && !LocalCalm.current) 40f else 0f, moving())
+    val colors = MaterialTheme.colorScheme
+    val flower = MaterialShapes.Cookie9Sided.toShape()
+    Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).clickable(mouse, indication = null, role = Role.Button, onClick = play), Alignment.Center) {
+        Box(Modifier.matchParentSize().rotate(turn).background(colors.primary, flower))
+        Icon(Icons.PlayArrow, text(R.string.one_tap_play), Modifier.size(24.dp), tint = colors.onPrimary)
     }
 }
 
@@ -152,9 +180,18 @@ private fun AiringLine(airing: Airing, open: Open, modifier: Modifier) {
     TitleMenu(media, { open(media, name) }) {
         Row(modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${airing.at.format(hour)}  •  ${text(R.string.episode_n, airing.episode)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            }
+            val left = Duration.between(ZonedDateTime.now(), airing.at).toMillis()
+            if (left > 0) {
+                val colors = MaterialTheme.colorScheme
+                val soon = left < 24 * 60 * 60 * 1000
+                Text(
+                    countdown(left), Modifier.background(if (soon) colors.primary else colors.secondaryContainer, CircleShape).padding(horizontal = 9.dp, vertical = 4.dp),
+                    color = if (soon) colors.onPrimary else colors.onSecondaryContainer, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1,
+                )
             }
         }
     }

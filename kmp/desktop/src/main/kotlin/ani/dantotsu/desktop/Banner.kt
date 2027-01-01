@@ -121,7 +121,7 @@ fun Trending(titles: List<Media>, list: LazyListState, state: AppState) = Hero(t
  * it; a swipe, a drag, the arrows and the dots turn it too, and so does pointing at one of them elsewhere ([wanted]).
  */
 @Composable
-fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppState, wanted: Media? = null, words: @Composable (Media) -> Unit) {
+fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppState, wanted: Media? = null, height: Dp = BANNER_HEIGHT, goOn: Boolean = false, words: @Composable (Media) -> Unit) {
     // Far from both ends, so that it goes round either way.
     val pager = rememberPagerState(titles.size * 1000) { titles.size * 2000 }
     val current = pager.targetPage % titles.size
@@ -165,7 +165,7 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
         HorizontalPager(pager) { page ->
             val media = titles[page % titles.size]
             fun open() = state.open(media, "$place ${media.id}")
-            Banner(media.banner ?: media.cover, BANNER_HEIGHT, list) {
+            Banner(media.banner ?: media.cover, height, list) {
                 // Under the words and the button; what lies over the whole picture is the app's, so it shows no press of its own.
                 Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = text(R.string.details), role = Role.Button) { open() })
                 Column(
@@ -179,9 +179,15 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
                 ) {
                     Text(media.userPreferredName, Modifier.arrives(1), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Box(Modifier.arrives(3)) { words(media) }
-                    GlassButton({ open() }, Modifier.padding(top = 4.dp).arrives(5), main = true) {
-                        SystemIcon(Icons.Info, Modifier, LocalContentColor.current)
-                        Text(text(R.string.details))
+                    Row(Modifier.padding(top = 4.dp).arrives(5), Arrangement.spacedBy(10.dp)) {
+                        if (goOn) GlassButton({ state.play(media, "$place ${media.id}") }, main = true) {
+                            Icon(Icons.PlayArrow, contentDescription = null, Modifier.size(20.dp))
+                            Text(text(R.string.continue_episode, (media.userProgress ?: 0) + 1, "", "").trim())
+                        }
+                        GlassButton({ open() }, main = !goOn) {
+                            SystemIcon(Icons.Info, Modifier, LocalContentColor.current)
+                            Text(text(R.string.details))
+                        }
                     }
                 }
             }

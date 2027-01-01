@@ -413,7 +413,7 @@ private fun NavButton(name: String, chosen: Boolean, wide: Boolean, icon: @Compo
     ) {
         icon()
         if (!wide) return@Row
-        Text(name, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         count?.let {
             Text("$it", Modifier.background(colors.primary, CircleShape).padding(horizontal = 6.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall)
         }

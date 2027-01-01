@@ -217,7 +217,7 @@ private fun StatusTile(icon: ImageVector, name: String, chosen: Boolean, modifie
 /** One line of a box: what it is and, at the end, how it is set. */
 @Composable
 fun Line(name: String, content: @Composable () -> Unit) = Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     content()
 }
 
@@ -230,14 +230,14 @@ private fun Stepper(value: String, of: String, less: Boolean, more: Boolean, typ
     var turns by remember { mutableIntStateOf(0) }
     Row(Modifier.height(34.dp).clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
         Sign("−", less) { turns--; step(-by) }
-        val style = MaterialTheme.typography.titleSmall.copy(color = colors.onSurface, textAlign = TextAlign.End)
+        val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, textAlign = TextAlign.End)
         BasicTextField(value, type, Modifier.rolls(turns).width(36.dp), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
             Box(contentAlignment = Alignment.CenterEnd) {
                 if (value.isEmpty()) Text("–", color = colors.onSurfaceVariant, style = style)
                 field()
             }
         }
-        Text(" $of", Modifier.widthIn(min = 40.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+        Text(" $of", Modifier.widthIn(min = 40.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Sign("+", more) { turns++; step(by) }
     }
 }

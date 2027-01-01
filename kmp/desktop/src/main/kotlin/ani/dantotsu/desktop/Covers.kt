@@ -45,10 +45,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -69,12 +71,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.cardScoreText
+import ani.dantotsu.media.CoverCountMode
+import ani.dantotsu.media.CoverPill
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.coverCountLabel
+import ani.dantotsu.media.coverPill
+import ani.dantotsu.media.coverUnseenCount
+import ani.dantotsu.media.releasedCount
+import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -149,8 +161,8 @@ fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, m
         }
     }
 
-/** A few words above a title. An icon says what they are about where the words don't. */
-data class Note(val icon: ImageVector?, val words: String)
+/** A few words above a title, or [below] it. An icon says what they are about where the words don't. */
+data class Note(val icon: ImageVector?, val words: String, val below: Boolean = false)
 
 @Composable
 fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: Note? = null) {
@@ -184,14 +196,16 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                     val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
                     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
                 })
+                Count(media, Modifier.align(Alignment.TopStart))
                 Score(media, Modifier.align(Alignment.BottomEnd))
                 if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp))
             }
             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                note?.let {
+                note?.takeIf { !it.below }?.let {
                     IconText(it.icon, it.words, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                 }
-                Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Normal), minLines = if (note?.below == true) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                note?.takeIf { it.below }?.let { Text(it.words, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
             }
         }
     }
@@ -213,7 +227,13 @@ fun picture(address: String?, width: Int, height: Int): ImageRequest {
     return remember(address) { ImageRequest.Builder(context).data(address).size(width, height).crossfade(true).build() }
 }
 
-/** As in the Android app: one's own score in the tertiary colour, else AniList's mean in the primary one. */
+/** A tab in a corner of a cover, as on the phone. */
+@Composable
+private fun Corner(color: Color, on: Color, shape: RoundedCornerShape, modifier: Modifier, edges: PaddingValues, content: @Composable () -> Unit) =
+    Row(modifier.height(22.dp).background(color, shape).padding(edges), verticalAlignment = Alignment.CenterVertically) {
+        CompositionLocalProvider(LocalContentColor provides on, LocalTextStyle provides MaterialTheme.typography.titleSmall.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold), content = content)
+    }
+
 @Composable
 private fun Score(media: Media, modifier: Modifier) {
     val mine = media.userScore > 0
@@ -221,15 +241,29 @@ private fun Score(media: Media, modifier: Modifier) {
     if (score == 0) return
     val colors = MaterialTheme.colorScheme
     val content = if (mine) colors.onTertiary else colors.onPrimary
-    Row(
-        modifier.background(if (mine) colors.tertiary else colors.primary, RoundedCornerShape(topStart = COVER_CORNER, bottomEnd = COVER_CORNER))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(cardScoreText(media.userScore, media.meanScore), color = content, style = MaterialTheme.typography.labelMedium)
+    Corner(if (mine) colors.tertiary else colors.primary, content, RoundedCornerShape(topStart = 20.dp), modifier, PaddingValues(start = 10.dp, end = 6.dp)) {
+        Text(cardScoreText(media.userScore, media.meanScore))
         Icon(if (mine) Icons.Person else Icons.Star, contentDescription = null, Modifier.size(12.dp), tint = content)
     }
 }
+
+/** How far one is, or how many are out of what isn't on one's list: "2 | 9 | 11", "7 ep". Turned off or changed by the phone's own setting. */
+@Composable
+fun Count(media: Media, modifier: Modifier) {
+    val words = when (countMode()) {
+        CoverCountMode.COVER -> when (val pill = coverPill(media.userProgress, media.userStatus, media.anime?.nextAiringEpisode, media.anime?.totalEpisodes ?: media.manga?.totalChapters, media.anime != null)) {
+            is CoverPill.Progress -> pill.watched + pill.rest
+            is CoverPill.Out -> text(if (media.anime != null) R.string.cover_out_episodes else R.string.cover_out_chapters, pill.count)
+            null -> null
+        }
+        CoverCountMode.NEW -> coverUnseenCount(media.userProgress, media.userStatus, media.releasedCount())?.let(::coverCountLabel)
+        else -> null
+    } ?: return
+    val colors = MaterialTheme.colorScheme
+    Corner(colors.primary, colors.onPrimary, RoundedCornerShape(bottomEnd = 20.dp), modifier, PaddingValues(start = 8.dp, end = 12.dp)) { Text(words, maxLines = 1) }
+}
+
+fun countMode() = CoverCountMode.of(PrefManager.getVal(PrefName.CoverEpisodeCount))
 
 @Composable
 fun CoverGrid(state: LazyGridState = rememberLazyGridState(), content: LazyGridScope.() -> Unit) = LazyVerticalGrid(

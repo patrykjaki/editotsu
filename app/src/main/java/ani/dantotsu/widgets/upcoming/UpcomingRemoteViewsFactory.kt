@@ -9,6 +9,7 @@ import android.widget.RemoteViewsService
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.download.savedMediaGson
+import ani.dantotsu.media.countdown
 import ani.dantotsu.media.Media
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -126,18 +127,5 @@ class UpcomingRemoteViewsFactory(private val context: Context) : RemoteViewsServ
 
     companion object {
         private const val FRESH_FOR = 4 * 60 * 60 * 1000L
-
-        /** "1d 4h", "16h", "45m": short, and still true when the widget is drawn an hour later. */
-        internal fun countdown(left: Long): String {
-            val minutes = left / DateUtils.MINUTE_IN_MILLIS
-            val hours = minutes / 60
-            val days = hours / 24
-            return when {
-                days > 0 && hours % 24 > 0 -> "${days}d ${hours % 24}h"
-                days > 0 -> "${days}d"
-                hours > 0 -> "${hours}h"
-                else -> "${minutes.coerceAtLeast(1)}m"
-            }
-        }
     }
 }

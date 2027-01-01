@@ -3,20 +3,27 @@ package ani.dantotsu.desktop
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
@@ -45,16 +52,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.media.AiringUnit
+import ani.dantotsu.media.CoverCountMode
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.nextEpisode
 import ani.dantotsu.media.totalProgress
 import ani.dantotsu.media.user.UserListFilterPolicy
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
@@ -76,8 +91,9 @@ fun HomePage(state: AppState) {
         val top by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (current.isNotEmpty()) item("current") {
-                Hero(current, "current", list, state, pointed) {
-                    Text("${nextEpisode(it)}  •  ${it.userProgress ?: 0} / ${it.totalProgress() ?: "?"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val height = (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.34f).coerceIn(300.dp, 380.dp)
+                Hero(current, "current", list, state, pointed, height, goOn = true) {
+                    Text(it.genres.take(4).joinToString("  •  "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else item("account") {
                 // Somebody without a banner of their own gets one from what is on their lists.
@@ -85,12 +101,74 @@ fun HomePage(state: AppState) {
                 LaunchedEffect(banner) { state.artwork = banner }
                 Banner(banner, 280.dp, list) { PersonHeader(account.name, account.picture, open = state::openOwnProfile) { Watched(account) } }
             }
+            item("own") { OwnLists(state, account.takeIf { current.isNotEmpty() }, rows) }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
             items(rows, key = { it.key }) { row ->
-                if (row.key == watching) ContinueRow(row.heading, row.media, state::open, if (top) ({ pointed = it }) else null)
+                if (row.key == watching) ContinueRow(row.heading, row.media, state::open, state::play, if (top) ({ pointed = it }) else null)
                 else CoverRow(row.heading, row.media, "home ${row.key}", state::open, ::progress)
             }
         }
+        }
+    }
+}
+
+/** Who one is, and both lists behind a picture from each, as at the top of the phone's Home. Without an [account] only the lists. */
+@Composable
+private fun OwnLists(state: AppState, account: Account?, rows: List<HomeRow>) {
+    LaunchedEffect(Unit) { state.loadListPictures() }
+    val all = rows.flatMap { it.media }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 12.dp)) {
+        val beside = account != null && maxWidth >= 640.dp
+        val lists: @Composable (Modifier) -> Unit = { modifier ->
+            Row(modifier, Arrangement.spacedBy(12.dp)) {
+                ListTile(Tab.ANIME_LIST, state.listPictures.getOrNull(0) ?: all.firstOrNull { it.anime != null && it.banner != null }?.banner, state, Modifier.weight(1f))
+                ListTile(Tab.MANGA_LIST, state.listPictures.getOrNull(1) ?: all.firstOrNull { it.manga != null && it.banner != null }?.banner, state, Modifier.weight(1f))
+            }
+        }
+        if (beside) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Own(account!!, state)
+            lists(Modifier.weight(1f))
+        } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            account?.let { Own(it, state) }
+            lists(Modifier.widthIn(max = 640.dp))
+        }
+    }
+}
+
+@Composable
+private fun Own(account: Account, state: AppState) = Row(
+    Modifier.clip(cardShape(16.dp)).clickable(role = Role.Button, onClick = state::openOwnProfile).padding(end = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+) {
+    AsyncImage(picture(account.picture, 192, 192), null, Modifier.size(60.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentScale = ContentScale.Crop)
+    Column {
+        Text(account.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        account.episodes?.let { Counted(R.string.episodes_watched, it) }
+        account.chapters?.let { Counted(R.string.chapters_read, it) }
+    }
+}
+
+@Composable
+private fun Counted(words: Int, number: Int) = Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Text(text(words), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    Text("$number", Modifier.rolls(number), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold))
+}
+
+/** Saikou's way to a list: its name over a darkened picture, with a line in the theme's colour that grows under the mouse. */
+@Composable
+private fun ListTile(tab: Tab, address: String?, state: AppState, modifier: Modifier) {
+    val mouse = remember { MutableInteractionSource() }
+    val hovered by mouse.collectIsHoveredAsState()
+    val line by animateDpAsState(if (hovered) 96.dp else 64.dp, moving())
+    Box(
+        modifier.lifts(mouse).height(72.dp).clip(cardShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { state.select(tab) },
+        Alignment.Center,
+    ) {
+        if (address != null) AsyncImage(picture(address, 900, 300), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text(tab.label).uppercase(), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+            Box(Modifier.size(line, 2.dp).background(MaterialTheme.colorScheme.primary))
         }
     }
 }
@@ -234,6 +312,15 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
 
 /** How far one is: "5 / 12". Null for titles that weren't started. */
 fun progress(media: Media): Note? {
+    // The cover itself says how far one is, so the line says when it goes on.
+    if (countMode() == CoverCountMode.COVER) return nextEpisode(media.anime?.nextAiringEpisode, media.timeUntilAiring)?.let { next ->
+        val time = when (next.unit) {
+            AiringUnit.MINUTES -> R.string.airing_in_minutes
+            AiringUnit.HOURS -> R.string.airing_in_hours
+            AiringUnit.DAYS -> R.string.airing_in_days
+        }
+        Note(null, text(R.string.cover_next_episode, next.episode, text(time, next.amount)), below = true)
+    }
     val done = media.userProgress?.takeIf { it > 0 } ?: return null
     val all = media.anime?.totalEpisodes ?: media.manga?.totalChapters
     return Note(if (media.manga != null) Icons.Manga else Icons.Anime, "$done / ${all ?: "?"}")

@@ -1,7 +1,11 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,12 +24,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,14 +41,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ani.dantotsu.media.anime.WatchTitle
+import androidx.compose.ui.unit.sp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.totalProgress
 import ani.dantotsu.shared.plainText
 
@@ -56,6 +68,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
     val list = rememberLazyListState()
     val load = state.details[media.id]
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
+    DisposableEffect(media.id) { onDispose { if (state.startsAlone == media.id) state.startsAlone = null } }
     val full = (load as? Load.Done)?.value
     val sections = Section.entries.filter { it != Section.EPISODES || media.anime != null }
     val section = sections[(state.sections[media.id] ?: 0).coerceIn(sections.indices)]
@@ -70,11 +83,11 @@ private fun Page(state: AppState, opened: Opened.Title) {
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Cover(media, opened.cover, Modifier.width(168.dp))
-                        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            media.status?.let {
-                                Text(words(it), Modifier.arrives(3), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                            }
+                        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(media.userPreferredName, Modifier.arrives(4), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            media.status?.let {
+                                Text(words(it).uppercase(), Modifier.arrives(5), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                            }
                         }
                     }
                 }
@@ -175,6 +188,23 @@ private fun goesOn(media: Media, state: AppState): WatchTitle.Shown? {
     return remember(now, progress) { titles.next(progress)?.let { key -> now.episodes.find { it.key == key && it.playable } } }
 }
 
+/** Saikou's outlined button for the list. As wide as it needs, not as the page. */
+@Composable
+private fun ListButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val mouse = remember { MutableInteractionSource() }
+    val color = MaterialTheme.colorScheme.primary
+    val hovered by mouse.collectIsHoveredAsState()
+    val fill by animateFloatAsState(if (hovered) 0.14f else 0f, fading())
+    val shape = cardShape(16.dp)
+    CompositionLocalProvider(LocalContentColor provides color, LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)) {
+        Row(
+            Modifier.lifts(mouse, gives = SWELLS).widthIn(min = 240.dp).height(40.dp).clip(shape).drawBehind { drawRect(color, alpha = fill) }.border(1.5.dp, color, shape)
+                .clickable(mouse, indication = null, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
+            Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically, content,
+        )
+    }
+}
+
 /** What one can do with a title. One's own list comes first and says how far one is. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -182,6 +212,11 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
     val browser = LocalUriHandler.current
     val mine = state.mine[media.id]
     val goesOn = if (media.anime != null) goesOn(media, state) else null
+    LaunchedEffect(goesOn?.key) {
+        if (goesOn == null || state.startsAlone != media.id) return@LaunchedEffect
+        state.startsAlone = null
+        state.watch(media, goesOn.key)
+    }
     goesOn?.let { episode ->
         GlassButton({ state.watch(media, episode.key) }, main = true) {
             Icon(Icons.PlayArrow, contentDescription = null, Modifier.size(20.dp))
@@ -189,7 +224,7 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
         }
     }
     if (state.account != null && mine != null) {
-        GlassButton({ state.edit(media) }, main = goesOn == null) {
+        ListButton({ state.edit(media) }) {
             Icon(if (mine.status == null) Icons.Add else Icons.Edit, contentDescription = null, Modifier.size(18.dp))
             val words = mine.status?.let { statusName(it, media) + if (mine.progress > 0) "  ${mine.progress} / ${media.totalProgress() ?: "?"}" else "" }
             Text(words ?: text(R.string.add_list))

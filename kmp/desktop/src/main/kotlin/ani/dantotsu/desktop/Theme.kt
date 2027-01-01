@@ -132,6 +132,15 @@ internal fun typography(family: FontFamily) = Typography().run {
     )
 }
 
+/** The Android app's letters for names and headings on every system; texts and controls keep the system's. */
+private fun Typography.named(): Typography {
+    fun TextStyle.named(weight: FontWeight) = copy(fontFamily = poppins, fontWeight = weight)
+    return copy(
+        headlineLarge = headlineLarge.named(FontWeight.Bold), headlineMedium = headlineMedium.named(FontWeight.Bold), headlineSmall = headlineSmall.named(FontWeight.Bold),
+        titleLarge = titleLarge.named(FontWeight.Bold), titleMedium = titleMedium.named(FontWeight.SemiBold), titleSmall = titleSmall.named(FontWeight.SemiBold),
+    )
+}
+
 /** Apple's sizes: 13 for text, 20 for headings, and no extra space between letters. */
 private val macTypography = typography(FontFamily.Default).run {
     fun TextStyle.sized(size: Int, line: Int) = copy(fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp)
@@ -156,12 +165,15 @@ val LocalMovingBanners = staticCompositionLocalOf { true }
 /** Whether controls look like those of macOS, not like Material's. */
 val LocalMac = staticCompositionLocalOf { false }
 
-/** The app's own colours everywhere. Only the letters are the system's on a Mac and on Windows, to go with the parts drawn like its own. */
+/** The app's own colours everywhere, and its own letters for names and headings. */
 @Composable
 fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
         remember(look, dark, systemColour, fluent, gtkFont) { colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
-        typography = remember(mac, fluent, gtkFont) { if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins) },
+        typography = remember(mac, fluent, gtkFont) {
+            val own = if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins)
+            if (PrefManager.getVal(PrefName.UseSystemFont)) own else own.named()
+        },
     ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, content = content) }
 }

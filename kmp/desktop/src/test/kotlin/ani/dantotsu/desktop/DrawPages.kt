@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.connections.anilist.api.Activity
@@ -96,9 +97,9 @@ fun main(args: Array<String>) {
     }
 
     /** Far enough into the animations that everything has arrived. */
-    fun draw(name: String, width: Int, height: Int, content: @Composable () -> Unit) {
+    fun draw(name: String, width: Int, height: Int, system: String = "mac", content: @Composable () -> Unit) {
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE)) {
-            EditotsuTheme(state.look, mac = true) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
+            EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
         repeat(90) {
             scene.render(it * 33_000_000L).close()
@@ -120,12 +121,12 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     if (args.getOrNull(2) == "player") {
-        val problem = runCatching { player(to, state, ::draw) }.onFailure { it.printStackTrace() }
+        val problem = runCatching { player(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
         exitProcess(if (problem.isSuccess) 0 else 1)
     }
     if (args.getOrNull(2) == "stores") {
         ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
-        stores(state, look, File(args[3]), ::draw)
+        stores(state, look, File(args[3]), { name, width, height, content -> draw(name, width, height, content = content) })
         exitProcess(0)
     }
     // The panel beside a title: its facts, then the order of a long series with the title in its middle.
@@ -144,6 +145,8 @@ fun main(args: Array<String>) {
         check(state.showsOrder(band)) { "a title with a sequel begins with its facts" }
         state.ordersInPanel = false
         page("panel-facts", band)
+        draw("title-windows", 1100, 760, "windows") { TitlePage(state, Opened.Title(band, "none")) }
+        draw("title-linux", 1100, 760, "linux") { TitlePage(state, Opened.Title(band, "none")) }
         val giants = title(16498)
         state.loadWatchOrder(giants)
         settle { state.watchOrders[giants.id] is Load.Done }
@@ -153,6 +156,9 @@ fun main(args: Array<String>) {
         check(state.showsOrder(giants))
         // As someone who saw the first two parts.
         state.watchOrders[giants.id] = Load.Done(orders.map { order -> order.copy(items = order.items.mapIndexed { index, it -> if (index in listOf(0, 4)) it.copy(listStatus = "COMPLETED") else it }) })
+        // Signed in and in the middle of it.
+        state.put("account", Account("guitarhero", null, null, 1240, 310))
+        state.mine[giants.id] = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = true, favourites = 39_000)
         page("panel-order", giants)
         state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
         state.ordersInPanel = false
@@ -266,13 +272,17 @@ fun main(args: Array<String>) {
     val now = ZonedDateTime.now()
     state.put("account", Account("guitarhero", null, null, 1240, 310))
     state.put("home", Load.Done(listOf(
-        HomeRow("Continue Watching", HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING).orEmpty(), titles.take(8)), HomeRow("Planned", "planned", titles.drop(8)),
+        HomeRow("Continue watching", HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING).orEmpty(), titles.take(8)), HomeRow("Planned", "planned", titles.drop(8)),
     )))
     state.put("week", Load.Done((0L..3L).associate { day -> now.toLocalDate().plusDays(day) to titles.drop(day.toInt() * 3).take(3).map { Airing(it, "4", now.plusDays(day)) } }))
     state.lists[Kind.ANIME] = Load.Done(linkedMapOf("Watching" to titles.take(9), "Completed" to titles.drop(9), "Planned" to titles.takeLast(2)))
     if (!state.panel.isOpen(PanelOf.HOME)) state.panel.toggle(PanelOf.HOME)
     if (!state.panel.isOpen(PanelOf.LIST)) state.panel.toggle(PanelOf.LIST)
     draw("home-wide", 1440, 900) { HomePage(state) }
+    draw("home-windows", 1180, 760, "windows") { HomePage(state) }
+    draw("home-linux", 1180, 760, "linux") { HomePage(state) }
+    state.change(look.copy(theme = "PINK", mode = Look.LIGHT))
+    draw("home-light", 900, 760) { HomePage(state) }
     if (args.getOrNull(2) == "home") exitProcess(0)
     draw("list-wide", 1440, 900) { ListPage(Kind.ANIME, state) }
     draw("list-narrow", 900, 700) { ListPage(Kind.ANIME, state) }

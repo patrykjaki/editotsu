@@ -108,10 +108,11 @@ fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolea
     val mouse = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     val press = pressed(mouse)
-    val tint = if (main) colors.primary.copy(alpha = 0.28f) else colors.surfaceContainerHigh.copy(alpha = 0.35f)
-    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+    // Glass takes too much from the picture behind it for the one button that matters most.
+    val ground = if (main) Modifier.background(colors.primary, controlShape) else Modifier.glass(LocalPictures.current, tint = colors.surfaceContainerHigh.copy(alpha = 0.35f))
+    CompositionLocalProvider(LocalContentColor provides if (main) colors.onPrimary else colors.onSurface) {
         Row(
-            modifier.lifts(mouse, press, SWELLS).glass(LocalPictures.current, tint = tint).lightsUp(press).clickable(mouse, indication = null, role = Role.Button, onClick = onClick)
+            modifier.lifts(mouse, press, SWELLS).then(ground).lightsUp(press).clickable(mouse, indication = null, role = Role.Button, onClick = onClick)
                 .height(40.dp).padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,

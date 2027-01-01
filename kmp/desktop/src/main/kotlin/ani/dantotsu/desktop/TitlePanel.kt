@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -91,6 +92,7 @@ private fun TitleFacts(media: Media, state: AppState) {
     val kind = if (media.manga != null) Kind.MANGA else Kind.ANIME
     val anime = media.anime
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item("numbers") { Numbers(media) }
         item("facts") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Format, studio, length and year are under the title already.
@@ -99,11 +101,9 @@ private fun TitleFacts(media: Media, state: AppState) {
                 Fact(R.string.producers, producers.map { Pair(it.name) { state.open(it) } })
                 Fact(R.string.author, listOfNotNull(anime?.author ?: media.manga?.author).filter { !it.name.isNullOrBlank() }.map { Pair(it.name.orEmpty()) { state.open(it) } })
                 Fact(R.string.info_total_runtime, MediaInfoFormatter.formatTotalRuntime(anime?.episodeDuration, anime?.totalEpisodes, media.status == text(R.string.status_finished)))
-                Fact(R.string.info_stat_volumes, media.manga?.totalVolumes?.takeIf { it > 0 }?.toString())
                 Fact(R.string.season, MediaInfoFormatter.formatSeason(anime?.season, anime?.seasonYear))
                 Fact(R.string.start_date, MediaInfoFormatter.formatFuzzyDate(media.startDate))
                 Fact(R.string.end_date, MediaInfoFormatter.formatFuzzyDate(media.endDate))
-                Fact(if (media.popularityIsRank) R.string.rank else R.string.popularity, MediaInfoFormatter.formatPopularity(media.popularity, media.popularityIsRank))
             }
         }
         val ranks = media.rankings.orEmpty()
@@ -116,6 +116,33 @@ private fun TitleFacts(media: Media, state: AppState) {
         val links = media.externalLinks.orEmpty().filter { it.url != null }
         if (links.isNotEmpty()) item("links") {
             Part(R.string.external_links) { Options(links, { false }) { link -> Mark(link.site, wanted = false, unwanted = false) { link.url?.let(browser::openUri) } } }
+        }
+    }
+}
+
+/** The phone's card with the numbers of a title, two and two as the panel is narrow. */
+@Composable
+private fun Numbers(media: Media) {
+    val anime = media.anime
+    val shown = listOfNotNull(
+        MediaInfoFormatter.formatScore(media.meanScore)?.let { Triple(Icons.Star, it, R.string.score) },
+        if (anime != null) MediaInfoFormatter.formatCompactDuration(anime.episodeDuration)?.let { Triple(Icons.Time, it, if (anime.totalEpisodes == 1) R.string.info_stat_runtime else R.string.info_stat_per_episode) }
+        else media.manga?.totalVolumes?.takeIf { it > 0 }?.let { Triple(Icons.Manga, "$it", R.string.info_stat_volumes) },
+        MediaInfoFormatter.formatPopularity(media.popularity, media.popularityIsRank)?.let { Triple(Icons.Person, it, if (media.popularityIsRank) R.string.rank else R.string.popularity) },
+        MediaInfoFormatter.formatFavourites(media.favourites)?.let { Triple(Icons.Heart, it, R.string.favourites) },
+    )
+    if (shown.isEmpty()) return
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().background(colors.surfaceContainerHigh, cardShape(16.dp)).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
+        shown.chunked(2).forEach { two ->
+            Row {
+                two.forEach { (icon, number, name) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(number, color = if (icon == Icons.Star) colors.primary else colors.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        IconText(icon, text(name), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
 }

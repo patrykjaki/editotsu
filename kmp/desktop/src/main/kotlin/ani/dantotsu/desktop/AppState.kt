@@ -807,6 +807,7 @@ class AppState(private val scope: CoroutineScope) {
     /** All of them say something about the account: scores, progress, adult titles. */
     private fun forgetPages() {
         home = null
+        listPictures = emptyList()
         LastHome.forget()
         week = null
         genres = null
@@ -883,6 +884,22 @@ class AppState(private val scope: CoroutineScope) {
             Kind.ANIME -> Anilist.query.loadAnimeList()
             Kind.MANGA -> Anilist.query.loadMangaList()
         }.takeIf { it.isNotEmpty() }
+    }
+
+    /** The title that starts by itself as soon as an extension has its next episode. */
+    var startsAlone by mutableStateOf<Int?>(null)
+
+    fun play(media: Media, cover: String) {
+        startsAlone = media.id
+        open(media, cover)
+    }
+
+    /** What lies behind the names of both lists on Home. Kept for a day by the query itself. */
+    var listPictures by mutableStateOf<List<String?>>(emptyList())
+        private set
+
+    fun loadListPictures() {
+        if (listPictures.isEmpty() && account != null) scope.launch { attempt { Anilist.query.getBannerImages() }?.let { found -> listPictures = found.map { it?.ifEmpty { null } } } }
     }
 
     fun open(media: Media, cover: String) {

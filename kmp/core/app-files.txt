@@ -54,6 +54,7 @@ ani/dantotsu/media/Author.kt
 ani/dantotsu/media/CarouselLogoPolicy.kt
 ani/dantotsu/media/CarouselLogoResolver.kt
 ani/dantotsu/media/Character.kt
+ani/dantotsu/media/CoverCountRules.kt
 ani/dantotsu/media/DefaultLanguage.kt
 ani/dantotsu/media/EpisodeMapper.kt
 ani/dantotsu/media/EpisodeOrder.kt

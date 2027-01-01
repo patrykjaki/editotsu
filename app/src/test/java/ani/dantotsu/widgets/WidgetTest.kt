@@ -28,7 +28,7 @@ import ani.dantotsu.widgets.WidgetStyle.Role
 import ani.dantotsu.widgets.continue_widget.ContinueWidget
 import ani.dantotsu.widgets.continue_widget.StackWidget
 import ani.dantotsu.widgets.statistics.ProfileStatsWidget
-import ani.dantotsu.widgets.upcoming.UpcomingRemoteViewsFactory.Companion.countdown
+import ani.dantotsu.media.countdown
 import ani.dantotsu.widgets.upcoming.UpcomingWidget
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
