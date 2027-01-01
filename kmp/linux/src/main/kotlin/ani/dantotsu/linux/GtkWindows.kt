@@ -20,17 +20,16 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
         GLib.idleAddOnce { window.getClipboard().setText(words) }
     }
 
-    override suspend fun chooseFiles(ending: String): List<File> = suspendCancellableCoroutine { waiting ->
+    override suspend fun chooseFiles(vararg endings: String): List<File> = suspendCancellableCoroutine { waiting ->
         GLib.idleAddOnce {
             val dialog = FileDialog()
-            val clean = ending.trimStart('.')
+            val clean = endings.map { it.trimStart('.') }.filter { it.isNotEmpty() }
             if (clean.isNotEmpty()) {
                 val filter = FileFilter().apply {
-                    setName("*.$clean")
-                    addSuffix(clean)
+                    setName(clean.joinToString(", ") { "*.$it" })
+                    clean.forEach { addSuffix(it) }
                 }
-                val filters = ListStore<FileFilter>(FileFilter.getType()).apply { append(filter) }
-                dialog.setFilters(filters)
+                dialog.setFilters(ListStore<FileFilter>(FileFilter.getType()).apply { append(filter) })
             }
             dialog.openMultiple(window, null) { result ->
                 val files = runCatching {
@@ -44,6 +43,17 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
                     }
                 }.getOrDefault(emptyList())
                 if (waiting.isActive) waiting.resume(files)
+            }
+        }
+    }
+
+    override suspend fun saveFile(name: String): File? = suspendCancellableCoroutine { waiting ->
+        GLib.idleAddOnce {
+            FileDialog().apply { setInitialName(name) }.let { dialog ->
+                dialog.save(window, null) { result ->
+                    val file = runCatching { dialog.saveFinish(result)?.getPath()?.toString()?.let(::File) }.getOrNull()
+                    if (waiting.isActive) waiting.resume(file)
+                }
             }
         }
     }

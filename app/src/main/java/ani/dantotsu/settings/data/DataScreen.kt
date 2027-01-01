@@ -59,22 +59,12 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
 
     private const val GB = 1024L * 1024L * 1024L
     private val QUOTAS = longArrayOf(1 * GB, 2 * GB, 3 * GB, 5 * GB, 10 * GB, 0L)
-    private val COPY_COUNTS = intArrayOf(1, 2, 3, 5)
 
     private fun quotaLabels(c: android.content.Context) =
         listOf("1 GB", "2 GB", "3 GB", "5 GB", "10 GB", c.getString(R.string.torrent_quota_unlimited))
 
     private fun quotaIndex() =
         QUOTAS.indexOf(PrefManager.getVal<Long>(PrefName.TorrentRetainedCacheQuota)).let { if (it >= 0) it else 2 }
-
-    private fun intervalLabels(c: android.content.Context) = listOf(
-        c.getString(R.string.auto_backup_interval_off),
-        c.getString(R.string.auto_backup_interval_6h),
-        c.getString(R.string.auto_backup_interval_12h),
-        c.getString(R.string.auto_backup_interval_24h),
-        c.getString(R.string.auto_backup_interval_48h),
-        c.getString(R.string.auto_backup_interval_weekly),
-    )
 
     private fun downloadsDirRow(onClick: (SettingsHost) -> Unit) = actionRow(
         "DownloadsDir", R.string.change_download_directory, icon = R.drawable.ic_round_folder_24,
@@ -87,7 +77,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
 
     private fun autoBackupIntervalRow() = choiceRow(
         PrefName.AutoBackupInterval, R.string.auto_backup, R.drawable.ic_round_sync_24,
-        labels = ::intervalLabels, refresh = true,
+        labels = { c -> AUTO_BACKUP_INTERVALS.map { c.getString(it) } }, refresh = true,
         note = { c ->
             PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp).takeIf { it > 0 }?.let {
                 val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
@@ -98,13 +88,13 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
     )
 
     private fun autoBackupMaxCopiesRow() = stepsRow(
-        "AutoBackupMaxCopies", R.string.auto_backup_max_copies, COPY_COUNTS.size,
-        label = { _, i -> COPY_COUNTS[i].toString() },
-        get = { COPY_COUNTS.indexOf(PrefManager.getVal<Int>(PrefName.AutoBackupMaxCopies)).let { if (it < 0) 2 else it } },
+        "AutoBackupMaxCopies", R.string.auto_backup_max_copies, AUTO_BACKUP_COPIES.size,
+        label = { _, i -> AUTO_BACKUP_COPIES[i].toString() },
+        get = { AUTO_BACKUP_COPIES.indexOf(PrefManager.getVal<Int>(PrefName.AutoBackupMaxCopies)).let { if (it < 0) 2 else it } },
         icon = R.drawable.stacks, keys = listOf(PrefName.AutoBackupMaxCopies),
         // How many to keep means nothing until automatic backups are on.
         visible = { PrefManager.getVal<Int>(PrefName.AutoBackupInterval) != 0 },
-    ) { _, which -> PrefManager.setVal(PrefName.AutoBackupMaxCopies, COPY_COUNTS[which]) }
+    ) { _, which -> PrefManager.setVal(PrefName.AutoBackupMaxCopies, AUTO_BACKUP_COPIES[which]) }
 
     /** Shared Storage & auto-backup rows reused by Onboarding Page 3. */
     fun onboardingStorageBackupSection(onPickDownloadsDir: (SettingsHost) -> Unit): Section = Section(
@@ -204,7 +194,7 @@ object DataScreen : SettingsScreen("data", R.string.label_data_storage, R.drawab
                 onClick = { host, _ ->
                     BackupRestore.chooseSections(host.activity) { sections, password ->
                         val stamp = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.getDefault()).format(Date())
-                        val payload = BackupRestore.create(sections, password)
+                        val payload = BackupFile.create(sections, password)
                         password?.fill('0')
                         val ext = if (password != null) "sani" else "ani"
                         host.data.saveBackup(payload, "Editotsu_${stamp}.$ext")

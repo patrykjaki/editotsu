@@ -1,5 +1,7 @@
 package ani.dantotsu.extensions
 
+import xyz.nulldev.androidcompat.io.sharedprefs.JavaSharedPreferences
+import ani.dantotsu.settings.saving.PrefName
 import android.app.Application
 import android.content.Context
 import ani.dantotsu.App
@@ -41,6 +43,8 @@ object AndroidLayer {
             ApplicationInfoConfigModule.register(GlobalConfigManager.config),
             SystemConfigModule.register(GlobalConfigManager.config),
         )
+        val kinds = PrefName.entries.associate { it.name to it.data.type.java }
+        JavaSharedPreferences.kindOf = kinds::get
         startKoin { modules(configManagerModule(), androidCompatModule()) }
         val app = DesktopApplication()
         AndroidCompat().startApp(app)

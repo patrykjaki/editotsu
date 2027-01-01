@@ -12,7 +12,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.animethemes.ThemeFavourites
 import ani.dantotsu.databinding.DialogBackupPasswordBinding
@@ -20,34 +19,15 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.internal.BackupSection
 import ani.dantotsu.settings.saving.internal.BackupSections
-import ani.dantotsu.settings.saving.internal.RestoreReplaces
-import ani.dantotsu.settings.saving.internal.PreferenceKeystore
 import ani.dantotsu.settings.saving.internal.PreferencePackager
-import ani.dantotsu.settings.saving.internal.wrapBackupEnvelope
 import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
 import ani.dantotsu.util.customAlertDialog
 
 /**
- * One backup and restore path for every screen that offers it.
- *
- * File types: `.ani` is the plain JSON envelope; `.sani` is a 16-byte salt
- * followed by the envelope encrypted with the password (same format as the
- * older Settings > Common export, so those files still restore).
+ * One backup and restore path for every screen that offers it. [BackupFile] is the file itself.
  */
 object BackupRestore {
-
-    /** Backup file contents for [sections]; encrypted when [password] is set. */
-    fun create(sections: Set<BackupSection>, password: CharArray?): ByteArray {
-        val envelope = wrapBackupEnvelope(
-            PreferencePackager.packSections(sections),
-            BuildConfig.VERSION_NAME,
-            System.currentTimeMillis()
-        )
-        if (password == null) return envelope.toByteArray(Charsets.UTF_8)
-        val salt = PreferenceKeystore.generateSalt()
-        return salt + PreferenceKeystore.encryptWithPassword(password, envelope, salt)
-    }
 
     /** Lets the user pick sections, asks for a password when logins are included. */
     fun chooseSections(activity: Activity, onChosen: (Set<BackupSection>, CharArray?) -> Unit) {
@@ -120,25 +100,21 @@ object BackupRestore {
             else apply(activity, json, arrivingPackages, onBeforeRestart)
         }
         when {
-            name.endsWith(".sani") -> passwordDialog(activity, exporting = false) { password ->
+            BackupFile.isEncrypted(name) -> passwordDialog(activity, exporting = false) { password ->
                 if (password == null) return@passwordDialog
-                if (bytes.size <= 16) {
+                if (!BackupFile.canDecrypt(bytes)) {
                     toast(activity.getString(R.string.backup_invalid_file))
                     return@passwordDialog
                 }
                 val json = try {
-                    PreferenceKeystore.decryptWithPassword(
-                        password,
-                        bytes.copyOfRange(16, bytes.size),
-                        bytes.copyOfRange(0, 16)
-                    )
+                    BackupFile.decrypt(bytes, password)
                 } catch (e: Exception) {
                     toast(activity.getString(R.string.backup_wrong_password))
                     return@passwordDialog
                 }
                 applyOrConfirm(json)
             }
-            name.endsWith(".ani") || name.endsWith(".json") ->
+            BackupFile.isPlain(name) ->
                 applyOrConfirm(bytes.toString(Charsets.UTF_8))
             else -> toast(activity.getString(R.string.unknown_file_type))
         }
@@ -158,16 +134,7 @@ object BackupRestore {
             return
         }
         val lines = replaced.joinToString("\n") {
-            "• " + activity.getString(
-                when (it) {
-                    RestoreReplaces.Logins -> R.string.restore_replaces_logins
-                    RestoreReplaces.AppLock -> R.string.restore_replaces_app_lock
-                    RestoreReplaces.Proxy -> R.string.restore_replaces_proxy
-                    RestoreReplaces.ExtensionRepos -> R.string.restore_replaces_repos
-                    RestoreReplaces.Settings -> R.string.restore_replaces_settings
-                    RestoreReplaces.History -> R.string.restore_replaces_history
-                }
-            )
+            "• " + activity.getString(it.label)
         }
         activity.customAlertDialog().apply {
             setTitle(
@@ -224,8 +191,7 @@ object BackupRestore {
     }
 
     /**
-     * Password prompt; asks for it twice when [exporting]. Passwords up to 16 characters are
-     * padded with '0' to 16, as the older export did, so its files decrypt with the same password.
+     * Password prompt; asks for it twice when [exporting].
      */
     fun passwordDialog(
         activity: Activity,
@@ -249,10 +215,7 @@ object BackupRestore {
                 view.repeatLayout.error = activity.getString(R.string.password_different)
                 return false
             }
-            callback(
-                if (text.length <= 16) CharArray(16) { '0' }.also { text.toCharArray(it) }
-                else text.toCharArray()
-            )
+            callback(BackupFile.password(text))
             return true
         }
         activity.customAlertDialog().apply {

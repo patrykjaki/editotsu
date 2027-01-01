@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -280,13 +282,13 @@ private fun MarkName(name: String, wanted: Boolean, unwanted: Boolean) = Text(
 )
 
 @Composable
-fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Search, enter: (() -> Unit)? = null, type: (String) -> Unit) {
+fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, icon: ImageVector = Icons.Search, enter: (() -> Unit)? = null, hidden: Boolean = false, type: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)
     val keys = if (enter == null) Modifier else Modifier.onPreviewKeyEvent { event ->
         (event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown && value.isNotBlank()) enter() }
     }
-    BasicTextField(value, type, modifier.fillMaxWidth().then(keys), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
+    BasicTextField(value, type, modifier.fillMaxWidth().then(keys), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary), visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None) { field ->
         Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), controlShape).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
             Box(Modifier.weight(1f)) {

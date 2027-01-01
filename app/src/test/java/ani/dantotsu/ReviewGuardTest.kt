@@ -216,8 +216,8 @@ class ReviewGuardTest {
 
     @Test
     fun `a backup names the CloudStream plugins too`() {
-        val body = source("settings/saving/internal/PreferencePackager.kt")
-            .substringAfter("private fun installedExtensions()").substringBefore("\n        }")
+        val body = source("settings/saving/internal/BackupParts.kt")
+            .substringAfter("fun installedExtensions()").substringBefore("\n    }")
         assertTrue("PrefName.CloudstreamInstalledPlugins" in body)
     }
 

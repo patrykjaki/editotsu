@@ -14,6 +14,8 @@ internal val WORK_HERE = setOf(
     "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
     // how things look
     "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
+    // what is saved
+    "backup_now", "restore_backup", "AutoBackupInterval", "AutoBackupMaxCopies", "clear_cache",
 )
 
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */

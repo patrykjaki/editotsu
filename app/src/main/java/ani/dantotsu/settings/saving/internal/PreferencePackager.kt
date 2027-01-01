@@ -3,10 +3,7 @@ package ani.dantotsu.settings.saving.internal
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.preference.PreferenceManager
-import ani.dantotsu.cloudstream.CloudstreamInstalledPlugin
 import ani.dantotsu.connections.mal.MALKeystore
-import ani.dantotsu.parsers.novel.NovelExtensionManager
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
@@ -14,9 +11,6 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.ToNumberPolicy
 import com.google.gson.reflect.TypeToken
-import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
-import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
-import java.io.File
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -56,12 +50,12 @@ class PreferencePackager {
             if (BackupSection.Extensions in sections) {
                 prefsMap.putAll(packSourcePrefs())
                 prefsMap[BackupSections.APP_PREFS] = packageOne(
-                    PreferenceManager.getDefaultSharedPreferences(context)
+                    BackupParts.appPrefs(context)
                 ) { BackupSections.keepAppPrefKey(it) }
                 prefsMap[BackupSections.NOVEL_PLUGIN_STORAGE] = packageOne(
                     context.getSharedPreferences(BackupSections.NOVEL_PLUGIN_STORAGE, Context.MODE_PRIVATE)
                 )
-                prefsMap[BackupSections.INSTALLED_EXTENSIONS] = installedExtensions()
+                prefsMap[BackupSections.INSTALLED_EXTENSIONS] = BackupParts.installedExtensions()
                     .mapValues { (_, entry) -> typed(entry) }
             }
             return Gson().toJson(prefsMap.filter { (key, value) -> BackupSections.keepInPayload(key, value.isEmpty()) })
@@ -75,8 +69,7 @@ class PreferencePackager {
             val result = mutableMapOf<String, Map<String, Any>>()
             try {
                 val context = Injekt.get<Application>()
-                val sharedPrefsDir = File(context.filesDir.parent, "shared_prefs")
-                val files = sharedPrefsDir.listFiles { _, name ->
+                val files = BackupParts.settingsFolder(context).listFiles { _, name ->
                     name.startsWith("source_") && name.endsWith(".xml")
                 }
                 files?.forEach { file ->
@@ -90,36 +83,7 @@ class PreferencePackager {
             return result
         }
 
-        private fun installedExtensions(): Map<String, String> {
-            val result = sortedMapOf<String, String>()
-            runCatching {
-                Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value.forEach {
-                    result[it.pkgName] = BackupSections.extensionEntry("anime", it.name, it.versionName)
-                }
-            }
-            runCatching {
-                Injekt.get<MangaExtensionManager>().installedExtensionsFlow.value.forEach {
-                    result[it.pkgName] = BackupSections.extensionEntry("manga", it.name, it.versionName)
-                }
-            }
-            runCatching {
-                Injekt.get<NovelExtensionManager>().installedExtensionsFlow.value.forEach {
-                    result[it.pkgName] = BackupSections.extensionEntry("novel", it.name, it.versionName)
-                }
-            }
-            // Novel plugins are files of the app, not packages; their id takes the package's place.
-            runCatching {
-                Injekt.get<NovelExtensionManager>().lnReaderManager.installedPluginsFlow.value.forEach {
-                    result[it.id] = BackupSections.extensionEntry("novel", it.name, it.version)
-                }
-            }
-            CloudstreamInstalledPlugin.parseList(PrefManager.getVal(PrefName.CloudstreamInstalledPlugins)).forEach {
-                result[it.key] = BackupSections.extensionEntry("cloudstream", it.name, it.version.toString())
-            }
-            return result
-        }
-
-        private fun installedPackages(): Set<String> = installedExtensions().keys
+        private fun installedPackages(): Set<String> = BackupParts.installedExtensions().keys
 
         /**
          * Validates [json] (a versioned envelope or a bare payload) and writes it.
@@ -229,6 +193,7 @@ class PreferencePackager {
                         BackupSections.keepHistoryKey(it, includeDownloadKeys = includeDownloadKeys)
                     }
                     Location.Protected -> packageOne(preferences) { BackupSections.keepProtectedKey(it) } +
+                        BackupParts.loginsKeptElsewhere().mapValues { (_, value) -> typed(value) } +
                         malTokenForBackup(preferences)
                     else -> packageOne(preferences)
                 }
@@ -281,7 +246,7 @@ class PreferencePackager {
                             BackupSections.missingExtensions(backedUp, installedPackages() + arrivingPackages)
                     }
                     location == BackupSections.APP_PREFS -> {
-                        if (!writePrefs(PreferenceManager.getDefaultSharedPreferences(context), prefMap, clear = false)) success = false
+                        if (!writePrefs(BackupParts.appPrefs(context), prefMap, clear = false)) success = false
                     }
                     location == BackupSections.NOVEL_PLUGIN_STORAGE -> {
                         val pref = context.getSharedPreferences(location, Context.MODE_PRIVATE)

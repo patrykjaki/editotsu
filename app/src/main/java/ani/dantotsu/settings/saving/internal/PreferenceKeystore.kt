@@ -9,10 +9,14 @@ import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
 
 //used to encrypt and decrypt json strings on import and export
 class PreferenceKeystore {
     companion object {
+        /** The same as PKCS7 for AES; this name is known to Android and to Java on a computer. */
+        private const val PASSWORD_CIPHER = "AES/CBC/PKCS5Padding"
+
         fun generateKey(alias: String) {
             val keyGenerator =
                 KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
@@ -36,8 +40,7 @@ class PreferenceKeystore {
             salt: ByteArray
         ): ByteArray {
             val secretKey = deriveKeyFromPassword(password, salt)
-            val cipher =
-                Cipher.getInstance("${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}")
+            val cipher = Cipher.getInstance(PASSWORD_CIPHER)
             cipher.init(Cipher.ENCRYPT_MODE, secretKey, IvParameterSpec(ByteArray(16)))
             return cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         }
@@ -48,8 +51,7 @@ class PreferenceKeystore {
             salt: ByteArray
         ): String {
             val secretKey = deriveKeyFromPassword(password, salt)
-            val cipher =
-                Cipher.getInstance("${KeyProperties.KEY_ALGORITHM_AES}/${KeyProperties.BLOCK_MODE_CBC}/${KeyProperties.ENCRYPTION_PADDING_PKCS7}")
+            val cipher = Cipher.getInstance(PASSWORD_CIPHER)
             cipher.init(
                 Cipher.DECRYPT_MODE,
                 secretKey,
@@ -68,7 +70,7 @@ class PreferenceKeystore {
         private fun deriveKeyFromPassword(password: CharArray, salt: ByteArray): SecretKey {
             val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
             val spec = PBEKeySpec(password, salt, 10000, 256)
-            return factory.generateSecret(spec)
+            return SecretKeySpec(factory.generateSecret(spec).encoded, "AES")
         }
 
     }

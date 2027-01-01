@@ -33,6 +33,8 @@ object Icons {
     val Plus by icon("ic_add")
     val Minus by icon("ic_minus")
     val Delete by icon("ic_round_delete_24")
+    val Lock by icon("ic_round_lock_24")
+    val Folder by icon("ic_round_folder_24")
     val Heart by icon("ic_round_favorite_24")
     val HeartOutline by icon("ic_round_favorite_border_24")
     val Play by icon("ic_round_play_circle_24")

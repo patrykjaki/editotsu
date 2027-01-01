@@ -77,6 +77,7 @@ enum class Part(val label: Int, val icon: ImageVector) {
     PLAYER(R.string.settings_player, Icons.Play),
     EXTENSIONS(R.string.extensions, Icons.Extension),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
+    DATA(R.string.label_data_storage, Icons.Folder),
     ABOUT(R.string.about, Icons.Info),
 }
 
@@ -142,6 +143,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.PLAYER -> SettingRows(PlayerScreen)
             Part.EXTENSIONS -> Unit
             Part.ACCOUNT -> AccountPart(state)
+            Part.DATA -> SettingRows(DataHere)
             Part.ABOUT -> About()
         }
     }
@@ -185,8 +187,6 @@ private fun Appearance(state: AppState) {
     SettingRows(LooksScreen)
 }
 
-/** One dot for each theme, in its main colour. The name of the chosen one, or of the one under the mouse, stands beside them. */
-@OptIn(ExperimentalLayoutApi::class)
 /** A theme out of any colour. Until there is one it shows that it could be all of them. */
 @Composable
 private fun OwnColour(look: Look, dark: Boolean, choose: (Int) -> Unit) {
@@ -203,6 +203,8 @@ private fun OwnColour(look: Look, dark: Boolean, choose: (Int) -> Unit) {
     if (opens) ColourSheet(name, Color(now ?: PrefManager.getVal(PrefName.CustomThemeInt)), clear = false, { opens = false }) { choose(it.toArgb()) }
 }
 
+/** One dot for each theme, in its main colour. The name of the chosen one, or of the one under the mouse, stands beside them. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Themes(look: Look, choose: (String) -> Unit) {
     val dark = look.isDark()

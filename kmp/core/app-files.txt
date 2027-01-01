@@ -1,5 +1,6 @@
 ani/dantotsu/GenreAge.kt
 ani/dantotsu/Network.kt
+ani/dantotsu/cloudstream/CloudstreamModels.kt
 ani/dantotsu/connections/PendingDeletion.kt
 ani/dantotsu/connections/PendingProgressStore.kt
 ani/dantotsu/connections/PendingProgressUpdate.kt
@@ -191,6 +192,9 @@ ani/dantotsu/sections/SectionOrder.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt
 ani/dantotsu/settings/RepositoryAddress.kt
+ani/dantotsu/settings/data/AutoBackupPolicy.kt
+ani/dantotsu/settings/data/BackupFile.kt
+ani/dantotsu/settings/data/StorageFormat.kt
 ani/dantotsu/settings/paging/AvailableExtensionMeta.kt
 ani/dantotsu/settings/rows/Rows.kt
 ani/dantotsu/settings/rows/SettingsIndex.kt
@@ -200,8 +204,12 @@ ani/dantotsu/settings/saving/PrefManager.kt
 ani/dantotsu/settings/saving/Preferences.kt
 ani/dantotsu/settings/saving/SharedPreferenceLiveData.kt
 ani/dantotsu/settings/saving/StringIdSets.kt
+ani/dantotsu/settings/saving/internal/BackupFormat.kt
+ani/dantotsu/settings/saving/internal/BackupSections.kt
 ani/dantotsu/settings/saving/internal/Compat.kt
 ani/dantotsu/settings/saving/internal/PreferenceInternal.kt
+ani/dantotsu/settings/saving/internal/PreferenceKeystore.kt
+ani/dantotsu/settings/saving/internal/PreferencePackager.kt
 ani/dantotsu/settings/screens/PlayerScreen.kt
 ani/dantotsu/settings/screens/ReaderScreen.kt
 ani/dantotsu/torrent/BatchEpisode.kt

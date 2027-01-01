@@ -1,5 +1,6 @@
 package ani.dantotsu.settings.data
 
+import ani.dantotsu.R
 import ani.dantotsu.settings.saving.internal.Location
 
 /**
@@ -52,3 +53,12 @@ fun selectBackupsToPrune(
     if (backups.size <= keep) return emptyList()
     return backups.sortedBy { it.lastModified }.take(backups.size - keep)
 }
+
+/** The words for each index of [autoBackupIntervalHours]. */
+val AUTO_BACKUP_INTERVALS = listOf(
+    R.string.auto_backup_interval_off, R.string.auto_backup_interval_6h, R.string.auto_backup_interval_12h,
+    R.string.auto_backup_interval_24h, R.string.auto_backup_interval_48h, R.string.auto_backup_interval_weekly,
+)
+
+/** How many backups can be kept. */
+val AUTO_BACKUP_COPIES = intArrayOf(1, 2, 3, 5)

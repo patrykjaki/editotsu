@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.settings.saving.internal.BackupParts
 import ani.dantotsu.settings.screens.SettingsScreens
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.PrefManager
@@ -143,8 +145,11 @@ fun AppState.accountActions(): List<Triple<String, String, () -> Unit>> {
 interface WindowSystem {
     fun copy(words: String)
 
-    /** Files whose names end with [ending], chosen by the person; empty when they changed their mind. */
-    suspend fun chooseFiles(ending: String): List<File>
+    /** Files whose names end with one of [endings], chosen by the person; empty when they changed their mind. */
+    suspend fun chooseFiles(vararg endings: String): List<File>
+
+    /** Where the person wants a file, called [name] unless they say otherwise; null when they changed their mind. */
+    suspend fun saveFile(name: String): File?
 
     /** For a mouse that is in the way. */
     val noPointer: PointerIcon
@@ -157,11 +162,16 @@ interface WindowSystem {
 private object JavasWindows : WindowSystem {
     override fun copy(words: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(words), null)
 
-    override suspend fun chooseFiles(ending: String): List<File> = FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
+    override suspend fun chooseFiles(vararg endings: String): List<File> = FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
         isMultipleMode = true
-        setFilenameFilter { _, name -> name.endsWith(ending, ignoreCase = true) }
+        setFilenameFilter { _, name -> endings.any { name.endsWith(it, ignoreCase = true) } }
         isVisible = true
     }.files.toList()
+
+    override suspend fun saveFile(name: String): File? = FileDialog(null as java.awt.Frame?, "", FileDialog.SAVE).apply {
+        file = name
+        isVisible = true
+    }.files.firstOrNull()
 
     override val noPointer by lazy { PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "none")) }
     override fun keepAwake(on: Boolean) = Windows.keepAwake(on)
@@ -185,9 +195,11 @@ fun startApp(folder: File = dataFolder()) {
     listOf("macos.metal", "windows.direct3D").forEach { System.setProperty("skiko.rendering.${it}SynchronousLiveResize", "true") }
     folder.onlyForMe()
     AndroidLayer.start(folder)
-    SettingsScreens.all = listOf(LooksScreen) + SettingsScreens.all
+    SettingsScreens.all = listOf(LooksScreen, DataHere) + SettingsScreens.all
     // Windows lie beside each other here: a click into another one doesn't mean that nobody watches anymore.
     if (!PrefManager.contains(PrefName.FocusPause)) PrefManager.setVal(PrefName.FocusPause, false)
+    BackupParts.logins = { Anilist.token?.takeIf { it.isNotEmpty() }?.let { mapOf(PrefName.AnilistToken.name to it) }.orEmpty() }
+    Backups.start(folder)
     // In the background: the window doesn't wait for them.
     thread(name = "extensions", isDaemon = true) {
         Extensions.start(folder.resolve("extensions"))

@@ -43,6 +43,13 @@ class JavaSharedPreferences(
 ) : SharedPreferences {
     companion object {
         private val logger = KotlinLogging.logger {}
+
+        /** Editotsu: what kind of value is saved stands beside it, as on Android. Everything is text in the file. */
+        private const val KIND = "editotsu-kind/"
+
+        /** Editotsu: the kind of a value that was saved before kinds were. */
+        @Volatile
+        var kindOf: (String) -> Class<*>? = { null }
     }
 
     sealed class Action {
@@ -78,8 +85,35 @@ class JavaSharedPreferences(
 
     private val listeners = mutableMapOf<SharedPreferences.OnSharedPreferenceChangeListener, (String) -> Unit>()
 
-    // TODO: 2021-05-29 Need to find a way to get this working with all pref types
-    override fun getAll(): MutableMap<String, *> = preferences.keys.associateWith { preferences.getStringOrNull(it) }.toMutableMap()
+    // Editotsu: with the kinds they were saved as; a set is one value, not one for each thing in it.
+    override fun getAll(): MutableMap<String, *> =
+        synchronized(properties) {
+            val keys = preferences.keys.filter { !it.startsWith(KIND) }.toSet()
+            val sets = keys.filter { it.endsWith(".size") }.map { it.removeSuffix(".size") }.filter { it !in keys && isSet(it, keys) }
+            val parts = sets.flatMap { set -> keys.filter { it.startsWith("$set.") && (it.endsWith(".size") || it.substringAfterLast('.').toIntOrNull() != null) } }.toSet()
+            val all = mutableMapOf<String, Any?>()
+            (keys - parts).forEach { all[it] = typed(it) }
+            sets.forEach { all[it] = HashSet(getStringSet(it, emptySet()).orEmpty()) }
+            all
+        }
+
+    private fun isSet(key: String, keys: Set<String>): Boolean {
+        val size = preferences.getStringOrNull("$key.size")?.toIntOrNull() ?: return false
+        return (0 until size).all { "$key.$it" in keys }
+    }
+
+    private fun typed(key: String): Any? {
+        val text = preferences.getStringOrNull(key) ?: return null
+        val kind = preferences.getStringOrNull(KIND + key) ?: kindOf(key)?.simpleName?.lowercase()
+        return when (kind) {
+            "boolean" -> text.toBooleanStrictOrNull()
+            "int", "integer" -> text.toIntOrNull()
+            "long" -> text.toLongOrNull()
+            "float" -> text.toFloatOrNull()
+            null -> text.toBooleanStrictOrNull()
+            else -> null
+        } ?: text
+    }
 
     override fun getString(
         key: String,
@@ -126,7 +160,7 @@ class JavaSharedPreferences(
         defValue: Boolean,
     ): Boolean = preferences.getBoolean(key, defValue)
 
-    override fun contains(key: String): Boolean = key in preferences.keys
+    override fun contains(key: String): Boolean = key in preferences.keys || "$key.size" in preferences.keys
 
     private fun notify(key: String) {
         listeners.forEach { (_, listener) ->
@@ -140,6 +174,8 @@ class JavaSharedPreferences(
     ) {
         when (action) {
             is Action.Add -> {
+                if (action.value is Set<*>) preferences.remove(KIND + action.key)
+                else preferences.putString(KIND + action.key, action.value.javaClass.simpleName.lowercase())
                 when (val value = action.value) {
                     is Set<*> -> {
                         saveAction(Action.Remove(action.key), shouldNotify = false)
@@ -177,6 +213,7 @@ class JavaSharedPreferences(
 
             is Action.Remove -> {
                 preferences.remove(action.key)
+                preferences.remove(KIND + action.key)
                 /*
                  Set<String> are stored like
                  key.0 = value1
@@ -193,7 +230,7 @@ class JavaSharedPreferences(
             }
 
             Action.Clear -> {
-                val keys = preferences.keys
+                val keys = preferences.keys.filter { !it.startsWith(KIND) }
 
                 preferences.clear()
 

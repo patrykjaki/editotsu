@@ -273,6 +273,12 @@ fun main(args: Array<String>) {
             "square" to Taste(shape = ani.dantotsu.media.CoverShape.SQUARE, size = ani.dantotsu.media.CoverSize.SMALL, titles = false, score = false))) {
             draw("covers-$name", 1180, 360, frames = 30) { CompositionLocalProvider(LocalTaste provides taste) { Column { CoverRow("Recently updated", some, "x", { _, _ -> }) } } }
         }
+        state.settingsPart = Part.DATA
+        draw("data", 1180, 800, frames = 20) { SettingsPage(state) }
+        draw("data-backup", 1180, 800) { SettingsPage(state); BackupSheet {} }
+        val saved = File(args[0]).resolve("Editotsu_2027-01-01.ani").apply { writeBytes(ani.dantotsu.settings.data.BackupFile.create(ani.dantotsu.settings.saving.internal.BackupSection.entries.toSet(), null)) }
+        draw("data-restore", 1180, 800) { SettingsPage(state); RestoreSheet(saved) {} }
+        saved.delete()
         state.settingsPart = Part.PLAYER
         draw("player-options", 1180, 3900, frames = 20) { SettingsPage(state) }
         draw("player-options-win", 1180, 1500, system = "windows", frames = 20) { SettingsPage(state) }
