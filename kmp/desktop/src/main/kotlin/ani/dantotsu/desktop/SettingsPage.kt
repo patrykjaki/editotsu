@@ -205,9 +205,8 @@ fun Divider() {
     })
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Appearance(state: AppState) {
+internal fun ThemeChoices(state: AppState) {
     val look = state.look
     val names = listOf(R.string.theme_mode_auto, R.string.theme_mode_light, R.string.theme_mode_dark)
     Group {
@@ -221,6 +220,12 @@ private fun Appearance(state: AppState) {
             Line(text(R.string.oled_theme_variant)) { Toggle(look.black) { state.change(look.copy(black = it)) } }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Appearance(state: AppState) {
+    ThemeChoices(state)
     Group {
         Line(text(R.string.player_scale_zoom), Icons.Search) {
             Steps("${(state.zoom * 100).roundToInt()} %", state.zoom > 0.71f, state.zoom < 1.79f) { state.zoomBy(if (it > 0) 1.1f else 1 / 1.1f) }
@@ -321,6 +326,15 @@ private fun DrawScope.smallWindow(colors: ColorScheme) {
 }
 
 @Composable
+internal fun NotificationChoice(state: AppState) {
+    Group {
+        Line(text(R.string.settings_section_notifications), Icons.Alerts) {
+            if (state.askingAlerts) Working(24.dp) else Toggle(state.systemAlerts, state::changeSystemAlerts)
+        }
+    }
+}
+
+@Composable
 private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Group {
         val account = state.account
@@ -337,11 +351,7 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
     var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
     var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
     var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
-    Group {
-        Line(text(R.string.settings_section_notifications), Icons.Alerts) {
-            if (state.askingAlerts) Working(24.dp) else Toggle(state.systemAlerts, state::changeSystemAlerts)
-        }
-    }
+    NotificationChoice(state)
     Group {
         Line(text(R.string.incognito_mode), Icons.Unseen) {
             Toggle(incognito) { on ->

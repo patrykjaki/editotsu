@@ -203,27 +203,8 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 PrefManager.setCustomVal("desktop_first_start_done", true)
                 showWelcome = false
             }
-            Sheet(rememberSheet(dismiss), {}) {
-                Text("Welcome to Editotsu", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Choose how Editotsu looks on your computer. You can change everything later in Settings.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Choice(
-                    listOf("System", "Light", "Dark"),
-                    state.look.mode,
-                    { mode -> state.change(state.look.copy(mode = mode)) },
-                )
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
-                    Capsule(text(R.string.login_with_anilist), true) {
-                        dismiss()
-                        state.signIn()
-                    }
-                    Capsule("Get started", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
-                        dismiss()
-                    }
-                }
+            Sheet(rememberSheet(dismiss), {}, widest = 660.dp) {
+                FirstStart(state, dismiss)
             }
         }
         if (state.bulk.pending.isNotEmpty()) {

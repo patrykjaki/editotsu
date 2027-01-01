@@ -220,6 +220,19 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
+    if (args.getOrNull(2) == "setup") {
+        state.change(Look(Look.SYSTEM, Look.AUTO, false))
+        draw("setup-system", 620, 540, frames = 12) { FirstStart(state, {}, SetupStep.THEME) }
+        for (mode in listOf(Look.DARK, Look.LIGHT)) {
+            state.change(Look(Look.SYSTEM, mode, false))
+            for (step in SetupStep.entries) {
+                draw("setup-$mode-$step", if (mode == Look.LIGHT) 410 else 620, 540, frames = 12) { FirstStart(state, {}, step) }
+            }
+        }
+        check(state.account == null)
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "cover") {
         val poster = File(args[1], "cover.png").apply { writeBytes(testCover(32)) }
         check(coverFileName(" Rain / Wind: Part 2 ") == "Rain   Wind  Part 2.png")

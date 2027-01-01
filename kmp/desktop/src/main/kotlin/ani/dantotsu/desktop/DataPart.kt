@@ -51,7 +51,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 private const val BACKUP = "backup_now"
-private const val RESTORE = "restore_backup"
+internal const val RESTORE = "restore_backup"
 private const val CLEAR = "clear_cache"
 
 /** The Android app's rows for what is saved, where there is something behind them here. */
