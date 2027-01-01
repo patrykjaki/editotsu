@@ -65,7 +65,7 @@ fun Gestures(state: AppState, content: @Composable () -> Unit) {
             }
         }
     }
-    val pinch = rememberTransformableState { by, _, _ -> if (by != 1f) state.resizeCovers(by) }
+    val pinch = rememberTransformableState { by, _, _ -> if (by != 1f) state.pinch(by) }
     val page = state.opened.isNotEmpty() && !state.onVideo
     Box(
         Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1) }.transformable(pinch, canPan = { false }, enabled = !state.onVideo)

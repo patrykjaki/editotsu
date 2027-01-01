@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +83,14 @@ fun HoverCard(media: Media, mouse: InteractionSource) {
     val inside = remember { MutableInteractionSource() }
     val within by inside.collectIsHoveredAsState()
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(over, within) {
+    // Two fingers are resizing the covers: it would lie in the way and jump about. It comes back when the mouse does.
+    var away by remember { mutableStateOf(false) }
+    if (state.pinching) SideEffect { away = true; shown = false }
+    LaunchedEffect(over, within, away) {
+        if (away) {
+            if (!over && !state.pinching) away = false
+            return@LaunchedEffect
+        }
         delay(if (over || within) RESTS_MS else LEAVES_MS)
         shown = over || within
     }

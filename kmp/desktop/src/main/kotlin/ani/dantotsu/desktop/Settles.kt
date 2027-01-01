@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -114,3 +115,30 @@ suspend fun PagerState.settle(speed: Float, density: Float, calm: Boolean) {
 }
 
 private const val PUSH = 0.15f
+
+/** While the pictures of a row change their size, the one under the mouse stays there and grows around that point. */
+class Hold(private var size: Dp) {
+    private var x = 0f
+    private var held: Pair<Int, Float>? = null
+    var moved = false
+
+    fun at(new: Float) {
+        if (new == x) return
+        x = new
+        held = null
+    }
+
+    fun resized(row: LazyListState, new: Dp, hovered: Boolean) {
+        val grown = new / size
+        size = new
+        if (grown == 1f || !hovered) return
+        val info = row.layoutInfo
+        val from = x - info.beforeContentPadding
+        // Kept as it was at first: worked out anew at every step, rounding would let it creep away.
+        val (index, part) = held ?: info.visibleItemsInfo.lastOrNull { it.offset <= from }
+            ?.let { it.index to ((from - it.offset) / it.size).coerceAtMost(1f) }?.also { held = it } ?: return
+        val wide = info.visibleItemsInfo.firstOrNull()?.size ?: return
+        row.requestScrollToItem(index, (part * wide * grown - from).roundToInt())
+        moved = true
+    }
+}

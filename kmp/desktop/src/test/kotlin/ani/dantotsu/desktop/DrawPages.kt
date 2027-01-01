@@ -228,6 +228,7 @@ fun main(args: Array<String>) {
         }
     }, "png", hard)
     draw("glow", 1180, 780) { Glow(hard.toURI().toString()) }
+    draw("waiting", 1180, 780) { Glow(hard.toURI().toString()); WaitingRows() }
     val dark = File.createTempFile("dark", ".png").apply { deleteOnExit() }
     ImageIO.write(BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB).apply { createGraphics().run { color = Color(70, 45, 95); fillRect(0, 0, 400, 200) } }, "png", dark)
     draw("banner-dark", 900, 460) { Banner(dark.toURI().toString(), BANNER_HEIGHT, rememberLazyListState()) {} }

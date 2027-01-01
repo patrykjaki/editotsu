@@ -126,7 +126,7 @@ fun App(state: AppState, systemSidebar: Boolean) {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize().noticesKeys(), color = MaterialTheme.colorScheme.surface) {
     val fluent = LocalFluent.current
     val behindGlass = rememberHazeState()
     val calm = LocalCalm.current

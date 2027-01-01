@@ -116,7 +116,7 @@ private val arrows = mapOf(
 /** What nothing on the page wanted: the arrows go from cover to cover. */
 fun FocusManager.step(event: KeyEvent): Boolean {
     val way = arrows[event.key]
-    return way != null && !event.isAltPressed && event.type == KeyEventType.KeyDown && moveFocus(way)
+    return way != null && !event.isAltPressed && event.type == KeyEventType.KeyDown && moveFocus(way).also { if (it) goesByKeys = true }
 }
 
 fun AppState.editShown(): Boolean {
@@ -177,6 +177,9 @@ var secretStore: SecretStore? = null
 
 /** Before the first page: the app's folder, its settings, and in the background the extensions. */
 fun startApp(folder: File = dataFolder()) {
+    // The page is drawn together with each step of the window while it is resized. Without this it comes a few steps later: what
+    // is cut off at the side then is still there, and a bigger window has an empty edge. Read once, before the first window.
+    listOf("macos.metal", "windows.direct3D").forEach { System.setProperty("skiko.rendering.${it}SynchronousLiveResize", "true") }
     folder.onlyForMe()
     AndroidLayer.start(folder)
     // In the background: the window doesn't wait for them.

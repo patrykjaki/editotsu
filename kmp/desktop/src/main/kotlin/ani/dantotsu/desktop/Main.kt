@@ -124,7 +124,7 @@ private fun systemsColour() = if (Windows.here) Windows.accent() else MacChrome.
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ApplicationScope.Editotsu() {
+internal fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
@@ -228,7 +228,7 @@ private fun ApplicationScope.Editotsu() {
                 onSubmit = { state.searchAnywhere(it) },
                 onSuggested = state::take,
                 onSwipe = state::swipe,
-                onPinch = { state.resizeCovers(1f + it) },
+                onPinch = { state.pinch(1f + it) },
             )
         }
         focus = LocalFocusManager.current

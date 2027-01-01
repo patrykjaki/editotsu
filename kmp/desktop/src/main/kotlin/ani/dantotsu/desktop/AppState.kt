@@ -7,50 +7,50 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import ani.dantotsu.desktop.player.Mpv
-import ani.dantotsu.desktop.player.Watching
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.syncPendingProgressUpdates
+import ani.dantotsu.connections.ListEntry
 import ani.dantotsu.connections.anilist.AniMangaSearchResults
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.AnilistLogin
 import ani.dantotsu.connections.anilist.AnilistMutations
 import ani.dantotsu.connections.anilist.HomeRail
 import ani.dantotsu.connections.anilist.MixedSearchResults
-import ani.dantotsu.connections.anilist.SearchResults
 import ani.dantotsu.connections.anilist.ScoreFormats
+import ani.dantotsu.connections.anilist.SearchResults
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.connections.anilist.api.ActivityReply
 import ani.dantotsu.connections.anilist.api.FeedResponse
+import ani.dantotsu.connections.anilist.api.MediaRank
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.connections.anilist.userScoreFormat
-import ani.dantotsu.connections.ListEntry
 import ani.dantotsu.connections.syncPendingDeletions
 import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.currContext
+import ani.dantotsu.desktop.player.Mpv
+import ani.dantotsu.desktop.player.Watching
 import ani.dantotsu.foryou.ForYou
+import ani.dantotsu.foryou.ForYouRows
 import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.RankingSearch
-import ani.dantotsu.media.WatchOrder
-import ani.dantotsu.media.WatchOrderItem
-import ani.dantotsu.media.rankingWords
-import ani.dantotsu.media.watchOrders
-import ani.dantotsu.connections.anilist.api.MediaRank
-import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.SearchFilterPolicy
 import ani.dantotsu.media.SearchHistory
 import ani.dantotsu.media.SearchStatePolicy
 import ani.dantotsu.media.Studio
+import ani.dantotsu.media.WatchOrder
+import ani.dantotsu.media.WatchOrderItem
+import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.deleteFromList
+import ani.dantotsu.media.rankingWords
 import ani.dantotsu.media.saveListEntry
 import ani.dantotsu.media.totalProgress
 import ani.dantotsu.media.user.ListSort
 import ani.dantotsu.media.user.UserListFilter
+import ani.dantotsu.media.watchOrders
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -239,6 +239,22 @@ class AppState(private val scope: CoroutineScope) {
     fun resizeCovers(factor: Float) {
         coverSize = (coverSize * factor).coerceIn(0.7f, 1.8f)
         PrefManager.setCustomVal(COVER_SIZE, coverSize)
+    }
+
+    /** Two fingers are changing the size right now. */
+    var pinching by mutableStateOf(false)
+        private set
+    private var pinchEnds: Job? = null
+
+    fun pinch(factor: Float) {
+        coverSize = (coverSize * factor).coerceIn(0.7f, 1.8f)
+        pinching = true
+        pinchEnds?.cancel()
+        pinchEnds = scope.launch {
+            delay(PINCH_ENDS_MS)
+            pinching = false
+            resizeCovers(1f)
+        }
     }
 
     var look by mutableStateOf(Look.saved())
@@ -807,6 +823,7 @@ class AppState(private val scope: CoroutineScope) {
     /** All of them say something about the account: scores, progress, adult titles. */
     private fun forgetPages() {
         home = null
+        homeMedia = null
         listPictures = emptyList()
         LastHome.forget()
         week = null
@@ -850,12 +867,25 @@ class AppState(private val scope: CoroutineScope) {
         if (account != null && tab.needsAccount) loadTab()
     }
 
+    /** What AniList said last about Home; recommendations that come later are only for this one. */
+    private var homeMedia: Map<String, List<Media>>? = null
+
+    /** The lists are shown as soon as they are there. New recommendations take two more long answers, so they follow. */
     fun loadHome(quietly: Boolean = false) = load({ home = it }, quietly) {
+        val media = Anilist.query.initHomePage().takeIf { it.isNotEmpty() } ?: return@load null
+        homeMedia = media
+        val wanted = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))[HomeLayoutDefaults.RECOMMENDED]
+        if (wanted && ForYou.isDue(false)) scope.launch {
+            val rows = attempt { ForYou.refresh()?.let { homeRows(media, it) } } ?: return@launch
+            if (homeMedia === media) home = Load.Done(rows)
+        }
+        homeRows(media, if (wanted) attempt { ForYou.saved() } else null)
+    }
+
+    private fun homeRows(media: Map<String, List<Media>>, picks: ForYouRows?): List<HomeRow> {
         val names = checkNotNull(currContext()).resources.getStringArray(R.array.home_layouts)
         val shown = HomeLayoutDefaults.normalizeVisibility(PrefManager.getVal(PrefName.HomeLayout))
-        val media = Anilist.query.initHomePage().takeIf { it.isNotEmpty() } ?: return@load null
-        val picks = if (shown[HomeLayoutDefaults.RECOMMENDED]) attempt { if (ForYou.isDue(false)) ForYou.refresh() ?: ForYou.saved() else ForYou.saved() } else null
-        HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder)).filter { shown[it] }.flatMap { row ->
+        return HomeLayoutDefaults.normalizeOrder(PrefManager.getVal(PrefName.HomeLayoutOrder)).filter { shown[it] }.flatMap { row ->
             if (row == HomeLayoutDefaults.RECOMMENDED) picks?.let { rows ->
                 listOf(HomeRow(names[row], "recommended", rows.recommended)) + rows.because.map {
                     HomeRow(text(if (it.source.isAnime) R.string.because_you_watched else R.string.because_you_read, it.source.title), "because ${it.source.id}", it.items)
@@ -1088,6 +1118,8 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     private companion object {
+        /** Nobody says when the fingers are gone; without a word from them for this long, they are. */
+        const val PINCH_ENDS_MS = 200L
         const val KEYCHAIN_ANILIST_TOKEN = "anilist_token"
 
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */

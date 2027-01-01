@@ -93,7 +93,7 @@ fun HomePage(state: AppState) {
             if (current.isNotEmpty()) item("current") {
                 val height = (with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.34f).coerceIn(300.dp, 380.dp)
                 Hero(current, "current", list, state, pointed, height, goOn = true) {
-                    Text(it.genres.take(4).joinToString("  •  "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${nextEpisode(it)}  •  ${it.userProgress ?: 0} / ${it.totalProgress() ?: "?"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else item("account") {
                 // Somebody without a banner of their own gets one from what is on their lists.
@@ -116,13 +116,16 @@ fun HomePage(state: AppState) {
 @Composable
 private fun OwnLists(state: AppState, account: Account?, rows: List<HomeRow>) {
     LaunchedEffect(Unit) { state.loadListPictures() }
-    val all = rows.flatMap { it.media }
+    // Not one that is in the banner right above already, if there is another.
+    val above = rows.find { it.key == HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING) }?.media.orEmpty().mapNotNull { it.banner }.toSet()
+    fun behind(found: String?, of: (Media) -> Boolean): String? = found.takeIf { it !in above }
+        ?: rows.asSequence().flatMap { it.media }.filter(of).mapNotNull { it.banner }.firstOrNull { it !in above } ?: found ?: above.firstOrNull()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 12.dp)) {
         val beside = account != null && maxWidth >= 640.dp
         val lists: @Composable (Modifier) -> Unit = { modifier ->
             Row(modifier, Arrangement.spacedBy(12.dp)) {
-                ListTile(Tab.ANIME_LIST, state.listPictures.getOrNull(0) ?: all.firstOrNull { it.anime != null && it.banner != null }?.banner, state, Modifier.weight(1f))
-                ListTile(Tab.MANGA_LIST, state.listPictures.getOrNull(1) ?: all.firstOrNull { it.manga != null && it.banner != null }?.banner, state, Modifier.weight(1f))
+                ListTile(Tab.ANIME_LIST, behind(state.listPictures.getOrNull(0)) { it.anime != null }, state, Modifier.weight(1f))
+                ListTile(Tab.MANGA_LIST, behind(state.listPictures.getOrNull(1)) { it.manga != null }, state, Modifier.weight(1f))
             }
         }
         if (beside) Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {

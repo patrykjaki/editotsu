@@ -12,6 +12,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -111,15 +112,32 @@ val LocalPage = compositionLocalOf<AnimatedVisibilityScope?> { null }
 /** The same for a part of a page that changes by itself. */
 val LocalPart = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
+/** The way of something with this [key] from one page to the next. Null where pages change without it. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun rememberJourney(key: String): SharedTransitionScope.SharedContentState? {
+    val shared = LocalShared.current ?: return null
+    return if (LocalPage.current == null || LocalCalm.current) null else with(shared) { rememberSharedContentState(key) }
+}
+
+/** How much one sees of what belongs to something that travels but stays where it is: nothing while it is away. */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun whileHome(journey: SharedTransitionScope.SharedContentState?): () -> Float {
+    val away = journey?.isMatchFound == true && LocalShared.current?.isTransitionActive == true
+    val shown = animateFloatAsState(if (away) 0f else 1f, if (away) snap() else fading())
+    return { shown.value }
+}
+
 /** The same cover on two pages: it travels and grows from one to the other. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Modifier.travels(key: String): Modifier {
+fun Modifier.travels(key: String, journey: SharedTransitionScope.SharedContentState? = rememberJourney(key)): Modifier {
     val shared = LocalShared.current
     val page = LocalPage.current
-    if (shared == null || page == null || LocalCalm.current) return this
+    if (shared == null || page == null || journey == null || LocalCalm.current) return this
     return with(shared) {
-        this@travels.sharedElement(rememberSharedContentState(key), page, boundsTransform = { _, _ -> moving() })
+        this@travels.sharedElement(journey, page, boundsTransform = { _, _ -> moving() })
     }
 }
 

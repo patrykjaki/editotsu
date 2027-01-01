@@ -89,6 +89,7 @@ import SwiftUI
 struct SidebarView: View {
     let chrome = Chrome.shared
     @FocusState private var searching: Bool
+    @State private var gear = 0
     private let rowHeight: CGFloat = 38
     @Environment(\.accessibilityReduceMotion) private var calm
 
@@ -107,8 +108,9 @@ struct SidebarView: View {
             if let account = chrome.account {
                 HStack(spacing: 2) {
                     accountRow(account.name, account.picture)
-                    Button { chrome.select(Chrome.settingsButton) } label: {
-                        Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(.secondary).frame(width: 36, height: 44).contentShape(.rect)
+                    Button { gear += 1; chrome.select(Chrome.settingsButton) } label: {
+                        Image(systemName: "gearshape").font(.system(size: 15)).foregroundStyle(.secondary)
+                            .modifier(Move(symbol: "gearshape", turn: calm ? 0 : gear)).frame(width: 36, height: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .help("Settings")
@@ -186,7 +188,9 @@ struct SidebarView: View {
             chrome.select(item.id)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: item.symbol).symbolEffect(.bounce, options: .speed(1.2), value: calm ? 0 : chrome.choices[item.id, default: 0]).font(.system(size: 17, weight: .light)).foregroundStyle(.tint).frame(width: 22)
+                Image(systemName: item.symbol).symbolVariant(chosen ? .fill : .none).contentTransition(.symbolEffect(.replace.offUp))
+                    .font(.system(size: 17, weight: .light)).foregroundStyle(.tint)
+                    .modifier(Move(symbol: item.symbol, turn: calm ? 0 : chrome.choices[item.id, default: 0])).frame(width: 22)
                 Text(item.label).font(.system(size: 13, weight: chosen ? .bold : .medium)).transaction { $0.animation = nil }
                 Spacer(minLength: 0)
                 if let count = chrome.counts[item.id], count > 0 {
@@ -199,6 +203,57 @@ struct SidebarView: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// What an icon does when it is chosen: each moves like the thing it shows.
+@available(macOS 26.0, *)
+private struct Move: ViewModifier {
+    let symbol: String
+    /// Goes up by one each time.
+    let turn: Int
+
+    func body(content: Content) -> some View {
+        switch symbol {
+        case let name where name.hasPrefix("bell"):
+            // Rings, hanging from its top.
+            swings(content, from: .top, by: [18, -15, 10, -6])
+        case let name where name.hasPrefix("movieclapper"):
+            // Claps.
+            swings(content, from: .bottomLeading, by: [-16, 5])
+        case let name where name.hasPrefix("books"):
+            content.symbolEffect(.wiggle.left.byLayer, options: .nonRepeating, value: turn)
+        case let name where name.hasPrefix("book"):
+            // Closes halfway and opens again.
+            content.keyframeAnimator(initialValue: 1.0, trigger: turn) { $0.scaleEffect(x: $1, y: 1 + (1 - $1) * 0.12) } keyframes: { _ in
+                CubicKeyframe(0.45, duration: 0.14)
+                SpringKeyframe(1, duration: 0.5, spring: .bouncy(duration: 0.35, extraBounce: 0.2))
+            }
+        case let name where name.hasPrefix("calendar"):
+            // A page is torn off.
+            content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.rotation3DEffect(.degrees($1), axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.6) } keyframes: { _ in
+                CubicKeyframe(-58, duration: 0.15)
+                SpringKeyframe(0, duration: 0.5, spring: .bouncy(duration: 0.35, extraBounce: 0.15))
+            }
+        case "gearshape":
+            // Shrinks, and turns while it grows back.
+            content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.scaleEffect(1 - 0.55 * sin(.pi * min($1, 1))).rotationEffect(.degrees(180 * $1)) } keyframes: { _ in
+                MoveKeyframe(0)
+                SpringKeyframe(1, duration: 0.7, spring: .bouncy(duration: 0.55))
+            }
+        default:
+            // One part after the other: the cards of a stack, two people talking, the house and its door.
+            content.symbolEffect(.bounce.up.byLayer, options: .speed(1.1), value: turn)
+        }
+    }
+
+    private func swings(_ content: Content, from anchor: UnitPoint, by degrees: [Double]) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: turn) { $0.rotationEffect(.degrees($1), anchor: anchor) } keyframes: { _ in
+            KeyframeTrack {
+                for degree in degrees { CubicKeyframe(degree, duration: 0.1) }
+                SpringKeyframe(0, duration: 0.35, spring: .bouncy(duration: 0.3))
+            }
+        }
     }
 }
 

@@ -1,6 +1,8 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -53,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -68,6 +71,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -128,6 +133,10 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
     val hovered by mouse.collectIsHoveredAsState()
     val chrome = LocalChrome.current
     Settles(row, hovered) { row.settle(it, calm) }
+    val hold = remember { Hold(pictures) }
+    SideEffect { hold.resized(row, pictures, hovered) }
+    val pinching = LocalApp.current?.pinching == true
+    LaunchedEffect(pinching) { if (!pinching && hold.moved) { hold.moved = false; row.settle(0f, calm) } }
     val holds = hovered && row.canScrollBackward
     DisposableEffect(holds) {
         if (holds) chrome?.holdSwipe(true)
@@ -135,7 +144,7 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
     }
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
-            besidePanel.hazeSource(behind),
+            besidePanel.hazeSource(behind).pointerInput(hold) { awaitPointerEventScope { while (true) hold.at(awaitPointerEvent(PointerEventPass.Initial).changes.first().position.x) } },
             row,
             contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -164,14 +173,18 @@ fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, m
 /** A few words above a title, or [below] it. An icon says what they are about where the words don't. */
 data class Note(val icon: ImageVector?, val words: String, val below: Boolean = false)
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: Note? = null) {
     val mouse = remember { MutableInteractionSource() }
-    val focused by mouse.collectIsFocusedAsState()
+    val focus by mouse.collectIsFocusedAsState()
+    val focused = focus && goesByKeys
     val light by animateFloatAsState(if (focused) 0.16f else 0f, fading())
     val lean = rememberLean()
     val calm = LocalCalm.current
     val name = "$place ${media.id}"
+    val journey = rememberJourney(name)
+    val home = whileHome(journey)
     val press = pressed(mouse)
     TitleMenu(media, { open(media, name) }) {
         HoverCard(media, mouse)
@@ -188,7 +201,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                 clip = true
                 shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
             }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
-                Cover(media, name, Modifier.fillMaxWidth())
+                Cover(media, name, Modifier.fillMaxWidth(), journey)
                 Box(Modifier.matchParentSize().drawBehind {
                     drawRect(Color.White, alpha = light)
                     // the shine lies where the mouse is
@@ -196,9 +209,10 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                     val shine = (0.22f * lean.amount.value + 0.2f * press()).coerceIn(0f, 1f)
                     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = shine), Color.Transparent), at, size.width * 0.9f))
                 })
-                Count(media, Modifier.align(Alignment.TopStart))
-                Score(media, Modifier.align(Alignment.BottomEnd))
-                if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                // They belong to the picture, so they don't stay around its empty place.
+                Count(media, Modifier.align(Alignment.TopStart).graphicsLayer { alpha = home() })
+                Score(media, Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = home() })
+                if (media.status == text(R.string.status_releasing)) Releasing(Modifier.align(Alignment.BottomStart).padding(8.dp).graphicsLayer { alpha = home() })
             }
             Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
                 note?.takeIf { !it.below }?.let {
@@ -211,12 +225,13 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun Cover(media: Media, name: String, modifier: Modifier = Modifier) = AsyncImage(
+fun Cover(media: Media, name: String, modifier: Modifier = Modifier, journey: SharedTransitionScope.SharedContentState? = rememberJourney(name)) = AsyncImage(
     // One size everywhere, so a cover that travels to another page is already there when it arrives.
     picture(media.cover, 460, 657),
     contentDescription = null, // the title is written next to it
-    modifier = modifier.travels(name).aspectRatio(COVER_RATIO).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    modifier = modifier.travels(name, journey).aspectRatio(COVER_RATIO).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh),
     contentScale = ContentScale.Crop,
 )
 
@@ -297,9 +312,11 @@ fun WaitingRows() {
     val strength = if (LocalCalm.current) 0.7f else {
         rememberInfiniteTransition().animateFloat(0.4f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse)).value
     }
-    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    Column(Modifier.graphicsLayer { alpha = strength }) {
-        Box(Modifier.fillMaxWidth().height(BANNER_HEIGHT).fadesDown(0f to 1f, 1f to 0f).background(color))
+    // Each is as light as it gets by itself: on a layer of their own such thin colours would be rounded into stripes.
+    val ink = MaterialTheme.colorScheme.onSurface
+    val color = ink.copy(alpha = 0.08f * strength)
+    Column {
+        Box(Modifier.fillMaxWidth().height(BANNER_HEIGHT).drawBehind { washDown(ink, 0.08f * strength) })
         Box(Modifier.padding(start = pageStart, top = 28.dp, bottom = 12.dp).size(180.dp, 22.dp).background(color, RoundedCornerShape(8.dp)))
         // Past the edge like the real row; squeezed in, those that don't fit would lie on each other.
         Row(Modifier.padding(start = pageStart).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

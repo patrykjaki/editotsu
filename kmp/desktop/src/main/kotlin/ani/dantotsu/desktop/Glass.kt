@@ -1,6 +1,5 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,7 +12,6 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -245,17 +243,5 @@ fun Modifier.fadesDown(vararg strength: Pair<Float, Float>): Modifier {
             drawContent()
             drawContext.canvas.nativeCanvas.drawRect(Rect.makeWH(size.width, size.height), mask)
         }
-    }
-}
-
-/**
- * The colours of a picture, spread softly behind the page and strongest at its top. Glass has something to show then. A pale picture would
- * only make the page grey and hard to read, so the colours are strengthened and, in the dark theme, kept dark.
- */
-@Composable
-fun Glow(address: String?, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
-    Crossfade(address, modifier.fillMaxSize(), tween(900)) {
-        SoftColors(it, Modifier.fillMaxSize(), if (dark) 0.34f else 0.2f, left = 0.35f, saturation = 1.5f, light = if (dark) 0.5f else 1f)
     }
 }
