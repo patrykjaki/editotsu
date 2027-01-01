@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -28,6 +30,9 @@ sealed class Sidebar
     const double Wide = 240;
     const double Narrow = 48;
 
+    /// <summary>The number of the settings' row, as in Frame.kt.</summary>
+    const int Settings = -4;
+
     readonly nint window;
     readonly Listener say;
     readonly DesktopWindowXamlSource source;
@@ -36,10 +41,12 @@ sealed class Sidebar
     readonly Mica mica = new();
     readonly Grid root;
     readonly NavigationView view;
-    readonly AutoSuggestBox search = new() { QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8) };
+    // What was typed stays while the arrows go through the suggestions: those are pictures with words, and no text for the field.
+    readonly AutoSuggestBox search = new() { QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
     readonly StackPanel head;
     readonly Button back;
-    readonly Button fold;
+    readonly Button more;
+    string[] names = ["", "", "", "", "", ""];
     readonly Dictionary<int, NavigationViewItem> rows = [];
     readonly Dictionary<int, int> counts = [];
     int selected = -1;
@@ -57,9 +64,13 @@ sealed class Sidebar
         var frame = Win32Interop.GetWindowIdFromWindow(window);
         source.Initialize(frame);
 
-        search.QuerySubmitted += (_, e) => say(Word.Sent, text: e.QueryText);
+        search.TextChanged += (_, e) => { if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput) say(Word.Typed, text: search.Text); };
+        // 1: nothing was typed, the field was only gone to.
+        search.GotFocus += (_, _) => say(Word.Typed, 1, search.Text);
+        search.LostFocus += (_, _) => say(Word.Left);
+        search.QuerySubmitted += (_, e) => { if (e.ChosenSuggestion is FrameworkElement { Tag: int taken }) say(Word.Taken, taken, suggested.ToString()); else say(Word.Sent, text: e.QueryText); };
         back = HeadButton("\uE72B", () => say(Word.Back));
-        fold = HeadButton("\uE700", () => say(Word.Fold));
+        more = HeadButton("\uE712", () => Menu().ShowAt(more));
         // The field is not given to the view as its own: that empties the list for a moment whenever it comes or goes.
         head = new StackPanel { Children = { FirstRow(), search } };
         view = new NavigationView
@@ -112,7 +123,8 @@ sealed class Sidebar
             case Order.Count: counts[number] = int.Parse(text); Badge(number); break;
             case Order.Select: selected = number; Mark(); break;
             case Order.Back: back.IsEnabled = view.IsBackEnabled = number != 0; break;
-            case Order.Dark: Paint(number != 0); break;
+            case Order.Dark: dark = number != 0; Paint(); break;
+            case Order.Tint: Tint(number, black: text.Length > 0); break;
             case Order.Focus:
                 source.NavigateFocus(new XamlSourceFocusNavigationRequest(number != 0 ? XamlSourceFocusNavigationReason.Last : XamlSourceFocusNavigationReason.First));
                 break;
@@ -120,6 +132,8 @@ sealed class Sidebar
                 source.NavigateFocus(new XamlSourceFocusNavigationRequest(XamlSourceFocusNavigationReason.Programmatic));
                 search.Focus(FocusState.Keyboard);
                 break;
+            case Order.Words: if (search.Text != text) search.Text = text; break;
+            case Order.Suggest: suggested = number; Suggest(text); break;
         }
     }
 
@@ -145,17 +159,20 @@ sealed class Sidebar
         view.IsBackButtonVisible = open ? NavigationViewBackButtonVisible.Collapsed : NavigationViewBackButtonVisible.Visible;
         view.IsPaneToggleButtonVisible = !open && canOpen;
         view.IsPaneOpen = open;
-        ShowSearchRow();
+        ShowRows();
     }
 
-    void ShowSearchRow()
+    /// <summary>The field and the menu have them as well, but only the wide sidebar has those.</summary>
+    void ShowRows()
     {
-        if (rows.TryGetValue(searchRow, out var row)) row.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var number in new[] { searchRow, Settings })
+            if (rows.TryGetValue(number, out var row)) row.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    void Name(string[] names)
+    void Name(string[] given)
     {
-        foreach (var (button, name) in new[] { (back, names[0]), (fold, names[1]) })
+        names = given;
+        foreach (var (button, name) in new[] { (back, names[0]), (more, names[1]) })
         {
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
@@ -163,7 +180,73 @@ sealed class Sidebar
         search.PlaceholderText = names[2];
     }
 
-    /// <summary>One row a line: its number, its icon and its name. An empty line begins a new group.</summary>
+    /// <summary>A new one each time: opened a second time, the same menu no longer hears the mouse.</summary>
+    MenuFlyout Menu() => new()
+    {
+        Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
+        Items =
+        {
+            Entry(names[3], "\uE713", "Ctrl+,", () => say(Word.Chosen, Settings)),
+            Entry(names[4], "\uE700", "", () => say(Word.Fold)),
+            new MenuFlyoutSeparator(),
+            Entry(names[5], "\uE946", "", () => say(Word.About)),
+        },
+    };
+
+    static MenuFlyoutItem Entry(string name, string glyph, string keys, Action press)
+    {
+        var entry = new MenuFlyoutItem { Text = name, Icon = new FontIcon { Glyph = glyph }, KeyboardAcceleratorTextOverride = keys };
+        entry.Click += (_, _) => press();
+        return entry;
+    }
+
+    /// <summary>The number of the list that is shown. Java wants it back with what is taken from it, as it may have a newer one by then.</summary>
+    int suggested;
+
+    /// <summary>One suggestion a line: its icon, its name, what it is, and the address of its cover. The last two can be empty.</summary>
+    void Suggest(string text)
+    {
+        var list = text.Length == 0 ? [] : text.Split('\n').Select((line, at) => Suggestion(line.Split('\t'), at)).ToList();
+        search.ItemsSource = list;
+        search.IsSuggestionListOpen = list.Count > 0 && search.FocusState != FocusState.Unfocused;
+    }
+
+    static Grid Suggestion(string[] parts, int at)
+    {
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        words.Children.Add(new TextBlock { Text = parts[1], TextTrimming = TextTrimming.CharacterEllipsis });
+        if (parts[2].Length > 0) words.Children.Add(new TextBlock { Text = parts[2], FontSize = 12, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis });
+        FrameworkElement picture = Picture(parts[3]) is { } cover
+            ? new Border { Height = 46, CornerRadius = new CornerRadius(4), Background = new ImageBrush { ImageSource = cover, Stretch = Stretch.UniformToFill } }
+            : new FontIcon { Height = 32, Glyph = Glyph(parts[0]), FontSize = 14 };
+        picture.Width = 32;
+        var row = new Grid { Tag = at, ColumnSpacing = 10, Padding = new Thickness(0, 4, 0, 4) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(words, 1);
+        row.Children.Add(picture);
+        row.Children.Add(words);
+        AutomationProperties.SetName(row, parts[1]);
+        return row;
+    }
+
+    static string Glyph(string number) => ((char)int.Parse(number)).ToString();
+
+    /// <summary>Null without an address, or with one that isn't any.</summary>
+    static BitmapImage? Picture(string address) => Uri.TryCreate(address, UriKind.Absolute, out var place) ? new(place) { DecodePixelWidth = 64 } : null;
+
+    /// <summary>A round picture in the place of a row's icon.</summary>
+    static ImageIcon Face(ImageSource picture)
+    {
+        const float size = 20;
+        var icon = new ImageIcon { Source = picture, Width = size, Height = size };
+        var visual = ElementCompositionPreview.GetElementVisual(icon);
+        var half = new Vector2(size / 2);
+        visual.Clip = visual.Compositor.CreateRectangleClip(0, 0, size, size, half, half, half, half);
+        return icon;
+    }
+
+    /// <summary>One row a line: its number, its icon, its name, and the address of a picture if it has one. An empty line begins a new group.</summary>
     void List(IList<object> list, string text)
     {
         foreach (var gone in list.OfType<NavigationViewItem>()) rows.Remove((int)gone.Tag);
@@ -173,12 +256,12 @@ sealed class Sidebar
             if (line.Length == 0) { list.Add(new NavigationViewItemSeparator()); continue; }
             var parts = line.Split('\t');
             var number = int.Parse(parts[0]);
-            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = new FontIcon { Glyph = ((char)int.Parse(parts[1])).ToString() } };
+            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : new FontIcon { Glyph = Glyph(parts[1]) } };
             rows[number] = row;
             list.Add(row);
             Badge(number);
         }
-        ShowSearchRow();
+        ShowRows();
         Mark();
     }
 
@@ -189,7 +272,20 @@ sealed class Sidebar
 
     void Mark() => view.SelectedItem = rows.GetValueOrDefault(selected);
 
-    void Paint(bool dark)
+    bool dark = true;
+    (int, bool)? tinted;
+
+    /// <summary>The theme's colour. A black theme has nothing shining through.</summary>
+    void Tint(int colour, bool black)
+    {
+        if (tinted == (colour, black)) return;
+        tinted = (colour, black);
+        App.Accent(Windows.UI.Color.FromArgb(255, (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour));
+        source.SystemBackdrop = black ? null : mica;
+        root.Background = black ? new SolidColorBrush(Colors.Black) : null;
+    }
+
+    void Paint()
     {
         root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         mica.Dark = dark;
@@ -225,13 +321,13 @@ sealed class Sidebar
         return true;
     }
 
-    /// <summary>Back, our icon, the name and the button that folds, in one row.</summary>
+    /// <summary>Back, our icon, the name and the menu, in one row.</summary>
     Grid FirstRow()
     {
         var name = new TextBlock { Text = "Editotsu", VerticalAlignment = VerticalAlignment.Center };
         var icon = new Image { Width = 20, Height = 20, Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "icon.png"))) };
         var grid = new Grid { Height = 44, Margin = new Thickness(4, 0, 4, 0), ColumnSpacing = 8 };
-        FrameworkElement[] row = [back, icon, name, fold];
+        FrameworkElement[] row = [back, icon, name, more];
         for (var i = 0; i < row.Length; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = row[i] == name ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
@@ -262,7 +358,7 @@ sealed class Sidebar
         var scale = xaml.RasterizationScale;
         Windows.Graphics.RectInt32 Pixels(Windows.Foundation.Rect at) => new((int)(at.X * scale), (int)(at.Y * scale), (int)(at.Width * scale), (int)(at.Height * scale));
         var buttons = width == 0 ? [] : wide
-            ? new[] { back, fold }.Where(it => it.ActualWidth > 0).Select(it => Pixels(it.TransformToVisual(null).TransformBounds(new(0, 0, it.ActualWidth, it.ActualHeight)))).ToArray()
+            ? new[] { back, more }.Where(it => it.ActualWidth > 0).Select(it => Pixels(it.TransformToVisual(null).TransformBounds(new(0, 0, it.ActualWidth, it.ActualHeight)))).ToArray()
             : [Pixels(new(0, 0, Narrow, Narrow))];
         if (buttons.SequenceEqual(given)) return;
         given = buttons;
