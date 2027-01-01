@@ -80,7 +80,7 @@ val macChrome by tasks.registering(Exec::class) {
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
     commandLine(
         "xcrun", "swiftc", "-O", "-emit-library", "-parse-as-library", "-module-name", "MacChrome",
-        "-target", "arm64-apple-macos14.0", "-o", library.get().asFile.path,
+        "-target", "arm64-apple-macos26.0", "-o", library.get().asFile.path,
     )
     args(sources.files.sorted())
 }
@@ -131,6 +131,8 @@ compose.desktop.application {
         packageVersion = "2.0.0"
         macOS {
             bundleID = "ani.editotsu.desktop"
+            // Before that there is no Liquid Glass, and the window would be one for another system. macOS says so itself.
+            minimumSystemVersion = "26.0"
             iconFile = macFiles.map { it.file("Editotsu.icns") }
             // AniList's sign-in page comes back through the first link; the others are on web pages that offer a repository.
             infoPlist {
