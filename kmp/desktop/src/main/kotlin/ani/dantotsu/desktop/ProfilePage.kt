@@ -135,6 +135,11 @@ private fun Follows(profile: Profile, state: AppState) = FlowRow(Modifier.arrive
     val browser = LocalUriHandler.current
     profile.followers?.let { Text("%,d %s".format(it, text(R.string.followers).lowercase()), color = quiet) }
     profile.following?.let { Text("%,d %s".format(it, text(R.string.following).lowercase()), color = quiet) }
+    GlassButton({
+        val link = user.siteUrl?.takeIf(String::isNotBlank) ?: "https://anilist.co/user/${user.name.orEmpty()}"
+        windowSystem.copy(link)
+        ani.dantotsu.snackString(text(R.string.copied_to_clipboard))
+    }) { Text(text(R.string.share)) }
     if (state.account != null && user.id != Anilist.userid) {
         var working by remember { mutableStateOf(false) }
         // Read again after each answer; the user object itself changes.

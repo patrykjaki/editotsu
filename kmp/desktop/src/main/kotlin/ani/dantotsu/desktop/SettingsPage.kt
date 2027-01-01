@@ -72,13 +72,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.comments.CommentsOptIn
+import ani.dantotsu.okHttpClient
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.screens.PlayerScreen
 import ani.dantotsu.settings.screens.ReaderScreen
+import ani.dantotsu.snackString
 import coil3.compose.AsyncImage
+import eu.kanade.tachiyomi.network.GET
+import eu.kanade.tachiyomi.network.awaitSuccess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Switch
 import kotlin.math.roundToInt
+
+internal const val SYSTEM_NOTIFICATIONS_KEY = "desktop_system_notifications"
 
 /** Only what already does something here. */
 enum class Part(val label: Int, val icon: ImageVector) {
@@ -308,16 +323,43 @@ private fun DrawScope.smallWindow(colors: ColorScheme) {
 }
 
 @Composable
-private fun AccountPart(state: AppState) = Group {
-    val account = state.account
-    if (account == null) Line("AniList") { Capsule(text(R.string.login_with_anilist), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { state.signIn() } }
-    else Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        AsyncImage(picture(account.picture, 128, 128), null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-        Column(Modifier.weight(1f)) {
-            Text(account.name, style = MaterialTheme.typography.titleMedium)
-            Text("AniList", color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Group {
+        val account = state.account
+        if (account == null) Line("AniList") { Capsule(text(R.string.login_with_anilist), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { state.signIn() } }
+        else Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            AsyncImage(picture(account.picture, 128, 128), null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+            Column(Modifier.weight(1f)) {
+                Text(account.name, style = MaterialTheme.typography.titleMedium)
+                Text("AniList", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
         }
-        Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
+    }
+    var systemAlerts by remember { mutableStateOf(PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, true)) }
+    var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
+    var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
+    Group {
+        Line(text(R.string.nav_notifications)) {
+            Switch(checked = systemAlerts, onCheckedChange = { on ->
+                systemAlerts = on
+                PrefManager.setCustomVal(SYSTEM_NOTIFICATIONS_KEY, on)
+            })
+        }
+        Divider()
+        Line("Incognito mode") {
+            Switch(checked = incognito, onCheckedChange = { on ->
+                incognito = on
+                PrefManager.setVal(PrefName.Incognito, on)
+            })
+        }
+        Divider()
+        Line(text(R.string.comments)) {
+            Switch(checked = commentsOn, onCheckedChange = { on ->
+                commentsOn = on
+                CommentsOptIn.setEnabled(on)
+            })
+        }
     }
 }
 
@@ -331,11 +373,46 @@ private val disclaimer = listOf(
 @Composable
 private fun About() {
     val browser = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     var reading by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val currentVersion = System.getProperty("jpackage.app-version") ?: "2.0.0"
     Group {
         Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             Text("Editotsu", style = MaterialTheme.typography.headlineMedium)
-            System.getProperty("jpackage.app-version")?.let { Text(text(R.string.version_current, it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(text(R.string.version_current, currentVersion), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Divider()
+        Line("Updates") {
+            val found = updateInfo
+            if (found != null) {
+                Capsule("Open ${found.first}", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { browser.openUri(found.second) }
+            } else {
+                Capsule(if (checking) "Checking…" else "Check for updates", !checking) {
+                    checking = true
+                    scope.launch {
+                        val latest = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val body = okHttpClient.newCall(GET("https://api.github.com/repos/patrykjaki/editotsu/releases/latest")).awaitSuccess().use { it.body.string() }
+                                val obj = Json.parseToJsonElement(body).jsonObject
+                                val tag = obj["tag_name"]?.jsonPrimitive?.content.orEmpty()
+                                val url = obj["html_url"]?.jsonPrimitive?.content ?: "https://github.com/patrykjaki/editotsu/releases"
+                                tag to url
+                            }.getOrNull()
+                        }
+                        checking = false
+                        if (latest == null || latest.first.isBlank()) {
+                            snackString(text(R.string.failed_to_load))
+                        } else if (latest.first.removePrefix("v") == currentVersion.removePrefix("v")) {
+                            snackString("You're up to date ($currentVersion)")
+                        } else {
+                            updateInfo = latest
+                            snackString("Update available: ${latest.first}")
+                        }
+                    }
+                }
+            }
         }
         Divider()
         Link("GitHub") { browser.openUri("https://github.com/patrykjaki/editotsu") }

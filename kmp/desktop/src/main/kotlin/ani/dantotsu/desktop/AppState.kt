@@ -989,6 +989,7 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     private suspend fun checkSystemAlerts() {
+        if (!PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, true)) return
         val ctx = currContext() ?: return
         val page = attempt { Anilist.query.getNotifications(1, resetNotification = false) } ?: return
         val list = page.data?.page?.notifications.orEmpty()
