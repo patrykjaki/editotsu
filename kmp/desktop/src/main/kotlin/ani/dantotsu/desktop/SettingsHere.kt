@@ -17,12 +17,15 @@ internal val WORK_HERE = setOf(
     "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
     // what is saved
     "backup_now", "restore_backup", "AutoBackupInterval", "AutoBackupMaxCopies", "clear_cache",
+    // where things come from
+    "NSFWExtension", "SkipExtensionIcons", "TorrentEnabled", OWN_REPOSITORIES, PLAY_OWN, "TorrentEncryption", "TorrentDownloadSpeedLimit", "TorrentUploadSpeedLimit", "TorrentMaxConnections", "TorrentPort",
+    "TorrentDisableUtp", "DohProvider", USER_AGENT, "EnableSocks5Proxy", PROXY,
 )
 
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */
 internal val ONLY_ON_PHONES = setOf(
     "upscaler", "Gestures", "PlayerSwipes", "DoubleTap", "RotationPlayer", "PlayerButtonBackgrounds", "Cast", "UseInternalCast",
-    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "KeepScreenOnNovel", "Rotation", "OverScrollMode",
+    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "KeepScreenOnNovel", "Rotation", "OverScrollMode", "TorrentWifiOnly", "TorrentBatterySaving",
 )
 
 /** Not built here yet. */
@@ -33,5 +36,8 @@ internal val STILL_MISSING = setOf(
     "HorizontalScrollBar", "HidePageNumbers", "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize", "ShowSource",
     "MangaDefaultView", "IncludeMangaList",
 )
+
+/** Numbers that are typed. */
+internal val TYPED = setOf("TorrentDownloadSpeedLimit", "TorrentUploadSpeedLimit", "TorrentMaxConnections", "TorrentPort")
 
 val Row.isHere get() = id in WORK_HERE

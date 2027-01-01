@@ -9,16 +9,16 @@ class NumberInputTest {
 
     @Test
     fun portsInRangeAreAccepted() {
-        assertEquals(0, SourcesScreen.parseNumber("0", ports))
-        assertEquals(6881, SourcesScreen.parseNumber(" 6881 ", ports))
-        assertEquals(65535, SourcesScreen.parseNumber("65535", ports))
+        assertEquals(0, ConnectionRows.parseNumber("0", ports))
+        assertEquals(6881, ConnectionRows.parseNumber(" 6881 ", ports))
+        assertEquals(65535, ConnectionRows.parseNumber("65535", ports))
     }
 
     @Test
     fun outOfRangeOrGarbageIsRejected() {
-        assertNull(SourcesScreen.parseNumber("65536", ports))
-        assertNull(SourcesScreen.parseNumber("-1", ports))
-        assertNull(SourcesScreen.parseNumber("", ports))
-        assertNull(SourcesScreen.parseNumber("99999999999", ports))
+        assertNull(ConnectionRows.parseNumber("65536", ports))
+        assertNull(ConnectionRows.parseNumber("-1", ports))
+        assertNull(ConnectionRows.parseNumber("", ports))
+        assertNull(ConnectionRows.parseNumber("99999999999", ports))
     }
 }

@@ -85,6 +85,7 @@ enum class Part(val label: Int, val icon: ImageVector) {
     HOME(R.string.home, Icons.Home),
     PLAYER(R.string.settings_player, Icons.Play),
     EXTENSIONS(R.string.extensions, Icons.Extension),
+    SOURCES(R.string.settings_sources, Icons.Source),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
     DATA(R.string.label_data_storage, Icons.Folder),
     ABOUT(R.string.about, Icons.Info),
@@ -96,6 +97,7 @@ private val BOX @Composable get() = cardShape(14.dp)
 @Composable
 fun SettingsPage(state: AppState) {
     LaunchedEffect(Unit) { state.artwork = null }
+    SourceQuestions()
     BoxWithConstraints(Modifier.fillMaxSize().padding(start = pageStart, end = pageEnd)) {
         var chosen by state::settingsPart
         var words by remember { mutableStateOf("") }
@@ -151,6 +153,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.HOME -> ArrangePart(state)
             Part.PLAYER -> SettingRows(PlayerScreen)
             Part.EXTENSIONS -> Unit
+            Part.SOURCES -> SettingRows(SourcesHere)
             Part.ACCOUNT -> AccountPart(state)
             Part.DATA -> SettingRows(DataHere)
             Part.ABOUT -> About()

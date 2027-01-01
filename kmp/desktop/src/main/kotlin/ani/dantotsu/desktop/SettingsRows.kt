@@ -207,10 +207,12 @@ private fun Control(row: Setting, host: RowsHost, enabled: Boolean, ask: (Choice
             kind.set(host, (kind.from + at * kind.step).coerceIn(kind.from, kind.to))
             host.refresh()
         }
-        is Kind.Action -> COLOURS[row.id]?.let { key -> ColourDot(key, row, host) } ?: DOES[row.id]?.let { Does(row.id, it) } ?: Asks(row, kind, host, enabled, ask)
+        is Kind.Action -> COLOURS[row.id]?.let { key -> ColourDot(key, row, host) } ?: DOES[row.id]?.let { Does(row.id, it) } ?: number(row, kind, host)?.let { NumberField(it) { host.refresh() } } ?: Asks(row, kind, host, enabled, ask)
         is Kind.Custom -> Unit
     }
 }
+
+private fun number(row: Setting, kind: Kind.Action, host: RowsHost) = if (row.id in TYPED) SourcesHere.numberOf { kind.onClick?.invoke(host, NoView) } else null
 
 /** What is chosen, with a click opening the rest: as a menu, or as a small page where several can be on. */
 @Composable

@@ -70,7 +70,7 @@ modules:
         cat <<'EOF' > /app/bin/editotsu
         #!/usr/bin/env sh
         set -e
-        exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
+        LD_PRELOAD=/app/jre/lib/libjsig.so exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
         EOF
       - chmod 755 /app/bin/editotsu
       - install -Dm644 ani.editotsu.desktop.desktop /app/share/applications/ani.editotsu.desktop.desktop

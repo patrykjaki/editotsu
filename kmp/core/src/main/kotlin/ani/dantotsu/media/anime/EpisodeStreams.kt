@@ -1,5 +1,7 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.media.anime.selector.LastRelease
+import ani.dantotsu.media.anime.selector.LastReleaseStore
 import ani.dantotsu.FileUrl
 import ani.dantotsu.media.anime.selector.FamilyPayload
 import ani.dantotsu.media.anime.selector.PickerList
@@ -68,6 +70,7 @@ class EpisodeStreams(private val titles: WatchTitle) {
             AutoplayEntry.RECOVER -> return recovered(episode)
             AutoplayEntry.NAMED -> Unit
         }
+        if (isRelease && name != null && !hasExplicitServer(episode.extractors, name)) lastOf(episode, name)?.let { episode.extractors = (episode.extractors.orEmpty() + it).toMutableList() }
         if (!hasExplicitServer(episode.extractors, name)) {
             // A release is called something else in every episode, so all of them are needed to find the same group's.
             if (isRelease || name == null || !loadOne(episode, name)) return recovered(episode)
@@ -77,6 +80,17 @@ class EpisodeStreams(private val titles: WatchTitle) {
         if (match == null || match.videos.isEmpty()) return recovered(episode)
         if (makeDefault && match.server.name == name) SelectedKeyStore.save(media.id, StableCandidateBuilder.exactKey(StableCandidateBuilder.providerOf(match.server), match.server))
         return Stream(match, selected.video.takeIf { it in match.videos.indices } ?: 0).also { mark(episode, it) }
+    }
+
+    private val sourceName get() = AnimeSources[titles.selected().sourceIndex].name
+
+    /** The release this very episode was last played with: no need to ask the source for its whole list. */
+    private suspend fun lastOf(episode: Episode, name: String): VideoExtractor? =
+        runCatching { LastReleaseStore.default.find(sourceName, media.id, episode.number, name)?.toExtractor()?.load() }.getOrNull()
+
+    /** [stream] plays. */
+    fun remember(episode: Episode, stream: Stream) {
+        LastRelease.of(stream.extractor.server, stream.video.file.url)?.let { LastReleaseStore.default.remember(sourceName, media.id, episode.number, it) }
     }
 
     private suspend fun recovered(episode: Episode): Stream? {
@@ -146,6 +160,13 @@ class EpisodeStreams(private val titles: WatchTitle) {
         if (family != null && RememberedSelectionPolicy.familySlotAction(makeDefault, family) == RememberedSelectionPolicy.FamilySlotAction.REPLACE) {
             SelectedFamilyStore.save(media.id, FamilyPayload(family.providerPkg, family.groupKey, soft = family.soft))
         }
+    }
+
+    /** Nobody shares what was chosen, so it doesn't start by itself the next time. */
+    fun forgetRelease(episode: Episode) {
+        LastReleaseStore.default.forget(sourceName, media.id, episode.number)
+        episode.selectedExtractor = null
+        forget()
     }
 
     /** "Let me pick": nothing starts by itself until something is chosen. */

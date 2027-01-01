@@ -21,6 +21,7 @@ import ani.dantotsu.R
 import ani.dantotsu.desktop.dataFolder
 import ani.dantotsu.desktop.text
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.anime.EpisodeStreams
 import ani.dantotsu.media.anime.RefusedBySource
 import ani.dantotsu.media.anime.Skip
@@ -50,7 +51,10 @@ import ani.dantotsu.media.anime.player.originFromSourceClass
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.snackString
+import ani.dantotsu.addons.torrent.TorrentServerService
 import ani.dantotsu.torrent.TorrentLinks
+import ani.dantotsu.torrent.TorrentRelayLink
+import ani.dantotsu.torrent.TorrentSwitch
 import ani.dantotsu.util.Logger
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -113,6 +117,9 @@ sealed interface Phase {
 }
 
 private const val VOLUME = "desktop_volume"
+/** How many titles are being watched. */
+@Volatile private var players = 0
+
 private const val KEEP_EVERY_MS = 5_000L
 
 /** More than any subtitle has: somebody took another file. */
@@ -137,7 +144,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private val sleep = SleepTimer()
     private var sleepJob: Job? = null
 
-    init { PlayerSyncSession.reset() }
+    init { PlayerSyncSession.reset(); players++ }
 
     var key by mutableStateOf("")
         private set
@@ -213,6 +220,14 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         private set
     private var skipped = emptySet<Skip>()
     private var seen = false
+    /** While a torrent plays. */
+    private var torrent by mutableStateOf<TorrentPlay?>(null)
+    /** Torrents are off, and this one was picked: the others who share it can see this computer's address, so somebody has to agree. */
+    var asksForTorrents by mutableStateOf<Stream?>(null)
+        private set
+    /** What the wait is for, when it takes longer. */
+    val waitWords: String? get() = torrent?.words
+    val loadedTo: Long get() = maxOf(buffered, torrent?.loadedTo ?: 0)
     private var keptAt = 0L
 
     val episode: WatchTitle.Shown? get() = titles.state.value.episodes.find { it.key == key }
@@ -232,8 +247,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         return if (step < 0) order.getOrNull(at - 1) else order.drop(at + 1).firstOrNull { !it.filler || !WatchedEpisode.skipsFiller }
     }
 
-    /** Plays [key], or shows what there is to choose from. */
-    fun open(key: String, choose: Boolean = false) {
+    /** A file somebody brought: no source has a list for it. */
+    val isOwnFile get() = media.isUnlinkedPlayback()
+
+    /** Plays [key], or shows what there is to choose from. [given] plays without asking anyone. */
+    fun open(key: String, choose: Boolean = false, given: Stream? = null) {
         if (closed) return
         keep()
         job?.cancel()
@@ -249,7 +267,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         speed = episode.speed()
         job = scope.launch {
             tries {
-                val known = if (choose) null else withContext(Dispatchers.IO) { streams.remembered(episode.episode) }
+                val known = given ?: if (isOwnFile) Stream(episode.episode.extractors.orEmpty().first(), 0) else if (choose) null else withContext(Dispatchers.IO) { streams.remembered(episode.episode) }
                 if (known != null) return@tries start(known)
                 if (!choose && streams.remembers()) snackString(text(R.string.auto_select_server_error))
                 list(episode) { phase = it; onVideo = false }
@@ -315,6 +333,16 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         onVideo = false
     }
 
+    fun answerTorrents(yes: Boolean) {
+        val chosen = asksForTorrents ?: return
+        asksForTorrents = null
+        if (!yes) return open(key, choose = true)
+        job = scope.launch {
+            withContext(Dispatchers.IO) { TorrentSwitch.set(true) }
+            tries { start(chosen) }
+        }
+    }
+
     fun choose(chosen: Stream) {
         val episode = now ?: return
         val again = changing != null
@@ -344,10 +372,16 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         phase = Phase.Starting
         withContext(Dispatchers.IO) { streams.withDirectLink(chosen) }
         val video = chosen.video
-        // The torrent engine and DRM aren't here yet.
-        if (TorrentLinks.isTorrentSource(video.file.url)) { fail(text(R.string.torrent_addon_not_available)); return }
         if (video.drm != null) { fail(text(R.string.player_not_available_drm)); return }
-        val asked = episode.request(chosen, episode.startAt())
+        var address = video.file.url
+        val shared = TorrentLinks.isTorrentSource(address) || TorrentRelayLink.parse(address) != null
+        if (shared) {
+            if (!withContext(Dispatchers.IO) { TorrentServerService.isSupported }) { fail(text(R.string.torrent_addon_not_available)); return }
+            if (!PrefManager.getVal<Boolean>(PrefName.TorrentEnabled)) { asksForTorrents = chosen; return }
+            address = withContext(Dispatchers.IO) { runCatching { Torrents.engine.playbackUrl(address, video.quality.toString(), mayFetch = true) }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
+                ?: run { fail(text(R.string.torrent_buffering_failed)); return }
+        }
+        val asked = withContext(Dispatchers.IO) { episode.request(chosen, address, episode.startAt()) }
         stream = chosen
         request = asked
         forgetVideo()
@@ -355,8 +389,20 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         // From here on, as the length of the file is told only once.
         phase = Phase.Playing
         onVideo = true
+        if (shared) TorrentRelayLink.parse(address)?.let { link ->
+            torrent = TorrentPlay(asked, link, scope, { TorrentPlay.Now(position, duration, waits) }) {
+                // There is nothing else to choose from.
+                if (isOwnFile) return@TorrentPlay scope.launch { mpv?.command("stop"); if (now === episode) fail(text(R.string.torrent_nobody_sharing)) }.let {}
+                snackString(text(R.string.torrent_nobody_sharing))
+                scope.launch {
+                    withContext(Dispatchers.IO) { streams.forgetRelease(episode.episode) }
+                    if (now === episode) open(key, choose = true)
+                }
+            }
+        }
         withContext(Dispatchers.IO) {
             episode.begin()
+            streams.remember(episode.episode, chosen)
             val player = player()
             player["speed"] = "$speed"
             wearSettings()
@@ -651,7 +697,14 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         now?.keepPlace(position, duration)
     }
 
+    private fun letGoOfTorrent(last: Boolean) {
+        val old = torrent ?: return
+        torrent = null
+        old.close(last) { players > 0 }
+    }
+
     private fun forgetVideo() {
+        letGoOfTorrent(last = false)
         position = 0; duration = 0; buffered = 0; keptAt = 0
         waits = true; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
@@ -712,7 +765,13 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (phase != Phase.Playing) return
         val place = to.coerceIn(0, maxOf(0, duration - 100))
         position = place
+        val shared = torrent
+        if (shared != null && exact) return jump(shared, place)
         mpv?.command("seek", "${place / 1000.0}", if (exact) "absolute+exact" else "absolute+keyframes")
+    }
+
+    private fun jump(shared: TorrentPlay, place: Long) {
+        scope.launch(Dispatchers.IO) { mpv?.let { shared.jumps(place, it); it.command("seek", "${place / 1000.0}", "absolute+exact") } }
     }
 
     fun seekBy(seconds: Int) = seekTo(position + seconds * 1000L)
@@ -746,6 +805,8 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (closed) return
         keep()
         closed = true
+        players--
+        letGoOfTorrent(last = true)
         job?.cancel()
         sleepJob?.cancel()
         online.forget()

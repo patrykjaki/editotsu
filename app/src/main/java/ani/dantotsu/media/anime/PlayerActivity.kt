@@ -1309,43 +1309,31 @@ class PlayerActivity : AppCompatActivity(), PlaybackListener {
         if (currentVideo != null && (relay != null || ani.dantotsu.torrent.TorrentLinks.isTorrentSource(currentVideo.file.url))) {
             val torrentManager = Injekt.get<ani.dantotsu.torrent.TorrentServerManager>()
             if (torrentManager.isAvailable()) {
-                // A relay link (set on this Video by the buffering dialog or the manual
-                // torrent sheet) plays only while its torrent is in the session; it may
-                // have been removed since, so the torrent is added again from its source.
-                val url = relay?.let { torrentManager.sourceFor(it.hash) } ?: currentVideo.file.url
-                val index = relay?.index ?: ani.dantotsu.torrent.TorrentLinks.fileIndex(url)
-                val hash = relay?.hash ?: try {
-                    if (url.startsWith("magnet:", ignoreCase = true)) torrentManager.parseMagnetHash(url) else ""
-                } catch (_: Exception) { "" }
-
-                if (hash.isNotBlank()) {
-                    // Warmup in background
-                    torrentManager.prebufferTorrent(url, index, currentVideo.quality.toString())
-
-                    // Played through a copy: the episode's Video keeps its magnet, so a later
-                    // play of it (replay, re-pick, copy link) still has the real source.
-                    video = currentVideo.copy(file = currentVideo.file.copy(url = torrentManager.getLink(hash, index)))
+                // Played through a copy: the episode's Video keeps its magnet, so a later
+                // play of it (replay, re-pick, copy link) still has the real source.
+                val playable = torrentManager.playbackUrl(currentVideo.file.url, currentVideo.quality.toString(), mayFetch = false)
+                if (playable != null) {
+                    video = currentVideo.copy(file = currentVideo.file.copy(url = playable))
                 } else {
                     // http(s) .torrent or local .torrent source: resolve info-hash off the main
                     // thread so mpv gets a localhost relay URL instead of a raw .torrent file.
                     val expectedEpKey = selectedEpisodeKey()
                     torrentResolveJob = lifecycleScope.launch(Dispatchers.IO) {
-                        val resolvedHash = try {
-                            torrentManager.addTorrent(url, currentVideo.quality.toString(), "", "", false).hash.orEmpty()
+                        val resolved = try {
+                            torrentManager.playbackUrl(currentVideo.file.url, currentVideo.quality.toString(), mayFetch = true)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
                             Logger.log("PlayerActivity: failed to resolve .torrent source: ${e.message}")
-                            ""
+                            null
                         }
                         withContext(Dispatchers.Main) {
                             if (isFinishing || isDestroyed || selectedEpisodeKey() != expectedEpKey) return@withContext
-                            if (resolvedHash.isBlank()) {
+                            if (resolved == null) {
                                 toast(R.string.torrent_buffering_failed)
                                 return@withContext
                             }
-                            torrentManager.prebufferTorrent(url, index, currentVideo.quality.toString())
-                            video = currentVideo.copy(file = currentVideo.file.copy(url = torrentManager.getLink(resolvedHash, index)))
+                            video = currentVideo.copy(file = currentVideo.file.copy(url = resolved))
                             buildMpvPlayer()
                             if (pendingOnlineRestore) {
                                 subtitleManager.restoreSavedOnlineSubtitle(media.id, episode.number)

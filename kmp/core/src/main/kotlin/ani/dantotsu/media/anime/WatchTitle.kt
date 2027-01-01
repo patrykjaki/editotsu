@@ -4,6 +4,7 @@ import ani.dantotsu.FileUrl
 import ani.dantotsu.media.DefaultLanguage
 import ani.dantotsu.media.EpisodeOrder
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.Selected
 import ani.dantotsu.media.SelectedSource
@@ -68,7 +69,8 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
         ContinueEpisode.find(listed, progress, PrefManager.getCustomVal<String?>("${media.id}_current_ep", ""), PrefManager.getVal(PrefName.WatchPercentage)) { EpisodeProgress.share(media.id, it) }
 
     init {
-        scope.launch(Dispatchers.IO) { askOthers() }
+        // Nobody knows anything about a file somebody brought.
+        if (media.isUnlinkedPlayback()) load() else scope.launch(Dispatchers.IO) { askOthers() }
     }
 
     private suspend fun askOthers() {
@@ -113,6 +115,11 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
 
     /** Asks the chosen source. */
     fun load(again: Boolean = false) {
+        if (media.isUnlinkedPlayback()) {
+            found = anime.episodes
+            now.update { it.copy(search = Search.FOUND, asking = false) }
+            return show()
+        }
         val names = AnimeSources.names
         val order = EpisodeOrder.of(media.id, selected().recyclerReversed)
         loading?.cancel()

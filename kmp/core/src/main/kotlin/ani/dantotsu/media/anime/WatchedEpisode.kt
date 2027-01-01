@@ -1,5 +1,9 @@
 package ani.dantotsu.media.anime
 
+import ani.dantotsu.torrent.TorrentRelayLink
+import ani.dantotsu.torrent.TorrentServerManager
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import ani.dantotsu.connections.subtitles.SubtitleText
 import ani.dantotsu.currContext
 import java.io.File
@@ -74,12 +78,16 @@ class WatchedEpisode(private val titles: WatchTitle, val key: String) {
         if (duration > 0) PrefManager.setCustomVal("${place}_max", duration)
     }
 
-    fun request(stream: Stream, startAt: Long): PlaybackRequest = playbackRequest(
-        video = stream.video, defaultHeaders = defaultHeaders, subtitles = stream.extractor.subtitles, startPositionMs = startAt,
+    /** [address] is where the video is played from, which for a torrent is this computer. */
+    fun request(stream: Stream, address: String, startAt: Long): PlaybackRequest = playbackRequest(
+        video = stream.video.let { if (address == it.file.url) it else it.copy(file = it.file.copy(url = address)) }, defaultHeaders = defaultHeaders, subtitles = stream.extractor.subtitles, startPositionMs = startAt,
         title = episode.title, seriesTitle = media.userPreferredName, episodeNumber = episode.number, coverUrl = media.cover,
         fallbackSubLang = wantedLanguage, embedUrl = stream.extractor.server.embed.url, audioTracks = stream.extractor.audioTracks,
         mpvFileOptions = stream.extractor.mpvFileOptions,
-    )
+    ).let { asked ->
+        val link = TorrentRelayLink.parse(asked.uri) ?: return@let asked
+        asked.copy(sourceLease = Injekt.get<TorrentServerManager>().adoptPrebufferLease(link.hash, link.index))
+    }
 
     /** What mpv is told for this one file. */
     fun options(request: PlaybackRequest): String = listOf(

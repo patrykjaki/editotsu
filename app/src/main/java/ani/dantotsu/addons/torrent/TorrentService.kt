@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import ani.dantotsu.R
+import ani.dantotsu.torrent.TorrentLinks
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.util.Logger
 import eu.kanade.tachiyomi.data.notification.Notifications.CHANNEL_TORRENT_SERVER
@@ -130,6 +131,15 @@ class TorrentServerService : Service() {
     }
 
     companion object {
+        /** Below Android 9 the engine doesn't run. */
+        val isSupported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
+        /** The torrents that wait in the download queue or are being saved. */
+        fun queuedDownloadHashes(): Set<String> {
+            val downloads = ani.dantotsu.download.anime.AnimeServiceDataSingleton
+            return (downloads.downloadQueue + downloads.currentTasks).mapNotNullTo(HashSet()) { TorrentLinks.extractHash(it.video.file.url) }
+        }
+
         const val ACTION_START = "start_torrent_server"
         const val ACTION_STOP = "stop_torrent_server"
 

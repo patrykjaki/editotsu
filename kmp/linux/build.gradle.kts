@@ -32,7 +32,10 @@ val linuxParts by configurations.creating {
     exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-x64")
     exclude("org.jetbrains.skiko", "skiko-awt-runtime-windows-x64")
 }
-dependencies { linuxParts(compose.desktop.linux_x64) }
+dependencies {
+    linuxParts(compose.desktop.linux_x64)
+    linuxParts("org.libtorrent4j:libtorrent4j-linux:${libs.versions.libtorrent4j.get()}")
+}
 
 // Also written by an unpacked folder, for links to find the app.
 tasks.processResources { from("flatpak") { include("*.desktop") } }

@@ -1,0 +1,8 @@
+using darwin : arm64 : clang++ -arch arm64 :
+    <cxxflags>-mmacosx-version-min=14.0
+    <linkflags>-mmacosx-version-min=14.0
+    <cxxflags>-fno-strict-aliasing
+    <cxxflags>-fvisibility=hidden
+    <cxxflags>-D_DARWIN_C_SOURCE
+    <cxxflags>-fstack-protector-strong
+    ;

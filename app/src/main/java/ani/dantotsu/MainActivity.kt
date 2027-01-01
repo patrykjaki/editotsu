@@ -35,6 +35,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.viewpager2.adapter.FragmentStateAdapter
+import ani.dantotsu.torrent.ask
 import ani.dantotsu.torrent.TorrentServerManager
 import ani.dantotsu.torrent.ManualTorrentInbox
 import ani.dantotsu.torrent.ManualTorrentIntentDispatch

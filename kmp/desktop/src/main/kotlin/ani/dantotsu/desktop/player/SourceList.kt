@@ -54,10 +54,10 @@ internal fun SourceHeader(watching: Watching, works: Boolean, again: (() -> Unit
     Modifier.fillMaxWidth().height(60.dp).padding(start = 16.dp, end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
 ) {
     Column(Modifier.weight(1f)) {
-        Text(text(R.string.select_source), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text(if (watching.isOwnFile) R.string.manual_torrent_server_name else R.string.select_source), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val now by watching.titles.state.collectAsState()
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-        Choices(now.sources, now.source, { if (it != now.source) watching.chooseSource(it) }) { open ->
+        if (!watching.isOwnFile) Choices(now.sources, now.source, { if (it != now.source) watching.chooseSource(it) }) { open ->
             Row(
                 Modifier.offset(x = (-6).dp).clip(cardShape(6.dp)).clickable(now.sources.size > 1, text(R.string.picker_change_source), Role.DropdownList, onClick = open).padding(start = 6.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,

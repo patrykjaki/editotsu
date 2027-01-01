@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.PersistentCookieStore
 import kotlinx.serialization.json.Json
 import org.koin.core.context.startKoin
+import ani.dantotsu.torrent.TorrentServerManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
@@ -27,6 +28,9 @@ import java.io.File
 import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.CookiePolicy
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+import android.os.Looper
 
 /** The pretend Android phone that extensions live in. Its files and their settings are kept in [start]'s folder. */
 object AndroidLayer {
@@ -45,6 +49,7 @@ object AndroidLayer {
         )
         val kinds = PrefName.entries.associate { it.name to it.data.type.java }
         JavaSharedPreferences.kindOf = kinds::get
+        startMainLoop()
         startKoin { modules(configManagerModule(), androidCompatModule()) }
         val app = DesktopApplication()
         AndroidCompat().startApp(app)
@@ -57,8 +62,20 @@ object AndroidLayer {
         Injekt.addSingleton<Context>(app)
         Injekt.addSingletonFactory { NetworkHelper(app) }
         Injekt.addSingletonFactory { MangaCache() }
+        Injekt.addSingletonFactory { TorrentServerManager(app) }
         Injekt.addSingletonFactory { Json { ignoreUnknownKeys = true; explicitNulls = false } }
         initializeNetwork()
         started = true
+    }
+
+    /** What is meant for the phone's main thread runs one after another on a thread of its own, as the window's belongs to the window. */
+    private fun startMainLoop() {
+        val ready = CountDownLatch(1)
+        thread(isDaemon = true, name = "android main") {
+            Looper.prepareMainLooper()
+            ready.countDown()
+            Looper.loop()
+        }
+        ready.await()
     }
 }

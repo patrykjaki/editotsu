@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.settings.data.AUTO_BACKUP_COPIES
@@ -81,23 +82,35 @@ object DataHere : SettingsScreen("data", R.string.label_data_storage, R.drawable
 }
 
 /** Rows that do something, and the word on their button. */
-internal val DOES = mapOf(BACKUP to R.string.button_backup, RESTORE to R.string.restore, CLEAR to R.string.clear)
+internal val DOES = mapOf(
+    BACKUP to R.string.button_backup, RESTORE to R.string.restore, CLEAR to R.string.clear,
+    PLAY_OWN to R.string.add, OWN_REPOSITORIES to R.string.open_github, USER_AGENT to R.string.edit, PROXY to R.string.edit,
+)
 
 @Composable
 internal fun Does(id: String, word: Int) {
     var open by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<File?>(null) }
     val scope = rememberCoroutineScope()
+    val state = LocalApp.current
+    val browser = LocalUriHandler.current
     Capsule(text(word), true) {
-        if (id == RESTORE) scope.launch { chosen = windowSystem.chooseFiles(".ani", ".sani", ".json").firstOrNull() } else open = true
+        when (id) {
+            RESTORE -> scope.launch { chosen = windowSystem.chooseFiles(".ani", ".sani", ".json").firstOrNull() }
+            PLAY_OWN -> state?.ownTorrent = AsksForOwnTorrent()
+            OWN_REPOSITORIES -> browser.openUri(SourcesHere.ownRepositories)
+            else -> open = true
+        }
     }
     if (open && id == BACKUP) BackupSheet { open = false }
     if (open && id == CLEAR) ClearSheet { open = false }
+    if (open && id == USER_AGENT) UserAgentSheet { open = false }
+    if (open && id == PROXY) ProxySheet { open = false }
     chosen?.let { file -> RestoreSheet(file) { chosen = null } }
 }
 
 @Composable
-private fun SheetTitle(title: String, words: String? = null) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+fun SheetTitle(title: String, words: String? = null) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Text(title, style = MaterialTheme.typography.titleLarge)
     words?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
 }

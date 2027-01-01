@@ -45,7 +45,7 @@ class ReviewGuardTest {
 
     @Test
     fun `a torrent setting reaches the running engine`() {
-        val screen = source("settings/screens/SourcesScreen.kt")
+        val screen = source("settings/screens/ConnectionRows.kt")
         assertEquals(4, screen.split("TorrentSwitch.settingsChanged()").size - 1)
     }
 

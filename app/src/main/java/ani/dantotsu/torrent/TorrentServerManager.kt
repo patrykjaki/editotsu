@@ -817,7 +817,7 @@ class TorrentServerManager(private val context: Context) {
     }
 
     fun isAvailable(andEnabled: Boolean = true): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 28) return false
+        if (!TorrentServerService.isSupported) return false
         return if (andEnabled) {
             PrefManager.getVal(PrefName.TorrentEnabled)
         } else {
@@ -1062,6 +1062,22 @@ class TorrentServerManager(private val context: Context) {
         }
     }
 
+    /**
+     * The address on this device that plays a torrent source, which may be a relay link of an earlier session: that
+     * torrent may have been removed since, so it is added again from its source. Null without [mayFetch] when its hash is
+     * known only after fetching the .torrent file, which blocks.
+     */
+    fun playbackUrl(url: String, title: String, mayFetch: Boolean): String? {
+        val relay = TorrentRelayLink.parse(url)
+        val source = relay?.let { sourceFor(it.hash) } ?: url
+        val index = relay?.index ?: TorrentLinks.fileIndex(source)
+        val known = relay?.hash ?: if (source.startsWith("magnet:", ignoreCase = true)) runCatching { parseMagnetHash(source) }.getOrDefault("") else ""
+        val hash = known.ifBlank { if (mayFetch) addTorrent(source, title).hash.orEmpty() else "" }
+        if (hash.isBlank()) return null
+        prebufferTorrent(source, index, title)
+        return getLink(hash, index)
+    }
+
     fun prebufferTorrent(
         url: String,
         fileIndex: Int,
@@ -1276,17 +1292,7 @@ class TorrentServerManager(private val context: Context) {
      * Hook returning torrent hashes currently waiting in the download queue, so
      * [removeIdleTorrents] never removes a torrent whose download hasn't opened its relay stream yet.
      */
-    internal var queuedDownloadHashesProvider: () -> Set<String> = {
-        val singleton = ani.dantotsu.download.anime.AnimeServiceDataSingleton
-        buildSet {
-            singleton.downloadQueue.forEach { task ->
-                TorrentLinks.extractHash(task.video.file.url)?.let(::add)
-            }
-            singleton.currentTasks.forEach { task ->
-                TorrentLinks.extractHash(task.video.file.url)?.let(::add)
-            }
-        }
-    }
+    internal var queuedDownloadHashesProvider: () -> Set<String> = TorrentServerService::queuedDownloadHashes
 
     /**
      * Removes the torrents nothing uses: no relay request (player or download), no

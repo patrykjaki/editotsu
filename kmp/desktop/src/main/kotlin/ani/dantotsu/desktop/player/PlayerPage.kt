@@ -4,6 +4,10 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.abs
 import ani.dantotsu.snackString
 import ani.dantotsu.desktop.Round
+import ani.dantotsu.desktop.Sheet
+import ani.dantotsu.desktop.SheetButtons
+import ani.dantotsu.desktop.SheetTitle
+import ani.dantotsu.desktop.rememberSheet
 import ani.dantotsu.media.anime.player.ResizeMode
 import ani.dantotsu.media.anime.player.PlayerButtons
 import ani.dantotsu.media.anime.SleepTimer
@@ -180,6 +184,8 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
         if (video) chrome?.watching(true)
         onDispose { chrome?.watching(false); chrome?.videoShape(0.0); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
     }
+    // Before the first picture there is only the episode's page.
+    if (watching.asksForTorrents != null) AsksForTorrents(watching)
     Crossfade(video) { if (it) OnDark(state) { VideoPage(state, watching, side, tracksAt) } else EpisodePage(state, watching) }
 }
 
@@ -226,6 +232,9 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
         Box(Modifier.fillMaxSize().padding(end = if (beside) EPISODES_WIDTH * open else 0.dp)) {
             Video(watching, state)
             if (!playing || watching.waits) Working()
+            if (watching.waits) watching.waitWords?.let { words ->
+                Text(words, Modifier.align(Alignment.Center).offset(y = 64.dp).clip(CAPSULE).background(DIM).padding(horizontal = 14.dp, vertical = 6.dp), Color.White, style = MaterialTheme.typography.labelLarge)
+            }
             AnimatedVisibility(controls, Modifier.fillMaxSize(), fadeIn(), fadeOut()) {
                 if (small) SmallControls(watching) { held = it }
                 else Controls(state, watching, side.takeIf { watching.changing == null }, { side = if (side == it && watching.changing == null) null else it; if (watching.changing != null) watching.leaveList() }) { held = it }
@@ -258,6 +267,17 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
                 if (phase != null) SourceColumn(watching, phase) else if (last == Side.TRACKS) TracksColumn(watching, tracksAt) { side = null } else EpisodeColumn(watching) { side = null }
             }
         }
+    }
+}
+
+/** Torrents are off until somebody agrees to them, here where one was picked. */
+@Composable
+private fun AsksForTorrents(watching: Watching) {
+    var yes by remember { mutableStateOf(false) }
+    val sheet = rememberSheet { watching.answerTorrents(yes) }
+    Sheet(sheet, {}) {
+        SheetTitle(text(R.string.torrent_turn_on_title), text(R.string.torrent_turn_on_message))
+        SheetButtons(R.string.torrent_turn_on, true, sheet::leave) { yes = true; sheet.leave() }
     }
 }
 
@@ -361,7 +381,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
             if (PlayerButtons.Screenshot.shown) Press(Icons.Screenshot, R.string.player_cd_screenshot) { watching.screenshot() }
             if (PlayerButtons.SleepTimer.shown) Sleep(watching)
         }
-        Press(Icons.Source, R.string.player_cd_source, on = watching.changing != null, press = watching::changeStream)
+        if (!watching.isOwnFile) Press(Icons.Source, R.string.player_cd_source, on = watching.changing != null, press = watching::changeStream)
         if (PlayerButtons.EpisodeList.shown) Press(Icons.AnimeList, R.string.player_episode_list, on = side == Side.EPISODES) { toggle(Side.EPISODES) }
     }
     if (!overVideo) return@BoxWithConstraints
@@ -513,7 +533,7 @@ private fun SeekBar(watching: Watching, hold: (Boolean) -> Unit) {
             if (!on) pulled?.let { watching.seekTo((it * length).toLong()); pulled = null }
         }, color, handle = true, behind = {
             fun span(from: Float, to: Float, shade: Color) = drawRect(shade, Offset(size.width * from.coerceIn(0f, 1f), 0f), Size(size.width * (to - from).coerceIn(0f, 1f), size.height))
-            span(0f, watching.buffered.toFloat() / length, Color.White.copy(alpha = 0.22f))
+            span(0f, watching.loadedTo.toFloat() / length, Color.White.copy(alpha = 0.22f))
             watching.skips.forEach { span(it.from.toFloat() / length, it.to.toFloat() / length, Color.White.copy(alpha = 0.75f)) }
         }) { pulled = it; watching.seekTo((it * length).toLong(), exact = false) }
     }

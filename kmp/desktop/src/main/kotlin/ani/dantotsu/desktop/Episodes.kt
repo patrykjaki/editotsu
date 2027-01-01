@@ -124,6 +124,11 @@ private fun SourceBar(list: EpisodeList) {
                 if (now.search != WatchTitle.Search.RUNNING) Capsule(text(R.string.wrong), true) { correcting = true }
                 Round(Icons.Refresh, text(R.string.refresh)) { titles.load(again = true) }
             }
+            if (PrefManager.getVal<Boolean>(PrefName.TorrentEnabled)) Round(Icons.Magnet, text(R.string.play_magnet_or_torrent)) {
+                // For the one that would be next, if the source has it.
+                val episode = list.next?.let(titles::episode)
+                list.app.ownTorrent = AsksForOwnTorrent(list.media.takeIf { episode != null }, list.next.takeIf { episode != null }, episode)
+            }
             if (now.episodes.size > 1) Round(Icons.Sort, text(R.string.newest_first), now.newestFirst) { titles.turnAround() }
         }
         val said = when (now.search) {

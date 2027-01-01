@@ -46,7 +46,9 @@ import ani.dantotsu.media.SearchStatePolicy
 import ani.dantotsu.media.Studio
 import ani.dantotsu.media.WatchOrder
 import ani.dantotsu.media.WatchOrderItem
+import ani.dantotsu.media.anime.Stream
 import ani.dantotsu.media.anime.WatchTitle
+import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.deleteFromList
 import ani.dantotsu.media.rankingWords
 import ani.dantotsu.media.saveListEntry
@@ -338,13 +340,19 @@ class AppState(private val scope: CoroutineScope) {
     var fullScreen by mutableStateOf(false)
     private var fullBefore = false
 
-    fun watch(media: Media, episode: String) {
+    /** Somebody wants to play a torrent of their own. */
+    var ownTorrent by mutableStateOf<AsksForOwnTorrent?>(null)
+
+    /** [given] plays instead of what the source has. */
+    fun watch(media: Media, episode: String, given: Stream? = null) {
         if (!Mpv.isThere) return snackString("mpv isn't installed")
         watching?.close()
         fullBefore = fullScreen
+        // Another file of the same torrent is the same title with another episode.
+        if (media.isUnlinkedPlayback()) watched.remove(media.id)
         watching = Watching(media, episodesOf(media), scope) {
             mine[media.id]?.let { mine[media.id] = it.copy(status = media.userStatus ?: it.status, progress = media.userProgress ?: it.progress) }
-        }.also { it.open(episode) }
+        }.also { it.open(episode, given = given) }
         show(Opened.Watch(media))
     }
 

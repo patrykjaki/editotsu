@@ -26,7 +26,6 @@ import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.rows.SettingsScreen
 import ani.dantotsu.settings.rows.SettingsScreenActivity
 import ani.dantotsu.settings.rows.actionRow
-import ani.dantotsu.settings.rows.choiceRow
 import ani.dantotsu.settings.rows.switchRow
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -42,15 +41,38 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
 
     override val activity get() = SettingsGroupActivity::class.java
 
-    private val DNS_PROVIDERS = listOf(
-        "None", "Cloudflare", "Google", "AdGuard", "Quad9", "AliDNS", "DNSPod", "360",
-        "Quad101", "Mullvad", "Controld", "Njalla", "Shecan", "Libre",
-    )
+    private val shared = ConnectionRows(object : ConnectionRows.Steps {
+        override fun ownRepositoryAdded() = currContext()?.let { AddRepositoryBottomSheet.ownRepositoryAdded(it) } ?: false
 
-    private val torrentsOn = { PrefManager.getVal<Boolean>(PrefName.TorrentEnabled) }
+        override fun openOwnRepositories(host: SettingsHost) = AddRepositoryBottomSheet.openOwnRepositories(host.activity)
 
-    private fun ownRepositoryAdded(): Boolean =
-        currContext()?.let { AddRepositoryBottomSheet.ownRepositoryAdded(it) } ?: false
+        override fun turnTorrents(host: SettingsHost, on: Boolean) {
+            host.activity.lifecycleScope.launchIO { ani.dantotsu.torrent.TorrentSwitch.set(on) }
+            // Turning torrents on alone finds nothing, a source is needed too.
+            if (on && !ownRepositoryAdded()) host.activity.customAlertDialog().apply {
+                setTitle(R.string.torrents_on_title)
+                setMessage(R.string.torrents_on_message)
+                setPosButton(R.string.open_github) { openOwnRepositories(host) }
+                setNegButton(R.string.not_now)
+                show()
+            }
+        }
+
+        override fun playMagnet(host: SettingsHost) =
+            ani.dantotsu.torrent.ManualTorrentBottomSheet.newInstance().show(host.activity.supportFragmentManager, "ManualTorrentBottomSheet")
+
+        override fun editNumber(host: SettingsHost, row: RowView, number: ConnectionRows.Number) {
+            SourcesScreen.editNumber(host, row, number)
+        }
+
+        override fun editUserAgent(host: SettingsHost) {
+            SourcesScreen.editUserAgent(host)
+        }
+
+        override fun setUpProxy(host: SettingsHost) = ProxyDialogFragment().show(host.activity.supportFragmentManager, "dialog")
+
+        override fun restart(host: SettingsHost) = restartProcess(host)
+    })
 
     override fun sections() = listOf(
         Section(R.string.settings_section_extensions, listOf(
@@ -72,79 +94,13 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
                     host.activity.startActivity(Intent(host.activity, ParserTestActivity::class.java))
                 }),
         )),
-        Section(R.string.settings_section_torrents, listOf(
-            switchRow(PrefName.TorrentEnabled, R.string.enable_torrent, R.string.enable_torrent_desc,
-                R.drawable.ic_round_dns_24, refresh = true,
-                onChange = { host, isChecked ->
-                    host.activity.lifecycleScope.launchIO { ani.dantotsu.torrent.TorrentSwitch.set(isChecked) }
-                    // Turning torrents on alone finds nothing, a source is needed too.
-                    if (isChecked && !ownRepositoryAdded()) host.activity.customAlertDialog().apply {
-                        setTitle(R.string.torrents_on_title)
-                        setMessage(R.string.torrents_on_message)
-                        setPosButton(R.string.open_github) { AddRepositoryBottomSheet.openOwnRepositories(host.activity) }
-                        setNegButton(R.string.not_now)
-                        show()
-                    }
-                }),
-            actionRow("own_repositories", R.string.own_repositories, R.string.torrents_need_extension,
-                R.drawable.ic_github, visible = { torrentsOn() && !ownRepositoryAdded() },
-                onClick = { host, _ -> AddRepositoryBottomSheet.openOwnRepositories(host.activity) }),
-            actionRow("play_magnet", R.string.play_magnet_or_torrent, R.string.play_magnet_or_torrent_desc,
-                R.drawable.ic_round_play_arrow_24, visible = torrentsOn,
-                onClick = { host, _ ->
-                    ani.dantotsu.torrent.ManualTorrentBottomSheet.newInstance()
-                        .show(host.activity.supportFragmentManager, "ManualTorrentBottomSheet")
-                }),
-            switchRow(PrefName.TorrentWifiOnly, R.string.torrent_wifi_only, null,
-                R.drawable.lan_24, visible = torrentsOn,
-                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
-            switchRow(PrefName.TorrentEncryption, R.string.torrent_encryption, R.string.torrent_encryption_desc,
-                R.drawable.ic_shield, visible = torrentsOn,
-                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
-            switchRow(PrefName.TorrentBatterySaving, R.string.torrent_battery_saving,
-                R.string.torrent_battery_saving_desc, R.drawable.ic_lightbulb_24, visible = torrentsOn),
-            numberRow(PrefName.TorrentDownloadSpeedLimit, R.string.torrent_download_speed, R.drawable.ic_download_24) { c, v ->
-                if (v > 0) c.getString(R.string.speed_kbps, v) else c.getString(R.string.disabled)
-            },
-            numberRow(PrefName.TorrentUploadSpeedLimit, R.string.torrent_upload_speed, R.drawable.ic_download_24) { c, v ->
-                if (v > 0) c.getString(R.string.speed_kbps, v) else c.getString(R.string.disabled)
-            },
-            numberRow(PrefName.TorrentMaxConnections, R.string.torrent_max_connections, R.drawable.ic_round_dns_24) { _, v ->
-                v.toString()
-            },
-            // 0 lets libtorrent pick a port.
-            numberRow(PrefName.TorrentPort, R.string.torrent_port, R.drawable.network_node_24, range = PORT_RANGE) { c, v ->
-                if (v > 0) v.toString() else c.getString(R.string.disabled)
-            },
-            switchRow(PrefName.TorrentDisableUtp, R.string.torrent_disable_utp, R.string.torrent_disable_utp_desc,
-                R.drawable.lan_24, advanced = true, visible = torrentsOn,
-                onChange = { _, _ -> ani.dantotsu.torrent.TorrentSwitch.settingsChanged() }),
-        )),
-        Section(R.string.settings_section_network, listOf(
-            choiceRow(PrefName.DohProvider, R.string.selected_dns, R.drawable.lan_24,
-                labels = { DNS_PROVIDERS }, advanced = true,
-                onChange = { host, _ -> restartProcess(host) }),
-            actionRow("DefaultUserAgent", R.string.user_agent, null,
-                R.drawable.ic_round_video_settings_24, advanced = true, keys = listOf(PrefName.DefaultUserAgent),
-                onClick = { host, _ -> editUserAgent(host) }),
-            switchRow(PrefName.EnableSocks5Proxy, R.string.proxy, R.string.proxy_desc,
-                R.drawable.swap_horizontal_circle_24, advanced = true,
-                onChange = { host, _ -> restartProcess(host) }),
-            actionRow("proxy_setup", R.string.proxy_setup, null, R.drawable.lan_24,
-                advanced = true,
-                onClick = { host, _ -> ProxyDialogFragment().show(host.activity.supportFragmentManager, "dialog") }),
-        )),
+        shared.torrents(),
+        shared.network(),
     )
 
     /** DNS and proxy are read once when the HTTP client is built, so the process restarts. */
     private fun restartProcess(host: SettingsHost) =
         ProcessRestart.restart(host.activity, (host.activity as? SettingsScreenActivity)?.reopenIntent())
-
-    private val PORT_RANGE = 0..65535
-
-    /** The typed number when it is in [range]; null for anything else, which is not saved. */
-    internal fun parseNumber(text: String, range: IntRange): Int? =
-        text.trim().toIntOrNull()?.takeIf { it in range }
 
     private fun repoPref(type: MediaType) = RepositoryAddress.prefFor(type)
 
@@ -210,31 +166,10 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
         }.show()
     }
 
-    /** Advanced torrent number, edited in a number dialog; [label] formats the value. */
-    private fun numberRow(
-        key: PrefName,
-        title: Int,
-        icon: Int,
-        range: IntRange = 0..Int.MAX_VALUE,
-        label: (android.content.Context, Int) -> String,
-    ): Row = actionRow(
-        id = key.name, title = title, icon = icon, advanced = true, visible = torrentsOn,
-        keys = listOf(key),
-        current = { label(it, PrefManager.getVal(key)) },
-        onClick = { host, row -> editNumber(host, row, key, title, range, label) },
-    )
-
-    private fun editNumber(
-        host: SettingsHost,
-        row: RowView,
-        key: PrefName,
-        title: Int,
-        range: IntRange,
-        label: (android.content.Context, Int) -> String,
-    ) = with(host.activity) {
+    private fun editNumber(host: SettingsHost, row: RowView, number: ConnectionRows.Number) = with(host.activity) {
         val input = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText(PrefManager.getVal<Int>(key).toString())
+            setText(PrefManager.getVal<Int>(number.key).toString())
             setSelection(text.length)
         }
         val margin = (24 * resources.displayMetrics.density).toInt()
@@ -244,16 +179,15 @@ object SourcesScreen : SettingsScreen("sources", R.string.settings_sources, R.dr
             ).apply { leftMargin = margin; rightMargin = margin; topMargin = margin / 3; bottomMargin = margin / 3 })
         }
         customAlertDialog().apply {
-            setTitle(getString(title))
+            setTitle(getString(number.title))
             setCustomView(container)
             setPosButton(R.string.yes, onClick = {
-                val value = parseNumber(input.text.toString(), range)
+                val value = ConnectionRows.parseNumber(input.text.toString(), number.range)
                 if (value == null) {
-                    toast(getString(R.string.number_out_of_range, range.first, range.last))
+                    toast(getString(R.string.number_out_of_range, number.range.first, number.range.last))
                 } else {
-                    PrefManager.setVal(key, value)
-                    ani.dantotsu.torrent.TorrentSwitch.settingsChanged()
-                    row.setValue(label(this@with, value))
+                    number.set(value)
+                    row.setValue(number.label(this@with, value))
                 }
             })
             setNegButton(R.string.no)

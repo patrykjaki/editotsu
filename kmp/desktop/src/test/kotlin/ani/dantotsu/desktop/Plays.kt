@@ -203,7 +203,7 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     println("the player works from the list to the next episode")
 }
 
-private fun ffmpeg(vararg words: String) {
+internal fun ffmpeg(vararg words: String) {
     val job = ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", *words).inheritIO().start()
     check(job.waitFor() == 0) { "no video was made" }
 }

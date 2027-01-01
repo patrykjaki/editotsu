@@ -1,0 +1,53 @@
+diff --git a/try_signal.cpp b/try_signal.cpp
+index be5cd8d..a74084b 100644
+--- a/try_signal.cpp
++++ b/try_signal.cpp
+@@ -59,14 +59,24 @@ scoped_jmpbuf::scoped_jmpbuf(sigjmp_buf* ptr)
+ 
+ scoped_jmpbuf::~scoped_jmpbuf() { jmpbuf = _previous_ptr; }
+ 
+-void handler(int const signo, siginfo_t*, void*)
++namespace {
++struct sigaction segv_before;
++struct sigaction bus_before;
++}
++
++void handler(int const signo, siginfo_t* info, void* context)
+ {
+ 	std::atomic_signal_fence(std::memory_order_acquire);
+ 	if (jmpbuf)
+ 		siglongjmp(*jmpbuf, signo);
+ 
+-	// this signal was not caused within the scope of a try_signal object,
+-	// invoke the default handler
++	// this signal was not caused within the scope of a try_signal object:
++	// it belongs to who listened before, as Java does in normal work
++	struct sigaction const& before = signo == SIGBUS ? bus_before : segv_before;
++	if (before.sa_flags & SA_SIGINFO)
++		return before.sa_sigaction(signo, info, context);
++	if (before.sa_handler != SIG_DFL && before.sa_handler != SIG_IGN)
++		return before.sa_handler(signo);
+ 	signal(signo, SIG_DFL);
+ 	raise(signo);
+ }
+@@ -74,11 +84,15 @@ void handler(int const signo, siginfo_t*, void*)
+ void setup_handler()
+ {
+ 	struct sigaction sa;
+-	sa.sa_sigaction = &sig::detail::handler;
+-	sigemptyset(&sa.sa_mask);
+-	sa.sa_flags = SA_SIGINFO;
+-	sigaction(SIGSEGV, &sa, nullptr);
+-	sigaction(SIGBUS, &sa, nullptr);
++	for (int const signo : {SIGSEGV, SIGBUS})
++	{
++		struct sigaction& before = signo == SIGBUS ? bus_before : segv_before;
++		sigaction(signo, nullptr, &before);
++		sa.sa_sigaction = &sig::detail::handler;
++		sa.sa_mask = before.sa_mask;
++		sa.sa_flags = SA_SIGINFO | (before.sa_flags & (SA_ONSTACK | SA_RESTART));
++		sigaction(signo, &sa, nullptr);
++	}
+ }
+ 
+ } // detail namespace

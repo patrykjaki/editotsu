@@ -179,6 +179,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 state.editing = null
             }
         }
+        state.ownTorrent?.let { asked -> key(asked) { OwnTorrentSheet(state, asked) { state.ownTorrent = null } } }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))

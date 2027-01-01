@@ -163,6 +163,7 @@ dependencies {
     api(libs.serialization.protobuf)
     api(kotlin("reflect"))
     api(libs.nanohttpd)
+    api(libs.libtorrent4j)
     api(libs.serialization.json.okio)
     // Checks who signed an extension, as Android does before it installs one.
     implementation("com.android.tools.build:apksig:${libs.versions.agp.get()}")

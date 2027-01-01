@@ -20,10 +20,19 @@ tasks.processResources {
     include("drawable/*_24.xml", "drawable/cast_warning.xml", "drawable/blur_on.xml", "drawable/adjust.xml", "drawable/stacks.xml", "drawable/trail_length_short.xml", "drawable/backup_restore.xml")
 }
 
+/** What only the system that builds needs to start the app. Packages for other systems take their own. */
+val thisSystem by configurations.creating
+listOf(configurations.runtimeClasspath, configurations.testRuntimeClasspath).forEach { it.configure { extendsFrom(thisSystem) } }
+
+/** The torrent engine's native part. The published one for Macs crashes while it checks what it loaded: native/libtorrent4j-macos */
+fun torrents(system: String): Any =
+    if (system == "macos") files("libs/libtorrent4j-macos-arm64-2.1.0-39-built-in-crypto.jar") else "org.libtorrent4j:libtorrent4j-$system:${libs.versions.libtorrent4j.get()}"
+
 dependencies {
     implementation(project(":shared"))
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
+    thisSystem(torrents(System.getProperty("os.name").lowercase().let { if ("mac" in it) "macos" else if ("win" in it) "windows" else "linux" }))
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
     // Google's own colour maths, for a theme out of one colour.
@@ -177,7 +186,10 @@ val windowsParts by configurations.creating {
     }
     exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-arm64")
 }
-dependencies { windowsParts(compose.desktop.windows_x64) }
+dependencies {
+    windowsParts(compose.desktop.windows_x64)
+    windowsParts(torrents("windows"))
+}
 
 /**
  * A folder to unpack and start on Windows, for tests. Java goes into its java folder and libmpv-2.dll into resources: by whoever

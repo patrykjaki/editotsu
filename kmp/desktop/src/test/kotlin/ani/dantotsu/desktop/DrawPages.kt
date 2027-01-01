@@ -120,8 +120,9 @@ fun main(args: Array<String>) {
         everyClassHolds(File(extensions, "translated"))
         exitProcess(0)
     }
-    if (args.getOrNull(2) == "player") {
-        val problem = runCatching { player(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
+    val plays = mapOf("player" to ::player, "shares" to ::shares)[args.getOrNull(2)]
+    if (plays != null) {
+        val problem = runCatching { plays(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
         exitProcess(if (problem.isSuccess) 0 else 1)
     }
     if (args.getOrNull(2) == "stores") {
@@ -271,6 +272,21 @@ fun main(args: Array<String>) {
         draw("arrange-win", 1180, 900, system = "windows", frames = 20) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
         SidebarTabs.reset(); state.readTabs()
         draw("arrange-win-usual", 1180, 700, system = "windows", frames = 20) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
+        exitProcess(0)
+    }
+    if (args.getOrNull(2) == "sources") {
+        ani.dantotsu.settings.screens.SettingsScreens.all = listOf(SourcesHere)
+        state.settingsPart = Part.SOURCES
+        draw("sources-off", 1180, 760, frames = 20) { SettingsPage(state) }
+        ani.dantotsu.settings.saving.PrefManager.setVal(ani.dantotsu.settings.saving.PrefName.TorrentEnabled, true)
+        draw("sources-on", 1180, 1000, frames = 20) { SettingsPage(state) }
+        draw("sources-all", 900, 900, frames = 20) { Column(Modifier.padding(32.dp)) { FoundSettings("torrent") } }
+        draw("sources-win", 1180, 760, system = "windows", frames = 20) { Column(Modifier.padding(32.dp)) { FoundSettings("proxy") } }
+        draw("proxy", 1180, 760, frames = 30) { ProxySheet {} }
+        draw("agent", 1180, 760, frames = 30) { UserAgentSheet {} }
+        draw("own", 1180, 760, frames = 30) { OwnTorrentSheet(state, AsksForOwnTorrent()) {} }
+        SourcesHere.question = SourcesHere.Question.RESTART
+        draw("restart", 1180, 760, frames = 30) { SettingsPage(state) }
         exitProcess(0)
     }
     if (args.getOrNull(2) == "options") {

@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.desktop.player.Torrents
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.settings.saving.internal.BackupParts
 import ani.dantotsu.settings.screens.SettingsScreens
@@ -203,7 +204,7 @@ fun startApp(folder: File = dataFolder()) {
     listOf("macos.metal", "windows.direct3D").forEach { System.setProperty("skiko.rendering.${it}SynchronousLiveResize", "true") }
     folder.onlyForMe()
     AndroidLayer.start(folder)
-    SettingsScreens.all = listOf(LooksScreen, DataHere) + SettingsScreens.all
+    SettingsScreens.all = listOf(LooksScreen, DataHere, SourcesHere) + SettingsScreens.all
     // Windows lie beside each other here: a click into another one doesn't mean that nobody watches anymore.
     if (!PrefManager.contains(PrefName.FocusPause)) PrefManager.setVal(PrefName.FocusPause, false)
     BackupParts.logins = { Anilist.token?.takeIf { it.isNotEmpty() }?.let { mapOf(PrefName.AnilistToken.name to it) }.orEmpty() }
@@ -213,6 +214,7 @@ fun startApp(folder: File = dataFolder()) {
         Extensions.start(folder.resolve("extensions"))
         ExtensionStores.refresh()
     }
+    thread(name = "torrents", isDaemon = true) { Torrents.start() }
 }
 
 /** Where each system keeps what an app remembers. */
