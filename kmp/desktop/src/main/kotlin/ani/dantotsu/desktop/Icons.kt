@@ -3,6 +3,8 @@ package ani.dantotsu.desktop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,8 @@ object Icons {
     val Alerts by icon("ic_round_notifications_24")
     val Edit by icon("ic_round_edit_note_24")
     val Add by icon("ic_round_add_circle_24")
+    val Plus by icon("ic_add")
+    val Minus by icon("ic_minus")
     val Delete by icon("ic_round_delete_24")
     val Heart by icon("ic_round_favorite_24")
     val HeartOutline by icon("ic_round_favorite_border_24")
@@ -82,10 +86,13 @@ object Icons {
         ImageVector.Builder(name, 24.dp, 24.dp, size("Width"), size("Height")).apply {
             repeat(paths.length) {
                 val path = paths.item(it) as Element
+                val line = path.getAttribute("android:strokeWidth").toFloatOrNull() ?: 0f
                 addPath(
                     addPathNodes(path.getAttribute("android:pathData")),
                     if (path.getAttribute("android:fillType") == "evenOdd") PathFillType.EvenOdd else PathFillType.NonZero,
-                    fill = SolidColor(Color.Black),
+                    // Some are drawn as lines.
+                    fill = if (line > 0 && !path.hasAttribute("android:fillColor")) null else SolidColor(Color.Black),
+                    stroke = SolidColor(Color.Black).takeIf { line > 0 }, strokeLineWidth = line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
                 )
             }
         }.build()

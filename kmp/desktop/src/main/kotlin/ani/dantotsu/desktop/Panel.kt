@@ -34,9 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -126,17 +128,12 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
-        val fluent = LocalFluent.current
-        val edge = colors.onSurface.copy(alpha = 0.08f)
-        // On Windows it is a part of the window, parted from the page by a line.
-        val back = if (fits && fluent) Modifier.drawBehind { drawRect(edge, size = Size(1.dp.toPx(), size.height)) }.padding(top = LocalTopRoom.current + 8.dp)
-        // Over a banner its small words need more behind them than glass.
-        else if (fits && of == PanelOf.TITLE) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.surface.copy(alpha = 0.72f))
-        else if (fits) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.onSurface.copy(alpha = 0.04f))
+        // A part of the window, parted from the page by a line. What it is about still shines through a little.
+        val back = if (fits) Modifier.background(colors.surface.copy(alpha = 0.9f)).edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
             Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
-                .then(if (fits && fluent) Modifier else Modifier.padding(top = LocalTopRoom.current).padding(PANEL_GAP)).widthIn(max = if (fits && fluent) PANEL_WIDTH + PANEL_GAP else PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
+                .then(if (fits) Modifier else Modifier.padding(top = LocalTopRoom.current).padding(PANEL_GAP)).widthIn(max = if (fits) PANEL_WIDTH + PANEL_GAP else PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
                 // A press beside a chip isn't one on the page below.
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
         ) {
@@ -153,6 +150,8 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     }
     // Where the system draws the frame, it is one of the window's own buttons.
     if (LocalFrame.current == null) Box(
-        Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
+        Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).then(if (shown > 0.5f) Modifier.clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)) else Modifier.glass(LocalPictures.current)).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
     ) { Icon(if (of.symbol == PanelOf.HOME.symbol) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }
+
+private fun Modifier.edge(color: Color) = drawBehind { drawRect(color, size = Size(1.dp.toPx(), size.height)) }

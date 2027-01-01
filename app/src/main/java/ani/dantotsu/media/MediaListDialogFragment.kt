@@ -17,11 +17,7 @@ import ani.dantotsu.BottomSheetDialogFragment
 import ani.dantotsu.DatePickerFragment
 import ani.dantotsu.R
 import ani.dantotsu.Refresh
-import ani.dantotsu.connections.PendingProgressUpdate
-import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.FuzzyDate
-import ani.dantotsu.connections.mal.MAL
-import ani.dantotsu.connections.saveListEdit
 import ani.dantotsu.databinding.BottomSheetMediaListBinding
 import ani.dantotsu.getThemeColor
 import ani.dantotsu.loadImage
@@ -350,57 +346,21 @@ class MediaListDialogFragment : BottomSheetDialogFragment() {
                         var saveSucceeded = true
                         withContext(Dispatchers.IO) {
                             if (media != null) {
-                                val rescueMode: Boolean = PrefManager.getVal(PrefName.RescueMode)
-                                // In rescue mode the page comes from MAL and doesn't know AniList's notes,
-                                // rewatches and dates: what wasn't changed here must not erase them.
-                                fun <T> T.ifEdited(shown: T): T? = takeIf { !rescueMode || it != shown }
-                                val rewatch = rewatchText?.toIntOrNull()?.ifEdited(media!!.userRepeat)
-                                val notes = notesText?.ifEdited(media!!.notes.orEmpty())
-                                val startDate = startD.ifEdited(media!!.userStartedAt)
-                                val endDate = endD.ifEdited(media!!.userCompletedAt)
-                                val customLists = media?.inCustomListsOf?.mapNotNull { if (it.value) it.key else null }
-                                saveSucceeded = saveListEdit(
-                                    PendingProgressUpdate(
-                                        mediaId = media!!.id,
-                                        idMAL = media!!.idMAL,
-                                        isAnime = media!!.anime != null,
-                                        progress = progress ?: media!!.userProgress ?: 0,
+                                saveSucceeded = saveListEntry(
+                                    media!!,
+                                    ListEdit(
                                         status = status,
+                                        progress = progress,
+                                        volumes = progressVolumes,
                                         score = score,
-                                        rewatch = rewatch,
-                                        notes = notes,
+                                        malScore = malScore,
+                                        rewatches = rewatchText?.toIntOrNull(),
+                                        notes = notesText,
                                         isPrivate = media?.isListPrivate ?: false,
-                                        startDate = startDate,
-                                        endDate = endDate,
-                                        customLists = customLists,
+                                        started = startD,
+                                        finished = endD,
+                                        customLists = media?.inCustomListsOf?.mapNotNull { if (it.value) it.key else null },
                                     ),
-                                    toAniList = {
-                                        Anilist.mutation.editList(
-                                            mediaID = media!!.id,
-                                            progress = progress,
-                                            progressVolumes = progressVolumes,
-                                            score = score,
-                                            repeat = rewatch,
-                                            notes = notes,
-                                            status = status,
-                                            private = media?.isListPrivate ?: false,
-                                            startedAt = startDate,
-                                            completedAt = endDate,
-                                            customList = customLists,
-                                        )
-                                    },
-                                    toMal = {
-                                        MAL.query.editList(
-                                            media!!.idMAL,
-                                            media!!.anime != null,
-                                            progress,
-                                            malScore,
-                                            status,
-                                            rewatch,
-                                            startDate,
-                                            endDate,
-                                        )
-                                    },
                                 )
                             }
                         }

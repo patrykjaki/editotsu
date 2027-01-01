@@ -129,6 +129,23 @@ fun main(args: Array<String>) {
         stores(state, look, File(args[3]), { name, width, height, content -> draw(name, width, height, content = content) })
         exitProcess(0)
     }
+    fun editors() {
+        val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
+        val mine = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
+        draw("editor-wide", 1100, 760, frames = 20) { ListEditor(media, mine, state) {} }
+        val long = Media(
+            manga = ani.dantotsu.media.manga.Manga(totalChapters = 120, totalVolumes = 14), id = 2, name = "Guitar Hero: The Long Way Home", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero: The Long Way Home", isAdult = false,
+            userProgressVolumes = 3, notes = "Lent volume 4 to a friend.", userRepeat = 1, userStartedAt = ani.dantotsu.connections.anilist.api.FuzzyDate(2026, 9, 28),
+        ).apply { inCustomListsOf = mutableMapOf("Favourites" to true, "With friends" to false) }
+        draw("editor-full", 1100, 1000, frames = 20) { ListEditor(long, mine, state) {} }
+        draw("editor-narrow", 390, 760, frames = 20) { CompositionLocalProvider(LocalPageStart provides 16.dp) { ListEditor(media, mine, state) {} } }
+        draw("editor-linux", 1100, 760, "linux", frames = 20) { ListEditor(media, mine, state) {} }
+        draw("editor-windows", 1100, 760, "windows", frames = 20) { ListEditor(media, mine, state) {} }
+    }
+    if (args.getOrNull(2) == "editor") {
+        editors()
+        exitProcess(0)
+    }
     // The panel beside a title: its facts, then the order of a long series with the title in its middle.
     if (args.getOrNull(2) == "panel") {
         ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
@@ -139,7 +156,7 @@ fun main(args: Array<String>) {
             state.opened.clear()
             return (state.details.getValue(id) as Load.Done).value
         }
-        fun page(name: String, media: Media, width: Int = 1300) = draw(name, width, 800) { TitlePage(state, Opened.Title(media, "none")) }
+        fun page(name: String, media: Media, width: Int = 1300) = draw(name, width, 800, frames = 25) { TitlePage(state, Opened.Title(media, "none")) }
         check(state.panel.isOpen(PanelOf.TITLE))
         val band = title(5680)
         check(state.showsOrder(band)) { "a title with a sequel begins with its facts" }
@@ -160,6 +177,7 @@ fun main(args: Array<String>) {
         state.put("account", Account("guitarhero", null, null, 1240, 310))
         state.mine[giants.id] = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = true, favourites = 39_000)
         page("panel-order", giants)
+        draw("editor-art", 1100, 760, frames = 25) { ListEditor(giants, state.mine.getValue(giants.id), state) {} }
         state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
         state.ordersInPanel = false
         page("panel-manga-light", title(30002))
@@ -255,10 +273,7 @@ fun main(args: Array<String>) {
     settingsChange(to, state)
     if (args.getOrNull(2) == "settings") exitProcess(0)
     state.change(look)
-    val media = Media(anime = Anime(totalEpisodes = 13), id = 1, name = "Guitar Hero", nameRomaji = "Guitar Hero", userPreferredName = "Guitar Hero", isAdult = false)
-    val mine = Mine("CURRENT", progress = 4, score = 80, private = false, favourite = false)
-    if (args.getOrNull(2) != "filters") draw("editor-wide", 1100, 720) { ListEditor(media, mine, state) {} }
-    draw("editor-narrow", 390, 720) { CompositionLocalProvider(LocalPageStart provides 16.dp) { ListEditor(media, mine, state) {} } }
+    if (args.getOrNull(2) != "filters") editors()
     state.searchAnywhere("guitar", SearchIn.ALL)
     Thread.sleep(4000)
     draw("search-all", 1300, 860) { SearchPage(state, ownField = false) }

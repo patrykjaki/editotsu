@@ -1,22 +1,19 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,15 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,32 +86,67 @@ fun TitlePanel(media: Media?, state: AppState) {
 fun TitlePanelViews(media: Media, state: AppState) =
     Pills(listOf(R.string.details, R.string.watch_order).map { text(it) to null }, if (state.showsOrder(media)) 1 else 0, Modifier.offset(x = (-8).dp)) { state.ordersInPanel = it == 1 }
 
+/** Under each other with much air and no boxes: the title's artwork is what stands out on this page. */
 @Composable
 private fun TitleFacts(media: Media, state: AppState) {
     val browser = LocalUriHandler.current
     val kind = if (media.manga != null) Kind.MANGA else Kind.ANIME
     val anime = media.anime
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item("numbers") { Numbers(media) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = EDGE, top = 8.dp, end = EDGE, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item("facts") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Format, studio, length and year are under the title already.
-                Fact(R.string.source, MediaInfoFormatter.formatMediaLabel(media.source))
-                val producers = anime?.producers.orEmpty().filter { it.id != "null" && it.id != anime?.mainStudio?.id && it.name.isNotBlank() }
-                Fact(R.string.producers, producers.map { Pair(it.name) { state.open(it) } })
-                Fact(R.string.author, listOfNotNull(anime?.author ?: media.manga?.author).filter { !it.name.isNullOrBlank() }.map { Pair(it.name.orEmpty()) { state.open(it) } })
-                Fact(R.string.info_total_runtime, MediaInfoFormatter.formatTotalRuntime(anime?.episodeDuration, anime?.totalEpisodes, media.status == text(R.string.status_finished)))
-                Fact(R.string.season, MediaInfoFormatter.formatSeason(anime?.season, anime?.seasonYear))
-                Fact(R.string.start_date, MediaInfoFormatter.formatFuzzyDate(media.startDate))
-                Fact(R.string.end_date, MediaInfoFormatter.formatFuzzyDate(media.endDate))
+            val author = (anime?.author ?: media.manga?.author)?.takeIf { !it.name.isNullOrBlank() }
+            // Score, format, studio and length are under the title already.
+            val facts = listOfNotNull(
+                fact(if (media.popularityIsRank) R.string.rank else R.string.popularity, MediaInfoFormatter.formatPopularity(media.popularity, media.popularityIsRank), strong = true),
+                fact(R.string.favourites, MediaInfoFormatter.formatFavourites(media.favourites), strong = true),
+                fact(R.string.season, MediaInfoFormatter.formatSeason(anime?.season, anime?.seasonYear)),
+                fact(R.string.source, MediaInfoFormatter.formatMediaLabel(media.source)),
+                fact(R.string.start_date, MediaInfoFormatter.formatFuzzyDate(media.startDate)),
+                fact(R.string.end_date, MediaInfoFormatter.formatFuzzyDate(media.endDate)),
+                fact(R.string.info_total_runtime, MediaInfoFormatter.formatTotalRuntime(anime?.episodeDuration, anime?.totalEpisodes, media.status == text(R.string.status_finished))),
+                fact(R.string.info_stat_volumes, media.manga?.totalVolumes?.takeIf { it > 0 }?.toString()),
+                author?.let { fact(R.string.author, it.name) { state.open(it) } },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                facts.chunked(2).forEach { two ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        two.forEach { FactCell(it, Modifier.weight(1f)) }
+                        if (two.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        val producers = anime?.producers.orEmpty().filter { it.id != "null" && it.id != anime?.mainStudio?.id && it.name.isNotBlank() }
+        if (producers.isNotEmpty()) item("producers") {
+            Part(R.string.producers) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    producers.forEach { studio -> Link(studio.name) { state.open(studio) } }
+                }
             }
         }
         val ranks = media.rankings.orEmpty()
         if (ranks.isNotEmpty()) item("rankings") {
-            Part(R.string.rankings) { Options(ranks, { false }) { rank -> Mark("#${rank.rank} ${rankingWords(rank)}", wanted = false, unwanted = false) { state.openRanking(rank, kind) } } }
+            Part(R.string.rankings) {
+                Folded(ranks) { rank ->
+                    Row(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openRanking(rank, kind) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("#${rank.rank}", Modifier.widthIn(min = 56.dp).padding(end = 8.dp).alignByBaseline(), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                        Text(rankingWords(rank), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
         }
         val titles = otherTitles(media).sortedBy { it.kind == R.string.title_kind_alternative }
-        if (titles.isNotEmpty()) item("titles") { Part(R.string.other_titles) { OtherTitles(titles.map { it.name to text(it.kind) }) } }
+        // A press copies the name.
+        if (titles.isNotEmpty()) item("titles") {
+            Part(R.string.other_titles) {
+                Folded(titles) {
+                    Column(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { windowSystem.copy(it.name) }.padding(vertical = 4.dp)) {
+                        Text(it.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(text(it.kind), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
         if (media.tags.isNotEmpty()) item("tags") { Part(R.string.tags) { Tags(media) { state.openTag(it, kind) } } }
         val links = media.externalLinks.orEmpty().filter { it.url != null }
         if (links.isNotEmpty()) item("links") {
@@ -122,78 +155,44 @@ private fun TitleFacts(media: Media, state: AppState) {
     }
 }
 
-/** The phone's card with the numbers of a title, two and two as the panel is narrow. */
+private val EDGE = 20.dp
+
+private class Fact(val name: Int, val value: String, val strong: Boolean, val open: (() -> Unit)?)
+
+private fun fact(name: Int, value: String?, strong: Boolean = false, open: (() -> Unit)? = null) = value?.trim()?.takeIf { it.isNotEmpty() }?.let { Fact(name, it, strong, open) }
+
 @Composable
-private fun Numbers(media: Media) {
-    val anime = media.anime
-    val shown = listOfNotNull(
-        MediaInfoFormatter.formatScore(media.meanScore)?.let { Triple(Icons.Star, it, R.string.score) },
-        if (anime != null) MediaInfoFormatter.formatCompactDuration(anime.episodeDuration)?.let { Triple(Icons.Time, it, if (anime.totalEpisodes == 1) R.string.info_stat_runtime else R.string.info_stat_per_episode) }
-        else media.manga?.totalVolumes?.takeIf { it > 0 }?.let { Triple(Icons.Manga, "$it", R.string.info_stat_volumes) },
-        MediaInfoFormatter.formatPopularity(media.popularity, media.popularityIsRank)?.let { Triple(Icons.Person, it, if (media.popularityIsRank) R.string.rank else R.string.popularity) },
-        MediaInfoFormatter.formatFavourites(media.favourites)?.let { Triple(Icons.Heart, it, R.string.favourites) },
-    )
-    if (shown.isEmpty()) return
+private fun FactCell(fact: Fact, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(1.dp)) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(vertical = 4.dp).fillMaxWidth().background(colors.surfaceContainerHigh, cardShape(16.dp)).padding(vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
-        shown.chunked(2).forEach { two ->
-            Row {
-                two.forEach { (icon, number, name) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(number, color = if (icon == Icons.Star) colors.primary else colors.onSurface, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        IconText(icon, text(name), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
+    val type = MaterialTheme.typography
+    Text(text(fact.name), color = colors.onSurfaceVariant, style = type.labelMedium)
+    when {
+        fact.open != null -> Link(fact.value, fact.open)
+        fact.strong -> Text(fact.value, style = type.titleLarge, maxLines = 1)
+        else -> Text(fact.value, style = type.titleSmall)
     }
 }
 
+/** A name that leads to its page, in the theme's colour. */
 @Composable
-private fun Part(name: Int, content: @Composable () -> Unit) = Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-    Text(text(name), style = MaterialTheme.typography.titleSmall)
+private fun Link(name: String, open: () -> Unit) =
+    Text(name, Modifier.clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button, onClick = open), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+
+@Composable
+private fun Part(name: Int, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(text(name), style = MaterialTheme.typography.titleMedium)
     content()
 }
 
-/** Nothing without a [value]. */
-@Composable
-private fun Fact(name: Int, value: String?) {
-    if (!value.isNullOrBlank()) FactRow(name) { Text(value.trim(), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End) }
-}
+private const val SHOWN = 3
 
-/** Names that lead to their pages, in the theme's colour. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The first ones, and the others when asked for. */
 @Composable
-private fun Fact(name: Int, links: List<Pair<String, () -> Unit>>) {
-    if (links.isNotEmpty()) FactRow(name) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            links.forEach { (to, open) ->
-                Text(to, Modifier.clip(RoundedCornerShape(4.dp)).clickable(role = Role.Button, onClick = open), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FactRow(name: Int, value: @Composable () -> Unit) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-    Text(text(name), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    Box(Modifier.weight(1f), Alignment.CenterEnd) { value() }
-}
-
-private const val TITLES_SHOWN = 3
-
-/** A press copies the name. */
-@Composable
-private fun OtherTitles(titles: List<Pair<String, String>>) {
-    var all by remember(titles) { mutableStateOf(false) }
+private fun <T> Folded(all: List<T>, row: @Composable (T) -> Unit) {
+    var whole by remember(all) { mutableStateOf(false) }
     Column {
-        titles.take(if (all) titles.size else TITLES_SHOWN).forEach { (name, kind) ->
-            Column(Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { windowSystem.copy(name) }.padding(vertical = 5.dp)) {
-                Text(name, style = MaterialTheme.typography.bodyMedium)
-                Text(kind, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            }
-        }
-        if (titles.size > TITLES_SHOWN) Press(text(if (all) R.string.theme_show_less else R.string.show_more)) { all = !all }
+        all.take(if (whole) all.size else SHOWN).forEach { row(it) }
+        if (all.size > SHOWN) Press(text(if (whole) R.string.theme_show_less else R.string.show_more)) { whole = !whole }
     }
 }
 
@@ -230,7 +229,9 @@ private fun Orders(media: Media, state: AppState) {
 }
 
 /** A numbered entry with what can be skipped after it. Without one only where an order begins with something to skip. */
-private class Step(val main: WatchOrderRow?, val extras: List<WatchOrderRow>)
+private class Step(val main: WatchOrderRow?, val extras: List<WatchOrderRow>) {
+    val seen = main != null && watchOrderCompleted(main.item.listStatus)
+}
 
 private fun steps(rows: List<WatchOrderRow>): List<Step> {
     val starts = (listOf(0) + rows.indices.filter { !rows[it].optional }).distinct()
@@ -253,37 +254,67 @@ private fun Order(orders: List<WatchOrder>, state: AppState) {
     // The title before it stays in sight, as that is what one may have missed.
     LaunchedEffect(items) { if (here > 1) list.scrollToItem(here - 1) }
     Column(Modifier.fillMaxSize()) {
-        if (orders.size > 1) Picker(orders.map { it.name }, chosen, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) { chosen = it }
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 10.dp, top = 4.dp, end = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(steps, { index, it -> "$chosen $index" }) { index, step -> StepCard(step, names, index == next, Modifier.arrives(index), state) }
+        if (orders.size > 1) Picker(orders.map { it.name }, chosen, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 4.dp)) { chosen = it }
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 10.dp, bottom = 24.dp)) {
+            itemsIndexed(steps, { index, it -> "$chosen $index" }) { index, step ->
+                Stop(step, names, index == next, steps.getOrNull(index - 1)?.seen, index < steps.lastIndex, Modifier.arrives(index), state)
+            }
         }
     }
 }
 
-/** The phone's card, with its number on the cover as there is no room for a line beside it. What can be skipped is folded away under it. */
+private val RAIL = 34.dp
+private val COVER = 52.dp
+
+/** One stop on the phone's line, without its card. The line has the theme's colour as far as one has seen it; [above] says that of the stop before, if there is one. What can be skipped is folded away under it. */
 @Composable
-private fun StepCard(step: Step, names: Map<WatchOrderItem, String>, next: Boolean, modifier: Modifier, state: AppState) {
+private fun Stop(step: Step, names: Map<WatchOrderItem, String>, next: Boolean, above: Boolean?, below: Boolean, modifier: Modifier, state: AppState) {
     val colors = MaterialTheme.colorScheme
-    val current = step.main?.item?.isCurrent == true
+    val row = step.main
+    val current = row?.item?.isCurrent == true
+    val seen = step.seen
     var open by rememberSaveable { mutableStateOf(false) }
-    val mouse = remember { MutableInteractionSource() }
-    val held by mouse.collectIsPressedAsState()
-    val corner by animateDpAsState(if (held) 24.dp else 16.dp, moving())
-    Column(modifier.fillMaxWidth().clip(cardShape(corner)).background(if (current) colors.secondaryContainer else colors.surfaceContainerHigh)) {
-        step.main?.let { row ->
-            Entry(row, names, next, 56.dp, MaterialTheme.typography.titleSmall, Modifier.clickable(mouse, LocalIndication.current, enabled = !current, role = Role.Button) { state.openStop(row.item) }.padding(10.dp))
+    val quiet = colors.outlineVariant
+    val seenLine = colors.primary
+    val entry = COVER / COVER_RATIO + 20.dp
+    Column(
+        modifier.fillMaxWidth().drawBehind {
+            val x = RAIL.toPx() / 2
+            val middle = if (row == null) 0f else entry.toPx() / 2
+            val wide = 2.dp.toPx()
+            if (above != null && row != null) drawLine(if (above) seenLine else quiet, Offset(x, 0f), Offset(x, middle), wide)
+            if (below) drawLine(if (seen) seenLine else quiet, Offset(x, middle), Offset(x, size.height), wide)
+        },
+    ) {
+        if (row != null) Row(Modifier.height(entry), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(RAIL), Alignment.Center) {
+                val marked = current || next
+                // Seen ones are filled as well, but only the one on the page and the next one are loud.
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape).background(colors.surface).background(if (marked) colors.primary else if (seen) colors.secondaryContainer else colors.surfaceContainerHighest),
+                    Alignment.Center,
+                ) {
+                    Text("${row.number ?: ""}", color = if (marked) colors.onPrimary else if (seen) colors.onSecondaryContainer else colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                }
+            }
+            Entry(
+                row, names, next, COVER, MaterialTheme.typography.titleSmall,
+                Modifier.fillMaxHeight().clip(cardShape(16.dp)).background(if (current) colors.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent)
+                    .clickable(enabled = !current, role = Role.Button) { state.openStop(row.item) }.padding(horizontal = 8.dp),
+            )
         }
         if (step.extras.isEmpty()) return@Column
-        val front = if (current) colors.onSecondaryContainer else colors.onSurfaceVariant
         val turn by animateFloatAsState(if (open) 180f else 0f, moving())
-        Row(Modifier.fillMaxWidth().height(36.dp).clickable(role = Role.Button) { open = !open }.padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Text(text(R.string.watch_order_optional), color = front, style = MaterialTheme.typography.labelMedium)
-            Text("${step.extras.size}", Modifier.weight(1f), color = front.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium)
-            Icon(Icons.Down, contentDescription = null, Modifier.size(18.dp).rotate(turn), tint = front)
+        Row(
+            Modifier.padding(start = RAIL + 4.dp).clip(controlShape).clickable(role = Role.Button) { open = !open }.padding(horizontal = 4.dp, vertical = 5.dp),
+            Arrangement.spacedBy(5.dp), Alignment.CenterVertically,
+        ) {
+            Text("${text(R.string.watch_order_optional)}  ${step.extras.size}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            Icon(Icons.Down, contentDescription = null, Modifier.size(16.dp).rotate(turn), tint = colors.onSurfaceVariant)
         }
         AnimatedVisibility(open) {
-            Column(Modifier.padding(bottom = 4.dp)) {
-                step.extras.forEach { row -> Entry(row, names, false, 40.dp, MaterialTheme.typography.bodyMedium, Modifier.clickable(role = Role.Button) { state.openStop(row.item) }.padding(horizontal = 10.dp, vertical = 6.dp)) }
+            Column(Modifier.padding(start = RAIL, bottom = 4.dp)) {
+                step.extras.forEach { extra -> Entry(extra, names, false, 36.dp, MaterialTheme.typography.bodyMedium, Modifier.clip(cardShape(12.dp)).clickable(role = Role.Button) { state.openStop(extra.item) }.padding(horizontal = 8.dp, vertical = 5.dp)) }
             }
         }
     }
@@ -294,23 +325,15 @@ private fun Entry(row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: 
     val colors = MaterialTheme.colorScheme
     val item = row.item
     val seen = watchOrderCompleted(item.listStatus)
-    val (front, quiet) = if (item.isCurrent) colors.onSecondaryContainer.let { it to it.copy(alpha = 0.8f) } else (if (row.optional) colors.onSurfaceVariant else colors.onSurface) to colors.onSurfaceVariant
-    Row(modifier.fillMaxWidth().alpha(if (seen && !item.isCurrent) 0.55f else 1f), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Box {
-            AsyncImage(
-                picture(item.image, 230, 328), null,
-                Modifier.width(cover).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(if (row.optional) 8.dp else 10.dp)).background(colors.surfaceContainerHighest), contentScale = ContentScale.Crop,
-            )
-            row.number?.let {
-                Box(Modifier.padding(4.dp).height(20.dp).widthIn(min = 20.dp).background(if (item.isCurrent || next) colors.primary else Color.Black.copy(alpha = 0.72f), CircleShape).padding(horizontal = 5.dp), Alignment.Center) {
-                    Text("$it", color = if (item.isCurrent || next) colors.onPrimary else Color.White, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        AsyncImage(
+            picture(item.image, 230, 328), null,
+            Modifier.width(cover).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(if (row.optional) 8.dp else 12.dp)).background(colors.surfaceContainerHighest), contentScale = ContentScale.Crop,
+        )
+        Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
             val label = watchOrderLabel(row) { id, with -> text(id, *with) }.ifEmpty { if (next) text(R.string.up_next) else "" }
-            if (label.isNotEmpty()) IconText(Icons.Check.takeIf { seen }, label, color = if (item.isCurrent || row.optional || seen) quiet else colors.primary, style = MaterialTheme.typography.labelMedium)
-            Text(names[item] ?: item.name, color = front, style = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (label.isNotEmpty()) Text(label, color = if (item.isCurrent || next || !seen && !row.optional) colors.primary else colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(names[item] ?: item.name, color = if (row.optional) colors.onSurfaceVariant else colors.onSurface, style = title, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // One that isn't out says its date in the label.
             val episodes = watchOrderEpisodeCount(item.episodes)
             fun about(episodes: String?) = watchOrderMeta(item.mediaType, if (item.upcoming) "" else item.airDate, episodes)
@@ -320,7 +343,7 @@ private fun Entry(row: WatchOrderRow, names: Map<WatchOrderItem, String>, next: 
             // "28 ep" only where the whole word has no room.
             if (whole.isNotEmpty()) BoxWithConstraints {
                 val fits = remember(whole, small, constraints) { letters.measure(whole, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth }
-                Text(if (fits) whole else about(episodes?.let { text(R.string.cover_out_episodes, it) }), color = quiet, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (fits) whole else about(episodes?.let { text(R.string.cover_out_episodes, it) }), color = colors.onSurfaceVariant, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

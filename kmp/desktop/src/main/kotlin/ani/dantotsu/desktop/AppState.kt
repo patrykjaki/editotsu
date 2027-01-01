@@ -35,6 +35,7 @@ import ani.dantotsu.foryou.ForYouRows
 import ani.dantotsu.getAppString
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
+import ani.dantotsu.media.ListEdit
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.RankingSearch
 import ani.dantotsu.media.SearchFilterPolicy
@@ -552,10 +553,11 @@ class AppState(private val scope: CoroutineScope) {
     val mine = mutableStateMapOf<Int, Mine>()
 
     /** Saves with the Android app's own code: what a tracker doesn't take waits and is sent again later. */
-    fun save(media: Media, status: String, progress: Int?, score: String, private: Boolean, hidden: Boolean, saved: (Boolean) -> Unit) {
+    /** [score] as it was typed. */
+    fun save(media: Media, edit: ListEdit, score: String, hidden: Boolean, saved: (Boolean) -> Unit) {
         scope.launch {
             val raw = ScoreFormats.editedRaw(media.userScore, score, userScoreFormat())
-            val ok = attempt { saveListEntry(media, progress, status, raw, raw ?: media.userScore.takeIf { it > 0 }, private) } == true
+            val ok = attempt { saveListEntry(media, edit.copy(score = raw, malScore = raw ?: media.userScore.takeIf { it > 0 })) } == true
             snackString(if (ok) R.string.list_updated else R.string.list_update_failed)
             if (ok && hidden != isHidden(media)) hide(media, hidden)
             saved(ok)
