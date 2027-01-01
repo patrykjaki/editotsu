@@ -1487,6 +1487,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="create_new_review">Create new review</string>
     <string name="create_new_reply">Create new reply</string>
     <string name="create_new_message">Create new message</string>
+    <string name="review_helpful_count">%1$d of %2$d found this helpful</string>
     <string name="review_summary">Review summary (20-120 chars)</string>
     <string name="review_score">Score (0-100)</string>
     <string name="review_summary_length_error">Summary must be between 20 and 120 characters</string>

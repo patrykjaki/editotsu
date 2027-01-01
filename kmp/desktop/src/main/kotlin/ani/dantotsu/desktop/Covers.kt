@@ -199,21 +199,21 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
         Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             val corner = COVER_CORNER
             // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
-            // The releasing dot sits outside the clipped picture, flush with the corner, and still leans and travels with it.
+            // The dot leans with the card. Only the picture travels to the title.
             Box(Modifier.leansTo(lean).graphicsLayer {
                 if (!calm) {
                     rotationY = lean.at.value.x * 5f
                     rotationX = -lean.at.value.y * 4f
                     cameraDistance = 14f
                 }
-            }.travels(name, journey)) {
+            }) {
                 Box(Modifier.graphicsLayer {
                     shadowElevation = 20.dp.toPx() * lean.amount.value
                     clip = true
                     shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
                 }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
                     Box(Modifier.clip(COVER_SHAPE)) {
-                        Cover(media, name, Modifier.fillMaxWidth(), journey = null)
+                        Cover(media, name, Modifier.fillMaxWidth(), journey = journey)
                         Count(media, Modifier.align(Alignment.TopStart))
                         Score(media, Modifier.align(Alignment.BottomEnd))
                     }

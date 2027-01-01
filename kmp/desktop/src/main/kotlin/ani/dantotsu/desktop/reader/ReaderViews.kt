@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import ani.dantotsu.desktop.holdForPages
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -181,7 +182,7 @@ internal fun <L : Any> Turned(
         }
         onDispose { flips.set(usual) }
     }
-    Box(Modifier.fillMaxSize().pointerInput(book, vertical, way) {
+    Box(Modifier.fillMaxSize().holdForPages(true).pointerInput(book, vertical, way) {
         awaitPointerEventScope {
             var quiet: Job? = null
             var fast = 0f

@@ -1,6 +1,13 @@
 package ani.dantotsu.desktop
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,7 +82,11 @@ internal fun Week(
     }
     val today = LocalDate.now()
     var day by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    val chosen = days.indexOf(LocalDate.ofEpochDay(day)).takeIf { it >= 0 } ?: days.indexOf(today).coerceAtLeast(0)
+    val initial = days.indexOf(LocalDate.ofEpochDay(day)).takeIf { it >= 0 } ?: days.indexOf(today).coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = initial) { days.size }
+    val chosen = pager.currentPage.coerceIn(days.indices)
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(pager.settledPage, days) { day = days[pager.settledPage.coerceIn(days.indices)].toEpochDay() }
     var weekView by rememberSaveable { mutableStateOf(initialWeek) }
     var filter by rememberSaveable { mutableIntStateOf(initialFilter.coerceIn(0, 2)) }
     val calm = LocalCalm.current
@@ -112,8 +123,9 @@ internal fun Week(
     }
     val empty = text(if (mine || dubbed) R.string.calendar_day_empty_filtered else R.string.calendar_day_empty)
     if (weekView) {
+        val weekScroll = rememberScrollState()
         Row(
-            Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = pageStart, end = pageEnd, bottom = 16.dp),
+            Modifier.weight(1f).holdForPages(weekScroll.canScrollBackward).horizontalScroll(weekScroll).padding(start = pageStart, end = pageEnd, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             days.forEach { day ->
@@ -138,7 +150,7 @@ internal fun Week(
                                 val name = "week ${item.media.id} ${item.at} ${item.episode}"
                                 TitleMenu(item.media, { state.open(item.media, name) }) {
                                     Row(
-                                        Modifier.fillMaxWidth().clip(cardShape(10.dp))
+                                        Modifier.fillMaxWidth().liftRow().clip(cardShape(10.dp))
                                             .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f))
                                             .clickable(role = Role.Button) { state.open(item.media, name) }
                                             .padding(8.dp),
@@ -169,7 +181,9 @@ internal fun Week(
                     val shape = cardShape(14.dp)
                     // Glass takes too much from the picture behind it for the day that is chosen, as for a page's main button.
                     Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.glass(LocalPictures.current, shape))
-                        .selectable(selected, role = Role.Tab) { day = date.toEpochDay() }.padding(vertical = 8.dp),
+                        .selectable(selected, role = Role.Tab) { scope.launch {
+                            if (calm) pager.scrollToPage(at) else pager.animateScrollToPage(at)
+                        } }.padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(date.format(dayName), style = MaterialTheme.typography.titleSmall,
                             color = if (selected) colors.onPrimaryContainer else if (date == today) colors.primary else colors.onSurface)
@@ -181,7 +195,18 @@ internal fun Week(
         }
         val date = days[chosen]
         LaunchedEffect(date, filtered) { state.artwork = filtered.getValue(date).firstOrNull()?.media?.run { banner ?: cover } }
-        AnimatedContent(date, Modifier.weight(1f), transitionSpec = { pageChange(targetState.compareTo(initialState), calm) }) { shown ->
+        val mouse = remember { MutableInteractionSource() }
+        val hovered by mouse.collectIsHoveredAsState()
+        val density = LocalDensity.current.density
+        val chrome = LocalChrome.current
+        val hold = hovered && pager.canScrollBackward
+        DisposableEffect(hold, chrome) {
+            if (hold) chrome?.holdSwipe(true)
+            onDispose { if (hold) chrome?.holdSwipe(false) }
+        }
+        Settles(pager, hovered) { pager.settle(it, density, calm) }
+        HorizontalPager(pager, Modifier.weight(1f).hoverable(mouse), verticalAlignment = Alignment.Top) { index ->
+            val shown = days[index]
             val rows = filtered[shown].orEmpty().sortedBy { it.at }
             if (rows.isEmpty()) Middle { Text(empty, style = MaterialTheme.typography.titleMedium) }
             else LazyVerticalGrid(GridCells.Adaptive(310.dp), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp),

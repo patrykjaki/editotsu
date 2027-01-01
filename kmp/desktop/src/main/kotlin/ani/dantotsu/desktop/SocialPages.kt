@@ -1,6 +1,9 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import ani.dantotsu.media.Media
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,13 +68,22 @@ import coil3.compose.AsyncImage
 
 @Composable
 fun FeedPage(state: AppState) {
-    if (state.account == null) return SignInPage(Tab.FEED, state)
+    if (state.account == null) {
+        var forum by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize()) {
+            Choice(listOf(text(R.string.feed), text(R.string.forum)), if (forum) 1 else 0, { forum = it == 1 },
+                Modifier.padding(start = pageStart, top = 12.dp))
+            if (forum) ForumPage() else SignInPage(Tab.FEED, state)
+        }
+        return
+    }
     FeedContent(state, state.feed)
 }
 
 @Composable
 internal fun FeedContent(state: AppState, feed: Listing<Activity>?, initialComposer: Boolean = false) {
     var composing by remember { mutableStateOf(initialComposer) }
+    var forum by remember { mutableStateOf(false) }
     val draft = remember(state.account?.name) { PostDraft() }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -79,11 +91,18 @@ internal fun FeedContent(state: AppState, feed: Listing<Activity>?, initialCompo
             Arrangement.SpaceBetween,
             Alignment.CenterVertically,
         ) {
-            Choice(listOf(text(R.string.following), text(R.string.global)), if (state.everyone) 1 else 0, { state.everyone = it == 1 })
-            Round(if (composing) Icons.Close else Icons.Add, text(if (composing) R.string.cancel else R.string.composer_title_new_status)) {
+            val selected = if (forum) 2 else if (state.everyone) 1 else 0
+            val change: (Int) -> Unit = {
+                forum = it == 2
+                if (!forum) state.everyone = it == 1
+            }
+            Choice(listOf(text(R.string.following), text(R.string.global), text(R.string.forum)), selected, change,
+                Modifier.pageSelector(selected, 3, change))
+            if (!forum) Round(if (composing) Icons.Close else Icons.Add, text(if (composing) R.string.cancel else R.string.composer_title_new_status)) {
                 if (!draft.sending) composing = !composing
             }
         }
+        if (forum) return@Column ForumPage()
         if (composing) Box(Modifier.padding(start = pageStart, end = pageEnd, bottom = 12.dp)) {
             PostEditor(draft, R.string.composer_hint_status, { Anilist.mutation.postActivity(it) }) {
                 composing = false
@@ -121,6 +140,38 @@ fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -
     LaunchedEffect(listing) {
         snapshotFlow { grid.layoutInfo.run { totalItemsCount - (visibleItemsInfo.lastOrNull()?.index ?: 0) } }.collect { left -> if (left < 10) listing.next() }
     }
+}
+
+/** Keep the existing press behaviour on rows with independent child actions. */
+@Composable
+internal fun Modifier.liftRow(): Modifier {
+    val mouse = remember { MutableInteractionSource() }
+    return lifts(mouse).hoverable(mouse)
+}
+
+@Composable
+internal fun LinkedCover(media: Media?, title: String, address: String?, name: String, width: Dp, height: Dp, open: () -> Unit) {
+    val picture = @Composable {
+        AsyncImage(picture(address, 460, 657), title,
+            Modifier.size(width, height).liftRow().travels(name).clip(cardShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .clickable(role = Role.Button, onClick = open), contentScale = ContentScale.Crop)
+    }
+    // A feed excerpt does not say whether this title is already on the list or a favourite.
+    if (media != null) TitleMenu(media, open, picture)
+    else ActionMenu({
+        listOfNotNull(
+            Triple(text(R.string.theme_versions_open), "arrow.up.forward.square", open),
+            title.takeIf { it.isNotBlank() }?.let { Triple(text(R.string.cover_hold_copy), "doc.on.doc") { windowSystem.copy(it) } },
+        )
+    }, picture)
+}
+
+@Composable
+private fun ActivityCover(state: AppState, source: ani.dantotsu.connections.anilist.api.Media, name: String, width: Dp, height: Dp) {
+    val known = (state.details[source.id] as? Load.Done)?.value
+    LinkedCover(known, source.title?.userPreferred.orEmpty(), known?.cover ?: source.coverImage?.large ?: source.coverImage?.medium,
+        name, width, height) { state.openTitle(source.id, name) }
 }
 
 private val CARD @Composable get() = cardShape(16.dp)
@@ -179,9 +230,7 @@ fun PostCard(post: Activity, state: AppState, atWriter: Boolean = false, open: (
             Modifier.fillMaxWidth(),
             Arrangement.spacedBy(16.dp), Alignment.Top,
         ) {
-            Box(Modifier.clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }) {
-                Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, cardShape(10.dp))
-            }
+            ActivityCover(state, media, "post ${post.id}", 72.dp, 103.dp)
             Column(Modifier.weight(1f).height(103.dp)) {
                 Column(
                     Modifier.fillMaxWidth().clip(cardShape(8.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") },
@@ -288,7 +337,7 @@ private fun AlertCard(alert: Notification, state: AppState) {
         else -> null
     }
     Row(Modifier.card(open), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        if (media != null) Small(media.coverImage?.medium, 48.dp, 68.dp, cardShape(10.dp)) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
+        if (media != null) ActivityCover(state, media, "alert ${alert.id}", 48.dp, 68.dp) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
         Column {
             val content = remember(alert) { ActivityItemBuilder.buildContent(checkNotNull(currContext()), alert) }
             Text(buildAnnotatedString {
