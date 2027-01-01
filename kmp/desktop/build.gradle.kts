@@ -130,6 +130,7 @@ compose.desktop.application {
  */
 abstract class PrepareStart : DefaultTask() {
     @get:Internal abstract val apps: DirectoryProperty
+    @get:Input abstract val signAs: Property<String>
     @get:Inject abstract val programs: ExecOperations
 
     @TaskAction
@@ -146,12 +147,14 @@ abstract class PrepareStart : DefaultTask() {
         start("-XX:AOTMode=create", "-XX:AOTConfiguration=$noted", "-XX:AOTCache=$ready")
         inside.resolve("Editotsu.cfg").run { writeText(readText().replace("[JavaOptions]\n", "[JavaOptions]\njava-options=-XX:AOTCache=\$APPDIR/start.aot\n")) }
         // What is added later breaks the seal.
-        programs.exec { commandLine("codesign", "--force", "--sign", "-", "--preserve-metadata=identifier,entitlements,flags,runtime", app) }
+        // Without a name of a certificate every build is another app to the Keychain, which then asks again: -PsignAs=name
+        programs.exec { commandLine("codesign", "--force", "--sign", signAs.get(), "--preserve-metadata=identifier,entitlements,flags,runtime", app) }
     }
 }
 
 val prepareStart by tasks.registering(PrepareStart::class) {
     apps = (findProperty("appFolder")?.let { layout.projectDirectory.dir(it.toString()) } ?: layout.buildDirectory.dir("compose/binaries").get())
+    signAs = findProperty("signAs")?.toString() ?: "-"
     onlyIf { System.getProperty("os.name").startsWith("Mac") }
 }
 tasks.matching { it.name == "createDistributable" }.configureEach { finalizedBy(prepareStart) }

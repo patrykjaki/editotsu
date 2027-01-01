@@ -88,6 +88,12 @@ struct IconDrawing: View, Animatable {
         return exp(-loss * since) * (cos(swing * since) + loss / swing * sin(swing * since)) * (1 - part(0.85, 1))
     }
 
+    /// From 0 to 1 within so many seconds: quick at first, then slower and slower.
+    private func glide(_ seconds: Double) -> Double {
+        let at = min(time * Self.seconds(name) / seconds, 1)
+        return at < 1 ? 1 - pow(1 - at, 2.4) : 1
+    }
+
     // MARK: What they are
 
     /// Gives way like something soft that stands on the floor.
@@ -118,22 +124,26 @@ struct IconDrawing: View, Animatable {
         }
     }
 
-    /// Closes a little and opens again, both pages at the same time.
+    /// A page is turned, from left to right as in a manga. It lifts off from the left one and becomes the right one.
     private func book(_ pen: Pen) {
-        let push = push()
-        func page(_ way: Double) -> Path {
+        func page(_ way: Double, lifts: Double = 0) -> Path {
             var path = Path()
-            let out = pen.on(12 + 8.6 * way) * (1 - 0.3 * push) + 12 * 0.3 * push, lifts = 1.9 * push, near = 12 + 4 * way * (1 - 0.3 * push)
+            let out = 12 + (pen.on(20.6) - 12) * way, near = 12 + 4 * way
             path.move(to: CGPoint(x: 12, y: 6.8))
-            path.addQuadCurve(to: CGPoint(x: out, y: 5 - lifts), control: CGPoint(x: near, y: 4.4 - lifts * 0.4))
+            path.addQuadCurve(to: CGPoint(x: out, y: 5 - lifts), control: CGPoint(x: near, y: 4.4 - lifts * 1.4))
             path.addLine(to: CGPoint(x: out, y: 17.8 - lifts))
-            path.addQuadCurve(to: CGPoint(x: 12, y: 19.6), control: CGPoint(x: near, y: 17.2 - lifts * 0.4))
+            path.addQuadCurve(to: CGPoint(x: 12, y: 19.6), control: CGPoint(x: near, y: 17.2 - lifts * 1.4))
             path.closeSubpath()
             return path
         }
-        pen.body(page(-1))
-        pen.body(page(1))
-        pen.line([(12, 6.8), (12, 19.6)])
+        let turned = glide(0.52), air = sin(.pi * turned), push = push()
+        pen.scaled(1 + 0.03 * push, 1 - 0.06 * push, around: (12, 19.6)) { pen in
+            pen.body(page(-1))
+            pen.body(page(1))
+            // At both ends it lies exactly on one of them.
+            if air > 0.001 { pen.sheet(page(-cos(.pi * turned), lifts: 2.4 * air), apart: min(air * 2, 1)) }
+            pen.line([(12, 6.8), (12, 19.6)])
+        }
     }
 
     /// Its rings are pressed in, and that runs through the days one after the other.
@@ -149,45 +159,58 @@ struct IconDrawing: View, Animatable {
         }
     }
 
-    /// The front card is pressed, and those behind it go down and come up again one after the other.
+    /// The front card tips on its corner as if it were flicked, and the ones behind hop after it, one by one.
     private func cards(_ pen: Pen) {
-        for (top, side, late) in [(3.4, 8.4, 0.09), (6.2, 6.4, 0.045)] {
-            let down = (9.2 - top) * 0.5 * push(after: late)
-            pen.stick([(side, top + down), (24 - side, top + down)], still: down == 0)
+        let first = push(), second = push(after: 0.07), third = push(after: 0.14)
+        let left = pen.on(3.6), top = pen.on(9.2), bottom = pen.on(20.4)
+        // They never come down onto the card in front.
+        func behind(_ y: Double, _ half: Double, _ hop: Double) {
+            pen.moved(0, -1.7 * max(hop, -0.25)) { $0.stick([(12 - half * (1 + 0.1 * hop), y), (12 + half * (1 + 0.1 * hop), y)], still: false) }
         }
-        let push = push()
-        pen.scaled(1 - 0.05 * push, around: (12, 20.4)) { pen in
-            pen.body(pen.box(3.6, 9.2, 20.4, 20.4, round: 2.6))
-            pen.scaled(1 - 0.3 * push, around: (12, 14.8)) { $0.mark(.corners([(10.2, 11.9), (15.1, 14.8), (10.2, 17.7)], round: 0.5)) }
+        behind(pen.on(3.4), 3.6, third)
+        behind(pen.on(6.2), 5.6, second)
+        pen.turned(-7 * first, around: (left + 2, bottom)) { pen in
+            pen.body(.box(left, top, 24 - left, bottom, round: 2.6))
+            let middle = (top + bottom) / 2
+            pen.scaled(1 + 0.22 * second, around: (12, middle)) { $0.mark(.corners([(10.2, middle - 2.9), (15.1, middle), (10.2, middle + 2.9)], round: 0.5)) }
         }
     }
 
-    /// The last book stands up, and falls back against the others.
+    /// The last book is pulled upright and falls back. The others feel it.
     private func shelf(_ pen: Pen) {
-        pen.body(pen.box(3.4, 4.2, 7.6, 20.2, round: 1.1))
-        pen.line([(3.4, 8), (7.6, 8)])
-        // Filled, two books side by side still are two.
-        if pen.solid { pen.gap(pen.box(7.6, 6, 11.8, 20.2, round: 1.1), wide: 3.2) }
-        pen.body(pen.box(7.6, 6, 11.8, 20.2, round: 1.1))
-        pen.line([(7.6, 16.4), (11.8, 16.4)])
-        // It falls faster and faster, and gives a little once it has hit them.
-        let fall = min(max((time - 0.42) / 0.26, 0), 1), after = min(max((time - 0.68) / 0.32, 0), 1)
-        let upright = part(0, 0.36) * (1 - fall * fall) + (after > 0 ? 0.16 * sin(.pi * after) * (1 - after) : 0)
+        let now = time * Self.seconds(name), up = 0.15, hit = 0.34
+        let fall = min(max((now - up - 0.03) / (hit - up - 0.03), 0), 1)
+        let after = now > hit ? exp(-9 * (now - hit)) * (1 - part(0.85, 1)) : 0
+        let upright = now < up ? 1 - pow(1 - now / up, 2) : now < hit ? 1 - fall * fall : 0.22 * after * abs(sin((now - hit) * 15))
+        let knock = now > hit ? 2.6 * after * sin((now - hit) * 17) : 0
+        pen.turned(-knock, around: (3.4, 20.2)) { pen in
+            pen.body(pen.box(3.4, 4.2, 7.6, 20.2, round: 1.1))
+            pen.line([(3.4, 8), (7.6, 8)])
+            // Filled, two books side by side still are two.
+            if pen.solid { pen.gap(pen.box(7.6, 6, 11.8, 20.2, round: 1.1), wide: 3.2) }
+            pen.body(pen.box(7.6, 6, 11.8, 20.2, round: 1.1))
+            pen.line([(7.6, 16.4), (11.8, 16.4)])
+        }
         pen.turned(-14 * (1 - upright), around: (16.3, 20.2)) { book in
             book.body(.box(16.3, 4.8, 20.3, 20.2, round: 1.1))
             book.line([(16.3, 8.6), (20.3, 8.6)])
         }
     }
 
-    /// One says something and the other answers, each from where its tail is.
+    /// One says something and the other answers: each hops out of the other's way.
     private func bubbles(_ pen: Pen) {
-        pen.scaled(1 - 0.24 * push(), around: (4, 15.6)) { $0.body($0.bubble(3, 3.8, 15.6, 12.6, tail: (4, 15.6), left: true)) }
-        pen.scaled(1 - 0.24 * push(after: 0.13), around: (20, 21)) { bubble in
-            let shape = bubble.bubble(8.6, 8.8, 21, 18, tail: (20, 21), left: false)
-            bubble.gap(shape)
-            bubble.body(shape)
-            bubble.line([(11.8, 11.9), (17.8, 11.9)])
-            bubble.line([(11.8, 14.9), (15.6, 14.9)])
+        let first = push(), second = push(after: 0.14)
+        pen.moved(-1.5 * first + 0.5 * second, -1.9 * first + 0.5 * second) { pen in
+            pen.scaled(1 + 0.05 * first, around: (9, 9)) { $0.body($0.bubble(3, 3.8, 15.6, 12.6, tail: (4, 15.6), left: true)) }
+        }
+        pen.moved(1.2 * second, 1.5 * second) { pen in
+            pen.scaled(1 - 0.06 * first + 0.05 * second, around: (15, 14)) { bubble in
+                let shape = bubble.bubble(8.6, 8.8, 21, 18, tail: (20, 21), left: false)
+                bubble.gap(shape)
+                bubble.body(shape)
+                bubble.line([(11.8, 11.9), (17.8, 11.9)])
+                bubble.line([(11.8, 14.9), (15.6, 14.9)])
+            }
         }
     }
 
@@ -276,8 +299,24 @@ private struct Pen {
     func dot(_ x: Double, _ y: Double, _ size: Double) { mark(Path(ellipseIn: CGRect(x: x - size, y: y - size, width: 2 * size, height: 2 * size))) }
     func ring(_ x: Double, _ y: Double, _ size: Double) { hole(Path(ellipseIn: CGRect(x: x - size, y: y - size, width: 2 * size, height: 2 * size))) }
 
+    /// A page in the air, over the others. `apart` says how clearly its edge stands out from a filled one below.
+    func sheet(_ path: Path, apart: Double) {
+        cut.fill(path, with: .color(.black))
+        guard solid else { return context.stroke(path, with: ink, style: thin) }
+        context.fill(path, with: ink)
+        var edge = cut
+        edge.opacity = apart
+        edge.stroke(path, with: .color(.black), style: thin)
+    }
+
     /// Room around something that lies in front of something else.
     func gap(_ path: Path, wide: Double = 4.4) { cut.stroke(path, with: .color(.black), style: StrokeStyle(lineWidth: wide, lineJoin: .round)) }
+
+    func moved(_ x: Double, _ y: Double, _ draw: (Pen) -> Void) {
+        var pen = self
+        pen.context.translateBy(x: x, y: y)
+        draw(pen)
+    }
 
     func turned(_ degrees: Double, around: (Double, Double), _ draw: (Pen) -> Void) {
         var pen = self
