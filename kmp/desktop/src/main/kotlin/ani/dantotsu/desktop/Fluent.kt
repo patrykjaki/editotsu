@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -258,7 +259,10 @@ fun Modifier.shadedForButtons(): Modifier {
         drawContent()
         val corner = Offset(size.width, 0f)
         val far = 260.dp.toPx()
-        drawCircle(Brush.radialGradient(0f to shade.copy(alpha = 0.75f), 0.5f to shade.copy(alpha = 0.45f), 1f to shade.copy(alpha = 0f), center = corner, radius = far), far, corner)
+        // Hardly less at the button that is farthest from the corner, and only then softly away. Flat like the row of them, to leave the picture alone.
+        scale(1f, 0.5f, corner) {
+            drawCircle(Brush.radialGradient(0f to shade.copy(alpha = 0.8f), 0.5f to shade.copy(alpha = 0.68f), 1f to shade.copy(alpha = 0f), center = corner, radius = far), far, corner)
+        }
     }
 }
 
