@@ -31,10 +31,11 @@ nsis=$(fetch "$NSIS_URL" "$NSIS_SHA256")
 
 rm -rf work out
 mkdir -p work/java work/mpv work/nsis out
-unzip -q "$java" -d work/java
-unzip -q "$nsis" -d work/nsis
-# Windows' own, which also reads 7z.
-"${SYSTEMROOT:-C:/Windows}/System32/tar.exe" -xf "$mpv" -C work/mpv libmpv-2.dll
+# Windows' own, which also reads zip and 7z. Git's can't, and not every Git Bash has unzip.
+tar="$SYSTEMROOT/System32/tar.exe"
+"$tar" -xf "$java" -C work/java
+"$tar" -xf "$nsis" -C work/nsis
+"$tar" -xf "$mpv" -C work/mpv libmpv-2.dll
 
 EDITOTSU_VERSION=$version EDITOTSU_NUMBERS=$numbers bash ../build.sh "$@" -PwindowsJava="$(cygpath -m "$here"/work/java/*/)" -PwindowsMpv="$(cygpath -m "$here/work/mpv")"
 
