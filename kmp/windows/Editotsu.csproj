@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>Editotsu</AssemblyName>
     <RootNamespace>Editotsu</RootNamespace>
+    <Version>2.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <Platforms>x64</Platforms>

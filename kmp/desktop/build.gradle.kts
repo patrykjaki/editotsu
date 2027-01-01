@@ -225,6 +225,10 @@ val windowsParts by configurations.creating {
         attribute(org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.attribute, org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType.jvm)
     }
     exclude("org.jetbrains.skiko", "skiko-awt-runtime-macos-arm64")
+    // Compose asks for Skia for every system at once, 45 MB. This is the same version of it, for this one alone.
+    resolutionStrategy.eachDependency {
+        if (requested.name == "skiko-awt-runtime-all") useTarget("${requested.group}:skiko-awt-runtime-windows-x64:${requested.version}")
+    }
 }
 dependencies {
     windowsParts(compose.desktop.windows_x64)

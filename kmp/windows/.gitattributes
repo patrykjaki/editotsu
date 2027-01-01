@@ -1,0 +1,3 @@
+# Git Bash reads them, also where Git gives files the line ends of Windows.
+*.sh text eol=lf
+*.env text eol=lf

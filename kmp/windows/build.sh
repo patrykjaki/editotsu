@@ -4,9 +4,11 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf out
-"${DOTNET:-dotnet}" publish Editotsu.csproj -c Release -p:Platform=x64 -o out/program
+# The installer gives a version.
+"${DOTNET:-dotnet}" publish Editotsu.csproj -c Release -p:Platform=x64 -o out/program ${EDITOTSU_VERSION:+-p:Version=$EDITOTSU_VERSION -p:FileVersion=$EDITOTSU_NUMBERS}
 (cd .. && ./gradlew :desktop:windowsZip "$@")
-unzip -q ../desktop/build/Editotsu-windows-test.zip -d out
+# Windows' own reads zip, and not every Git Bash has unzip.
+"$SYSTEMROOT/System32/tar.exe" -xf ../desktop/build/Editotsu-windows-test.zip -C out
 cp -r out/program/. out/Editotsu/
 rm -r out/program
 echo "$PWD/out/Editotsu/Editotsu.exe"
