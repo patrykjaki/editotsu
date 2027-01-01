@@ -9,15 +9,22 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -184,6 +191,41 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
             }
         }
         state.ownTorrent?.let { asked -> key(asked) { OwnTorrentSheet(state, asked) { state.ownTorrent = null } } }
+        var showWelcome by remember {
+            mutableStateOf(
+                !PrefManager.getCustomVal("desktop_first_start_done", false) &&
+                    state.account == null &&
+                    System.getProperty("java.awt.headless") != "true",
+            )
+        }
+        if (showWelcome) {
+            val dismiss = {
+                PrefManager.setCustomVal("desktop_first_start_done", true)
+                showWelcome = false
+            }
+            Sheet(rememberSheet(dismiss), {}) {
+                Text("Welcome to Editotsu", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Choose how Editotsu looks on your computer. You can change everything later in Settings.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Choice(
+                    listOf("System", "Light", "Dark"),
+                    state.look.mode,
+                    { mode -> state.change(state.look.copy(mode = mode)) },
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp, Alignment.End)) {
+                    Capsule(text(R.string.login_with_anilist), true) {
+                        dismiss()
+                        state.signIn()
+                    }
+                    Capsule("Get started", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
+                        dismiss()
+                    }
+                }
+            }
+        }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))

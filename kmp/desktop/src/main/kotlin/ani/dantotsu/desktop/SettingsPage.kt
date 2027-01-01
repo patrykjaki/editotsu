@@ -338,6 +338,7 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
     }
     var systemAlerts by remember { mutableStateOf(PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, true)) }
     var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
+    var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
     var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
     Group {
         Line(text(R.string.nav_notifications)) {
@@ -351,6 +352,13 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
             Switch(checked = incognito, onCheckedChange = { on ->
                 incognito = on
                 PrefManager.setVal(PrefName.Incognito, on)
+            })
+        }
+        Divider()
+        Line(text(R.string.offline_mode)) {
+            Switch(checked = offlineMode, onCheckedChange = { on ->
+                offlineMode = on
+                PrefManager.setVal(PrefName.OfflineMode, on)
             })
         }
         Divider()
