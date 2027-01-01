@@ -1,6 +1,10 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.ui.graphics.toPixelMap
+import ani.dantotsu.connections.anilist.AnilistMutations.PostResult
+import ani.dantotsu.util.MarkdownFormat
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.geometry.Rect
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.PrefManager
@@ -100,7 +104,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("preferences", "help")) Turns else kotlin.coroutines.EmptyCoroutineContext
+        val context = if (args.getOrNull(2) in listOf("preferences", "help", "posts")) Turns else kotlin.coroutines.EmptyCoroutineContext
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -219,6 +223,44 @@ fun main(args: Array<String>) {
         val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)
         val comments = CommentsState(media, CoroutineScope(SupervisorJob() + Dispatchers.Default))
         draw("comments", 1100, 400, frames = 20) { LazyColumn { comments(comments, state) } }
+        exitProcess(0)
+    }
+
+    if (args.getOrNull(2) == "posts") {
+        val draft = PostDraft()
+        draft.value = TextFieldValue("Rain\nWind", TextRange(9, 0))
+        draft.format(MarkdownFormat.ORDERED_LIST)
+        check(draft.value.text == "1. Rain\n2. Wind")
+        draft.value = TextFieldValue("Rain on the harbour", TextRange(0, 4))
+        draft.format(MarkdownFormat.BOLD)
+        check(draft.value.text == "**Rain** on the harbour")
+        kotlinx.coroutines.runBlocking {
+            check(!draft.send { error("Offline") })
+            check(!draft.sending && draft.problem != null && draft.value.text.isNotBlank())
+        }
+        draw("status", 680, 350, frames = 16) { Column { PostEditor(draft, ani.dantotsu.R.string.composer_hint_status, { error("fixture") }) {} } }
+        kotlinx.coroutines.runBlocking {
+            check(draft.send { PostResult(it == "**Rain** on the harbour", "") })
+            check(draft.value.text.isEmpty() && draft.problem == null)
+            check(!draft.send { error("empty") })
+        }
+        state.put("account", Account("Reader", null, null, 2, 1))
+        val post = ani.dantotsu.connections.anilist.api.Activity("TextActivity", 17, null, null, 3, "TEXT",
+            status = null, progress = null, text = "Rain on the harbour", message = null, siteUrl = null, isLocked = false,
+            isSubscribed = false, likeCount = 0, isLiked = false, isPinned = false, isPrivate = false,
+            createdAt = (System.currentTimeMillis() / 1000).toInt(), user = ani.dantotsu.connections.anilist.api.User(id = 3, name = "Reader"),
+            recipient = null, messenger = null, media = null, replies = null, likes = null)
+        val listing = Listing(CoroutineScope(SupervisorJob() + Turns), { item: ani.dantotsu.connections.anilist.api.Activity -> item.id }) {
+            Batch(listOf(post), false)
+        }
+        draw("feed", 1100, 750, frames = 25) { FeedContent(state, listing, true) }
+        state.replies[17] = Load.Done(post to emptyList())
+        draw("replies", 1440, 700, frames = 16) { PostPage(state, Opened.Post(17)) }
+        state.change(look.copy(mode = Look.LIGHT))
+        draw("reply-small", 720, 700, frames = 16) { PostPage(state, Opened.Post(17)) }
+        state.replies[17] = Load.Done(post.copy(isLocked = true) to emptyList())
+        draw("locked", 720, 430, frames = 16) { PostPage(state, Opened.Post(17)) }
+        println("ok: selection, numbered lines, failure, retry and empty submission with fake writers")
         exitProcess(0)
     }
 

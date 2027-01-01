@@ -282,6 +282,7 @@ ani/dantotsu/torrent/UtpTrial.kt
 ani/dantotsu/util/DataSaver.kt
 ani/dantotsu/util/HashedNames.kt
 ani/dantotsu/util/Logger.kt
+ani/dantotsu/util/MarkdownFormat.kt
 ani/dantotsu/util/SizeFormatter.kt
 eu/kanade/tachiyomi/PreferenceScreen.kt
 eu/kanade/tachiyomi/animesource/AnimeCatalogueSource.kt

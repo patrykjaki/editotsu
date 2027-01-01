@@ -77,28 +77,6 @@ class ActivityMarkdownCreator : AppCompatActivity() {
     private var bioLoaded: Boolean = false
     private val markwon by lazy { buildMarkwon(this, false, anilist = true) }
 
-    enum class MarkdownFormat(
-        val syntax: String,
-        val selectionOffset: Int,
-        val viewId: Int,
-    ) {
-        BOLD("****", 2, R.id.formatBold),
-        ITALIC("**", 1, R.id.formatItalic),
-        STRIKETHROUGH("~~~~", 2, R.id.formatStrikethrough),
-        SPOILER("~!!~", 2, R.id.formatSpoiler),
-        LINK("[Placeholder](%s)", 0, R.id.formatLink),
-        IMAGE("img(%s)", 0, R.id.formatImage),
-        YOUTUBE("youtube(%s)", 0, R.id.formatYoutube),
-        VIDEO("webm(%s)", 0, R.id.formatVideo),
-        ORDERED_LIST("1. ", 3, R.id.formatListOrdered),
-        UNORDERED_LIST("- ", 2, R.id.formatListUnordered),
-        HEADING("# ", 2, R.id.formatTitle),
-        CENTERED("~~~~~~", 3, R.id.formatCenter),
-        QUOTE("> ", 2, R.id.formatQuote),
-        CODE("``", 1, R.id.formatCode),
-        UNDERLINE("<u></u>", 4, 0),
-    }
-
     companion object {
         private const val STATE_TEXT = "composerText"
         private const val STATE_CATEGORY = "composerCategory"
@@ -449,28 +427,7 @@ class ActivityMarkdownCreator : AppCompatActivity() {
 
         if (start != end) {
             val selectedText = binding.editText.text?.substring(start, end) ?: ""
-            val lines = selectedText.split("\n")
-
-            val newText = when (format) {
-                MarkdownFormat.UNORDERED_LIST -> {
-                    lines.joinToString("\n") { "- $it" }
-                }
-
-                MarkdownFormat.ORDERED_LIST -> {
-                    lines.mapIndexed { index, line -> "${index + 1}. $line" }.joinToString("\n")
-                }
-
-                else -> {
-                    if (format.syntax.contains("%s")) {
-                        String.format(format.syntax, selectedText)
-                    } else {
-                        format.syntax.substring(0, format.selectionOffset) +
-                            selectedText +
-                            format.syntax.substring(format.selectionOffset)
-                    }
-                }
-            }
-
+            val newText = format.wrap(selectedText)
             binding.editText.text?.replace(start, end, newText)
             binding.editText.setSelection(start + newText.length)
         } else {
