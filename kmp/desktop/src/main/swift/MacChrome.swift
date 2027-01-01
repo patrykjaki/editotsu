@@ -1,4 +1,5 @@
 import AppKit
+import Security
 import SwiftUI
 
 // The parts of the window that macOS draws itself: the glass sidebar, the back button and the place of the window
@@ -789,4 +790,52 @@ public func keepAwake(on: Bool) {
             if on { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Playing a video") }
         }
     }
+}
+
+private let keychainService = "ani.editotsu.desktop"
+
+@_cdecl("editotsu_keychain_set")
+public func keychainSet(_ key: UnsafePointer<CChar>, _ value: UnsafePointer<CChar>) -> Bool {
+    let account = String(cString: key)
+    let data = Data(String(cString: value).utf8)
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: keychainService,
+        kSecAttrAccount as String: account,
+    ]
+    let update: [String: Any] = [kSecValueData as String: data]
+    let status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+    if status == errSecSuccess { return true }
+    if status != errSecItemNotFound { return false }
+    var add = query
+    add[kSecValueData as String] = data
+    add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+    return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+}
+
+@_cdecl("editotsu_keychain_get")
+public func keychainGet(_ key: UnsafePointer<CChar>, _ out: UnsafeMutablePointer<UInt8>, _ capacity: Int32) -> Int32 {
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: keychainService,
+        kSecAttrAccount as String: String(cString: key),
+        kSecReturnData as String: true,
+        kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    var item: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return -1 }
+    if data.count > Int(capacity) { return -2 }
+    data.copyBytes(to: out, count: data.count)
+    return Int32(data.count)
+}
+
+@_cdecl("editotsu_keychain_delete")
+public func keychainDelete(_ key: UnsafePointer<CChar>) -> Bool {
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: keychainService,
+        kSecAttrAccount as String: String(cString: key),
+    ]
+    let status = SecItemDelete(query as CFDictionary)
+    return status == errSecSuccess || status == errSecItemNotFound
 }

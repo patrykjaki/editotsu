@@ -730,7 +730,11 @@ class AppState(private val scope: CoroutineScope) {
     /** The browser has sent the person back with [link]. */
     fun signedIn(link: String) {
         scope.launch {
-            if (!withContext(Dispatchers.IO) { AnilistLogin.finish(link) }) return@launch
+            if (!withContext(Dispatchers.IO) {
+                if (!AnilistLogin.finish(link)) return@withContext false
+                moveTokenToSecretStore()
+                true
+            }) return@launch
             forgetPages()
             select(Tab.HOME)
             loadAccount()
@@ -739,11 +743,45 @@ class AppState(private val scope: CoroutineScope) {
 
     fun signOut() {
         scope.launch {
-            withContext(Dispatchers.IO) { Anilist.removeSavedToken() }
+            withContext(Dispatchers.IO) {
+                secretStore?.delete(KEYCHAIN_ANILIST_TOKEN)
+                Anilist.removeSavedToken()
+            }
             account = null
             forgetPages()
             select(Tab.ANIME)
         }
+    }
+
+    private fun moveTokenToSecretStore() {
+        val store = secretStore ?: return
+        val token = Anilist.token?.takeIf { it.isNotEmpty() } ?: return
+        if (store.set(KEYCHAIN_ANILIST_TOKEN, token)) {
+            PrefManager.removeVal(PrefName.AnilistToken)
+        }
+    }
+
+    private fun restoreLogin() {
+        val store = secretStore
+        if (store == null) {
+            Anilist.getSavedToken()
+            return
+        }
+        val plain = PrefManager.getVal(PrefName.AnilistToken, null as String?)?.takeIf { it.isNotEmpty() }
+        if (plain != null && store.set(KEYCHAIN_ANILIST_TOKEN, plain)) {
+            PrefManager.removeVal(PrefName.AnilistToken)
+        }
+        val saved = store.get(KEYCHAIN_ANILIST_TOKEN)?.takeIf { it.isNotEmpty() } ?: plain
+        if (saved == null) {
+            Anilist.getSavedToken()
+            return
+        }
+        Anilist.token = saved
+        if (Anilist.userid == null) Anilist.userid = PrefManager.getNullableVal<String>(PrefName.AnilistUserId, null)?.toIntOrNull()
+        if (Anilist.username == null) Anilist.username = PrefManager.getNullableVal<String>(PrefName.AnilistUserName, null)?.ifEmpty { null }
+        if (Anilist.avatar == null) Anilist.avatar = PrefManager.getVal<String>(PrefName.AnilistAvatar).ifEmpty { null }
+        if (Anilist.episodesWatched == null) Anilist.episodesWatched = PrefManager.getVal<Int>(PrefName.AnilistEpisodesWatched).takeIf { it >= 0 }
+        if (Anilist.chapterRead == null) Anilist.chapterRead = PrefManager.getVal<Int>(PrefName.AnilistChaptersRead).takeIf { it >= 0 }
     }
 
     /** All of them say something about the account: scores, progress, adult titles. */
@@ -977,7 +1015,7 @@ class AppState(private val scope: CoroutineScope) {
 
     // Last, so that everything above is there.
     init {
-        Anilist.getSavedToken()
+        restoreLogin()
         showAccount()
         select(if (account != null) Tab.HOME else Tab.ANIME)
         if (account != null) scope.launch { loadAccountQuietly() }
@@ -995,6 +1033,8 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     private companion object {
+        const val KEYCHAIN_ANILIST_TOKEN = "anilist_token"
+
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L
 

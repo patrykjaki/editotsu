@@ -166,6 +166,15 @@ private object JavasWindows : WindowSystem {
 
 var windowSystem: WindowSystem = JavasWindows
 
+/** Platform-native secret store (macOS Keychain) for login tokens; null falls back to PrefManager. */
+interface SecretStore {
+    fun get(key: String): String?
+    fun set(key: String, value: String): Boolean
+    fun delete(key: String)
+}
+
+var secretStore: SecretStore? = null
+
 /** Before the first page: the app's folder, its settings, and in the background the extensions. */
 fun startApp() {
     val folder = dataFolder().apply { onlyForMe() }

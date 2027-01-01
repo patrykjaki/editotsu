@@ -242,6 +242,37 @@ class MacChrome private constructor(library: File) : Frame {
                 .invokeWithArguments() as Boolean
         }
 
+        /** macOS Keychain backed by libMacChrome.dylib; null outside the bundled Mac app. */
+        fun keychain(): SecretStore? {
+            val lib = library() ?: return null
+            val symbols = SymbolLookup.libraryLookup(lib.toPath(), Arena.global())
+            val linker = Linker.nativeLinker()
+            val setHandle = linker.downcallHandle(symbols.findOrThrow("editotsu_keychain_set"), FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS))
+            val getHandle = linker.downcallHandle(symbols.findOrThrow("editotsu_keychain_get"), FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT))
+            val deleteHandle = linker.downcallHandle(symbols.findOrThrow("editotsu_keychain_delete"), FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS))
+            return object : SecretStore {
+                override fun get(key: String): String? = Arena.ofConfined().use { arena ->
+                    val cap = 16 * 1024
+                    val buf = arena.allocate(cap.toLong())
+                    val len = getHandle.invokeWithArguments(arena.allocateFrom(key), buf, cap) as Int
+                    if (len <= 0) return null
+                    val bytes = ByteArray(len)
+                    MemorySegment.copy(buf, 0L, MemorySegment.ofArray(bytes), 0L, len.toLong())
+                    bytes.decodeToString()
+                }
+
+                override fun set(key: String, value: String): Boolean = Arena.ofConfined().use { arena ->
+                    setHandle.invokeWithArguments(arena.allocateFrom(key), arena.allocateFrom(value)) as Boolean
+                }
+
+                override fun delete(key: String) {
+                    Arena.ofConfined().use { arena ->
+                        deleteHandle.invokeWithArguments(arena.allocateFrom(key))
+                    }
+                }
+            }
+        }
+
         fun attach(
             title: String, items: List<Pair<String, String>>, sidebarWidth: Double, backX: Double,
             onSelect: (Int) -> Unit, onBack: () -> Unit, onSearch: (String) -> Unit,
