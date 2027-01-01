@@ -107,7 +107,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         Section.EPISODES -> media.anime != null
         Section.CHAPTERS -> media.manga != null
         Section.SONGS -> media.anime != null
-        Section.COMMENTS -> true
+        Section.COMMENTS, Section.FORUM -> true
         Section.NEWS -> InfoSection.NEWS in state.titleParts
         Section.REVIEWS -> InfoSection.REVIEWS in state.titleParts
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
@@ -119,6 +119,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
         val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads) else null
+        val forumPages = if (full != null && section == Section.FORUM) rememberForum(full.id) else null
         val reviewPages = if (full != null && section == Section.REVIEWS) rememberReviews(full) else null
         val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
         LaunchedEffect(full?.id, section) {
@@ -161,6 +162,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
                 Section.SONGS -> songsState?.let { songs(it) }
                 Section.COMMENTS -> commentsState?.let { comments(it, state) }
                 Section.NEWS -> newsSection(full, state)
+                Section.FORUM -> forumPages?.let { (filter, pages) -> forum(filter, pages) }
                 Section.REVIEWS -> reviewPages?.let { reviews(it, state) }
                 Section.CAST -> item("cast") {
                     Column {
@@ -255,6 +257,7 @@ private enum class Section(val label: Int) {
     REVIEWS(R.string.reviews),
     CAST(R.string.characters),
     RELATED(R.string.relations),
+    FORUM(R.string.forum),
 }
 
 private fun LazyListScope.newsSection(media: Media, state: AppState) {

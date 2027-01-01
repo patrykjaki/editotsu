@@ -60,6 +60,7 @@ ani/dantotsu/connections/subtitles/StremioSubtitles.kt
 ani/dantotsu/connections/subtitles/SubSourceSubtitles.kt
 ani/dantotsu/connections/subtitles/SubtitleText.kt
 ani/dantotsu/connections/subtitles/WyzieSubtitles.kt
+ani/dantotsu/forum/ForumCategories.kt
 ani/dantotsu/foryou/ForYou.kt
 ani/dantotsu/foryou/ForYouMapper.kt
 ani/dantotsu/foryou/ForYouQueries.kt

@@ -68,13 +68,22 @@ import coil3.compose.AsyncImage
 
 @Composable
 fun FeedPage(state: AppState) {
-    if (state.account == null) return SignInPage(Tab.FEED, state)
+    if (state.account == null) {
+        var forum by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxSize()) {
+            Choice(listOf(text(R.string.feed), text(R.string.forum)), if (forum) 1 else 0, { forum = it == 1 },
+                Modifier.padding(start = pageStart, top = 12.dp))
+            if (forum) ForumPage() else SignInPage(Tab.FEED, state)
+        }
+        return
+    }
     FeedContent(state, state.feed)
 }
 
 @Composable
 internal fun FeedContent(state: AppState, feed: Listing<Activity>?, initialComposer: Boolean = false) {
     var composing by remember { mutableStateOf(initialComposer) }
+    var forum by remember { mutableStateOf(false) }
     val draft = remember(state.account?.name) { PostDraft() }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -82,13 +91,18 @@ internal fun FeedContent(state: AppState, feed: Listing<Activity>?, initialCompo
             Arrangement.SpaceBetween,
             Alignment.CenterVertically,
         ) {
-            val selected = if (state.everyone) 1 else 0
-            val change: (Int) -> Unit = { state.everyone = it == 1 }
-            Choice(listOf(text(R.string.following), text(R.string.global)), selected, change, Modifier.pageSelector(selected, 2, change))
-            Round(if (composing) Icons.Close else Icons.Add, text(if (composing) R.string.cancel else R.string.composer_title_new_status)) {
+            val selected = if (forum) 2 else if (state.everyone) 1 else 0
+            val change: (Int) -> Unit = {
+                forum = it == 2
+                if (!forum) state.everyone = it == 1
+            }
+            Choice(listOf(text(R.string.following), text(R.string.global), text(R.string.forum)), selected, change,
+                Modifier.pageSelector(selected, 3, change))
+            if (!forum) Round(if (composing) Icons.Close else Icons.Add, text(if (composing) R.string.cancel else R.string.composer_title_new_status)) {
                 if (!draft.sending) composing = !composing
             }
         }
+        if (forum) return@Column ForumPage()
         if (composing) Box(Modifier.padding(start = pageStart, end = pageEnd, bottom = 12.dp)) {
             PostEditor(draft, R.string.composer_hint_status, { Anilist.mutation.postActivity(it) }) {
                 composing = false
