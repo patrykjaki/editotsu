@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.geometry.Rect
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.saving.PrefManager
 import androidx.compose.animation.AnimatedContent
@@ -74,7 +75,7 @@ fun main(args: Array<String>) {
     }
     if (args.getOrNull(2) == "windows") {
         windowsParts(to)
-        for (dark in listOf(true, false)) windowsLook(to, state, dark)
+        windowsLook(to, state)
         exitProcess(0)
     }
     if (args.getOrNull(2) == "swipe") {
@@ -335,15 +336,28 @@ private fun settingsChange(to: File, state: AppState) {
     scene.close()
 }
 
-/** The whole window as it is where the system adds nothing but a title bar. */
-private fun windowsLook(to: File, state: AppState, dark: Boolean) {
-    state.settingsPart = Part.HOME
+/** The whole window as it is on Windows, below the title bar. */
+private fun windowsLook(to: File, state: AppState) {
+    fun draw(name: String, width: Int, height: Int, look: Look) {
+        val scene = ImageComposeScene((width * 1.25f).toInt(), (height * 1.25f).toInt(), Density(1.25f)) {
+            EditotsuTheme(look, mac = false) { CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) } }
+        }
+        // Pictures come from the network, so for a few seconds.
+        repeat(220) { scene.render(it * 16_000_000L).close(); Thread.sleep(16) }
+        to.resolve("windows-$name.png").writeBytes(checkNotNull(scene.render(4_000_000_000L).encodeToData()).bytes)
+        scene.close()
+    }
+    val dark = state.look.copy(theme = "GREEN", mode = Look.DARK)
+    state.select(Tab.ANIME)
+    draw("anime", 1180, 740, dark)
+    draw("anime-narrow", 900, 640, dark)
     state.openSettings()
-    val look = state.look.copy(mode = if (dark) Look.DARK else Look.LIGHT)
-    val scene = ImageComposeScene(1475, 975, Density(1.25f)) { EditotsuTheme(look, mac = false) { App(state, systemSidebar = false) } }
-    repeat(90) { scene.render(it * 16_000_000L).close(); Thread.sleep(6) }
-    to.resolve("windows-${if (dark) "dark" else "light"}.png").writeBytes(checkNotNull(scene.render(1_500_000_000L).encodeToData()).bytes)
-    scene.close()
+    draw("settings", 1180, 740, dark)
+    draw("settings-light", 1180, 740, dark.copy(mode = Look.LIGHT))
+    state.back()
+    state.browse(Kind.ANIME)
+    draw("search", 1300, 740, dark)
+    draw("search-narrow", 900, 640, dark)
 }
 
 private fun windowsParts(to: File) {
@@ -363,6 +377,21 @@ private fun windowsParts(to: File) {
         check(OneApp(file).tell(it))
         check(heard.poll(2, java.util.concurrent.TimeUnit.SECONDS) == it)
     }
+    check(appIcons().map { it.width } == listOf(48, 72, 96, 144, 192))
+    // Places in the title bar, as Windows asks for them: a window of 1000 x 700 with edges of 8.
+    val bar = TitleBar()
+    bar.strip = Rect(0f, 0f, 1000f, 48f)
+    bar.parts["back"] = Rect(4f, 6f, 44f, 42f)
+    bar.buttons[Spot.MAXIMIZE] = Rect(908f, 0f, 954f, 48f)
+    bar.buttons[Spot.CLOSE] = Rect(954f, 0f, 1000f, 48f)
+    fun at(x: Int, y: Int, fills: Boolean = false) = bar.spot(Offset(x.toFloat(), y.toFloat()), 1000f, 8f, fills)
+    check(at(500, 20) == Spot.TITLE && at(20, 20) == Spot.PAGE && at(500, 300) == Spot.PAGE)
+    check(at(920, 20) == Spot.MAXIMIZE && at(999, 20) == Spot.CLOSE)
+    check(at(500, 2) == Spot.TOP && at(3, 2) == Spot.TOP_LEFT && at(995, 2) == Spot.TOP_RIGHT)
+    // In a window that fills the screen, the corner closes it.
+    check(at(999, 0, fills = true) == Spot.CLOSE && at(500, 0, fills = true) == Spot.TITLE)
+    check(TitleBar.command(Spot.MAXIMIZE, fills = true) == 0xF120L && TitleBar.command(Spot.MAXIMIZE, fills = false) == 0xF030L)
+    check(listOf("pageAsked", "frameAsked").all { bar.callable(it).address() != 0L })
     println("the Windows parts hold")
 }
 

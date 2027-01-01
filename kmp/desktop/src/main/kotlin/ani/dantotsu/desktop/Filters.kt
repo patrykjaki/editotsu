@@ -171,7 +171,7 @@ fun Chosen(filters: Filters, modifier: Modifier = Modifier) {
             val colors = MaterialTheme.colorScheme
             set.forEach { (name, wanted, remove) ->
                 Row(
-                    Modifier.height(28.dp).clip(CAPSULE).marked(if (wanted) colors.primary else Color.Transparent, !wanted).clickable(role = Role.Button, onClick = remove)
+                    Modifier.height(28.dp).clip(controlShape).marked(if (wanted) colors.primary else Color.Transparent, !wanted).clickable(role = Role.Button, onClick = remove)
                         .semantics { contentDescription = text(R.string.remove_filter, name) }.padding(start = 12.dp, end = 8.dp),
                     Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
                 ) {
@@ -179,7 +179,7 @@ fun Chosen(filters: Filters, modifier: Modifier = Modifier) {
                     Icon(Icons.Close, contentDescription = null, Modifier.size(14.dp), tint = if (wanted) colors.onPrimary else colors.onSurfaceVariant)
                 }
             }
-            if (set.size > 1) Box(Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = filters.clear).padding(horizontal = 10.dp), Alignment.Center) {
+            if (set.size > 1) Box(Modifier.height(28.dp).clip(controlShape).clickable(role = Role.Button, onClick = filters.clear).padding(horizontal = 10.dp), Alignment.Center) {
                 Text(text(R.string.reset_filters), color = colors.primary, style = MaterialTheme.typography.labelLarge)
             }
         }
@@ -248,7 +248,7 @@ private fun <T> Options(all: List<T>, chosen: (T) -> Boolean, first: Int = FIRST
     var more by remember { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         all.filterIndexed { index, it -> more || all.size <= first + 2 || index < first || chosen(it) }.forEach { option(it) }
-        if (!more && all.size > first + 2) Box(Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button) { more = true }.padding(horizontal = 10.dp), Alignment.Center) {
+        if (!more && all.size > first + 2) Box(Modifier.height(28.dp).clip(controlShape).clickable(role = Role.Button) { more = true }.padding(horizontal = 10.dp), Alignment.Center) {
             Text(text(R.string.show_more), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
@@ -264,7 +264,7 @@ private fun Mark(name: String, wanted: Boolean, unwanted: Boolean, press: () -> 
             else -> colors.onSurface.copy(alpha = 0.07f)
         }, fading(),
     )
-    Box(Modifier.pops(wanted to unwanted, 0.06f).height(28.dp).clip(CAPSULE).marked(back, unwanted).clickable(role = Role.Button, onClick = press).padding(horizontal = 11.dp), Alignment.Center) {
+    Box(Modifier.pops(wanted to unwanted, 0.06f).height(28.dp).clip(controlShape).marked(back, unwanted).clickable(role = Role.Button, onClick = press).padding(horizontal = 11.dp), Alignment.Center) {
         MarkName(name, wanted, unwanted)
     }
 }
@@ -272,7 +272,7 @@ private fun Mark(name: String, wanted: Boolean, unwanted: Boolean, press: () -> 
 /** Filled for what is wanted, only a frame for what is left out: in a red theme the colours alone would look the same. */
 @Composable
 private fun Modifier.marked(back: Color, unwanted: Boolean) =
-    background(back).then(if (unwanted) Modifier.border(1.5.dp, MaterialTheme.colorScheme.error, CAPSULE) else Modifier)
+    background(back).then(if (unwanted) Modifier.border(1.5.dp, MaterialTheme.colorScheme.error, controlShape) else Modifier)
 
 @Composable
 private fun MarkName(name: String, wanted: Boolean, unwanted: Boolean) = Text(
@@ -288,13 +288,13 @@ fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, icon:
         (event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown && value.isNotBlank()) enter() }
     }
     BasicTextField(value, type, modifier.fillMaxWidth().then(keys), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
-        Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), CAPSULE).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), controlShape).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Text(hint, color = colors.onSurfaceVariant, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()
             }
-            if (value.isNotEmpty()) Icon(Icons.Close, text(R.string.clear), Modifier.size(16.dp).clip(CAPSULE).clickable(role = Role.Button) { type("") }, tint = colors.onSurfaceVariant)
+            if (value.isNotEmpty()) Icon(Icons.Close, text(R.string.clear), Modifier.size(16.dp).clip(controlShape).clickable(role = Role.Button) { type("") }, tint = colors.onSurfaceVariant)
         }
     }
 }

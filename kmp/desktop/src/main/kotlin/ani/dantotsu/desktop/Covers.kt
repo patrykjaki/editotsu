@@ -87,9 +87,9 @@ import kotlinx.coroutines.launch
 
 /** The width of covers, which a pinch changes. */
 val LocalCoverWidth = compositionLocalOf { 148.dp }
-private val COVER_CORNER = 14.dp
+private val COVER_CORNER @Composable get() = if (LocalFluent.current) 6.dp else 14.dp
 const val COVER_RATIO = 0.7f
-val COVER_SHAPE = RoundedCornerShape(COVER_CORNER)
+val COVER_SHAPE @Composable get() = RoundedCornerShape(COVER_CORNER)
 
 /** Opens a title; the text names the cover that was pressed. */
 typealias Open = (Media, String) -> Unit
@@ -165,6 +165,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     TitleMenu(media, { open(media, name) }) {
         HoverCard(media, mouse)
         Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
+            val corner = COVER_CORNER
             // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
             Box(Modifier.leansTo(lean).graphicsLayer {
                 if (!calm) {
@@ -174,7 +175,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
                 }
                 shadowElevation = 20.dp.toPx() * lean.amount.value
                 clip = true
-                shape = RoundedCornerShape(COVER_CORNER.toPx() * (1f + press().coerceAtLeast(0f)))
+                shape = RoundedCornerShape(corner.toPx() * (1f + press().coerceAtLeast(0f)))
             }.then(if (focused) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier)) {
                 Cover(media, name, Modifier.fillMaxWidth())
                 Box(Modifier.matchParentSize().drawBehind {

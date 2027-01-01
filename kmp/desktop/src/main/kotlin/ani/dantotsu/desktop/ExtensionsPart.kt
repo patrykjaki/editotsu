@@ -312,7 +312,7 @@ internal fun Repositories(type: MediaType, all: List<ExtensionStores.Repository>
                         ExtensionRepoMetaHelper.cleanShownUrl(one.address).takeIf { it != one.name }?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     one.page?.let { page ->
-                        Box(Modifier.size(36.dp).clip(CAPSULE).clickable(role = Role.Button) { browser.openUri(page) }, Alignment.Center) {
+                        Box(Modifier.size(36.dp).clip(controlShape).clickable(role = Role.Button) { browser.openUri(page) }, Alignment.Center) {
                             Icon(Icons.Browser, text(R.string.repo_open_website), Modifier.size(18.dp), tint = colors.onSurfaceVariant)
                         }
                     }

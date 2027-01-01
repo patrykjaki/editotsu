@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +41,10 @@ fun SearchPage(state: AppState, ownField: Boolean) {
     val filters = kind?.let { searchFilters(state, it) }
     WithPanel(state, PanelOf.SEARCH.takeIf { kind != null }, { filters?.let { FilterPanel(it, knownGroups(state)) } }) {
         Column(Modifier.fillMaxSize()) {
-            if (ownField) SearchField(state) else PageHeading(state.query.ifBlank { text(R.string.search) })
+            if (ownField && LocalFluent.current) {
+                FluentSearch(state, Modifier.padding(start = pageStart, top = PAGE_TOP).width(400.dp))
+                LaunchedEffect(Unit) { focusFluentSearch() }
+            } else if (ownField) SearchField(state) else PageHeading(state.query.ifBlank { text(R.string.search) })
             Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
                 Pills(SearchIn.entries.map { text(it.label) to null }, state.searchIn.ordinal) { state.search(where = SearchIn.entries[it]) }
                 filters?.let { Chosen(it, Modifier.padding(start = 14.dp)) }

@@ -120,7 +120,7 @@ private val day = DateTimeFormatter.ofPattern("EEEE")
 /** To the page with everything that comes, not only one's own. */
 @Composable
 fun FullCalendar(open: () -> Unit) = Row(
-    Modifier.height(28.dp).clip(CAPSULE).clickable(role = Role.Button, onClick = open).padding(start = 10.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
+    Modifier.height(28.dp).clip(controlShape).clickable(role = Role.Button, onClick = open).padding(start = 10.dp, end = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
 ) {
     val color = MaterialTheme.colorScheme.primary
     Text(text(R.string.release_calendar), color = color, style = MaterialTheme.typography.labelLarge)
@@ -151,7 +151,7 @@ private fun AiringLine(airing: Airing, open: Open, modifier: Modifier) {
     val media = airing.media
     val name = "upcoming ${media.id} ${airing.episode}"
     TitleMenu(media, { open(media, name) }) {
-        Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Row(modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { open(media, name) }.padding(8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -90,6 +90,7 @@ import ani.dantotsu.desktop.Choices
 import ani.dantotsu.desktop.Icons
 import ani.dantotsu.desktop.LocalChrome
 import ani.dantotsu.desktop.LocalPageStart
+import ani.dantotsu.desktop.Windows
 import ani.dantotsu.desktop.Working
 import ani.dantotsu.desktop.picture
 import ani.dantotsu.desktop.text
@@ -119,6 +120,9 @@ private val FAINT = Color.White.copy(alpha = 0.16f)
 
 private val noPointer by lazy { PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "none")) }
 
+/** How much of the lower edge the controls cover. */
+private val CONTROLS_HEIGHT = 92.dp
+
 @Composable
 fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, listOpen: Boolean = false) {
     val chrome = LocalChrome.current
@@ -137,10 +141,13 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, list
     }
     DisposableEffect(chrome) {
         chrome?.watching(true)
-        onDispose { chrome?.watching(false); chrome?.keepAwake(false) }
+        onDispose { chrome?.watching(false); chrome?.keepAwake(false); Windows.keepAwake(false) }
     }
     LaunchedEffect(chrome, controls) { chrome?.windowButtons(controls) }
-    LaunchedEffect(chrome, playing && !watching.paused) { chrome?.keepAwake(playing && !watching.paused) }
+    LaunchedEffect(chrome, playing && !watching.paused) {
+        chrome?.keepAwake(playing && !watching.paused)
+        Windows.keepAwake(playing && !watching.paused)
+    }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
             awaitPointerEventScope { while (true) if (awaitPointerEvent(PointerEventPass.Initial).type in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Scroll)) touched++ }
@@ -148,6 +155,8 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, list
     ) {
         // In a window the video makes room for the list, on the whole screen the list lies over it.
         val beside = !state.fullScreen && maxWidth >= 900.dp
+        val controlled = CONTROLS_HEIGHT / maxHeight
+        LaunchedEffect(playing, controls, controlled) { if (playing) watching.liftSubtitles(if (controls) controlled else 0f) }
         val open by animateFloatAsState(if (episodes) 1f else 0f)
         Box(Modifier.fillMaxSize().padding(end = if (beside) EPISODES_WIDTH * open else 0.dp)) {
             Video(watching, state)

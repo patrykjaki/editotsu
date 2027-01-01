@@ -8,7 +8,7 @@ if not defined JAVA for /d %%d in ("java\*") do if exist "%%d\bin\javaw.exe" set
 if not defined JAVA goto missing
 "%JAVA%\bin\java.exe" -version 2>&1 | findstr /r "version..25" >nul
 if errorlevel 1 goto missing
-start "" /b "%JAVA%\bin\javaw.exe" --enable-native-access=ALL-UNNAMED "-Deditotsu.folder=%~dp0." "-Dcompose.application.resources.dir=%~dp0resources" -cp "app\*" ani.dantotsu.desktop.MainKt > editotsu.log 2>&1
+start "" /b "%JAVA%\bin\javaw.exe" --enable-native-access=ALL-UNNAMED %EDITOTSU_OPTIONS% "-Deditotsu.folder=%~dp0." "-Dcompose.application.resources.dir=%~dp0resources" -cp "app\*" ani.dantotsu.desktop.MainKt > editotsu.log 2>&1
 exit /b
 
 :missing

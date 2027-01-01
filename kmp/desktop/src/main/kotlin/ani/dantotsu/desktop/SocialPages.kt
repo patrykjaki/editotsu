@@ -102,7 +102,7 @@ fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -
     }
 }
 
-private val CARD = RoundedCornerShape(16.dp)
+private val CARD @Composable get() = cardShape(16.dp)
 
 @Composable
 private fun Modifier.card(open: (() -> Unit)? = null) = fillMaxWidth().clip(CARD)
@@ -140,10 +140,10 @@ fun PostCard(post: Activity, state: AppState, atWriter: Boolean = false, open: (
     Column(Modifier.card(open), Arrangement.spacedBy(12.dp)) {
         Writer(post.user ?: post.messenger, post.createdAt, "post ${post.id}", state, if (atWriter) null else "face post ${post.id}")
         if (media != null) Row(
-            Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }.fillMaxWidth(),
+            Modifier.clip(cardShape(10.dp)).clickable(role = Role.Button) { state.openTitle(media.id, "post ${post.id}") }.fillMaxWidth(),
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
-            Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, RoundedCornerShape(10.dp))
+            Small(media.coverImage?.large ?: media.coverImage?.medium, 72.dp, 103.dp, cardShape(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(ActivityItemBuilder.formatListActivityStatus(post.status, post.progress), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text(media.title?.userPreferred.orEmpty(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -246,7 +246,7 @@ private fun AlertCard(alert: Notification, state: AppState) {
         else -> null
     }
     Row(Modifier.card(open), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        if (media != null) Small(media.coverImage?.medium, 48.dp, 68.dp, RoundedCornerShape(10.dp)) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
+        if (media != null) Small(media.coverImage?.medium, 48.dp, 68.dp, cardShape(10.dp)) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
         Column {
             val content = remember(alert) { ActivityItemBuilder.buildContent(checkNotNull(currContext()), alert) }
             Text(buildAnnotatedString {

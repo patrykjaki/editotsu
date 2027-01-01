@@ -61,7 +61,7 @@ import kotlinx.coroutines.withContext
 
 private val CARD_GAP = 20.dp
 private val LEAST_WIDTH = 250.dp
-private val EPISODE_SHAPE = RoundedCornerShape(14.dp)
+private val EPISODE_SHAPE @Composable get() = cardShape(14.dp)
 
 /** More than this many get split, so that the newest of a long show is not a thousand cards away. */
 private const val AT_ONCE = 100
@@ -142,7 +142,7 @@ private fun SourceBar(list: EpisodeList) {
 @Composable
 fun Round(icon: ImageVector, name: String, on: Boolean = false, press: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.size(36.dp).clip(CAPSULE).background(if (on) colors.primary.copy(alpha = 0.24f) else colors.onSurface.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = press), Alignment.Center) {
+    Box(Modifier.size(36.dp).clip(controlShape).background(if (on) colors.primary.copy(alpha = 0.24f) else colors.onSurface.copy(alpha = 0.08f)).clickable(role = Role.Button, onClick = press), Alignment.Center) {
         Icon(icon, name, Modifier.size(18.dp), tint = colors.onSurface)
     }
 }
@@ -188,7 +188,7 @@ private fun shortDate(date: String) = try {
 
 @Composable
 private fun Mark(words: String, back: Color = Color.Black.copy(alpha = 0.7f), front: Color = Color.White) =
-    Text(words, Modifier.clip(CAPSULE).background(back).padding(horizontal = 9.dp, vertical = 2.dp), color = front, style = MaterialTheme.typography.labelMedium)
+    Text(words, Modifier.clip(controlShape).background(back).padding(horizontal = 9.dp, vertical = 2.dp), color = front, style = MaterialTheme.typography.labelMedium)
 
 /** What the source has under other names; the pressed one is the right show from then on. */
 @Composable
@@ -225,7 +225,7 @@ private fun WrongTitle(list: EpisodeList, close: () -> Unit) {
             is Load.Done -> if (now.value.isEmpty()) Text(text(R.string.source_not_found), color = colors.onSurfaceVariant) else Column {
                 now.value.take(40).forEach { show ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { list.titles.correct(show); sheet.leave() }.padding(8.dp),
+                        Modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { list.titles.correct(show); sheet.leave() }.padding(8.dp),
                         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                     ) {
                         AsyncImage(picture(show.coverUrl.url, 230, 328), null, Modifier.width(44.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)).background(colors.surfaceContainerHigh), contentScale = ContentScale.Crop)

@@ -52,7 +52,7 @@ import kotlinx.coroutines.delay
 /** For the small things on a cover that change something, like its menu. Null in a picture of a page. */
 val LocalApp = staticCompositionLocalOf<AppState?> { null }
 
-private val CARD = RoundedCornerShape(16.dp)
+private val CARD @Composable get() = cardShape(16.dp)
 private const val RESTS_MS = 650L
 private const val LEAVES_MS = 140L
 private const val ASKS_MS = 120L

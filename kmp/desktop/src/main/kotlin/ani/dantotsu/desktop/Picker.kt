@@ -34,7 +34,8 @@ fun Choices(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier:
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         button { chrome?.menu(options.mapIndexed { index, name -> Triple(name, if (index == chosen) "checkmark" else "") { choose(index) } }) ?: run { open = true } }
-        if (chrome == null) DropdownMenu(open, { open = false }) {
+        if (LocalFluent.current) FluentMenu(open, { open = false }, options, chosen, choose)
+        else if (chrome == null) DropdownMenu(open, { open = false }) {
             options.forEachIndexed { index, name ->
                 DropdownMenuItem({ Text(name, color = if (index == chosen) colors.primary else colors.onSurface) }, { open = false; choose(index) })
             }
@@ -47,7 +48,7 @@ fun Choices(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier:
 fun Picker(options: List<String>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) = Choices(options, chosen, choose, modifier) { open ->
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.height(36.dp).clip(CAPSULE).background(colors.onSurface.copy(alpha = 0.08f)).clickable(role = Role.DropdownList, onClick = open).padding(start = 16.dp, end = 8.dp),
+        Modifier.height(36.dp).clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)).clickable(role = Role.DropdownList, onClick = open).padding(start = 16.dp, end = 8.dp),
         Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
     ) {
         Text(options.getOrElse(chosen) { "" }, Modifier.widthIn(max = 260.dp), color = colors.onSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

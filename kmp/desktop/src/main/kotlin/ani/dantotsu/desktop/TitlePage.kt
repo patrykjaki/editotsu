@@ -131,7 +131,7 @@ private fun Details(media: Media, state: AppState) = Column {
         FlowRow(Modifier.arrives(), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             facts(media).forEach { (icon, words) -> IconText(icon, words, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             media.anime?.mainStudio?.let { studio ->
-                IconText(Icons.Person, studio.name, Modifier.clip(CAPSULE).clickable(role = Role.Button) { state.open(studio) }, MaterialTheme.colorScheme.primary)
+                IconText(Icons.Person, studio.name, Modifier.clip(controlShape).clickable(role = Role.Button) { state.open(studio) }, MaterialTheme.colorScheme.primary)
             }
         }
         Actions(media, state)
@@ -156,7 +156,7 @@ private fun Story(words: String, modifier: Modifier) {
             Text(words, style = MaterialTheme.typography.bodyLarge, maxLines = if (whole) Int.MAX_VALUE else STORY_LINES, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!whole) longer = it.hasVisualOverflow })
         }
         if (longer) Text(
-            text(if (whole) R.string.theme_show_less else R.string.show_more), Modifier.padding(top = 4.dp).clip(CAPSULE).clickable(role = Role.Button) { whole = !whole }.padding(vertical = 6.dp),
+            text(if (whole) R.string.theme_show_less else R.string.show_more), Modifier.padding(top = 4.dp).clip(controlShape).clickable(role = Role.Button) { whole = !whole }.padding(vertical = 6.dp),
             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
         )
     }

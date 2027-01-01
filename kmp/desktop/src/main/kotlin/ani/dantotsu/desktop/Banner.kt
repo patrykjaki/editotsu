@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +76,7 @@ fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composab
     Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
         val calm = LocalCalm.current
         // The picture itself fades, so the page's glow goes on under it.
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f)) { Drifting(
+        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f).shadedForButtons()) { Drifting(
             address,
             Modifier.fillMaxSize().graphicsLayer {
                 if (!calm && list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.4f
@@ -179,7 +181,7 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
                     Text(media.userPreferredName, Modifier.arrives(1), style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Box(Modifier.arrives(3)) { words(media) }
                     GlassButton({ open() }, Modifier.padding(top = 4.dp).arrives(5), main = true) {
-                        Icon(Icons.Info, contentDescription = null, Modifier.size(18.dp))
+                        SystemIcon(Icons.Info, Modifier, LocalContentColor.current)
                         Text(text(R.string.details))
                     }
                 }
@@ -187,13 +189,16 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
         }
         if (titles.size > 1) Row(Modifier.align(Alignment.BottomStart).padding(start = pageStart - 6.dp)) {
             titles.forEachIndexed { index, media ->
-                val width by animateDpAsState(if (index == current) 22.dp else 8.dp, moving())
+                // On Windows the chosen one is only a little larger.
+                val fluent = LocalFluent.current
+                val small = if (fluent) 4.dp else 8.dp
+                val width by animateDpAsState(if (index == current) if (fluent) 6.dp else 22.dp else small, moving())
                 val colors = MaterialTheme.colorScheme
                 Box(
                     Modifier.clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button) { scope.launch { turnTo(pager.targetPage - current + index) } }
                         .semantics { contentDescription = media.userPreferredName }
-                        .padding(horizontal = 6.dp, vertical = 8.dp).size(width, 8.dp)
-                        .background(if (index == current) colors.primary else colors.onSurface.copy(alpha = 0.3f), CircleShape),
+                        .padding(horizontal = 6.dp, vertical = 8.dp).size(if (fluent) 8.dp else width, 8.dp).wrapContentSize().size(width, if (fluent) width else 8.dp)
+                        .background(if (index == current && !fluent) colors.primary else colors.onSurface.copy(alpha = if (index == current) 0.9f else if (fluent) 0.5f else 0.3f), CircleShape),
                 )
             }
         }

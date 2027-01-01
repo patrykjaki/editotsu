@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -45,7 +47,7 @@ import kotlin.math.roundToInt
 
 private val PANEL_WIDTH = 280.dp
 private val PANEL_GAP = 8.dp
-private val PANEL_SHAPE = RoundedCornerShape(18.dp)
+private val PANEL_SHAPE @Composable get() = cardShape(18.dp)
 
 /** Narrower than this, the panel lies over the page instead of beside it. */
 private val ROOM_FOR_PANEL = 1100.dp
@@ -108,7 +110,8 @@ fun AppState.togglePanel(): Boolean = panelHere?.let(panel::toggle) != null
 /** A page with a panel at its right side, with [more] beside its name. The page makes room for it; in a narrow window the panel lies over the page. */
 @Composable
 fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more: @Composable () -> Unit = {}, page: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val fits = maxWidth >= ROOM_FOR_PANEL
+    // Counted with the sidebar, which on Windows is not a part of the page.
+    val fits = maxWidth + (DESKTOP_START - pageStart).coerceAtLeast(0.dp) >= ROOM_FOR_PANEL
     SideEffect { state.panel.fits(fits) }
     val shown by animateFloatAsState(if (of != null && state.panel.isOpen(of)) 1f else 0f, fading())
     CompositionLocalProvider(LocalPageEnd provides if (fits) PAGE_END + (PANEL_WIDTH + PANEL_GAP) * shown else PAGE_END, content = page)
@@ -117,11 +120,15 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
-        val back = if (fits) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.onSurface.copy(alpha = 0.04f))
+        val fluent = LocalFluent.current
+        val edge = colors.onSurface.copy(alpha = 0.08f)
+        // On Windows it is a part of the window, parted from the page by a line.
+        val back = if (fits && fluent) Modifier.drawBehind { drawRect(edge, size = Size(1.dp.toPx(), size.height)) }.padding(top = LocalTopRoom.current + 8.dp)
+        else if (fits) Modifier.glass(LocalPictures.current, PANEL_SHAPE).background(colors.onSurface.copy(alpha = 0.04f))
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
             Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
-                .padding(PANEL_GAP).widthIn(max = PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
+                .then(if (fits && fluent) Modifier else Modifier.padding(top = LocalTopRoom.current).padding(PANEL_GAP)).widthIn(max = if (fits && fluent) PANEL_WIDTH + PANEL_GAP else PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
                 // A press beside a chip isn't one on the page below.
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
         ) {
@@ -137,6 +144,6 @@ fun WithPanel(state: AppState, of: PanelOf?, panel: @Composable () -> Unit, more
     }
     // On a Mac it is one of the window's own buttons.
     if (LocalChrome.current == null) Box(
-        Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
+        Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).glass(LocalPictures.current).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
     ) { Icon(if (of == PanelOf.HOME) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }

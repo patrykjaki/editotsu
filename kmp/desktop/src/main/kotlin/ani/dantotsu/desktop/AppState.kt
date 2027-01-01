@@ -169,6 +169,7 @@ data class Mine(val status: String?, val progress: Int, val score: Int, val priv
     fun with(favourite: Boolean) = if (favourite == this.favourite) this else copy(favourite = favourite, favourites = favourites?.plus(if (favourite) 1 else -1))
 }
 
+private const val FOLDED_SIDEBAR = "desktop_sidebar_folded"
 private const val COVER_SIZE = "desktop_cover_size"
 private const val HOVER_CARDS = "desktop_hover_cards"
 
@@ -212,6 +213,15 @@ class AppState(private val scope: CoroutineScope) {
     fun swipe(amount: Float, gone: Boolean) {
         swiped = if (gone) 0f else amount
         if (gone) back()
+    }
+
+    /** The sidebar on Windows shows only its icons, also where there is room for the names. */
+    var foldedSidebar by mutableStateOf(PrefManager.getCustomVal(FOLDED_SIDEBAR, false))
+        private set
+
+    fun foldSidebar() {
+        foldedSidebar = !foldedSidebar
+        PrefManager.setCustomVal(FOLDED_SIDEBAR, foldedSidebar)
     }
 
     /** How large covers are; 1 is the usual size. */
@@ -661,6 +671,12 @@ class AppState(private val scope: CoroutineScope) {
                 show(known.map { fresh[it.id] ?: it } + fresh.values)
             }
         }
+    }
+
+    /** False when there were none. */
+    fun stopSuggesting(): Boolean {
+        suggesting?.cancel()
+        return suggestions.isNotEmpty().also { suggestions = emptyList() }
     }
 
     /** Opens the results for [text] and remembers it. */

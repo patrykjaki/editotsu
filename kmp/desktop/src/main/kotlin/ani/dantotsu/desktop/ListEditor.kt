@@ -83,7 +83,7 @@ fun statusName(status: String, media: Media): String {
 }
 
 private val STATUS_ICONS = listOf(Icons.Calendar, Icons.PlayArrow, Icons.Check, Icons.Again, Icons.Pause, Icons.Close)
-private val BOX = RoundedCornerShape(14.dp)
+private val BOX @Composable get() = cardShape(14.dp)
 
 /** The short editor of the Android app. Nothing is sent before "Save". */
 @Composable
@@ -194,7 +194,7 @@ private fun SheetHeader(media: Media) = Box(Modifier.fillMaxWidth().height(132.d
     )
     Row(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
         AsyncImage(
-            picture(media.cover, 460, 657), null, Modifier.width(68.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop,
+            picture(media.cover, 460, 657), null, Modifier.width(68.dp).aspectRatio(COVER_RATIO).clip(cardShape(10.dp)), contentScale = ContentScale.Crop,
         )
         Text(media.userPreferredName, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -206,7 +206,7 @@ private fun StatusTile(icon: ImageVector, name: String, chosen: Boolean, modifie
     val back by animateColorAsState(if (chosen) colors.primary.copy(alpha = 0.24f) else colors.onSurface.copy(alpha = 0.05f), fading())
     val rim by animateColorAsState(colors.primary.copy(alpha = if (chosen) 0.7f else 0f), fading())
     Row(
-        modifier.height(40.dp).clip(RoundedCornerShape(10.dp)).background(back).border(1.dp, rim, RoundedCornerShape(10.dp))
+        modifier.height(40.dp).clip(cardShape(10.dp)).background(back).border(1.dp, rim, cardShape(10.dp))
             .selectable(chosen, role = Role.RadioButton, onClick = choose).padding(horizontal = 12.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
@@ -229,7 +229,7 @@ private fun Stepper(value: String, of: String, less: Boolean, more: Boolean, typ
     val keys = LocalWindowInfo.current.keyboardModifiers
     val by = if (keys.isShiftPressed) 10 else 1
     var turns by remember { mutableIntStateOf(0) }
-    Row(Modifier.height(34.dp).clip(CAPSULE).background(colors.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.height(34.dp).clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
         Sign("−", less) { turns--; step(-by) }
         val style = MaterialTheme.typography.titleSmall.copy(color = colors.onSurface, textAlign = TextAlign.End)
         BasicTextField(value, type, Modifier.rolls(turns).width(36.dp), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary)) { field ->
@@ -253,7 +253,7 @@ fun Capsule(
     words: String, enabled: Boolean, back: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
     front: Color = MaterialTheme.colorScheme.onSurface, icon: ImageVector? = null, onClick: () -> Unit,
 ) = Row(
-    Modifier.height(36.dp).clip(CAPSULE).background(back).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (icon == null) 20.dp else 12.dp),
+    Modifier.height(if (LocalFluent.current) 32.dp else 36.dp).clip(controlShape).background(back).then(if (LocalFluent.current) Modifier.border(1.dp, front.copy(alpha = 0.08f), controlShape) else Modifier).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (icon == null) 20.dp else 12.dp),
     Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
 ) {
     icon?.let { Icon(it, contentDescription = null, Modifier.size(16.dp), tint = front) }
@@ -266,7 +266,7 @@ fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, content: @Composa
     LaunchedEffect(motion) { motion.come() }
     val calm = LocalCalm.current
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = cardShape(24.dp)
     val level = remember { ++openSheets }
     DisposableEffect(Unit) { onDispose { openSheets-- } }
     Box(

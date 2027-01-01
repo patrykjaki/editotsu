@@ -1,6 +1,7 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.DefaultContextMenuRepresentation
 import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,6 +20,8 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyShortcut
@@ -51,6 +54,7 @@ import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.extensions.Extensions
 import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.util.Logger
 import java.awt.Desktop
 import java.awt.Dimension
 import java.io.File
@@ -61,6 +65,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.Image
 
 fun main(vararg started: String) {
     val link = started.firstOrNull().orEmpty()
@@ -123,6 +128,12 @@ private fun dataFolder(): File {
     }.resolve("Editotsu")
 }
 
+/** The Android app's icon in several sizes: each system takes the nearest for title bar, taskbar and window switcher. */
+internal fun appIcons() = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").map { size ->
+    val file = checkNotNull(Windows::class.java.getResourceAsStream("/mipmap-$size/ic_launcher.webp")) { "no icon for $size" }
+    Image.makeFromEncoded(file.use { it.readBytes() }).toComposeImageBitmap().toAwtImage()
+}
+
 private fun systemsColour() = if (Windows.here) Windows.accent() else MacChrome.systemColour()
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -137,6 +148,7 @@ private fun ApplicationScope.Editotsu() {
             Desktop.getDesktop().setPreferencesHandler { state.openSettings() }
         }
     }
+    val titleBar = remember { TitleBar() }
     var focus by remember { mutableStateOf<FocusManager?>(null) }
     var chrome by remember { mutableStateOf<MacChrome?>(null) }
     val place = rememberWindowState(
@@ -144,20 +156,21 @@ private fun ApplicationScope.Editotsu() {
     )
     LaunchedEffect(place) {
         // Not each step of a resize, and not the size of the whole screen.
-        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating } }.collectLatest { size ->
+        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating && !state.fullScreen } }.collectLatest { size ->
             delay(500)
             if (size == null || !size.isSpecified) return@collectLatest
             PrefManager.setCustomVal(WINDOW_WIDTH, size.width.value.toInt())
             PrefManager.setCustomVal(WINDOW_HEIGHT, size.height.value.toInt())
         }
     }
-    LaunchedEffect(place) {
+    // Windows has its own way, below.
+    if (!Windows.here) LaunchedEffect(place) {
         snapshotFlow { state.fullScreen }.collect { full ->
             if (full != (place.placement == WindowPlacement.Fullscreen)) place.placement = if (full) WindowPlacement.Fullscreen else WindowPlacement.Floating
         }
     }
     // Only once the window has settled: on its way to the whole screen it still says that it isn't there.
-    LaunchedEffect(place) {
+    if (!Windows.here) LaunchedEffect(place) {
         snapshotFlow { place.placement == WindowPlacement.Fullscreen }.collectLatest { full ->
             delay(FULL_SCREEN_SETTLES_MS)
             state.fullScreen = full
@@ -173,7 +186,7 @@ private fun ApplicationScope.Editotsu() {
         title = "Editotsu",
         onPreviewKeyEvent = { event ->
             val shortcut = when {
-                event.key == Key.Escape -> fun(): Boolean { return state.panel.leave() || state.back() }
+                event.key == Key.Escape -> fun(): Boolean { return chrome == null && state.stopSuggesting() || state.panel.leave() || state.back() }
                 event.key == Key.DirectionLeft && event.isAltPressed && chrome == null -> state::back
                 // On a Mac the menu bar has the others.
                 chrome != null || !(event.isMetaPressed || event.isCtrlPressed) -> null
@@ -185,7 +198,7 @@ private fun ApplicationScope.Editotsu() {
                     Key.E -> fun(): Boolean { return state.editShown() }
                     Key.I -> state::togglePanel.takeIf { event.isAltPressed }
                     Key.Minus -> fun(): Boolean { state.resizeCovers(1 / 1.1f); return true }
-                    Key.F -> fun(): Boolean { chrome?.focusSearch() ?: state.select(Tab.SEARCH); return true }
+                    Key.F -> fun(): Boolean { if (!focusFluentSearch()) state.select(Tab.SEARCH); return true }
                     else -> null
                 }
             }
@@ -199,11 +212,17 @@ private fun ApplicationScope.Editotsu() {
     ) {
         remember(window) {
             window.minimumSize = Dimension(640, 480)
+            // A Mac takes it from the app itself. Elsewhere it would be Java's.
+            if (chrome == null) window.iconImages = appIcons()
             // The page reaches up under the window buttons, as in Apple's own apps. Other systems ignore these.
             listOf("fullWindowContent", "transparentTitleBar").forEach { window.rootPane.putClientProperty("apple.awt.$it", true) }
             window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
         }
         chrome?.let { Menus(state, place, it) }
+        LaunchedEffect(window) { titleBar.take(window.windowHandle) }
+        if (Windows.here) LaunchedEffect(window, state.fullScreen) {
+            runCatching { Windows.fillScreen(window.windowHandle, state.fullScreen) }.onFailure { Logger.log("Full screen: $it") }
+        }
         LaunchedEffect(window) {
             for (link in links) {
                 if (link.startsWith("editotsu://anilist")) state.signedIn(link)
@@ -263,7 +282,7 @@ private fun ApplicationScope.Editotsu() {
         LaunchedEffect(chrome, state.look.mode) { chrome?.appearance(state.look.mode) }
         EditotsuTheme(state.look, mac = chrome != null) {
             val primary = MaterialTheme.colorScheme.primary
-            val surface = MaterialTheme.colorScheme.surface
+            val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface
             val words = MaterialTheme.colorScheme.onSurface
             LaunchedEffect(surface, words) {
                 if (Windows.here) Windows.paintTitleBar(window.windowHandle, dark = surface.luminance() < 0.5f, surface.toArgb(), words.toArgb())
@@ -274,8 +293,8 @@ private fun ApplicationScope.Editotsu() {
                 val behind = java.awt.Color(surface.toArgb())
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
-            CompositionLocalProvider(LocalCalm provides calm, LocalChrome provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
-                LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: LocalContextMenuRepresentation.current),
+            CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides calm, LocalChrome provides chrome, LocalCoverWidth provides 148.dp * state.coverSize,
+                LocalContextMenuRepresentation provides (chrome?.let(::MacMenus) ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
             ) {
                 // The button under the thumb of many mice.
                 Box(Modifier.onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { if (it.buttons.isBackPressed) state.back() }) {

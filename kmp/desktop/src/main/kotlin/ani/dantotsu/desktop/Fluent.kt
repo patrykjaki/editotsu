@@ -1,0 +1,544 @@
+package ani.dantotsu.desktop
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.TooltipArea
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.platform.SystemFont
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import ani.dantotsu.R
+import coil3.compose.AsyncImage
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import org.jetbrains.skia.FontMgr
+
+/** Whether the window and its controls look like those of Windows 11. */
+val LocalFluent = staticCompositionLocalOf { false }
+
+/** Windows rounds what lies on a page a little, and what lies over it a little more. */
+private val CONTROL = RoundedCornerShape(4.dp)
+private val OVERLAY = RoundedCornerShape(8.dp)
+
+/** The ends of a button, a chip or a field. */
+val controlShape: RoundedCornerShape @Composable get() = if (LocalFluent.current) CONTROL else CAPSULE
+
+/** The corners of a card or of a sheet: [usual] where there is no rule for them. */
+@Composable
+fun cardShape(usual: Dp) = if (LocalFluent.current) OVERLAY else RoundedCornerShape(usual)
+
+/** The sidebar at its full width, as icons, and the width of the window that parts the two. */
+private val WIDE = 240.dp
+val FLUENT_ICONS = 48.dp
+val FLUENT_WIDE_FROM = 1008.dp
+val FLUENT_PAGE_START = 32.dp
+
+/** Windows' own letters. Windows 10 has an older kind of them, which is the usual one there. */
+@OptIn(ExperimentalTextApi::class)
+private val segoe = "Segoe UI Variable Text".let { name ->
+    if (FontMgr.default.matchFamily(name).count() == 0) FontFamily.Default
+    else FontFamily(SystemFont(name, FontWeight.Normal), SystemFont(name, FontWeight.SemiBold))
+}
+
+/** Windows' sizes: 14 for text, 12 for the small print, 20 and 28 for headings, and never bolder than semibold. */
+val fluentTypography = typography(segoe).run {
+    fun TextStyle.sized(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = copy(fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp, fontWeight = weight)
+    copy(
+        headlineLarge = headlineLarge.sized(40, 52, FontWeight.SemiBold),
+        headlineMedium = headlineMedium.sized(28, 36, FontWeight.SemiBold),
+        headlineSmall = headlineSmall.sized(20, 28, FontWeight.SemiBold),
+        titleLarge = titleLarge.sized(20, 28, FontWeight.SemiBold),
+        titleMedium = titleMedium.sized(14, 20, FontWeight.SemiBold),
+        titleSmall = titleSmall.sized(14, 20),
+        bodyLarge = bodyLarge.sized(14, 20),
+        bodyMedium = bodyMedium.sized(14, 20),
+        bodySmall = bodySmall.sized(12, 16),
+        labelLarge = labelLarge.sized(14, 20),
+        labelMedium = labelMedium.sized(12, 16),
+        labelSmall = labelSmall.sized(12, 16),
+    )
+}
+
+/** What Windows' own drawings are called in its font of icons. */
+private val glyphs by lazy {
+    mapOf(
+        Icons.Home to 0xE80F, Icons.Anime to 0xE8B2, Icons.Manga to 0xE736, Icons.Calendar to 0xE787, Icons.AnimeList to 0xE8FD, Icons.MangaList to 0xE8F1,
+        Icons.Feed to 0xE8F2, Icons.Alerts to 0xEA8F, Icons.Person to 0xE77B, Icons.Settings to 0xE713, Icons.Search to 0xE721, Icons.Back to 0xE72B,
+        Icons.Palette to 0xE790, Icons.Extension to 0xEA86, Icons.Info to 0xE946, Icons.Menu to 0xE700,
+    )
+}
+
+/** Windows 11 has the first, Windows 10 the second, with the same drawings at the same places. */
+@OptIn(ExperimentalTextApi::class)
+private val drawings = listOf("Segoe Fluent Icons", "Segoe MDL2 Assets").firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) }
+
+/** An icon around the page, as the system draws it. Where it has none, the app's own. */
+@Composable
+fun SystemIcon(icon: ImageVector, modifier: Modifier, colour: Color, size: Int = 16) {
+    val glyph = glyphs[icon].takeIf { LocalFluent.current && drawings != null }
+    if (glyph == null) return Icon(icon, contentDescription = null, modifier.size(if (LocalFluent.current) (size + 2).dp else 20.dp), tint = colour)
+    // Icons don't grow with the system's text size.
+    val asText = with(LocalDensity.current) { size.dp.toSp() }
+    Box(modifier.size((size + 2).dp).clearAndSetSemantics {}, Alignment.Center) { Text(Char(glyph).toString(), color = colour, fontFamily = drawings, fontSize = asText, lineHeight = asText, softWrap = false) }
+}
+
+/**
+ * Windows is nearly grey, with one colour on it. So the surfaces keep only a third of what the theme tints them with, about as much as
+ * Windows takes from the picture on the desktop. Black stays black.
+ */
+fun ColorScheme.calmer(): ColorScheme {
+    if (surface == Color.Black) return this
+    val dark = surface.luminance() < 0.5f
+    fun Color.to(grey: Long) = lerp(this, Color(grey), 0.66f)
+    return copy(
+        surface = surface.to(if (dark) 0xFF1E1E1E else 0xFFFBFBFB), background = background.to(if (dark) 0xFF1E1E1E else 0xFFFBFBFB),
+        surfaceContainerLowest = surfaceContainerLowest.to(if (dark) 0xFF191919 else 0xFFFFFFFF), surfaceContainerLow = surfaceContainerLow.to(if (dark) 0xFF252525 else 0xFFF7F7F7),
+        surfaceContainer = surfaceContainer.to(if (dark) 0xFF2A2A2A else 0xFFF1F1F1), surfaceContainerHigh = surfaceContainerHigh.to(if (dark) 0xFF303030 else 0xFFEBEBEB),
+        surfaceContainerHighest = surfaceContainerHighest.to(if (dark) 0xFF393939 else 0xFFE5E5E5),
+    )
+}
+
+/** The quiet layer that title bar and sidebar are on. The page lies over it and is a little lighter. */
+val ColorScheme.base get() = if (surface.luminance() < 0.5f) surface else surfaceContainer
+
+/** The colours on the page's layer. A black theme stays black, and on a light page it is the cards that are the brightest. */
+fun ColorScheme.raised() = when {
+    surface == Color.Black -> this
+    surface.luminance() >= 0.5f -> surfaceContainer.copy(alpha = 0.5f).compositeOver(surface).let { copy(surface = it, background = it) }
+    else -> onSurface.copy(alpha = 0.035f).compositeOver(surface).let { copy(surface = it, background = it) }
+}
+
+/** How much of the window the sidebar takes. */
+@Composable
+fun fluentSidebarWidth(window: Dp, watching: Boolean, folded: Boolean): Dp =
+    animateDpAsState(if (watching) 0.dp else if (window >= FLUENT_WIDE_FROM && !folded) WIDE else FLUENT_ICONS, fading()).value
+
+val LocalTitleBar = staticCompositionLocalOf { TitleBar() }
+
+/** True while the window fills the screen and its middle button makes it smaller again. */
+val LocalFills = staticCompositionLocalOf { false }
+
+private val BUTTON_WIDTH = 46.dp
+
+/** The height that Windows gives a title bar. */
+val TITLE_BAR = 32.dp
+
+/** What the page leaves free on top for the window's buttons. */
+val LocalTopRoom = staticCompositionLocalOf { 0.dp }
+
+/** A banner can be as bright as the window's buttons on it are, so that corner of it gets some of the page's colour. */
+@Composable
+fun Modifier.shadedForButtons(): Modifier {
+    if (LocalTopRoom.current == 0.dp) return this
+    val shade = MaterialTheme.colorScheme.surface
+    return drawWithContent {
+        drawContent()
+        val corner = Offset(size.width, 0f)
+        val far = 260.dp.toPx()
+        drawCircle(Brush.radialGradient(0f to shade.copy(alpha = 0.75f), 0.5f to shade.copy(alpha = 0.45f), 1f to shade.copy(alpha = 0f), center = corner, radius = far), far, corner)
+    }
+}
+
+/** Lies over sidebar and page, and is only seen by its buttons. Empty places move the window. */
+@Composable
+fun FluentTitleBar(video: Boolean) {
+    val bar = LocalTitleBar.current
+    val colors = MaterialTheme.colorScheme
+    val front = if (video) Color.White else colors.onSurface
+    val quiet = if (LocalWindowInfo.current.isWindowFocused) 1f else 0.55f
+    Box(Modifier.fillMaxWidth().height(TITLE_BAR).background(if (video) Color.Black else Color.Transparent).onGloballyPositioned { bar.strip = it.boundsInWindow() }) {
+        if (!bar.ours) return@Box
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+            listOf(Spot.MINIMIZE, Spot.MAXIMIZE, Spot.CLOSE).forEach { WindowButton(bar, it, front, quiet) }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.takesMouse(bar: TitleBar, name: String): Modifier {
+    DisposableEffect(bar, name) { onDispose { bar.parts.remove(name) } }
+    return onGloballyPositioned { bar.parts[name] = it.boundsInWindow() }
+}
+
+/** Only drawn here. Windows tells where the mouse is and does what the button says. */
+@Composable
+private fun WindowButton(bar: TitleBar, button: Spot, front: Color, quiet: Float) {
+    val over = bar.over == button
+    val held = bar.held == button
+    val closes = button == Spot.CLOSE
+    val back = if (closes) Color(0xFFC42B1C).copy(alpha = if (held) 0.9f else if (over) 1f else 0f) else front.copy(alpha = if (held) 0.05f else if (over) 0.09f else 0f)
+    val colour = if (closes && (over || held)) Color.White else front.copy(alpha = if (over) 1f else quiet)
+    val fills = LocalFills.current
+    Box(Modifier.width(BUTTON_WIDTH).fillMaxHeight().onGloballyPositioned { bar.buttons[button] = it.boundsInWindow() }.background(back), Alignment.Center) {
+        Canvas(Modifier.size(10.dp)) {
+            val line = Stroke(1.dp.toPx().roundToInt().coerceAtLeast(1).toFloat())
+            val round = CornerRadius(1.5.dp.toPx())
+            when {
+                closes -> { drawLine(colour, Offset.Zero, Offset(size.width, size.height), line.width); drawLine(colour, Offset(size.width, 0f), Offset(0f, size.height), line.width) }
+                button == Spot.MINIMIZE -> drawLine(colour, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), line.width)
+                !fills -> drawRoundRect(colour, cornerRadius = round, style = line)
+                else -> {
+                    val step = 2.dp.toPx()
+                    drawRoundRect(colour, Offset(0f, step), Size(size.width - step, size.height - step), round, line)
+                    drawPath(Path().apply { moveTo(step, 0f); lineTo(size.width, 0f); lineTo(size.width, size.height - step) }, colour, style = line)
+                }
+            }
+        }
+    }
+}
+
+/** What belongs together on a page: on Windows lighter than the page, with a thin edge. */
+@Composable
+fun Modifier.card(shape: RoundedCornerShape): Modifier {
+    val colors = MaterialTheme.colorScheme
+    if (!LocalFluent.current) return clip(shape).background(colors.onSurface.copy(alpha = 0.05f))
+    val light = colors.surface.luminance() >= 0.5f
+    return clip(shape).background(if (light) Color.White.copy(alpha = 0.7f) else colors.onSurface.copy(alpha = 0.05f))
+        .border(1.dp, colors.onSurface.copy(alpha = if (light) 0.07f else 0.06f), shape)
+}
+
+/** The short line in the accent colour at the left of what is chosen. */
+@Composable
+fun Modifier.chosenLine(chosen: Boolean): Modifier {
+    val colour = MaterialTheme.colorScheme.primary
+    val high by animateDpAsState(if (chosen) 16.dp else 0.dp, fading())
+    return drawBehind { drawRoundRect(colour, Offset(0f, (size.height - high.toPx()) / 2), Size(3.dp.toPx(), high.toPx()), CornerRadius(1.5.dp.toPx())) }
+}
+
+/** The page beside the sidebar, up to the window's edges, with a thin line between the two. */
+@Composable
+fun Modifier.fluentPage(alone: Boolean): Modifier {
+    if (alone) return this
+    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    return background(MaterialTheme.colorScheme.surface).drawWithContent {
+        drawContent()
+        drawRect(edge, size = Size(1.dp.toPx(), size.height))
+    }
+}
+
+private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR), listOf(Tab.ANIME_LIST, Tab.MANGA_LIST), listOf(Tab.FEED, Tab.ALERTS))
+
+/** As in other Windows apps: the pages in groups, the account and the settings at the bottom. */
+@Composable
+fun FluentSidebar(state: AppState, width: Dp) {
+    val wide = width > WIDE - 40.dp
+    // Windows lets the desktop shine through here. This is a breath of the theme's colour in its place; black stays black.
+    val look = MaterialTheme.colorScheme
+    val (upper, lower) = if (look.surface == Color.Black) Color.Transparent to Color.Transparent else look.primary.copy(alpha = 0.10f) to look.tertiary.copy(alpha = 0.05f)
+    Column(Modifier.width(width).fillMaxHeight().background(Brush.verticalGradient(listOf(upper, lower))).padding(horizontal = 4.dp, vertical = 4.dp).selectableGroup(), Arrangement.spacedBy(2.dp)) {
+        val bar = LocalTitleBar.current
+        val colors = MaterialTheme.colorScheme
+        val goesBack = state.opened.isNotEmpty()
+        val back = @Composable { HeadButton(bar, "back", Icons.Back, text(R.string.back), goesBack) { state.back() } }
+        // Where the names have no room anyway, there is nothing to fold.
+        val fold = @Composable { HeadButton(bar, "menu", Icons.Menu, text(R.string.menu), true, state::foldSidebar) }
+        if (wide) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                back()
+                Image(remember { appIcons().first().toComposeImageBitmap() }, null, Modifier.size(16.dp))
+                Text("Editotsu", Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                fold()
+            }
+            FluentSearch(state, Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp))
+        } else {
+            back()
+            if (LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { FLUENT_WIDE_FROM.toPx() }) fold()
+            NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
+        }
+        groups.forEachIndexed { index, tabs ->
+            if (index > 0) Spacer(Modifier.height(12.dp))
+            tabs.forEach { tab ->
+                val unread = state.unread.takeIf { tab == Tab.ALERTS && it > 0 }
+                val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
+                NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.onSurface.copy(alpha = 0.08f))
+        val account = state.account
+        NavRow(account?.name ?: text(R.string.account_login), state.onOwnProfile, wide, {
+            if (account?.picture == null) NavIcon(Icons.Person, state.onOwnProfile)
+            else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(20.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+        }) { if (account == null) state.signIn() else state.openOwnProfile() }
+        NavRow(text(R.string.settings), state.inSettings, wide, { NavIcon(Icons.Settings, state.inSettings) }) { state.openSettings() }
+    }
+}
+
+/** In the sidebar's first row, which also moves the window. */
+@Composable
+private fun HeadButton(bar: TitleBar, name: String, icon: ImageVector, says: String, enabled: Boolean, press: () -> Unit) = Box(
+    Modifier.takesMouse(bar, name).size(40.dp, 36.dp).clip(CONTROL).clickable(enabled, onClickLabel = says, role = Role.Button, onClick = press).alpha(if (enabled) 1f else 0.36f), Alignment.Center,
+) { SystemIcon(icon, Modifier, MaterialTheme.colorScheme.onSurface, 14) }
+
+@Composable
+private fun NavIcon(icon: ImageVector, chosen: Boolean) = SystemIcon(icon, Modifier, MaterialTheme.colorScheme.run { if (chosen) primary else onSurface })
+
+/** Without room for its name, it says it under the mouse. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NavRow(name: String, chosen: Boolean, wide: Boolean, icon: @Composable () -> Unit, count: Int? = null, open: () -> Unit) {
+    if (wide) return NavButton(name, chosen, true, icon, count, open)
+    TooltipArea({
+        Text(name, Modifier.fluentOverlay(CONTROL).padding(horizontal = 8.dp, vertical = 5.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
+    }) { NavButton(name, chosen, false, icon, count, open) }
+}
+
+@Composable
+private fun NavButton(name: String, chosen: Boolean, wide: Boolean, icon: @Composable () -> Unit, count: Int?, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val back by animateColorAsState(colors.onSurface.copy(alpha = if (chosen) 0.08f else 0f), fading())
+    Row(
+        Modifier.fillMaxWidth().height(36.dp).clip(CONTROL).background(back).chosenLine(chosen).selectable(chosen, role = Role.Tab, onClick = open).then(if (wide) Modifier else Modifier.semantics { contentDescription = name }).padding(horizontal = 10.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        icon()
+        if (!wide) return@Row
+        Text(name, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        count?.let {
+            Text("$it", Modifier.background(colors.primary, CircleShape).padding(horizontal = 6.dp), color = colors.onPrimary, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+private val searchField = FocusRequester()
+
+/** False over a video, where there is no field. */
+fun focusFluentSearch(): Boolean = runCatching { searchField.requestFocus() }.getOrDefault(false)
+
+/** The same suggestions as in the Mac's search field. */
+@Composable
+fun FluentSearch(state: AppState, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val leave = LocalFocusManager.current
+    var words by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    var marked by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(state.tab, state.query) { words = if (state.tab == Tab.SEARCH) state.query else "" }
+    LaunchedEffect(state.suggestions) { marked = -1 }
+    LaunchedEffect(focused) {
+        // A press on a suggestion takes the focus first.
+        if (!focused) { delay(200); state.stopSuggesting() }
+        // Asked with an empty field on the results, it would leave them.
+        else if (words.isNotBlank() || state.tab != Tab.SEARCH) state.suggest(words)
+    }
+    fun take(index: Int) { leave.clearFocus(); state.take(index) }
+    Box(modifier) {
+        BasicTextField(
+            words, { words = it; state.suggest(it) },
+            Modifier.fillMaxWidth().focusRequester(searchField).onFocusChanged { focused = it.isFocused }.onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val last = state.suggestions.lastIndex
+                when (event.key) {
+                    Key.DirectionDown -> marked = if (marked < last) marked + 1 else 0
+                    Key.DirectionUp -> marked = if (marked > 0) marked - 1 else last
+                    Key.Enter, Key.NumPadEnter -> if (marked >= 0) take(marked) else { leave.clearFocus(); state.searchAnywhere(words) }
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            },
+            singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
+        ) { field ->
+            Row(
+                Modifier.height(32.dp).clip(CONTROL).background(colors.onSurface.copy(alpha = if (focused) 0.03f else 0.07f)).border(1.dp, colors.onSurface.copy(alpha = 0.08f), CONTROL)
+                    .drawBehind {
+                        val line = if (focused) 2.dp.toPx() else 1.dp.toPx()
+                        drawRect(if (focused) colors.primary else colors.onSurface.copy(alpha = 0.4f), Offset(0f, size.height - line), Size(size.width, line))
+                    }.padding(start = 10.dp, end = 8.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    if (words.isEmpty()) Text(text(R.string.search), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    field()
+                }
+                SystemIcon(Icons.Search, Modifier, colors.onSurfaceVariant, 14)
+            }
+        }
+        if (focused && state.suggestions.isNotEmpty()) Popup(offset = with(LocalDensity.current) { IntOffset(0, 36.dp.roundToPx()) }) {
+            Column(Modifier.width(360.dp).fluentOverlay().padding(vertical = 4.dp)) {
+                state.suggestions.forEachIndexed { index, it -> Suggested(it, index == marked) { take(index) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Suggested(suggestion: Suggestion, marked: Boolean, take: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(horizontal = 4.dp).fillMaxWidth().height(36.dp).clip(CONTROL).background(if (marked) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+            .clickable(onClick = take).padding(horizontal = 10.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        val icon = suggestion.title?.let { if (it.manga != null) Icons.Manga else Icons.Anime } ?: if (suggestion.searchedBefore) Icons.Time else Icons.Search
+        Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+        Text(suggestion.label, Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (suggestion.detail.isNotEmpty()) Text(suggestion.detail, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    }
+}
+
+/** What opens over the page for a moment. */
+@Composable
+private fun Modifier.fluentOverlay(shape: RoundedCornerShape = OVERLAY) = shadow(16.dp, shape).background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), shape)
+
+@Composable
+fun FluentButton(onClick: () -> Unit, modifier: Modifier, main: Boolean, content: @Composable RowScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val mouse = remember { MutableInteractionSource() }
+    val held by mouse.collectIsPressedAsState()
+    val over by mouse.collectIsHoveredAsState()
+    val front = if (main) colors.onPrimary else colors.onSurface
+    val back by animateColorAsState(
+        if (main) colors.primary.copy(alpha = if (held) 0.8f else if (over) 0.9f else 1f)
+        else colors.onSurface.copy(alpha = if (held) 0.05f else if (over) 0.13f else 0.09f).compositeOver(colors.surfaceContainerHigh), fading(),
+    )
+    CompositionLocalProvider(LocalContentColor provides front.copy(alpha = if (held) 0.75f else 1f)) {
+        Row(
+            modifier.height(32.dp).clip(CONTROL).background(back).border(1.dp, front.copy(alpha = 0.08f), CONTROL)
+                .clickable(mouse, indication = null, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
+            Arrangement.spacedBy(8.dp), Alignment.CenterVertically, content,
+        )
+    }
+}
+
+/** A few views of a page next to each other, with a short line under the one that is shown. */
+@Composable
+fun FluentChoice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier) = Row(modifier.selectableGroup(), Arrangement.spacedBy(4.dp)) {
+    val colors = MaterialTheme.colorScheme
+    options.forEachIndexed { index, option ->
+        val mark by animateFloatAsState(if (index == chosen) 1f else 0f, fading())
+        Box(
+            Modifier.height(36.dp).clip(CONTROL).selectable(index == chosen, role = Role.Tab) { choose(index) }.drawBehind {
+                val line = Size(16.dp.toPx() * mark, 3.dp.toPx())
+                if (mark > 0f) drawRoundRect(colors.primary, Offset((size.width - line.width) / 2, size.height - line.height), line, CornerRadius(line.height / 2))
+            }.padding(horizontal = 12.dp),
+            Alignment.Center,
+        ) { Text(option, color = if (index == chosen) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.labelLarge) }
+    }
+}
+
+@Composable
+fun FluentToggle(on: Boolean, set: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val mouse = remember { MutableInteractionSource() }
+    val held by mouse.collectIsPressedAsState()
+    val over by mouse.collectIsHoveredAsState()
+    val place by animateFloatAsState(if (on) 1f else 0f, fading())
+    val back by animateColorAsState(if (on) colors.primary else colors.onSurface.copy(alpha = if (over) 0.08f else 0.03f), fading())
+    val edge by animateColorAsState(if (on) colors.primary else colors.onSurface.copy(alpha = 0.55f), fading())
+    val dot by animateColorAsState(if (on) colors.onPrimary else colors.onSurface.copy(alpha = 0.75f), fading())
+    val tall by animateDpAsState(if (held || over) 14.dp else 12.dp, fading())
+    val wide by animateDpAsState(if (held) 17.dp else tall, fading())
+    Box(
+        Modifier.size(40.dp, 20.dp).clip(CircleShape).background(back).border(1.dp, edge, CircleShape)
+            .toggleable(on, mouse, indication = null, role = Role.Switch, onValueChange = set).padding(horizontal = 3.dp),
+        Alignment.CenterStart,
+    ) { Box(Modifier.offset { IntOffset(((34.dp - wide).toPx() * place).roundToInt(), 0) }.size(wide, tall).background(dot, CircleShape)) }
+}
+
+@Composable
+fun FluentMenu(open: Boolean, close: () -> Unit, options: List<String>, chosen: Int, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    DropdownMenu(open, close, shape = OVERLAY, containerColor = colors.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.1f))) {
+        options.forEachIndexed { index, name ->
+            Row(
+                Modifier.padding(horizontal = 4.dp, vertical = 1.dp).fillMaxWidth().height(34.dp).clip(CONTROL).background(if (index == chosen) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+                    .chosenLine(index == chosen).clickable(role = Role.Button) { close(); choose(index) }.padding(start = 12.dp, end = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { Text(name, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+        }
+    }
+}

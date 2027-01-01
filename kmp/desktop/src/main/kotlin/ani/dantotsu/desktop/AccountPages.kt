@@ -42,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInParent
@@ -180,6 +182,7 @@ private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media
 fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Modifier, choose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val calm = LocalCalm.current
+    val fluent = LocalFluent.current
     val places = remember { mutableStateMapOf<Int, Rect>() }
     val mark = remember { Animatable(Rect.Zero, Rect.VectorConverter) }
     val there = remember { Animatable(0f) }
@@ -207,6 +210,11 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
     }
     FlowRow(
         modifier.selectableGroup().drawBehind {
+            // On Windows a short line under it says which one is chosen.
+            if (fluent) {
+                val line = Size(16.dp.toPx(), 3.dp.toPx())
+                return@drawBehind drawRoundRect(colors.primary.copy(alpha = there.value), Offset(mark.value.center.x - line.width / 2, mark.value.bottom - line.height), line, CornerRadius(line.height / 2))
+            }
             val scale = if (calm) 1f else 0.92f + 0.08f * there.value
             val size = mark.value.size * scale
             drawRoundRect(colors.primary.copy(alpha = 0.24f * there.value), mark.value.center - size.center, size, CornerRadius(size.height / 2))
@@ -214,7 +222,7 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
     ) {
         names.forEachIndexed { index, (name, count) ->
             Row(
-                Modifier.onPlaced { places[index] = it.boundsInParent() }.clip(CircleShape).selectable(index == chosen, role = Role.Tab) { choose(index) }
+                Modifier.onPlaced { places[index] = it.boundsInParent() }.clip(controlShape).selectable(index == chosen, role = Role.Tab) { choose(index) }
                     .height(32.dp).padding(horizontal = 14.dp),
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
             ) {

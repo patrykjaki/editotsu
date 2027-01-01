@@ -50,11 +50,12 @@ val LocalSheet = compositionLocalOf<OpenSheet?> { null }
 private const val STILL_MS = 80L
 
 /**
- * On a Mac the system's own switch, elsewhere Material's. The system's part can't fade, slide or scroll with a page, so while
+ * On a Mac the system's own switch, on Windows one like its own, elsewhere Material's. The system's part can't fade, slide or scroll with a page, so while
  * something moves a drawn one of the same size takes its place.
  */
 @Composable
 fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
+    if (LocalFluent.current) return FluentToggle(on, set)
     if (!LocalMac.current) return Switch(on, set, Modifier.scale(0.8f))
     val chrome = LocalChrome.current ?: return DrawnToggle(on, set)
     val owner = remember { Any() }
@@ -79,7 +80,7 @@ fun Toggle(on: Boolean, set: (Boolean) -> Unit) {
         delay(STILL_MS)
         val at = place?.takeIf { it.isAttached } ?: return@LaunchedEffect
         // One that is cut off by the edge of a list stays drawn.
-        if (at.boundsInWindow().height < at.size.height || at.positionInWindow().y < PAGE_TOP.value * density) return@LaunchedEffect
+        if (at.boundsInWindow().height < at.size.height || at.positionInWindow().y < 60 * density) return@LaunchedEffect
         val from = at.positionInWindow() / density
         chrome.toggle(owner, from.x + at.size.width / density / 2, from.y + at.size.height / density / 2, on) { latest(it) }
         real = true

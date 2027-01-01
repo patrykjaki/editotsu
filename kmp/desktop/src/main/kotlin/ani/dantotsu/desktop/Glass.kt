@@ -83,7 +83,7 @@ val CAPSULE = RoundedCornerShape(50)
 @Composable
 fun Modifier.glass(
     behind: HazeState,
-    shape: RoundedCornerShape = CAPSULE,
+    shape: RoundedCornerShape = controlShape,
     tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
 ): Modifier {
     // Only Apple's systems have glass. Elsewhere the same things are solid, with a thin edge.
@@ -103,6 +103,7 @@ private fun Modifier.lightsUp(press: () -> Float) = drawWithContent {
 /** [main] is the one thing to press on a page: its glass has the theme's colour. */
 @Composable
 fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = false, content: @Composable RowScope.() -> Unit) {
+    if (LocalFluent.current) return FluentButton(onClick, modifier, main, content)
     val mouse = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     val press = pressed(mouse)
@@ -127,6 +128,7 @@ val LocalChrome = staticCompositionLocalOf<MacChrome?> { null }
  */
 @Composable
 fun Choice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier) {
+    if (LocalFluent.current) return FluentChoice(options, chosen, choose, modifier)
     val chrome = LocalChrome.current ?: return GlassPicker(options, chosen, choose, modifier)
     val owner = remember { Any() }
     val latest by rememberUpdatedState(choose)

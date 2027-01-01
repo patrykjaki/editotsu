@@ -78,7 +78,7 @@ enum class Part(val label: Int, val icon: ImageVector) {
     ABOUT(R.string.about, Icons.Info),
 }
 
-private val BOX = RoundedCornerShape(14.dp)
+private val BOX @Composable get() = cardShape(14.dp)
 
 /** Wide: the parts on the left, the chosen one beside them. Narrow, as on a phone: the parts, and each one opens over them. */
 @Composable
@@ -108,12 +108,13 @@ fun SettingsPage(state: AppState) {
 @Composable
 private fun PartRow(part: Part, chosen: Boolean, height: Dp, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val back by animateColorAsState(colors.primary.copy(alpha = if (chosen) 0.24f else 0f), fading())
+    val fluent = LocalFluent.current
+    val back by animateColorAsState(if (fluent) colors.onSurface.copy(alpha = if (chosen) 0.07f else 0f) else colors.primary.copy(alpha = if (chosen) 0.24f else 0f), fading())
     Row(
-        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(10.dp)).background(back).selectable(chosen, role = Role.Tab, onClick = choose).padding(horizontal = 10.dp),
+        Modifier.fillMaxWidth().height(height).clip(if (fluent) controlShape else RoundedCornerShape(10.dp)).background(back).then(if (fluent) Modifier.chosenLine(chosen) else Modifier).selectable(chosen, role = Role.Tab, onClick = choose).padding(horizontal = 10.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {
-        Icon(part.icon, contentDescription = null, Modifier.pops(chosen).size(20.dp), tint = colors.primary)
+        SystemIcon(part.icon, Modifier.pops(chosen), if (fluent && !chosen) colors.onSurface else colors.primary)
         Text(text(part.label), style = MaterialTheme.typography.titleSmall)
     }
 }
@@ -142,7 +143,7 @@ private fun PartHeading(part: Part, back: (() -> Unit)?) = Row(verticalAlignment
 }
 
 @Composable
-fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(BOX).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))) { content() }
+fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().card(BOX)) { content() }
 
 @Composable
 fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
@@ -165,7 +166,7 @@ private fun Appearance(state: AppState) {
     }
     Group {
         Line(text(R.string.settings_section_covers)) {
-            Row(Modifier.height(34.dp).clip(CAPSULE).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.height(34.dp).clip(controlShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), verticalAlignment = Alignment.CenterVertically) {
                 Sign("−", state.coverSize > 0.71f) { state.resizeCovers(1 / 1.1f) }
                 Text("${(state.coverSize * 100).roundToInt()} %", style = MaterialTheme.typography.titleSmall)
                 Sign("+", state.coverSize < 1.79f) { state.resizeCovers(1.1f) }
@@ -198,7 +199,7 @@ private fun Themes(look: Look, choose: (String) -> Unit) {
                 LaunchedEffect(over) { if (over) pointed = theme else if (pointed == theme) pointed = null }
                 val ring by animateColorAsState(if (chosen) color.primary else Color.Transparent, fading())
                 Box(
-                    Modifier.size(36.dp).pops(chosen).border(2.5.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(color.primary)
+                    Modifier.size(36.dp).pops(chosen).border(2.5.dp, ring, CircleShape).padding(5.dp).clip(CircleShape).background(color.primary).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), CircleShape)
                         .semantics { contentDescription = themeName(theme) }
                         .selectable(chosen, mouse, LocalIndication.current, role = Role.RadioButton) { choose(theme) },
                     Alignment.Center,

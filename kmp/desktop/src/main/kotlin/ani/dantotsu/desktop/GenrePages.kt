@@ -46,7 +46,7 @@ private val TILE_HEIGHT = 104.dp
 private fun GenreTile(name: String, address: String?, modifier: Modifier, open: () -> Unit) {
     val mouse = remember { MutableInteractionSource() }
     Box(
-        modifier.lifts(mouse).size(208.dp, TILE_HEIGHT).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.lifts(mouse).size(208.dp, TILE_HEIGHT).clip(cardShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(mouse, indication = null, role = Role.Button, onClick = open),
         Alignment.Center,
     ) {

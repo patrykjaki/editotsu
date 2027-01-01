@@ -40,6 +40,7 @@ object Icons {
     val Down by icon("ic_round_arrow_drop_down_24")
     val Close by icon("ic_round_close_24")
     val Filter by icon("ic_round_tune_24")
+    val Menu by icon("ic_round_sort_24")
     val Settings by icon("ic_round_settings_24")
     val Extension by icon("ic_extension")
     val Source by icon("ic_round_source_24")

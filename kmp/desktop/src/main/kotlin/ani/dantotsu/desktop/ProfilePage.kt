@@ -65,7 +65,7 @@ import ani.dantotsu.shared.plainText
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-private val BOX = RoundedCornerShape(16.dp)
+private val BOX @Composable get() = cardShape(16.dp)
 
 @Composable
 private fun Modifier.box() = clip(BOX).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)).padding(16.dp)
@@ -276,7 +276,7 @@ private fun Loved(profile: Profile, state: AppState) {
 
 @Composable
 private fun Tag(words: String, open: (() -> Unit)? = null) = Text(
-    words, Modifier.clip(CAPSULE).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+    words, Modifier.clip(controlShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
         .then(if (open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier).padding(horizontal = 14.dp, vertical = 7.dp),
     style = MaterialTheme.typography.labelLarge,
 )

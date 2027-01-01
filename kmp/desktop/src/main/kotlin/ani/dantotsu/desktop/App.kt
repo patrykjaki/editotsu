@@ -6,6 +6,8 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.rememberTransition
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -58,7 +60,7 @@ val pageStart: Dp @Composable get() = LocalPageStart.current
 val PAGE_END = 24.dp
 
 /** Where a page without a picture on top starts: below the back button. */
-val PAGE_TOP = 60.dp
+val PAGE_TOP @Composable get() = if (LocalFluent.current) 44.dp else 60.dp
 
 private data class Shown(val tab: Tab, val opened: Opened?, val depth: Int) {
     val key = if (opened == null) tab.name else "$depth ${opened.key}"
@@ -99,7 +101,28 @@ private fun rememberPages(state: AppState): Transition<Shown> {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+fun App(state: AppState, systemSidebar: Boolean) {
+    if (!LocalFluent.current) return Pages(state, systemSidebar, Modifier, wide = false)
+    val window = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxSize().background(window.base)) {
+        val sidebar = fluentSidebarWidth(maxWidth, state.watching != null, state.foldedSidebar)
+        val video = state.watching != null
+        val wide = sidebar > FLUENT_ICONS
+        MaterialTheme(remember(window) { window.raised() }, typography = MaterialTheme.typography) {
+            CompositionLocalProvider(LocalPageStart provides FLUENT_PAGE_START, LocalTopRoom provides TITLE_BAR) {
+                Pages(state, systemSidebar, Modifier.padding(start = sidebar, top = if (video && !state.fullScreen && LocalTitleBar.current.ours) TITLE_BAR else 0.dp).fluentPage(alone = video), wide)
+            }
+        }
+        if (!video) FluentSidebar(state, sidebar)
+        // On the whole screen there is no title bar.
+        if (!state.fullScreen) FluentTitleBar(video)
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val fluent = LocalFluent.current
     val behindGlass = rememberHazeState()
     val calm = LocalCalm.current
     val pictures = rememberHazeState()
@@ -130,7 +153,7 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
                             Opened.Settings -> SettingsPage(state)
                             // Kept by the page: while it leaves, the app has let go of it already.
                             is Opened.Watch -> remember { state.watching }?.let { PlayerPage(state, it) }
-                            null -> TabPage(state, shown.tab, ownField = !systemSidebar)
+                            null -> TabPage(state, shown.tab, ownField = !systemSidebar && !wide)
                         }
                     }
                 }
@@ -138,7 +161,7 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
         }
     }
     Box {
-        if (!systemSidebar) {
+        if (!systemSidebar && !fluent) {
             if (state.watching == null) Sidebar(state, behindGlass)
             if (state.opened.isNotEmpty() && state.watching == null) BackButton(state, behindGlass)
         }
@@ -153,7 +176,7 @@ fun App(state: AppState, systemSidebar: Boolean) = Surface(Modifier.fillMaxSize(
         }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = SIDEBAR_WIDTH).widthIn(max = 480.dp))
+        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
     }
 }
 
@@ -218,6 +241,6 @@ fun <T> Loaded(
 
 /** In the middle of what is left beside the sidebar. */
 @Composable
-fun Middle(content: @Composable () -> Unit) = Box(besidePanel.fillMaxSize().padding(start = SIDEBAR_WIDTH), Alignment.Center) {
+fun Middle(content: @Composable () -> Unit) = Box(besidePanel.fillMaxSize().padding(start = (pageStart - FLUENT_PAGE_START).coerceAtLeast(0.dp)), Alignment.Center) {
     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
 }

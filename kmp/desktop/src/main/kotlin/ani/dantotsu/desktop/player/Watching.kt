@@ -457,6 +457,9 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         PrefManager.setCustomVal(VOLUME, volume)
     }
 
+    /** Lines at the lower edge move up by [part] of the picture's height. What a subtitle file places itself stays where it is. */
+    fun liftSubtitles(part: Float) { mpv?.set("sub-pos", "${(100 - part * 100).toInt().coerceIn(50, 100)}") }
+
     fun toggleMute() { mpv?.set("mute", if (muted) "no" else "yes") }
 
     fun changeSpeed(to: Float) {

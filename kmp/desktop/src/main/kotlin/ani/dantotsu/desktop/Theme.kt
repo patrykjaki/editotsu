@@ -114,7 +114,7 @@ private val poppins = FontFamily(
     Font("font/poppins_bold.ttf", FontWeight.Bold),
 )
 
-private fun typography(family: FontFamily) = Typography().run {
+internal fun typography(family: FontFamily) = Typography().run {
     fun TextStyle.of(weight: FontWeight = FontWeight.Normal) = copy(fontFamily = family, fontWeight = weight)
     copy(
         headlineLarge = headlineLarge.of(FontWeight.Bold),
@@ -156,12 +156,12 @@ val LocalMovingBanners = staticCompositionLocalOf { true }
 /** Whether controls look like those of macOS, not like Material's. */
 val LocalMac = staticCompositionLocalOf { false }
 
-/** The app's own colours everywhere. On a Mac only the letters are Apple's, to go with the parts macOS draws. */
+/** The app's own colours everywhere. Only the letters are the system's on a Mac and on Windows, to go with the parts drawn like its own. */
 @Composable
-fun EditotsuTheme(look: Look, mac: Boolean, content: @Composable () -> Unit) {
+fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark, systemColour) { colours(look.theme, dark, look.black, systemColour) },
-        typography = remember(mac) { if (mac) macTypography else typography(poppins) },
-    ) { CompositionLocalProvider(LocalMac provides mac, content = content) }
+        remember(look, dark, systemColour, fluent) { colours(look.theme, dark, look.black, systemColour).let { if (fluent) it.calmer() else it } },
+        typography = remember(mac, fluent) { if (mac) macTypography else if (fluent) fluentTypography else typography(poppins) },
+    ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, content = content) }
 }
