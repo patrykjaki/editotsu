@@ -87,14 +87,16 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
         if (!calm) translationX = side * (1f - change.value) * 24.dp.toPx()
     }
     LaunchedEffect(banner) { state.artwork = banner ?: user.avatar?.large }
-    Choice(listOf(text(R.string.profile_overview), text(R.string.feed), text(R.string.stats)), part, { next ->
+    val choosePart: (Int) -> Unit = { next ->
         if (next != part) scope.launch {
             side = if (next > part) 1 else -1
             change.snapTo(0f)
             part = next
             change.animateTo(1f, moving())
         }
-    }, Modifier.padding(start = pageStart, top = 12.dp))
+    }
+    Choice(listOf(text(R.string.profile_overview), text(R.string.feed), text(R.string.stats)), part, choosePart,
+        Modifier.padding(start = pageStart, top = 12.dp).pageSelector(part, 3, choosePart))
     val posts = if (part == 1) state.postsOf(user.id) else null
     BoxWithConstraints {
         val room = maxWidth - pageStart - pageEnd

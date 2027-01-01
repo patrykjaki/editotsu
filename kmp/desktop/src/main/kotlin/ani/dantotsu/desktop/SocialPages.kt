@@ -82,7 +82,9 @@ internal fun FeedContent(state: AppState, feed: Listing<Activity>?, initialCompo
             Arrangement.SpaceBetween,
             Alignment.CenterVertically,
         ) {
-            Choice(listOf(text(R.string.following), text(R.string.global)), if (state.everyone) 1 else 0, { state.everyone = it == 1 })
+            val selected = if (state.everyone) 1 else 0
+            val change: (Int) -> Unit = { state.everyone = it == 1 }
+            Choice(listOf(text(R.string.following), text(R.string.global)), selected, change, Modifier.pageSelector(selected, 2, change))
             Round(if (composing) Icons.Close else Icons.Add, text(if (composing) R.string.cancel else R.string.composer_title_new_status)) {
                 if (!draft.sending) composing = !composing
             }

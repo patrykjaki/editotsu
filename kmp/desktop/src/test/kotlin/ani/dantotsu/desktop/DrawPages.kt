@@ -98,6 +98,7 @@ fun main(args: Array<String>) {
         windowsLook(to, state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "page-swipes") { pageSwipes(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "journeys") {
         journeys(to, File(args[1]), state)
         cardJourneys(to, File(args[1]), state)

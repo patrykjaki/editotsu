@@ -370,7 +370,7 @@ fun Pills(names: List<Pair<String, Int?>>, chosen: Int, modifier: Modifier = Mod
         }
     }
     FlowRow(
-        modifier.selectableGroup().drawBehind {
+        modifier.pageSelector(chosen, names.size, choose).selectableGroup().drawBehind {
             // On Windows a short line under it says which one is chosen.
             if (fluent) {
                 val line = Size(16.dp.toPx(), 3.dp.toPx())
