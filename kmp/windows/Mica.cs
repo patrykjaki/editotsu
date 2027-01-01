@@ -27,6 +27,9 @@ sealed partial class Mica : SystemBackdrop
         mica.AddSystemBackdropTarget(target);
     }
 
+    // WinUI's own idea of what the window is like. It isn't asked for here, and there is none for a target that came back.
+    protected override void OnDefaultSystemBackdropConfigurationChanged(ICompositionSupportsSystemBackdrop target, XamlRoot root) { }
+
     protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop target)
     {
         base.OnTargetDisconnected(target);
