@@ -113,6 +113,33 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "bulk") {
+        val titles = (1..4).map { id ->
+            Media(anime = Anime(totalEpisodes = 12), id = id, name = "Band $id", nameRomaji = "Band $id", userPreferredName = "Band $id",
+                isAdult = false, userStatus = "CURRENT", userProgress = id)
+        }
+        val batch = titles.map { Advance(it, Mine(it)) }
+        kotlinx.coroutines.runBlocking {
+            val writes = mutableListOf<Int>()
+            val queue = BulkProgress(this, 25) { entries -> writes += entries.map { it.media.id } }
+            queue.schedule(batch)
+            check(queue.undo())
+            kotlinx.coroutines.delay(60)
+            check(writes.isEmpty())
+            queue.schedule(batch + batch)
+            queue.schedule(batch)
+            kotlinx.coroutines.delay(60)
+            check(writes == listOf(1, 2, 3, 4) && !queue.busy && !queue.undo())
+        }
+        println("Bulk undo wrote nothing and a confirmed batch wrote once per id to the fake writer")
+        val lists = mapOf("Watching" to titles)
+        state.put("account", Account("Reader", null, null, 2, 1))
+        draw("table", 1100, 620, frames = 20) {
+            ListGrids(Kind.ANIME, state, lists, "Watching", listFilters(state, Kind.ANIME, lists, "Watching"), true) {}
+        }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "calendar-mine") {
         val today = ZonedDateTime.now()
         val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false, userStatus = "CURRENT")

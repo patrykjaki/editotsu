@@ -226,9 +226,18 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 }
             }
         }
+        if (state.bulk.pending.isNotEmpty()) {
+            Surface(Modifier.align(Alignment.BottomCenter).padding(20.dp), shape = cardShape(20.dp),
+                color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Text("${text(R.string.update_progress)}  +1 × ${state.bulk.pending.size}")
+                    Capsule(text(R.string.undo), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { state.bulk.undo() }
+                }
+            }
+        }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
-        SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
+        if (state.bulk.pending.isEmpty()) SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
     }
 } }
 

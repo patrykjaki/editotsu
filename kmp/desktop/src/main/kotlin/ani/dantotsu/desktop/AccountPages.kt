@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -32,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -204,11 +205,11 @@ fun ListPage(kind: Kind, state: AppState) {
 }
 
 @Composable
-private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
+internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, initialTable: Boolean = false, choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
     val names = lists.keys.toList()
     // The covers come up one by one only with the page itself, not each time another list is looked at.
     var first by remember { mutableStateOf(true) }
-    var asTable by rememberSaveable(kind) { mutableStateOf(false) }
+    var asTable by rememberSaveable(kind) { mutableStateOf(initialTable) }
     val picked = remember(kind, name) { mutableStateMapOf<Int, Media>() }
     Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -226,22 +227,33 @@ private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media
         }
         Chosen(filters, Modifier.padding(start = 14.dp))
     }
+    var confirming by remember(kind, name) { mutableStateOf<List<Advance>?>(null) }
+    val visible = lists[name].orEmpty()
+    val eligible = visible.filter { it.id in picked }.mapNotNull { item ->
+        val before = state.mine[item.id] ?: Mine(item)
+        if (canAdvance(before, item)) Advance(item, before) else null
+    }
     if (asTable && picked.isNotEmpty()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 8.dp).card(),
-            Arrangement.spacedBy(10.dp),
-            Alignment.CenterVertically,
-        ) {
-            Text("${picked.size} selected", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Capsule("+1 all", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
-                picked.values.toList().forEach { item ->
-                    val mine = state.mine[item.id]
-                    if (mine != null && canAdvance(mine, item)) state.advance(item)
-                }
+        Row(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, bottom = 8.dp).card(),
+            Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Text(text(R.string.list_sync_selected, visible.count { it.id in picked }, visible.size), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (eligible.isNotEmpty() && !state.bulk.busy) Capsule("+1 (${eligible.size})", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) {
+                confirming = eligible
+            }
+            Round(Icons.Close, text(R.string.cancel)) { picked.clear() }
+        }
+    }
+    confirming?.let { changes ->
+        Sheet(rememberSheet { confirming = null }, {}) {
+            Text(text(R.string.update_progress), style = MaterialTheme.typography.titleLarge)
+            changes.forEach { (item, before) ->
+                Line(item.userPreferredName) { Text("${before.progress} → ${before.progress + 1}") }
+            }
+            SheetButtons(R.string.save, !state.bulk.busy, { confirming = null }) {
+                confirming = null
+                state.scheduleProgress(changes)
                 picked.clear()
             }
-            Capsule(text(R.string.cancel), true) { picked.clear() }
         }
     }
     val calm = LocalCalm.current
@@ -251,17 +263,22 @@ private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media
         if (media.isEmpty()) Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
         else if (table) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(media, key = { it.id }) { item ->
-                val mine = state.mine[item.id]
-                val done = mine?.progress ?: item.userProgress ?: 0
+                val mine = state.mine[item.id] ?: Mine(item)
+                val done = state.bulk.pending.find { it.media.id == item.id }?.before?.progress?.plus(1) ?: mine.progress
                 val total = item.totalProgress()
-                val score = mine?.score ?: item.userScore
+                val score = mine.score
                 val isPicked = item.id in picked
                 Row(
                     Modifier.fillMaxWidth().card { state.open(item, "list $kind $shown") },
                     Arrangement.spacedBy(12.dp),
                     Alignment.CenterVertically,
                 ) {
-                    Checkbox(checked = isPicked, onCheckedChange = { on -> if (on) picked[item.id] = item else picked.remove(item.id) })
+                    Box(Modifier.size(36.dp).clip(CircleShape).toggleable(isPicked, role = Role.Checkbox) { on ->
+                        if (on) picked[item.id] = item else picked.remove(item.id)
+                    }, Alignment.Center) {
+                        if (isPicked) Icon(Icons.Check, item.userPreferredName, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                        else Box(Modifier.size(18.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+                    }
                     Small(item.cover, 40.dp, 56.dp, cardShape(8.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(item.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -269,7 +286,7 @@ private fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media
                         if (meta.isNotEmpty()) Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     Text("$done / ${total ?: "?"}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                    if (mine != null && canAdvance(mine, item)) {
+                    if (!state.bulk.busy && canAdvance(mine, item)) {
                         Capsule("+1", true, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) { state.advance(item) }
                     }
                     if (score > 0) {

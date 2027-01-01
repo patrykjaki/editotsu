@@ -437,6 +437,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     /** Before the app ends: everything remembers how far one was. */
     fun closeAll() {
+        bulk.cancel()
         watching?.close()
         reading?.close()
         novel?.close()
@@ -754,20 +755,44 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         }
     }
 
-    /** One more episode or chapter. The list is asked first where it is now, as it can have moved on elsewhere. */
-    fun advance(media: Media) {
-        if (!sending.add(media.id)) return
-        scope.launch {
-            val entry = attempt { Anilist.query.listEntry(media.id) } as? ListEntry.Found
-            val next = (entry?.progress ?: 0) + 1
-            val all = media.totalProgress()
-            val ok = entry != null && (all == null || next <= all) &&
-                attempt { saveListEntry(media, next, if (entry.status == "REPEATING") "REPEATING" else "CURRENT", null, null, null) } == true
-            sending -= media.id
-            if (!ok) return@launch snackString(R.string.list_update_failed)
-            snackString(R.string.list_updated)
-            changed(media)
+    private var bulkOwner: Int? = null
+    internal val bulk = BulkProgress(scope) { changes ->
+        val owner = bulkOwner ?: return@BulkProgress
+        var succeeded = 0
+        for ((media, before) in changes) {
+            if (owner != Anilist.userid || offline) break
+            if (advanceOne(media, before, owner)) succeeded++
         }
+        if (succeeded > 0) Refresh.all()
+        snackString("${text(if (succeeded == changes.size) R.string.list_updated else R.string.list_update_failed)} ($succeeded/${changes.size})")
+    }
+
+    internal fun scheduleProgress(changes: List<Advance>) {
+        if (offline || bulk.busy) return
+        bulkOwner = Anilist.userid ?: return
+        bulk.schedule(changes)
+    }
+
+    /** Recheck status and progress before changing a title that may have moved elsewhere. */
+    private suspend fun advanceOne(media: Media, expected: Mine?, owner: Int?): Boolean {
+        if (!sending.add(media.id)) return false
+        try {
+            val entry = attempt { Anilist.query.listEntry(media.id) } as? ListEntry.Found ?: return false
+            if (owner != Anilist.userid || offline) return false
+            if (expected != null && (entry.progress != expected.progress || entry.status != expected.status || !canAdvance(expected, media))) return false
+            val next = entry.progress + 1
+            if (next > (media.totalProgress() ?: Int.MAX_VALUE)) return false
+            val status = if (entry.status == "REPEATING") "REPEATING" else "CURRENT"
+            if (attempt { saveListEntry(media, next, status, null, null, null) } != true) return false
+            if (expected == null) changed(media) else mine[media.id] = (mine[media.id] ?: expected).copy(progress = next)
+            return true
+        } finally { sending -= media.id }
+    }
+
+    fun advance(media: Media) {
+        if (bulk.busy || offline) return
+        val owner = Anilist.userid ?: return
+        scope.launch { snackString(if (advanceOne(media, null, owner)) R.string.list_updated else R.string.list_update_failed) }
     }
 
     /** What the search field that is always there offers while one writes. */
@@ -912,6 +937,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     }
 
     fun signOut() {
+        bulk.cancel()
         alertPollJob?.cancel()
         alertPollJob = null
         PrefManager.setCustomVal(LAST_ALERT_KEY, 0)
@@ -986,6 +1012,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         PrefManager.setVal(PrefName.OfflineMode, on)
         if (on) {
             alertPollJob?.cancel()
+            bulk.cancel()
             downloads.cancelAll()
             settingsPart = Part.DOWNLOADS
         } else {
