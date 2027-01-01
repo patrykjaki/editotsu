@@ -22,6 +22,13 @@ object OwnIcons {
     fun add(display: Display, icons: List<String>) {
         val folder = Files.createTempDirectory("editotsu-icons").toFile().apply { deleteOnExit() }
         icons.forEach { File(folder, "${name(it)}.svg").apply { writeText(svg(it)); deleteOnExit() } }
+        // Register the app icon in GTK's icon theme so AdwAboutDialog finds it even when run unpacked outside Flatpak.
+        javaClass.getResourceAsStream("/ic_launcher-playstore.png")?.use { stream ->
+            val bytes = stream.readBytes()
+            val apps = File(folder, "hicolor/512x512/apps").apply { mkdirs(); deleteOnExit() }
+            File(apps, "ani.editotsu.desktop.png").apply { writeBytes(bytes); deleteOnExit() }
+            File(folder, "ani.editotsu.desktop.png").apply { writeBytes(bytes); deleteOnExit() }
+        }
         IconTheme.getForDisplay(display).addSearchPath(folder.path)
     }
 }

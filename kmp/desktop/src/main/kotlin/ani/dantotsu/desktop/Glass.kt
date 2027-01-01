@@ -104,6 +104,7 @@ private fun Modifier.lightsUp(press: () -> Float) = drawWithContent {
 @Composable
 fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = false, content: @Composable RowScope.() -> Unit) {
     if (LocalFluent.current) return FluentButton(onClick, modifier, main, content)
+    if (!LocalMac.current) return AdwButton(onClick, modifier, main, content)
     val mouse = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     val press = pressed(mouse)
@@ -129,6 +130,7 @@ val LocalChrome = staticCompositionLocalOf<MacChrome?> { null }
 @Composable
 fun Choice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier = Modifier) {
     if (LocalFluent.current) return FluentChoice(options, chosen, choose, modifier)
+    if (!LocalMac.current) return AdwChoice(options, chosen, choose, modifier)
     val chrome = LocalChrome.current ?: return GlassPicker(options, chosen, choose, modifier)
     val owner = remember { Any() }
     val latest by rememberUpdatedState(choose)
@@ -136,6 +138,56 @@ fun Choice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: 
     val leaves = LocalPage.current?.transition?.targetState == EnterExitState.PostExit
     LaunchedEffect(options, chosen, leaves) { if (leaves) chrome.endChoice(owner) else chrome.choice(owner, options, chosen) { latest(it) } }
     DisposableEffect(Unit) { onDispose { chrome.endChoice(owner) } }
+}
+
+private val ADW_CONTROL = RoundedCornerShape(9.dp)
+private val ADW_SEGMENT = RoundedCornerShape(6.dp)
+
+/** Libadwaita-style button: solid accent for [main] (`suggested-action`), tonal surface otherwise, no glass. */
+@Composable
+private fun AdwButton(onClick: () -> Unit, modifier: Modifier, main: Boolean, content: @Composable RowScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val bg = if (main) colors.primary else colors.surfaceContainerHigh
+    val fg = if (main) colors.onPrimary else colors.onSurface
+    CompositionLocalProvider(LocalContentColor provides fg) {
+        Row(
+            modifier.height(38.dp).clip(ADW_CONTROL).background(bg)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
+}
+
+/** Libadwaita-style toggle group (`AdwToggleGroup`): flat rounded trough with a solid active segment, no glass. */
+@Composable
+private fun AdwChoice(options: List<String>, chosen: Int, choose: (Int) -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.clip(ADW_CONTROL).background(colors.onSurface.copy(alpha = 0.07f)).padding(3.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEachIndexed { index, label ->
+            val active = index == chosen
+            Box(
+                Modifier.height(32.dp).clip(ADW_SEGMENT)
+                    .background(if (active) colors.surfaceContainerHighest else Color.Transparent)
+                    .selectable(active, role = Role.Tab) { choose(index) }
+                    .padding(horizontal = 14.dp),
+                Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 /** All choices on one piece of glass. The chosen one's drop slides over, and can be held and dragged there. */
