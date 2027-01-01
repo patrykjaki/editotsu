@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.okHttpClient
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
@@ -378,9 +379,22 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
 }
 
 @Composable
+internal fun HidePrivateRow(state: AppState) {
+    var hidePrivate by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.HidePrivate)) }
+    Line(text(R.string.hide_private), Icons.Unseen) {
+        Toggle(hidePrivate) { on ->
+            hidePrivate = on
+            PrefManager.setVal(PrefName.HidePrivate, on)
+            state.reloadHome()
+        }
+    }
+}
+
+@Composable
 internal fun PrivacyPart(state: AppState) {
     var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
     var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
+    var adultOnly by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.AdultOnly)) }
     Group {
         Line(text(R.string.incognito_mode), Icons.Unseen) {
             Toggle(incognito) { on ->
@@ -393,6 +407,20 @@ internal fun PrivacyPart(state: AppState) {
             Toggle(offlineMode) { on ->
                 offlineMode = on
                 state.changeOffline(on)
+            }
+        }
+        Divider()
+        HidePrivateRow(state)
+        if (Anilist.adult) {
+            Divider()
+            Line(text(R.string.adult_only_content), Icons.Nsfw) {
+                Toggle(adultOnly) { on ->
+                    adultOnly = on
+                    PrefManager.setVal(PrefName.AdultOnly, on)
+                    state.loadRows(Kind.ANIME)
+                    state.loadRows(Kind.MANGA)
+                    state.reloadHome()
+                }
             }
         }
     }

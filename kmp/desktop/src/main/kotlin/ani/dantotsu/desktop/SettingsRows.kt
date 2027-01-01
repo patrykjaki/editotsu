@@ -141,7 +141,7 @@ fun FoundSettings(words: String) {
     if (state != null) {
         fun matches(vararg labels: Int) = labels.any { text(it).contains(words.trim(), ignoreCase = true) }
         val notifications = matches(R.string.settings_section_notifications)
-        val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode)
+        val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode, R.string.hide_private, R.string.adult_only_content)
         val comments = matches(R.string.comments)
         if (notifications) { RowsHeading(text(R.string.settings_section_notifications)); NotificationChoice(state) }
         if (privacy) { RowsHeading(text(R.string.settings_section_privacy)); PrivacyPart(state) }

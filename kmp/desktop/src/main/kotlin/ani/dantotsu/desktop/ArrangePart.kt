@@ -71,14 +71,7 @@ fun ArrangePart(state: AppState) {
             }
         }
         Divider()
-        var private by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.HidePrivate)) }
-        Line(text(R.string.hide_private), Icons.Unseen) {
-            Toggle(private) {
-                private = it
-                PrefManager.setVal(PrefName.HidePrivate, it)
-                state.reloadHome()
-            }
-        }
+        HidePrivateRow(state)
     }
 }
 
