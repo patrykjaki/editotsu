@@ -113,6 +113,23 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "discussion") {
+        check(commentBody("||hidden|| ~!also!~ >!third!<", false) == "•••• •••• ••••")
+        check(commentBody("||hidden||", true) == "hidden")
+        val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)
+        state.put("account", Account("Reader", null, null, 2, 1))
+        val fixture = CommentsState(media, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        fixture.enabled = true
+        fixture.load = Load.Done(Unit)
+        val one = ani.dantotsu.connections.comments.Comment(1, "demo", 31, null, "A **great** ending. ||The surprise||",
+            "2027-01-01", false, 3, 5, 1, 1, "Reader", null, replyCount = 1, totalVotes = 90)
+        fixture.comments.add(one)
+        fixture.replies[1] = listOf(one.copy(commentId = 2, parentCommentId = 1, content = "I liked it too.", username = "Writer", tag = null))
+        fixture.next = 2
+        draw("discussion", 1100, 800, frames = 20) { LazyColumn { comments(fixture, state) } }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "consent") {
         check(!ani.dantotsu.connections.comments.CommentsOptIn.isEnabled())
         state.settingsPart = Part.ACCOUNT

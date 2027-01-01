@@ -26,6 +26,16 @@ object Icons {
     val Person by icon("ic_round_person_24")
     val Home by icon("ic_round_home_24")
     val AnimeList by icon("ic_round_playlist_play_24")
+    val Upvote by icon("ic_round_arrow_upward_24")
+    val Downvote by icon("ic_round_arrow_downward_24")
+    val Reply by icon("ic_round_reply_24")
+    val Send by icon("ic_round_send_24")
+    val Report by lazy {
+        ImageVector.Builder("report", 24.dp, 24.dp, 24f, 24f).apply {
+            addPath(addPathNodes("M5,3h9l1,2h6v11h-7l-1,-2H7v7H5z"), fill = SolidColor(Color.Black))
+        }.build()
+    }
+    val Spoiler by icon("format_spoiler_24")
     val Feed by icon("ic_round_comment_24")
     val Alerts by icon("ic_round_notifications_24")
     val Edit by icon("ic_round_edit_note_24")
