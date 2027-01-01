@@ -1040,7 +1040,19 @@ public func keychainDelete(_ key: UnsafePointer<CChar>) -> Bool {
     return status == errSecSuccess || status == errSecItemNotFound
 }
 
-private var notificationAuthAsked = false
+// Called only on a background worker after the person enables alerts in Settings.
+@_cdecl("editotsu_request_alerts")
+public func requestAlerts() -> Bool {
+    guard !Thread.isMainThread, Bundle.main.bundleIdentifier != nil else { return false }
+    let finished = DispatchSemaphore(value: 0)
+    var allowed = false
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        allowed = granted
+        finished.signal()
+    }
+    guard finished.wait(timeout: .now() + 120) == .success else { return false }
+    return allowed
+}
 
 @_cdecl("editotsu_notify")
 public func notify(_ id: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>, _ body: UnsafePointer<CChar>) {
@@ -1049,20 +1061,13 @@ public func notify(_ id: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>, _ 
     let titleStr = String(cString: title)
     let bodyStr = String(cString: body)
     let center = UNUserNotificationCenter.current()
-    let deliver = {
+    center.getNotificationSettings { settings in
+        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
         let content = UNMutableNotificationContent()
         content.title = titleStr
         content.body = bodyStr
         content.sound = .default
         center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
-    }
-    if !notificationAuthAsked {
-        notificationAuthAsked = true
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-            if granted { deliver() }
-        }
-    } else {
-        deliver()
     }
 }
 

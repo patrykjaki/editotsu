@@ -175,6 +175,21 @@ fun main(args: Array<String>) {
 
     if (args.getOrNull(2) == "consent") {
         check(!ani.dantotsu.connections.comments.CommentsOptIn.isEnabled())
+        val base = windowSystem
+        val requests = java.util.concurrent.atomic.AtomicInteger()
+        windowSystem = object : WindowSystem by base {
+            override fun requestAlerts() = requests.incrementAndGet() == 2
+        }
+        try {
+            state.changeSystemAlerts(false)
+            check(requests.get() == 0)
+            state.changeSystemAlerts(true)
+            until("denied alerts stay disabled") { !state.askingAlerts && !state.systemAlerts }
+            state.changeSystemAlerts(true)
+            until("explicit permission enables alerts") { !state.askingAlerts && state.systemAlerts }
+            state.changeSystemAlerts(false)
+            check(requests.get() == 2)
+        } finally { windowSystem = base }
         state.settingsPart = Part.ACCOUNT
         draw("settings", 1100, 800, frames = 20) { SettingsPage(state) }
         val media = Media(anime = Anime(), id = 31, name = "Band", nameRomaji = "Band", userPreferredName = "Band", isAdult = false)

@@ -248,6 +248,7 @@ internal fun ApplicationScope.Editotsu() {
             )?.also { mac ->
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
+                    override fun requestAlerts() = mac.requestAlerts()
                     override fun notify(id: String, title: String, body: String) = mac.notify(id, title, body)
                     override fun mediaSession(now: MediaNow?, controls: MediaControls?) = mac.mediaSession(now, controls)
                 }

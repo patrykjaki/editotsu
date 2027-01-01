@@ -193,6 +193,7 @@ interface WindowSystem {
     fun keepAwake(on: Boolean)
 
     /** Shows a system notification. */
+    fun requestAlerts(): Boolean = !System.getProperty("os.name").startsWith("Mac")
     fun notify(id: String, title: String, body: String) = Unit
 
     /** Tells the OS what is playing, or null when playback stops. */

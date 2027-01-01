@@ -1021,6 +1021,28 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         }
     }
 
+    var systemAlerts by mutableStateOf(PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, !System.getProperty("os.name").startsWith("Mac")))
+        private set
+    var askingAlerts by mutableStateOf(false)
+        private set
+
+    fun changeSystemAlerts(on: Boolean) {
+        if (askingAlerts || on == systemAlerts) return
+        if (!on) {
+            systemAlerts = false
+            PrefManager.setCustomVal(SYSTEM_NOTIFICATIONS_KEY, false)
+            return
+        }
+        askingAlerts = true
+        scope.launch {
+            try {
+                systemAlerts = withContext(Dispatchers.IO) { runCatching { windowSystem.requestAlerts() }.getOrDefault(false) }
+                PrefManager.setCustomVal(SYSTEM_NOTIFICATIONS_KEY, systemAlerts)
+                if (!systemAlerts) snackString(R.string.notifications_off_for_app)
+            } finally { askingAlerts = false }
+        }
+    }
+
     private fun startAlertPolling() {
         if (offline) return
         if (alertPollJob?.isActive == true || Anilist.token.isNullOrEmpty()) return
@@ -1033,9 +1055,10 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     }
 
     private suspend fun checkSystemAlerts() {
-        if (!PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, true)) return
+        if (!systemAlerts) return
         val ctx = currContext() ?: return
         val page = attempt { Anilist.query.getNotifications(1, resetNotification = false) } ?: return
+        if (!systemAlerts || offline) return
         val list = page.data?.page?.notifications.orEmpty()
         if (list.isEmpty()) return
         val newestId = list.maxOf { it.id }

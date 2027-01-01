@@ -87,7 +87,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.Switch
 import kotlin.math.roundToInt
 
 internal const val SYSTEM_NOTIFICATIONS_KEY = "desktop_system_notifications"
@@ -335,30 +334,27 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
             Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
         }
     }
-    var systemAlerts by remember { mutableStateOf(PrefManager.getCustomVal(SYSTEM_NOTIFICATIONS_KEY, true)) }
     var incognito by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito)) }
     var offlineMode by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode)) }
     var commentsOn by remember { mutableStateOf(CommentsOptIn.isEnabled()) }
     Group {
-        Line(text(R.string.nav_notifications)) {
-            Switch(checked = systemAlerts, onCheckedChange = { on ->
-                systemAlerts = on
-                PrefManager.setCustomVal(SYSTEM_NOTIFICATIONS_KEY, on)
-            })
+        Line(text(R.string.settings_section_notifications), Icons.Alerts) {
+            if (state.askingAlerts) Working(24.dp) else Toggle(state.systemAlerts, state::changeSystemAlerts)
         }
-        Divider()
-        Line("Incognito mode") {
-            Switch(checked = incognito, onCheckedChange = { on ->
+    }
+    Group {
+        Line(text(R.string.incognito_mode), Icons.Unseen) {
+            Toggle(incognito) { on ->
                 incognito = on
                 PrefManager.setVal(PrefName.Incognito, on)
-            })
+            }
         }
         Divider()
-        Line(text(R.string.offline_mode)) {
-            Switch(checked = offlineMode, onCheckedChange = { on ->
+        Line(text(R.string.offline_mode), Icons.Download) {
+            Toggle(offlineMode) { on ->
                 offlineMode = on
                 state.changeOffline(on)
-            })
+            }
         }
     }
     if (commentsOn) Group {

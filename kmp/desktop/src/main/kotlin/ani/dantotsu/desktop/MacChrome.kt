@@ -38,6 +38,12 @@ class MacChrome private constructor(library: File) : Frame {
     private val updateHandle = linker.downcallHandle(
         symbols.findOrThrow("editotsu_chrome_update"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN),
     )
+    private val requestAlertsHandle by lazy {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_request_alerts"), FunctionDescriptor.of(JAVA_BOOLEAN))
+    }
+
+    fun requestAlerts(): Boolean = requestAlertsHandle.invokeWithArguments() as Boolean
+
     private val notifyHandle = linker.downcallHandle(
         symbols.findOrThrow("editotsu_notify"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS),
     )
