@@ -320,6 +320,14 @@ private fun PlainSongRow(tag: String, line: String) {
 private fun SongCard(choice: ThemeChoice, songs: SongsState, first: Boolean, last: Boolean, play: (ThemeTrack) -> Unit) {
     val track = songs.chosen(choice)
     val hidden = songs.hidden(track)
+    SongDownload(songs, track, hidden) { button ->
+        SongRow(choice, songs, track, hidden, first, last, play, button)
+    }
+}
+
+@Composable
+private fun SongRow(choice: ThemeChoice, songs: SongsState, track: ThemeTrack, hidden: Boolean,
+                    first: Boolean, last: Boolean, play: (ThemeTrack) -> Unit, button: @Composable () -> Unit) {
     val active = songs.playing == track
     val colors = MaterialTheme.colorScheme
     val top = if (first) 16.dp else 3.dp
@@ -327,7 +335,7 @@ private fun SongCard(choice: ThemeChoice, songs: SongsState, first: Boolean, las
     val favourites by ThemeFavourites.flow.collectAsState()
     val liked = ThemeFavouriteList.contains(favourites.orEmpty(), track.themeId)
     val selected = songs.selections[track.themeId] ?: 0
-    Row(Modifier.padding(start = pageStart, end = pageEnd, bottom = 2.dp).fillMaxWidth()
+    Row(Modifier.padding(start = pageStart, end = pageEnd, bottom = 2.dp).fillMaxWidth().liftRow()
         .clip(RoundedCornerShape(top, top, bottom, bottom)).background(if (active) colors.secondaryContainer else colors.surfaceContainerHigh)
         .clickable {
             when {
@@ -364,7 +372,7 @@ private fun SongCard(choice: ThemeChoice, songs: SongsState, first: Boolean, las
         if (!hidden) Round(if (liked) Icons.Heart else Icons.HeartOutline, text(if (liked) R.string.theme_favourite_remove else R.string.theme_favourite_add), liked) {
             ThemeFavourites.toggle(songs.media.id, songs.media.userPreferredName, track)
         }
-        if (!hidden) SongDownload(songs, track)
+        button()
     }
 }
 

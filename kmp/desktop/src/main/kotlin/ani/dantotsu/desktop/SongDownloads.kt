@@ -28,7 +28,8 @@ internal fun Saved.localSong() = ThemeTrack(
 )
 
 @Composable
-internal fun SongDownload(songs: SongsState, track: ThemeTrack) {
+internal fun SongDownload(songs: SongsState, track: ThemeTrack, hidden: Boolean, row: @Composable (@Composable () -> Unit) -> Unit) {
+    if (hidden) return row {}
     val manager = songs.downloads
     val library by manager.library.collectAsState()
     var removing by remember(track) { mutableStateOf<Saved?>(null) }
@@ -75,7 +76,11 @@ internal fun SongDownload(songs: SongsState, track: ThemeTrack) {
         saved -> Icons.Check to R.string.theme_status_saved
         else -> Icons.Download to R.string.theme_download
     }
-    Choices(actions.map { it.first }, -1, { actions[it].second() }) { open ->
-        Round(icon, text(name), saved, open)
+    ActionMenu({ actions.map { (label, run) -> Triple(label, "music.note", run) } }) {
+        row {
+            Choices(actions.map { it.first }, -1, { actions[it].second() }) { open ->
+                Round(icon, text(name), saved, open)
+            }
+        }
     }
 }
