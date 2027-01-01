@@ -50,7 +50,8 @@ jobs:
       - name: Build
         env:
           VERSION: ${{ inputs.version || '2.0.0' }}
-        run: bash kmp/windows/installer/build.sh "-PappVersion=$VERSION" --console=plain
+        # Without the daemon: it would keep the files open that are to be cached afterwards.
+        run: bash kmp/windows/installer/build.sh "-PappVersion=$VERSION" --console=plain --no-daemon
       - name: Install, start, update and remove
         shell: powershell
         run: |
