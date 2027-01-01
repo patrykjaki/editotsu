@@ -48,7 +48,7 @@ private fun Week(week: Map<LocalDate, List<Airing>>, state: AppState) = Column(M
         if (airing.isEmpty()) Middle { Text(text(R.string.calendar_day_empty), style = MaterialTheme.typography.titleMedium) }
         else CoverGrid {
             itemsIndexed(airing, key = { _, it -> "${it.media.id} ${it.episode}" }) { order, it ->
-                CoverCard(it.media, "day $index ${it.episode}", state::open, Modifier.arrives(order), note = Note(Icons.Time, "${it.at.format(hour)}  •  ${text(R.string.episode_n, it.episode)}"))
+                CoverCard(it.media, "day $index ${it.episode}", state::open, Modifier.arrives(order), note = Note(null, "${it.at.format(hour)} • ${text(R.string.episode_n_short, it.episode)}"))
             }
         }
     }

@@ -1232,6 +1232,7 @@
     <string name="no_activity">No activity</string>
     <string name="extension_repo_added">%1$s extension repo added</string>
     <string name="episode_n">Episode %1$s</string>
+    <string name="episode_n_short">Ep %1$s</string>
     <string name="post_failed">Could not post to AniList</string>
     <string name="error">Some error occurred</string>
     <string name="vote_not_sent">Your vote wasn\'t sent. Try again</string>

@@ -150,8 +150,8 @@ fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, m
         }
     }
 
-/** A few words above a title, with an icon that says what they are about. */
-data class Note(val icon: ImageVector, val words: String)
+/** A few words above a title. An icon says what they are about where the words don't. */
+data class Note(val icon: ImageVector?, val words: String)
 
 @Composable
 fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modifier, note: Note? = null) {
@@ -284,8 +284,8 @@ fun words(name: String): String =
 private fun Releasing(modifier: Modifier) = Box(modifier.size(14.dp).background(Color(0xFF6BF170), CircleShape).border(2.dp, Color(0xFF208358), CircleShape))
 
 @Composable
-fun IconText(icon: ImageVector, words: String, modifier: Modifier = Modifier, color: Color, style: TextStyle = LocalTextStyle.current) =
+fun IconText(icon: ImageVector?, words: String, modifier: Modifier = Modifier, color: Color, style: TextStyle = LocalTextStyle.current) =
     Row(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = color)
+        icon?.let { Icon(it, contentDescription = null, Modifier.size(16.dp), tint = color) }
         Text(words, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

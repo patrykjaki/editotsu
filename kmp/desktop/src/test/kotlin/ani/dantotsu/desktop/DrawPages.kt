@@ -7,6 +7,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -289,6 +291,17 @@ fun main(args: Array<String>) {
     check(thrown.firstVisibleItemIndex > row.firstVisibleItemIndex + 3) { "the push was lost" }
     check(thrown.layoutInfo.visibleItemsInfo.any { it.offset == 0 }) { "the thrown row stopped between two pictures" }
     if (args.getOrNull(2) == "rows") exitProcess(0)
+    if (args.getOrNull(2) == "notes") {
+        // Cards as narrow as the calendar makes them at 100 %, and smaller. The longest line has to fit.
+        push("notes", 1f, 1f, 0f) {
+            Row(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
+                listOf(130 to "Ep 12", 130 to "Ep 1100", 110 to "Ep 12", 110 to "Ep 1100").forEachIndexed { index, (width, episode) ->
+                    CoverCard(titles[index], "notes $index", state::open, Modifier.width(width.dp), note = Note(null, "10:30\u202FAM • $episode"))
+                }
+            }
+        }
+        exitProcess(0)
+    }
     push("trending", 900f, 200f, 1.5f) { Trending(titles.take(6), rememberLazyListState(), state) }
     // A page swiped halfway, let go of, and then gone for good.
     val title = titles.first()
