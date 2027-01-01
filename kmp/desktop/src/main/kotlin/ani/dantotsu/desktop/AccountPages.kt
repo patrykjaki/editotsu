@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.settings.saving.PrefName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,11 +122,8 @@ fun HomePage(state: AppState) {
                 ) {
                     Own(account, state)
                     val pool = remember(rows) { rows.flatMap { it.media }.distinctBy { it.id } }
-                    if (pool.isNotEmpty()) {
-                        GlassButton({ pool.randomOrNull()?.let { state.open(it, "home random") } }) {
-                            Icon(Icons.Again, contentDescription = null, Modifier.size(18.dp))
-                            Text("Random")
-                        }
+                    if (pool.isNotEmpty()) Round(Icons.Shuffle, text(R.string.random_selection)) {
+                        state.open(pool.random(), "home random")
                     }
                 }
             }
@@ -186,7 +184,8 @@ private fun Watched(account: Account) = Row(Modifier.arrives(3), Arrangement.spa
 fun ListPage(kind: Kind, state: AppState) {
     val tab = if (kind == Kind.ANIME) Tab.ANIME_LIST else Tab.MANGA_LIST
     if (state.account == null) return SignInPage(tab, state)
-    var chosen by rememberSaveable { mutableStateOf("") }
+    val lastTab = if (kind == Kind.ANIME) "lastListTabAnime" else "lastListTabManga"
+    var chosen by rememberSaveable(kind) { mutableStateOf(PrefManager.getCustomVal(lastTab, "")) }
     val narrowed = state.listFilters.getValue(kind)
     fun nameIn(lists: Map<String, List<Media>>) = chosen.takeIf { it in lists } ?: lists.keys.firstOrNull().orEmpty()
     val all = (state.lists[kind] as? Load.Done)?.value.orEmpty()
@@ -202,14 +201,17 @@ fun ListPage(kind: Kind, state: AppState) {
                 val name = nameIn(lists)
                 LaunchedEffect(name) { state.artwork = lists.getValue(name).firstOrNull()?.run { banner ?: cover } }
                 val shown = remember(lists, narrowed) { UserListFilterPolicy.apply(lists, narrowed, rescue = false, adultEnabled = Anilist.adult) }
-                ListGrids(kind, state, shown, name, listFilters(state, kind, lists, name)) { chosen = it }
+                ListGrids(kind, state, shown, name, listFilters(state, kind, lists, name)) {
+                    chosen = it
+                    PrefManager.setCustomVal(lastTab, it)
+                }
             }
         }
     }
 }
 
 @Composable
-internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, initialTable: Boolean = PrefManager.getCustomVal("desktop_table_$kind", false), choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
+internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Media>>, name: String, filters: Filters, initialTable: Boolean = !PrefManager.getVal<Boolean>(PrefName.ListGrid), choose: (String) -> Unit) = Column(Modifier.fillMaxSize()) {
     val names = lists.keys.toList()
     // The covers come up one by one only with the page itself, not each time another list is looked at.
     var first by remember { mutableStateOf(true) }
@@ -220,7 +222,7 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
         if (enabled == asTable) return
         picked.clear()
         asTable = enabled
-        PrefManager.setCustomVal("desktop_table_$kind", enabled)
+        PrefManager.setVal(PrefName.ListGrid, !enabled)
     }
     Column(Modifier.padding(start = pageStart - 14.dp, end = pageEnd, top = 12.dp, bottom = 12.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -232,6 +234,9 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (visible.isNotEmpty()) Round(Icons.Shuffle, text(R.string.random_selection)) {
+                    state.open(visible.random(), "list $kind $name")
+                }
                 if (asTable && visible.isNotEmpty() && picked.size < visible.size) {
                     Round(Icons.Check, text(R.string.list_sync_select_all)) { visible.forEach { picked[it.id] = it } }
                 }

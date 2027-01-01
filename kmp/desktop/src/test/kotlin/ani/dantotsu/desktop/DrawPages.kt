@@ -156,6 +156,21 @@ fun main(args: Array<String>) {
         draw("grid", 1100, 620, frames = 20) {
             ListGrids(Kind.ANIME, state, lists, "Watching", listFilters(state, Kind.ANIME, lists, "Watching"), false) {}
         }
+        val now = ZonedDateTime.now()
+        val week = mapOf(now.toLocalDate() to titles.map { Airing(it, "5", now.plusMinutes(20L * it.id)) })
+        state.put("week", Load.Done(week))
+        state.put("home", Load.Done(listOf(
+            HomeRow("Continue watching", HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING).orEmpty(), titles),
+            HomeRow("Planned", "planned", titles.reversed()),
+        )))
+        state.mine[1] = Mine(titles.first()).copy(status = null)
+        check(upcoming(week, state.mine).values.single().size == 3)
+        state.mine[1] = Mine(titles.first())
+        check(upcoming(week, state.mine).values.single().size == 4)
+        if (!state.panel.isOpen(PanelOf.HOME)) state.panel.toggle(PanelOf.HOME)
+        draw("home", 1440, 900, frames = 30) { HomePage(state) }
+        state.change(look)
+        draw("home-narrow", 900, 760, frames = 30) { HomePage(state) }
         exitProcess(0)
     }
 

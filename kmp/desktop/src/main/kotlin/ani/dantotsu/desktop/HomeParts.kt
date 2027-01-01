@@ -155,11 +155,20 @@ fun FullCalendar(open: () -> Unit) = Row(
 }
 
 /** When the next episodes of what is on one's own list come, day by day. */
+internal fun upcoming(week: Map<LocalDate, List<Airing>>, mine: Map<Int, Mine>) =
+    week.mapValues { (_, rows) ->
+        rows.filter { item ->
+            val entry = mine[item.media.id]
+            val status = if (entry == null) item.media.userStatus else entry.status
+            status != null && status != "DROPPED"
+        }
+    }.filterValues { it.isNotEmpty() }
+
 @Composable
 fun Upcoming(state: AppState) {
     LaunchedEffect(Unit) { if (state.week == null) state.loadWeek() }
     Loaded(state.week, state::loadWeek, waiting = { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Working() } }) { week ->
-        val mine = remember(week) { week.mapValues { (_, airing) -> airing.filter { it.media.userStatus != null && it.media.userStatus != "DROPPED" } }.filterValues { it.isNotEmpty() } }
+        val mine = upcoming(week, state.mine)
         if (mine.isEmpty()) return@Loaded Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { Text(text(R.string.nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
             mine.forEach { (date, airing) ->
