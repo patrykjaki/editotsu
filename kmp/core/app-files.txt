@@ -192,6 +192,7 @@ ani/dantotsu/notifications/subscription/SubscriptionStore.kt
 ani/dantotsu/others/AniSkip.kt
 ani/dantotsu/others/Anify.kt
 ani/dantotsu/others/AniskipCache.kt
+ani/dantotsu/others/AppUpdatePolicy.kt
 ani/dantotsu/others/IdMappers.kt
 ani/dantotsu/others/IntroDbService.kt
 ani/dantotsu/others/Jikan.kt

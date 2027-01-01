@@ -111,6 +111,13 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "about") {
+        checkDesktopUpdate()
+        state.settingsPart = Part.ABOUT
+        draw("about", 1100, 800, frames = 25) { SettingsPage(state) }
+        exitProcess(0)
+    }
+
     if (args.getOrNull(2) == "downloads") {
         try {
             offlineCheck { name, app ->

@@ -86,9 +86,6 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Switch
 import kotlin.math.roundToInt
@@ -394,32 +391,28 @@ private fun About() {
             Text(text(R.string.version_current, currentVersion), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Divider()
-        Line("Updates") {
+        Line(text(R.string.check_app_updates_desc)) {
             val found = updateInfo
             if (found != null) {
-                Capsule("Open ${found.first}", true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { browser.openUri(found.second) }
+                Capsule(found.first, true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { browser.openUri(found.second) }
             } else {
-                Capsule(if (checking) "Checking…" else "Check for updates", !checking) {
+                Capsule(text(if (checking) R.string.checking_for_update else R.string.extensions_menu_refresh), !checking) {
                     checking = true
                     scope.launch {
                         val latest = withContext(Dispatchers.IO) {
                             runCatching {
-                                val body = okHttpClient.newCall(GET("https://api.github.com/repos/patrykjaki/editotsu/releases/latest")).awaitSuccess().use { it.body.string() }
-                                val obj = Json.parseToJsonElement(body).jsonObject
-                                val tag = obj["tag_name"]?.jsonPrimitive?.content.orEmpty()
-                                val url = obj["html_url"]?.jsonPrimitive?.content ?: "https://github.com/patrykjaki/editotsu/releases"
-                                tag to url
-                            }.getOrNull()
+                                val body = okHttpClient.newCall(GET("https://api.github.com/repos/patrykjaki/editotsu/releases?per_page=100")).awaitSuccess().use { it.body.string() }
+                                desktopUpdate(currentVersion, body)
+                            }
                         }
                         checking = false
-                        if (latest == null || latest.first.isBlank()) {
-                            snackString(text(R.string.failed_to_load))
-                        } else if (latest.first.removePrefix("v") == currentVersion.removePrefix("v")) {
-                            snackString("You're up to date ($currentVersion)")
-                        } else {
-                            updateInfo = latest
-                            snackString("Update available: ${latest.first}")
-                        }
+                        latest.fold(
+                            onSuccess = { update ->
+                                updateInfo = update
+                                if (update == null) snackString(text(R.string.no_update_found))
+                            },
+                            onFailure = { snackString(text(R.string.failed_to_load)) },
+                        )
                     }
                 }
             }
