@@ -513,13 +513,16 @@ private fun Suggested(suggestion: Suggestion, typed: String, marked: Boolean, ta
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(standingOut(suggestion.label, typed), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (title != null) {
-                val kind = text(if (title.manga != null) R.string.manga else R.string.anime)
-                // A manga's format is called the same.
-                Text(listOf(kind, suggestion.detail.removePrefix(kind).trim()).filter { it.isNotEmpty() }.joinToString("  "), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            }
+            suggestion.about()?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
         }
     }
+}
+
+/** What a suggested title is; null for words to search for. */
+internal fun Suggestion.about(): String? {
+    val kind = text(if ((title ?: return null).manga != null) R.string.manga else R.string.anime)
+    // A manga's format is called the same.
+    return listOf(kind, detail.removePrefix(kind).trim()).filter { it.isNotEmpty() }.joinToString("  ")
 }
 
 /** [words] with every beginning of a word that is [typed] in bold. */
