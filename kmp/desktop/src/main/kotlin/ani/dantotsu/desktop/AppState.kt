@@ -910,6 +910,9 @@ class AppState(private val scope: CoroutineScope) {
     }
 
     fun signOut() {
+        alertPollJob?.cancel()
+        alertPollJob = null
+        PrefManager.setCustomVal(LAST_ALERT_KEY, 0)
         scope.launch {
             withContext(Dispatchers.IO) {
                 secretStore?.delete(KEYCHAIN_ANILIST_TOKEN)
@@ -973,11 +976,49 @@ class AppState(private val scope: CoroutineScope) {
         mine.clear()
     }
 
+    private var alertPollJob: Job? = null
+
+    private fun startAlertPolling() {
+        if (alertPollJob?.isActive == true || Anilist.token.isNullOrEmpty()) return
+        alertPollJob = scope.launch {
+            while (!Anilist.token.isNullOrEmpty()) {
+                checkSystemAlerts()
+                delay(10 * 60 * 1000L)
+            }
+        }
+    }
+
+    private suspend fun checkSystemAlerts() {
+        val ctx = currContext() ?: return
+        val page = attempt { Anilist.query.getNotifications(1, resetNotification = false) } ?: return
+        val list = page.data?.page?.notifications.orEmpty()
+        if (list.isEmpty()) return
+        val newestId = list.maxOf { it.id }
+        val lastSeen = PrefManager.getCustomVal(LAST_ALERT_KEY, 0)
+        if (lastSeen == 0) {
+            PrefManager.setCustomVal(LAST_ALERT_KEY, newestId)
+            return
+        }
+        val fresh = list.filter { it.id > lastSeen }
+        if (fresh.isEmpty()) return
+        PrefManager.setCustomVal(LAST_ALERT_KEY, newestId)
+        unread = maxOf(unread, fresh.size)
+        if (fresh.size > 3) {
+            windowSystem.notify("anilist-summary-$newestId", "Editotsu", "${fresh.size} new notifications")
+        } else {
+            fresh.reversed().forEach { alert ->
+                val content = ani.dantotsu.profile.activity.ActivityItemBuilder.buildContent(ctx, alert)
+                windowSystem.notify("anilist-${alert.id}", "Editotsu", content.text)
+            }
+        }
+    }
+
     private fun showAccount() {
         account = if (Anilist.token.isNullOrEmpty()) null else Account(
             Anilist.username.orEmpty(), Anilist.avatar, Anilist.bg, Anilist.episodesWatched, Anilist.chapterRead,
         )
         unread = Anilist.unreadNotificationCount
+        if (account != null) startAlertPolling()
     }
 
     /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
@@ -1250,6 +1291,7 @@ class AppState(private val scope: CoroutineScope) {
         /** Nobody says when the fingers are gone; without a word from them for this long, they are. */
         const val PINCH_ENDS_MS = 200L
         const val KEYCHAIN_ANILIST_TOKEN = "anilist_token"
+        private const val LAST_ALERT_KEY = "desktop_last_alert_id"
 
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L

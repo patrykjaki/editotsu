@@ -147,6 +147,32 @@ fun AppState.accountActions(): List<Triple<String, String, () -> Unit>> {
     )
 }
 
+/** What is playing right now, for OS media controls (Linux MPRIS, macOS Now Playing, Windows SMTC). */
+data class MediaNow(
+    val id: String,
+    val title: String,
+    val subtitle: String = "",
+    val artwork: String? = null,
+    val playing: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val rate: Double = 1.0,
+    val canNext: Boolean = false,
+    val canPrevious: Boolean = false,
+)
+
+/** What OS media keys and panels can ask the player to do. */
+class MediaControls(
+    val play: () -> Unit,
+    val pause: () -> Unit,
+    val playPause: () -> Unit,
+    val stop: () -> Unit,
+    val next: () -> Unit,
+    val previous: () -> Unit,
+    val seekTo: (Long) -> Unit,
+    val seekBy: (Long) -> Unit,
+)
+
 /** What pages need from the window system they are in. */
 interface WindowSystem {
     fun copy(words: String)
@@ -165,6 +191,15 @@ interface WindowSystem {
 
     /** Keeps the screen on while something plays. */
     fun keepAwake(on: Boolean)
+
+    /** Shows a system notification. */
+    fun notify(id: String, title: String, body: String) = Unit
+
+    /** Tells the OS what is playing, or null when playback stops. */
+    fun mediaSession(now: MediaNow?, controls: MediaControls? = null) = Unit
+
+    /** Tells the OS that the playback position jumped (seeked). */
+    fun mediaSeeked(positionMs: Long) = Unit
 }
 
 /** Java's own windows, for everything but Linux. */

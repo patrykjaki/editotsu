@@ -759,6 +759,12 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         pause(!paused)
     }
 
+    fun pausePlayback(on: Boolean) {
+        if (phase != Phase.Playing) return
+        if (!on && duration > 0 && position >= duration - 500) seekTo(0)
+        pause(on)
+    }
+
     private fun pause(on: Boolean) { mpv?.set("pause", if (on) "yes" else "no") }
 
     /** In milliseconds. [exact] is off while the handle is dragged, as it then keeps up. */
@@ -766,6 +772,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (phase != Phase.Playing) return
         val place = to.coerceIn(0, maxOf(0, duration - 100))
         position = place
+        if (exact) ani.dantotsu.desktop.windowSystem.mediaSeeked(place)
         val shared = torrent
         if (shared != null && exact) return jump(shared, place)
         mpv?.command("seek", "${place / 1000.0}", if (exact) "absolute+exact" else "absolute+keyframes")

@@ -1,6 +1,8 @@
 import AppKit
+import MediaPlayer
 import Security
 import SwiftUI
+import UserNotifications
 
 // The parts of the window that macOS draws itself: the glass sidebar, the back button and the place of the window
 // buttons. Being the system's own glass, it follows the person's glass, contrast and transparency settings.
@@ -1036,4 +1038,95 @@ public func keychainDelete(_ key: UnsafePointer<CChar>) -> Bool {
     ]
     let status = SecItemDelete(query as CFDictionary)
     return status == errSecSuccess || status == errSecItemNotFound
+}
+
+private var notificationAuthAsked = false
+
+@_cdecl("editotsu_notify")
+public func notify(_ id: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>, _ body: UnsafePointer<CChar>) {
+    guard Bundle.main.bundleIdentifier != nil else { return }
+    let identifier = String(cString: id)
+    let titleStr = String(cString: title)
+    let bodyStr = String(cString: body)
+    let center = UNUserNotificationCenter.current()
+    let deliver = {
+        let content = UNMutableNotificationContent()
+        content.title = titleStr
+        content.body = bodyStr
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
+    }
+    if !notificationAuthAsked {
+        notificationAuthAsked = true
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            if granted { deliver() }
+        }
+    } else {
+        deliver()
+    }
+}
+
+private var mediaCallback: (@convention(c) (Int32, Int64) -> Void)?
+private var mediaCommandsRegistered = false
+
+/// Action codes: 1=play, 2=pause, 3=playPause, 4=stop, 5=next, 6=previous, 7=seekTo(ms).
+@_cdecl("editotsu_media_controls")
+public func setMediaControls(_ callback: @escaping @convention(c) (Int32, Int64) -> Void) {
+    DispatchQueue.main.async {
+        mediaCallback = callback
+        guard !mediaCommandsRegistered else { return }
+        mediaCommandsRegistered = true
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { _ in mediaCallback?(1, 0); return .success }
+        center.pauseCommand.addTarget { _ in mediaCallback?(2, 0); return .success }
+        center.togglePlayPauseCommand.addTarget { _ in mediaCallback?(3, 0); return .success }
+        center.stopCommand.addTarget { _ in mediaCallback?(4, 0); return .success }
+        center.nextTrackCommand.addTarget { _ in mediaCallback?(5, 0); return .success }
+        center.previousTrackCommand.addTarget { _ in mediaCallback?(6, 0); return .success }
+        center.changePlaybackPositionCommand.addTarget { event in
+            guard let pos = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            mediaCallback?(7, Int64(pos.positionTime * 1000.0))
+            return .success
+        }
+    }
+}
+
+@_cdecl("editotsu_media_session")
+public func setMediaSession(
+    _ active: Bool,
+    _ title: UnsafePointer<CChar>,
+    _ subtitle: UnsafePointer<CChar>,
+    _ playing: Bool,
+    _ positionSec: Double,
+    _ durationSec: Double,
+    _ rate: Double,
+    _ canNext: Bool,
+    _ canPrevious: Bool
+) {
+    let titleStr = String(cString: title)
+    let subtitleStr = String(cString: subtitle)
+    DispatchQueue.main.async {
+        let infoCenter = MPNowPlayingInfoCenter.default()
+        let cmdCenter = MPRemoteCommandCenter.shared()
+        if !active {
+            infoCenter.nowPlayingInfo = nil
+            infoCenter.playbackState = .stopped
+            cmdCenter.nextTrackCommand.isEnabled = false
+            cmdCenter.previousTrackCommand.isEnabled = false
+            cmdCenter.changePlaybackPositionCommand.isEnabled = false
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: titleStr,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: positionSec,
+            MPNowPlayingInfoPropertyPlaybackRate: playing ? rate : 0.0,
+        ]
+        if !subtitleStr.isEmpty { info[MPMediaItemPropertyAlbumTitle] = subtitleStr }
+        if durationSec > 0 { info[MPMediaItemPropertyPlaybackDuration] = durationSec }
+        infoCenter.nowPlayingInfo = info
+        infoCenter.playbackState = playing ? .playing : .paused
+        cmdCenter.nextTrackCommand.isEnabled = canNext
+        cmdCenter.previousTrackCommand.isEnabled = canPrevious
+        cmdCenter.changePlaybackPositionCommand.isEnabled = durationSec > 0
+    }
 }

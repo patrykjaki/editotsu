@@ -1,5 +1,7 @@
 package ani.dantotsu.linux
 
+import ani.dantotsu.desktop.MediaControls
+import ani.dantotsu.desktop.MediaNow
 import ani.dantotsu.desktop.WindowSystem
 import java.io.File
 import kotlin.coroutines.resume
@@ -7,14 +9,16 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.gnome.adw.Application
 import org.gnome.adw.ApplicationWindow
 import org.gnome.gio.ListStore
+import org.gnome.gio.Notification
 import org.gnome.glib.GLib
 import org.gnome.gtk.ApplicationInhibitFlags
 import org.gnome.gtk.FileDialog
 import org.gnome.gtk.FileFilter
 
-/** What pages need from GTK: clipboard, file picker, hidden cursor, and keeping the screen awake during playback. */
+/** What pages need from GTK: clipboard, file picker, hidden cursor, notifications, MPRIS, and keeping the screen awake during playback. */
 class GtkWindows(private val app: Application, private val window: ApplicationWindow) : WindowSystem {
     private var inhibitCookie = 0
+    private val mpris = Mpris(app, window)
 
     /** Wayland leaves that to the person. */
     override val floats = false
@@ -73,4 +77,17 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
             }
         }
     }
+
+    override fun notify(id: String, title: String, body: String) {
+        GLib.idleAddOnce {
+            runCatching {
+                val notification = Notification(title).apply { setBody(body) }
+                app.sendNotification(id, notification)
+            }
+        }
+    }
+
+    override fun mediaSession(now: MediaNow?, controls: MediaControls?) = mpris.update(now, controls)
+
+    override fun mediaSeeked(positionMs: Long) = mpris.seeked(positionMs)
 }

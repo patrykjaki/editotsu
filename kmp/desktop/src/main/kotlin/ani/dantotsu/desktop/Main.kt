@@ -245,7 +245,13 @@ internal fun ApplicationScope.Editotsu() {
                 onSuggested = state::take,
                 onSwipe = state::swipe,
                 onPinch = { state.pinch(1f + it) },
-            )
+            )?.also { mac ->
+                val base = windowSystem
+                windowSystem = object : WindowSystem by base {
+                    override fun notify(id: String, title: String, body: String) = mac.notify(id, title, body)
+                    override fun mediaSession(now: MediaNow?, controls: MediaControls?) = mac.mediaSession(now, controls)
+                }
+            }
         }
         focus = LocalFocusManager.current
         // Whoever changes the Mac's colour comes back from its settings.

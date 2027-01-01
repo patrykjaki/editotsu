@@ -117,6 +117,8 @@ import ani.dantotsu.desktop.Icons
 import ani.dantotsu.desktop.LocalChrome
 import ani.dantotsu.desktop.LocalPageStart
 import ani.dantotsu.desktop.Opened
+import ani.dantotsu.desktop.MediaControls
+import ani.dantotsu.desktop.MediaNow
 import ani.dantotsu.desktop.Working
 import ani.dantotsu.desktop.arrives
 import ani.dantotsu.desktop.colours
@@ -183,6 +185,49 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
     DisposableEffect(chrome, video) {
         if (video) chrome?.watching(true)
         onDispose { chrome?.watching(false); chrome?.videoShape(0.0); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
+    }
+    val mediaControls = remember(watching, state) {
+        MediaControls(
+            play = { watching.pausePlayback(false) },
+            pause = { watching.pausePlayback(true) },
+            playPause = { watching.togglePause() },
+            stop = { state.back() },
+            next = { watching.next() },
+            previous = { watching.previous() },
+            seekTo = { watching.seekTo(it) },
+            seekBy = { watching.seekTo(watching.position + it) },
+        )
+    }
+    val canNext = watching.neighbour(1) != null
+    val canPrevious = watching.neighbour(-1) != null
+    LaunchedEffect(
+        watching, watching.phase, watching.paused, watching.key, watching.duration,
+        watching.speed, watching.episode, canNext, canPrevious, watching.position / 1000L,
+    ) {
+        if (watching.phase == Phase.Playing) {
+            val ep = watching.episode
+            val title = ep?.let { listOfNotNull("Episode ${it.number}", it.title.takeIf(String::isNotBlank)).joinToString(" — ") } ?: watching.key
+            windowSystem.mediaSession(
+                MediaNow(
+                    id = "${watching.media.id}_${watching.key}",
+                    title = title,
+                    subtitle = watching.media.userPreferredName,
+                    artwork = ep?.picture?.url?.takeIf(String::isNotBlank) ?: watching.media.cover,
+                    playing = !watching.paused,
+                    positionMs = watching.position,
+                    durationMs = watching.duration,
+                    rate = watching.speed.toDouble(),
+                    canNext = canNext,
+                    canPrevious = canPrevious,
+                ),
+                mediaControls,
+            )
+        } else {
+            windowSystem.mediaSession(null, null)
+        }
+    }
+    DisposableEffect(watching) {
+        onDispose { windowSystem.mediaSession(null, null) }
     }
     // Before the first picture there is only the episode's page.
     if (watching.asksForTorrents != null) AsksForTorrents(watching)

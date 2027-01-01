@@ -12,6 +12,7 @@ import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_BOOLEAN
 import java.lang.foreign.ValueLayout.JAVA_DOUBLE
 import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import javax.swing.SwingUtilities
@@ -37,6 +38,63 @@ class MacChrome private constructor(library: File) : Frame {
     private val updateHandle = linker.downcallHandle(
         symbols.findOrThrow("editotsu_chrome_update"), FunctionDescriptor.ofVoid(JAVA_INT, JAVA_BOOLEAN),
     )
+    private val notifyHandle = linker.downcallHandle(
+        symbols.findOrThrow("editotsu_notify"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS),
+    )
+    private val mediaControlsHandle = linker.downcallHandle(
+        symbols.findOrThrow("editotsu_media_controls"), FunctionDescriptor.ofVoid(ADDRESS),
+    )
+    private val mediaSessionHandle = linker.downcallHandle(
+        symbols.findOrThrow("editotsu_media_session"),
+        FunctionDescriptor.ofVoid(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_BOOLEAN, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_BOOLEAN, JAVA_BOOLEAN),
+    )
+    @Volatile private var currentMediaControls: MediaControls? = null
+    private var mediaStubRegistered = false
+
+    fun notify(id: String, title: String, body: String) {
+        Arena.ofConfined().use { arena ->
+            notifyHandle.invokeWithArguments(arena.allocateFrom(id), arena.allocateFrom(title), arena.allocateFrom(body))
+        }
+    }
+
+    fun mediaSession(now: MediaNow?, controls: MediaControls?) {
+        currentMediaControls = controls
+        if (!mediaStubRegistered && controls != null) {
+            mediaStubRegistered = true
+            val method = MethodHandles.lookup().findVirtual(MacChrome::class.java, "onMediaCommand", MethodType.methodType(Void.TYPE, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType)).bindTo(this)
+            val stub = linker.upcallStub(method, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_LONG), Arena.global())
+            mediaControlsHandle.invokeWithArguments(stub)
+        }
+        Arena.ofConfined().use { arena ->
+            mediaSessionHandle.invokeWithArguments(
+                now != null,
+                arena.allocateFrom(now?.title.orEmpty()),
+                arena.allocateFrom(now?.subtitle.orEmpty()),
+                now?.playing == true,
+                (now?.positionMs ?: 0L) / 1000.0,
+                (now?.durationMs ?: 0L) / 1000.0,
+                now?.rate ?: 1.0,
+                now?.canNext == true,
+                now?.canPrevious == true,
+            )
+        }
+    }
+
+    @Suppress("unused")
+    private fun onMediaCommand(action: Int, value: Long) {
+        val ctrl = currentMediaControls ?: return
+        SwingUtilities.invokeLater {
+            when (action) {
+                1 -> ctrl.play()
+                2 -> ctrl.pause()
+                3 -> ctrl.playPause()
+                4 -> ctrl.stop()
+                5 -> ctrl.next()
+                6 -> ctrl.previous()
+                7 -> ctrl.seekTo(value)
+            }
+        }
+    }
 
     /** Colours the icons and the text cursor like the app's theme, and the window behind the page. */
     override fun tint(colours: ColorScheme) {
