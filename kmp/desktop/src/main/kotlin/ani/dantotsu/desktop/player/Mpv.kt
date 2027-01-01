@@ -247,17 +247,13 @@ class Mpv(
         private val PARAMETER = MemoryLayout.structLayout(JAVA_INT, MemoryLayout.paddingLayout(4), ADDRESS)
 
         /** Whether mpv is on this computer. */
-        val isThere: Boolean get() = Native.library != null
-    }
+        val isThere: Boolean get() = library != null
 
-    private object Native {
-        val linker: Linker = Linker.nativeLinker()
-
-        val library: SymbolLookup? by lazy {
+        private val library: SymbolLookup? by lazy {
             val own = System.getProperty("compose.application.resources.dir")?.let(::File)
             val names = listOf("libmpv.2.dylib", "libmpv.so.2", "libmpv-2.dll")
             val places = listOfNotNull(own) + listOf("/opt/homebrew/lib", "/usr/local/lib", "/usr/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu", "/app/lib").map(::File)
-            places.flatMap { folder -> names.map(folder::resolve) }.filter(File::exists).firstNotNullOfOrNull {
+            val fromPath = places.flatMap { folder -> names.map(folder::resolve) }.filter(File::exists).firstNotNullOfOrNull {
                 try {
                     SymbolLookup.libraryLookup(it.toPath(), Arena.global())
                 } catch (e: IllegalArgumentException) {
@@ -265,7 +261,14 @@ class Mpv(
                     null
                 }
             }
+            fromPath ?: names.firstNotNullOfOrNull { name ->
+                runCatching { SymbolLookup.libraryLookup(name, Arena.global()) }.getOrNull()
+            }
         }
+    }
+
+    private object Native {
+        val linker: Linker = Linker.nativeLinker()
 
         /** The number of LC_NUMERIC, which systems don't agree on. */
         val NUMBERS = if (System.getProperty("os.name") == "Linux") 1 else 4

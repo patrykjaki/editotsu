@@ -131,7 +131,7 @@ private fun open(app: Application, plain: Boolean): Session {
 
     var narrow = false
     window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
-        onApply { narrow = true; frame.split.setCollapsed(true) }
+        onApply { narrow = true; frame.split.setCollapsed(true); frame.split.setShowContent(true) }
         onUnapply { narrow = false; frame.split.setCollapsed(state.onVideo) }
     })
 
@@ -148,6 +148,7 @@ private fun open(app: Application, plain: Boolean): Session {
         if (onVideo != lastVideo) {
             lastVideo = onVideo
             frame.split.setCollapsed(narrow || onVideo)
+            if (onVideo) frame.split.setShowContent(true)
         }
         val full = state.fullScreen
         if (full != lastFull) {
