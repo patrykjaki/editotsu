@@ -1039,6 +1039,23 @@ private fun windowsParts(to: File) {
         check(OneApp(file).tell(it))
         check(heard.poll(2, java.util.concurrent.TimeUnit.SECONDS) == it)
     }
+    // Windows' Credential Manager, with a made-up secret in a made-up place.
+    if (Windows.here) {
+        val place = to.resolve("windows secrets ż")
+        val secrets = WindowsSecrets(place)
+        // About as long as a real one, and with letters that take more than one byte.
+        val secret = "made-up.".repeat(140) + "ż"
+        try {
+            check(secrets.get("token") == null)
+            check(secrets.set("token", "older") && secrets.set("token", secret) && secrets.get("token") == secret) { "not kept" }
+            check(WindowsSecrets(to).get("token") == null) { "another copy's login" }
+            // The app then leaves it where it was.
+            check(!secrets.set("token", "x".repeat(3000)) && secrets.get("token") == secret) { "too long" }
+        } finally {
+            secrets.delete("token")
+        }
+        check(secrets.get("token") == null) { "still there" }
+    }
     // Teal is this app's icon. The purple one in the mipmap folders is the old app's.
     val icon = appIcon(256).toPixelMap()
     check(icon[128, 55].let { it.green > 0.6f && it.red < 0.4f } && icon[0, 0].alpha == 0f) { "not the app's icon" }
@@ -1056,6 +1073,16 @@ private fun windowsParts(to: File) {
     check(at(999, 0, fills = true) == Spot.CLOSE && at(500, 0, fills = true) == Spot.TITLE)
     check(TitleBar.command(Spot.MAXIMIZE, fills = true) == 0xF120L && TitleBar.command(Spot.MAXIMIZE, fills = false) == 0xF030L)
     check(listOf("pageAsked", "frameAsked").all { bar.callable(it).address() != 0L })
+    // A window around a video of 16:9 that somebody pulls larger: 16 beside the video, 40 above and below it, at most 1600 wide.
+    val room = VideoRoom(16.0 / 9, across = 16, down = 40, least = 480, most = 1600)
+    fun pulled(side: Int, left: Int, top: Int, right: Int, bottom: Int) = room.pulled(Edges(left, top, right, bottom), side)
+    check(pulled(2, 100, 100, 916 + 160, 590) == Edges(100, 100, 1076, 680)) { "the right edge, and the lower one follows" }
+    check(pulled(1, 300, 100, 1116, 590) == Edges(300, 100, 1116, 590)) { "nothing to do" }
+    check(pulled(6, 100, 100, 916, 680) == Edges(100, 100, 1076, 680)) { "the lower edge, and the right one follows" }
+    check(pulled(3, 100, 10, 916, 590) == Edges(100, 10, 1076, 590)) { "the upper edge goes up, the lower one stays" }
+    check(pulled(4, 0, 90, 916, 590) == Edges(0, 44, 916, 590)) { "the corner across stays" }
+    check(pulled(8, 0, 0, 4000, 200) == Edges(0, 0, 1616, 940) && pulled(8, 0, 0, 50, 50) == Edges(0, 0, 496, 310)) { "not too large, and not too small" }
+    check(Edges(100, 100, 300, 300).around(400, 100, Edges(50, 0, 1000, 1000)) == Edges(50, 150, 450, 250)) { "around its middle, on the screen" }
     println("the Windows parts hold")
 }
 

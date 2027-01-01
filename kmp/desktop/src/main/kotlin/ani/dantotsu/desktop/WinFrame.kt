@@ -47,7 +47,7 @@ import javax.swing.Timer
 private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -123,11 +123,15 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
 
     private var controls: MediaControls? = null
 
-    /** Windows' media panel and the media keys. A jump needs no word of its own: the place is told again right after it. */
+    /**
+     * Windows' media panel, the media keys and the buttons in the taskbar, with names for those. A jump needs no word of its own: the place
+     * is told again right after it.
+     */
     private fun media(now: MediaNow?, controls: MediaControls?) {
         this.controls = controls
         send(Order.MEDIA, text = now?.run {
-            listOf(playing, positionMs, durationMs, rate, canNext, canPrevious, title, subtitle, artwork.orEmpty()).joinToString("\n") { "$it".replace('\n', ' ') }
+            val names = listOf(R.string.player_cd_prev, R.string.theme_play, R.string.theme_pause, R.string.player_cd_next).map(::text)
+            (listOf(playing, positionMs, durationMs, rate, canNext, canPrevious, title, subtitle, artwork.orEmpty()) + names).joinToString("\n") { "$it".replace('\n', ' ') }
         }.orEmpty())
     }
 
@@ -154,6 +158,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
 
     /** Whether the sidebar and the window's buttons are for a dark page. */
     fun dark(dark: Boolean) = send(Order.DARK, if (dark) 1 else 0)
+
+    /** Whether the app's settings want nothing to move. What Windows' own say, the sidebar knows by itself. */
+    fun calm(calm: Boolean) = send(Order.CALM, if (calm) 1 else 0)
 
     /** The keyboard goes to the sidebar, to its end if [backwards]. */
     fun focus(backwards: Boolean) = send(Order.FOCUS, if (backwards) 1 else 0)

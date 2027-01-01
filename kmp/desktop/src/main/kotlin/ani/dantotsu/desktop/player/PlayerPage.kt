@@ -190,7 +190,7 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
     }
     DisposableEffect(chrome, video) {
         if (video) chrome?.watching(true)
-        onDispose { chrome?.watching(false); chrome?.videoShape(0.0); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
+        onDispose { chrome?.watching(false); chrome?.videoShape(0.0); windowSystem.videoShape(0.0); chrome?.keepAwake(false); windowSystem.keepAwake(false) }
     }
     val mediaControls = remember(watching, state) {
         MediaControls(
@@ -270,7 +270,7 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
         if (playing) chrome?.holdSwipe(true)
         onDispose { if (playing) chrome?.holdSwipe(false) }
     }
-    LaunchedEffect(chrome, watching.shape) { chrome?.videoShape(watching.shape) }
+    LaunchedEffect(chrome, watching.shape) { chrome?.videoShape(watching.shape) ?: windowSystem.videoShape(watching.shape) }
     LaunchedEffect(chrome, playing && !watching.paused) {
         chrome?.keepAwake(playing && !watching.paused)
         windowSystem.keepAwake(playing && !watching.paused)
@@ -463,7 +463,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
             val speeds = watching.speeds
             if (PlayerButtons.Speed.shown) Choices(speeds.map(::times), speeds.indexOf(watching.speed), { watching.changeSpeed(speeds[it]) }) { Words(times(watching.speed), it) }
             // In a window the picture has the window's shape already.
-            if (PlayerButtons.Scaling.shown && (state.fullScreen || LocalChrome.current == null)) Choices(SCALES.map { text(it) }, watching.fills.ordinal, { watching.fill(ResizeMode.entries[it]) }) {
+            if (PlayerButtons.Scaling.shown && (state.fullScreen || LocalChrome.current == null && !windowSystem.fitsVideo)) Choices(SCALES.map { text(it) }, watching.fills.ordinal, { watching.fill(ResizeMode.entries[it]) }) {
                 Press(Icons.Scaling, R.string.player_cd_scaling, press = it)
             }
             if (windowSystem.floats && PrefManager.getVal(PrefName.Pip)) Press(Icons.Float, R.string.player_cd_pip) { state.fullScreen = false; watching.small = true }

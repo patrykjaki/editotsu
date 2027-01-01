@@ -9,6 +9,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.AnimatedVisuals;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
@@ -33,6 +34,11 @@ sealed class Sidebar
     /// <summary>The number of the settings' row, as in Frame.kt.</summary>
     const int Settings = -4;
 
+    // Signs of Windows' icon font. WinUI has moving drawings of these three.
+    const string Back = "\uE72B";
+    const string Find = "\uE721";
+    const string Gear = "\uE713";
+
     readonly nint window;
     readonly Listener say;
     readonly DesktopWindowXamlSource source;
@@ -42,17 +48,21 @@ sealed class Sidebar
     readonly Grid root;
     readonly NavigationView view;
     // What was typed stays while the arrows go through the suggestions: those are pictures with words, and no text for the field.
-    readonly AutoSuggestBox search = new() { QueryIcon = new SymbolIcon(Symbol.Find), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
+    readonly AutoSuggestBox search = new() { QueryIcon = Icon(Find, 16, calm: false), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
     readonly StackPanel head;
     readonly Button back;
     readonly Button more;
     string[] names = ["", "", "", "", "", ""];
     readonly Dictionary<int, NavigationViewItem> rows = [];
+    /// <summary>The signs of those rows that have no picture of their own.</summary>
+    readonly Dictionary<int, string> signs = [];
     readonly Dictionary<int, int> counts = [];
     int selected = -1;
     int searchRow = -1;
     int width;
     bool wide = true;
+    /// <summary>The app's settings want nothing to move. Windows' own say so to WinUI.</summary>
+    bool calm;
 
     public bool InFront { set => mica.InFront = value; }
 
@@ -69,7 +79,7 @@ sealed class Sidebar
         search.GotFocus += (_, _) => say(Word.Typed, 1, search.Text);
         search.LostFocus += (_, _) => say(Word.Left);
         search.QuerySubmitted += (_, e) => { if (e.ChosenSuggestion is FrameworkElement { Tag: int taken }) say(Word.Taken, taken, suggested.ToString()); else say(Word.Sent, text: e.QueryText); };
-        back = HeadButton("\uE72B", () => say(Word.Back));
+        back = HeadButton(Back, () => say(Word.Back));
         more = HeadButton("\uE712", () => Menu().ShowAt(more));
         // The field is not given to the view as its own: that empties the list for a moment whenever it comes or goes.
         head = new StackPanel { Children = { FirstRow(), search } };
@@ -134,6 +144,7 @@ sealed class Sidebar
                 break;
             case Order.Words: if (search.Text != text) search.Text = text; break;
             case Order.Suggest: suggested = number; Suggest(text); break;
+            case Order.Calm: Rest(number != 0); break;
         }
     }
 
@@ -186,7 +197,7 @@ sealed class Sidebar
         Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
         Items =
         {
-            Entry(names[3], "\uE713", "Ctrl+,", () => say(Word.Chosen, Settings)),
+            Entry(names[3], Gear, "Ctrl+,", () => say(Word.Chosen, Settings)),
             Entry(names[4], "\uE700", "", () => say(Word.Fold)),
             new MenuFlyoutSeparator(),
             Entry(names[5], "\uE946", "", () => say(Word.About)),
@@ -256,7 +267,8 @@ sealed class Sidebar
             if (line.Length == 0) { list.Add(new NavigationViewItemSeparator()); continue; }
             var parts = line.Split('\t');
             var number = int.Parse(parts[0]);
-            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : new FontIcon { Glyph = Glyph(parts[1]) } };
+            signs.Remove(number);
+            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : Icon(signs[number] = Glyph(parts[1]), 16, calm) };
             rows[number] = row;
             list.Add(row);
             Badge(number);
@@ -271,6 +283,26 @@ sealed class Sidebar
     }
 
     void Mark() => view.SelectedItem = rows.GetValueOrDefault(selected);
+
+    /// <summary>WinUI's moving icon for a sign, which knows by itself what the mouse does, or the plain sign.</summary>
+    static IconElement Icon(string sign, double size, bool calm)
+    {
+        IAnimatedVisualSource2? moving = calm ? null : sign switch { Back => new AnimatedBackVisualSource(), Find => new AnimatedFindVisualSource(), Gear => new AnimatedSettingsVisualSource(), _ => null };
+        if (moving == null) return new FontIcon { Glyph = sign, FontSize = size };
+        var icon = new AnimatedIcon { Source = moving, FallbackIconSource = new FontIconSource { Glyph = sign, FontSize = size }, Width = size, Height = size };
+        // There is air around these drawings, and beside the others they would look small. A row makes what is left without it as large as them.
+        if (sign != Back) icon.Margin = new Thickness(sign == Find ? -1.5 : -0.5);
+        return icon;
+    }
+
+    void Rest(bool wanted)
+    {
+        if (calm == wanted) return;
+        calm = wanted;
+        back.Content = Icon(Back, 14, calm);
+        search.QueryIcon = Icon(Find, 16, calm);
+        foreach (var (number, sign) in signs) if (rows.TryGetValue(number, out var row)) row.Icon = Icon(sign, 16, calm);
+    }
 
     bool dark = true;
     (int, bool)? tinted;
@@ -344,7 +376,7 @@ sealed class Sidebar
     {
         var button = new Button
         {
-            Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Width = 40, Height = 36, Padding = new Thickness(0),
+            Content = Icon(glyph, 14, calm: false), Width = 40, Height = 36, Padding = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0),
         };
         button.Resources["ButtonBackgroundDisabled"] = new SolidColorBrush(Colors.Transparent);
