@@ -18,8 +18,6 @@ import ani.dantotsu.util.SizeFormatter
 import ani.dantotsu.util.customAlertDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 class MangaChapterAdapter(
@@ -361,7 +359,7 @@ class MangaChapterAdapter(
                 binding.itemChapterScan.text = ""
                 if (ep.date != null) {
                     binding.itemChapterDateLayout.visibility = View.VISIBLE
-                    binding.itemChapterDate.text = formatDate(ep.date)
+                    binding.itemChapterDate.text = chapterDate(ep.date)
                 }
                 val group = ep.scanlator?.takeIf { it.isNotBlank() && it != UNKNOWN_GROUP }
                 if (group != null) {
@@ -372,7 +370,7 @@ class MangaChapterAdapter(
                         ) else it.toString()
                     }
                 }
-                if (formatDate(ep.date) == "" || group == null) {
+                if (chapterDate(ep.date) == "" || group == null) {
                     binding.itemChapterDateDivider.visibility = View.GONE
                 } else binding.itemChapterDateDivider.visibility = View.VISIBLE
 
@@ -414,35 +412,6 @@ class MangaChapterAdapter(
         type = t
     }
 
-    private fun formatDate(timestamp: Long?): String {
-        timestamp ?: return "" // Return empty string if timestamp is null
-
-        val targetDate = Date(timestamp)
-
-        if (targetDate < Date(946684800000L)) { // January 1, 2000 (who want dates before that?)
-            return ""
-        }
-
-        val currentDate = Date()
-        val difference = currentDate.time - targetDate.time
-
-        return when (val daysDifference = difference / (1000 * 60 * 60 * 24)) {
-            0L -> {
-                val hoursDifference = difference / (1000 * 60 * 60)
-                val minutesDifference = (difference / (1000 * 60)) % 60
-
-                when {
-                    hoursDifference > 0 -> "$hoursDifference hour${if (hoursDifference > 1) "s" else ""} ago"
-                    minutesDifference > 0 -> "$minutesDifference minute${if (minutesDifference > 1) "s" else ""} ago"
-                    else -> "Just now"
-                }
-            }
-
-            1L -> "1 day ago"
-            in 2..6 -> "$daysDifference days ago"
-            else -> SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(targetDate)
-        }
-    }
 
 }
 

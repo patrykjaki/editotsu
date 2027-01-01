@@ -13,6 +13,9 @@ internal val WORK_HERE = setOf(
     "TimeStampsEnabled", "ShowTimeStampButton", "AutoHideTimeStamps", "AutoSkipOPED", "AutoSkipRecap", "AutoPlay", "UpNextButton", "AutoSkipFiller", "UseProxyForTimeStamps",
     "OnlineSubtitlesEnabled", "OnlineSubtitleProviders", "OnlineSubtitleLanguages", "Pip", "PlayerButtons",
     "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
+    // the pages of a manga
+    "LayoutReader", "Direction", "DualPageModeReader", "ReaderTapZones", "AutoDetectWebtoon", "CropBorders", "Padding", "WrapImages", "KeepScreenOn", "HideScrollBar", "HidePageNumbers", "ShowSource",
+    "MangaDefaultView", "IncludeMangaList",
     // how things look
     "CoverShape", "CoverSize", "CoverTitles", "CoverScore", "CoverEpisodeCount", HOVER_CARDS, "NewestFirst", "HideSpoilerTags", "HideEpisodeSpoilers", "BannerAnimations", "LayoutAnimations", "AnimationSpeed",
     // what is saved
@@ -25,16 +28,14 @@ internal val WORK_HERE = setOf(
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */
 internal val ONLY_ON_PHONES = setOf(
     "upscaler", "Gestures", "PlayerSwipes", "DoubleTap", "RotationPlayer", "PlayerButtonBackgrounds", "Cast", "UseInternalCast",
-    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "KeepScreenOnNovel", "Rotation", "OverScrollMode", "TorrentWifiOnly", "TorrentBatterySaving",
+    "VolumeButtonsReader", "VolumeButtonsNovel", "ShowSystemBars", "KeepScreenOnNovel", "Rotation", "OverScrollMode", "TrueColors", "LongClickImage", "HorizontalScrollBar", "TorrentWifiOnly", "TorrentBatterySaving",
 )
 
 /** Not built here yet. */
 internal val STILL_MISSING = setOf(
     "PlayerLook", "AnimeDefaultView", "ShowYtButton",
     "AnimeThemesPreferredResolution", "AnimeThemesPreferredSource", "AnimeThemesPreferredCredits", "AnimeThemesPreferredSubtitles",
-    "LayoutReader", "Direction", "DualPageModeReader", "ReaderTapZones", "AutoDetectWebtoon", "TrueColors", "CropBorders", "Padding", "WrapImages", "KeepScreenOn", "LongClickImage", "HideScrollBar",
-    "HorizontalScrollBar", "HidePageNumbers", "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize", "ShowSource",
-    "MangaDefaultView", "IncludeMangaList",
+    "LayoutNovel", "DualPageModeNovel", "UseDarkThemeNovel", "UseOledThemeNovel", "LineHeight", "Margin", "MaxInlineSize", "MaxBlockSize",
 )
 
 /** Numbers that are typed. */

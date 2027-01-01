@@ -46,7 +46,12 @@ fun TitleMenu(media: Media, open: () -> Unit, content: @Composable () -> Unit) {
 
 /** A page in the sidebar: to another place, out of it, or to where all of them are arranged. */
 @Composable
-fun TabMenu(tab: Tab, state: AppState, content: @Composable () -> Unit) = ContextMenuArea({ state.tabActions(tab).map { (name, symbol, act) -> Entry(name, symbol, act) } }, content = content)
+fun TabMenu(tab: Tab, state: AppState, content: @Composable () -> Unit) = ActionMenu({ state.tabActions(tab) }, content)
+
+/** Any list of things to do: name, Apple's name of the icon, and what it does. */
+@Composable
+fun ActionMenu(actions: () -> List<Triple<String, String, () -> Unit>>, content: @Composable () -> Unit) =
+    ContextMenuArea({ actions().map { (name, symbol, act) -> Entry(name, symbol, act) } }, content = content)
 
 fun AppState.tabActions(tab: Tab): List<Triple<String, String, () -> Unit>> {
     val at = tabs.indexOf(tab)

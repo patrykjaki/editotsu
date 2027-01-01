@@ -162,9 +162,17 @@ ani/dantotsu/media/anime/selector/StableRawTitleExtractor.kt
 ani/dantotsu/media/anime/selector/StableReleaseCanonicalizer.kt
 ani/dantotsu/media/anime/selector/StableReleaseMetadataExtractor.kt
 ani/dantotsu/media/anime/selector/UrlCanonicaliser.kt
+ani/dantotsu/media/manga/ChapterDate.kt
+ani/dantotsu/media/manga/ContinueChapter.kt
 ani/dantotsu/media/manga/Manga.kt
 ani/dantotsu/media/manga/MangaCache.kt
 ani/dantotsu/media/manga/MangaChapter.kt
+ani/dantotsu/media/manga/PageFetch.kt
+ani/dantotsu/media/manga/mangareader/ChapterTransitionPolicy.kt
+ani/dantotsu/media/manga/mangareader/PageBorders.kt
+ani/dantotsu/media/manga/mangareader/PageOnScreen.kt
+ani/dantotsu/media/manga/mangareader/PageSize.kt
+ani/dantotsu/media/manga/mangareader/TapZones.kt
 ani/dantotsu/media/user/UserListFilterPolicy.kt
 ani/dantotsu/notifications/comment/CommentStore.kt
 ani/dantotsu/notifications/subscription/SubscriptionStore.kt
@@ -200,6 +208,7 @@ ani/dantotsu/profile/User.kt
 ani/dantotsu/profile/activity/ActivityItemBuilder.kt
 ani/dantotsu/sections/RowList.kt
 ani/dantotsu/sections/SectionOrder.kt
+ani/dantotsu/settings/CurrentReaderSettings.kt
 ani/dantotsu/settings/ExtensionRowText.kt
 ani/dantotsu/settings/RepoLink.kt
 ani/dantotsu/settings/RepositoryAddress.kt
@@ -245,6 +254,7 @@ ani/dantotsu/torrent/TorrentSwitch.kt
 ani/dantotsu/torrent/TorrentWatchEntry.kt
 ani/dantotsu/torrent/UnlinkedIdentityStore.kt
 ani/dantotsu/torrent/UtpTrial.kt
+ani/dantotsu/util/DataSaver.kt
 ani/dantotsu/util/HashedNames.kt
 ani/dantotsu/util/Logger.kt
 ani/dantotsu/util/SizeFormatter.kt

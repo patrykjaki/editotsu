@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +23,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +39,8 @@ import ani.dantotsu.extensions.Extensions
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.EpisodeProgress
 import ani.dantotsu.media.anime.EpisodeSpoilerShield
+import ani.dantotsu.media.SourceSearch
 import ani.dantotsu.media.anime.WatchTitle
-import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
@@ -52,11 +48,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.FormatStyle
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private val CARD_GAP = 20.dp
 private val LEAST_WIDTH = 250.dp
@@ -87,10 +78,20 @@ fun rememberEpisodes(media: Media, state: AppState, width: Dp): EpisodeList {
 }
 
 fun LazyListScope.episodes(list: EpisodeList) {
-    item("source") { SourceBar(list) }
+    item("source") {
+        SourceBar(list.titles, list.now.from, list.app, list.now.episodes.size, {
+            list.now.from.dub?.let { dub -> Picker(listOf(text(R.string.picker_audio_sub), text(R.string.picker_audio_dub)), if (dub) 1 else 0) { list.titles.chooseDub(it == 1) } }
+        }) {
+            if (PrefManager.getVal<Boolean>(PrefName.TorrentEnabled)) Round(Icons.Magnet, text(R.string.play_magnet_or_torrent)) {
+                // For the one that would be next, if the source has it.
+                val episode = list.next?.let(list.titles::episode)
+                list.app.ownTorrent = AsksForOwnTorrent(list.media.takeIf { episode != null }, list.next.takeIf { episode != null }, episode)
+            }
+        }
+    }
     val shown = list.parts.getOrNull(list.part).orEmpty()
     if (shown.isEmpty()) return item("none") {
-        if (list.now.asking || list.now.search == WatchTitle.Search.RUNNING) Box(Modifier.fillMaxWidth().padding(start = pageStart, top = 40.dp), Alignment.Center) { Working() } else Nothing()
+        if (list.now.asking || list.now.from.search == SourceSearch.RUNNING) Box(Modifier.fillMaxWidth().padding(start = pageStart, top = 40.dp), Alignment.Center) { Working() } else Nothing()
     }
     if (list.parts.size > 1) item("parts") {
         Pills(list.parts.map { "${it.first().number} - ${it.last().number}" to null }, list.part, Modifier.padding(start = pageStart, end = pageEnd, top = 4.dp), list.choosePart)
@@ -102,45 +103,6 @@ fun LazyListScope.episodes(list: EpisodeList) {
             repeat(list.columns - rows[row].size) { Spacer(Modifier.weight(1f)) }
         }
     }
-}
-
-/** Where the episodes come from, and what to do when it is the wrong show. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SourceBar(list: EpisodeList) {
-    val now = list.now
-    val titles = list.titles
-    val colors = MaterialTheme.colorScheme
-    var correcting by remember { mutableStateOf(false) }
-    Column(Modifier.padding(start = pageStart, end = pageEnd, top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            if (now.sources.isEmpty()) {
-                Text(text(R.string.no_extensions_yet).replace('\n', ' '), Modifier.padding(end = 8.dp), color = colors.onSurfaceVariant)
-                Capsule(text(R.string.extensions), true, colors.primary, colors.onPrimary, Icons.Extension) { list.app.openSettings(Part.EXTENSIONS) }
-            } else {
-                Picker(now.sources, now.source, choose = titles::chooseSource)
-                if (now.languages.size > 1) Picker(now.languages, now.language, choose = titles::chooseLanguage)
-                now.dub?.let { dub -> Picker(listOf(text(R.string.picker_audio_sub), text(R.string.picker_audio_dub)), if (dub) 1 else 0) { titles.chooseDub(it == 1) } }
-                if (now.search != WatchTitle.Search.RUNNING) Capsule(text(R.string.wrong), true) { correcting = true }
-                Round(Icons.Refresh, text(R.string.refresh)) { titles.load(again = true) }
-            }
-            if (PrefManager.getVal<Boolean>(PrefName.TorrentEnabled)) Round(Icons.Magnet, text(R.string.play_magnet_or_torrent)) {
-                // For the one that would be next, if the source has it.
-                val episode = list.next?.let(titles::episode)
-                list.app.ownTorrent = AsksForOwnTorrent(list.media.takeIf { episode != null }, list.next.takeIf { episode != null }, episode)
-            }
-            if (now.episodes.size > 1) Round(Icons.Sort, text(R.string.newest_first), now.newestFirst) { titles.turnAround() }
-        }
-        val said = when (now.search) {
-            WatchTitle.Search.NONE -> null
-            WatchTitle.Search.RUNNING -> "${now.sources.getOrNull(now.source).orEmpty()}..."
-            WatchTitle.Search.FOUND -> now.match?.let { "${text(R.string.source_selected)}: $it" }
-            WatchTitle.Search.NOTHING -> text(R.string.source_not_found)
-            WatchTitle.Search.FAILED -> text(R.string.source_search_failed)
-        }
-        said?.let { Text(it, color = if (now.search == WatchTitle.Search.FAILED) colors.error else colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-    }
-    if (correcting) WrongTitle(list) { correcting = false }
 }
 
 @Composable
@@ -193,50 +155,3 @@ fun shortDate(date: String) = try {
 @Composable
 private fun Mark(words: String, back: Color = Color.Black.copy(alpha = 0.7f), front: Color = Color.White) =
     Text(words, Modifier.clip(controlShape).background(back).padding(horizontal = 9.dp, vertical = 2.dp), color = front, style = MaterialTheme.typography.labelMedium)
-
-/** What the source has under other names; the pressed one is the right show from then on. */
-@Composable
-private fun WrongTitle(list: EpisodeList, close: () -> Unit) {
-    val sheet = rememberSheet(close)
-    val scope = rememberCoroutineScope()
-    val colors = MaterialTheme.colorScheme
-    var words by remember { mutableStateOf(list.media.userPreferredName) }
-    var found by remember { mutableStateOf<Load<List<ShowResponse>>>(Load.Loading) }
-    var asking by remember { mutableStateOf<Job?>(null) }
-    fun search() {
-        asking?.cancel()
-        found = Load.Loading
-        asking = scope.launch {
-            found = try {
-                Load.Done(withContext(Dispatchers.IO) { list.titles.search(words.trim()) })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Load.Failed(text(R.string.source_search_failed))
-            }
-        }
-    }
-    LaunchedEffect(Unit) { search() }
-    Sheet(sheet, {}) {
-        Text(text(R.string.wrong), style = MaterialTheme.typography.titleLarge)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SmallField(words, text(R.string.search), Modifier.weight(1f), enter = ::search) { words = it }
-            Capsule(text(R.string.search), words.isNotBlank()) { search() }
-        }
-        when (val now = found) {
-            Load.Loading -> Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { Working() }
-            is Load.Failed -> Text(now.message, color = colors.error)
-            is Load.Done -> if (now.value.isEmpty()) Text(text(R.string.source_not_found), color = colors.onSurfaceVariant) else Column {
-                now.value.take(40).forEach { show ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(cardShape(10.dp)).clickable(role = Role.Button) { list.titles.correct(show); sheet.leave() }.padding(8.dp),
-                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                    ) {
-                        AsyncImage(picture(show.coverUrl.url, 230, 328), null, Modifier.width(44.dp).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)).background(colors.surfaceContainerHigh), contentScale = ContentScale.Crop)
-                        Text(show.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}

@@ -1,5 +1,13 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,6 +69,7 @@ import ani.dantotsu.settings.rows.Kind
 import ani.dantotsu.settings.rows.RowView
 import ani.dantotsu.settings.rows.ScreenItem
 import ani.dantotsu.settings.rows.ScreenItems
+import ani.dantotsu.settings.rows.Section
 import ani.dantotsu.settings.rows.SettingsHost
 import ani.dantotsu.settings.rows.SettingsIndex
 import ani.dantotsu.settings.rows.SettingsScreen
@@ -92,15 +101,19 @@ private fun rememberHost(): RowsHost {
 
 /** All of [screen] that works on a computer. */
 @Composable
-fun SettingRows(screen: SettingsScreen) {
+fun SettingRows(screen: SettingsScreen) = SettingRows(screen, screen::sections, Setting::isHere)
+
+/** What [sections] has now, as far as it [fits]. [of] tells one list from another. */
+@Composable
+fun SettingRows(of: Any, sections: () -> List<Section>, fits: (Setting) -> Boolean = { true }) {
     val host = rememberHost()
-    var expanded by remember(screen) { mutableStateOf(emptySet<Int>()) }
-    val items = host.turn.let { ScreenItems.build(screen.sections(), expanded) { it.isHere && it.visible() } }
+    var expanded by remember(of) { mutableStateOf(emptySet<Int>()) }
+    val items = host.turn.let { ScreenItems.build(sections(), expanded) { fits(it) && it.visible() } }
     // A heading and what belongs to it.
-    val sections = buildList<Pair<ScreenItem.Header?, MutableList<ScreenItem>>> {
+    val groups = buildList<Pair<ScreenItem.Header?, MutableList<ScreenItem>>> {
         items.forEach { if (it is ScreenItem.Header) add(it to mutableListOf()) else (lastOrNull() ?: (null to mutableListOf<ScreenItem>()).also(::add)).second += it }
     }
-    sections.forEach { (heading, rows) ->
+    groups.forEach { (heading, rows) ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             heading?.let { RowsHeading(it.label?.toString() ?: text(it.title)) }
             Group {
@@ -167,9 +180,9 @@ fun SettingRow(row: Setting, host: RowsHost, place: String? = null) {
                     Text(row.titleText(context).toString(), style = MaterialTheme.typography.bodyLarge)
                     second?.takeIf { it.isNotBlank() }?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 }
-                if (!under) Control(row, host, enabled) { asked = it }
+                if (!under) Control(row, host, enabled, tight = false) { asked = it }
             }
-            if (under) Box(Modifier.padding(start = 38.dp)) { Control(row, host, enabled) { asked = it } }
+            if (under) Box(Modifier.padding(start = 38.dp)) { Control(row, host, enabled, this@BoxWithConstraints.maxWidth < 400.dp) { asked = it } }
         }
     }
     if (color != null) return
@@ -177,7 +190,7 @@ fun SettingRow(row: Setting, host: RowsHost, place: String? = null) {
 }
 
 @Composable
-private fun Control(row: Setting, host: RowsHost, enabled: Boolean, ask: (ChoiceSheet.Question) -> Unit) {
+private fun Control(row: Setting, host: RowsHost, enabled: Boolean, tight: Boolean, ask: (ChoiceSheet.Question) -> Unit) {
     val context = host.activity
     when (val kind = row.kind) {
         is Kind.Switch -> Toggle(kind.get()) { if (enabled) { kind.set(host, it); host.refresh() } }
@@ -188,8 +201,11 @@ private fun Control(row: Setting, host: RowsHost, enabled: Boolean, ask: (Choice
         is Kind.Segmented -> {
             val names = kind.options.map { it.text(context) }
             fun set(at: Int) { if (enabled && !kind.options[at].locked) { kind.set(host, at); host.refresh() } }
+            val icons = kind.options.map { one -> one.icon?.let(Icons::of) }
+            val long = names.sumOf { it.length + if (tight) 4 else 0 } > if (tight) 30 else 42
+            if (long && tight && null !in icons) Unfolded(names, icons.filterNotNull(), kind.get(), ::set)
             // Long words belong in a menu.
-            if (names.sumOf { it.length } > 42) Picker(names, kind.get(), choose = ::set) else {
+            else if (long) Picker(names, kind.get(), choose = ::set) else {
                 Box(Modifier.clip(controlShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)).padding(2.dp)) { Pills(names.map { it to null }, kind.get().coerceAtMost(names.lastIndex), choose = ::set) }
             }
         }
@@ -301,5 +317,27 @@ private fun SubtitlePreview() = BoxWithConstraints(
         val edge = size(MpvSubtitleStyleMapper.strokeToMpvBorder(style.borderWidth).toFloat() * 2)
         if (edge > 0) Text(words, color = Color(style.borderColor), style = letters.copy(drawStyle = Stroke(with(androidx.compose.ui.platform.LocalDensity.current) { edge.dp.toPx() }, join = StrokeJoin.Round)))
         Text(words, color = Color(style.textColor), style = letters)
+    }
+}
+
+/** As in the phone's navigation bar: all are icons, and the chosen one has its name beside it. */
+@Composable
+private fun Unfolded(names: List<String>, icons: List<ImageVector>, chosen: Int, choose: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.clip(controlShape).background(colors.onSurface.copy(alpha = 0.06f)).padding(2.dp)) {
+        icons.forEachIndexed { index, icon ->
+            val on = index == chosen
+            val back by animateColorAsState(if (on) colors.secondaryContainer else Color.Transparent, fading())
+            val front = if (on) colors.onSecondaryContainer else colors.onSurfaceVariant
+            Row(
+                Modifier.height(34.dp).clip(controlShape).background(back).semantics { selected = on }.clickable(role = Role.RadioButton) { choose(index) }.padding(horizontal = 8.dp),
+                Arrangement.Center, Alignment.CenterVertically,
+            ) {
+                Icon(icon, names[index].takeIf { !on }, Modifier.size(20.dp), tint = front)
+                AnimatedVisibility(on, enter = expandHorizontally(moving()) + fadeIn(fading()), exit = shrinkHorizontally(fading()) + fadeOut(fading())) {
+                    Text(names[index], Modifier.padding(start = 7.dp), color = front, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+        }
     }
 }

@@ -94,10 +94,6 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     val found = Extensions::class.java.getDeclaredField("animeFound").apply { isAccessible = true }.get(Extensions) as MutableStateFlow<List<AnimeExtension.Installed>>
     found.value = listOf(AnimeExtension.Installed("Made up", "made.up", "16.1", 1, 16.0, "en", false, false, false, null, listOf(MadeUpSource(address)), null))
 
-    fun until(what: String, seconds: Int = 20, test: () -> Boolean) {
-        repeat(seconds * 20) { if (test()) return println("ok: $what"); Thread.sleep(50) }
-        error("never happened: $what")
-    }
     val media = Media(anime = Anime(totalEpisodes = 3), id = ID, name = "Made Up Band", nameRomaji = "Made Up Band", userPreferredName = "Made Up Band", isAdult = false).apply { banner = "$address/banner.png" }
     PrefManager.getAllCustomValsForMedia("").keys.filter { "$ID" in it }.forEach(PrefManager::removeCustomVal)
     PrefManager.setVal(PrefName.AskIndividualPlayer, false)
@@ -201,6 +197,11 @@ fun player(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     state.back()
     server.stop(0)
     println("the player works from the list to the next episode")
+}
+
+internal fun until(what: String, seconds: Int = 20, test: () -> Boolean) {
+    repeat(seconds * 20) { if (test()) return println("ok: $what"); Thread.sleep(50) }
+    error("never happened: $what")
 }
 
 internal fun ffmpeg(vararg words: String) {

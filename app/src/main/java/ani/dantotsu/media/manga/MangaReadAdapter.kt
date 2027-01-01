@@ -14,7 +14,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.LinearLayout
 import androidx.core.content.ContextCompat.getString
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.isGone
@@ -27,8 +26,8 @@ import ani.dantotsu.loadImage
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.MediaDetailsActivity
 import ani.dantotsu.media.MediaNameAdapter
-import ani.dantotsu.media.manga.mangareader.readOnce
 import ani.dantotsu.media.SourceSearchDialogFragment
+import ani.dantotsu.media.anime.EpisodeProgress
 import ani.dantotsu.media.anime.handleProgress
 import ani.dantotsu.openSettings
 import ani.dantotsu.parsers.DynamicMangaParser
@@ -259,38 +258,12 @@ class MangaReadAdapter(
                         chapter.value.scanlator !in hiddenScanlators
                     }
                 }
-                val anilistEp = (media.userProgress ?: 0).plus(1)
-                val appEp = PrefManager.getNullableCustomVal(
-                    "${media.id}_current_chp",
-                    null,
-                    String::class.java
-                )?.let { MediaNameAdapter.findChapterNumber(it)?.toInt() ?: it.toIntOrNull() }
-                    ?: PrefManager.getNullableCustomVal("${media.id}_current_chp_num", null, String::class.java)?.toIntOrNull()
-                    ?: 1
-
-                val maxAvailableChapter = filteredChapters.values.maxOfOrNull {
-                    MediaNameAdapter.findChapterNumber(it.number) ?: 0f
-                } ?: filteredChapters.size.toFloat()
-
-                // If user progress already completed all available chapters, hide continue button
-                if (media.userProgress != null && media.userProgress!!.toFloat() >= maxAvailableChapter && (media.userProgress ?: 0) >= appEp) {
-                    binding.sourceContinue.visibility = View.GONE
-                    binding.sourceProgressBar.visibility = View.GONE
-                    replayLast(filteredChapters.values)
-                    return
-                }
-
-                // One version of each chapter, from the group that was read last.
-                val saved = PrefManager.getNullableCustomVal("${media.id}_current_chp", null, String::class.java)
-                val toRead = filteredChapters.values.toList().let { all ->
-                    all.readOnce(MediaNameAdapter.findSaved(saved, all, { it.number }, MediaNameAdapter::findChapterNumber))
-                }
-                val targetChpNum = (if (anilistEp > appEp) anilistEp else appEp).toFloat()
-
-                var continueChap = toRead.find { ch ->
-                    val num = MediaNameAdapter.findChapterNumber(ch.number)
-                    num != null && (num == targetChpNum || num.toInt() == targetChpNum.toInt())
-                } ?: toRead.elementAtOrNull(targetChpNum.toInt() - 1)
+                val continueChap = ContinueChapter.find(
+                    filteredChapters.values.toList(),
+                    media.userProgress,
+                    PrefManager.getNullableCustomVal("${media.id}_current_chp", null, String::class.java),
+                    PrefManager.getNullableCustomVal("${media.id}_current_chp_num", null, String::class.java),
+                ) { EpisodeProgress.share(media.id, it) }
 
                 if (continueChap != null) {
                     handleProgress(
@@ -300,45 +273,21 @@ class MangaReadAdapter(
                         media.id,
                         continueChap.number
                     )
-                    val progressWeight = (binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams).weight
-                    if (progressWeight > 0.8f) {
-                        val currIdx = toRead.indexOf(continueChap)
-                        if (currIdx != -1 && currIdx + 1 < toRead.size) {
-                            continueChap = toRead[currIdx + 1]
-                            handleProgress(
-                                binding.itemMediaProgressCont,
-                                binding.itemMediaProgress,
-                                binding.itemMediaProgressEmpty,
-                                media.id,
-                                continueChap.number
-                            )
-                        } else {
-                            continueChap = null
-                        }
+                    binding.sourceContinue.visibility = View.VISIBLE
+                    binding.itemMediaImage.loadImage(media.banner ?: media.cover)
+                    binding.mediaSourceContinueText.text =
+                        binding.root.context.getString(
+                            R.string.continue_chapter,
+                            continueChap.number,
+                            // many sources put the whole name in both
+                            continueChap.title?.takeIf { it != continueChap.number }.orEmpty()
+                        ).trim()
+                    binding.sourceContinue.setOnClickListener {
+                        fragment.onMangaChapterClick(continueChap)
                     }
-
-                    if (continueChap != null) {
-                        binding.sourceContinue.visibility = View.VISIBLE
-                        binding.itemMediaImage.loadImage(media.banner ?: media.cover)
-                        binding.mediaSourceContinueText.text =
-                            binding.root.context.getString(
-                                R.string.continue_chapter,
-                                continueChap.number,
-                                // many sources put the whole name in both
-                                continueChap.title?.takeIf { it != continueChap.number }.orEmpty()
-                            ).trim()
-                        binding.sourceContinue.setOnClickListener {
-                            fragment.onMangaChapterClick(continueChap)
-                        }
-                        if (fragment.continueEp) {
-                            if ((binding.itemMediaProgress.layoutParams as LinearLayout.LayoutParams).weight < 0.8f) {
-                                binding.sourceContinue.performClick()
-                                fragment.continueEp = false
-                            }
-                        }
-                    } else {
-                        binding.sourceContinue.visibility = View.GONE
-                        replayLast(filteredChapters.values)
+                    if (fragment.continueEp) {
+                        binding.sourceContinue.performClick()
+                        fragment.continueEp = false
                     }
                 } else {
                     binding.sourceContinue.visibility = View.GONE

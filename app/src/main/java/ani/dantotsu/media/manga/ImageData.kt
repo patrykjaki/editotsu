@@ -5,13 +5,8 @@ import android.graphics.BitmapFactory
 import ani.dantotsu.media.manga.mangareader.BaseImageAdapter
 import ani.dantotsu.media.manga.mangareader.MAX_PAGE_DIMENSION
 import ani.dantotsu.media.manga.mangareader.pageInSampleSize
-import ani.dantotsu.util.Logger
-import ani.dantotsu.util.createDataSaver
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 
 data class ImageData(
@@ -29,44 +24,8 @@ data class ImageData(
         page: Page,
         httpSource: HttpSource
     ): Bitmap? {
-        return withContext(Dispatchers.IO) {
-            try {
-                val dataSaver = createDataSaver()
-                val originalUrl = page.imageUrl
-                val compressedUrl = dataSaver.compress(originalUrl ?: "")
-
-                if (compressedUrl != originalUrl) {
-                    val saved = try {
-                        page.imageUrl = compressedUrl
-                        fetchPage(page, httpSource, "DataSaver")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Logger.log("DataSaver failed, falling back to original: ${e.message}")
-                        null
-                    } finally {
-                        page.imageUrl = originalUrl
-                    }
-                    if (saved != null) return@withContext saved
-                    Logger.log("DataSaver failed or was blocked; falling back to the original URL")
-                }
-
-                fetchPage(page, httpSource, "Page")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Logger.log("MangaCache image fetch error: ${e.message}")
-                null
-            }
-        }
+        return fetchPage(page, httpSource, ::decodePageBytes)
     }
-
-    private suspend fun fetchPage(page: Page, httpSource: HttpSource, label: String): Bitmap? =
-        httpSource.getImage(page).use { response ->
-            Logger.log("$label response: ${response.code} - ${response.message}")
-            if (!response.isSuccessful) return@use null
-            decodePageBytes(response.body.bytes())
-        }
 }
 
 /**

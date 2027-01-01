@@ -139,7 +139,7 @@ private fun open(app: Application, plain: Boolean): Session {
     var narrow = false
     window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
         onApply { narrow = true; frame.split.setCollapsed(true); frame.split.setShowContent(true) }
-        onUnapply { narrow = false; frame.split.setCollapsed(state.onVideo) }
+        onUnapply { narrow = false; frame.split.setCollapsed(state.alone) }
     })
 
     window.onNotify("is-active") { page.inFront = window.isActive() }
@@ -151,7 +151,7 @@ private fun open(app: Application, plain: Boolean): Session {
     var lastVideo = false
     var lastFull = false
     page.widget.addTickCallback { _, _ ->
-        val onVideo = state.onVideo
+        val onVideo = state.alone
         if (onVideo != lastVideo) {
             lastVideo = onVideo
             frame.split.setCollapsed(narrow || onVideo)
@@ -180,6 +180,7 @@ private fun open(app: Application, plain: Boolean): Session {
             }
         }
         state.watching?.close()
+        state.reading?.close()
         windowSystem.keepAwake(false)
         page.close()
         scope.cancel()

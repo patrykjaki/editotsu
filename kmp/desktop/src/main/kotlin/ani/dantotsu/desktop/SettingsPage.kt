@@ -76,6 +76,7 @@ import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.settings.screens.PlayerScreen
+import ani.dantotsu.settings.screens.ReaderScreen
 import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 
@@ -84,6 +85,7 @@ enum class Part(val label: Int, val icon: ImageVector) {
     APPEARANCE(R.string.settings_appearance, Icons.Palette),
     HOME(R.string.home, Icons.Home),
     PLAYER(R.string.settings_player, Icons.Play),
+    READER(R.string.settings_reading, Icons.TwoPages),
     EXTENSIONS(R.string.extensions, Icons.Extension),
     SOURCES(R.string.settings_sources, Icons.Source),
     ACCOUNT(R.string.settings_section_account, Icons.Person),
@@ -152,6 +154,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.APPEARANCE -> Appearance(state)
             Part.HOME -> ArrangePart(state)
             Part.PLAYER -> SettingRows(PlayerScreen)
+            Part.READER -> SettingRows(ReaderScreen)
             Part.EXTENSIONS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)
             Part.ACCOUNT -> AccountPart(state)

@@ -1,31 +1,31 @@
 package ani.dantotsu.media.anime
 
 import ani.dantotsu.FileUrl
-import ani.dantotsu.media.DefaultLanguage
-import ani.dantotsu.media.EpisodeOrder
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.MediaNameAdapter
 import ani.dantotsu.media.Selected
-import ani.dantotsu.media.SelectedSource
+import ani.dantotsu.media.SourceChoice
+import ani.dantotsu.media.SourcedTitle
+import ani.dantotsu.media.SourceSearch
 import ani.dantotsu.media.anime.selector.EpisodeStreamCarryOver
 import ani.dantotsu.media.anime.selector.RememberedSelectionPolicy
 import ani.dantotsu.media.anime.selector.SelectedFamilyStore
 import ani.dantotsu.media.anime.selector.SelectedKeyStore
 import ani.dantotsu.others.Jikan
 import ani.dantotsu.others.Kitsu
+import ani.dantotsu.parsers.AnimeParser
 import ani.dantotsu.parsers.AnimeSources
+import ani.dantotsu.parsers.BaseParser
 import ani.dantotsu.parsers.DynamicAnimeParser
 import ani.dantotsu.parsers.ShowResponse
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.util.Logger
 import eu.kanade.tachiyomi.animesource.model.SAnime
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * The episodes of one anime: from the chosen extension, with the titles, stories and pictures others know. Until an extension has
  * answered, or without one, they are the episodes that are known to be out. Follows the Android app's watch page.
  */
-class WatchTitle(val media: Media, private val scope: CoroutineScope) {
+class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(media, scope, AnimeSources) {
     /** One episode as a page shows it. [playable] when an extension has it. */
     data class Shown(
         val key: String, val number: String, val title: String, val story: String?, val picture: FileUrl?, val date: String?, val rating: String?,
@@ -44,21 +44,14 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
         val count = MediaNameAdapter.findEpisodeNumber(number) ?: number.toFloatOrNull() ?: 9999f
     }
 
-    enum class Search { NONE, RUNNING, FOUND, NOTHING, FAILED }
-
-    /** [match] is what the source calls the title. [dub] is null where a source doesn't keep dubbed episodes apart. */
-    data class State(
-        val sources: List<String> = emptyList(), val source: Int = 0, val languages: List<String> = emptyList(), val language: Int = 0,
-        val dub: Boolean? = null, val search: Search = Search.NONE, val match: String? = null, val newestFirst: Boolean = false,
-        val episodes: List<Shown> = emptyList(), val asking: Boolean = true,
-    )
+    data class State(val from: SourceChoice = SourceChoice(), val episodes: List<Shown> = emptyList(), val asking: Boolean = true)
 
     private val now = MutableStateFlow(State())
     val state: StateFlow<State> = now
+    override val from get() = now.value.from
+    override fun change(by: (SourceChoice) -> SourceChoice) = now.update { it.copy(from = by(it.from)) }
 
     private val anime = checkNotNull(media.anime)
-    private var loading: Job? = null
-    private var found: Map<String, Episode>? = null
     private var listed: Map<String, Episode> = emptyMap()
 
     /** The episode itself, with the streams that were loaded into it. */
@@ -95,121 +88,46 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
         null
     }
 
-    internal fun selected(): Selected = PrefManager.getNullableCustomVal("Selected-${media.id}", null, Selected::class.java)
-        ?: Selected(langIndex = DefaultLanguage.of(AnimeSources[0]), preferDub = PrefManager.getVal(PrefName.SettingsPreferDub))
+    override fun firstChoice() = super.firstChoice().apply { preferDub = PrefManager.getVal(PrefName.SettingsPreferDub) }
 
-    internal fun save(selected: Selected) {
-        media.selected = selected
-        PrefManager.setCustomVal("Selected-${media.id}", selected)
-        SelectedSource.nameFor(selected.sourceIndex, AnimeSources.names, listReady = true)?.let { PrefManager.setCustomVal("${SelectedSource.KEY}${media.id}", it) }
-    }
-
-    private var loadedWith: Any? = null
-
-    /** Asks the source the first time, and again when [extensions] came or went. */
-    fun follow(extensions: Any) {
-        if (loadedWith == extensions) return
-        loadedWith = extensions
-        load()
-    }
-
-    /** Asks the chosen source. */
-    fun load(again: Boolean = false) {
-        if (media.isUnlinkedPlayback()) {
-            found = anime.episodes
-            now.update { it.copy(search = Search.FOUND, asking = false) }
-            return show()
-        }
-        val names = AnimeSources.names
-        val order = EpisodeOrder.of(media.id, selected().recyclerReversed)
-        loading?.cancel()
-        if (names.isEmpty()) {
-            found = null
-            now.update { State(newestFirst = order, asking = it.asking) }
-            return show()
-        }
-        val saved = PrefManager.getNullableCustomVal("${SelectedSource.KEY}${media.id}", null, String::class.java)
-        val selected = selected().apply { sourceIndex = SelectedSource.resolve(saved, sourceIndex, names).takeIf { it in names.indices } ?: 0 }
-        // The first choice is made for the title here; nothing is written before somebody chooses.
-        if (SelectedSource.isUnnamed(saved) && selected.langIndex == 0) selected.langIndex = DefaultLanguage.of(AnimeSources[selected.sourceIndex])
-        media.selected = selected
-        val parser = AnimeSources[selected.sourceIndex]
+    override fun prepare(parser: BaseParser?, selected: Selected) {
         (parser as? DynamicAnimeParser)?.sourceLanguage = selected.langIndex
-        parser.selectDub = selected.preferDub
-        found = null
-        now.update { it.copy(
-            sources = names, source = selected.sourceIndex, languages = languages(parser), language = selected.langIndex, dub = selected.preferDub.takeIf { parser.isDubAvailableSeparately() },
-            search = Search.RUNNING, match = null, newestFirst = order,
-        ) }
-        show()
-        loading = scope.launch(Dispatchers.IO) {
-            val source = selected.sourceIndex
-            val episodes = AnimeSources.loadEpisodesFromMedia(source, media, if (again) null else { kept -> found = kept; show() })
-            arrived(source, episodes)
-        }
+        (parser as? AnimeParser)?.selectDub = selected.preferDub
     }
 
-    private suspend fun arrived(source: Int, episodes: MutableMap<String, Episode>) {
-        val parser = AnimeSources[source]
-        EpisodeStreamCarryOver.carryAll(found, episodes)
-        found = episodes.ifEmpty { null }
-        anime.episodes = found?.toMutableMap()
-        now.update { it.copy(
-            search = if (episodes.isNotEmpty()) Search.FOUND else if (parser.searchFailed) Search.FAILED else Search.NOTHING,
-            match = parser.loadSavedShowResponse(media.id)?.name,
-            dub = media.selected?.preferDub.takeIf { parser.isDubAvailableSeparately() },
-        ) }
+    override fun dub(parser: BaseParser?, selected: Selected?) = selected?.preferDub.takeIf { (parser as? AnimeParser)?.isDubAvailableSeparately() == true }
+
+    override fun load(again: Boolean) {
+        if (!media.isUnlinkedPlayback()) return super.load(again)
+        found = anime.episodes
+        now.update { it.copy(from = it.from.copy(search = SourceSearch.FOUND), asking = false) }
         show()
     }
 
-    fun chooseSource(index: Int) {
-        val selected = selected()
-        val before = now.value.source
-        if (before != index) selected.langIndex = DefaultLanguage.of(AnimeSources[index])
-        selected.sourceIndex = index
-        selected.server = null
-        save(selected)
-        if (RememberedSelectionPolicy.clearsMemoryOnSourceChange(before, index)) {
-            SelectedKeyStore.save(media.id, null)
-            SelectedFamilyStore.save(media.id, null)
-        }
-        load()
+    override suspend fun ask(source: Int, kept: ((Map<String, Episode>) -> Unit)?) = AnimeSources.loadEpisodesFromMedia(source, media, kept)
+
+    override suspend fun pick(source: Int, show: ShowResponse): MutableMap<String, Episode> {
+        if (show.sAnime == null) show.sAnime = SAnime.create().apply { url = show.link; title = show.name; thumbnail_url = show.coverUrl.url }
+        return AnimeSources.pickShow(source, media.id, show)
     }
 
-    fun chooseLanguage(index: Int) {
-        save(selected().apply { sourceIndex = now.value.source; langIndex = index })
-        load(again = true)
+    override suspend fun search(source: Int, words: String) = AnimeSources[source].search(words)
+
+    override fun take(new: MutableMap<String, Episode>) {
+        EpisodeStreamCarryOver.carryAll(found, new)
+        anime.episodes = new.ifEmpty { null }?.toMutableMap()
+    }
+
+    override fun sourceChanged(before: Int, now: Int) {
+        if (!RememberedSelectionPolicy.clearsMemoryOnSourceChange(before, now)) return
+        SelectedKeyStore.save(media.id, null)
+        SelectedFamilyStore.save(media.id, null)
     }
 
     fun chooseDub(dub: Boolean) {
-        save(selected().apply { sourceIndex = now.value.source; preferDub = dub })
+        save(selected().apply { sourceIndex = from.source; preferDub = dub })
         load(again = true)
     }
-
-    fun turnAround() {
-        EpisodeOrder.choose(media.id, !now.value.newestFirst)
-        now.update { it.copy(newestFirst = !it.newestFirst) }
-        show()
-    }
-
-    /** What the source finds for [words]. Throws when it can't be reached. */
-    suspend fun search(words: String): List<ShowResponse> = AnimeSources[now.value.source].search(words)
-
-    /** [show] is the right title. */
-    fun correct(show: ShowResponse) {
-        loading?.cancel()
-        val source = now.value.source
-        if (show.sAnime == null) show.sAnime = SAnime.create().apply { url = show.link; title = show.name; thumbnail_url = show.coverUrl.url }
-        found = null
-        now.update { it.copy(search = Search.RUNNING, match = show.name) }
-        show()
-        loading = scope.launch(Dispatchers.IO) { arrived(source, AnimeSources.pickShow(source, media.id, show)) }
-    }
-
-    private fun languages(parser: Any): List<String> = (parser as? DynamicAnimeParser)?.extension?.sources?.map { source ->
-        val code = source.lang
-        if (code.isBlank() || code == "all" || code == "multi") "Multi" else Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH).ifBlank { code }
-    }.orEmpty()
 
     /** The ones that are out, as far as anybody tells. */
     private fun known(): Map<String, Episode> {
@@ -220,7 +138,7 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
     }
 
     @Synchronized
-    private fun show() {
+    override fun show() {
         val real = found
         val episodes = real ?: known()
         EpisodeMetadata.addTo(episodes, anime, kitsuWins = PrefManager.getVal<Int>(PrefName.EpisodeMetadataSource) == 0)
@@ -231,6 +149,6 @@ class WatchTitle(val media: Media, private val scope: CoroutineScope) {
             )
         }
         listed = episodes
-        now.update { it.copy(episodes = if (it.newestFirst) all.reversed() else all) }
+        now.update { it.copy(episodes = if (it.from.newestFirst) all.reversed() else all) }
     }
 }

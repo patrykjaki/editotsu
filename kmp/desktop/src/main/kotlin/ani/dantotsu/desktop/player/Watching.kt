@@ -28,6 +28,7 @@ import ani.dantotsu.media.anime.Skip
 import ani.dantotsu.media.anime.Stream
 import ani.dantotsu.media.anime.StreamList
 import ani.dantotsu.media.anime.SubtitlePick
+import ani.dantotsu.media.SourceSearch
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.media.anime.WatchedEpisode
 import ani.dantotsu.media.anime.nextup.UpNext
@@ -233,7 +234,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     val episode: WatchTitle.Shown? get() = titles.state.value.episodes.find { it.key == key }
     /** The episode as its source has it. */
     val playing: Episode? get() = now?.episode
-    val source: String get() = titles.state.value.let { it.sources.getOrNull(it.source).orEmpty() }
+    val source: String get() = titles.state.value.let { it.from.run { sources.getOrNull(source) }.orEmpty() }
     val speeds: List<Float> get() = now?.speeds.orEmpty()
 
     /** The part one is in, when it can be skipped. */
@@ -241,7 +242,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     /** The one before or after, without fillers when those are left out. */
     fun neighbour(step: Int): WatchTitle.Shown? {
-        val order = titles.state.value.let { if (it.newestFirst) it.episodes.reversed() else it.episodes }
+        val order = titles.state.value.let { if (it.from.newestFirst) it.episodes.reversed() else it.episodes }
         val at = order.indexOfFirst { it.key == key }
         if (at < 0) return null
         return if (step < 0) order.getOrNull(at - 1) else order.drop(at + 1).firstOrNull { !it.filler || !WatchedEpisode.skipsFiller }
@@ -288,19 +289,19 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         forgetVideo()
         titles.chooseSource(index)
         job = scope.launch {
-            val found = titles.state.first { it.source == index && it.search != WatchTitle.Search.RUNNING && (it.search != WatchTitle.Search.FOUND || it.episodes.any(WatchTitle.Shown::playable)) }
+            val found = titles.state.first { it.from.source == index && it.from.search != SourceSearch.RUNNING && (it.from.search != SourceSearch.FOUND || it.episodes.any(WatchTitle.Shown::playable)) }
             // Sources number their episodes in their own ways: "1", "01", "Episode 1".
             val same = found.episodes.filter { it.playable }.let { all -> all.find { it.key == key } ?: all.find { it.count == wanted } }
             when {
                 same != null -> open(same.key, choose = true)
-                found.search == WatchTitle.Search.FAILED -> fail(text(R.string.source_search_failed))
+                found.from.search == SourceSearch.FAILED -> fail(text(R.string.source_search_failed))
                 else -> fail(text(R.string.source_not_found))
             }
         }
     }
 
     /** Everything about this episode anew, also the source's own list where it has none yet. */
-    fun reload() = if (titles.episode(key) != null) open(key, choose = true) else chooseSource(titles.state.value.source)
+    fun reload() = if (titles.episode(key) != null) open(key, choose = true) else chooseSource(titles.state.value.from.source)
 
     private suspend fun list(episode: WatchedEpisode, show: (Phase.Choosing) -> Unit) {
         fun made(more: Boolean) = Phase.Choosing(streams.list(episode.episode), more)

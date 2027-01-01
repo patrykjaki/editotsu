@@ -37,7 +37,11 @@ import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.ListEdit
 import ani.dantotsu.media.InfoSection
+import ani.dantotsu.desktop.reader.Reading
 import ani.dantotsu.media.Media
+import ani.dantotsu.media.manga.MangaChapter
+import ani.dantotsu.media.manga.ReadTitle
+import ani.dantotsu.media.manga.ReadingRecord
 import ani.dantotsu.media.anime.player.PlayerButtons
 import ani.dantotsu.media.RankingSearch
 import ani.dantotsu.media.SearchFilterPolicy
@@ -114,6 +118,7 @@ sealed interface Opened {
         is Profile -> "profile $id"
         Settings -> "settings"
         is Watch -> "watch ${media.id}"
+        is Read -> "read ${media.id}"
     }
 
     /** [cover] names the pressed cover, which grows into the page; one title can be in several rows. */
@@ -125,6 +130,9 @@ sealed interface Opened {
 
     /** The player. What it plays is [AppState.watching]. */
     data class Watch(val media: Media) : Opened
+
+    /** The reader. What is read in it is [AppState.reading]. */
+    data class Read(val media: Media) : Opened
     data class Person(val character: Character) : Opened
     data class Staff(val author: Author) : Opened
     data class House(val studio: Studio) : Opened
@@ -290,6 +298,7 @@ class AppState(private val scope: CoroutineScope) {
     private var pinchEnds: Job? = null
 
     fun pinch(factor: Float) {
+        reading?.let { return it.zoom.by(factor) }
         zoom = (zoom * factor).coerceIn(0.7f, 1.8f)
         pinching = true
         pinchEnds?.cancel()
@@ -350,14 +359,49 @@ class AppState(private val scope: CoroutineScope) {
         fullBefore = fullScreen
         // Another file of the same torrent is the same title with another episode.
         if (media.isUnlinkedPlayback()) watched.remove(media.id)
-        watching = Watching(media, episodesOf(media), scope) {
-            mine[media.id]?.let { mine[media.id] = it.copy(status = media.userStatus ?: it.status, progress = media.userProgress ?: it.progress) }
-        }.also { it.open(episode, given = given) }
+        watching = Watching(media, episodesOf(media), scope) { progressSent(media) }.also { it.open(episode, given = given) }
         show(Opened.Watch(media))
     }
 
     /** The video has the window for itself. Before it, one chooses on a page like any other. */
     val onVideo get() = watching?.onVideo == true
+
+    private val read = HashMap<Int, ReadTitle>()
+
+    fun chaptersOf(media: Media): ReadTitle = read.getOrPut(media.id) { ReadTitle(media, scope) }
+
+    /** What is being read. It ends with the page. */
+    var reading by mutableStateOf<Reading?>(null)
+        private set
+
+    fun read(media: Media, chapter: MangaChapter) {
+        reading?.close()
+        fullBefore = fullScreen
+        reading = Reading(media, chaptersOf(media), scope) { progressSent(media) }.also { it.open(chapter) }
+        show(Opened.Read(media))
+    }
+
+    private fun progressSent(media: Media) {
+        mine[media.id]?.let { mine[media.id] = it.copy(status = media.userStatus ?: it.status, progress = media.userProgress ?: it.progress) }
+    }
+
+    /** Tells the lists that all chapters up to [number] were read. */
+    fun readUpTo(media: Media, number: Int) {
+        scope.launch {
+            ReadingRecord(media).tell(number) { snackString(it) }
+            progressSent(media)
+        }
+    }
+
+    /** Nothing but the video, or the pages of a manga, is in the window. */
+    val alone get() = onVideo || reading != null
+
+    private fun stopReading() {
+        if (reading == null || opened.any { it is Opened.Read }) return
+        reading?.close()
+        reading = null
+        fullScreen = fullBefore
+    }
 
     private fun stopWatching() {
         if (watching == null || opened.any { it is Opened.Watch }) return
@@ -430,6 +474,7 @@ class AppState(private val scope: CoroutineScope) {
         editing = null
         opened.clear()
         stopWatching()
+        stopReading()
         tab = new
         val load: Load<*>? = when (new) {
             Tab.HOME -> home
@@ -1019,16 +1064,17 @@ class AppState(private val scope: CoroutineScope) {
 
     /** False when there was nothing to go back from. */
     fun back(): Boolean {
-        // Out of full screen first, where the video brought the window there.
-        if (onVideo && fullScreen && !fullBefore) { fullScreen = false; return true }
-        return (opened.removeLastOrNull() != null).also { stopWatching() }
+        // Out of full screen first, where the video or the reader brought the window there.
+        if (alone && fullScreen && !fullBefore) { fullScreen = false; return true }
+        if (opened.lastOrNull() is Opened.Read && reading?.mayLeave() == false) return true
+        return (opened.removeLastOrNull() != null).also { stopWatching(); stopReading() }
     }
 
     /** Asks again for what is on screen. */
     fun refresh() {
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Genre, Opened.Settings, is Opened.Watch -> Unit
+            is Opened.Genre, Opened.Settings, is Opened.Watch, is Opened.Read -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)
             is Opened.House -> loadStudio(shown.studio)

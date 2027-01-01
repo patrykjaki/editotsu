@@ -75,12 +75,14 @@ private fun Page(state: AppState, opened: Opened.Title) {
     val full = (load as? Load.Done)?.value
     val sections = Section.entries.filter { when (it) {
         Section.EPISODES -> media.anime != null
+        Section.CHAPTERS -> media.manga != null && media.format != "NOVEL"
         Section.CAST -> InfoSection.CHARACTERS in state.titleParts || InfoSection.STAFF in state.titleParts
         Section.RELATED -> InfoSection.RELATIONS in state.titleParts || InfoSection.RECOMMENDED in state.titleParts
     } }
     val section = sections.getOrNull((state.sections[media.id] ?: 0).coerceIn(0, (sections.size - 1).coerceAtLeast(0)))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
+        val chapters = if (full != null && section == Section.CHAPTERS) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Banner(media.banner ?: media.cover, 360.dp, list) {
@@ -112,6 +114,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
             when (section) {
                 null -> Unit
                 Section.EPISODES -> episodes?.let { episodes(it) }
+                Section.CHAPTERS -> chapters?.let { chapters(it) }
                 Section.CAST -> item("cast") {
                     Column {
                         state.titleParts.forEach { part ->
@@ -138,7 +141,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
     }
 }
 
-private enum class Section(val label: Int) { EPISODES(R.string.eps), CAST(R.string.characters), RELATED(R.string.relations) }
+private enum class Section(val label: Int) { EPISODES(R.string.eps), CHAPTERS(R.string.chaps), CAST(R.string.characters), RELATED(R.string.relations) }
 
 @Composable
 fun Nothing() = Text(text(R.string.nothing_here), Modifier.padding(start = pageStart, end = pageEnd, top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -200,6 +203,25 @@ private fun goesOn(media: Media, state: AppState): WatchTitle.Shown? {
     return remember(now, progress) { titles.next(progress)?.let { key -> now.episodes.find { it.key == key && it.playable } } }
 }
 
+/** Goes on with the chapter that comes next, once an extension has it. */
+@Composable
+private fun ReadOn(media: Media, state: AppState) {
+    val titles = remember(media.id) { state.chaptersOf(media) }
+    val now by titles.state.collectAsState()
+    val progress = state.mine[media.id]?.progress ?: media.userProgress ?: 0
+    val next = remember(now, progress) { titles.next(progress) }
+    LaunchedEffect(next?.link) {
+        if (next == null || state.startsAlone != media.id) return@LaunchedEffect
+        state.startsAlone = null
+        state.read(media, next)
+    }
+    if (next == null) return
+    GlassButton({ state.read(media, next) }, main = true) {
+        Icon(Icons.Manga, contentDescription = null, Modifier.size(18.dp))
+        Text(text(R.string.continue_chapter, next.number, "").trim(), Modifier.widthIn(max = 320.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** Saikou's outlined button for the list. As wide as it needs, not as the page. */
 @Composable
 private fun ListButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
@@ -235,6 +257,7 @@ private fun Actions(media: Media, state: AppState) = FlowRow(Modifier.arrives(1)
             Text(text(R.string.continue_episode, episode.number, "", "").trim())
         }
     }
+    if (media.manga != null && media.format != "NOVEL") ReadOn(media, state)
     if (state.account != null && mine != null) {
         ListButton({ state.edit(media) }) {
             Icon(if (mine.status == null) Icons.Add else Icons.Edit, contentDescription = null, Modifier.size(18.dp))

@@ -61,6 +61,10 @@ object Icons {
     val Sort by icon("ic_round_sort_24", "sort")
     val MangaList by icon("ic_round_view_list_24")
 
+    val TwoPages by icon("ic_round_menu_book_24")
+    val Tiles by icon("ic_round_grid_view_24")
+    val Seen by icon("ic_round_remove_red_eye_24")
+    val Scroll by icon("ic_round_swipe_vertical_24")
     val Previous by icon("ic_round_skip_previous_24")
     val Next by icon("ic_round_skip_next_24")
     val Forward by icon("ic_round_fast_forward_24")
@@ -96,12 +100,14 @@ object Icons {
 
     /** With the same drawing and [name], two icons would be the same one, also where a system has a drawing of its own for each. */
     private fun icon(file: String, name: String = file) = lazy {
-        val drawing = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {
-            DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(checkNotNull(it) { "No icon $file" }).documentElement
-        }
+        val own = drawing(file)
+        // Another one's drawing, turned.
+        val turned = own.tagName == "rotate"
+        val drawing = if (turned) drawing(own.getAttribute("android:drawable").substringAfter('/')) else own
         fun size(name: String) = drawing.getAttribute("android:viewport$name").toFloat()
         val paths = drawing.getElementsByTagName("path")
         ImageVector.Builder(name, 24.dp, 24.dp, size("Width"), size("Height")).apply {
+            addGroup(rotate = if (turned) own.getAttribute("android:fromDegrees").toFloat() else 0f, pivotX = size("Width") / 2, pivotY = size("Height") / 2)
             repeat(paths.length) {
                 val path = paths.item(it) as Element
                 val line = path.getAttribute("android:strokeWidth").toFloatOrNull() ?: 0f
@@ -113,7 +119,12 @@ object Icons {
                     stroke = SolidColor(Color.Black).takeIf { line > 0 }, strokeLineWidth = line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
                 )
             }
+            clearGroup()
         }.build()
+    }
+
+    private fun drawing(file: String) = Icons::class.java.getResourceAsStream("/drawable/$file.xml").use {
+        DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(checkNotNull(it) { "No icon $file" }).documentElement
     }
 }
 

@@ -145,7 +145,7 @@ private fun Sources(watching: Watching, modifier: Modifier, scroll: Modifier) = 
     val phase = watching.phase
     // What was pressed needs a moment to start; the list stays there meanwhile.
     val titles by watching.titles.state.collectAsState()
-    var list by remember(watching.key, titles.source) { mutableStateOf<Phase.Choosing?>(null) }
+    var list by remember(watching.key, titles.from.source) { mutableStateOf<Phase.Choosing?>(null) }
     if (phase is Phase.Choosing) list = phase
     SourceHeader(watching, works = phase == Phase.Starting || (phase as? Phase.Choosing)?.more == true, again = watching::reload)
     Column(scroll.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {

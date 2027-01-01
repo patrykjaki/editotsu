@@ -120,7 +120,7 @@ fun main(args: Array<String>) {
         everyClassHolds(File(extensions, "translated"))
         exitProcess(0)
     }
-    val plays = mapOf("player" to ::player, "shares" to ::shares)[args.getOrNull(2)]
+    val plays = mapOf("player" to ::player, "shares" to ::shares, "reads" to ::reads)[args.getOrNull(2)]
     if (plays != null) {
         val problem = runCatching { plays(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
         exitProcess(if (problem.isSuccess) 0 else 1)
@@ -229,8 +229,8 @@ fun main(args: Array<String>) {
         args.getOrNull(3)?.takeIf { it.isNotEmpty() }?.let { apk ->
             println("added " + ani.dantotsu.extensions.Extensions.add(File(apk)))
             state.episodesOf(full).follow(ani.dantotsu.extensions.Extensions.anime.value)
-            repeat(60) { if (state.episodesOf(full).state.value.search == ani.dantotsu.media.anime.WatchTitle.Search.RUNNING) Thread.sleep(500) }
-            state.episodesOf(full).state.value.let { println("${it.search}, ${it.episodes.size} episodes, playable ${it.episodes.count { one -> one.playable }}, next ${state.episodesOf(full).next(4)}") }
+            repeat(60) { if (state.episodesOf(full).state.value.from.search == ani.dantotsu.media.SourceSearch.RUNNING) Thread.sleep(500) }
+            state.episodesOf(full).state.value.let { println("${it.from.search}, ${it.episodes.size} episodes, playable ${it.episodes.count { one -> one.playable }}, next ${state.episodesOf(full).next(4)}") }
             page("title-extension", band)
             state.change(look.copy(theme = "SAIKOU", mode = Look.LIGHT))
             page("title-narrow", band, 390, 1500, 16.dp)

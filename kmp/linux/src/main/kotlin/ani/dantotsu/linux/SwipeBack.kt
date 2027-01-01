@@ -66,9 +66,9 @@ fun Gestures(state: AppState, content: @Composable () -> Unit) {
         }
     }
     val pinch = rememberTransformableState { by, _, _ -> if (by != 1f) state.pinch(by) }
-    val page = state.opened.isNotEmpty() && !state.onVideo
+    val page = state.opened.isNotEmpty() && !state.alone
     Box(
-        Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1) }.transformable(pinch, canPan = { false }, enabled = !state.onVideo)
+        Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1) }.transformable(pinch, canPan = { false }, enabled = !state.alone || state.reading != null)
             .scrollable(scroll, Orientation.Horizontal, enabled = page, flingBehavior = letGo).nestedScroll(rows),
     ) { content() }
 }

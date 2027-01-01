@@ -50,6 +50,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import ani.dantotsu.R
 import ani.dantotsu.desktop.player.key as playerKey
+import ani.dantotsu.desktop.reader.key as readerKey
 import ani.dantotsu.extensions.AndroidLayer
 import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.extensions.Extensions
@@ -144,7 +145,7 @@ internal fun ApplicationScope.Editotsu() {
     )
     LaunchedEffect(place) {
         // Not each step of a resize, and neither the size of the whole screen nor that of a video.
-        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating && !state.fullScreen && !state.onVideo } }.collectLatest { size ->
+        snapshotFlow { place.size.takeIf { place.placement == WindowPlacement.Floating && !state.fullScreen && !state.alone } }.collectLatest { size ->
             delay(500)
             if (size == null || !size.isSpecified) return@collectLatest
             PrefManager.setCustomVal(WINDOW_WIDTH, size.width.value.toInt())
@@ -168,6 +169,7 @@ internal fun ApplicationScope.Editotsu() {
         onCloseRequest = {
             // It remembers how far one was.
             state.watching?.close()
+            state.reading?.close()
             exitApplication()
         },
         state = place,
@@ -190,7 +192,7 @@ internal fun ApplicationScope.Editotsu() {
                     else -> null
                 }
             }
-            state.watching?.playerKey(event, state) == true || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
+            state.watching?.playerKey(event, state) == true || state.reading?.readerKey(event, state) == true || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
         },
         onKeyEvent = { event ->
             focus?.step(event) == true

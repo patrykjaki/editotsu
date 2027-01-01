@@ -146,7 +146,7 @@ import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.MipmapMode
 import org.jetbrains.skia.Rect as SkiaRect
 
-private val EPISODES_WIDTH = 340.dp
+internal val EPISODES_WIDTH = 340.dp
 
 /** What the column beside the video shows. The sources come and go by themselves. */
 enum class Side { EPISODES, TRACKS }
@@ -155,7 +155,7 @@ enum class Side { EPISODES, TRACKS }
 private val ROOMY = 800.dp
 private const val SAID_MS = 900L
 private const val AXIS_MS = 200L
-private const val LEAVES_MS = 2_800L
+internal const val LEAVES_MS = 2_800L
 private const val TWICE_MS = 300L
 private const val HELD_MS = 450L
 
@@ -163,8 +163,8 @@ private const val HELD_MS = 450L
 private const val OFFERED_MS = 5_000L
 
 /** Over a video everything is white on dark, whatever the theme. */
-private val DIM = Color.Black.copy(alpha = 0.62f)
-private val FAINT = Color.White.copy(alpha = 0.16f)
+internal val DIM = Color.Black.copy(alpha = 0.62f)
+internal val FAINT = Color.White.copy(alpha = 0.16f)
 
 /** How much of the lower edge the controls cover. */
 private val CONTROLS_HEIGHT = 92.dp
@@ -253,7 +253,7 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
                         Text("${loudness.roundToInt()} %", color = Color.White, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                if (watching.asksToTrack) Question(watching, Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
+                if (watching.asksToTrack) Question(R.string.auto_update, Modifier.align(Alignment.TopCenter).padding(top = 64.dp), watching::answerTracking)
             }
         }
         if (open > 0f) Box(Modifier.align(Alignment.CenterEnd).offset { IntOffset(((1f - open) * EPISODES_WIDTH.toPx()).roundToInt(), 0) }.width(EPISODES_WIDTH).fillMaxHeight()) {
@@ -477,7 +477,7 @@ private fun Sound(watching: Watching) {
 }
 
 @Composable
-private fun Press(icon: ImageVector, name: Int, enabled: Boolean = true, on: Boolean = false, press: () -> Unit) = Pressed(Modifier.size(40.dp), enabled, on, press) {
+internal fun Press(icon: ImageVector, name: Int, enabled: Boolean = true, on: Boolean = false, press: () -> Unit) = Pressed(Modifier.size(40.dp), enabled, on, press) {
     // Another icon grows out of the one before.
     AnimatedContent(icon, transitionSpec = { fadeIn(fading()) + scaleIn(moving(), 0.5f) togetherWith fadeOut(fading()) + scaleOut(fading(), 0.5f) }) {
         Icon(it, text(name), Modifier.size(24.dp), tint = Color.White.copy(alpha = if (enabled) 1f else 0.35f))
@@ -486,7 +486,7 @@ private fun Press(icon: ImageVector, name: Int, enabled: Boolean = true, on: Boo
 
 /** It gives way while it is pressed and springs back, like everything in the app. */
 @Composable
-private fun Pressed(modifier: Modifier, enabled: Boolean = true, on: Boolean = false, press: () -> Unit, content: @Composable () -> Unit) {
+internal fun Pressed(modifier: Modifier, enabled: Boolean = true, on: Boolean = false, press: () -> Unit, content: @Composable () -> Unit) {
     val mouse = remember { MutableInteractionSource() }
     val over by mouse.collectIsHoveredAsState()
     val colors = MaterialTheme.colorScheme
@@ -580,15 +580,15 @@ internal fun Bar(value: Float, modifier: Modifier, hold: (Boolean) -> Unit = {},
 }
 
 @Composable
-private fun Question(watching: Watching, modifier: Modifier) = Row(modifier.clip(CAPSULE).background(DIM).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-    Text(text(R.string.auto_update), color = Color.White, style = MaterialTheme.typography.labelLarge)
-    Capsule(text(R.string.no), true, FAINT, Color.White) { watching.answerTracking(false) }
-    Capsule(text(R.string.yes), true, Color.White, Color.Black) { watching.answerTracking(true) }
+internal fun Question(words: Int, modifier: Modifier, answer: (Boolean) -> Unit) = Row(modifier.clip(CAPSULE).background(DIM).padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Text(text(words), color = Color.White, style = MaterialTheme.typography.labelLarge)
+    Capsule(text(R.string.no), true, FAINT, Color.White) { answer(false) }
+    Capsule(text(R.string.yes), true, Color.White, Color.Black) { answer(true) }
 }
 
 /** What lies over and beside a video is always dark, in the theme's colours. */
 @Composable
-private fun OnDark(state: AppState, content: @Composable () -> Unit) = MaterialTheme(remember(state.look, systemColour) { colours(state.look.theme, dark = true, black = false, systemColour) }, typography = MaterialTheme.typography) {
+internal fun OnDark(state: AppState, dark: Boolean = true, content: @Composable () -> Unit) = MaterialTheme(remember(state.look, systemColour, dark) { colours(state.look.theme, dark, black = false, systemColour) }, typography = MaterialTheme.typography) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
 }
 

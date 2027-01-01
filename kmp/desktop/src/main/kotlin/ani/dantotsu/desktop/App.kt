@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.media.Media
 import ani.dantotsu.desktop.player.PlayerPage
+import ani.dantotsu.desktop.reader.ReaderPage
 import ani.dantotsu.messages
 import ani.dantotsu.snackString
 import dev.chrisbanes.haze.hazeSource
@@ -110,8 +111,8 @@ fun App(state: AppState, systemSidebar: Boolean) {
     if (!LocalFluent.current) return Pages(state, systemSidebar, Modifier, wide = false)
     val window = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(window.base)) {
-        val sidebar = fluentSidebarWidth(maxWidth, state.onVideo, state.foldedSidebar)
-        val video = state.onVideo
+        val sidebar = fluentSidebarWidth(maxWidth, state.alone, state.foldedSidebar)
+        val video = state.alone
         val wide = sidebar > FLUENT_ICONS
         MaterialTheme(remember(window) { window.raised() }, typography = MaterialTheme.typography) {
             CompositionLocalProvider(LocalPageStart provides FLUENT_PAGE_START, LocalTopRoom provides TITLE_BAR) {
@@ -158,6 +159,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                             Opened.Settings -> SettingsPage(state)
                             // Kept by the page: while it leaves, the app has let go of it already.
                             is Opened.Watch -> remember { state.watching }?.let { PlayerPage(state, it) }
+                            is Opened.Read -> remember { state.reading }?.let { ReaderPage(state, it) }
                             null -> TabPage(state, shown.tab, ownField = !systemSidebar && !wide)
                         }
                     }
@@ -167,8 +169,8 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
     } }
     Box {
         if (!systemSidebar && !fluent) {
-            if (!state.onVideo) Sidebar(state, behindGlass)
-            if (state.opened.isNotEmpty() && !state.onVideo) BackButton(state, behindGlass)
+            if (!state.alone) Sidebar(state, behindGlass)
+            if (state.opened.isNotEmpty() && !state.alone) BackButton(state, behindGlass)
         }
         state.editing?.let { media ->
             val known = state.details[media.id]

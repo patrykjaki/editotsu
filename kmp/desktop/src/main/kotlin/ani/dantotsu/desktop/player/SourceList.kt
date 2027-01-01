@@ -57,13 +57,13 @@ internal fun SourceHeader(watching: Watching, works: Boolean, again: (() -> Unit
         Text(text(if (watching.isOwnFile) R.string.manual_torrent_server_name else R.string.select_source), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         val now by watching.titles.state.collectAsState()
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-        if (!watching.isOwnFile) Choices(now.sources, now.source, { if (it != now.source) watching.chooseSource(it) }) { open ->
+        if (!watching.isOwnFile) Choices(now.from.sources, now.from.source, { if (it != now.from.source) watching.chooseSource(it) }) { open ->
             Row(
-                Modifier.offset(x = (-6).dp).clip(cardShape(6.dp)).clickable(now.sources.size > 1, text(R.string.picker_change_source), Role.DropdownList, onClick = open).padding(start = 6.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
+                Modifier.offset(x = (-6).dp).clip(cardShape(6.dp)).clickable(now.from.sources.size > 1, text(R.string.picker_change_source), Role.DropdownList, onClick = open).padding(start = 6.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(watching.source, color = quiet, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (now.sources.size > 1) Icon(Icons.Down, contentDescription = null, Modifier.size(18.dp), tint = quiet)
+                if (now.from.sources.size > 1) Icon(Icons.Down, contentDescription = null, Modifier.size(18.dp), tint = quiet)
             }
         }
     }

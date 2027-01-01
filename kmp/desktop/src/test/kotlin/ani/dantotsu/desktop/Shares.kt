@@ -104,10 +104,6 @@ fun shares(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     val found = Extensions::class.java.getDeclaredField("animeFound").apply { isAccessible = true }.get(Extensions) as MutableStateFlow<List<AnimeExtension.Installed>>
     found.value = listOf(AnimeExtension.Installed("Made up shares", "made.up.shares", "16.1", 1, 16.0, "en", false, false, false, null, listOf(Shared(listOf("[Garage] Made Up Band - 01 (1080p) [300 MB] 12 seeders" to magnet(1), "[Studio] Made Up Band - 02 (1080p) [300 MB] 3 seeders" to magnet(2)))), null))
 
-    fun until(what: String, seconds: Int = 20, test: () -> Boolean) {
-        repeat(seconds * 20) { if (test()) return println("ok: $what"); Thread.sleep(50) }
-        error("never happened: $what")
-    }
     val media = Media(anime = Anime(totalEpisodes = 2), id = TITLE, name = "Made Up Band", nameRomaji = "Made Up Band", userPreferredName = "Made Up Band", isAdult = false)
     PrefManager.getAllCustomValsForMedia("").keys.filter { "$TITLE" in it }.forEach(PrefManager::removeCustomVal)
     PrefManager.setVal(PrefName.AskIndividualPlayer, false)

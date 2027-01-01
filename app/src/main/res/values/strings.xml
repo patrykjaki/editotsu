@@ -1600,6 +1600,9 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="one_hand_zoom_info">Double-tap and hold, then drag up or down to zoom smoothly</string>
     <string name="auto_scroll">Auto-scroll</string>
     <string name="auto_scroll_speed">Auto-scroll speed</string>
+    <string name="reader_pages">Pages</string>
+    <string name="reader_shift_pages">Single first page</string>
+    <string name="crop_borders_threshold">Crop sensitivity</string>
     <string name="reader_bg_color">Reader background</string>
     <string name="reader_bg_auto">Auto</string>
     <string name="reader_bg_black">Black</string>
@@ -1842,7 +1845,7 @@ Non quae tempore quo provident laudantium qui illo dolor vel quia dolor et exerc
     <string name="no_local_subtitles_desc">Tap \'Import Subtitle\' above to load a subtitle file from your storage</string>
     <string name="other_server_subs">Other servers for ep</string>
     <string name="embedded_stream_subs">Embedded video tracks</string>
-    <string name="subtitle_failed">Couldn\'t load the subtitle</string>
+    <string name="subtitle_failed">Couldn\'t load subtitles</string>
     <string name="searching_subtitles">Searching subtitles…</string>
     <string name="delete_subtitle">Delete</string>
 
