@@ -75,6 +75,7 @@ private object Turns : CoroutineDispatcher() {
 fun main(args: Array<String>) {
     val to = File(args[0]).apply { mkdirs() }
     AndroidLayer.start(File(args[1]))
+    PrefManager.setCustomVal("desktop_first_start_done", true)
     val state = AppState(CoroutineScope(SupervisorJob() + Dispatchers.Default))
     check(state.account == null)
     val look = Look("OCEAN", Look.DARK, black = false)

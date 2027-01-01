@@ -97,7 +97,7 @@ fun shares(to: File, state: AppState, draw: (String, Int, Int, @Composable () ->
     }
     val other = SessionManager().apply { start(SessionParams(off)); download(info, folder.parentFile) }
     val hash = info.infoHash().toHex()
-    val files = (0 until info.numFiles()).associateBy { info.files().filePath(it).substringAfterLast('/') }
+    val files = (0 until info.numFiles()).associateBy { File(info.files().filePath(it)).name }
     fun magnet(number: Int) = "magnet:?xt=urn:btih:$hash&dn=Made+Up+Band&x.pe=127.0.0.1:18765&index=${files.getValue("Made Up Band - 0$number.mkv")}"
 
     @Suppress("UNCHECKED_CAST")
