@@ -8,3 +8,12 @@ Terminal=false
 Categories=AudioVideo;Video;Network;
 MimeType=x-scheme-handler/editotsu;x-scheme-handler/dantotsu;x-scheme-handler/aniyomi;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;
 StartupWMClass=ani.editotsu.desktop
+Actions=search;alerts;
+
+[Desktop Action search]
+Name=Search
+Exec=editotsu --search
+
+[Desktop Action alerts]
+Name=Alerts
+Exec=editotsu editotsu://alerts

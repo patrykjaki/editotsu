@@ -49,7 +49,7 @@ private const val USUAL_DPI = 96 * 1024
 
 private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", "tachiyomi://", "mihon://")
 
-/** Editotsu for Linux: a native libadwaita window around the shared Compose pages. `--plain` draws without the GPU. */
+/** Editotsu for Linux: a native libadwaita window around the shared Compose pages. `--plain` draws without the GPU, `--search` begins in the search field. */
 fun main(args: Array<String>) {
     // Java's own windows aren't used, and looking for them needs X11.
     System.setProperty("java.awt.headless", "true")
@@ -81,6 +81,7 @@ fun main(args: Array<String>) {
         // Login links carry the token in the fragment: never log or print them.
         if (link != null) active.state.follow(link)
         active.window.present()
+        if ("--search" in raw) active.window.activateAction("search", null)
         // The second start waits for this. Without it that is until Java clears the command away.
         cmd?.done()
         0
