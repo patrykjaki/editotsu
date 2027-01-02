@@ -58,8 +58,6 @@ import ani.dantotsu.desktop.player.PlayerPage
 import ani.dantotsu.desktop.reader.ReaderPage
 import ani.dantotsu.messages
 import ani.dantotsu.snackString
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -140,11 +138,9 @@ fun App(state: AppState, systemSidebar: Boolean) {
 @Composable
 private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize().noticesKeys(), color = MaterialTheme.colorScheme.surface) { Shrinks {
     val fluent = LocalFluent.current
-    val behindGlass = rememberHazeState()
     val calm = LocalCalm.current
-    val pictures = rememberHazeState()
-    Box(if (systemSidebar) Modifier else Modifier.hazeSource(behindGlass)) { Zooms(state.zoom) {
-        Glow(state.artwork, Modifier.hazeSource(pictures))
+    Box { Zooms(state.zoom) {
+        Glow(state.artwork)
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             // Keeps where a page was scrolled to while another is open over it.
             val pages = rememberSaveableStateHolder()
@@ -157,7 +153,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 },
                 contentKey = { it.key },
             ) { shown ->
-                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalPictures provides pictures, LocalApp provides state) {
+                CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalApp provides state) {
                     pages.SaveableStateProvider(shown.key) {
                         when (val opened = shown.opened) {
                             is Opened.Title -> TitlePage(state, opened)
@@ -184,8 +180,8 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
             if (state.accountTrayOpen) {
                 Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.accountTrayOpen = false })
             }
-            if (!state.alone) Sidebar(state, behindGlass)
-            if (state.opened.isNotEmpty() && !state.alone) BackButton(state, behindGlass)
+            if (!state.alone) Sidebar(state)
+            if (state.opened.isNotEmpty() && !state.alone) BackButton(state)
         }
         if (state.confirmingSignOut) SignOutConfirmSheet(state)
         state.editing?.let { media ->

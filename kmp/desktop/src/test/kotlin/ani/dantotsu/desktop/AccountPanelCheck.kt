@@ -19,8 +19,6 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.settings.AppMode
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
 internal fun accountPanelPreview(to: File, work: File, state: AppState) {
@@ -64,25 +62,22 @@ internal fun accountPanelPreview(to: File, work: File, state: AppState) {
         state.change(modeLook)
         // Normal window, Mac and Linux
         render("tray-mac-$tag", modeLook, "mac", 960, 740) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
         }
         render("tray-linux-$tag", modeLook, "linux", 960, 740) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
         }
         // Smallest window (640x480) with all sidebar rows shown + tray open: rows must scroll, never overlap or clip tray
         render("tray-small-$tag", modeLook, "mac", 640, 480) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
         }
         // Privacy settings check (with Anilist.adult = true, verifying Incognito + Offline icons match tiles)

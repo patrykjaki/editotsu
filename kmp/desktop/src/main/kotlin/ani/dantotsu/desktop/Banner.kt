@@ -58,7 +58,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.shared.Drift
 import coil3.compose.rememberAsyncImagePainter
-import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.delay
@@ -75,7 +74,7 @@ fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composab
     Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
         val calm = LocalCalm.current
         // The picture itself fades, so the page's glow goes on under it.
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f).shadedForButtons()) { Drifting(
+        Box(Modifier.fillMaxSize().fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f).shadedForButtons()) { Drifting(
             address,
             Modifier.fillMaxSize().graphicsLayer {
                 if (!calm && list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.4f
@@ -208,8 +207,8 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
             }
         }
         if (titles.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
-            Arrow(Icons.Back, text(R.string.previous), hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
-            Arrow(Icons.Back, text(R.string.next), hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
+            Arrow(Icons.Back, text(R.string.previous), hovered, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
+            Arrow(Icons.Back, text(R.string.next), hovered, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }
     }
 }

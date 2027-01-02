@@ -154,7 +154,7 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     }
     // Where the system draws the frame, it is one of the window's own buttons.
     if (LocalFrame.current == null) Box(
-        Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).then(if (shown > 0.5f) Modifier.clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)) else Modifier.glass(LocalPictures.current)).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
+        Modifier.align(Alignment.TopEnd).padding(top = LocalTopRoom.current).padding(12.dp).size(36.dp).then(if (shown > 0.5f) Modifier.clip(controlShape).background(colors.onSurface.copy(alpha = 0.08f)) else Modifier.floating()).clickable(role = Role.Button) { state.panel.toggle(of) }, Alignment.Center,
     ) { Icon(if (of.symbol == PanelOf.HOME.symbol) Icons.SidePanel else Icons.Filter, title, Modifier.size(18.dp), tint = colors.onSurface) }
 }
 

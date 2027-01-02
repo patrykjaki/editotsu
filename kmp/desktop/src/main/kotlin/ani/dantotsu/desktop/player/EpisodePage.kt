@@ -45,12 +45,11 @@ import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.ArrowRow
 import ani.dantotsu.desktop.IconText
 import ani.dantotsu.desktop.Icons
-import ani.dantotsu.desktop.LocalPictures
 import ani.dantotsu.desktop.PAGE_END
 import ani.dantotsu.desktop.PAGE_TOP
 import ani.dantotsu.desktop.arrives
 import ani.dantotsu.desktop.cardShape
-import ani.dantotsu.desktop.glass
+import ani.dantotsu.desktop.floating
 import ani.dantotsu.desktop.pageStart
 import ani.dantotsu.desktop.picture
 import ani.dantotsu.desktop.shortDate
@@ -60,7 +59,6 @@ import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
-import dev.chrisbanes.haze.hazeSource
 
 private val SOURCES_WIDTH = 340.dp
 private val SIDE_BY_SIDE_FROM = 720.dp
@@ -75,7 +73,7 @@ internal fun EpisodePage(state: AppState, watching: Watching) {
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.surface)) {
         val wide = maxWidth - pageStart >= SIDE_BY_SIDE_FROM
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current)) {
+        Box(Modifier.fillMaxSize()) {
             AsyncImage(picture(episode?.picture?.url.takeIf { !hidden } ?: watching.media.banner ?: watching.media.cover, 1900, 1070), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             // The words stand at the left and below, so the picture is strongest at the top right.
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(colors.surface.copy(alpha = 0.92f), colors.surface.copy(alpha = 0.72f), colors.surface.copy(alpha = 0.3f)))))
@@ -91,7 +89,7 @@ internal fun EpisodePage(state: AppState, watching: Watching) {
             }
             Sources(
                 watching,
-                Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH).glass(LocalPictures.current, cardShape(18.dp), colors.surfaceContainerHigh.copy(alpha = 0.6f)),
+                Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH).floating(cardShape(18.dp)),
                 Modifier.verticalScroll(rememberScrollState()),
             )
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = PAGE_TOP)) {

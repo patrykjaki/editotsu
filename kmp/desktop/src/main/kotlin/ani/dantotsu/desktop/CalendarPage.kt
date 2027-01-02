@@ -179,8 +179,7 @@ internal fun Week(
                     val selected = at == chosen
                     val amount = filtered.getValue(date).size
                     val shape = cardShape(14.dp)
-                    // Glass takes too much from the picture behind it for the day that is chosen, as for a page's main button.
-                    Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.glass(LocalPictures.current, shape))
+                    Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.floating(shape))
                         .selectable(selected, role = Role.Tab) { scope.launch {
                             if (calm) pager.scrollToPage(at) else pager.animateScrollToPage(at)
                         } }.padding(vertical = 8.dp),

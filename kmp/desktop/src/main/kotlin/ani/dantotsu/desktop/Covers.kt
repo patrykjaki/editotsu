@@ -98,9 +98,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.launch
 
 /** The width of covers, as chosen in the settings. */
@@ -137,7 +134,6 @@ fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, not
 @Composable
 fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     val calm = LocalCalm.current
-    val behind = rememberHazeState()
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
     val hovered by mouse.collectIsHoveredAsState()
@@ -153,7 +149,7 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
     }
     Box(Modifier.hoverable(mouse)) {
         LazyRow(
-            besidePanel.hazeSource(behind).tells(hold) { it.x },
+            besidePanel.tells(hold) { it.x },
             row,
             contentPadding = PaddingValues(start = pageStart, end = PAGE_END, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -161,8 +157,8 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
         )
         fun page(direction: Int) = scope.launch { row.turn(direction, calm) }
         val middle = pictures / 2 - 16.dp
-        Arrow(Icons.Back, text(R.string.previous), hovered && row.canScrollBackward, behind, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
-        Arrow(Icons.Back, text(R.string.next), hovered && row.canScrollForward, behind, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
+        Arrow(Icons.Back, text(R.string.previous), hovered && row.canScrollBackward, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
+        Arrow(Icons.Back, text(R.string.next), hovered && row.canScrollForward, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
     }
 }
 
@@ -171,10 +167,10 @@ fun Heading(text: String) =
     Text(text, Modifier.padding(start = pageStart, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
 
 @Composable
-fun Arrow(icon: ImageVector, label: String, shown: Boolean, behind: HazeState, modifier: Modifier, turned: Boolean = false, onClick: () -> Unit) =
+fun Arrow(icon: ImageVector, label: String, shown: Boolean, modifier: Modifier, turned: Boolean = false, onClick: () -> Unit) =
     AnimatedVisibility(shown, modifier, fadeIn(fading()) + scaleIn(wobbling(), 0.4f), fadeOut(fading()) + scaleOut(fading(), 0.6f)) {
         val mouse = remember { MutableInteractionSource() }
-        Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).glass(behind).clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
+        Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).floating().clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
             Icon(icon, label, Modifier.size(18.dp).rotate(if (turned) 180f else 0f), tint = MaterialTheme.colorScheme.onSurface)
         }
     }

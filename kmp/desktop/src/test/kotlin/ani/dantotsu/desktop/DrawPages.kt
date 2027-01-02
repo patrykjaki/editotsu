@@ -1,6 +1,5 @@
 package ani.dantotsu.desktop
 
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.toPixelMap
 import ani.dantotsu.connections.anilist.AnilistMutations.PostResult
 import ani.dantotsu.util.MarkdownFormat
@@ -337,7 +336,7 @@ fun main(args: Array<String>) {
             state.change(look.copy(mode = mode))
             draw("day-artwork-$mode", 1100, 760, frames = 30) {
                 androidx.compose.foundation.layout.Box {
-                    Glow(covers[1], Modifier.hazeSource(LocalPictures.current))
+                    Glow(covers[1])
                     Week(shows, state, 0)
                 }
             }

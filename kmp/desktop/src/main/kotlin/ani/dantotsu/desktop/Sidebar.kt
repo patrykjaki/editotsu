@@ -42,17 +42,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.settings.AppMode
-import dev.chrisbanes.haze.HazeState
 
 val SIDEBAR_WIDTH = 220.dp
 private val SIDEBAR_GAP = 2.dp
 private val WINDOW_BUTTONS = 44.dp
 
 @Composable
-fun Sidebar(state: AppState, behind: HazeState) = Column(
+fun Sidebar(state: AppState) = Column(
     // Floating glass is Apple's. Elsewhere the sidebar is a part of the window, below its title bar.
     (if (LocalMac.current) Modifier.padding(8.dp).width(SIDEBAR_WIDTH - 16.dp).fillMaxHeight()
-        .glass(behind, RoundedCornerShape(18.dp))
+        .floating(RoundedCornerShape(18.dp))
         .padding(start = 10.dp, end = 10.dp, top = WINDOW_BUTTONS, bottom = 10.dp)
     else Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(MaterialTheme.colorScheme.surface).padding(8.dp))
         .selectableGroup(),
@@ -146,8 +145,8 @@ fun TabRows(state: AppState, height: Dp, gap: Dp, space: (Int) -> Dp = { 0.dp },
 }
 
 @Composable
-fun BackButton(state: AppState, behind: HazeState) = Box(
-    Modifier.padding(start = pageStart, top = 12.dp).size(36.dp).glass(behind)
+fun BackButton(state: AppState) = Box(
+    Modifier.padding(start = pageStart, top = 12.dp).size(36.dp).floating()
         .clickable(role = Role.Button) { state.back() },
     Alignment.Center,
 ) { Icon(Icons.Back, contentDescription = text(R.string.back), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface) }

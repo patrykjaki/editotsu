@@ -47,7 +47,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
     thisSystem(torrents(System.getProperty("os.name").lowercase().let { if ("mac" in it) "macos" else if ("win" in it) "windows" else "linux" }))
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
-    implementation("dev.chrisbanes.haze:haze-glass:2.3.0")
     // Google's own colour maths, for a theme out of one colour.
     implementation("com.materialkolor:material-color-utilities:6.1.0")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
