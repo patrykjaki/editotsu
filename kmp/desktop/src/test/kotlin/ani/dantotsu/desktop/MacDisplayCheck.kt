@@ -11,8 +11,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.io.File
+import ani.dantotsu.desktop.reader.*
 
 internal fun macDisplayCheck(to: File) {
+    val voices = voiceNames(listOf("River (English)    en_US    # Example", "Sky  pl_PL # Example", "unknown"))
+    check(voices == listOf("River (English)", "Sky"))
+    check(speechCommand(1.5f, voices.first()) == listOf("/usr/bin/say", "-v", voices.first(), "-r", "270"))
+    check(speechCommand(1f, "") == listOf("/usr/bin/say", "-r", "180"))
     for (dark in listOf(false, true)) {
         var flags by mutableIntStateOf(0)
         val scene = ImageComposeScene(640, 480, Density(1f), coroutineContext = Turns) {
@@ -24,6 +29,7 @@ internal fun macDisplayCheck(to: File) {
                         Text(text(ani.dantotsu.R.string.settings), style = MaterialTheme.typography.headlineSmall)
                         GlassButton({}) { Text(text(ani.dantotsu.R.string.downloads)) }
                         ThemeChoicesForCheck()
+                        Group { Line(text(ani.dantotsu.R.string.reader_tts), Icons.Aloud) { VoicePicker(voices, voices.first()) {} } }
                     }
                 }
             }

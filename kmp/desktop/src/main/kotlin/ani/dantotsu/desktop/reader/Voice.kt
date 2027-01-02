@@ -18,7 +18,7 @@ fun interface Voice {
             val name = System.getProperty("os.name").lowercase()
             fun there(program: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, program).canExecute() }
             when {
-                "mac" in name -> Program { listOf("/usr/bin/say", "-r", (WORDS_A_MINUTE * it).roundToInt().toString()) }
+                "mac" in name -> Program { speechCommand(it, selectedVoice()) }
                 "win" in name -> Program { listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", WINDOWS.replace("RATE", (log2(it) * 6).roundToInt().coerceIn(-10, 10).toString())) }
                 there("spd-say") -> Program { listOf("spd-say", "--wait", "--pipe-mode", "--rate", (log2(it) * 50).roundToInt().coerceIn(-100, 100).toString()) }
                 there("espeak-ng") -> Program { listOf("espeak-ng", "--stdin", "-s", (WORDS_A_MINUTE * it).roundToInt().toString()) }

@@ -263,7 +263,7 @@ private fun Strip(reading: Reading, wide: Dp, high: Dp) {
     val scope = rememberCoroutineScope()
     val quiet = remember { arrayOfNulls<Job>(1) }
     val zoom = reading.zoom
-    val moves = Modifier.fillMaxSize().pointerInput(list, reading, whole) {
+    val moves = Modifier.fillMaxSize().holdForPages(!reading.isVertical || zoom.isOn).pointerInput(list, reading, whole) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
