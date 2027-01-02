@@ -372,6 +372,8 @@ Section "Uninstall"
         ReadEnvStr $0 APPDATA
         ${If} $0 != ""
             RMDir /r "$0\${APP}"
+            ; The login is in the Credential Manager, named as in WindowsSecrets.kt.
+            System::Call 'advapi32::CredDeleteW(w "$0\${APP}/anilist_token", i 1, i 0)'
         ${EndIf}
     ${EndIf}
 SectionEnd

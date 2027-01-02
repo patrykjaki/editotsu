@@ -880,10 +880,13 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         show(known)
         suggesting = scope.launch {
             delay(TYPING_MS)
-            attempt { Anilist.query.searchAll(words) }?.let { found ->
+            // AniList says no for a moment when it was asked too often. Typing on ends the waiting.
+            repeat(SUGGEST_TRIES) {
+                val found = attempt { Anilist.query.searchAll(words) } ?: return@repeat delay(SUGGEST_AGAIN_MS)
                 // The answer knows more about a title than the rows do.
                 val fresh = (found.anime + found.manga).associateBy { it.id }
                 show(known.map { fresh[it.id] ?: it } + fresh.values)
+                return@launch
             }
         }
     }
@@ -1422,6 +1425,10 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L
+
+        /** How often suggestions are asked for, and how long between. */
+        private const val SUGGEST_TRIES = 4
+        private const val SUGGEST_AGAIN_MS = 5_000L
 
         /** Two genres pressed one after the other are one search. */
         const val FILTER_MS = 350L

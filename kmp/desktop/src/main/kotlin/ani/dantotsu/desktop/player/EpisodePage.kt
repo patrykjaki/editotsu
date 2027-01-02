@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,22 +50,22 @@ import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.ArrowRow
 import ani.dantotsu.desktop.IconText
 import ani.dantotsu.desktop.Icons
-import ani.dantotsu.desktop.LocalPictures
 import ani.dantotsu.desktop.PAGE_END
 import ani.dantotsu.desktop.PAGE_TOP
 import ani.dantotsu.desktop.arrives
 import ani.dantotsu.desktop.cardShape
-import ani.dantotsu.desktop.glass
+import ani.dantotsu.desktop.floating
 import ani.dantotsu.desktop.pageStart
 import ani.dantotsu.desktop.picture
+import ani.dantotsu.desktop.pictureBelow
 import ani.dantotsu.desktop.shortDate
+import ani.dantotsu.desktop.systemGlass
 import ani.dantotsu.desktop.text
 import ani.dantotsu.media.anime.EpisodeSpoilerShield
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import coil3.compose.AsyncImage
-import dev.chrisbanes.haze.hazeSource
 
 private val SOURCES_WIDTH = 340.dp
 private val SIDE_BY_SIDE_FROM = 720.dp
@@ -69,14 +74,30 @@ private val SIDE_BY_SIDE_FROM = 720.dp
 @Composable
 internal fun EpisodePage(state: AppState, watching: Watching) {
     val now by watching.titles.state.collectAsState()
-    val episode = now.episodes.find { it.key == watching.key }
+    var known by remember(watching.media.id) { mutableStateOf<WatchTitle.Shown?>(null) }
+    val episode = remember(now.episodes, watching.key) { stillKnown(now.episodes, watching.key, known) }
+    SideEffect { known = episode }
     val seen = state.mine[watching.media.id]?.progress ?: watching.media.userProgress ?: 0
     val hidden = episode != null && EpisodeSpoilerShield.shields(PrefManager.getVal(PrefName.HideEpisodeSpoilers), episode.count, seen)
     val colors = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.surface)) {
         val wide = maxWidth - pageStart >= SIDE_BY_SIDE_FROM
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current)) {
-            AsyncImage(picture(episode?.picture?.url.takeIf { !hidden } ?: watching.media.banner ?: watching.media.cover, 1900, 1070), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize()) {
+            val address = episode?.picture?.url.takeIf { !hidden } ?: watching.media.banner ?: watching.media.cover
+            val below = pictureBelow(address)
+            var whole by remember { mutableStateOf(Size.Zero) }
+            AsyncImage(
+                picture(address, 1900, 1070), null,
+                Modifier.fillMaxSize().onGloballyPositioned {
+                    if (below == null || whole.isEmpty()) return@onGloballyPositioned
+                    val room = Size(it.size.width.toFloat(), it.size.height.toFloat())
+                    val scale = maxOf(room.width / whole.width, room.height / whole.height)
+                    val drawn = Size(whole.width * scale, whole.height * scale)
+                    below.place(it, 0f)
+                    below.draw(Offset((room.width - drawn.width) / 2, (room.height - drawn.height) / 2), drawn)
+                },
+                onSuccess = { whole = it.painter.intrinsicSize.takeIf { size -> size.isSpecified } ?: Size.Zero }, contentScale = ContentScale.Crop,
+            )
             // The words stand at the left and below, so the picture is strongest at the top right.
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(colors.surface.copy(alpha = 0.92f), colors.surface.copy(alpha = 0.72f), colors.surface.copy(alpha = 0.3f)))))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Transparent, 1f to colors.surface)))
@@ -87,11 +108,11 @@ internal fun EpisodePage(state: AppState, watching: Watching) {
                 Box(Modifier.weight(1f), Alignment.BottomStart) {
                     About(watching, episode, hidden, Modifier.verticalScroll(rememberScrollState()).padding(start = pageStart, end = 32.dp, top = PAGE_TOP + 48.dp, bottom = 24.dp).widthIn(max = 620.dp))
                 }
-                Others(watching, now.episodes)
+                Others(watching, now.episodes, episode?.key)
             }
             Sources(
                 watching,
-                Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH).glass(LocalPictures.current, cardShape(18.dp), colors.surfaceContainerHigh.copy(alpha = 0.6f)),
+                Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH).systemGlass(18.dp, Modifier.floating(cardShape(18.dp))),
                 Modifier.verticalScroll(rememberScrollState()),
             )
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = PAGE_TOP)) {
@@ -99,6 +120,20 @@ internal fun EpisodePage(state: AppState, watching: Watching) {
             Sources(watching, Modifier.padding(start = pageStart - 16.dp, end = PAGE_END - 8.dp, bottom = 24.dp), Modifier)
         }
     }
+}
+
+/**
+ * The episode with [key]. Another source names it in its own way and tells less about it, and while it is asked there is none at all: then
+ * it is the one with the same number, and keeps what was [known] about it.
+ */
+internal fun stillKnown(episodes: List<WatchTitle.Shown>, key: String, known: WatchTitle.Shown?): WatchTitle.Shown? {
+    val found = episodes.find { it.key == key } ?: episodes.find { it.count == known?.count } ?: return known
+    if (known == null || known.count != found.count) return found
+    val unnamed = found.title == found.number || found.title == text(R.string.episode_n, found.number)
+    return found.copy(
+        title = if (unnamed) known.title else found.title, story = found.story ?: known.story, picture = found.picture ?: known.picture,
+        date = found.date ?: known.date, rating = found.rating ?: known.rating,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -122,12 +157,12 @@ private fun About(watching: Watching, episode: WatchTitle.Shown?, hidden: Boolea
 
 /** To another episode without going back. */
 @Composable
-private fun Others(watching: Watching, episodes: List<WatchTitle.Shown>) {
+private fun Others(watching: Watching, episodes: List<WatchTitle.Shown>, shown: String?) {
     if (episodes.size < 2) return
-    val row = rememberLazyListState(maxOf(0, episodes.indexOfFirst { it.key == watching.key }))
+    val row = rememberLazyListState(maxOf(0, episodes.indexOfFirst { it.key == shown }))
     ArrowRow(84.dp, row) {
         items(episodes, { it.key }) { one ->
-            val here = one.key == watching.key
+            val here = one.key == shown
             Column(Modifier.width(150.dp).clip(cardShape(10.dp)).clickable(one.playable && !here, role = Role.Button) { watching.open(one.key) }, Arrangement.spacedBy(6.dp)) {
                 AsyncImage(
                     picture(one.picture?.url ?: watching.media.banner ?: watching.media.cover, 300, 170), null,

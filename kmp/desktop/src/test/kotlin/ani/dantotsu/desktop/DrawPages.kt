@@ -1,6 +1,5 @@
 package ani.dantotsu.desktop
 
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.toPixelMap
 import ani.dantotsu.connections.anilist.AnilistMutations.PostResult
 import ani.dantotsu.util.MarkdownFormat
@@ -103,6 +102,22 @@ fun main(args: Array<String>) {
     if (args.getOrNull(2) == "journeys") {
         journeys(to, File(args[1]), state)
         cardJourneys(to, File(args[1]), state)
+        exitProcess(0)
+    }
+    if (args.getOrNull(2) == "keeps") {
+        fun shown(key: String, number: String, title: String, story: String?) = ani.dantotsu.media.anime.WatchTitle.Shown(key, number, title, story, null, null, null, false, true, false, true)
+        val known = shown("Episode 12", "12", "The True Nature of the Curse", "A strange dream.")
+        val still = { all: List<ani.dantotsu.media.anime.WatchTitle.Shown>, key: String -> ani.dantotsu.desktop.player.stillKnown(all, key, known) }
+        check(still(emptyList(), known.key) == known) { "the episode is gone while another source is asked" }
+        val bare = still(listOf(shown("11", "11", "11", null), shown("12", "12", "12", null)), known.key)
+        check(bare?.key == "12" && bare.title == known.title && bare.story == known.story) { "another source takes the episode's story" }
+        val other = shown("13", "13", "The Challengers", null)
+        check(still(listOf(other), "13") == other) { "another episode has the last one's story" }
+        println("the episode stays known")
+        exitProcess(0)
+    }
+    if (args.getOrNull(2) == "smooth") {
+        smoothness(state)
         exitProcess(0)
     }
     if (args.getOrNull(2) == "swipe") {
@@ -336,7 +351,7 @@ fun main(args: Array<String>) {
             state.change(look.copy(mode = mode))
             draw("day-artwork-$mode", 1100, 760, frames = 30) {
                 androidx.compose.foundation.layout.Box {
-                    Glow(covers[1], Modifier.hazeSource(LocalPictures.current))
+                    Glow(covers[1])
                     Week(shows, state, 0)
                 }
             }
@@ -640,6 +655,7 @@ fun main(args: Array<String>) {
         check(state.showsOrder(band)) { "a title with a sequel begins with its facts" }
         state.ordersInPanel = false
         page("panel-facts", band)
+        draw("title-mac", 1180, 760) { TitlePage(state, Opened.Title(band, "none")) }
         draw("title-windows", 1100, 760, "windows") { TitlePage(state, Opened.Title(band, "none")) }
         draw("title-linux", 1100, 760, "linux") { TitlePage(state, Opened.Title(band, "none")) }
         val giants = title(16498)

@@ -221,6 +221,34 @@ fun Glow(address: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/** A small picture of the same colours, as a PNG, for what the system draws below its glass. */
+internal suspend fun glassGround(picture: ImageRequest?, context: PlatformContext, page: Color): ByteArray {
+    val soft = picture?.let { softly(it, context) }
+    return withContext(Dispatchers.Default) {
+        val size = Size(240f, 156f)
+        val dark = page.luminance() < 0.5f
+        val shader = RuntimeShaderBuilder(glow).apply {
+            child("before", Shader.makeColor(0))
+            child("after", soft?.filling(size) ?: Shader.makeColor(0))
+            uniform("there", 0f, if (soft == null) 0f else 1f)
+            uniform("turned", 1f)
+            uniform("height", size.height)
+            uniform("strength", if (dark) 0.5f else 0.35f)
+            uniform("light", if (dark) 0.5f else 1f)
+            uniform("page", page.red, page.green, page.blue)
+        }.makeShader()
+        Surface.makeRasterN32Premul(size.width.toInt(), size.height.toInt()).use { surface ->
+            surface.canvas.drawRect(Rect.makeWH(size.width, size.height), Paint().also { it.shader = shader })
+            surface.makeImageSnapshot().use { checkNotNull(it.encodeToData()).bytes }
+        }
+    }
+}
+
+/** The picture itself, small: the glass over it blurs it anyway. */
+internal suspend fun smallPicture(request: ImageRequest, context: PlatformContext): ByteArray? = withContext(Dispatchers.Default) {
+    (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.let { Image.makeFromBitmap(it).encodeToData()?.bytes }
+}
+
 private val wash by lazy {
     RuntimeEffect.makeForShader(
         """

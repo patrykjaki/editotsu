@@ -58,11 +58,9 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 private val dayName = DateTimeFormatter.ofPattern("EEE d")
 private val fullDay = DateTimeFormatter.ofPattern("EEEE, d MMMM")
-private val hour = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 
 @Composable
 fun CalendarPage(state: AppState) = Column(Modifier.fillMaxSize()) {
@@ -160,7 +158,7 @@ internal fun Week(
                                         Small(item.media.cover, 36.dp, 50.dp, cardShape(6.dp), Modifier.travels(name))
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(item.media.userPreferredName, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            Text("${item.at.format(hour)} • ${text(R.string.episode_n_short, item.episode)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                                            Text("${item.at.format(clockTime)} • ${text(R.string.episode_n_short, item.episode)}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
                                         }
                                 }
                                 }
@@ -179,8 +177,7 @@ internal fun Week(
                     val selected = at == chosen
                     val amount = filtered.getValue(date).size
                     val shape = cardShape(14.dp)
-                    // Glass takes too much from the picture behind it for the day that is chosen, as for a page's main button.
-                    Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.glass(LocalPictures.current, shape))
+                    Column(Modifier.width(cell).then(if (selected) Modifier.clip(shape).background(colors.primaryContainer) else Modifier.systemGlass(14.dp, Modifier.floating(shape)))
                         .selectable(selected, role = Role.Tab) { scope.launch {
                             if (calm) pager.scrollToPage(at) else pager.animateScrollToPage(at)
                         } }.padding(vertical = 8.dp),
@@ -235,7 +232,7 @@ private fun CalendarEntry(item: Airing, state: AppState, now: Long, today: Boole
     val mine = state.mine[media.id] ?: Mine(media)
     val delta = item.at.toInstant().toEpochMilli() - now
     val minutes = (kotlin.math.abs(delta) / 60_000).toInt()
-    val time = item.at.format(hour)
+    val time = item.at.format(clockTime)
     val distance = when {
         minutes == 0 -> text(R.string.time_just_now)
         delta < 0 && minutes < 60 -> count(R.plurals.time_minutes_ago, minutes)

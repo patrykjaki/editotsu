@@ -38,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -58,7 +60,6 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.shared.Drift
 import coil3.compose.rememberAsyncImagePainter
-import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlinx.coroutines.delay
@@ -74,19 +75,24 @@ private const val DRIFT_STEP_MS = 33L
 fun Banner(address: String?, height: Dp, list: LazyListState, content: @Composable () -> Unit) =
     Box(Modifier.fillMaxWidth().height(height).clipToBounds()) {
         val calm = LocalCalm.current
+        val below = pictureBelow(address)
+        if (below != null) Spacer(Modifier.matchParentSize().onGloballyPositioned {
+            below.place(it, if (!calm && list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset * 0.4f else 0f)
+        })
         // The picture itself fades, so the page's glow goes on under it.
-        Box(Modifier.fillMaxSize().hazeSource(LocalPictures.current).fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f).shadedForButtons()) { Drifting(
+        Box(Modifier.fillMaxSize().fadesDown(0f to 1f, 0.4f to 0.8f, 0.7f to 0.35f, 1f to 0f).shadedForButtons()) { Drifting(
             address,
             Modifier.fillMaxSize().graphicsLayer {
                 if (!calm && list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset * 0.4f
             },
+            below,
         ) }
         content()
     }
 
 /** A picture that fills its place and slowly moves about in it, unless the settings or the system want less motion. */
 @Composable
-private fun Drifting(address: String?, modifier: Modifier) {
+private fun Drifting(address: String?, modifier: Modifier, below: PictureBelow? = null) {
     val painter = rememberAsyncImagePainter(picture(address, 1900, 1900))
     val drift = remember { Drift(Drift.turnMs(PrefManager.getVal(PrefName.AnimationSpeed))) }
     var part by remember { mutableStateOf(drift.on(0)) }
@@ -107,7 +113,9 @@ private fun Drifting(address: String?, modifier: Modifier) {
         if (own.isUnspecified || own.isEmpty()) return@drawBehind
         val scale = maxOf(size.width / own.width, size.height / own.height) / part.size
         val drawn = Size(own.width * scale, own.height * scale)
-        translate((size.width - drawn.width) * part.x, (size.height - drawn.height) * part.y) { with(painter) { draw(drawn) } }
+        val from = Offset((size.width - drawn.width) * part.x, (size.height - drawn.height) * part.y)
+        below?.draw(from, drawn)
+        translate(from.x, from.y) { with(painter) { draw(drawn) } }
     })
 }
 
@@ -208,8 +216,8 @@ fun Hero(titles: List<Media>, place: String, list: LazyListState, state: AppStat
             }
         }
         if (titles.size > 1) Row(Modifier.align(Alignment.BottomEnd).padding(end = pageEnd, bottom = 32.dp), Arrangement.spacedBy(8.dp)) {
-            Arrow(Icons.Back, text(R.string.previous), hovered, LocalPictures.current, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
-            Arrow(Icons.Back, text(R.string.next), hovered, LocalPictures.current, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
+            Arrow(Icons.Back, text(R.string.previous), hovered, Modifier) { scope.launch { turnTo(pager.targetPage - 1) } }
+            Arrow(Icons.Back, text(R.string.next), hovered, Modifier, turned = true) { scope.launch { turnTo(pager.targetPage + 1) } }
         }
     }
 }

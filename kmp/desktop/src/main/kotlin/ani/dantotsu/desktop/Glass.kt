@@ -57,17 +57,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Rect
-
-/** The pictures that glass on a page lies over. */
-val LocalPictures = compositionLocalOf { HazeState() }
 
 /** How much glass grows when pressed, for [lifts]. */
 const val SWELLS = -0.05f
@@ -75,30 +68,23 @@ const val SWELLS = -0.05f
 val CAPSULE = RoundedCornerShape(50)
 
 /**
- * Apple's rules for Liquid Glass: only for what navigates or is pressed, floating over the page. Covers and text never
- * get it.
+ * What can be pressed on a page, or lies over one. Real Liquid Glass only the system can draw, as in the sidebar (MacChrome.swift), and
+ * Apple wants it only there. So on a page this is a plain colour, which also costs nothing while the page moves.
  */
 @Composable
-fun Modifier.glass(
-    behind: HazeState,
-    shape: RoundedCornerShape = controlShape,
-    tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
-): Modifier {
-    // Only Apple's systems have glass. Elsewhere the same things are solid, with a thin edge.
-    if (!LocalMac.current || LocalSolid.current) {
-        val colors = MaterialTheme.colorScheme
-        return clip(shape).background(tint.compositeOver(colors.surfaceContainerHigh)).border(1.dp, colors.outlineVariant, shape)
-    }
-    return clip(shape).hazeGlass(HazeInput.Backdrop(behind), GlassStyle.regular.then { shape(shape); tint(tint) })
+fun Modifier.floating(shape: RoundedCornerShape = controlShape, tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh): Modifier {
+    if (LocalMac.current && !LocalSolid.current) return clip(shape).background(tint.copy(alpha = 0.8f))
+    val colors = MaterialTheme.colorScheme
+    return clip(shape).background(tint.compositeOver(colors.surfaceContainerHigh)).border(1.dp, colors.outlineVariant, shape)
 }
 
-/** Glass glows from inside while it is pressed. */
+/** Glows from inside while it is pressed. */
 private fun Modifier.lightsUp(press: () -> Float) = drawWithContent {
     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f * press().coerceIn(0f, 1f)), Color.Transparent), radius = size.width * 0.7f))
     drawContent()
 }
 
-/** [main] is the one thing to press on a page: its glass has the theme's colour. */
+/** [main] is the one thing to press on a page: it has the theme's colour. */
 @Composable
 fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolean = false, content: @Composable RowScope.() -> Unit) {
     if (LocalFluent.current) return FluentButton(onClick, modifier, main, content)
@@ -106,8 +92,7 @@ fun GlassButton(onClick: () -> Unit, modifier: Modifier = Modifier, main: Boolea
     val mouse = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     val press = pressed(mouse)
-    // Glass takes too much from the picture behind it for the one button that matters most.
-    val ground = if (main) Modifier.background(colors.primary, controlShape) else Modifier.glass(LocalPictures.current, tint = colors.surfaceContainerHigh.copy(alpha = 0.35f))
+    val ground = if (main) Modifier.background(colors.primary, controlShape) else Modifier.floating()
     CompositionLocalProvider(LocalContentColor provides if (main) colors.onPrimary else colors.onSurface) {
         Row(
             modifier.lifts(mouse, press, SWELLS).then(ground).lightsUp(press).clickable(mouse, indication = null, role = Role.Button, onClick = onClick)
@@ -204,7 +189,7 @@ private fun GlassPicker(options: List<String>, chosen: Int, choose: (Int) -> Uni
         if (!held) place.animateTo(chosen.toFloat(), if (calm) snap() else moving())
     }
     val scope = rememberCoroutineScope()
-    BoxWithConstraints(modifier.glass(LocalPictures.current).padding(4.dp)) {
+    BoxWithConstraints(modifier.floating().padding(4.dp)) {
         // Every choice is as wide as the others.
         val wide = (maxWidth / options.size).coerceAtMost(112.dp)
         val step = with(density) { wide.toPx() }

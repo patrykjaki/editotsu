@@ -1023,6 +1023,152 @@ public func accent() -> Int32 {
 @_cdecl("editotsu_less_motion")
 public func lessMotion() -> Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
+/// Whether the clock in the system's settings counts to 24.
+@_cdecl("editotsu_hours_to_24")
+public func hoursTo24() -> Bool { !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .autoupdatingCurrent) ?? "H").contains("a") }
+
+/// Real glass below the page. The page is drawn over all of this and leaves holes where the glass is meant to be seen, so its words lie
+/// on the glass. What the glass shows is a small picture of the page's colours, as it can't see the page itself from below.
+@available(macOS 26.0, *)
+@MainActor final class GlassBelow: NSView {
+    static let shared = GlassBelow()
+    private var panes: [Int: NSGlassEffectView] = [:]
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override var isFlipped: Bool { true }
+
+    /// A banner of the page: its place, cut and fading as there, and in it the whole picture.
+    private final class Banner {
+        let box = CALayer(), picture = CALayer(), fade = CAGradientLayer()
+        init() {
+            box.masksToBounds = true
+            box.addSublayer(picture)
+            // As the page's own, in Banner.kt.
+            fade.colors = [1, 0.8, 0.35, 0].map { CGColor(gray: 0, alpha: $0) }
+            fade.locations = [0, 0.4, 0.7, 1]
+            box.mask = fade
+        }
+    }
+    private var banners: [Int32: Banner] = [:]
+
+    /// Without the movements that layers make on their own.
+    private func still(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+
+    private func banner(_ id: Int32) -> Banner {
+        if let known = banners[id] { return known }
+        let new = Banner()
+        banners[id] = new
+        // Below every piece of glass.
+        layer?.insertSublayer(new.box, at: 0)
+        return new
+    }
+
+    func picture(_ id: Int32, _ data: Data?) {
+        settle()
+        still {
+            guard let data, let image = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                banners.removeValue(forKey: id)?.box.removeFromSuperlayer()
+                return
+            }
+            banner(id).picture.contents = image
+        }
+    }
+
+    func place(_ id: Int32, _ box: CGRect, _ picture: CGRect) {
+        settle()
+        still {
+            let banner = banner(id)
+            banner.box.frame = box
+            banner.fade.frame = CGRect(origin: .zero, size: box.size)
+            banner.picture.frame = picture
+        }
+    }
+
+    private func settle() {
+        guard let content = Chrome.shared.window?.contentView else { return }
+        if superview !== content {
+            wantsLayer = true
+            layer?.contentsGravity = .resize
+            frame = content.bounds
+            autoresizingMask = [.width, .height]
+            content.addSubview(self)
+        }
+        // The page is a layer of its own in there, which has to lie above and let something through.
+        for page in content.layer?.sublayers ?? [] where page is CAMetalLayer && (page.zPosition != 1 || page.isOpaque) {
+            page.zPosition = 1
+            page.isOpaque = false
+        }
+    }
+
+    func show(_ places: [Int: [Double]]) {
+        settle()
+        for (id, pane) in panes where places[id] == nil {
+            pane.removeFromSuperview()
+            panes[id] = nil
+        }
+        for (id, at) in places where at.count == 5 {
+            let pane = panes[id] ?? {
+                let new = NSGlassEffectView()
+                new.contentView = NSView()
+                addSubview(new)
+                panes[id] = new
+                return new
+            }()
+            pane.cornerRadius = at[4]
+            pane.frame = NSRect(x: at[0], y: at[1], width: at[2], height: at[3])
+        }
+    }
+
+    func ground(_ picture: Data) {
+        settle()
+        guard let image = NSImage(data: picture)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+        let turn = CATransition()
+        turn.type = .fade
+        turn.duration = 0.6
+        layer?.add(turn, forKey: "ground")
+        layer?.contents = image
+    }
+}
+
+/// `places` holds a line per piece of glass: its number, left, top, width, height and corners.
+@_cdecl("editotsu_chrome_glass")
+public func glass(places: UnsafePointer<CChar>) {
+    guard #available(macOS 26.0, *) else { return }
+    var all: [Int: [Double]] = [:]
+    for line in String(cString: places).split(separator: "\n") {
+        let parts = line.split(separator: "\t")
+        if let id = parts.first.flatMap({ Int($0) }) { all[id] = parts.dropFirst().compactMap { Double($0) } }
+    }
+    let places = all
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.show(places) } }
+}
+
+@_cdecl("editotsu_chrome_picture")
+public func picture(id: Int32, picture: UnsafePointer<UInt8>?, length: Int32) {
+    guard #available(macOS 26.0, *) else { return }
+    let picture = picture.map { Data(bytes: $0, count: Int(length)) }
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.picture(id, picture) } }
+}
+
+@_cdecl("editotsu_chrome_picture_place")
+public func picturePlace(id: Int32, x: Double, y: Double, width: Double, height: Double, left: Double, top: Double, wide: Double, high: Double) {
+    guard #available(macOS 26.0, *) else { return }
+    let box = CGRect(x: x, y: y, width: width, height: height), picture = CGRect(x: left, y: top, width: wide, height: high)
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.place(id, box, picture) } }
+}
+
+@_cdecl("editotsu_chrome_glass_ground")
+public func glassGround(picture: UnsafePointer<UInt8>, length: Int32) {
+    guard #available(macOS 26.0, *) else { return }
+    let picture = Data(bytes: picture, count: Int(length))
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.ground(picture) } }
+}
+
 /// The player takes the whole window.
 @_cdecl("editotsu_chrome_watching")
 public func watching(on: Bool) {

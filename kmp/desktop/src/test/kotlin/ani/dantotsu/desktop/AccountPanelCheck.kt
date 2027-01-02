@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
@@ -19,8 +20,6 @@ import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.Anime
 import ani.dantotsu.settings.AppMode
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
 
 internal fun accountPanelPreview(to: File, work: File, state: AppState) {
@@ -64,25 +63,26 @@ internal fun accountPanelPreview(to: File, work: File, state: AppState) {
         state.change(modeLook)
         // Normal window, Mac and Linux
         render("tray-mac-$tag", modeLook, "mac", 960, 740) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
         }
         render("tray-linux-$tag", modeLook, "linux", 960, 740) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
+        }
+        // Windows, where the app draws its sidebar itself: over the row, and beside the folded sidebar
+        for (size in listOf(1180, 760)) render("tray-windows-$size-$tag", modeLook, "windows", size, 740) {
+            CompositionLocalProvider(LocalTitleBar provides TitleBar(ours = true)) { App(state, systemSidebar = false) }
         }
         // Smallest window (640x480) with all sidebar rows shown + tray open: rows must scroll, never overlap or clip tray
         render("tray-small-$tag", modeLook, "mac", 640, 480) {
-            val behind = rememberHazeState()
             Box(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize().hazeSource(behind)) { HomePage(state) }
-                Sidebar(state, behind)
+                Box(Modifier.fillMaxSize()) { HomePage(state) }
+                Sidebar(state)
             }
         }
         // Privacy settings check (with Anilist.adult = true, verifying Incognito + Offline icons match tiles)

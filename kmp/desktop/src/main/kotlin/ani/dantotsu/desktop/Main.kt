@@ -144,6 +144,7 @@ internal fun ApplicationScope.Editotsu() {
     val state = remember { AppState(scope) }
     var display by remember { mutableStateOf(MacChrome.displayPreferences()) }
     val calm = display and 1 != 0
+    remember { MacChrome.hoursTo24()?.let { hoursTo24 = it } }
     remember { systemsColour()?.let { systemColour = Color(it) } }
     remember {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {

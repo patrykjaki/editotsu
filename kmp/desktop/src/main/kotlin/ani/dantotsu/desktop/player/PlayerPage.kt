@@ -163,6 +163,7 @@ enum class Side { EPISODES, TRACKS }
 private val ROOMY = 800.dp
 private const val SAID_MS = 900L
 private const val AXIS_MS = 200L
+private const val NOTCH_MS = 5_000L
 internal const val LEAVES_MS = 2_800L
 private const val TWICE_MS = 300L
 private const val HELD_MS = 450L
@@ -453,7 +454,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
             Press(if (watching.muted || watching.volume == 0f) Icons.Silent else Icons.Loud, R.string.volume, press = watching::toggleMute)
             if (wide) Bar(if (watching.muted) 0f else watching.volume / 100f, Modifier.width(84.dp), hold, MaterialTheme.colorScheme.primary) { watching.setLoudness(it * 100f) }
             if (watching.volume > 100f && !watching.muted) Text("${watching.volume.roundToInt()} %", Modifier.padding(start = 4.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
-            Text("${clock(watching.position)} / ${clock(watching.duration)}", Modifier.padding(start = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text("${clock(watching.placeShown)} / ${clock(watching.duration)}", Modifier.padding(start = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             if (wide && watching.quality > 0 && PlayerButtons.VideoInfo.shown) Text(text(R.string.video_quality, watching.quality), Modifier.padding(start = 8.dp), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             Spacer(Modifier.weight(1f))
             val skip = WatchedEpisode.skipSeconds
@@ -505,20 +506,30 @@ private fun SmallControls(watching: Watching, hold: (Boolean) -> Unit) = Box(Mod
     Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp)) { SeekBar(watching, hold) }
 }
 
-/** Two fingers up and down change the volume, to the side they go through the video. Whichever came first holds until they are lifted. */
+/**
+ * Two fingers up and down change the volume, to the side they go through the video. Whichever came first holds until they are lifted.
+ * A mouse's wheel does the same, with Shift to the side. It is told by its whole notches, which each go further than fingers do.
+ */
 private fun Modifier.twoFingers(watching: Watching) = pointerInput(watching) {
     awaitPointerEventScope {
         var last = 0L
         var through = false
+        var notches = false
         while (true) {
             val event = awaitPointerEvent()
             if (event.type != PointerEventType.Scroll || watching.phase != Phase.Playing) continue
             val by = event.changes.first().scrollDelta
             if (by == Offset.Zero) continue
             val now = event.changes.first().uptimeMillis
-            if (now - last > AXIS_MS) through = abs(by.x) > abs(by.y)
+            val whole = by.x % 1f == 0f
+            if (now - last > AXIS_MS) { through = abs(by.x) > abs(by.y); notches = whole } else if (!whole) notches = false
             last = now
-            if (through) { if (by.x != 0f) watching.seekTo(watching.position + (by.x * 1000).toLong(), exact = false) } else watching.setLoudness(watching.volume - by.y * 2f)
+            when {
+                !through -> watching.setLoudness(watching.volume - by.y * 2f)
+                by.x == 0f -> Unit
+                notches -> watching.aimBy((by.x * NOTCH_MS).toLong())
+                else -> watching.seekTo(watching.position + (by.x * 1000).toLong(), exact = false)
+            }
             event.changes.forEach { it.consume() }
         }
     }
@@ -585,7 +596,7 @@ private fun SeekBar(watching: Watching, hold: (Boolean) -> Unit) {
                 color = Color.White, style = MaterialTheme.typography.labelMedium,
             )
         }
-        Bar(pulled ?: (watching.position.toFloat() / length), Modifier.fillMaxWidth().align(Alignment.BottomCenter), { on ->
+        Bar(pulled ?: (watching.placeShown.toFloat() / length), Modifier.fillMaxWidth().align(Alignment.BottomCenter), { on ->
             hold(on)
             if (!on) pulled?.let { watching.seekTo((it * length).toLong()); pulled = null }
         }, color, handle = true, behind = {
