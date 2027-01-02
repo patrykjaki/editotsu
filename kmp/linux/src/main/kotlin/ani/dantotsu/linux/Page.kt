@@ -17,12 +17,15 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.platform.PlatformContext
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.scene.CanvasLayersComposeScene
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.text.input.CommitTextCommand
 import androidx.compose.ui.text.input.SetComposingTextCommand
 import androidx.compose.ui.unit.Density
@@ -61,6 +64,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private var stale = true
     private var closed = false
     private var buttons = PointerButtons()
+    private var touched = false
     private var turns = false
 
     /** Whether the window is the one in front. */
@@ -140,6 +144,25 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     /** [by] how much two fingers moved apart since the last time, 1 for not at all. */
     fun pinch(at: Offset, step: Step, by: Float = 1f) =
         send(when (step) { Step.BEGIN -> PointerEventType.ScaleStart; Step.MOVE -> PointerEventType.ScaleChange; Step.END -> PointerEventType.ScaleEnd }, at, scale = by)
+
+    /** One finger on a touch screen. */
+    fun touch(at: Offset, step: Step) {
+        // One that was let go of can still be on the screen.
+        if (closed || step != Step.BEGIN && !touched) return
+        touched = step != Step.END
+        scene.sendPointerEvent(
+            when (step) { Step.BEGIN -> PointerEventType.Press; Step.MOVE -> PointerEventType.Move; Step.END -> PointerEventType.Release },
+            // The mouse is 0.
+            listOf(ComposeScenePointer(PointerId(1), at, pressed = touched, type = PointerType.Touch)), timeMillis = System.nanoTime() / 1_000_000,
+        )
+    }
+
+    /** What the finger was about to do doesn't happen. */
+    fun letGo() {
+        if (closed || !touched) return
+        touched = false
+        scene.cancelPointerInput()
+    }
 
     enum class Step { BEGIN, MOVE, END }
 

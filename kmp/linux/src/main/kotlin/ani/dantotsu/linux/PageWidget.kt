@@ -21,6 +21,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import org.gnome.gdk.ButtonEvent
 import org.gnome.gdk.EventType
 import org.gnome.gdk.Gdk
+import org.gnome.gdk.InputSource
 import org.gnome.gdk.ModifierType
 import org.gnome.gdk.ScrollUnit
 import org.gnome.gdk.Texture
@@ -34,6 +35,7 @@ import org.gnome.gtk.EventControllerLegacy
 import org.gnome.gtk.EventControllerMotion
 import org.gnome.gtk.EventControllerScroll
 import org.gnome.gtk.EventControllerScrollFlags
+import org.gnome.gtk.GestureLongPress
 import org.gnome.gtk.GestureZoom
 import org.gnome.gtk.IMMulticontext
 import org.gnome.gtk.Picture
@@ -99,6 +101,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
     init {
         widget.addTickCallback { _, clock -> frame(clock.getFrameTime() * 1000); true }
         listenToMouse()
+        listenToTouch()
         listenToTrackpad()
         listenToKeys()
     }
@@ -148,9 +151,16 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
 
     private fun listenToMouse() {
         val moves = EventControllerMotion()
-        moves.onEnter { x, y -> mouse = Offset(x.toFloat(), y.toFloat()) * scale; page.move(mouse, entered = true) }
-        moves.onMotion { x, y -> mouse = Offset(x.toFloat(), y.toFloat()) * scale; page.move(mouse) }
-        moves.onLeave { page.leave(mouse) }
+        // GTK lets a finger enter and leave as if it were a mouse, and what it only passed would stay lit.
+        fun finger() = moves.getCurrentEventDevice()?.getSource() == InputSource.TOUCHSCREEN
+        fun moved(x: Double, y: Double, entered: Boolean) {
+            if (finger()) return
+            mouse = Offset(x.toFloat(), y.toFloat()) * scale
+            page.move(mouse, entered)
+        }
+        moves.onEnter { x, y -> moved(x, y, entered = true) }
+        moves.onMotion { x, y -> moved(x, y, entered = false) }
+        moves.onLeave { if (!finger()) page.leave(mouse) }
         widget.addController(moves)
         val clicks = EventControllerLegacy()
         clicks.onEvent { event ->
@@ -166,6 +176,50 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             false
         }
         widget.addController(clicks)
+    }
+
+    /** One finger is the page's own. Two of them pinch, as on a trackpad. */
+    private fun listenToTouch() {
+        val touches = EventControllerLegacy()
+        var fingers = 0
+        touches.onEvent { event ->
+            val step = when (event?.getEventType()) {
+                EventType.TOUCH_BEGIN -> Page.Step.BEGIN
+                EventType.TOUCH_UPDATE -> Page.Step.MOVE
+                EventType.TOUCH_END -> Page.Step.END
+                EventType.TOUCH_CANCEL -> { fingers = 0; page.letGo(); return@onEvent true }
+                else -> return@onEvent false
+            }
+            val (x, y) = Out(0.0) to Out(0.0)
+            event.getPosition(x, y)
+            val (left, top) = origin()
+            val at = Offset((x.get() ?: 0.0).toFloat() - left, (y.get() ?: 0.0).toFloat() - top) * scale
+            if (step == Page.Step.BEGIN) fingers++
+            if (step == Page.Step.BEGIN && fingers == 1) {
+                report.saw("touch")
+                widget.grabFocus()
+                // The mouse points at nothing while somebody touches the screen. A menu opens at the finger.
+                page.leave(mouse)
+                mouse = at
+            }
+            if (fingers > 1) {
+                // What is between them stays there.
+                if (step == Page.Step.BEGIN && fingers == 2) mouse = (mouse + at) / 2f
+                page.letGo()
+            } else page.touch(at, step)
+            if (step == Page.Step.END) fingers--
+            true
+        }
+        widget.addController(touches)
+        // As everywhere in GNOME, holding a finger still is the right button.
+        val held = GestureLongPress().apply { setTouchOnly(true) }
+        held.onPressed { _, _ ->
+            page.letGo()
+            page.press(mouse, PointerButton.Secondary, true)
+            page.press(mouse, PointerButton.Secondary, false)
+            page.leave(mouse)
+        }
+        widget.addController(held)
     }
 
     private fun listenToTrackpad() {
