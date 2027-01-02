@@ -88,6 +88,7 @@ class LinuxFrame(
     private var tabs = emptyList<Tab>()
     private val badges = mutableMapOf<Tab, Label>()
     private var shownSuggestions: List<Suggestion> = emptyList()
+    private var shownWords: String? = null
     private var activePopover: PopoverMenu? = null
 
     val split = NavigationSplitView().apply {
@@ -236,12 +237,19 @@ class LinuxFrame(
     }
 
     private fun wireSearch() {
-        search.onSearchChanged { state.suggest(search.getText().orEmpty()) }
+        search.onSearchChanged {
+            val words = search.getText().orEmpty()
+            if (words != shownWords) {
+                shownWords = null
+                state.suggest(words)
+            }
+        }
         search.onActivate {
             val chosen = suggestionList.getSelectedRow()
             if (chosen != null) take(chosen.getIndex())
             else {
                 state.searchAnywhere(search.getText().orEmpty())
+                showWords()
                 split.setShowContent(true)
                 focusPage()
             }
@@ -275,9 +283,17 @@ class LinuxFrame(
         }
     }
 
+    /** What is being looked for while the results are there, and nothing elsewhere. That isn't typing, so it asks for no suggestions. */
+    private fun showWords() {
+        val words = if (state.tab == Tab.SEARCH) state.query else ""
+        shownWords = words
+        if (search.getText() != words) search.setText(words)
+    }
+
     private fun take(index: Int) {
         if (index !in shownSuggestions.indices) return
         state.take(index)
+        showWords()
         split.setShowContent(true)
         focusPage()
     }
@@ -387,6 +403,7 @@ class LinuxFrame(
     private var marked = -1
 
     override fun update(selected: Int, canGoBack: Boolean) {
+        if (selected != marked) showWords()
         marked = selected
         goBack.setVisible(canGoBack)
         // Libadwaita's own one leads from the page to the sidebar where only one of them has room.
