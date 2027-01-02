@@ -434,14 +434,16 @@ private fun About(updates: Updates) {
             Text("Editotsu", style = MaterialTheme.typography.headlineMedium)
             Text(text(R.string.version_current, updates.current), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Divider()
-        Line(text(R.string.check_app_updates_desc)) {
-            val found = updates.found
-            if (found != null) {
-                Capsule(found.tag, true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { updates.show() }
-            } else {
-                Capsule(text(if (updates.checking) R.string.checking_for_update else R.string.extensions_menu_refresh), !updates.checking) {
-                    updates.check({ snackString(text(R.string.failed_to_load)) }) { if (it == null) snackString(text(R.string.no_update_found)) else updates.show() }
+        if (updates.looks) {
+            Divider()
+            Line(text(R.string.check_app_updates_desc)) {
+                val found = updates.found
+                if (found != null) {
+                    Capsule(found.tag, true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { updates.show() }
+                } else {
+                    Capsule(text(if (updates.checking) R.string.checking_for_update else R.string.extensions_menu_refresh), !updates.checking) {
+                        updates.check({ snackString(text(R.string.failed_to_load)) }) { if (it == null) snackString(text(R.string.no_update_found)) else updates.show() }
+                    }
                 }
             }
         }

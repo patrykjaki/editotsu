@@ -86,6 +86,9 @@ class Updates internal constructor(private val scope: CoroutineScope, private va
     private val installed: File? = System.getProperty("editotsu.exe")?.let { File(it).parentFile }?.takeIf { it.resolve("Uninstall.exe").isFile }
     val canInstall get() = installed != null
 
+    /** A Flatpak is brought up to date by the software center. */
+    val looks = System.getenv("FLATPAK_ID") == null
+
     internal var found by mutableStateOf<DesktopUpdate?>(null)
         private set
 
