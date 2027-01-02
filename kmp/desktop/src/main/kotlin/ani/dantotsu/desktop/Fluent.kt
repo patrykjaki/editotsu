@@ -357,14 +357,7 @@ fun Modifier.fluentPage(alone: Boolean): Modifier {
     }
 }
 
-private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR), listOf(Tab.ANIME_LIST, Tab.MANGA_LIST), listOf(Tab.FEED, Tab.ALERTS))
-
-/** Where a new group begins. Once somebody has put the pages into their own order there are none. */
-private val breaks = groups.runningFold(0) { at, group -> at + group.size }.drop(1)
-
-internal fun beginsGroup(tabs: List<Tab>, at: Int) = tabs == groups.flatten() && at in breaks
-
-/** As in other Windows apps: the pages in groups, the account and the settings at the bottom. */
+/** As in other Windows apps: the pages, and the account and the settings at the bottom. */
 @Composable
 fun FluentSidebar(state: AppState, width: Dp) {
     val bar = LocalTitleBar.current
@@ -392,7 +385,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
             if (LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { FLUENT_WIDE_FROM.toPx() }) fold()
             NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
         }
-        TabRows(state, 36.dp, 2.dp, space = { if (beginsGroup(state.tabs, it)) 12.dp else 0.dp }) { tab ->
+        TabRows(state, 36.dp, 2.dp) { tab ->
             val unread = state.unread.takeIf { tab == Tab.ALERTS && it > 0 }
             val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
             NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
