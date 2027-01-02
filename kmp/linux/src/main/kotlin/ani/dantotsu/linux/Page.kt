@@ -36,7 +36,7 @@ import androidx.compose.ui.text.input.SetComposingTextCommand
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.registerSkikoComposeImplementation
-import kotlin.math.abs
+import androidx.navigationevent.NavigationEventInput
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
@@ -55,6 +55,9 @@ interface Host {
     /** Whether one finger does the same where nothing takes it: 1 for the same way, -1 for the other one, 0 for not at all. */
     val fingerTurns get() = 0f
     val clipboard: Clipboard?
+
+    /** Hears what is on the page, for a screen reader. */
+    val reader: PlatformContext.SemanticsOwnerListener? get() = null
 
     /** Keys that the page doesn't get, and those it had no use for. */
     fun before(event: KeyEvent) = false
@@ -91,12 +94,23 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     var inFront by mutableStateOf(true)
     private var room by mutableStateOf(IntSize.Zero)
 
+    /** What a dialog waits for to close. Compose's own windows tell it, and this isn't one of them. */
+    private val back = object : NavigationEventInput() {
+        var heard = false
+            private set
+
+        override fun onHasEnabledHandlersChanged(hasEnabledHandlers: Boolean) { heard = hasEnabledHandlers }
+
+        fun press() = heard.also { if (it) dispatchOnBackCompleted() }
+    }
+
     private val context = object : PlatformContext.Empty() {
         override val windowInfo = object : WindowInfo {
             override val isWindowFocused get() = inFront
             override val containerSize get() = room
         }
         override val clipboard get() = host.clipboard ?: super.clipboard
+        override val semanticsOwnerListener get() = host.reader
         override fun setPointerIcon(pointerIcon: PointerIcon) = host.pointer(pointerIcon)
         override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
             typing = request
@@ -114,7 +128,10 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private val recomposer = FrameRecomposer(dispatcher) { stale = true }
     private val scene = CanvasLayersComposeScene(recomposer, platformContext = context, invalidateLayout = { stale = true }, invalidateDraw = { stale = true })
 
+    private val backs get() = context.architectureComponentsOwner.navigationEventDispatcherOwner.navigationEventDispatcher
+
     init {
+        backs.addInput(back)
         scene.setContent {
             Box(Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitPointerEventScope { while (true) taken = awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed } }
@@ -223,8 +240,12 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     /** False when nothing on the page wanted it. */
     fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
         val event = KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, codePoint, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift)
-        return !closed && (host.before(event) || scene.sendKeyEvent(event) || host.after(event))
+        val leaves = down && (key == Key.Escape || key == Key.DirectionLeft && alt)
+        return !closed && (host.before(event) || scene.sendKeyEvent(event) || leaves && closeDialog() || host.after(event))
     }
+
+    /** False when none is open. */
+    fun closeDialog() = !closed && back.press()
 
     fun write(text: String) = typing?.onEditCommand?.invoke(listOf(CommitTextCommand(text, 1)))
 
@@ -241,6 +262,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
 
     override fun close() {
         closed = true
+        backs.removeInput(back)
         scene.close()
         recomposer.close()
     }

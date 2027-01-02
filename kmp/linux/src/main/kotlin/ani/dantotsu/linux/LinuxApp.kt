@@ -77,6 +77,9 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
 
     val onVideo get() = state.onVideo
 
+    /** Its words can be selected, to look them up, translate or hear them. */
+    val onNovel get() = state.novel != null
+
     /** To the right goes on in a video. A novel's page goes along with the finger, so there it goes back. */
     val fingerTurns get() = if (state.onVideo) 1f else if (state.novel?.isPaged == true) -1f else 0f
 

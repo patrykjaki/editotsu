@@ -30,8 +30,6 @@ import org.gnome.gdk.Texture
 import org.gnome.glib.GLib
 import org.gnome.graphene.Point
 import org.gnome.graphene.Rect
-import org.gnome.graphene.Size
-import org.gnome.gtk.ContentFit
 import org.gnome.gtk.EventControllerKey
 import org.gnome.gtk.EventControllerLegacy
 import org.gnome.gtk.EventControllerMotion
@@ -40,8 +38,6 @@ import org.gnome.gtk.EventControllerScrollFlags
 import org.gnome.gtk.GestureLongPress
 import org.gnome.gtk.GestureZoom
 import org.gnome.gtk.IMMulticontext
-import org.gnome.gtk.Picture
-import org.gnome.gtk.Snapshot
 import org.gnome.gtk.Widget
 import org.javagi.base.Out
 
@@ -55,13 +51,12 @@ object NoPointer : PointerIcon
 
 /** A widget that shows [app]. [back] is asked for by the mouse's back button. */
 class PageWidget(private val report: Report, private val plain: Boolean, private val app: LinuxApp, private val back: () -> Boolean) {
-    val widget = Picture().apply {
-        setContentFit(ContentFit.FILL)
-        setCanShrink(true)
+    val widget = PageView().apply {
         setHexpand(true)
         setVexpand(true)
         setFocusable(true)
     }
+    private val reader = Reader(widget)
     private val letters = IMMulticontext()
     private val keys = EventControllerKey()
     private var typing = false
@@ -90,6 +85,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         override val fingersTurn get() = app.fingersTurn
         override val fingerTurns get() = app.fingerTurns
         override val clipboard = SystemClipboard(widget)
+        override val reader get() = this@PageWidget.reader
         override fun before(event: KeyEvent) = app.before(event)
         override fun after(event: KeyEvent) = app.after(event)
     }) { app.Content() }
@@ -100,6 +96,8 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
     val pointer get() = mouse / scale
 
     fun close() = page.close()
+
+    fun closeDialog() = page.closeDialog()
 
     init {
         widget.addTickCallback { _, clock -> frame(clock.getFrameTime() * 1000); true }
@@ -124,6 +122,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         val lies = Rect().init(x0 / scale - left, y0 / scale - top, across / scale, down / scale)
         page.resize(across, down, scale)
         report.frame(nanos, page.changed)
+        reader.look(nanos, scale)
         if (!page.changed) return
         fun draw(painter: Painter) = painter.paint(across, down) { page.draw(it, nanos) }
         val began = System.nanoTime()
@@ -134,9 +133,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             report.painter = first.name
             picture
         }
-        // Not as a scaled texture: GTK brings those to 100 % first and enlarges that again.
-        val laid = Snapshot().apply { appendTexture(picture, lies) }.toPaintable(Size(width.toFloat(), height.toFloat()))
-        widget.setPaintable(laid)
+        widget.show(picture, lies)
         // Java would let go of them only at its next cleaning, and knows nothing of how big they are.
         pictures += picture
         if (pictures.size > KEPT) pictures.removeFirst().runDispose()
@@ -185,12 +182,13 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
     private fun listenToTouch() {
         val touches = EventControllerLegacy()
         var fingers = 0
+        var selects = false
         touches.onEvent { event ->
             val step = when (event?.getEventType()) {
                 EventType.TOUCH_BEGIN -> Page.Step.BEGIN
                 EventType.TOUCH_UPDATE -> Page.Step.MOVE
                 EventType.TOUCH_END -> Page.Step.END
-                EventType.TOUCH_CANCEL -> { fingers = 0; page.letGo(); return@onEvent true }
+                EventType.TOUCH_CANCEL -> { fingers = 0; selects = false; page.letGo(); return@onEvent true }
                 else -> return@onEvent false
             }
             val (x, y) = Out(0.0) to Out(0.0)
@@ -208,7 +206,13 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             if (fingers > 1) {
                 // What is between them stays there.
                 if (step == Page.Step.BEGIN && fingers == 2) mouse = (mouse + at) / 2f
+                selects = false
                 page.letGo()
+            } else if (selects && step == Page.Step.END) {
+                selects = false
+                page.touch(at, step)
+                // Right at the finger are the handles of what is selected, which would take the press.
+                openMenu(at + Offset(0f, BELOW * scale))
             } else page.touch(at, step)
             if (step == Page.Step.END) fingers--
             true
@@ -219,12 +223,17 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         held.onPressed { _, _ ->
             // A video has no menu, and goes faster while it is held.
             if (app.onVideo) return@onPressed
-            page.letGo()
-            page.press(mouse, PointerButton.Secondary, true)
-            page.press(mouse, PointerButton.Secondary, false)
-            page.leave(mouse)
+            // The page selects the word below the finger, and more of them as it moves. The menu is for what is selected in the end.
+            if (app.onNovel) selects = true else openMenu(mouse)
         }
         widget.addController(held)
+    }
+
+    private fun openMenu(at: Offset) {
+        page.letGo()
+        page.press(at, PointerButton.Secondary, true)
+        page.press(at, PointerButton.Secondary, false)
+        page.leave(at)
     }
 
     private fun listenToTrackpad() {
@@ -276,6 +285,9 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
 /** Less than any real distance, more than what rounding gets wrong. */
 private const val NEARLY = 0.01f
 
+/** In dp, how far below a finger the menu for selected words opens. */
+private const val BELOW = 40f
+
 private val letterKeys = listOf(
     Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
     Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
@@ -316,7 +328,7 @@ private val digitKeys = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, 
 
 /** GTK's clipboard, as Java's own needs X11. Only text. */
 @OptIn(ExperimentalComposeUiApi::class)
-private class SystemClipboard(private val widget: Picture) : Clipboard {
+private class SystemClipboard(private val widget: Widget) : Clipboard {
     override suspend fun getClipEntry(): ClipEntry? = suspendCancellableCoroutine { waiting ->
         val clipboard = widget.getClipboard()
         clipboard.readTextAsync(null) { result ->

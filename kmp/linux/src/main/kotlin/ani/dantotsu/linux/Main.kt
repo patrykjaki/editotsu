@@ -157,7 +157,7 @@ private fun open(app: Application, plain: Boolean): Session {
     val shape = VideoShape(window) { frame.contentBar.getTopBarHeight() }
     windowSystem = GtkWindows(app, window, shape)
     val linuxApp = LinuxApp(state, look, frame) { items -> frame.showMenu(page.widget, page.pointer, items) }
-    page = PageWidget(report, plain, linuxApp, back = { state.leave() })
+    page = PageWidget(report, plain, linuxApp, back = { page.closeDialog() || state.leave() })
     frame.setPageWidget(page.widget)
 
     val toasts = ToastOverlay().apply { setChild(frame.split) }
@@ -194,7 +194,7 @@ private fun open(app: Application, plain: Boolean): Session {
         true
     }
 
-    registerActions(app, window, state, frame, report, toasts)
+    registerActions(app, window, state, frame, page, report, toasts)
 
     window.onCloseRequest {
         val (wide, high) = shape.usual
@@ -219,6 +219,7 @@ private fun registerActions(
     window: ApplicationWindow,
     state: AppState,
     frame: LinuxFrame,
+    page: PageWidget,
     report: Report,
     toasts: ToastOverlay,
 ) {
@@ -249,7 +250,7 @@ private fun registerActions(
     winAction("search", "<Control>f") { frame.focusSearch() }
     winAction("panel", "F9") { state.choose(Frame.PANEL) }
     winAction("refresh", "<Control>r") { state.refresh() }
-    winAction("back", "<Alt>Left", "<Control>bracketleft") { state.leave() }
+    winAction("back", "<Alt>Left", "<Control>bracketleft") { page.closeDialog() || state.leave() }
     winAction("zoom-in", "<Control>plus", "<Control>equal") { state.zoomBy(1.1f) }
     winAction("zoom-out", "<Control>minus") { state.zoomBy(1 / 1.1f) }
     winAction("zoom-reset", "<Control>0") { state.usualZoom() }
