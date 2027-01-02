@@ -45,6 +45,7 @@ internal const val APP_ID = "ani.editotsu.desktop"
 internal const val ALERTS = "alerts"
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
+private const val USUAL_DPI = 96 * 1024
 
 private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", "tachiyomi://", "mihon://")
 
@@ -103,6 +104,8 @@ private fun open(app: Application, plain: Boolean): Session {
     val style = StyleManager.getDefault()
     look.dark = style.getDark()
     style.onNotify("dark") { look.dark = style.getDark() }
+    look.contrast = style.getHighContrast()
+    style.onNotify("high-contrast") { look.contrast = style.getHighContrast() }
     fun syncAccent() {
         val rgba = style.getAccentColorRgba()
         systemColour = Color(rgba.readRed(), rgba.readGreen(), rgba.readBlue())
@@ -118,10 +121,16 @@ private fun open(app: Application, plain: Boolean): Session {
         fun syncFont() {
             look.font = parseFontFamily(settings.getProperty("gtk-font-name") as? String)
         }
+        // Counted in 1024ths of a dot, of which an inch usually has 96.
+        fun syncWords() {
+            look.words = ((settings.getProperty("gtk-xft-dpi") as? Int ?: -1).takeIf { it > 0 } ?: USUAL_DPI) / USUAL_DPI.toFloat()
+        }
         syncCalm()
         syncFont()
+        syncWords()
         settings.onNotify("gtk-enable-animations") { syncCalm() }
         settings.onNotify("gtk-font-name") { syncFont() }
+        settings.onNotify("gtk-xft-dpi") { syncWords() }
     }
 
     val window = ApplicationWindow(app).apply {
