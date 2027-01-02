@@ -270,8 +270,11 @@ private class DownloadOwnership(root: File) {
         require(!attr.isSymbolicLink && (attr.isDirectory || attr.isRegularFile))
         // Windows gives no file key. Its creation time has 100 ns steps and stays through a rename. Some Linux file systems keep no creation
         // time, and Java then gives the last change, which moves with every file put into a folder. So each system is asked for what it has.
-        return attr.fileKey()?.let { if (System.getProperty("os.name").startsWith("Linux")) "$it" else "$it ${attr.creationTime()}" } ?: "${attr.creationTime()}"
+        return attr.fileKey()?.toString()?.place()?.let { if (System.getProperty("os.name").startsWith("Linux")) it else "$it ${attr.creationTime()}" } ?: "${attr.creationTime()}"
     }
+
+    /** Without the number of the disk in front: btrfs, a sandbox and disks that come and go get another one each time the computer starts. */
+    private fun String.place() = substringAfter("ino=")
 
     private fun receipt(folder: File) = records.resolve(folder.name + ".json")
 
@@ -301,16 +304,16 @@ private class DownloadOwnership(root: File) {
     fun owns(folder: File): Boolean = runCatching {
         require(folder.parentFile.canonicalFile == home && folder.isDirectory)
         val data = JSONObject(receipt(folder).readText())
-        require(identity(folder) == data.getString("directory"))
+        require(identity(folder) == data.getString("directory").place())
         val files = data.getJSONObject("files")
-        checkNotNull(folder.listFiles()).all { it.isFile && identity(it) == files.optString(it.name) }
+        checkNotNull(folder.listFiles()).all { it.isFile && identity(it) == files.optString(it.name).place() }
     }.getOrDefault(false)
 
     fun remove(folder: File): Boolean = runCatching {
         if (!owns(folder)) return false
         val files = JSONObject(receipt(folder).readText()).getJSONObject("files")
         for (child in checkNotNull(folder.listFiles())) {
-            require(child.isFile && identity(child) == files.getString(child.name))
+            require(child.isFile && identity(child) == files.getString(child.name).place())
             Files.delete(child.toPath())
         }
         Files.delete(folder.toPath())

@@ -19,7 +19,7 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /** Local screen lock. The verifier stays outside settings backups and the download library. */
-internal class DesktopLock(private val file: File = File(checkNotNull(currContext()).filesDir, "desktop-lock")) {
+class DesktopLock(private val file: File = File(checkNotNull(currContext()).filesDir, "desktop-lock")) {
     val enabled get() = file.exists()
     private fun derive(value: String, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(value.toCharArray(), salt, 600000, 256)

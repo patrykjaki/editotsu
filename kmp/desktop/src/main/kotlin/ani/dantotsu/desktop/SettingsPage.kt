@@ -378,6 +378,8 @@ internal fun HidePrivateRow(state: AppState) {
 @Composable
 internal fun PrivacyPart(state: AppState) {
     var adultOnly by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.AdultOnly)) }
+    val lock = remember { DesktopLock() }
+    var locks by remember { mutableStateOf(false) }
     Group {
         Line(text(R.string.incognito_mode), Icons.Incognito) {
             Toggle(state.incognito) { state.toggleMode(AppMode.INCOGNITO) }
@@ -404,6 +406,12 @@ internal fun PrivacyPart(state: AppState) {
                 }
             }
         }
+        Divider()
+        Line(text(R.string.app_lock), Icons.Lock) { Capsule(text(if (lock.enabled) R.string.remove else R.string.edit), true) { locks = true } }
+    }
+    if (locks) {
+        val sheet = rememberSheet { locks = false }
+        Sheet(sheet, {}) { LockForm(lock, false, sheet::leave) }
     }
 }
 

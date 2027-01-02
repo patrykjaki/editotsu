@@ -41,6 +41,10 @@ internal fun storageCheck(home: File, state: AppState, draw: (String, Int, Int, 
         check(listOf(beside, fake, partial, queue).all { it.readText() == "keep" })
         check(Files.isSymbolicLink(link.toPath()) && Files.isSymbolicLink(nested.toPath()))
     }
+    // After the computer starts again, a disk can have another number: with btrfs, in a sandbox, or after it was unplugged.
+    File(ani.dantotsu.currContext()!!.filesDir, "download-records").walk().filter { it.name.startsWith("copy-") }.forEach {
+        it.writeText(it.readText().replace(Regex("\"(\\(dev=\\w+,ino=)?(\\d+\\))"), "\"(dev=fff,ino=$2"))
+    }
     check(book.purge(Medium.Anime))
     check(!copies.single { it.info == anime }.folder.exists())
     check(copies.single { it.info == manga }.folder.isDirectory)
