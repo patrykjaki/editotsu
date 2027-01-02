@@ -1,6 +1,10 @@
 package ani.dantotsu.linux
 
+import java.awt.AWTEvent
+import java.awt.ActiveEvent
+import java.awt.EventQueue
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.MainCoroutineDispatcher
@@ -15,6 +19,16 @@ object GtkMainDispatcher : MainCoroutineDispatcher() {
     override val immediate: MainCoroutineDispatcher get() = this
     override fun dispatch(context: CoroutineContext, block: Runnable) = mainLoop.dispatch(context, block)
     override fun toString(): String = "GtkMainDispatcher"
+}
+
+/**
+ * Runs on GTK's thread what is meant for the one of Java's own windows. Compose tidies its list of places there shortly after a page
+ * has changed. If the page is laid out at the same time, a place can get lost, and the page then stops.
+ */
+object GtkEventQueue : EventQueue() {
+    override fun postEvent(event: AWTEvent) {
+        if (event is ActiveEvent) mainLoop.dispatch(EmptyCoroutineContext) { event.dispatch() } else super.postEvent(event)
+    }
 }
 
 @OptIn(InternalCoroutinesApi::class)
