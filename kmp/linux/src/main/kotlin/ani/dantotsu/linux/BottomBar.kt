@@ -9,11 +9,7 @@ import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.tabActions
 import ani.dantotsu.desktop.text
 import org.gnome.gdk.ScrollUnit
-import org.gnome.gio.Menu
-import org.gnome.gio.SimpleAction
-import org.gnome.gio.SimpleActionGroup
 import org.gnome.glib.GLib
-import org.gnome.glib.Variant
 import org.gnome.graphene.Rect
 import org.gnome.gtk.Align
 import org.gnome.gtk.Box
@@ -25,8 +21,6 @@ import org.gnome.gtk.Label
 import org.gnome.gtk.Orientation
 import org.gnome.gtk.Overlay
 import org.gnome.gtk.PolicyType
-import org.gnome.gtk.PopoverMenu
-import org.gnome.gtk.PositionType
 import org.gnome.gtk.PropagationPhase
 import org.gnome.gtk.ScrolledWindow
 import org.gnome.gtk.ToggleButton
@@ -61,38 +55,16 @@ class BottomBar(private val state: AppState, private val menu: (Widget, Offset, 
         setChild(row)
     }
 
-    private val incognito = mode("incognito", Frame.TOGGLE_INCOGNITO)
-    private val offline = mode("offline", Frame.TOGGLE_OFFLINE)
     private val accountLabel = Label("")
-    private val account = button("ic_round_person_24", accountLabel, null).apply {
-        insertActionGroup("account", SimpleActionGroup().apply {
-            addAction(incognito)
-            addAction(offline)
-            addAction(SimpleAction("profile", null).apply { onActivate { leadTo(Frame.ACCOUNT) } })
-            addAction(SimpleAction("logout", null).apply { onActivate { leadTo(Frame.SIGN_OUT) } })
-        })
-    }
-    /** The same as in the sidebar's tray. */
-    private val tray = PopoverMenu.fromModel(Menu().apply {
-        appendSection(null, Menu().apply {
-            append(text(R.string.tile_incognito), "account.incognito")
-            append(text(R.string.tile_offline), "account.offline")
-        })
-        appendSection(null, Menu().apply {
-            append(text(R.string.profile), "account.profile")
-            append(text(R.string.logout), "account.logout")
-        })
-    }).apply {
-        setParent(account)
-        setPosition(PositionType.TOP)
-    }
+    private val account = button("ic_round_person_24", accountLabel, null)
+    private val accountMenu = AccountMenu(state, account, away)
     private var marked = -1
 
     init {
         show(signedIn = false)
         account.onClicked {
             mark(marked)
-            if (state.account == null) leadTo(Frame.ACCOUNT) else tray.popup()
+            if (state.account == null) leadTo(Frame.ACCOUNT) else accountMenu.open()
         }
         buttons[Frame.ACCOUNT] = account
 
@@ -131,12 +103,11 @@ class BottomBar(private val state: AppState, private val menu: (Widget, Offset, 
         val name = text(if (signedIn) R.string.profile else R.string.account_login)
         accountLabel.setText(name)
         account.setTooltipText(name)
-        if (!signedIn) tray.popdown()
+        if (!signedIn) accountMenu.close()
     }
 
     fun modes(incognito: Boolean, offline: Boolean) {
-        this.incognito.setState(Variant.boolean_(incognito))
-        this.offline.setState(Variant.boolean_(offline))
+        accountMenu.modes(incognito, offline)
     }
 
     fun count(unread: Int) {
@@ -157,8 +128,6 @@ class BottomBar(private val state: AppState, private val menu: (Widget, Offset, 
         val room = Rect()
         if (buttons[marked]?.computeBounds(row, room) == true) widget.getHadjustment()?.clampPage(room.getX().toDouble(), (room.getX() + room.getWidth()).toDouble())
     }
-
-    private fun mode(name: String, what: Int) = SimpleAction.stateful(name, null, Variant.boolean_(false)).also { it.onActivate { state.choose(what) } }
 
     private fun leadTo(what: Int) {
         state.choose(what)

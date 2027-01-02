@@ -70,7 +70,6 @@ internal fun Tab.drawable(): String = when (this) {
 /** GTK's numbers of the keys. */
 private const val KEY_UP = 0xFF52
 private const val KEY_DOWN = 0xFF54
-private const val KEY_ESCAPE = 0xFF1B
 
 private val extraIcons = listOf("ic_round_edit_note_24", "ic_round_tune_24", "ic_round_search_24")
 
@@ -370,19 +369,11 @@ class LinuxFrame(
     private fun wireAccountMenu() {
         val rightClick = GestureClick().apply { setButton(3) }
         rightClick.onPressed { _, x, y ->
-            // Signing out asks first, as in the tray.
+            // Signing out asks first, as in the menu.
             val actions = state.accountActions().map { action -> if (action.first == text(R.string.logout)) action.copy(third = { state.choose(Frame.SIGN_OUT) }) else action }
             if (actions.isNotEmpty()) showMenu(account.row, Offset(x.toFloat(), y.toFloat()), actions)
         }
         account.row.addController(rightClick)
-
-        // Escape, and a press beside the sidebar, only close the tray; the press goes on to the page.
-        val keys = EventControllerKey().apply { setPropagationPhase(PropagationPhase.CAPTURE) }
-        keys.onKeyPressed { value, _, _ -> (value == KEY_ESCAPE && account.isOpen).also { if (it) closeTray() } }
-        split.addController(keys)
-        val beside = GestureClick().apply { setButton(0); setPropagationPhase(PropagationPhase.CAPTURE) }
-        beside.onPressed { _, _, _ -> closeTray() }
-        contentBar.addController(beside)
     }
 
     override fun tabs(tabs: List<Tab>) {
@@ -427,7 +418,7 @@ class LinuxFrame(
         bottomBar.modes(incognito, offline)
     }
 
-    override fun closeTray() = account.open(false)
+    override fun closeTray() = account.close()
 
     override fun count(tab: Tab, number: Int) {
         if (tab == Tab.ALERTS) bottomBar.count(number)
