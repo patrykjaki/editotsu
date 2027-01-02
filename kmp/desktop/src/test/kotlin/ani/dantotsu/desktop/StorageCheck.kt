@@ -68,6 +68,16 @@ internal fun storageCheck(home: File, state: AppState, draw: (String, Int, Int, 
     withTimeout(10000) { restored.library.first { it.saved.any { copy -> copy.info == anime } } }
     restored.rebuildIndex()
     preserve()
+    // A copy from before there were receipts can be removed in the app's own folder, and only there.
+    val own = File(ani.dantotsu.currContext()!!.filesDir, "downloads").apply { mkdirs() }
+    val early = own.resolve("copy-${UUID.randomUUID()}").apply { mkdir() }
+    protected.folder.resolve("copy.json").copyTo(early.resolve("copy.json"))
+    protected.part(0).copyTo(early.resolve("0"))
+    val first = Downloads(resumed, own)
+    val earlier = withTimeout(10000) { first.library.first { it.saved.any { copy -> copy.folder.name == early.name } } }.saved.first { it.folder.name == early.name }
+    first.delete(earlier)
+    withTimeout(10000) { first.library.first { earlier !in it.saved } }
+    check(!early.exists())
     val newRoot = home.resolve("Other").apply { mkdir() }
     val keep = newRoot.resolve("keep").apply { writeText("keep") }
     check(restored.switchRoot(newRoot) && restored.library.value.saved.isEmpty())

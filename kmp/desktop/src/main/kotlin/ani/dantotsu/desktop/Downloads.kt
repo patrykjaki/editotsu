@@ -268,7 +268,9 @@ private class DownloadOwnership(root: File) {
         val attr = Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java,
             java.nio.file.LinkOption.NOFOLLOW_LINKS)
         require(!attr.isSymbolicLink && (attr.isDirectory || attr.isRegularFile))
-        return "${attr.fileKey() ?: error("No file identity")} ${attr.creationTime()}"
+        // Windows gives no file key. Its creation time has 100 ns steps and stays through a rename. Some Linux file systems keep no creation
+        // time, and Java then gives the last change, which moves with every file put into a folder. So each system is asked for what it has.
+        return attr.fileKey()?.let { if (System.getProperty("os.name").startsWith("Linux")) "$it" else "$it ${attr.creationTime()}" } ?: "${attr.creationTime()}"
     }
 
     private fun receipt(folder: File) = records.resolve(folder.name + ".json")
@@ -285,6 +287,15 @@ private class DownloadOwnership(root: File) {
         }
         Files.writeString(receipt(folder).toPath(), content.put("files", names).toString(),
             java.nio.file.StandardOpenOption.CREATE_NEW)
+    }
+
+    /**
+     * Copies from before there were receipts. Only in the app's own folder, which nobody else fills, and only folders that were read as a copy:
+     * anywhere else a name proves nothing.
+     */
+    fun adopt(folder: File) {
+        if (receipt(folder).exists() || home != File(currContext()!!.filesDir, "downloads").canonicalFile || !COPY_FOLDER.matches(folder.name)) return
+        runCatching { register(folder, identity(folder)) }
     }
 
     fun owns(folder: File): Boolean = runCatching {
@@ -370,10 +381,11 @@ internal class Downloads(
     private fun scanFolder(dir: File): Pair<List<Saved>, String?> {
         val saved = mutableListOf<Saved>()
         var problem: String? = null
+        val owner = DownloadOwnership(dir)
         for (folder in dir.listFiles().orEmpty()) {
             if (Files.isSymbolicLink(folder.toPath()) || !folder.isDirectory) continue
             if (COPY_FOLDER.matches(folder.name) && folder.listFiles()?.all { it.isFile && !Files.isSymbolicLink(it.toPath()) } == true) {
-                runCatching { Saved.read(folder) }.onSuccess { saved += it }.onFailure { problem = "Some downloads couldn't be indexed." }
+                runCatching { Saved.read(folder) }.onSuccess { saved += it; owner.adopt(folder) }.onFailure { problem = "Some downloads couldn't be indexed." }
             }
         }
         return saved.sortedByDescending { it.folder.lastModified() } to problem
