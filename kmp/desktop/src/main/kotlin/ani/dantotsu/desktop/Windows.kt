@@ -1,5 +1,8 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.ui.graphics.Color
+import java.awt.EventQueue
+import java.awt.Toolkit
 import java.io.File
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
@@ -116,6 +119,35 @@ object Windows {
             .inputStream.bufferedReader().use { it.readText() }
         accentIn(said)
     }.getOrNull()
+
+    private val ask by lazy { user("SystemParametersInfoW", JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT) }
+
+    /** False where "Animation effects" are off in Windows' settings. */
+    fun animates(): Boolean = !here || runCatching {
+        Arena.ofConfined().use { arena ->
+            val animates = 0x1042
+            val answer = arena.allocate(JAVA_INT)
+            ask.invokeWithArguments(animates, 0, answer, 0) as Int == 0 || answer.get(JAVA_INT, 0) != 0
+        }
+    }.getOrDefault(true)
+
+    /** Java keeps up with these of Windows' settings by itself. */
+    private val contrastSays = listOf("highContrast.on", "frame.backgroundColor", "frame.textColor", "item.highlightColor", "item.highlightTextColor").map { "win.$it" }
+
+    private fun contrast(): Contrast? {
+        val said = contrastSays.map(Toolkit.getDefaultToolkit()::getDesktopProperty)
+        if (said.first() != true) return null
+        val (page, words, chosen, onChosen) = said.drop(1).map { Color((it as? java.awt.Color ?: return null).rgb) }
+        return Contrast(page, words, chosen, onChosen)
+    }
+
+    /** The colours of the contrast theme that Windows has, now and after every change. */
+    fun watchContrast(heard: (Contrast?) -> Unit) {
+        if (!here) return
+        heard(contrast())
+        // One setting after the other changes, so it is asked once they all have.
+        contrastSays.forEach { name -> Toolkit.getDefaultToolkit().addPropertyChangeListener(name) { EventQueue.invokeLater { heard(contrast()) } } }
+    }
 
     /** Windows opens the app for its links, for this user alone. [folder] is where the app was unpacked. */
     fun claimLinks(folder: File) {

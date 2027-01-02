@@ -454,11 +454,13 @@ private fun Stop(step: Step, names: Map<WatchOrderItem, String>, next: Boolean, 
                     Text("${row.number ?: ""}", color = if (marked) colors.onPrimary else if (seen) colors.onSecondaryContainer else colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 }
             }
-            Entry(
-                state, row, names, next, COVER, MaterialTheme.typography.titleSmall,
-                Modifier.fillMaxHeight().clip(cardShape(16.dp)).background(if (current) colors.secondaryContainer.copy(alpha = 0.55f) else Color.Transparent)
-                    .clickable(enabled = !current, role = Role.Button) { state.openStop(row.item) }.padding(horizontal = 8.dp),
-            )
+            val back = if (!current) Color.Transparent else if (systemContrast != null) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0.55f)
+            OnFilled(current) {
+                Entry(
+                    state, row, names, next, COVER, MaterialTheme.typography.titleSmall,
+                    Modifier.fillMaxHeight().clip(cardShape(16.dp)).background(back).clickable(enabled = !current, role = Role.Button) { state.openStop(row.item) }.padding(horizontal = 8.dp),
+                )
+            }
         }
         if (step.extras.isEmpty()) return@Column
         val turn by animateFloatAsState(if (open) 180f else 0f, moving())

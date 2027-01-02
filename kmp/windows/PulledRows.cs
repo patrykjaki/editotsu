@@ -128,8 +128,9 @@ sealed class PulledRows(NavigationView view, Func<IEnumerable<NavigationViewItem
         Canvas.SetZIndex(pull.Row, 1);
         // What it goes over shines through the sidebar's own colours.
         var grey = view.ActualTheme == ElementTheme.Dark ? (byte)0x38 : (byte)0xFF;
+        var back = Contrast.On ? Contrast.Page : Windows.UI.Color.FromArgb(255, grey, grey, grey);
         // The marked one has a colour already, and would lose it afterwards.
-        if (!pull.Row.IsSelected) pull.Row.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, grey, grey, grey));
+        if (!pull.Row.IsSelected) pull.Row.Background = new SolidColorBrush(back);
     }
 
     void Move(Pull pull, double x, double y)

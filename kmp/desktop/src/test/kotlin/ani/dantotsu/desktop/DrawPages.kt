@@ -1001,9 +1001,16 @@ private fun windowsLook(to: File, state: AppState) {
     state.openSettings()
     draw("settings", 1180, 740, dark)
     draw("settings-light", 1180, 740, dark.copy(mode = Look.LIGHT))
+    // Windows' contrast themes "Night sky" and "Desert". They go before the app's own theme, also where that is light and they are dark.
+    fun contrast(vararg colours: Long) = colours.map { androidx.compose.ui.graphics.Color(it) }.let { (page, words, chosen, onChosen) -> Contrast(page, words, chosen, onChosen) }
+    val contrasts = listOf("night" to contrast(0xFF000000, 0xFFFFFFFF, 0xFFD6B4FD, 0xFF2B2B2B), "desert" to contrast(0xFFFFFAEF, 0xFF3D3D3D, 0xFF903909, 0xFFFFF5E3))
+    for ((name, contrast) in contrasts) { systemContrast = contrast; draw("settings-$name", 1180, 740, dark.copy(mode = Look.LIGHT)) }
+    systemContrast = null
     state.back()
     state.browse(Kind.ANIME)
     draw("search", 1300, 740, dark)
+    for ((name, contrast) in contrasts) { systemContrast = contrast; draw("search-$name", 1300, 740, dark) }
+    systemContrast = null
     draw("search-narrow", 900, 640, dark)
 }
 

@@ -132,8 +132,8 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
         val glass = fits && LocalChrome.current != null
         val place = Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
         val back = if (glass) Modifier.padding(PANEL_GAP).systemGlass(18.dp, Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f), PANEL_SHAPE))
-        else if (fits) Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f)).edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
-        else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
+        else if (fits) Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f)).edge(rim(colors.onSurface.copy(alpha = 0.08f))).padding(top = LocalTopRoom.current + 8.dp)
+        else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, rim(colors.onSurface.copy(alpha = 0.1f)), PANEL_SHAPE)
         Column(
             place
                 .then(if (fits) Modifier else Modifier.padding(top = LocalTopRoom.current).padding(PANEL_GAP)).widthIn(max = if (fits) PANEL_WIDTH + PANEL_GAP else PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)

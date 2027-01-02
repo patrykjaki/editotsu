@@ -321,7 +321,7 @@ private fun SongCard(choice: ThemeChoice, songs: SongsState, first: Boolean, las
     val track = songs.chosen(choice)
     val hidden = songs.hidden(track)
     SongDownload(songs, track, hidden) { button ->
-        SongRow(choice, songs, track, hidden, first, last, play, button)
+        OnFilled(songs.playing == track) { SongRow(choice, songs, track, hidden, first, last, play, button) }
     }
 }
 

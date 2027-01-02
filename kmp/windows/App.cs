@@ -20,6 +20,8 @@ sealed partial class App : Application, IXamlMetadataProvider
         // The page goes on without what went wrong in the sidebar.
         UnhandledException += (_, e) => { Program.Log("WinUI: " + e.Exception); e.Handled = true; };
         manager = WindowsXamlManager.InitializeForCurrentThread();
+        // In a contrast theme WinUI would put a box behind all words, for apps that have colours of their own there.
+        HighContrastAdjustment = ApplicationHighContrastAdjustment.None;
         Resources.MergedDictionaries.Add(looks = new XamlControlsResources());
     }
 

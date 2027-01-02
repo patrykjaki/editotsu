@@ -289,7 +289,7 @@ fun SmallField(value: String, hint: String, modifier: Modifier = Modifier, icon:
         (event.key == Key.Enter || event.key == Key.NumPadEnter).also { if (it && event.type == KeyEventType.KeyDown && value.isNotBlank()) enter() }
     }
     BasicTextField(value, type, modifier.fillMaxWidth().then(keys), singleLine = true, textStyle = style, cursorBrush = SolidColor(colors.primary), visualTransformation = if (hidden) PasswordVisualTransformation() else VisualTransformation.None) { field ->
-        Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), controlShape).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.height(32.dp).background(colors.onSurface.copy(alpha = 0.08f), controlShape).border(1.dp, rim(Color.Transparent), controlShape).padding(horizontal = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Text(hint, color = colors.onSurfaceVariant, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)

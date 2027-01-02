@@ -101,7 +101,10 @@ sealed class Sidebar
         pulled = new PulledRows(view, () => TabRows, Arrange);
         view.ItemInvoked += (_, e) =>
         {
-            if (pulled.Busy || e.InvokedItemContainer is not { Tag: int chosen } row) return;
+            if (answered || pulled.Busy || e.InvokedItemContainer is not { Tag: int chosen } row) return;
+            // A screen reader's press on the account comes three times: WinUI marks it, goes back to the open page, and says each.
+            answered = true;
+            view.DispatcherQueue.TryEnqueue(() => answered = false);
             if (chosen == Account && signedIn) OpenTray(row); else say(Word.Chosen, chosen);
         };
         view.BackRequested += (_, _) => say(Word.Back);
@@ -210,6 +213,8 @@ sealed class Sidebar
 
     string[] trayNames = ["", "", "", ""];
     bool signedIn;
+    /// <summary>A press on a row is being answered.</summary>
+    bool answered;
     bool incognito;
     bool offline;
     Flyout? tray;
@@ -441,21 +446,33 @@ sealed class Sidebar
     (int, bool)? tinted;
     Windows.UI.Color accent;
 
-    /// <summary>The theme's colour. A black theme has nothing shining through.</summary>
+    /// <summary>The theme's colour.</summary>
     void Tint(int colour, bool black)
     {
         if (tinted == (colour, black)) return;
         tinted = (colour, black);
         App.Accent(accent = Windows.UI.Color.FromArgb(255, (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour));
         ShowModes();
-        source.SystemBackdrop = black ? null : mica;
-        root.Background = black ? new SolidColorBrush(Colors.Black) : null;
+        Paint();
     }
 
-    void Paint()
+    /// <summary>Also after a change of Windows' own colours. A black theme and a contrast theme have nothing shining through.</summary>
+    public void Paint()
     {
+        var contrast = Contrast.On;
+        var black = tinted is (_, true);
+        source.SystemBackdrop = contrast || black ? null : mica;
+        root.Background = contrast ? new SolidColorBrush(Contrast.Page) : black ? new SolidColorBrush(Colors.Black) : null;
         root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         mica.Dark = dark;
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = contrast ? Contrast.Page : Colors.Transparent;
+        if (contrast)
+        {
+            bar.ButtonForegroundColor = bar.ButtonInactiveForegroundColor = Contrast.Words;
+            bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Contrast.OnChosen;
+            bar.ButtonHoverBackgroundColor = bar.ButtonPressedBackgroundColor = Contrast.Chosen;
+            return;
+        }
         var front = dark ? (byte)255 : (byte)0;
         bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Windows.UI.Color.FromArgb(255, front, front, front);
         // Quieter while another window is in front, but still to be seen on a banner.

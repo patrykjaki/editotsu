@@ -177,7 +177,7 @@ val LocalMac = staticCompositionLocalOf { false }
 fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark, systemColour, fluent, gtkFont) { colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
+        remember(look, dark, systemColour, fluent, gtkFont, systemContrast) { systemContrast?.scheme() ?: colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
         typography = remember(mac, fluent, gtkFont, taste.systemFont) {
             val own = if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins)
             if (taste.systemFont) own else own.named()

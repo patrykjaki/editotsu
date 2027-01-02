@@ -19,6 +19,8 @@ static unsafe class Program
     const uint Size = 5;
     const uint Activate = 6;
     const uint Command = 0x111;
+    /// <summary>What Windows says when its look changes: its colours, its theme, and some other setting. Not each change says all three.</summary>
+    const uint Colours = 0x15, Theme = 0x31A, Setting = 0x1A;
     static nint window;
     static nint before;
     static delegate* unmanaged<int, int, char*, void> tell;
@@ -70,6 +72,7 @@ static unsafe class Program
             if (what == Activate) sidebar.InFront = (first & 0xFFFF) != 0;
             if (what == Size) sidebar.Fit();
             if (what == Taskbar.Made) taskbar?.Again();
+            if (what is Colours or Theme or Setting) { sidebar.Paint(); taskbar?.Repaint(); }
         }
         // Nothing may get out to Windows, that would end the app.
         catch (Exception e) { Log("WinUI: " + e); }

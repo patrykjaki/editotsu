@@ -215,15 +215,15 @@ private fun PartHeading(part: Part, back: (() -> Unit)?) = Row(verticalAlignment
 @Composable
 fun Group(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().then(if (separateRows) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier).card(BOX)) { content() }
 
-/** As on the phone, and in the settings of Windows, each row is a card of its own. GNOME has lines between them. */
-val separateRows @Composable get() = LocalMac.current || LocalFluent.current
+/** As on the phone, and in the settings of Windows, each row is a card of its own. GNOME has lines between them, and a contrast theme needs them. */
+val separateRows @Composable get() = (LocalMac.current || LocalFluent.current) && systemContrast == null
 val ROW_GAP = 2.dp
 val ROW_CORNER = 4.dp
 
 /** Between two rows of a [Group]: what is behind the group shows through, also at the small round corners of the two. */
 @Composable
 fun Divider() {
-    if (!separateRows) return HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+    if (!separateRows) return HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = rim(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
     Spacer(Modifier.fillMaxWidth().height(ROW_GAP).drawBehind {
         val round = CornerRadius(ROW_CORNER.toPx())
         val far = 100.dp.toPx()

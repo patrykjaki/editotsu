@@ -27,10 +27,10 @@ sealed unsafe class Taskbar
     readonly nint taskbar;
     readonly nint[] icons = new nint[4];
     /// <summary>What the icons were drawn for.</summary>
-    (bool Light, int Size) drawn;
+    (uint Colour, int Size) drawn;
     bool added;
     bool playing;
-    (bool, bool, bool, bool, bool, string) shown;
+    (bool, bool, bool, bool, uint, string) shown;
     string last = "";
 
     public Taskbar(nint window)
@@ -66,17 +66,22 @@ sealed unsafe class Taskbar
         Show(last);
     }
 
+    /// <summary>Windows' colours may be others now.</summary>
+    public void Repaint() { if (last.Length > 0) Show(last); }
+
     /// <summary>What a press on one of them means to the player. -1 if it is none of them.</summary>
     public int Pressed(int number) => number switch { Middle => playing ? Pause : Play, Next or Previous => number, _ => -1 };
 
     void Tell(bool hidden, bool canNext, bool canPrevious, string[] names)
     {
-        var light = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
+        var words = Contrast.Words;
+        var colour = Contrast.On ? (uint)(words.R << 16 | words.G << 8 | words.B)
+            : Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1 ? 0u : 0xFFFFFFu;
         // It is told each second. Changed each time, a button would lose the mouse that is over it.
-        var now = (hidden, playing, canNext, canPrevious, light, string.Join('\n', names));
+        var now = (hidden, playing, canNext, canPrevious, colour, string.Join('\n', names));
         if (now == shown) return;
         shown = now;
-        Draw(light);
+        Draw(colour);
         var all = stackalloc Button[3];
         all[0] = Make(Previous, 0, names[0], canPrevious, hidden);
         all[1] = playing ? Make(Middle, 2, names[2], true, hidden) : Make(Middle, 1, names[1], true, hidden);
@@ -93,15 +98,15 @@ sealed unsafe class Taskbar
     }
 
     /// <summary>In the colour for the taskbar and the size for its screen. Previous, play, pause and next.</summary>
-    void Draw(bool light)
+    void Draw(uint colour)
     {
         var size = Native.SmallIcon(window);
-        if (drawn == (light, size)) return;
-        drawn = (light, size);
+        if (drawn == (colour, size)) return;
+        drawn = (colour, size);
         for (var i = 0; i < 4; i++)
         {
             var old = icons[i];
-            icons[i] = Native.IconOf("\uE892\uE768\uE769\uE893"[i], size, light ? 0u : 0xFFFFFFu);
+            icons[i] = Native.IconOf("\uE892\uE768\uE769\uE893"[i], size, colour);
             if (old != 0) Native.DestroyIcon(old);
         }
     }
