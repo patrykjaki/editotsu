@@ -108,7 +108,7 @@ fun HoverCard(media: Media, mouse: InteractionSource) {
                 val scale = if (calm) 1f else 0.94f + 0.06f * here.value
                 scaleX = scale
                 scaleY = scale
-            }.width(300.dp).clip(CARD).systemGlass(16.dp, Modifier.background(colors.surfaceContainerHigh)).border(1.dp, colors.onSurface.copy(alpha = 0.12f), CARD).hoverable(inside)) { Facts(media, state) }
+            }.width(300.dp).clip(CARD).systemGlass(16.dp, Modifier.background(colors.surfaceContainerHigh)).border(1.dp, rim(colors.onSurface.copy(alpha = 0.12f)), CARD).hoverable(inside)) { Facts(media, state) }
         }
     }
 }

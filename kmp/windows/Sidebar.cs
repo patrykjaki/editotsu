@@ -49,6 +49,7 @@ sealed class Sidebar
     readonly Mica mica = new();
     readonly Grid root;
     readonly NavigationView view;
+    readonly PulledRows pulled;
     // What was typed stays while the arrows go through the suggestions: those are pictures with words, and no text for the field.
     readonly AutoSuggestBox search = new() { QueryIcon = Icon(Find, 16, calm: false), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
     readonly StackPanel head;
@@ -97,9 +98,13 @@ sealed class Sidebar
             IsTitleBarAutoPaddingEnabled = false,
             AlwaysShowHeader = false,
         };
+        pulled = new PulledRows(view, () => TabRows, Arrange);
         view.ItemInvoked += (_, e) =>
         {
-            if (e.InvokedItemContainer is not { Tag: int chosen } row) return;
+            if (answered || pulled.Busy || e.InvokedItemContainer is not { Tag: int chosen } row) return;
+            // A screen reader's press on the account comes three times: WinUI marks it, goes back to the open page, and says each.
+            answered = true;
+            view.DispatcherQueue.TryEnqueue(() => answered = false);
             if (chosen == Account && signedIn) OpenTray(row); else say(Word.Chosen, chosen);
         };
         view.BackRequested += (_, _) => say(Word.Back);
@@ -134,7 +139,11 @@ sealed class Sidebar
             // 1: as wide as it goes, 0: folded, -1: folded because the window has no room for more.
             case Order.Wide: Fold(number > 0, canOpen: number >= 0); break;
             case Order.Names: Name(text.Split('\n')); break;
-            case Order.Tabs: searchRow = number; List(view.MenuItems, text); break;
+            case Order.Tabs:
+                searchRow = number;
+                tabs = text;
+                pulled.Rearrange(() => List(view.MenuItems, text));
+                break;
             case Order.Footer: signedIn = number != 0; tray?.Hide(); List(view.FooterMenuItems, text); break;
             case Order.Count: counts[number] = int.Parse(text); Badge(number); break;
             case Order.Select: selected = number; Mark(); break;
@@ -152,6 +161,8 @@ sealed class Sidebar
             case Order.Suggest: suggested = number; Suggest(text); break;
             case Order.Calm: Rest(number != 0); break;
             case Order.Modes: (incognito, offline) = ((number & 1) != 0, (number & 2) != 0); ShowModes(); break;
+            case Order.RowMenu: ShowMenu(text); break;
+            case Order.Pull: pulled.Allowed = number != 0; break;
             case Order.Tray: trayNames = text.Split('\n'); break;
         }
     }
@@ -202,6 +213,8 @@ sealed class Sidebar
 
     string[] trayNames = ["", "", "", ""];
     bool signedIn;
+    /// <summary>A press on a row is being answered.</summary>
+    bool answered;
     bool incognito;
     bool offline;
     Flyout? tray;
@@ -322,26 +335,84 @@ sealed class Sidebar
         return icon;
     }
 
+    /// <summary>What each row was made from.</summary>
+    readonly Dictionary<int, string> lines = [];
+
     /// <summary>One row a line: its number, its icon, its name, and the address of a picture if it has one. An empty line begins a new group.</summary>
     void List(IList<object> list, string text)
     {
-        foreach (var gone in list.OfType<NavigationViewItem>()) rows.Remove((int)gone.Tag);
-        list.Clear();
-        foreach (var line in text.Split('\n'))
+        var wanted = text.Split('\n').Select(line => line.Length == 0 ? new NavigationViewItemSeparator() : (object)Row(line)).ToList();
+        foreach (var gone in list.OfType<NavigationViewItem>().Except(wanted.OfType<NavigationViewItem>()))
         {
-            if (line.Length == 0) { list.Add(new NavigationViewItemSeparator()); continue; }
-            var parts = line.Split('\t');
-            var number = int.Parse(parts[0]);
+            var number = (int)gone.Tag;
+            if (rows.GetValueOrDefault(number) != gone) continue;
+            rows.Remove(number);
+            lines.Remove(number);
             signs.Remove(number);
-            // WinUI marks what is pressed, but the account's row opens the tray or the sign-in, and neither is a page.
-            var row = new NavigationViewItem { Tag = number, SelectsOnInvoked = number != Account, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : Icon(signs[number] = Glyph(parts[1]), 16, calm) };
-            rows[number] = row;
-            list.Add(row);
-            Badge(number);
         }
         ShowRows();
-        ShowModes();
+        if (list.Count == wanted.Count && list.Zip(wanted).All(it => it.First == it.Second || it is (NavigationViewItemSeparator, NavigationViewItemSeparator))) return;
+        // The line at the marked row blinks if that one is taken out and put back, so the others are put around it.
+        var stays = view.SelectedItem is { } marked && list.Contains(marked) ? wanted.IndexOf(marked) : -1;
+        // WinUI's own way to its new place would come on top of ours.
+        if (stays >= 0) ElementCompositionPreview.GetElementVisual((UIElement)wanted[stays]).ImplicitAnimations = null;
+        for (var i = list.Count - 1; i >= 0; i--) if (stays < 0 || list[i] != wanted[stays]) list.RemoveAt(i);
+        for (var i = 0; i < wanted.Count; i++) if (i != stays) list.Insert(i, wanted[i]);
         Mark();
+    }
+
+    /// <summary>The one that is there already, unless something about it has changed.</summary>
+    NavigationViewItem Row(string line)
+    {
+        var parts = line.Split('\t');
+        var number = int.Parse(parts[0]);
+        if (rows.TryGetValue(number, out var row) && lines[number] == line) return row;
+        signs.Remove(number);
+        // WinUI marks what is pressed, but the account's row opens the tray or the sign-in, and neither is a page.
+        row = new NavigationViewItem { Tag = number, SelectsOnInvoked = number != Account, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : Icon(signs[number] = Glyph(parts[1]), 16, calm) };
+        (rows[number], lines[number]) = (row, line);
+        Badge(number);
+        if (number == Account) ShowModes();
+        if (number < 0 || number == searchRow) return row;
+        pulled.Add(row);
+        row.ContextRequested += AskForMenu;
+        return row;
+    }
+
+    (UIElement row, Windows.Foundation.Point? at) asked;
+
+    /// <summary>A right-click on a row, or the key for it. What can be done with it depends on where it is, so Java says it.</summary>
+    void AskForMenu(UIElement row, ContextRequestedEventArgs e)
+    {
+        asked = (row, e.TryGetPosition(row, out var at) ? at : null);
+        e.Handled = true;
+        say(Word.RowMenu, (int)((FrameworkElement)row).Tag);
+    }
+
+    /// <summary>One entry a line: its icon and its name. Java is told the place of the one that is pressed.</summary>
+    void ShowMenu(string text)
+    {
+        // Another list may have come since then.
+        if (asked.row is not NavigationViewItem { IsLoaded: true } row) return;
+        var menu = new MenuFlyout();
+        foreach (var (line, place) in text.Split('\n').Select((line, place) => (line.Split('\t'), place)))
+        {
+            var entry = new MenuFlyoutItem { Text = line[1], Icon = new FontIcon { Glyph = Glyph(line[0]) } };
+            entry.Click += (_, _) => say(Word.RowAct, place);
+            menu.Items.Add(entry);
+        }
+        // Under the mouse, WinUI would show the arrows of a window's edge for a moment. The menu's shadow counts as well.
+        menu.ShowAt(row, new FlyoutShowOptions { Position = asked.at is { } at ? new(at.X + 16, at.Y) : null });
+    }
+
+    string tabs = "";
+    IEnumerable<NavigationViewItem> TabRows => view.MenuItems.OfType<NavigationViewItem>().Where(it => (int)it.Tag != searchRow);
+
+    /// <summary>Java answers a new order with a new list.</summary>
+    void Arrange(int[] order)
+    {
+        if (order.SequenceEqual(TabRows.Select(it => (int)it.Tag))) pulled.Rearrange(() => List(view.MenuItems, tabs));
+        else say(Word.Arranged, text: string.Join(',', order));
     }
 
     void Badge(int number)
@@ -365,7 +436,7 @@ sealed class Sidebar
     void Rest(bool wanted)
     {
         if (calm == wanted) return;
-        calm = wanted;
+        calm = pulled.Calm = wanted;
         back.Content = Icon(Back, 14, calm);
         search.QueryIcon = Icon(Find, 16, calm);
         foreach (var (number, sign) in signs) if (rows.TryGetValue(number, out var row)) row.Icon = Icon(sign, 16, calm);
@@ -375,21 +446,33 @@ sealed class Sidebar
     (int, bool)? tinted;
     Windows.UI.Color accent;
 
-    /// <summary>The theme's colour. A black theme has nothing shining through.</summary>
+    /// <summary>The theme's colour.</summary>
     void Tint(int colour, bool black)
     {
         if (tinted == (colour, black)) return;
         tinted = (colour, black);
         App.Accent(accent = Windows.UI.Color.FromArgb(255, (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour));
         ShowModes();
-        source.SystemBackdrop = black ? null : mica;
-        root.Background = black ? new SolidColorBrush(Colors.Black) : null;
+        Paint();
     }
 
-    void Paint()
+    /// <summary>Also after a change of Windows' own colours. A black theme and a contrast theme have nothing shining through.</summary>
+    public void Paint()
     {
+        var contrast = Contrast.On;
+        var black = tinted is (_, true);
+        source.SystemBackdrop = contrast || black ? null : mica;
+        root.Background = contrast ? new SolidColorBrush(Contrast.Page) : black ? new SolidColorBrush(Colors.Black) : null;
         root.RequestedTheme = dark ? ElementTheme.Dark : ElementTheme.Light;
         mica.Dark = dark;
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = contrast ? Contrast.Page : Colors.Transparent;
+        if (contrast)
+        {
+            bar.ButtonForegroundColor = bar.ButtonInactiveForegroundColor = Contrast.Words;
+            bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Contrast.OnChosen;
+            bar.ButtonHoverBackgroundColor = bar.ButtonPressedBackgroundColor = Contrast.Chosen;
+            return;
+        }
         var front = dark ? (byte)255 : (byte)0;
         bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Windows.UI.Color.FromArgb(255, front, front, front);
         // Quieter while another window is in front, but still to be seen on a banner.

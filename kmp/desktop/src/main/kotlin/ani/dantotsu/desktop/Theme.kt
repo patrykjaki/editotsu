@@ -178,9 +178,10 @@ val LocalMac = staticCompositionLocalOf { false }
 fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), display: Int = 0, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark, systemColour, fluent, gtkFont, display) {
+        remember(look, dark, systemColour, fluent, gtkFont, display, systemContrast) {
             val scheme = colours(look.theme, dark, look.black, systemColour)
             when {
+                systemContrast != null -> checkNotNull(systemContrast).scheme()
                 mac && display and 4 != 0 -> {
                     val ink = if (dark) Color.White else Color.Black
                     scheme.copy(onSurface = ink, onSurfaceVariant = ink, outline = ink, outlineVariant = ink.copy(alpha = 0.65f))

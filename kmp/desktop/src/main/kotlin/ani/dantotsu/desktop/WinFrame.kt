@@ -44,10 +44,10 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU, PULL }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -110,6 +110,12 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
             Word.KEY -> press(number)
             Word.MEDIA -> controls?.press(number)
             Word.MEDIA_PLACE -> controls?.seekTo(number.toLong())
+            Word.ARRANGED -> state.arrange(text.split(',').map { Tab.entries[it.toInt()] })
+            Word.ROW_MENU -> {
+                actions = state.tabActions(Tab.entries[number])
+                send(Order.ROW_MENU, text = actions.joinToString("\n") { (name, symbol) -> "${symbols[symbol] ?: 0xE7C3}\t$name" })
+            }
+            Word.ROW_ACT -> actions.getOrNull(number)?.third?.invoke()
         }
     }
 
@@ -119,6 +125,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         val held = when (key) { KeyEvent.VK_ESCAPE -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(page, KeyEvent(page, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, punctuation[key] ?: key, KeyEvent.CHAR_UNDEFINED))
     }
+
+    /** What the menu of a row offers. */
+    private var actions = emptyList<Triple<String, String, () -> Unit>>()
 
     private var controls: MediaControls? = null
 
@@ -161,6 +170,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     /** Whether the app's settings want nothing to move. What Windows' own say, the sidebar knows by itself. */
     fun calm(calm: Boolean) = send(Order.CALM, if (calm) 1 else 0)
 
+    /** Whether the rows can be pulled. */
+    fun pulls(on: Boolean) = send(Order.PULL, if (on) 1 else 0)
+
     /** The keyboard goes to the sidebar, to its end if [backwards]. */
     fun focus(backwards: Boolean) = send(Order.FOCUS, if (backwards) 1 else 0)
 
@@ -170,7 +182,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     override fun focusSearch() = send(Order.SEARCH)
 
     override fun tabs(tabs: List<Tab>) {
-        val rows = tabs.mapIndexed { at, tab -> (if (beginsGroup(tabs, at)) "\n" else "") + row(tab.ordinal, tab.icon, text(tab.label)) }
+        val rows = tabs.map { row(it.ordinal, it.icon, text(it.label)) }
         send(Order.TABS, Tab.SEARCH.ordinal, (listOf(row(Tab.SEARCH.ordinal, Icons.Search, text(R.string.search))) + rows).joinToString("\n"))
     }
 
@@ -233,6 +245,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         /** Windows' numbers of these keys are not Java's. */
         private val punctuation = mapOf(188 to KeyEvent.VK_COMMA, 187 to KeyEvent.VK_EQUALS, 189 to KeyEvent.VK_MINUS, 219 to KeyEvent.VK_OPEN_BRACKET)
 
+        /** What Windows has for Apple's names of icons. */
+        private val symbols = mapOf("arrow.up" to 0xE74A, "arrow.down" to 0xE74B, "minus.circle" to 0xE738, "slider.horizontal.3" to 0xE70F)
+
         private fun call(name: String, takes: FunctionDescriptor) = System.getProperty("editotsu.frame.$name")?.toLong()
             ?.let { Linker.nativeLinker().downcallHandle(MemorySegment.ofAddress(it), takes) }
     }
@@ -247,6 +262,7 @@ fun RoomForSidebar(state: AppState, frame: WinFrame?, width: Dp) {
     val pixels = with(density) { width.roundToPx() }
     LaunchedEffect(frame, hasRoom, state.foldedSidebar) { frame?.fold(state.foldedSidebar, hasRoom) }
     LaunchedEffect(frame, pixels) { frame?.width(pixels) }
+    LaunchedEffect(frame, state.pullsSidebar) { frame?.pulls(state.pullsSidebar) }
     LaunchedEffect(frame, state.tab, state.query) { frame?.words(if (state.tab == Tab.SEARCH) state.query else "") }
     DisposableEffect(frame) { onDispose { frame?.width(0) } }
     val focus = LocalFocusManager.current

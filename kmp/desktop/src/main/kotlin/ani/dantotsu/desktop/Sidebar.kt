@@ -132,11 +132,11 @@ fun Sidebar(state: AppState) = Column(
 
 /** The sidebar's pages where the app draws them: pulled to another place, or out of the sidebar. */
 @Composable
-fun TabRows(state: AppState, height: Dp, gap: Dp, space: (Int) -> Dp = { 0.dp }, row: @Composable (Tab) -> Unit) {
+fun TabRows(state: AppState, height: Dp, gap: Dp, row: @Composable (Tab) -> Unit) {
     // While one is pulled, only what is seen changes.
     var order by remember(state.tabs) { mutableStateOf(state.tabs) }
     PulledRows(
-        order, height + gap, space = space,
+        order, height + gap,
         out = { tab -> (tab != Tab.HOME).also { if (it) order -= tab } },
         move = { tab, to -> order = order.toMutableList().apply { remove(tab); add(to, tab) }; true },
         settled = { if (order != state.tabs) state.arrange(order) },

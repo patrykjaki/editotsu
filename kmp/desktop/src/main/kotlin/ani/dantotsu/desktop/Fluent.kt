@@ -232,9 +232,9 @@ fun ColorScheme.calmer(): ColorScheme {
 /** The quiet layer that title bar and sidebar are on. The page lies over it and is a little lighter. */
 val ColorScheme.base get() = if (surface.luminance() < 0.5f) surface else surfaceContainer
 
-/** The colours on the page's layer. A black theme stays black, and on a light page it is the cards that are the brightest. */
+/** The colours on the page's layer. A black theme stays black, a contrast theme keeps to its few colours, and on a light page it is the cards that are the brightest. */
 fun ColorScheme.raised() = when {
-    surface == Color.Black -> this
+    surface == Color.Black || systemContrast != null -> this
     surface.luminance() >= 0.5f -> surfaceContainer.copy(alpha = 0.5f).compositeOver(surface).let { copy(surface = it, background = it) }
     else -> onSurface.copy(alpha = 0.035f).compositeOver(surface).let { copy(surface = it, background = it) }
 }
@@ -335,6 +335,7 @@ fun Modifier.card(shape: RoundedCornerShape): Modifier {
     val colors = MaterialTheme.colorScheme
     if (!LocalFluent.current) return clip(shape).background(colors.onSurface.copy(alpha = 0.05f))
     val light = colors.surface.luminance() >= 0.5f
+    systemContrast?.let { return clip(shape).background(it.page).border(1.dp, it.words, shape) }
     return clip(shape).background(if (light) Color.White.copy(alpha = 0.7f) else colors.onSurface.copy(alpha = 0.05f))
         .border(1.dp, colors.onSurface.copy(alpha = if (light) 0.07f else 0.06f), shape)
 }
@@ -351,21 +352,15 @@ fun Modifier.chosenLine(chosen: Boolean): Modifier {
 @Composable
 fun Modifier.fluentPage(alone: Boolean): Modifier {
     if (alone) return this
-    val edge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    // In a contrast theme WinUI's sidebar has such a line itself.
+    val edge = if (systemContrast != null && LocalTitleBar.current.framed) Color.Transparent else rim(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
     return background(MaterialTheme.colorScheme.surface).drawWithContent {
         drawContent()
         drawRect(edge, size = Size(1.dp.toPx(), size.height))
     }
 }
 
-private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR, Tab.SONGS), listOf(Tab.ANIME_LIST, Tab.MANGA_LIST), listOf(Tab.FEED, Tab.ALERTS))
-
-/** Where a new group begins. Once somebody has put the pages into their own order there are none. */
-private val breaks = groups.runningFold(0) { at, group -> at + group.size }.drop(1)
-
-internal fun beginsGroup(tabs: List<Tab>, at: Int) = tabs == groups.flatten() && at in breaks
-
-/** As in other Windows apps: the pages in groups, the account and the settings at the bottom. */
+/** As in other Windows apps: the pages, and the account and the settings at the bottom. */
 @Composable
 fun FluentSidebar(state: AppState, width: Dp) {
     val bar = LocalTitleBar.current
@@ -373,7 +368,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
     val wide = width > WIDE - 40.dp
     // Windows lets the desktop shine through here. This is a breath of the theme's colour in its place; black stays black.
     val look = MaterialTheme.colorScheme
-    val (upper, lower) = if (look.surface == Color.Black) Color.Transparent to Color.Transparent else look.primary.copy(alpha = 0.10f) to look.tertiary.copy(alpha = 0.05f)
+    val (upper, lower) = if (look.surface == Color.Black || systemContrast != null) Color.Transparent to Color.Transparent else look.primary.copy(alpha = 0.10f) to look.tertiary.copy(alpha = 0.05f)
     Column(Modifier.width(width).fillMaxHeight().background(Brush.verticalGradient(listOf(upper, lower))).padding(horizontal = 4.dp, vertical = 4.dp).selectableGroup(), Arrangement.spacedBy(2.dp)) {
         val colors = MaterialTheme.colorScheme
         val goesBack = state.opened.isNotEmpty()
@@ -393,13 +388,13 @@ fun FluentSidebar(state: AppState, width: Dp) {
             if (LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { FLUENT_WIDE_FROM.toPx() }) fold()
             NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
         }
-        TabRows(state, 36.dp, 2.dp, space = { if (beginsGroup(state.tabs, it)) 12.dp else 0.dp }) { tab ->
+        TabRows(state, 36.dp, 2.dp) { tab ->
             val unread = state.shownUnread.takeIf { tab == Tab.ALERTS && it > 0 }
             val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
             NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
         }
         Spacer(Modifier.weight(1f))
-        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.onSurface.copy(alpha = 0.08f))
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = rim(colors.onSurface.copy(alpha = 0.08f)))
         val account = state.account
         Box {
             NavRow(account?.name ?: text(R.string.account_login), state.onOwnProfile, wide, {
@@ -498,7 +493,7 @@ fun FluentSearch(state: AppState, modifier: Modifier) {
             singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
         ) { field ->
             Row(
-                Modifier.height(32.dp).clip(CONTROL).background(colors.onSurface.copy(alpha = if (focused) 0.03f else 0.07f)).border(1.dp, colors.onSurface.copy(alpha = 0.08f), CONTROL)
+                Modifier.height(32.dp).clip(CONTROL).background(colors.onSurface.copy(alpha = if (focused) 0.03f else 0.07f)).border(1.dp, rim(colors.onSurface.copy(alpha = 0.08f)), CONTROL)
                     .drawBehind {
                         val line = if (focused) 2.dp.toPx() else 1.dp.toPx()
                         drawRect(if (focused) colors.primary else colors.onSurface.copy(alpha = 0.4f), Offset(0f, size.height - line), Size(size.width, line))
@@ -567,7 +562,7 @@ internal fun standingOut(words: String, typed: String) = buildAnnotatedString {
 /** What opens over the page for a moment. */
 @Composable
 private fun Modifier.fluentOverlay(shape: RoundedCornerShape = OVERLAY) = shadow(16.dp, shape).background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), shape)
+    .border(1.dp, rim(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)), shape)
 
 @Composable
 fun FluentButton(onClick: () -> Unit, modifier: Modifier, main: Boolean, content: @Composable RowScope.() -> Unit) {
@@ -582,7 +577,7 @@ fun FluentButton(onClick: () -> Unit, modifier: Modifier, main: Boolean, content
     )
     CompositionLocalProvider(LocalContentColor provides front.copy(alpha = if (held) 0.75f else 1f)) {
         Row(
-            modifier.height(32.dp).clip(CONTROL).background(back).border(1.dp, front.copy(alpha = 0.08f), CONTROL)
+            modifier.height(32.dp).clip(CONTROL).background(back).border(1.dp, rim(front.copy(alpha = 0.08f)), CONTROL)
                 .clickable(mouse, indication = null, role = Role.Button, onClick = onClick).padding(horizontal = 12.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically, content,
         )
@@ -613,8 +608,8 @@ fun FluentToggle(on: Boolean, set: (Boolean) -> Unit) {
     val over by mouse.collectIsHoveredAsState()
     val place by animateFloatAsState(if (on) 1f else 0f, fading())
     val back by animateColorAsState(if (on) colors.primary else colors.onSurface.copy(alpha = if (over) 0.08f else 0.03f), fading())
-    val edge by animateColorAsState(if (on) colors.primary else colors.onSurface.copy(alpha = 0.55f), fading())
-    val dot by animateColorAsState(if (on) colors.onPrimary else colors.onSurface.copy(alpha = 0.75f), fading())
+    val edge by animateColorAsState(if (on) colors.primary else rim(colors.onSurface.copy(alpha = 0.55f)), fading())
+    val dot by animateColorAsState(if (on) colors.onPrimary else rim(colors.onSurface.copy(alpha = 0.75f)), fading())
     val tall by animateDpAsState(if (held || over) 14.dp else 12.dp, fading())
     val wide by animateDpAsState(if (held) 17.dp else tall, fading())
     Box(
@@ -627,7 +622,7 @@ fun FluentToggle(on: Boolean, set: (Boolean) -> Unit) {
 @Composable
 fun FluentMenu(open: Boolean, close: () -> Unit, options: List<String>, chosen: Int, choose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    DropdownMenu(open, close, shape = OVERLAY, containerColor = colors.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.1f))) {
+    DropdownMenu(open, close, shape = OVERLAY, containerColor = colors.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, rim(colors.onSurface.copy(alpha = 0.1f)))) {
         options.forEachIndexed { index, name ->
             Row(
                 Modifier.padding(horizontal = 4.dp, vertical = 1.dp).fillMaxWidth().height(34.dp).clip(CONTROL).background(if (index == chosen) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)

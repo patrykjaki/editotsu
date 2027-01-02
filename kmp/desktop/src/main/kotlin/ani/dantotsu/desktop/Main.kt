@@ -143,7 +143,9 @@ internal fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     var display by remember { mutableStateOf(MacChrome.displayPreferences()) }
-    val calm = display and 1 != 0
+    var still by remember { mutableStateOf(!Windows.animates()) }
+    val calm = still || display and 1 != 0
+    remember { Windows.watchContrast { systemContrast = it } }
     remember { MacChrome.hoursTo24()?.let { hoursTo24 = it } }
     remember { systemsColour()?.let { systemColour = Color(it) } }
     remember {
@@ -300,7 +302,7 @@ internal fun ApplicationScope.Editotsu() {
             }
         }
         focus = LocalFocusManager.current
-        // Whoever changes the Mac's colour comes back from its settings.
+        // Whoever changes the system's colour comes back from its settings.
         val inFront = LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(chrome, inFront) {
             if (chrome != null && inFront) while (true) {
@@ -308,7 +310,10 @@ internal fun ApplicationScope.Editotsu() {
                 delay(1200)
             }
         }
-        LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
+        LaunchedEffect(inFront) {
+            if (Windows.here) still = !Windows.animates()
+            withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) }
+        }
         EditotsuTheme(state.look, mac = chrome != null, taste = state.taste, display = display) {
             Feed(state, chrome ?: titleBar.frame)
             val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface

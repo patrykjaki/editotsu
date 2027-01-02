@@ -102,7 +102,7 @@ fun AccountTray(
     } else {
         modifier.fillMaxWidth().clip(shape)
             .background(colors.surfaceContainer)
-            .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), shape)
+            .border(1.dp, rim(colors.outlineVariant.copy(alpha = 0.5f)), shape)
     }
     Column(trayModifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // 3-up Expressive mode tiles matching phone's IconTile (22dp off -> 14dp on, secondaryContainer when active).
@@ -130,7 +130,7 @@ fun AccountTray(
             )
         }
 
-        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f))
+        HorizontalDivider(color = rim(colors.outlineVariant.copy(alpha = 0.45f)))
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TrayActionRow(Icons.Person, text(R.string.profile), onProfile)

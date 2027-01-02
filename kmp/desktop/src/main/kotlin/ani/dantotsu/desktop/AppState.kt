@@ -235,6 +235,7 @@ data class Mine(val status: String?, val progress: Int, val score: Int, val priv
 }
 
 private const val FOLDED_SIDEBAR = "desktop_sidebar_folded"
+private const val PULLED_SIDEBAR = "desktop_sidebar_pulled"
 private const val ZOOM = "desktop_zoom"
 
 /** What the list under the search field offers: a [title] to open, or words to search for. [label] is what the list calls it. */
@@ -329,6 +330,15 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     fun foldSidebar() {
         foldedSidebar = !foldedSidebar
         PrefManager.setCustomVal(FOLDED_SIDEBAR, foldedSidebar)
+    }
+
+    /** WinUI's sidebar lets its rows be pulled. WinUI itself has nothing for that, so it is an experiment. */
+    var pullsSidebar by mutableStateOf(PrefManager.getCustomVal(PULLED_SIDEBAR, false))
+        private set
+
+    fun pullSidebar(on: Boolean) {
+        pullsSidebar = on
+        PrefManager.setCustomVal(PULLED_SIDEBAR, on)
     }
 
     /** How large pages are; 1 is the usual size. The sidebar and the panel stay as they are. */

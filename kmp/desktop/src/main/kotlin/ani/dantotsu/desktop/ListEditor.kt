@@ -216,8 +216,8 @@ fun ListEditor(media: Media, mine: Mine, state: AppState, close: () -> Unit) {
         var picking by remember { mutableStateOf<Int?>(null) }
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateCard(R.string.list_sync_field_start, R.string.list_editor_clear_start, started, picking == 0, Modifier.weight(1f), { started = FuzzyDate() }) { picking = if (picking == 0) null else 0 }
-                DateCard(R.string.list_sync_field_end, R.string.list_editor_clear_finish, finished, picking == 1, Modifier.weight(1f), { finished = FuzzyDate() }) { picking = if (picking == 1) null else 1 }
+                OnFilled(picking == 0) { DateCard(R.string.list_sync_field_start, R.string.list_editor_clear_start, started, picking == 0, Modifier.weight(1f), { started = FuzzyDate() }) { picking = if (picking == 0) null else 0 } }
+                OnFilled(picking == 1) { DateCard(R.string.list_sync_field_end, R.string.list_editor_clear_finish, finished, picking == 1, Modifier.weight(1f), { finished = FuzzyDate() }) { picking = if (picking == 1) null else 1 } }
             }
             picking?.let { which ->
                 key(which) {
@@ -434,7 +434,7 @@ fun Capsule(
     words: String, enabled: Boolean, back: Color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
     front: Color = MaterialTheme.colorScheme.onSurface, icon: ImageVector? = null, onClick: () -> Unit,
 ) = Row(
-    Modifier.height(if (LocalFluent.current) 32.dp else 36.dp).clip(controlShape).background(back).then(if (LocalFluent.current) Modifier.border(1.dp, front.copy(alpha = 0.08f), controlShape) else Modifier).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (icon == null) 20.dp else 12.dp),
+    Modifier.height(if (LocalFluent.current) 32.dp else 36.dp).clip(controlShape).background(back).then(if (LocalFluent.current) Modifier.border(1.dp, rim(front.copy(alpha = 0.08f)), controlShape) else Modifier).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = if (icon == null) 20.dp else 12.dp),
     Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
 ) {
     icon?.let { Icon(it, contentDescription = null, Modifier.size(16.dp), tint = front) }
@@ -469,7 +469,7 @@ fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.
                         scaleY = scale
                         translationY = (1f - motion.shown.value) * 32.dp.toPx()
                     }
-                }.widthIn(max = widest).fillMaxWidth().clip(shape).systemGlass(24.dp, Modifier.background(colors.surfaceContainer)).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+                }.widthIn(max = widest).fillMaxWidth().clip(shape).systemGlass(24.dp, Modifier.background(colors.surfaceContainer)).border(1.dp, rim(Color.White.copy(alpha = 0.1f)), shape)
                     // A press beside a field isn't one beside the sheet.
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .verticalScroll(rememberScrollState()).animateContentSize(),
