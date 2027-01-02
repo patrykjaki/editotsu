@@ -98,6 +98,7 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
     if (args.getOrNull(2) == "discussions") { discussionCheck(to, state); exitProcess(0) }
+    if (args.getOrNull(2) == "social") { socialCheck(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "page-swipes") { pageSwipes(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "matches") { checkMatches(state); exitProcess(0) }
     if (args.getOrNull(2) == "pull") {

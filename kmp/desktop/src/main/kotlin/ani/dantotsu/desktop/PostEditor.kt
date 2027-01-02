@@ -19,12 +19,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class PostDraft {
-    var value by mutableStateOf(TextFieldValue())
+internal class PostDraft(initial: String = "") {
+    var value by mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     var sending by mutableStateOf(false)
         private set
     var problem by mutableStateOf<String?>(null)
         private set
+
+    fun insert(prefix: String) {
+        val current = value.text
+        if (current.startsWith(prefix)) return
+        val next = if (current.isEmpty()) prefix else "$prefix$current"
+        value = TextFieldValue(next, TextRange(next.length))
+    }
 
     fun format(style: MarkdownFormat, link: String? = null) {
         val body = value.text
@@ -40,9 +47,17 @@ internal class PostDraft {
         value = TextFieldValue(body.replaceRange(range.min, range.max, inserted), TextRange(cursor))
     }
 
-    suspend fun send(write: suspend (String) -> PostResult): Boolean {
+    suspend fun send(write: suspend (String) -> PostResult): Boolean = send(null, write)
+
+    suspend fun send(validate: ((String) -> String?)?, write: suspend (String) -> PostResult): Boolean {
         val body = value.text.trim()
-        if (sending || body.isEmpty()) return false
+        if (sending) return false
+        val invalid = validate?.invoke(body)
+        if (invalid != null) {
+            problem = invalid
+            return false
+        }
+        if (body.isEmpty()) return false
         sending = true
         problem = null
         return try {
@@ -62,21 +77,46 @@ internal class PostDraft {
 }
 
 @Composable
-internal fun PostEditor(draft: PostDraft, hint: Int, write: suspend (String) -> PostResult, sent: () -> Unit) {
+internal fun PostEditor(
+    draft: PostDraft,
+    hint: Int,
+    write: suspend (String) -> PostResult,
+    cancel: (() -> Unit)? = null,
+    validate: ((String) -> String?)? = null,
+    tall: Boolean = false,
+    top: (@Composable ColumnScope.() -> Unit)? = null,
+    extra: (@Composable RowScope.() -> Unit)? = null,
+    sent: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     var inserting by remember(draft) { mutableStateOf<MarkdownFormat?>(null) }
     var link by remember(inserting) { mutableStateOf("") }
+    var preview by remember(draft) { mutableStateOf(false) }
     Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        BasicTextField(draft.value, { draft.value = it }, Modifier.fillMaxWidth().heightIn(min = 60.dp),
-            enabled = !draft.sending, maxLines = 6, cursorBrush = SolidColor(colors.primary),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface)) { field ->
-            Box {
-                if (draft.value.text.isEmpty()) Text(text(hint), color = colors.onSurfaceVariant)
-                field()
+        top?.invoke(this)
+        if (preview) {
+            Box(Modifier.fillMaxWidth().heightIn(min = if (tall) 140.dp else 60.dp)) {
+                if (draft.value.text.isBlank()) Text(text(hint), color = colors.onSurfaceVariant)
+                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { CommentText(draft.value.text) }
+            }
+        } else {
+            BasicTextField(
+                draft.value,
+                { draft.value = it },
+                Modifier.fillMaxWidth().heightIn(min = if (tall) 140.dp else 60.dp),
+                enabled = !draft.sending,
+                maxLines = if (tall) 14 else 6,
+                cursorBrush = SolidColor(colors.primary),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+            ) { field ->
+                Box {
+                    if (draft.value.text.isEmpty()) Text(text(hint), color = colors.onSurfaceVariant)
+                    field()
+                }
             }
         }
-        if (!draft.sending) {
+        if (!draft.sending && !preview) {
             BoxWithConstraints {
                 val columns = if (maxWidth >= 556.dp) 14 else 7
                 FlowRow(maxItemsInEachRow = columns, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -106,9 +146,14 @@ internal fun PostEditor(draft: PostDraft, hint: Int, write: suspend (String) -> 
         draft.problem?.let { Text(it, color = colors.error) }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Text(text(R.string.post_to_anilist_warning), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            extra?.invoke(this)
+            if (!draft.sending) {
+                Round(Icons.Seen, text(R.string.preview), preview) { preview = !preview; inserting = null }
+                cancel?.let { Round(Icons.Close, text(R.string.cancel), press = it) }
+            }
             if (draft.sending) Working(28.dp)
             else if (draft.value.text.isNotBlank() && inserting == null) Round(Icons.Send, text(R.string.composer_send), true) {
-                scope.launch { if (draft.send(write)) sent() }
+                scope.launch { if (draft.send(validate, write)) sent() }
             }
         }
     }

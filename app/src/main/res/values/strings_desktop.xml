@@ -28,4 +28,23 @@
     <string name="desktop_storage_done">Downloads removed</string>
     <string name="desktop_purge_warning">This cancels matching transfers and permanently deletes their saved copies. Unverified folders stay untouched.</string>
     <string name="desktop_song_radio">Radio</string>
+    <string name="desktop_thread_subscribe">Subscribe to thread</string>
+    <string name="desktop_thread_unsubscribe">Unsubscribe from thread</string>
+    <string name="desktop_thread_subscribed">Subscribed to thread</string>
+    <string name="desktop_thread_unsubscribed">Unsubscribed from thread</string>
+    <string name="desktop_thread_deleted">Thread deleted</string>
+    <string name="desktop_thread_delete_failed">Failed to delete thread</string>
+    <string name="desktop_review_deleted">Review deleted</string>
+    <string name="desktop_review_score_error">Score must be between 0 and 100</string>
+    <string name="desktop_review_body_count">Review body: %1$d / 2200 min characters</string>
+    <string name="desktop_unblock_user">Unblock user</string>
+    <string name="desktop_block_user_confirm">Block %1$s?</string>
+    <string name="desktop_unblock_user_confirm">Unblock %1$s?</string>
+    <string name="desktop_user_blocked">Blocked %1$s</string>
+    <string name="desktop_user_unblocked">Unblocked %1$s</string>
+    <string name="desktop_block_failed">Failed to update block status</string>
+    <string name="desktop_activity_pinned">Pinned activity</string>
+    <string name="desktop_activity_unpinned">Unpinned activity</string>
+    <string name="desktop_activity_subscribed">Subscribed to activity</string>
+    <string name="desktop_activity_unsubscribed">Unsubscribed from activity</string>
 </resources>

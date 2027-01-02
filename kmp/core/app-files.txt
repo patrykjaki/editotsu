@@ -64,7 +64,9 @@ ani/dantotsu/connections/subtitles/SubSourceSubtitles.kt
 ani/dantotsu/connections/subtitles/SubtitleText.kt
 ani/dantotsu/connections/subtitles/WyzieSubtitles.kt
 ani/dantotsu/download/video/DownloadResolution.kt
+ani/dantotsu/forum/ForumAuthPolicy.kt
 ani/dantotsu/forum/ForumCategories.kt
+ani/dantotsu/forum/ForumThreadUi.kt
 ani/dantotsu/foryou/ForYou.kt
 ani/dantotsu/foryou/ForYouMapper.kt
 ani/dantotsu/foryou/ForYouQueries.kt

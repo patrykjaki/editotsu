@@ -86,7 +86,7 @@ internal fun discussionCheck(to: File, state: AppState) {
             }
         }
         draw("thread-$suffix", width, 525) {
-            Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp)) { ThreadBody(thread, replies) {} }
+            Column(Modifier.padding(20.dp), Arrangement.spacedBy(16.dp)) { ThreadBody(thread, replies, close = {}) }
         }
     }
     println("ok: retry, refresh, duplicate reviews, spoiler, nested comments and six discussion views")

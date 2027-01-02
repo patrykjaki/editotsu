@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.media.NewsItem
 import ani.dantotsu.media.NewsKind
 import ani.dantotsu.media.NewsPreviews
@@ -191,61 +190,6 @@ private fun Page(state: AppState, opened: Opened.Title) {
         }
         if (showCover && media.cover != null) {
             CoverLightbox(media.cover!!, media.userPreferredName) { showCover = false }
-        }
-    }
-}
-
-@Composable
-internal fun ReviewCard(review: Query.Review, state: AppState) {
-    var expanded by androidx.compose.runtime.saveable.rememberSaveable(review.id) { mutableStateOf(false) }
-    val content = remember(review.body) { reviewText(review.body) }
-    val body = remember(content) { plainText(commentBody(content, false)) }
-    var clipped by remember(review.body) { mutableStateOf(false) }
-    Column(
-        Modifier.padding(start = pageStart, end = pageEnd, bottom = 10.dp).fillMaxWidth().card(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            review.user?.let { Small(it.avatar?.medium, 30.dp, 30.dp, CircleShape) }
-            Column(Modifier.weight(1f)) {
-                review.user?.let { user ->
-                    Text(user.name.orEmpty(),
-                        Modifier.clip(controlShape).clickable(role = Role.Button) { state.openProfile(user.id, user.name.orEmpty()) },
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold)
-                }
-                Text(ani.dantotsu.profile.activity.ActivityItemBuilder.getDateTime(review.createdAt),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.clip(controlShape).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 10.dp, vertical = 3.dp)) {
-                Text("${review.score} / 100", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-        Text(review.summary, style = MaterialTheme.typography.titleSmall)
-        if (body.isNotBlank()) {
-            if (expanded) CommentText(content)
-            else Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 4, overflow = TextOverflow.Ellipsis, onTextLayout = { clipped = it.hasVisualOverflow })
-        }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (expanded || clipped || "••••" in body) {
-                Text(
-                    text(if (expanded) R.string.theme_show_less else R.string.show_more),
-                    Modifier.clip(controlShape).clickable(role = Role.Button) { expanded = !expanded }.padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            Text(text(R.string.review_helpful_count, review.rating, review.ratingAmount), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-            if (review.siteUrl.isNotBlank()) {
-                Text(
-                    text(R.string.view_on_anilist),
-                    Modifier.clip(controlShape).clickable(role = Role.Button) { openLinkInBrowser(review.siteUrl) }.padding(horizontal = 6.dp, vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
         }
     }
 }

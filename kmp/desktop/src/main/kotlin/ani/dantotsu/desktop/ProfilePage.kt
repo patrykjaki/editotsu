@@ -2,6 +2,7 @@ package ani.dantotsu.desktop
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -44,11 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.anilist.api.Query
+import ani.dantotsu.connections.anilist.api.User
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.Media
@@ -61,8 +65,11 @@ import ani.dantotsu.profile.ChartBuilder.StatType
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import ani.dantotsu.shared.plainText
+import ani.dantotsu.snackString
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val BOX @Composable get() = cardShape(16.dp)
 
@@ -73,7 +80,17 @@ private fun Modifier.box() = clip(BOX).background(MaterialTheme.colorScheme.surf
 @Composable
 fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles[opened.id], { state.loadProfile(opened.id) }) { profile ->
     val user = profile.user
+    val writer = socialWriter(state)
     var part by rememberSaveable { mutableIntStateOf(0) }
+    var followList by remember(user.id) { mutableStateOf<Boolean?>(null) }
+    var writingMessage by remember(user.id) { mutableStateOf(false) }
+    var composingStatus by remember(user.id) { mutableStateOf(false) }
+    var confirmingBlock by remember(user.id) { mutableStateOf(false) }
+    var blocked by remember(user.id, user.isBlocked) { mutableStateOf(user.isBlocked) }
+    var blocking by remember(user.id) { mutableStateOf(false) }
+    var feedKind by remember(user.id) { mutableStateOf(FeedKind.ALL) }
+    val statusDraft = remember(user.id) { PostDraft() }
+
     val list = rememberLazyListState()
     val watching = watching(user, state)
     val banner = user.bannerImage ?: (profile.anime + watching).firstNotNullOfOrNull { it.banner }
@@ -95,26 +112,88 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
             change.animateTo(1f, moving())
         }
     }
-    Choice(listOf(text(R.string.profile_overview), text(R.string.feed), text(R.string.stats)), part, choosePart,
-        Modifier.padding(start = pageStart, top = 12.dp).pageSelector(part, 3, choosePart))
+    Choice(
+        listOf(text(R.string.profile_overview), text(R.string.feed), text(R.string.stats)),
+        part,
+        choosePart,
+        Modifier.padding(start = pageStart, top = 12.dp).pageSelector(part, 3, choosePart),
+    )
     val posts = if (part == 1) state.postsOf(user.id) else null
+    val isOwnProfile = writer.viewerId != null && user.id == writer.viewerId
+
     BoxWithConstraints {
         val room = maxWidth - pageStart - pageEnd
         LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
             item("header") {
-                Banner(banner, if (banner == null) 200.dp else 300.dp, list) { PersonHeader(user.name, user.avatar?.large ?: user.avatar?.medium, opened.face) { Follows(profile, state) } }
+                Banner(banner, if (banner == null) 200.dp else 300.dp, list) {
+                    PersonHeader(user.name, user.avatar?.large ?: user.avatar?.medium, opened.face) {
+                        Follows(
+                            profile = profile,
+                            state = state,
+                            writer = writer,
+                            blocked = blocked,
+                            onOpenFollows = { following -> followList = following },
+                            onWriteMessage = { writingMessage = true },
+                            onBlock = { confirmingBlock = true },
+                        )
+                    }
+                }
             }
             when (part) {
                 0 -> item("overview") { Box(slides) { Overview(profile, watching, state, room >= WIDE) } }
                 1 -> {
+                    item("profile feed controls") {
+                        Column(
+                            slides.padding(start = pageStart, end = pageEnd, top = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) {
+                                    Pills(FeedKind.entries.map { text(it.label) to null }, feedKind.ordinal) {
+                                        feedKind = FeedKind.entries[it]
+                                    }
+                                }
+                                if (writer.canWrite) {
+                                    if (isOwnProfile) {
+                                        Round(
+                                            if (composingStatus) Icons.Close else Icons.Add,
+                                            text(if (composingStatus) R.string.cancel else R.string.composer_title_new_status),
+                                        ) { if (!statusDraft.sending) composingStatus = !composingStatus }
+                                    } else {
+                                        Round(Icons.Mail, text(R.string.write_a_message)) { writingMessage = true }
+                                    }
+                                }
+                            }
+                            if (composingStatus && isOwnProfile) {
+                                PostEditor(statusDraft, R.string.composer_hint_status, { writer.postActivity(it) }) {
+                                    composingStatus = false
+                                    state.reloadPostsOf(user.id)
+                                }
+                            }
+                        }
+                    }
                     val known = (posts?.load as? Load.Done)?.value
-                    if (known == null) item("waiting") { Box(Modifier.fillMaxWidth().height(320.dp)) { posts?.let { Loaded(it.load, it::next) {} } } }
-                    else {
-                        val columns = (room / CARD_WIDTH).toInt().coerceIn(1, 4)
-                        items(known.chunked(columns), { it.first().id }) { line ->
-                            Row(slides.padding(start = pageStart, end = pageEnd, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-                                line.forEach { Box(Modifier.weight(1f)) { PostCard(it, state, atWriter = true) { state.openPost(it.id, it) } } }
-                                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+                    if (known == null) {
+                        item("waiting") { Box(Modifier.fillMaxWidth().height(320.dp)) { posts?.let { Loaded(it.load, it::next) {} } } }
+                    } else {
+                        val filtered = known.filter(feedKind::matches)
+                        if (filtered.isEmpty()) {
+                            item("profile feed empty") {
+                                Box(Modifier.fillMaxWidth().padding(start = pageStart, end = pageEnd, top = 32.dp), Alignment.Center) {
+                                    Text(text(feedKind.empty), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                        } else {
+                            val columns = (room / CARD_WIDTH).toInt().coerceIn(1, 4)
+                            items(filtered.chunked(columns), { it.first().id }) { line ->
+                                Row(slides.padding(start = pageStart, end = pageEnd, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
+                                    line.forEach { post ->
+                                        Box(Modifier.weight(1f)) {
+                                            PostCard(post, state, atWriter = true, writer = writer) { state.openPost(post.id, post) }
+                                        }
+                                    }
+                                    repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                     }
@@ -123,26 +202,298 @@ fun ProfilePage(state: AppState, opened: Opened.Profile) = Loaded(state.profiles
             }
         }
     }
+
     LaunchedEffect(posts) {
         posts ?: return@LaunchedEffect
         snapshotFlow { list.layoutInfo.run { totalItemsCount - (visibleItemsInfo.lastOrNull()?.index ?: 0) } }.collect { left -> if (left < 10) posts.next() }
+    }
+    var autoPages by remember(posts, feedKind) { mutableIntStateOf(0) }
+    val loadedPosts = (posts?.load as? Load.Done)?.value
+    val matchingCount = loadedPosts?.count(feedKind::matches) ?: -1
+    LaunchedEffect(posts, feedKind, matchingCount, posts?.more) {
+        if (posts != null && feedKind != FeedKind.ALL && matchingCount == 0 && posts.more && autoPages < 5) {
+            autoPages++
+            posts.next()
+        }
+    }
+
+    followList?.let { following ->
+        FollowListSheet(
+            userId = user.id,
+            following = following,
+            state = state,
+            writer = writer,
+            close = { followList = null },
+        )
+    }
+
+    if (writingMessage && writer.canWrite && !isOwnProfile) {
+        val draft = remember(user.id) { PostDraft() }
+        val sheet = rememberSheet { writingMessage = false }
+        Sheet(sheet, {}, widest = 640.dp, back = { if (!draft.sending) sheet.leave() }) {
+            WallMessageComposer(
+                userId = user.id,
+                userName = user.name,
+                draft = draft,
+                writer = writer,
+                cancel = { if (!draft.sending) sheet.leave() },
+            ) {
+                sheet.leave()
+                snackString(R.string.success)
+                state.reloadPostsOf(user.id)
+            }
+        }
+    }
+
+    if (confirmingBlock && writer.canWrite && !isOwnProfile) {
+        val sheet = rememberSheet { confirmingBlock = false }
+        val actionWord = if (blocked) R.string.desktop_unblock_user else R.string.profile_block_user
+        val messageWord = if (blocked) R.string.desktop_unblock_user_confirm else R.string.desktop_block_user_confirm
+        Sheet(sheet, {}, widest = 420.dp, back = { if (!blocking) sheet.leave() }) {
+            SheetTitle(text(actionWord))
+            Text(text(messageWord, user.name), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            SheetButtons(actionWord, !blocking, { if (!blocking) sheet.leave() }) {
+                blocking = true
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { writer.toggleBlock(user.id) }.getOrDefault(false)
+                    }
+                    blocking = false
+                    if (ok) {
+                        blocked = !blocked
+                        sheet.leave()
+                        snackString(text(if (blocked) R.string.desktop_user_blocked else R.string.desktop_user_unblocked, user.name))
+                    } else {
+                        snackString(text(R.string.desktop_block_failed))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WallMessageComposer(
+    userId: Int,
+    userName: String,
+    draft: PostDraft,
+    writer: SocialWriter,
+    cancel: () -> Unit,
+    sent: () -> Unit,
+) {
+    var isPrivate by remember(userId) { mutableStateOf(false) }
+    SheetTitle(text(R.string.composer_title_message_to, userName))
+    PostEditor(
+        draft = draft,
+        hint = R.string.composer_hint_reply,
+        write = { body -> writer.postMessage(userId, body, isPrivate = isPrivate) },
+        cancel = cancel,
+        extra = {
+            if (!draft.sending) {
+                Round(
+                    icon = if (isPrivate) Icons.Lock else Icons.Unlock,
+                    name = text(R.string.feed_private),
+                    on = isPrivate,
+                ) { isPrivate = !isPrivate }
+            }
+        },
+        sent = sent,
+    )
+}
+
+@Composable
+internal fun FollowListSheet(
+    userId: Int,
+    following: Boolean,
+    state: AppState,
+    writer: SocialWriter = socialWriter(state),
+    loadPage: suspend (Int) -> Batch<User>? = { page ->
+        Anilist.query.userFollowPage(userId, following, page)?.let { result ->
+            val people = (if (following) result.following else result.followers).orEmpty()
+            Batch(people, result.pageInfo?.hasNextPage == true)
+        }
+    },
+    close: () -> Unit,
+) {
+    val sheet = rememberSheet(close)
+    var grid by remember { mutableStateOf(PrefManager.getVal<Int>(PrefName.FollowerLayout) == 1) }
+    Sheet(sheet, {}, widest = 620.dp) {
+        val pages = discussionPages(userId to following, emptyList(), User::id, loadPage)
+        FollowListContent(
+            following = following,
+            pages = pages,
+            grid = grid,
+            onToggleGrid = { next ->
+                grid = next
+                PrefManager.setVal(PrefName.FollowerLayout, if (next) 1 else 0)
+            },
+            writer = writer,
+            onOpenUser = { id, name ->
+                sheet.leave()
+                state.openProfile(id, name)
+            },
+            close = sheet::leave,
+        )
+    }
+}
+
+@Composable
+internal fun FollowListContent(
+    following: Boolean,
+    pages: DiscussionPages<User>,
+    grid: Boolean,
+    onToggleGrid: (Boolean) -> Unit,
+    writer: SocialWriter,
+    onOpenUser: (Int, String) -> Unit,
+    close: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            SheetTitle(text(if (following) R.string.following else R.string.followers))
+        }
+        Round(
+            icon = if (grid) Icons.MangaList else Icons.Tiles,
+            name = text(if (following) R.string.following else R.string.followers),
+            on = grid,
+        ) { onToggleGrid(!grid) }
+        Round(Icons.Close, text(R.string.close), press = close)
+    }
+    if (pages.failed && pages.rows.isEmpty()) {
+        Text(text(R.string.follow_load_failed), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    } else if (!pages.loading && pages.rows.isEmpty()) {
+        Text(
+            text(if (following) R.string.following_empty else R.string.followers_empty),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    } else if (grid) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = (maxWidth / 124.dp).toInt().coerceIn(2, 4)
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                pages.rows.chunked(columns).forEach { rowUsers ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                        rowUsers.forEach { person ->
+                            key(person.id) {
+                                Column(
+                                    Modifier.weight(1f).liftRow().card { onOpenUser(person.id, person.name.orEmpty()) },
+                                    Arrangement.spacedBy(8.dp),
+                                    Alignment.CenterHorizontally,
+                                ) {
+                                    Small(person.avatar?.medium, 56.dp, 56.dp, CircleShape)
+                                    Text(
+                                        person.name.orEmpty(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
+                        repeat(columns - rowUsers.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            pages.rows.forEach { person ->
+                key(person.id) {
+                    FollowUserRow(person, writer) { onOpenUser(person.id, person.name.orEmpty()) }
+                }
+            }
+        }
+    }
+    DiscussionFooter(pages)
+}
+
+@Composable
+private fun FollowUserRow(user: User, writer: SocialWriter, open: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    var isFollowing by remember(user.id, user.isFollowing) { mutableStateOf(user.isFollowing) }
+    var toggling by remember(user.id) { mutableStateOf(false) }
+    val showFollowChip = writer.canWrite && user.id != writer.viewerId && isFollowing != null && user.isFollower != null
+
+    Box(Modifier.fillMaxWidth().clip(cardShape(14.dp))) {
+        val art = user.bannerImage ?: user.avatar?.medium
+        if (art != null) SoftColors(art, Modifier.matchParentSize(), 0.35f, left = 0f, sideways = true)
+        Row(
+            Modifier.liftRow().card(open),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Small(user.avatar?.medium, 40.dp, 40.dp, CircleShape)
+            Text(
+                user.name.orEmpty(),
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            if (showFollowChip) {
+                val followingNow = isFollowing == true
+                val followerNow = user.isFollower == true
+                val label = text(
+                    when {
+                        followingNow && followerNow -> R.string.mutual
+                        followingNow -> R.string.unfollow
+                        followerNow -> R.string.follows_you
+                        else -> R.string.follow
+                    },
+                )
+                val bg = if (followingNow) colors.secondaryContainer else colors.surfaceContainerLow
+                val fg = if (followingNow) colors.onSecondaryContainer else colors.onSurface
+                val border = if (followingNow) Modifier else Modifier.border(1.dp, colors.outlineVariant, controlShape)
+                Box(
+                    Modifier.height(32.dp).clip(controlShape).background(bg).then(border)
+                        .clickable(!toggling, role = Role.Button) {
+                            toggling = true
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    runCatching { writer.toggleFollow(user.id) }.getOrNull()
+                                }
+                                toggling = false
+                                if (res != null) {
+                                    isFollowing = res.isFollowing
+                                    user.isFollowing = res.isFollowing
+                                    snackString(R.string.success)
+                                } else {
+                                    snackString(R.string.post_failed)
+                                }
+                            }
+                        }.padding(horizontal = 12.dp),
+                    Alignment.Center,
+                ) {
+                    Text(label, color = fg, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Follows(profile: Profile, state: AppState) = FlowRow(Modifier.arrives(2), Arrangement.spacedBy(16.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+private fun Follows(
+    profile: Profile,
+    state: AppState,
+    writer: SocialWriter,
+    blocked: Boolean,
+    onOpenFollows: (following: Boolean) -> Unit,
+    onWriteMessage: () -> Unit,
+    onBlock: () -> Unit,
+) = FlowRow(Modifier.arrives(2), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
     val user = profile.user
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val browser = LocalUriHandler.current
-    profile.followers?.let { Text("%,d %s".format(it, text(R.string.followers).lowercase()), color = quiet) }
-    profile.following?.let { Text("%,d %s".format(it, text(R.string.following).lowercase()), color = quiet) }
-    GlassButton({
-        val link = user.siteUrl?.takeIf(String::isNotBlank) ?: "https://anilist.co/user/${user.name.orEmpty()}"
-        windowSystem.copy(link)
-        ani.dantotsu.snackString(text(R.string.copied_to_clipboard))
-    }) { Text(text(R.string.share)) }
-    if (state.account != null && user.id != Anilist.userid) {
+    val isOtherUser = writer.canWrite && user.id != writer.viewerId
+    profile.followers?.let {
+        Capsule("%,d %s".format(it, text(R.string.followers).lowercase()), true) { onOpenFollows(false) }
+    }
+    profile.following?.let {
+        Capsule("%,d %s".format(it, text(R.string.following).lowercase()), true) { onOpenFollows(true) }
+    }
+    if (isOtherUser) {
         var working by remember { mutableStateOf(false) }
         // Read again after each answer; the user object itself changes.
         key(working) {
@@ -157,7 +508,23 @@ private fun Follows(profile: Profile, state: AppState) = FlowRow(Modifier.arrive
                 }))
             }
         }
+        GlassButton(onWriteMessage) {
+            Icon(Icons.Mail, contentDescription = null, Modifier.size(18.dp))
+            Text(text(R.string.write_a_message))
+        }
+        GlassButton(onBlock) {
+            Text(text(if (blocked) R.string.desktop_unblock_user else R.string.profile_block_user))
+        }
     }
+    GlassButton({
+        windowSystem.copy(user.id.toString())
+        snackString(text(R.string.copied_text, user.id.toString()))
+    }) { Text(text(R.string.copy_user_id)) }
+    GlassButton({
+        val link = user.siteUrl?.takeIf(String::isNotBlank) ?: "https://anilist.co/user/${user.name.orEmpty()}"
+        windowSystem.copy(link)
+        snackString(text(R.string.copied_to_clipboard))
+    }) { Text(text(R.string.share)) }
     GlassButton({ browser.openUri(user.siteUrl) }) {
         Icon(Icons.Browser, contentDescription = null, Modifier.size(18.dp))
         Text(text(R.string.view_on_anilist))

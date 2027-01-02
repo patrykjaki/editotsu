@@ -173,7 +173,8 @@ class Listing<T>(private val scope: CoroutineScope, private val key: (T) -> Any,
     var load by mutableStateOf<Load<List<T>>>(Load.Loading)
         private set
     private var page = 0
-    private var more = true
+    var more by mutableStateOf(true)
+        private set
     private var asking: Job? = null
 
     init {
@@ -193,6 +194,17 @@ class Listing<T>(private val scope: CoroutineScope, private val key: (T) -> Any,
                 load = Load.Done((known + answer.items).distinctBy(key))
             } else if (page == 0) load = Load.Failed(whatWentWrong())
         }
+    }
+
+    fun remove(predicate: (T) -> Boolean) {
+        val known = (load as? Load.Done)?.value ?: return
+        load = Load.Done(known.filterNot(predicate))
+    }
+
+    fun replace(item: T) {
+        val known = (load as? Load.Done)?.value ?: return
+        val target = key(item)
+        load = Load.Done(known.map { if (key(it) == target) item else it })
     }
 
     fun stop() {
@@ -630,7 +642,32 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     fun loadStats(id: Int) = load({ stats[id] = it }) { Anilist.query.getUserStatistics(id)?.data?.user }
 
+    internal var social: SocialWriter = AnilistSocialWriter
+
     fun postsOf(id: Int): Listing<Activity> = postsOf.getOrPut(id) { posts { page -> Anilist.query.getFeed(id, page = page) } }
+
+    internal fun setPostsOf(id: Int, listing: Listing<Activity>) {
+        postsOf[id] = listing
+    }
+
+    fun reloadPostsOf(id: Int) {
+        postsOf[id]?.stop()
+        postsOf[id] = posts { page -> Anilist.query.getFeed(id, page = page) }
+    }
+
+    fun removeActivity(id: Int) {
+        feeds.values.forEach { it.remove { post -> post.id == id } }
+        postsOf.values.forEach { it.remove { post -> post.id == id } }
+        replies.remove(id)
+    }
+
+    fun replaceActivity(updated: Activity) {
+        feeds.values.forEach { it.replace(updated) }
+        postsOf.values.forEach { it.replace(updated) }
+        (replies[updated.id] as? Load.Done)?.value?.let { (_, answers) ->
+            replies[updated.id] = Load.Done(updated to answers)
+        }
+    }
 
     private fun posts(ask: suspend (page: Int) -> FeedResponse?) = Listing<Activity>(scope, { it.id }) { page ->
         ask(page)?.data?.page?.let { found ->
@@ -643,8 +680,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     fun follow(user: Query.UserProfile, done: () -> Unit) {
         scope.launch {
             val ok = attempt {
-                if (!user.isFollowing && user.isFollowRequested == true) Anilist.mutation.cancelFollowRequest(user.id).also { if (it) user.isFollowRequested = false }
-                else Anilist.mutation.toggleFollow(user.id)?.data?.toggleFollow?.let {
+                if (!user.isFollowing && user.isFollowRequested == true) social.cancelFollowRequest(user.id).also { if (it) user.isFollowRequested = false }
+                else social.toggleFollow(user.id)?.let {
                     user.isFollowing = it.isFollowing
                     user.isFollowRequested = it.isFollowRequested
                     true
@@ -658,7 +695,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     /** [answer] hears whether AniList took it. */
     fun like(id: Int, type: String, answer: (Boolean) -> Unit) {
         scope.launch {
-            val ok = attempt { Anilist.mutation.toggleLike(id, type) } != null
+            val ok = attempt { social.toggleLike(id, type) } == true
             if (!ok) snackString(R.string.activity_like_failed)
             answer(ok)
         }
