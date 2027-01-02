@@ -56,6 +56,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
 
     private var typing: PlatformTextInputMethodRequest? = null
     private var stale = true
+    private var closed = false
     private var buttons = PointerButtons()
 
     /** Whether the window is the one in front. */
@@ -90,11 +91,11 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     }
 
     /** Whether there is anything new to draw. */
-    val changed get() = stale || recomposer.hasPendingWork()
+    val changed get() = !closed && (stale || recomposer.hasPendingWork())
 
     fun resize(width: Int, height: Int, scale: Float) {
         val size = IntSize(width, height)
-        if (scene.size == size && scene.density.density == scale) return
+        if (closed || scene.size == size && scene.density.density == scale) return
         scene.density = Density(scale)
         scene.size = size
         room = size
@@ -132,7 +133,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     /** False when nothing on the page wanted it. */
     fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {
         val event = KeyEvent(key, if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, codePoint, isCtrlPressed = ctrl, isAltPressed = alt, isShiftPressed = shift)
-        return host.before(event) || scene.sendKeyEvent(event) || host.after(event)
+        return !closed && (host.before(event) || scene.sendKeyEvent(event) || host.after(event))
     }
 
     fun write(text: String) = typing?.onEditCommand?.invoke(listOf(CommitTextCommand(text, 1)))
@@ -141,12 +142,15 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     fun compose(text: String) = typing?.onEditCommand?.invoke(listOf(SetComposingTextCommand(text, 1)))
 
     private fun send(type: PointerEventType, at: Offset, scroll: Offset = Offset.Zero, pan: Offset = Offset.Zero, scale: Float = 1f, button: PointerButton? = null) {
+        // A window that closes still tells that the mouse has left it.
+        if (closed) return
         scene.sendPointerEvent(
             type, at, scroll, System.nanoTime() / 1_000_000, buttons = buttons, button = button, scaleGestureFactor = scale, panGestureOffset = pan,
         )
     }
 
     override fun close() {
+        closed = true
         scene.close()
         recomposer.close()
     }

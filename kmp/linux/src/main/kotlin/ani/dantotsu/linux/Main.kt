@@ -75,7 +75,8 @@ fun main(args: Array<String>) {
     }
     LinkHandler.register()
     // GLib takes the first word for the program's name and puts it into its warnings. That must never be a link with a login in it.
-    val ended = app.run(arrayOf(APP_ID, *args))
+    // What went wrong in one of its callbacks is thrown only here, and must not keep the process.
+    val ended = runCatching { app.run(arrayOf(APP_ID, *args)) }.onFailure { it.printStackTrace() }.getOrDefault(1)
     // Threads of the network and of mpv would keep the process for a while.
     exitProcess(ended)
 }

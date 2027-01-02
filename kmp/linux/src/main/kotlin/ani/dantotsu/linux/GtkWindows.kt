@@ -69,6 +69,8 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
 
     override fun keepAwake(on: Boolean) {
         GLib.idleAddOnce {
+            // After its end the app has given that back already, and GTK crashes when it is asked once more.
+            if (!app.getIsRegistered()) return@idleAddOnce
             if (on && inhibitCookie == 0) {
                 inhibitCookie = app.inhibit(window, setOf(ApplicationInhibitFlags.IDLE, ApplicationInhibitFlags.SUSPEND), "Playing video")
             } else if (!on && inhibitCookie != 0) {

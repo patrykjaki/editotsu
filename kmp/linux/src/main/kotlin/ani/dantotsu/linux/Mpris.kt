@@ -71,11 +71,12 @@ internal class Mpris(private val app: Application, private val window: Applicati
 
             val rTable = DBusInterfaceVTable(
                 DBusInterfaceMethodCallFunc { _, _, _, _, method, _, invocation ->
+                    invocation.returnValue(null)
                     when (method) {
                         "Raise" -> window.present()
-                        "Quit" -> app.quit()
+                        // As with its button, so that the place in the episode is kept.
+                        "Quit" -> window.close()
                     }
-                    invocation.returnValue(null)
                 },
                 DBusInterfaceGetPropertyFunc { _, _, _, _, prop, _ ->
                     when (prop) {
