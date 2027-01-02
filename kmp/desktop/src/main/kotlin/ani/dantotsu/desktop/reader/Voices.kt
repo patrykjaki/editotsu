@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.desktop.*
 import ani.dantotsu.settings.saving.PrefManager
+import ani.dantotsu.util.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,17 +27,17 @@ internal fun speechCommand(speed: Float, voice: String) = buildList {
 
 internal fun selectedVoice() = PrefManager.getCustomVal(VOICE, "")
 
+internal fun macVoices(): List<String> {
+    val job = ProcessBuilder("/usr/bin/say", "-v", "?").redirectErrorStream(true).start()
+    val names = job.inputStream.bufferedReader().use { voiceNames(it.readLines()) }
+    return if (job.waitFor() == 0) names else emptyList()
+}
+
 @Composable
-internal fun MacVoices(reading: NovelReading) {
-    if (!LocalMac.current || reading.voice !== Voice.system) return
+internal fun Voices(reading: NovelReading) {
+    val voice = reading.voice ?: return
     val voices by produceState(emptyList<String>()) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val job = ProcessBuilder("/usr/bin/say", "-v", "?").redirectErrorStream(true).start()
-                val names = job.inputStream.bufferedReader().use { voiceNames(it.readLines()) }
-                if (job.waitFor() == 0) names else emptyList()
-            }.getOrDefault(emptyList())
-        }
+        value = withContext(Dispatchers.IO) { runCatching(voice::voices).onFailure { Logger.log("voices: $it") }.getOrDefault(emptyList()) }
     }
     if (voices.isEmpty()) return
     var chosen by remember { mutableStateOf(selectedVoice()) }
@@ -53,7 +54,8 @@ internal fun MacVoices(reading: NovelReading) {
 
 @Composable
 internal fun VoicePicker(voices: List<String>, chosen: String, select: (String) -> Unit) {
-    Picker(listOf(text(R.string.picker_sort_default)) + voices, voices.indexOf(chosen) + 1, Modifier.widthIn(max = 180.dp)) {
+    // All of Windows' voices begin with its maker, which leaves no room for their own names.
+    Picker(listOf(text(R.string.picker_sort_default)) + voices.map { it.removePrefix("Microsoft ") }, voices.indexOf(chosen) + 1, Modifier.widthIn(max = 180.dp)) {
         select(voices.getOrNull(it - 1).orEmpty())
     }
 }

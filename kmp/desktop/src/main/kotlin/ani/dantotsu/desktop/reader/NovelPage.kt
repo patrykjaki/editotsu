@@ -185,7 +185,7 @@ private fun NovelDrawer(reading: NovelReading, side: NovelSide, choose: (NovelSi
             Papers(reading)
             RowsHeading(text(R.string.novel_font))
             Fonts(reading)
-            MacVoices(reading)
+            Voices(reading)
             SettingRows(reading, { rows(reading) })
         }
     }
