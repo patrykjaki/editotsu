@@ -89,6 +89,7 @@ class LinuxFrame(
     private val badges = mutableMapOf<Tab, Label>()
     private var shownSuggestions: List<Suggestion> = emptyList()
     private var shownWords: String? = null
+    private val covers = SmallCovers()
     private var activePopover: PopoverMenu? = null
 
     val split = NavigationSplitView().apply {
@@ -131,7 +132,7 @@ class LinuxFrame(
         setChild(ScrolledWindow().apply {
             setPolicy(PolicyType.NEVER, PolicyType.AUTOMATIC)
             setPropagateNaturalHeight(true)
-            setMaxContentHeight(360)
+            setMaxContentHeight(420)
             setChild(suggestionList)
         })
     }
@@ -391,17 +392,17 @@ class LinuxFrame(
                 }
             }
             val row = Box(Orientation.HORIZONTAL, 10).apply {
-                setMarginStart(10)
-                setMarginEnd(10)
                 setMarginTop(6)
                 setMarginBottom(6)
                 setValign(Align.CENTER)
-                append(Image.fromIconName(iconName))
+                append(covers.widget(iconName, title?.cover, search.getNative()?.getSurface()?.getScale() ?: 1.0))
                 append(labels)
             }
             suggestionList.append(row)
         }
-        if (!suggestionsPopover.getVisible()) suggestionsPopover.popup()
+        suggestionsPopover.setSizeRequest(maxOf(240, search.getWidth()), -1)
+        // One that is open already only becomes smaller when it is presented again.
+        if (suggestionsPopover.getVisible()) suggestionsPopover.present() else suggestionsPopover.popup()
     }
 
     private var marked = -1
