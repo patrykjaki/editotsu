@@ -246,7 +246,7 @@ interface WindowSystem {
     fun mediaSeeked(positionMs: Long) = Unit
 }
 
-/** Java's own windows, for everything but Linux. */
+/** Java's own windows, for everything but Linux. Its dialogs are only for a Mac: on Windows [WindowsDialogs] takes their place. */
 private object JavasWindows : WindowSystem {
     override fun copy(words: String) = Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(words), null)
 
@@ -262,24 +262,16 @@ private object JavasWindows : WindowSystem {
     }.files.firstOrNull()
 
     override suspend fun chooseFolder(initial: File?): File? {
-        if (System.getProperty("os.name").startsWith("Mac")) {
-            val before = System.getProperty("apple.awt.fileDialogForDirectories")
-            System.setProperty("apple.awt.fileDialogForDirectories", "true")
-            return try {
-                FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
-                    initial?.takeIf { it.isDirectory }?.let { directory = it.absolutePath }
-                    isVisible = true
-                }.files.firstOrNull()?.takeIf { it.isDirectory }
-            } finally {
-                if (before == null) System.clearProperty("apple.awt.fileDialogForDirectories")
-                else System.setProperty("apple.awt.fileDialogForDirectories", before)
-            }
-        }
-        return javax.swing.JFileChooser(initial?.takeIf { it.isDirectory }).apply {
-            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
-            isAcceptAllFileFilterUsed = false
-        }.let { chooser ->
-            if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile?.takeIf { it.isDirectory } else null
+        val before = System.getProperty("apple.awt.fileDialogForDirectories")
+        System.setProperty("apple.awt.fileDialogForDirectories", "true")
+        return try {
+            FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
+                initial?.takeIf { it.isDirectory }?.let { directory = it.absolutePath }
+                isVisible = true
+            }.files.firstOrNull()?.takeIf { it.isDirectory }
+        } finally {
+            if (before == null) System.clearProperty("apple.awt.fileDialogForDirectories")
+            else System.setProperty("apple.awt.fileDialogForDirectories", before)
         }
     }
 

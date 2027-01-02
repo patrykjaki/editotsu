@@ -229,9 +229,13 @@ internal fun ApplicationScope.Editotsu() {
         val videoShape = remember(window) {
             if (!Windows.here) null else VideoShape(window, titleBar).also { shape ->
                 val base = windowSystem
+                val dialogs = WindowsDialogs(window)
                 windowSystem = object : WindowSystem by base {
                     override fun videoShape(wide: Double) = shape.set(wide)
                     override val fitsVideo get() = shape.fits
+                    override suspend fun chooseFiles(vararg endings: String) = dialogs.files(endings)
+                    override suspend fun saveFile(name: String) = dialogs.save(name)
+                    override suspend fun chooseFolder(initial: File?) = dialogs.folder(initial)
                 }
             }
         }
