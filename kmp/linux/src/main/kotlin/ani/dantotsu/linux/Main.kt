@@ -5,6 +5,7 @@ import ani.dantotsu.BuildConfig
 import ani.dantotsu.R
 import ani.dantotsu.browse
 import ani.dantotsu.desktop.AppState
+import ani.dantotsu.desktop.DesktopLock
 import ani.dantotsu.desktop.Frame
 import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.editShown
@@ -67,21 +68,30 @@ fun main(args: Array<String>) {
     secretStore = Keyring
     browse = { AppInfo.launchDefaultForUri(it, null) }
     var session: Session? = null
+    val lock = DesktopLock()
+    var asking: LockWindow? = null
+    var then: (Session) -> Unit = {}
 
-    fun ensureOpen(plain: Boolean): Session = session ?: open(app, plain).also { session = it }
-
-    app.onActivate {
-        ensureOpen(plain = false).window.present()
+    /** At once, or after the password if there is one. What came last is done then. */
+    fun whenOpen(plain: Boolean, act: (Session) -> Unit) {
+        session?.let { return act(it) }
+        then = act
+        fun enter() = then(open(app, plain).also { session = it })
+        if (!lock.enabled) return enter()
+        (asking ?: LockWindow(app, lock, ::enter).also { asking = it }).present()
     }
+
+    app.onActivate { whenOpen(plain = false) { it.window.present() } }
     app.onCommandLine { cmd ->
         val raw = cmd?.getArguments()?.map { it.toString() }.orEmpty()
         val plain = "--plain" in raw
         val link = raw.firstOrNull { arg -> handledSchemes.any { arg.startsWith(it, ignoreCase = true) } }
-        val active = ensureOpen(plain)
-        // Login links carry the token in the fragment: never log or print them.
-        if (link != null) active.state.follow(link)
-        active.window.present()
-        if ("--search" in raw) active.window.activateAction("search", null)
+        whenOpen(plain) { active ->
+            // Login links carry the token in the fragment: never log or print them.
+            if (link != null) active.state.follow(link)
+            active.window.present()
+            if ("--search" in raw) active.window.activateAction("search", null)
+        }
         // The second start waits for this. Without it that is until Java clears the command away.
         cmd?.done()
         0
