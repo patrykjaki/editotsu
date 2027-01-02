@@ -88,7 +88,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         }
 
         override val fingersTurn get() = app.fingersTurn
-        override val onVideo get() = app.onVideo
+        override val fingerTurns get() = app.fingerTurns
         override val clipboard = SystemClipboard(widget)
         override fun before(event: KeyEvent) = app.before(event)
         override fun after(event: KeyEvent) = app.after(event)

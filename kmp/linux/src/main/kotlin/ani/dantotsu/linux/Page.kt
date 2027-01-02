@@ -52,8 +52,8 @@ interface Host {
     /** Whether the page wants two fingers as it gets a mouse wheel, instead of scrolling with them. */
     val fingersTurn get() = false
 
-    /** Whether a finger that goes over the page goes through a video, or changes how loud it is. */
-    val onVideo get() = false
+    /** Whether one finger does the same where nothing takes it: 1 for the same way, -1 for the other one, 0 for not at all. */
+    val fingerTurns get() = 0f
     val clipboard: Clipboard?
 
     /** Keys that the page doesn't get, and those it had no use for. */
@@ -179,21 +179,21 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
         touched = step != Step.END
         scene.sendPointerEvent(
             when (step) { Step.BEGIN -> PointerEventType.Press; Step.MOVE -> PointerEventType.Move; Step.END -> PointerEventType.Release },
-            // The mouse is 0.
-            listOf(ComposeScenePointer(PointerId(1), at, pressed = touched, type = PointerType.Touch)), timeMillis = System.nanoTime() / 1_000_000,
+            // The mouse is 0. The novel reader asks for the button.
+            listOf(ComposeScenePointer(PointerId(1), at, pressed = touched, type = PointerType.Touch)), PointerButtons(isPrimaryPressed = touched), timeMillis = System.nanoTime() / 1_000_000,
         )
-        // What a list or the time bar took stays theirs, and one that was held still first makes the video faster.
+        // What a list or the time bar took stays theirs, and on a video one that was held still first makes the video faster.
         val gone = at - from
-        if (step != Step.MOVE || !host.onVideo || taken || gone.getDistance() < PULLS * scene.density.density || System.nanoTime() - since > HELD) return
+        if (step != Step.MOVE || host.fingerTurns == 0f || taken || gone.getDistance() < PULLS * scene.density.density || System.nanoTime() - since > HELD) return
         letGo()
         pulls = true
         aside = abs(gone.x) > abs(gone.y)
         last = at
     }
 
-    /** The player knows this from a trackpad. */
+    /** The player and the novel reader know this from a trackpad. */
     private fun pull(at: Offset, step: Step) {
-        val by = at - last
+        val by = (at - last) * host.fingerTurns
         last = at
         if (step == Step.MOVE) wheel(from, if (aside) Offset(part(by.x), 0f) else Offset(0f, part(by.y)))
         else { pulls = false; leave(from) }
