@@ -38,6 +38,9 @@ interface Host {
 
     /** Whether a text field is being typed into. */
     fun typing(on: Boolean) {}
+
+    /** Whether the page wants two fingers as it gets a mouse wheel, instead of scrolling with them. */
+    val fingersTurn get() = false
     val clipboard: Clipboard?
 
     /** Keys that the page doesn't get, and those it had no use for. */
@@ -58,6 +61,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private var stale = true
     private var closed = false
     private var buttons = PointerButtons()
+    private var turns = false
 
     /** Whether the window is the one in front. */
     var inFront by mutableStateOf(true)
@@ -120,15 +124,29 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     /** Notches of a mouse wheel. */
     fun wheel(at: Offset, by: Offset) = send(PointerEventType.Scroll, at, scroll = by)
 
-    /** Two fingers on a trackpad, from touching it to letting go. */
-    fun stroke(at: Offset, step: Step, by: Offset = Offset.Zero) =
-        send(when (step) { Step.BEGIN -> PointerEventType.PanStart; Step.MOVE -> PointerEventType.PanMove; Step.END -> PointerEventType.PanEnd }, at, pan = by)
+    /** Two fingers on a trackpad, from touching it to letting go. What they do is settled when they touch it. */
+    fun stroke(at: Offset, step: Step, by: Offset = Offset.Zero) {
+        if (step == Step.BEGIN) turns = host.fingersTurn
+        if (!turns) send(when (step) { Step.BEGIN -> PointerEventType.PanStart; Step.MOVE -> PointerEventType.PanMove; Step.END -> PointerEventType.PanEnd }, at, pan = by)
+        else if (step == Step.MOVE) wheel(at, Offset(part(by.x), part(by.y)))
+    }
+
+    /** So many pixels as parts of a notch. Never a whole one, by which the page knows a mouse. */
+    private fun part(pixels: Float): Float {
+        val notches = pixels / scene.density.density / NOTCH
+        return if (notches != 0f && notches % 1f == 0f) notches * 0.999f else notches
+    }
 
     /** [by] how much two fingers moved apart since the last time, 1 for not at all. */
     fun pinch(at: Offset, step: Step, by: Float = 1f) =
         send(when (step) { Step.BEGIN -> PointerEventType.ScaleStart; Step.MOVE -> PointerEventType.ScaleChange; Step.END -> PointerEventType.ScaleEnd }, at, scale = by)
 
     enum class Step { BEGIN, MOVE, END }
+
+    private companion object {
+        /** In dp, the same as the readers count for one. */
+        const val NOTCH = 10f
+    }
 
     /** False when nothing on the page wanted it. */
     fun key(key: Key, down: Boolean, codePoint: Int, ctrl: Boolean, alt: Boolean, shift: Boolean): Boolean {

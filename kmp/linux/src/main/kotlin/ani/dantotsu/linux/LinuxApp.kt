@@ -40,6 +40,7 @@ import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.pageKey
 import ani.dantotsu.desktop.step
 import ani.dantotsu.openLinkInBrowser
+import ani.dantotsu.settings.CurrentReaderSettings
 import org.jetbrains.skia.FontMgr
 
 /** What GNOME's settings say about how apps look. */
@@ -58,6 +59,10 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
 
     /** Before anything on the page hears of a key. */
     fun before(event: KeyEvent) = state.pageKey(event)
+
+    /** The video, pages that are turned or snap into place, and those that are zoomed. Only a plain strip just scrolls. */
+    val fingersTurn get() = state.onVideo || state.novel?.isPaged == true ||
+        state.reading?.let { it.settings.layout != CurrentReaderSettings.Layouts.CONTINUOUS || !it.isVertical || it.zoom.isOn } == true
 
     /** What nothing on the page wanted. */
     fun after(event: KeyEvent): Boolean {

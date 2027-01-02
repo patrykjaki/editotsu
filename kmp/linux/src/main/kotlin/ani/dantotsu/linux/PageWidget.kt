@@ -83,6 +83,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             if (on) letters.focusIn() else { letters.reset(); letters.focusOut() }
         }
 
+        override val fingersTurn get() = app.fingersTurn
         override val clipboard = SystemClipboard(widget)
         override fun before(event: KeyEvent) = app.before(event)
         override fun after(event: KeyEvent) = app.after(event)
@@ -240,6 +241,8 @@ private fun keyOf(value: Int): Key? = when (value) {
     '+'.code -> Key.Plus
     '='.code -> Key.Equals
     '-'.code -> Key.Minus
+    0xFFAB -> Key.NumPadAdd
+    0xFFAD -> Key.NumPadSubtract
     ','.code -> Key.Comma
     0xFFC6 -> Key.F9
     0xFFC8 -> Key.F11
