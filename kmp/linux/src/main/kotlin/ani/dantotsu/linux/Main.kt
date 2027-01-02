@@ -37,6 +37,7 @@ import org.gnome.gio.SimpleAction
 import org.gnome.gtk.License
 import org.gnome.gtk.Settings
 import java.awt.GraphicsEnvironment
+import java.awt.Toolkit
 import java.lang.foreign.Arena
 import java.lang.foreign.SymbolLookup
 import kotlin.system.exitProcess
@@ -63,6 +64,7 @@ fun main(args: Array<String>) {
     // A second start only hands its link to the app that runs. It must not open the same data as well.
     runCatching { app.register(null) }.onFailure { it.printStackTrace() }
     if (app.getIsRegistered() && app.getIsRemote()) exitProcess(app.run(arrayOf(APP_ID, *args)))
+    Toolkit.getDefaultToolkit().systemEventQueue.push(GtkEventQueue)
     startApp()
     secretStore = Keyring
     browse = { AppInfo.launchDefaultForUri(it, null) }
