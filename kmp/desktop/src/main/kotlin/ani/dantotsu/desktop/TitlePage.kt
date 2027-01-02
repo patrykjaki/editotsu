@@ -99,6 +99,7 @@ fun TitlePage(state: AppState, opened: Opened.Title) {
 private fun Page(state: AppState, opened: Opened.Title) {
     val media = opened.media
     val list = rememberLazyListState()
+    RefreshScroll(list)
     val load = state.details[media.id]
     LaunchedEffect(media) { state.artwork = media.banner ?: media.cover }
     DisposableEffect(media.id) { onDispose { if (state.startsAlone == media.id) state.startsAlone = null } }

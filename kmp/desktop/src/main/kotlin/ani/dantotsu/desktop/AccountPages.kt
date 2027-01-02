@@ -92,6 +92,7 @@ fun HomePage(state: AppState) {
     Loaded(state.home, state::loadHome, waiting = { WaitingRows() }) { rows ->
         WithPanel(state, PanelOf.HOME, { Upcoming(state) }, { FullCalendar { state.select(Tab.CALENDAR) } }) {
         val list = rememberLazyListState()
+        RefreshScroll(list)
         val watching = HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING)
         val current = remember(rows, state.homeTop) { rows.takeIf { state.homeTop == HomeTop.WATCHING }?.find { it.key == watching }?.media.orEmpty().distinctBy { it.id }.take(ON_TOP) }
         var pointed by remember { mutableStateOf<Media?>(null) }
@@ -278,8 +279,11 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
     val density = LocalDensity.current
     AnimatedContent(name to asTable, Modifier.weight(1f), transitionSpec = { beside(names.indexOf(targetState.first) >= names.indexOf(initialState.first), calm, density) }) { (shown, table) ->
         val media = lists[shown].orEmpty().distinctBy { it.id }
+        val rows = rememberLazyListState()
+        val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        RefreshScroll(if (table) rows else grid)
         if (media.isEmpty()) Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
-        else if (table) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        else if (table) LazyColumn(Modifier.fillMaxSize(), rows, contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(media, key = { it.id }) { item ->
                 val mine = state.mine[item.id] ?: Mine(item)
                 val done = state.bulk.pending.find { it.media.id == item.id }?.before?.progress?.plus(1) ?: mine.progress
@@ -325,7 +329,7 @@ internal fun ListGrids(kind: Kind, state: AppState, lists: Map<String, List<Medi
                 }
             }
         }
-        else CoverGrid {
+        else CoverGrid(grid) {
             itemsIndexed(media, key = { _, it -> it.id }) { index, it ->
                 val comes = if (first && index < 20) Modifier.arrives(index) else Modifier
                 CoverCard(it, "list $kind $shown", state::open, Modifier.animateItem(tween(150), null, tween(80)).then(comes))

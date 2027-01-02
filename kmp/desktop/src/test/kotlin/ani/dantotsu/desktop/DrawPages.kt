@@ -99,6 +99,23 @@ fun main(args: Array<String>) {
     }
     if (args.getOrNull(2) == "discussions") { discussionCheck(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "page-swipes") { pageSwipes(to, state); exitProcess(0) }
+    if (args.getOrNull(2) == "pull") {
+        val pull = Pull()
+        pull.start(false)
+        check(!pull.move(0f, 160f) && !pull.release(false))
+        pull.start(true)
+        check(!pull.move(20f, 10f) && !pull.move(0f, 160f) && !pull.release(false))
+        pull.start(true)
+        check(pull.move(0f, 147f) && !pull.release(false))
+        pull.start(true)
+        check(pull.move(0f, 150f) && !pull.release(true))
+        pull.start(true)
+        check(pull.move(1f, 160f) && pull.move(0f, -30f) && !pull.release(false))
+        pull.start(true)
+        check(pull.move(0f, 48f) && pull.move(1f, 100f) && pull.release(false) && !pull.release(false))
+        println("ok: pull at top, axis lock, threshold, cancellation, reversal and single release")
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "journeys") {
         journeys(to, File(args[1]), state)
         cardJourneys(to, File(args[1]), state)

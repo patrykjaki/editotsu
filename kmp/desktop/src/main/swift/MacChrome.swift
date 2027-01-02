@@ -104,6 +104,7 @@ import UserNotifications
     /// Whether what is under the mouse stops at a picture. It is told when the fingers touch and when they let go and how
     /// fast, in points a second to the right, and moves on by itself instead of with the system's momentum.
     var snaps = false
+    var pull: (Int32, Double, Double, Double, Double) -> Void = { _, _, _, _, _ in }
     var fingers: (Bool, Double) -> Void = { _, _ in }
 }
 
@@ -675,6 +676,10 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
             chrome.back()
             return nil
         case .scrollWheel:
+            if event.momentumPhase.isEmpty, let phase = [NSEvent.Phase.began, .changed, .ended, .cancelled].firstIndex(of: event.phase) {
+                let at = event.locationInWindow
+                chrome.pull(Int32(phase), at.x, window.frame.height - at.y, event.scrollingDeltaX, event.scrollingDeltaY)
+            }
             if stroke.follow(event, chrome) { return nil }
             guard event.phase == .began, chrome.canGoBack, !chrome.holdsSwipe, NSEvent.isSwipeTrackingFromScrollEventsEnabled,
                   event.scrollingDeltaX > abs(event.scrollingDeltaY) else { return event }
@@ -700,6 +705,12 @@ public func holdSwipe(holds: Bool) {
 public func snaps(on: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async { Chrome.shared.snaps = on }
+}
+
+@_cdecl("editotsu_chrome_pull")
+public func pull(told: @escaping @convention(c) (Int32, Double, Double, Double, Double) -> Void) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.pull = told }
 }
 
 @_cdecl("editotsu_chrome_fingers")

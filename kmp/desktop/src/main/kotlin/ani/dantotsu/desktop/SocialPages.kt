@@ -129,6 +129,7 @@ val CARD_WIDTH = 380.dp
 fun <T> Cards(heading: String, listing: Listing<T>, key: (T) -> Any, retry: () -> Unit, card: @Composable (T) -> Unit) = Loaded(listing.load, retry) { all ->
     if (all.isEmpty()) return@Loaded Middle { Text(text(R.string.nothing_here), style = MaterialTheme.typography.titleMedium) }
     val grid = rememberLazyStaggeredGridState()
+    RefreshScroll(grid)
     LazyVerticalStaggeredGrid(
         StaggeredGridCells.Adaptive(CARD_WIDTH), Modifier.fillMaxSize(), grid,
         PaddingValues(start = pageStart, end = pageEnd, top = PAGE_TOP, bottom = 24.dp), verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),

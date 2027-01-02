@@ -143,7 +143,9 @@ internal fun Week(
                     if (airing.isEmpty()) {
                         Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     } else {
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                        RefreshScroll(list)
+                        LazyColumn(Modifier.weight(1f), list, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
                             items(airing, key = { "${it.media.id} ${it.episode}" }) { item ->
                                 val name = "week ${item.media.id} ${item.at} ${item.episode}"
                                 TitleMenu(item.media, { state.open(item.media, name) }) {
@@ -205,8 +207,10 @@ internal fun Week(
         HorizontalPager(pager, Modifier.weight(1f).hoverable(mouse), verticalAlignment = Alignment.Top) { index ->
             val shown = days[index]
             val rows = filtered[shown].orEmpty().sortedBy { it.at }
+            val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            if (index == pager.currentPage) RefreshScroll(grid)
             if (rows.isEmpty()) Middle { Text(empty, style = MaterialTheme.typography.titleMedium) }
-            else LazyVerticalGrid(GridCells.Adaptive(310.dp), contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp),
+            else LazyVerticalGrid(GridCells.Adaptive(310.dp), state = grid, contentPadding = PaddingValues(start = pageStart, end = pageEnd, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 fun section(title: String, episodes: List<Airing>) {
                     if (episodes.isEmpty()) return

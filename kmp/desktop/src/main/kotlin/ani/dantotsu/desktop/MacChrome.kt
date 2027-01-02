@@ -389,6 +389,9 @@ class MacChrome private constructor(library: File) : Frame {
             symbols.findOrThrow("editotsu_chrome_attach"),
             FunctionDescriptor.of(JAVA_BOOLEAN, ADDRESS, ADDRESS, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS),
         )
+        val onPull = lookup.bind(this, "pulled", MethodType.methodType(Void.TYPE, Int::class.java, Double::class.java, Double::class.java, Double::class.java, Double::class.java))
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_pull"), FunctionDescriptor.ofVoid(ADDRESS))
+            .invokeWithArguments(linker.upcallStub(onPull, FunctionDescriptor.ofVoid(JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE), arena))
         val onFingers = lookup.bind(this, "touched", MethodType.methodType(Void.TYPE, Boolean::class.java, Double::class.java))
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_fingers"), FunctionDescriptor.ofVoid(ADDRESS))
             .invokeWithArguments(linker.upcallStub(onFingers, FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_DOUBLE), arena))
@@ -417,6 +420,10 @@ class MacChrome private constructor(library: File) : Frame {
     private fun selected(index: Int) = SwingUtilities.invokeLater { select(index) }
     private fun picked(index: Int) = SwingUtilities.invokeLater { choices.lastOrNull()?.onPick?.invoke(index) }
     private fun swiped(amount: Double, gone: Boolean) = SwingUtilities.invokeLater { swipe(amount.toFloat(), gone) }
+    internal val pulls = mutableSetOf<(Int, Float, Float, Float, Float) -> Unit>()
+    private fun pulled(phase: Int, x: Double, y: Double, dx: Double, dy: Double) = SwingUtilities.invokeLater {
+        pulls.forEach { it(phase, x.toFloat(), y.toFloat(), dx.toFloat(), dy.toFloat()) }
+    }
     private fun touched(down: Boolean, speed: Double) = SwingUtilities.invokeLater {
         fingers = down
         if (!down) stops.lastOrNull()?.invoke(speed.toFloat())

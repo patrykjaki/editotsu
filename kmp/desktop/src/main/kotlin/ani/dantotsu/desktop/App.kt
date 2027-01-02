@@ -157,7 +157,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                 CompositionLocalProvider(LocalShared provides this@SharedTransitionLayout, LocalPage provides this, LocalApp provides state) {
                     pages.SaveableStateProvider(shown.key) {
                         when (val opened = shown.opened) {
-                            is Opened.Title -> TitlePage(state, opened)
+                            is Opened.Title -> RefreshArea(state, Modifier.fillMaxSize()) { TitlePage(state, opened) }
                             is Opened.Genre -> GenrePage(state, opened)
                             is Opened.Person -> CharacterPage(state, opened.character)
                             is Opened.Staff -> StaffPage(state, opened.author)
@@ -169,7 +169,8 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                             is Opened.Watch -> remember { state.watching }?.let { PlayerPage(state, it) }
                             is Opened.Read -> remember { state.reading }?.let { ReaderPage(state, it) }
                             is Opened.Novel -> remember { state.novel }?.let { NovelReaderPage(state, it) }
-                            null -> TabPage(state, shown.tab, ownField = !systemSidebar && !wide)
+                            null -> if (shown.tab == Tab.SEARCH || shown.tab == Tab.ALERTS) TabPage(state, shown.tab, ownField = !systemSidebar && !wide)
+                            else RefreshArea(state, Modifier.fillMaxSize()) { TabPage(state, shown.tab, ownField = !systemSidebar && !wide) }
                         }
                     }
                 }
@@ -241,6 +242,7 @@ private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
 @Composable
 private fun BrowsePage(kind: Kind, rows: Map<String, List<Media>>, state: AppState) {
     val list = rememberLazyListState()
+    RefreshScroll(list)
     LazyColumn(Modifier.fillMaxSize().tells(rememberHold(list)) { it.y }, list, contentPadding = PaddingValues(bottom = 24.dp)) {
         val trending = rows["trending"].orEmpty().filter { it.banner != null }.take(8)
         if (trending.isNotEmpty()) item("trending") { Trending(trending, list, state) }

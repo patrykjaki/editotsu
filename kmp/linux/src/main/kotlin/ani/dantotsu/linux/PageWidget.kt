@@ -241,6 +241,7 @@ private fun keyOf(value: Int): Key? = when (value) {
     '='.code -> Key.Equals
     '-'.code -> Key.Minus
     ','.code -> Key.Comma
+    0xFFC2 -> Key.F5
     0xFFC6 -> Key.F9
     0xFFC8 -> Key.F11
     in '0'.code..'9'.code -> digitKeys[value - '0'.code]

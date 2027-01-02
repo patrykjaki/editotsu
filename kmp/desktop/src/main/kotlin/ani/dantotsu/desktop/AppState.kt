@@ -1276,11 +1276,17 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         return (opened.removeLastOrNull() != null).also { stopWatching(); stopReading() }
     }
 
+    internal var refreshNumber by mutableStateOf(0)
+        private set
+
     /** Asks again for what is on screen. */
     fun refresh() {
+        if (onVideo || refreshBusy()) return
+        refreshNumber++
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Genre, Opened.Settings, is Opened.Watch, is Opened.Read, is Opened.Novel -> Unit
+            is Opened.Watch -> watching?.reload()
+            is Opened.Genre, Opened.Settings, is Opened.Read, is Opened.Novel -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)
             is Opened.House -> loadStudio(shown.studio)

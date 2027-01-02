@@ -65,6 +65,8 @@ import ani.dantotsu.media.anime.EpisodeSpoilerShield
 import ani.dantotsu.media.anime.WatchTitle
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.desktop.RefreshArea
+import ani.dantotsu.desktop.RefreshScroll
 import coil3.compose.AsyncImage
 
 private val SOURCES_WIDTH = 340.dp
@@ -110,14 +112,18 @@ internal fun EpisodePage(state: AppState, watching: Watching) {
                 }
                 Others(watching, now.episodes, episode?.key)
             }
-            Sources(
-                watching,
-                Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH).systemGlass(18.dp, Modifier.floating(cardShape(18.dp))),
-                Modifier.verticalScroll(rememberScrollState()),
-            )
-        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = PAGE_TOP)) {
-            About(watching, episode, hidden, Modifier.padding(start = pageStart, end = PAGE_END, top = 24.dp, bottom = 16.dp))
-            Sources(watching, Modifier.padding(start = pageStart - 16.dp, end = PAGE_END - 8.dp, bottom = 24.dp), Modifier)
+            RefreshArea(state, Modifier.padding(top = PAGE_TOP, end = PAGE_END, bottom = PAGE_END).width(SOURCES_WIDTH), card = true) {
+                val list = rememberScrollState()
+                RefreshScroll(list)
+                Sources(watching, Modifier.fillMaxWidth().systemGlass(18.dp, Modifier.floating(cardShape(18.dp))), Modifier.verticalScroll(list))
+            }
+        } else RefreshArea(state, Modifier.fillMaxSize(), card = true) {
+            val list = rememberScrollState()
+            RefreshScroll(list)
+            Column(Modifier.fillMaxSize().verticalScroll(list).padding(top = PAGE_TOP)) {
+                About(watching, episode, hidden, Modifier.padding(start = pageStart, end = PAGE_END, top = 24.dp, bottom = 16.dp))
+                Sources(watching, Modifier.padding(start = pageStart - 16.dp, end = PAGE_END - 8.dp, bottom = 24.dp), Modifier)
+            }
         }
     }
 }
