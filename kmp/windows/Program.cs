@@ -13,6 +13,7 @@ namespace Editotsu;
 static unsafe class Program
 {
     static readonly string Here = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+    public const string Identity = "ani.editotsu.desktop";
     const uint Begin = 0x8000 + 77;
     const uint Destroy = 2;
     const uint Size = 5;
@@ -33,7 +34,7 @@ static unsafe class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("Error: " + e.ExceptionObject);
         Environment.CurrentDirectory = Here;
         // The media panel looks for the shortcut in the start menu that has the same one, and takes the name from it. Before the first window.
-        Native.SetCurrentProcessExplicitAppUserModelID("ani.editotsu.desktop");
+        Native.SetCurrentProcessExplicitAppUserModelID(Identity);
         var java = new Thread(() =>
         {
             try
@@ -129,7 +130,15 @@ static unsafe class Program
         var words = new string(text);
         queue?.DispatcherQueue.TryEnqueue(() =>
         {
-            try { if ((Order)order == Order.Media) { taskbar?.Show(words); media?.Show(words); } else sidebar?.Obey((Order)order, number, words); }
+            try
+            {
+                switch ((Order)order)
+                {
+                    case Order.Media: taskbar?.Show(words); media?.Show(words); break;
+                    case Order.Notice: Notices.Show(words); break;
+                    default: sidebar?.Obey((Order)order, number, words); break;
+                }
+            }
             catch (Exception e) { Log($"WinUI: {(Order)order}: {e}"); }
         });
     }
@@ -139,4 +148,4 @@ static unsafe class Program
 enum Word { Ready, Failed, Chosen, Back, Fold, About, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace }
 
 /// <summary>What Java wants. The same order as in WinFrame.kt.</summary>
-enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm }
+enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm, Notice }

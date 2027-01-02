@@ -47,7 +47,7 @@ import javax.swing.Timer
 private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -89,6 +89,10 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
                     override fun mediaSession(now: MediaNow?, controls: MediaControls?) = media(now, controls)
+                    /** Not while the window is in front: its sidebar counts them already. */
+                    override fun notify(id: String, title: String, body: String) {
+                        if (!window.isActive) send(Order.NOTICE, text = listOf(id, title, body).joinToString("\n") { it.replace('\n', ' ') })
+                    }
                 }
                 ready(this)
             }
