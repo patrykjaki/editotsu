@@ -28,12 +28,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -388,12 +390,14 @@ fun FluentSidebar(state: AppState, width: Dp) {
             if (LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { FLUENT_WIDE_FROM.toPx() }) fold()
             NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
         }
-        TabRows(state, 36.dp, 2.dp) { tab ->
-            val unread = state.shownUnread.takeIf { tab == Tab.ALERTS && it > 0 }
-            val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
-            NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
+        // In the smallest window there isn't room for all of them. What is below stays where it is.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            TabRows(state, 36.dp, 2.dp) { tab ->
+                val unread = state.shownUnread.takeIf { tab == Tab.ALERTS && it > 0 }
+                val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
+                NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
+            }
         }
-        Spacer(Modifier.weight(1f))
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = rim(colors.onSurface.copy(alpha = 0.08f)))
         val account = state.account
         Box {
