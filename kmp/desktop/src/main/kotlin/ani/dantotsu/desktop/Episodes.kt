@@ -116,6 +116,17 @@ fun Round(icon: ImageVector, name: String, on: Boolean = false, press: () -> Uni
 /** As on the phone: number, title, story, filler and date, how far one is, and the show's own picture where the episode would give something away. */
 @Composable
 private fun EpisodeCard(episode: WatchTitle.Shown, list: EpisodeList, modifier: Modifier) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    if (!episode.playable) return EpisodeBody(episode, list, modifier)
+    Box(modifier) {
+        ActionMenu({ listOf(Triple(text(R.string.download), "arrow.down.circle") {
+            list.app.downloads.episode(list, episode, scope)
+        }) }) { EpisodeBody(episode, list, Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+private fun EpisodeBody(episode: WatchTitle.Shown, list: EpisodeList, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val hidden = EpisodeSpoilerShield.shields(PrefManager.getVal(PrefName.HideEpisodeSpoilers), episode.count, list.progress)
     val seen = episode.count <= list.progress

@@ -162,6 +162,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     var onVideo by mutableStateOf(false)
         private set
     private var stream: Stream? = null
+    internal val downloadableStream get() = stream?.takeIf { downloadableVideo != null }
     internal val downloadableVideo get() = stream?.video?.takeIf { phase == Phase.Playing && !isOwnFile && torrent == null }
     private var request: PlaybackRequest? = null
 

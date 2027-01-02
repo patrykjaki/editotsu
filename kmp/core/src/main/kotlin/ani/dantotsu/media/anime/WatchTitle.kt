@@ -61,6 +61,7 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
     }
 
     /** The episode itself, with the streams that were loaded into it. */
+    val selectedServer get() = selected().server
     fun episode(key: String): Episode? = found?.get(key)
 
     /** The key of the one to go on with, by the [progress] on the list and by what was watched here. */

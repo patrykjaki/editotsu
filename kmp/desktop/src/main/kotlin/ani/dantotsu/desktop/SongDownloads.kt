@@ -15,10 +15,7 @@ internal fun Downloads.song(media: Media, track: ThemeTrack, kind: ThemeFileKind
     val url = ThemeDownloadNames.url(track, kind) ?: return
     val info = CopyInfo(Medium.Song, media.id, media.userPreferredName, kind.name,
         ThemeDownloadNames.key(track, kind), ThemeQueue.label(track), track.themeId.toDouble(), media.isAdult)
-    enqueue(info, DownloadArt(media)) { folder, progress ->
-        saveMedia(folder.resolve("0"), FileUrl(url), progress, ogg = kind == ThemeFileKind.AUDIO)
-        1
-    }
+    enqueue(info, DownloadArt(media), QueueRecipe.DirectMedia(LinkSpec(url), ogg = kind == ThemeFileKind.AUDIO))
 }
 
 internal fun Saved.localSong() = ThemeTrack(

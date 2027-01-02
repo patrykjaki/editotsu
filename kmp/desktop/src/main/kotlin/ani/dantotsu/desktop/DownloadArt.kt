@@ -47,11 +47,26 @@ internal data class DownloadArt(val cover: String?, val banner: String?, val sco
         }
     }
 
+    fun json(): JSONObject = JSONObject()
+        .put("cover", cover)
+        .put("banner", banner)
+        .put("score", score)
+        .put("mean", mean)
+        .put("total", total)
+        .put("progress", progress)
+        .put("ongoing", ongoing)
+
     companion object {
         fun read(folder: File): DownloadArt? = runCatching {
             val data = JSONObject(folder.resolve("title.json").readText())
-            fun number(key: String) = if (data.has(key)) data.getInt(key) else null
+            fun number(key: String) = if (data.has(key) && !data.isNull(key)) data.getInt(key) else null
             DownloadArt(null, null, data.getInt("score"), number("mean"), number("total"), number("progress"), data.getBoolean("ongoing"))
+        }.getOrNull()
+
+        fun fromJson(data: JSONObject): DownloadArt? = runCatching {
+            fun number(key: String) = if (data.has(key) && !data.isNull(key)) data.getInt(key) else null
+            fun string(key: String) = if (data.has(key) && !data.isNull(key)) data.getString(key) else null
+            DownloadArt(string("cover"), string("banner"), data.getInt("score"), number("mean"), number("total"), number("progress"), data.getBoolean("ongoing"))
         }.getOrNull()
     }
 }

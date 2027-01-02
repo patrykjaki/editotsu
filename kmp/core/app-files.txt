@@ -60,6 +60,7 @@ ani/dantotsu/connections/subtitles/StremioSubtitles.kt
 ani/dantotsu/connections/subtitles/SubSourceSubtitles.kt
 ani/dantotsu/connections/subtitles/SubtitleText.kt
 ani/dantotsu/connections/subtitles/WyzieSubtitles.kt
+ani/dantotsu/download/video/DownloadResolution.kt
 ani/dantotsu/forum/ForumCategories.kt
 ani/dantotsu/foryou/ForYou.kt
 ani/dantotsu/foryou/ForYouMapper.kt
@@ -210,6 +211,7 @@ ani/dantotsu/others/Kitsu.kt
 ani/dantotsu/others/LanguageMapper.kt
 ani/dantotsu/others/MalScraper.kt
 ani/dantotsu/others/TmdbService.kt
+ani/dantotsu/others/calc/CalcStack.kt
 ani/dantotsu/parsers/AnimeParser.kt
 ani/dantotsu/parsers/AniyomiAdapter.kt
 ani/dantotsu/parsers/BaseParser.kt

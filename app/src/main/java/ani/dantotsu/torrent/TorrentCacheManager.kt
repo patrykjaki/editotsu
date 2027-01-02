@@ -712,6 +712,7 @@ class TorrentCacheManager(
     }
 
     private fun deleteDirectoryRecursively(fileOrDir: File): Boolean {
+        if (java.nio.file.Files.isSymbolicLink(fileOrDir.toPath())) return false
         if (!fileOrDir.exists()) return true
         if (fileOrDir.isDirectory) {
             fileOrDir.listFiles()?.forEach { deleteDirectoryRecursively(it) }

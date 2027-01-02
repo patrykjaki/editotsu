@@ -373,6 +373,14 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     var ownTorrent by mutableStateOf<AsksForOwnTorrent?>(null)
 
     /** [given] plays instead of what the source has. */
+    internal fun smartNext(info: CopyInfo) {
+        when (info.kind) {
+            Medium.Anime -> smartDownloadNextAnime(info.mediaId, info.title, info.source, info.key, info.adult, scope)
+            Medium.Manga -> smartDownloadNextManga(info.mediaId, info.title, info.source, info.key, info.adult, scope)
+            else -> Unit
+        }
+    }
+
     fun watch(media: Media, episode: String, given: Stream? = null) {
         if (!Mpv.isThere) return snackString("mpv isn't installed")
         watching?.close()
@@ -394,7 +402,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     var reading by mutableStateOf<Reading?>(null)
         private set
 
-    internal val downloads by lazy { Downloads(scope, downloadFolder ?: File(currContext()!!.filesDir, "downloads")) }
+    internal val downloads by lazy { Downloads(scope, downloadFolder ?: configuredDownloadsRoot()) }
 
     fun read(media: Media, chapter: MangaChapter, saved: List<MangaChapter>? = null) {
         reading?.close()
@@ -1044,9 +1052,10 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         if (on) {
             alertPollJob?.cancel()
             bulk.cancel()
-            downloads.cancelAll()
+            downloads.pauseAll()
             settingsPart = Part.DOWNLOADS
         } else {
+            downloads.resumeQueued()
             startAlertPolling()
             loadTab()
         }

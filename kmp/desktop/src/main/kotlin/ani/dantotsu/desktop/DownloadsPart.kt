@@ -28,7 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Medium.label get() = text(when (this) {
+internal val Medium.label get() = text(when (this) {
     Medium.Song -> R.string.nav_themes
     Medium.Anime -> R.string.anime
     Medium.Manga -> R.string.manga
@@ -58,7 +58,7 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
         }.values.toList()
     }
     val free by produceState(0L, library.saved) { value = withContext(Dispatchers.IO) { manager.available() } }
-    val used = library.saved.sumOf { it.bytes }
+    val used = library.saved.sumOf { it.totalBytes }
     deleting?.let { copies ->
         Sheet(rememberSheet { deleting = null }, {}) {
             Text(copies.first().info.title, style = MaterialTheme.typography.titleLarge)

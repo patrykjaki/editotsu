@@ -161,7 +161,7 @@ class LnReaderNovelParser(
             .replace("\r", "\\r")
             .replace("`", "\\`")
 
-    internal fun resolveUrl(path: String): String {
+    fun resolveUrl(path: String): String {
         if (path.isBlank() || path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:")) {
             return path
         }
