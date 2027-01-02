@@ -3,7 +3,6 @@ package ani.dantotsu.desktop
 import androidx.compose.foundation.layout.fillMaxSize
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.DefaultContextMenuRepresentation
 import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -211,7 +210,7 @@ internal fun ApplicationScope.Editotsu() {
                     else -> null
                 }
             }
-            state.pageKey(event) || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
+            closeMenu == null && (state.pageKey(event) || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true)
         },
         onKeyEvent = { event ->
             state.previewKey(event) || focus?.step(event) == true
@@ -327,7 +326,7 @@ internal fun ApplicationScope.Editotsu() {
                 listOf(window, window.rootPane, window.layeredPane, window.contentPane).forEach { it.background = behind }
             }
             CompositionLocalProvider(LocalTitleBar provides titleBar, LocalFills provides (place.placement == WindowPlacement.Maximized), LocalCalm provides (calm || state.taste.time == 0f), LocalChrome provides chrome, LocalFrame provides chrome,
-                LocalContextMenuRepresentation provides (chrome?.let { SystemMenus(it::menu) } ?: MaterialTheme.colorScheme.run { DefaultContextMenuRepresentation(surfaceContainerHigh, onSurface, onSurface.copy(alpha = 0.08f)) }),
+                LocalContextMenuRepresentation provides (chrome?.let { SystemMenus(it::menu) } ?: LocalContextMenuRepresentation.current),
             ) {
                 // The button under the thumb of many mice.
                 Box(Modifier.onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { if (it.buttons.isBackPressed) state.back() }) {

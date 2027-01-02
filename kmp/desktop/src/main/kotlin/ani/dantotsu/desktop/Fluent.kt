@@ -1,22 +1,27 @@
 package ani.dantotsu.desktop
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -28,12 +33,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -50,8 +57,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -72,21 +81,26 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.awtRole
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -96,8 +110,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.SystemFont
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.semantics.role
@@ -116,8 +133,11 @@ import androidx.compose.ui.window.PopupProperties
 import ani.dantotsu.R
 import ani.dantotsu.settings.AppMode
 import coil3.compose.AsyncImage
+import javax.accessibility.AccessibleRole
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import org.jetbrains.skia.FontMgr
 
 /** Whether the window and its controls look like those of Windows 11. */
@@ -186,6 +206,15 @@ private val glyphs by lazy {
 /** For what Windows draws by itself: an empty page for an icon that isn't among them yet. */
 internal fun glyph(icon: ImageVector) = glyphs[icon] ?: 0xE7C3
 
+/** What Windows has for Apple's names of icons, which is how the menus are told about theirs. */
+internal val symbols = mapOf(
+    "arrow.up" to 0xE74A, "arrow.down" to 0xE74B, "minus.circle" to 0xE738, "slider.horizontal.3" to 0xE70F, "plus.circle" to 0xE710, "square.and.pencil" to 0xE70F,
+    "arrow.up.forward.square" to 0xE8A7, "play.rectangle" to 0xE768, "safari" to 0xE774, "link" to 0xE71B, "heart" to 0xEB51, "heart.slash" to 0xEA92, "person.crop.circle" to 0xE77B, "sparkles" to 0xE7B3,
+    "arrow.down.circle" to 0xE896, "square.and.arrow.down" to 0xE74E, "trash" to 0xE74D, "checkmark.circle" to 0xE73E, "bell.slash" to 0xE7ED, "music.note" to 0xE8D6,
+    "book" to 0xE736, "backward.end" to 0xE892, "forward.end" to 0xE893, "character.book.closed" to 0xE82D, "translate" to 0xE8C1, "speaker.wave.2" to 0xE767,
+    "scissors" to 0xE8C6, "doc.on.doc" to 0xE8C8, "doc.on.clipboard" to 0xE77F, "selection.pin.in.out" to 0xE8B3,
+)
+
 /** Windows 11 has the first, Windows 10 the second, with the same drawings at the same places. */
 @OptIn(ExperimentalTextApi::class)
 private val drawings = listOf("Segoe Fluent Icons", "Segoe MDL2 Assets").firstOrNull { FontMgr.default.matchFamily(it).count() > 0 }?.let { FontFamily(SystemFont(it)) }
@@ -194,7 +223,11 @@ private val drawings = listOf("Segoe Fluent Icons", "Segoe MDL2 Assets").firstOr
 @Composable
 fun Icon(icon: ImageVector, contentDescription: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
     val glyph = glyphs[icon].takeIf { LocalFluent.current && drawings != null }
-    if (glyph == null) return DrawnIcon(icon, contentDescription, modifier, tint)
+    if (glyph == null) DrawnIcon(icon, contentDescription, modifier, tint) else Glyph(glyph, contentDescription, modifier, tint)
+}
+
+@Composable
+private fun Glyph(glyph: Int, contentDescription: String?, modifier: Modifier, tint: Color) {
     val letters = rememberTextMeasurer(1)
     Spacer(modifier.size(24.dp).clearAndSetSemantics { if (contentDescription != null) { this.contentDescription = contentDescription; role = Role.Image } }.drawBehind {
         // Icons don't grow with the system's text size.
@@ -624,11 +657,106 @@ fun FluentMenu(open: Boolean, close: () -> Unit, options: List<String>, chosen: 
     val colors = MaterialTheme.colorScheme
     DropdownMenu(open, close, shape = OVERLAY, containerColor = colors.surfaceContainerHigh, border = androidx.compose.foundation.BorderStroke(1.dp, rim(colors.onSurface.copy(alpha = 0.1f)))) {
         options.forEachIndexed { index, name ->
-            Row(
-                Modifier.padding(horizontal = 4.dp, vertical = 1.dp).fillMaxWidth().height(34.dp).clip(CONTROL).background(if (index == chosen) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
-                    .chosenLine(index == chosen).clickable(role = Role.Button) { close(); choose(index) }.padding(start = 12.dp, end = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { Text(name, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium, maxLines = 1) }
+            val mouse = remember { MutableInteractionSource() }
+            val over by mouse.collectIsHoveredAsState()
+            val reached by mouse.collectIsFocusedAsState()
+            MenuRow(name, over || reached, mouse, chosen = index == chosen) { close(); choose(index) }
+        }
+    }
+}
+
+/** [marked] is the row that the mouse or the keys are on. [icon] is 0 where there is only room for one, and null without that. */
+@Composable
+private fun MenuRow(name: String, marked: Boolean, mouse: MutableInteractionSource, modifier: Modifier = Modifier, icon: Int? = null, chosen: Boolean = false, enabled: Boolean = true, press: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val held by mouse.collectIsPressedAsState()
+    val back = systemContrast?.chosen?.takeIf { marked } ?: colors.onSurface.copy(alpha = if (held) 0.05f else if (marked && chosen) 0.12f else if (marked || chosen) 0.08f else 0f)
+    Row(
+        modifier.padding(horizontal = 4.dp, vertical = 1.dp).fillMaxWidth().height(34.dp).clip(CONTROL).background(back).chosenLine(chosen)
+            .clickable(mouse, indication = null, enabled, role = Role.Button, onClick = press).padding(start = 12.dp, end = 20.dp).alpha(if (enabled) 1f else 0.36f),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        OnFilled(marked) {
+            val front = MaterialTheme.colorScheme.onSurface
+            if (icon != null) Box(Modifier.size(18.dp)) { if (icon != 0) Glyph(icon, null, Modifier, front) }
+            Text(name, color = front, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Closes the right-click menu that is open, null without one. Such a menu gets the keys before the page does. */
+internal var closeMenu: (() -> Unit)? = null
+    private set
+
+/** Over the whole window, so that it hears of a press or the wheel beside the menu. */
+private object WholeWindow : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero
+}
+
+/** A right-click menu with its corner [at] the mouse, in pixels of the window. It opens to the other side where the window ends. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun FluentMenuAt(at: Offset, entries: List<ContextMenuItem>, close: () -> Unit) {
+    DisposableEffect(Unit) { closeMenu = close; onDispose { closeMenu = null } }
+    val window = LocalWindowInfo.current
+    // A press on a window behind others opens it before that one is in front.
+    LaunchedEffect(window) { snapshotFlow { window.isWindowFocused }.dropWhile { !it }.first { !it }; close() }
+    val menu = remember { FocusRequester() }
+    val rows = remember(entries) { entries.map { FocusRequester() } }
+    var marked by remember { mutableIntStateOf(-1) }
+    fun key(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        val possible = entries.indices.filter { entries[it].enabled }
+        val next = when (event.key) {
+            Key.Escape -> { close(); return true }
+            Key.DirectionDown -> possible.firstOrNull { it > marked } ?: possible.firstOrNull()
+            Key.DirectionUp -> possible.lastOrNull { it < marked } ?: possible.lastOrNull()
+            Key.MoveHome -> possible.firstOrNull()
+            Key.MoveEnd -> possible.lastOrNull()
+            else -> return false
+        }
+        next?.let { rows[it].requestFocus() }
+        return true
+    }
+    val calm = LocalCalm.current
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { menu.requestFocus(); shown.animateTo(1f, fading()) }
+    val icons = entries.map { entry -> (entry as? MenuEntry)?.let { symbols[it.symbol] }?.takeIf { drawings != null } ?: 0 }
+    // Keys the menu has no use for don't reach the page either. Alt+F4 and the like go on to the system.
+    Popup(WholeWindow, close, PopupProperties(focusable = true), onPreviewKeyEvent = ::key, onKeyEvent = { !it.isAltPressed }) {
+        // All of it fades, as a fading part would lose its shadow.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
+            Spacer(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { close() }.onPointerEvent(PointerEventType.Scroll) { close() })
+            Column(
+                Modifier.layout { measurable, room ->
+                    val drawn = measurable.measure(room.copy(minWidth = 0, minHeight = 0))
+                    val (x, y) = at.x.roundToInt() to at.y.roundToInt()
+                    val fitsRight = x + drawn.width <= room.maxWidth
+                    val right = if (layoutDirection == LayoutDirection.Ltr) fitsRight || x < drawn.width else fitsRight && x < drawn.width
+                    val below = y + drawn.height <= room.maxHeight
+                    layout(room.maxWidth, room.maxHeight) {
+                        val way = if (calm) 0f else 8.dp.toPx() * (1f - shown.value)
+                        drawn.place(
+                            (if (right) x else x - drawn.width).coerceIn(0, room.maxWidth - drawn.width),
+                            (if (below) y else y - drawn.height).coerceIn(0, room.maxHeight - drawn.height) + (if (below) -way else way).roundToInt(),
+                        )
+                    }
+                }.fluentOverlay().pointerInput(Unit) {}.focusRequester(menu).semantics { awtRole = AccessibleRole.POPUP_MENU }.focusable()
+                    .verticalScroll(rememberScrollState()).padding(vertical = 4.dp).width(IntrinsicSize.Max),
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    val mouse = remember { MutableInteractionSource() }
+                    val over by mouse.collectIsHoveredAsState()
+                    // Only one is marked: the mouse takes it from the keys, and they from the mouse.
+                    LaunchedEffect(over) { if (over) rows[index].requestFocus() else if (marked == index) menu.requestFocus() }
+                    MenuRow(
+                        entry.label, marked == index, mouse,
+                        Modifier.focusRequester(rows[index]).onFocusChanged { if (it.isFocused) marked = index else if (marked == index) marked = -1 }
+                            .focusProperties { canFocus = true }.semantics { awtRole = AccessibleRole.MENU_ITEM },
+                        icons[index].takeIf { icons.any { it != 0 } }, enabled = entry.enabled,
+                    ) { close(); entry.onClick() }
+                }
+            }
         }
     }
 }

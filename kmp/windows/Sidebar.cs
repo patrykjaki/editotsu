@@ -114,6 +114,8 @@ sealed class Sidebar
         root = new Grid { Children = { view } };
         root.PreviewKeyDown += PassKeysOn;
         root.PointerPressed += (_, e) => { if (e.GetCurrentPoint(root).Properties.IsXButton1Pressed) say(Word.Back); };
+        // Also where a button or a row has taken the press.
+        root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => say(Word.Beside)), handledEventsToo: true);
         source.Content = root;
         source.SystemBackdrop = mica;
         source.TakeFocusRequested += (_, e) =>

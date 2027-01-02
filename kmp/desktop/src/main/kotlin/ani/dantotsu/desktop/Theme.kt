@@ -1,6 +1,9 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalContextMenuRepresentation
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.text.LocalTextContextMenu
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -174,6 +177,7 @@ val LocalSolid = staticCompositionLocalOf { false }
 val LocalMac = staticCompositionLocalOf { false }
 
 /** The app's own colours everywhere, and its own letters for names and headings. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), display: Int = 0, content: @Composable () -> Unit) {
     val dark = look.isDark()
@@ -194,5 +198,11 @@ fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: Fon
             val own = if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins)
             if (taste.systemFont) own else own.named()
         },
-    ) { CompositionLocalProvider(LocalSolid provides (mac && display and 2 != 0), LocalMac provides mac, LocalFluent provides fluent, LocalTaste provides taste, LocalMovingBanners provides taste.movingBanners, content = content) }
+    ) {
+        CompositionLocalProvider(
+            LocalSolid provides (mac && display and 2 != 0), LocalMac provides mac, LocalFluent provides fluent, LocalTaste provides taste, LocalMovingBanners provides taste.movingBanners,
+            LocalContextMenuRepresentation provides if (fluent) FluentMenus else LocalContextMenuRepresentation.current, LocalTextContextMenu provides if (fluent) FluentTextMenu else LocalTextContextMenu.current,
+            content = content,
+        )
+    }
 }

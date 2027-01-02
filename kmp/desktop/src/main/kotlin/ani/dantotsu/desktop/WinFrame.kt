@@ -44,7 +44,7 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT, BESIDE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
 private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU, PULL }
@@ -116,6 +116,8 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 send(Order.ROW_MENU, text = actions.joinToString("\n") { (name, symbol) -> "${symbols[symbol] ?: 0xE7C3}\t$name" })
             }
             Word.ROW_ACT -> actions.getOrNull(number)?.third?.invoke()
+            // The page doesn't hear of a press on the sidebar or the title bar, and its menu would stay open.
+            Word.BESIDE -> closeMenu?.invoke()
         }
     }
 
@@ -244,9 +246,6 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
 
         /** Windows' numbers of these keys are not Java's. */
         private val punctuation = mapOf(188 to KeyEvent.VK_COMMA, 187 to KeyEvent.VK_EQUALS, 189 to KeyEvent.VK_MINUS, 219 to KeyEvent.VK_OPEN_BRACKET)
-
-        /** What Windows has for Apple's names of icons. */
-        private val symbols = mapOf("arrow.up" to 0xE74A, "arrow.down" to 0xE74B, "minus.circle" to 0xE738, "slider.horizontal.3" to 0xE70F)
 
         private fun call(name: String, takes: FunctionDescriptor) = System.getProperty("editotsu.frame.$name")?.toLong()
             ?.let { Linker.nativeLinker().downcallHandle(MemorySegment.ofAddress(it), takes) }
