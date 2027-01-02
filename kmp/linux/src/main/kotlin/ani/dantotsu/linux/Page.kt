@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.navigationevent.NavigationEventInput
 import kotlin.math.abs
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.skia.Canvas
@@ -56,6 +55,9 @@ interface Host {
     /** Whether one finger does the same where nothing takes it: 1 for the same way, -1 for the other one, 0 for not at all. */
     val fingerTurns get() = 0f
     val clipboard: Clipboard?
+
+    /** Hears what is on the page, for a screen reader. */
+    val reader: PlatformContext.SemanticsOwnerListener? get() = null
 
     /** Keys that the page doesn't get, and those it had no use for. */
     fun before(event: KeyEvent) = false
@@ -108,6 +110,7 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
             override val containerSize get() = room
         }
         override val clipboard get() = host.clipboard ?: super.clipboard
+        override val semanticsOwnerListener get() = host.reader
         override fun setPointerIcon(pointerIcon: PointerIcon) = host.pointer(pointerIcon)
         override suspend fun startInputMethod(request: PlatformTextInputMethodRequest): Nothing {
             typing = request

@@ -30,8 +30,6 @@ import org.gnome.gdk.Texture
 import org.gnome.glib.GLib
 import org.gnome.graphene.Point
 import org.gnome.graphene.Rect
-import org.gnome.graphene.Size
-import org.gnome.gtk.ContentFit
 import org.gnome.gtk.EventControllerKey
 import org.gnome.gtk.EventControllerLegacy
 import org.gnome.gtk.EventControllerMotion
@@ -40,8 +38,6 @@ import org.gnome.gtk.EventControllerScrollFlags
 import org.gnome.gtk.GestureLongPress
 import org.gnome.gtk.GestureZoom
 import org.gnome.gtk.IMMulticontext
-import org.gnome.gtk.Picture
-import org.gnome.gtk.Snapshot
 import org.gnome.gtk.Widget
 import org.javagi.base.Out
 
@@ -55,13 +51,12 @@ object NoPointer : PointerIcon
 
 /** A widget that shows [app]. [back] is asked for by the mouse's back button. */
 class PageWidget(private val report: Report, private val plain: Boolean, private val app: LinuxApp, private val back: () -> Boolean) {
-    val widget = Picture().apply {
-        setContentFit(ContentFit.FILL)
-        setCanShrink(true)
+    val widget = PageView().apply {
         setHexpand(true)
         setVexpand(true)
         setFocusable(true)
     }
+    private val reader = Reader(widget)
     private val letters = IMMulticontext()
     private val keys = EventControllerKey()
     private var typing = false
@@ -90,6 +85,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         override val fingersTurn get() = app.fingersTurn
         override val fingerTurns get() = app.fingerTurns
         override val clipboard = SystemClipboard(widget)
+        override val reader get() = this@PageWidget.reader
         override fun before(event: KeyEvent) = app.before(event)
         override fun after(event: KeyEvent) = app.after(event)
     }) { app.Content() }
@@ -126,6 +122,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         val lies = Rect().init(x0 / scale - left, y0 / scale - top, across / scale, down / scale)
         page.resize(across, down, scale)
         report.frame(nanos, page.changed)
+        reader.look(nanos, scale)
         if (!page.changed) return
         fun draw(painter: Painter) = painter.paint(across, down) { page.draw(it, nanos) }
         val began = System.nanoTime()
@@ -136,9 +133,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
             report.painter = first.name
             picture
         }
-        // Not as a scaled texture: GTK brings those to 100 % first and enlarges that again.
-        val laid = Snapshot().apply { appendTexture(picture, lies) }.toPaintable(Size(width.toFloat(), height.toFloat()))
-        widget.setPaintable(laid)
+        widget.show(picture, lies)
         // Java would let go of them only at its next cleaning, and knows nothing of how big they are.
         pictures += picture
         if (pictures.size > KEPT) pictures.removeFirst().runDispose()
@@ -333,7 +328,7 @@ private val digitKeys = listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, 
 
 /** GTK's clipboard, as Java's own needs X11. Only text. */
 @OptIn(ExperimentalComposeUiApi::class)
-private class SystemClipboard(private val widget: Picture) : Clipboard {
+private class SystemClipboard(private val widget: Widget) : Clipboard {
     override suspend fun getClipEntry(): ClipEntry? = suspendCancellableCoroutine { waiting ->
         val clipboard = widget.getClipboard()
         clipboard.readTextAsync(null) { result ->

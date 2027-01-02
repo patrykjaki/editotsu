@@ -31,6 +31,7 @@ import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gio.SimpleActionGroup
 import org.gnome.glib.GLib
+import org.gnome.gtk.AccessibleProperty
 import org.gnome.gtk.Align
 import org.gnome.gtk.Box
 import org.gnome.gtk.Button
@@ -113,6 +114,7 @@ class LinuxFrame(
 
     private val search = SearchEntry().apply {
         setPlaceholderText(text(R.string.search))
+        updateProperty(AccessibleProperty.LABEL, text(R.string.search), END)
         setHexpand(true)
         setMarginStart(10)
         setMarginEnd(10)

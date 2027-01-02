@@ -14,6 +14,8 @@ finish-args:
   - --device=dri
   # Media keys and the system's media panel.
   - --own-name=org.mpris.MediaPlayer2.editotsu
+  # Tells whether a screen reader runs, which the pages are described for.
+  - --talk-name=org.a11y.Bus
   # For the player's screenshots.
   - --filesystem=xdg-pictures/Editotsu:create
   - --env=PATH=/app/jre/bin:/app/bin:/usr/bin
