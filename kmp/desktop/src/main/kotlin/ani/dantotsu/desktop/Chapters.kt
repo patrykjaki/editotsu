@@ -78,12 +78,20 @@ fun rememberChapters(media: Media, state: AppState, width: Dp): ChapterList {
 
 fun LazyListScope.chapters(list: ChapterList) {
     item("source") {
-        SourceBar(list.titles, list.now.from, list.app, list.now.chapters.size, {
-            val groups = list.now.groups
-            if (groups.size > 1) Picker(listOf(text(R.string.all_scanlators)) + groups, if (list.now.hidden.isEmpty()) 0 else groups.indexOfFirst { it !in list.now.hidden } + 1, name = text(R.string.scanlator)) { at ->
-                list.titles.hide(if (at == 0) emptySet() else groups.toSet() - groups[at - 1])
-            }
-        }) {
+        SourceBar(
+            list.titles,
+            list.now.from,
+            list.app,
+            list.now.chapters.size,
+            {
+                val groups = list.now.groups
+                if (groups.size > 1) Picker(listOf(text(R.string.all_scanlators)) + groups, if (list.now.hidden.isEmpty()) 0 else groups.indexOfFirst { it !in list.now.hidden } + 1, name = text(R.string.scanlator)) { at ->
+                    list.titles.hide(if (at == 0) emptySet() else groups.toSet() - groups[at - 1])
+                }
+            },
+            subscribable = true,
+            latest = list.now.chapters.maxOfOrNull { it.count.takeIf { n -> n < 9999f } ?: 0f } ?: 0f,
+        ) {
             if (list.now.chapters.isNotEmpty()) Round(if (list.compact) Icons.MangaList else Icons.Tiles, text(if (list.compact) R.string.list else R.string.compact), press = list.turnCompact)
         }
     }

@@ -34,7 +34,10 @@ import ani.dantotsu.R
 import ani.dantotsu.media.SourceChoice
 import ani.dantotsu.media.SourceSearch
 import ani.dantotsu.media.SourcedTitle
+import ani.dantotsu.notifications.DesktopAlerts
+import ani.dantotsu.notifications.subscription.SubscriptionHelper
 import ani.dantotsu.parsers.ShowResponse
+import ani.dantotsu.snackString
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +48,16 @@ import kotlinx.coroutines.withContext
 /** Where a title's [amount] episodes or chapters come from, and what to do when it is the wrong one. [choices] and [buttons] are what only one of the two has. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SourceBar(titles: SourcedTitle<*>, now: SourceChoice, app: AppState, amount: Int, choices: @Composable () -> Unit = {}, buttons: @Composable () -> Unit = {}) {
+fun SourceBar(
+    titles: SourcedTitle<*>,
+    now: SourceChoice,
+    app: AppState,
+    amount: Int,
+    choices: @Composable () -> Unit = {},
+    subscribable: Boolean = false,
+    latest: Float = 0f,
+    buttons: @Composable () -> Unit = {},
+) {
     val colors = MaterialTheme.colorScheme
     var correcting by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = pageStart, end = pageEnd, top = 8.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
@@ -59,6 +71,26 @@ fun SourceBar(titles: SourcedTitle<*>, now: SourceChoice, app: AppState, amount:
                 choices()
                 if (now.search != SourceSearch.RUNNING) Capsule(text(R.string.wrong), true) { correcting = true }
                 Round(Icons.Refresh, text(R.string.refresh)) { titles.load(again = true) }
+                val sourceName = now.sources.getOrNull(now.source)
+                if (subscribable && sourceName != null && now.search != SourceSearch.RUNNING) {
+                    val version = app.subscriptionsVersion
+                    val subscribed = remember(titles.media.id, sourceName, version) {
+                        SubscriptionHelper.isSubscribedOn(titles.media.id, sourceName)
+                    }
+                    Round(
+                        if (subscribed) Icons.BellActive else Icons.BellNone,
+                        text(if (subscribed) R.string.unsubscribe else R.string.subscriptions),
+                        on = subscribed,
+                    ) {
+                        val next = !subscribed
+                        DesktopAlerts.setSubscribed(titles.media, next, sourceName, latest)
+                        app.subscriptionsChanged()
+                        snackString(
+                            if (next) text(R.string.subscribed_notification, sourceName)
+                            else text(R.string.unsubscribed_notification),
+                        )
+                    }
+                }
             }
             buttons()
             if (amount > 1) Round(Icons.Sort, text(R.string.newest_first), now.newestFirst) { titles.turnAround() }

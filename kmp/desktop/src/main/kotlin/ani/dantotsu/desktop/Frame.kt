@@ -110,7 +110,7 @@ fun Feed(state: AppState, frame: Frame?) {
     LaunchedEffect(frame, state.tabs) { frame?.tabs(state.tabs) }
     LaunchedEffect(frame, state.account) { frame?.account(state.account) }
     LaunchedEffect(frame, state.incognito, state.offlineMode) { frame?.modes(state.incognito, state.offlineMode) }
-    LaunchedEffect(frame, state.unread) { frame?.count(Tab.ALERTS, state.unread) }
+    LaunchedEffect(frame, state.shownUnread) { frame?.count(Tab.ALERTS, state.shownUnread) }
     LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }
     LaunchedEffect(frame, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
         val marked = when {
@@ -141,6 +141,7 @@ fun AppState.follow(link: String) {
 
 /** Away from the topmost thing: a list of suggestions, a panel over the page, the page itself. False when there was none. */
 fun AppState.leave(): Boolean {
+    if (viewingStories != null) { closeStories(); return true }
     if (confirmingSignOut) { confirmingSignOut = false; return true }
     if (accountTrayOpen) { accountTrayOpen = false; return true }
     if (songPlayer.expanded) { songPlayer.expanded = false; return true }

@@ -195,7 +195,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.EXTENSIONS, Part.DOWNLOADS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)
             Part.ACCOUNT -> AccountPart(state)
-            Part.NOTIFICATIONS -> NotificationChoice(state)
+            Part.NOTIFICATIONS -> NotificationsPart(state)
             Part.PRIVACY -> PrivacyPart(state)
             Part.COMMENTS -> CommentsPart()
             Part.DATA -> { StoragePart(state.downloads); SettingRows(DataHere) }
@@ -377,6 +377,7 @@ private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangem
             Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
         }
     }
+    DiscordPresenceSettings()
 }
 
 @Composable

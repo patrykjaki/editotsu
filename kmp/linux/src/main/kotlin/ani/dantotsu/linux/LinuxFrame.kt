@@ -346,7 +346,7 @@ class LinuxFrame(
             row.addController(rightClick)
             rows.append(row)
         }
-        count(Tab.ALERTS, state.unread)
+        count(Tab.ALERTS, state.shownUnread)
         update(marked, goBack.getVisible())
     }
 

@@ -79,9 +79,17 @@ fun rememberEpisodes(media: Media, state: AppState, width: Dp): EpisodeList {
 
 fun LazyListScope.episodes(list: EpisodeList) {
     item("source") {
-        SourceBar(list.titles, list.now.from, list.app, list.now.episodes.size, {
-            list.now.from.dub?.let { dub -> Picker(listOf(text(R.string.picker_audio_sub), text(R.string.picker_audio_dub)), if (dub) 1 else 0) { list.titles.chooseDub(it == 1) } }
-        }) {
+        SourceBar(
+            list.titles,
+            list.now.from,
+            list.app,
+            list.now.episodes.size,
+            {
+                list.now.from.dub?.let { dub -> Picker(listOf(text(R.string.picker_audio_sub), text(R.string.picker_audio_dub)), if (dub) 1 else 0) { list.titles.chooseDub(it == 1) } }
+            },
+            subscribable = true,
+            latest = list.now.episodes.maxOfOrNull { it.count.takeIf { n -> n < 9999f } ?: 0f } ?: 0f,
+        ) {
             if (PrefManager.getVal<Boolean>(PrefName.TorrentEnabled)) Round(Icons.Magnet, text(R.string.play_magnet_or_torrent)) {
                 // For the one that would be next, if the source has it.
                 val episode = list.next?.let(list.titles::episode)

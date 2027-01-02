@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.discord.rpc.DesktopDiscordPresence
 import ani.dantotsu.desktop.ActionMenu
 import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.CAPSULE
@@ -98,6 +99,22 @@ fun ReaderPage(state: AppState, reading: Reading, closes: Boolean = true, side: 
     DisposableEffect(reading) {
         // Another page can lie over this one; coming back, it is as it was.
         onDispose { if (closes && state.opened.none { it is Opened.Read }) reading.close() }
+    }
+    val discordToken = remember(reading) { DesktopDiscordPresence.createMangaToken() }
+    val currentChapter = (reading.leaf as? Leaf.Pages)?.chapter
+        ?: if (reading.pages > 0) reading.chapter else reading.chapters.firstOrNull()
+    LaunchedEffect(reading, currentChapter?.number, currentChapter?.title) {
+        if (currentChapter != null) {
+            DesktopDiscordPresence.publishManga(
+                token = discordToken,
+                media = reading.media,
+                chapterNumber = currentChapter.number,
+                chapterTitle = currentChapter.title,
+            )
+        }
+    }
+    DisposableEffect(discordToken) {
+        onDispose { DesktopDiscordPresence.clear(discordToken) }
     }
     val usual = MaterialTheme.colorScheme.surface
     ReaderFrame(

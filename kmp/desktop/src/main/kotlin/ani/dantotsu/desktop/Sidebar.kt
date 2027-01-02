@@ -77,7 +77,7 @@ fun Sidebar(state: AppState) = Column(
                 ) {
                     Icon(tab.icon, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
                     Text(text(tab.label), Modifier.weight(1f), color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
-                    if (tab == Tab.ALERTS && state.unread > 0) Text("${state.unread}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                    if (tab == Tab.ALERTS && state.shownUnread > 0) Text("${state.shownUnread}", color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

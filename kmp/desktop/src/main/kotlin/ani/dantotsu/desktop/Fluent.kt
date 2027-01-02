@@ -394,7 +394,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
             NavRow(text(R.string.search), state.tab == Tab.SEARCH, false, { NavIcon(Icons.Search, state.tab == Tab.SEARCH) }) { state.select(Tab.SEARCH) }
         }
         TabRows(state, 36.dp, 2.dp, space = { if (beginsGroup(state.tabs, it)) 12.dp else 0.dp }) { tab ->
-            val unread = state.unread.takeIf { tab == Tab.ALERTS && it > 0 }
+            val unread = state.shownUnread.takeIf { tab == Tab.ALERTS && it > 0 }
             val here = state.tab == tab && !state.onOwnProfile && !state.inSettings
             NavRow(text(tab.label), here, wide, { NavIcon(tab.icon, here) }, unread) { state.select(tab) }
         }

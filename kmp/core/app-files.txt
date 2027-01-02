@@ -33,6 +33,7 @@ ani/dantotsu/connections/anilist/Genre.kt
 ani/dantotsu/connections/anilist/HomeRail.kt
 ani/dantotsu/connections/anilist/ScoreFormats.kt
 ani/dantotsu/connections/anilist/ScoreText.kt
+ani/dantotsu/connections/anilist/StoriesFetch.kt
 ani/dantotsu/connections/anilist/anilistGraphql.kt
 ani/dantotsu/connections/anilist/api/Character.kt
 ani/dantotsu/connections/anilist/api/Data.kt
@@ -49,6 +50,20 @@ ani/dantotsu/connections/anilist/api/User.kt
 ani/dantotsu/connections/comments/CommentsAPI.kt
 ani/dantotsu/connections/comments/CommentsOptIn.kt
 ani/dantotsu/connections/crashlytics/CrashlyticsInterface.kt
+ani/dantotsu/connections/discord/rpc/DiscordActivityType.kt
+ani/dantotsu/connections/discord/rpc/DiscordButtonBuilder.kt
+ani/dantotsu/connections/discord/rpc/DiscordCoverResolver.kt
+ani/dantotsu/connections/discord/rpc/DiscordPresence.kt
+ani/dantotsu/connections/discord/rpc/DiscordPresenceButton.kt
+ani/dantotsu/connections/discord/rpc/DiscordPresenceCoordinator.kt
+ani/dantotsu/connections/discord/rpc/DiscordPresenceMapper.kt
+ani/dantotsu/connections/discord/rpc/DiscordPresenceOwnership.kt
+ani/dantotsu/connections/discord/rpc/DiscordProgressText.kt
+ani/dantotsu/connections/discord/rpc/DiscordRpcCodec.kt
+ani/dantotsu/connections/discord/rpc/DiscordRpcContracts.kt
+ani/dantotsu/connections/discord/rpc/DiscordRpcSessionController.kt
+ani/dantotsu/connections/discord/rpc/DiscordRpcUtils.kt
+ani/dantotsu/connections/discord/rpc/PresenceTransport.kt
 ani/dantotsu/connections/github/Contributors.kt
 ani/dantotsu/connections/mal/JikanQueries.kt
 ani/dantotsu/connections/mal/MAL.kt
@@ -73,6 +88,7 @@ ani/dantotsu/foryou/ForYouQueries.kt
 ani/dantotsu/foryou/NotInterested.kt
 ani/dantotsu/foryou/Recommender.kt
 ani/dantotsu/home/WatchNext.kt
+ani/dantotsu/home/status/StoriesVisibility.kt
 ani/dantotsu/home/status/UserStatusOrder.kt
 ani/dantotsu/media/AnilistBioParser.kt
 ani/dantotsu/media/Author.kt
@@ -204,6 +220,8 @@ ani/dantotsu/media/novel/novelreader/NovelTextTranslator.kt
 ani/dantotsu/media/novel/novelreader/WordMeaning.kt
 ani/dantotsu/media/user/UserListFilterPolicy.kt
 ani/dantotsu/notifications/comment/CommentStore.kt
+ani/dantotsu/notifications/comment/MediaNameFetch.kt
+ani/dantotsu/notifications/subscription/SubscriptionHelper.kt
 ani/dantotsu/notifications/subscription/SubscriptionStore.kt
 ani/dantotsu/others/AniSkip.kt
 ani/dantotsu/others/Anify.kt
@@ -291,6 +309,7 @@ ani/dantotsu/torrent/TorrentSwitch.kt
 ani/dantotsu/torrent/TorrentWatchEntry.kt
 ani/dantotsu/torrent/UnlinkedIdentityStore.kt
 ani/dantotsu/torrent/UtpTrial.kt
+ani/dantotsu/util/AnilistLinkParser.kt
 ani/dantotsu/util/DataSaver.kt
 ani/dantotsu/util/HashedNames.kt
 ani/dantotsu/util/Logger.kt

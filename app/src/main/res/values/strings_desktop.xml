@@ -47,4 +47,8 @@
     <string name="desktop_activity_unpinned">Unpinned activity</string>
     <string name="desktop_activity_subscribed">Subscribed to activity</string>
     <string name="desktop_activity_unsubscribed">Unsubscribed from activity</string>
+    <string name="desktop_discord_hide_adult">Hide adult titles on Discord</string>
+    <string name="desktop_stories_paused">Paused</string>
+    <string name="desktop_alerts_muted_count">%1$d muted</string>
+    <string name="desktop_open_thread">Open thread</string>
 </resources>

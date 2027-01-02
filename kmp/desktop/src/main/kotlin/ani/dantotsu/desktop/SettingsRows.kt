@@ -140,13 +140,26 @@ fun FoundSettings(words: String) {
     val state = LocalApp.current
     if (state != null) {
         fun matches(vararg labels: Int) = labels.any { text(it).contains(words.trim(), ignoreCase = true) }
-        val notifications = matches(R.string.settings_section_notifications)
+        val notifications = matches(
+            R.string.settings_section_notifications,
+            R.string.subscriptions,
+            R.string.subscriptions_checking_time,
+            R.string.view_subscriptions,
+            R.string.import_anilist_lists_to_subscriptions,
+            R.string.import_anilist_statuses_to_subscriptions,
+            R.string.anilist_notification_filters,
+            R.string.hide_notification_dot,
+            R.string.anilist_notifications_interval,
+            R.string.comment_notifications_interval,
+        )
+        val discord = matches(R.string.discord_rich_presence, R.string.discord_rich_presence_desc, R.string.desktop_discord_hide_adult)
         val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode, R.string.hide_private, R.string.adult_only_content)
         val comments = matches(R.string.comments)
-        if (notifications) { RowsHeading(text(R.string.settings_section_notifications)); NotificationChoice(state) }
+        if (notifications) { RowsHeading(text(R.string.settings_section_notifications)); NotificationsPart(state) }
+        if (discord) { RowsHeading(text(R.string.discord_rich_presence)); DiscordPresenceSettings() }
         if (privacy) { RowsHeading(text(R.string.settings_section_privacy)); PrivacyPart(state) }
         if (comments) CommentsPart()
-        if (hits.isEmpty() && (notifications || privacy || comments)) return
+        if (hits.isEmpty() && (notifications || discord || privacy || comments)) return
     }
     if (hits.isEmpty()) return Text(text(R.string.no_settings_found), Modifier.padding(start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     Group {

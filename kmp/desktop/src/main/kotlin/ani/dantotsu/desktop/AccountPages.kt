@@ -90,6 +90,7 @@ private const val ON_TOP = 10
 fun HomePage(state: AppState) {
     val account = state.account ?: return SignInPage(Tab.HOME, state)
     Loaded(state.home, state::loadHome, waiting = { WaitingRows() }) { rows ->
+        LaunchedEffect(account.name) { if (state.stories == null) state.loadStories() }
         WithPanel(state, PanelOf.HOME, { Upcoming(state) }, { FullCalendar { state.select(Tab.CALENDAR) } }) {
         val list = rememberLazyListState()
         RefreshScroll(list)
@@ -128,6 +129,7 @@ fun HomePage(state: AppState) {
                     }
                 }
             }
+            item("stories") { StoriesRail(state) }
             if (rows.isEmpty()) item("empty") { Text(text(R.string.nothing_here), Modifier.padding(start = pageStart), style = MaterialTheme.typography.titleMedium) }
             items(rows, key = { it.key }) { row ->
                 if (row.key == watching) ContinueRow(row.heading, row.media, state::open, state::play, if (top) ({ pointed = it }) else null)

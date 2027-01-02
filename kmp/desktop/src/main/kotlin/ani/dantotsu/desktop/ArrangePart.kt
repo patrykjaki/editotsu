@@ -71,6 +71,18 @@ fun ArrangePart(state: AppState) {
             }
         }
         Divider()
+        var showStories by remember { mutableStateOf(visibility().getOrNull(HomeLayoutDefaults.SOCIAL_FEEDS) == true) }
+        Line(names.getOrElse(HomeLayoutDefaults.SOCIAL_FEEDS) { text(R.string.feed) }, Icons.Feed) {
+            Toggle(showStories) { on ->
+                showStories = on
+                PrefManager.setVal(
+                    PrefName.HomeLayout,
+                    visibility().mapIndexed { row, was -> if (row == HomeLayoutDefaults.SOCIAL_FEEDS) on else was },
+                )
+                state.loadStories(forceRefresh = true)
+            }
+        }
+        Divider()
         HidePrivateRow(state)
     }
 }

@@ -6,6 +6,7 @@ import ani.dantotsu.desktop.reader.key as readerKey
 
 /** The same shortcuts in the Compose window and the GTK host. */
 fun AppState.pageKey(event: KeyEvent): Boolean {
+    if (viewingStories?.handleKey(event, this) == true) return true
     if (event.type == KeyEventType.KeyDown && !event.isAltPressed && !event.isShiftPressed) {
         val command = event.isCtrlPressed || event.isMetaPressed
         val page = opened.lastOrNull()

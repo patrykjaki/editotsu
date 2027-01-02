@@ -110,6 +110,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.discord.rpc.DesktopDiscordPresence
 import ani.dantotsu.desktop.video
 import ani.dantotsu.desktop.AppState
 import ani.dantotsu.desktop.CAPSULE
@@ -237,6 +238,26 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
     }
     DisposableEffect(watching) {
         onDispose { windowSystem.mediaSession(null, null) }
+    }
+    val discordToken = remember(watching) { DesktopDiscordPresence.createAnimeToken() }
+    LaunchedEffect(watching, watching.phase, watching.paused, watching.key, watching.duration, watching.episode) {
+        if (watching.phase == Phase.Playing) {
+            val ep = watching.episode
+            DesktopDiscordPresence.publishAnime(
+                token = discordToken,
+                media = watching.media,
+                episodeNumber = ep?.number ?: watching.key,
+                episodeTitle = ep?.title,
+                positionMs = watching.position,
+                durationMs = watching.duration,
+                isPlaying = !watching.paused,
+            )
+        } else {
+            DesktopDiscordPresence.clear(discordToken)
+        }
+    }
+    DisposableEffect(discordToken) {
+        onDispose { DesktopDiscordPresence.clear(discordToken) }
     }
     // Before the first picture there is only the episode's page.
     if (watching.asksForTorrents != null) AsksForTorrents(watching)

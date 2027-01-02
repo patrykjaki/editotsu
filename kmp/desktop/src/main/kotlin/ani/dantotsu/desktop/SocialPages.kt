@@ -49,20 +49,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.api.Activity
 import ani.dantotsu.connections.anilist.api.ActivityReply
-import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.User
-import ani.dantotsu.currContext
 import ani.dantotsu.media.Media
-import ani.dantotsu.openLinkInBrowser
 import ani.dantotsu.profile.activity.ActivityItemBuilder
 import ani.dantotsu.shared.plainText
 import ani.dantotsu.snackString
@@ -132,10 +126,13 @@ internal fun FeedContent(
             kind.ordinal,
             Modifier.padding(start = pageStart, end = pageEnd, bottom = 8.dp),
         ) { kind = FeedKind.entries[it] }
+        LaunchedEffect(state.account?.name) { if (state.stories == null) state.loadStories() }
+        StoriesRail(state) { if (!draft.sending) composing = true }
         if (composing) Box(Modifier.padding(start = pageStart, end = pageEnd, bottom = 12.dp)) {
             PostEditor(draft, R.string.composer_hint_status, { activeWriter.postActivity(it) }) {
                 composing = false
                 state.loadFeed()
+                state.loadStories(forceRefresh = true)
             }
         }
         LaunchedEffect(state.everyone) { if (feed == null) state.loadFeed() }
@@ -151,14 +148,6 @@ internal fun FeedContent(
                 PostCard(post, state, writer = activeWriter) { state.openPost(post.id, post) }
             }
         }
-    }
-}
-
-@Composable
-fun AlertsPage(state: AppState) {
-    if (state.account == null) return SignInPage(Tab.ALERTS, state)
-    Column(Modifier.fillMaxSize()) {
-        state.alerts?.let { Cards(text(R.string.nav_notifications), it, { alert -> alert.id }, state::refresh) { alert -> AlertCard(alert, state) } }
     }
 }
 
@@ -653,36 +642,6 @@ private fun ReplyCard(
                     snackString(R.string.reply_delete_failed)
                 }
             }
-        }
-    }
-}
-
-/** Opens what it is about: the title, the post, else the person or thread in the browser. */
-@Composable
-private fun AlertCard(alert: Notification, state: AppState) {
-    val media = alert.media
-    val post = alert.activityId
-    val person = alert.user
-    val open: (() -> Unit)? = when {
-        media != null -> fun() = state.openTitle(media.id, "alert ${alert.id}")
-        post != null -> fun() = state.openPost(post)
-        alert.thread != null -> fun() = openLinkInBrowser("https://anilist.co/forum/thread/${alert.thread?.id}")
-        person != null -> fun() = state.openProfile(person.id, person.name.orEmpty())
-        else -> null
-    }
-    Row(Modifier.card(open), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        if (media != null) ActivityCover(state, media, "alert ${alert.id}", 48.dp, 68.dp) else Small(person?.avatar?.medium, 48.dp, 48.dp, CircleShape)
-        Column {
-            val content = remember(alert) { ActivityItemBuilder.buildContent(checkNotNull(currContext()), alert) }
-            Text(
-                buildAnnotatedString {
-                    append(content.text)
-                    val start = content.highlight?.let(content.text::indexOf) ?: -1
-                    if (start >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, start + content.highlight.orEmpty().length)
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Text(ActivityItemBuilder.getDateTime(alert.createdAt), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

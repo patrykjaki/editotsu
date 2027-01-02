@@ -197,6 +197,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
             }
         }
         state.ownTorrent?.let { asked -> key(asked) { OwnTorrentSheet(state, asked) { state.ownTorrent = null } } }
+        state.viewingStories?.let { viewer -> StoryViewerOverlay(state, viewer) }
         var showWelcome by remember {
             mutableStateOf(
                 !PrefManager.getCustomVal("desktop_first_start_done", false) &&

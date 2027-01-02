@@ -25,6 +25,8 @@ import ani.dantotsu.connections.anilist.api.MediaRank
 import ani.dantotsu.connections.anilist.api.Notification
 import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.connections.anilist.userScoreFormat
+import ani.dantotsu.connections.comments.CommentsOptIn
+import ani.dantotsu.connections.discord.rpc.DesktopDiscordPresence
 import ani.dantotsu.connections.syncPendingDeletions
 import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.currContext
@@ -34,6 +36,13 @@ import ani.dantotsu.desktop.reader.NovelReading
 import ani.dantotsu.foryou.ForYou
 import ani.dantotsu.foryou.ForYouRows
 import ani.dantotsu.getAppString
+import ani.dantotsu.notifications.AlertIntervals
+import ani.dantotsu.notifications.DesktopAlerts
+import ani.dantotsu.notifications.DesktopAnilistAlertChecker
+import ani.dantotsu.notifications.DesktopCommentChecker
+import ani.dantotsu.notifications.DesktopSubscriptionChecker
+import ani.dantotsu.notifications.StoriesHelper
+import ani.dantotsu.profile.User as ProfileUser
 import ani.dantotsu.media.Author
 import ani.dantotsu.media.Character
 import ani.dantotsu.media.ListEdit
@@ -474,6 +483,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     /** Before the app ends: everything remembers how far one was. */
     fun closeAll() {
+        stopAlertPolling()
+        DesktopDiscordPresence.shutdown()
         bulk.cancel()
         songPlayer.stop()
         watching?.close()
@@ -581,6 +592,94 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     var unread by mutableIntStateOf(0)
         private set
 
+    var hideAlertDot by mutableStateOf(!PrefManager.getVal<Boolean>(PrefName.ShowNotificationRedDot))
+        private set
+
+    /** What the sidebar badge shows: 0 when the user chose to hide the notification dot. */
+    val shownUnread: Int get() = if (hideAlertDot) 0 else unread
+
+    var mutedAlertTypes by mutableStateOf(PrefManager.getVal<Set<String>>(PrefName.AnilistFilteredTypes))
+        private set
+
+    var subscriptionsVersion by mutableIntStateOf(0)
+        private set
+
+    var stories by mutableStateOf<List<ProfileUser>?>(null)
+        private set
+    var storiesLoading by mutableStateOf(false)
+        private set
+    var storiesVersion by mutableIntStateOf(0)
+        private set
+    var viewingStories by mutableStateOf<StoriesViewerState?>(null)
+        private set
+    private var storiesJob: Job? = null
+
+    fun changeHideAlertDot(hide: Boolean) {
+        hideAlertDot = hide
+        PrefManager.setVal(PrefName.ShowNotificationRedDot, !hide)
+    }
+
+    fun alertFiltersChanged() {
+        mutedAlertTypes = PrefManager.getVal(PrefName.AnilistFilteredTypes)
+    }
+
+    fun subscriptionsChanged() {
+        subscriptionsVersion++
+        rescheduleAlerts()
+    }
+
+    fun refreshUnreadCount() {
+        unread = DesktopAlerts.totalUnread(CommentsOptIn.isEnabled())
+    }
+
+    fun markAlertsSeen(kind: AlertKind) {
+        when (kind) {
+            AlertKind.ALL -> {
+                PrefManager.setVal(PrefName.UnreadUserNotifications, 0)
+                PrefManager.setVal(PrefName.UnreadMediaNotifications, 0)
+                PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 0)
+                PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
+                Anilist.unreadNotificationCount = 0
+            }
+            AlertKind.USER -> PrefManager.setVal(PrefName.UnreadUserNotifications, 0)
+            AlertKind.MEDIA -> PrefManager.setVal(PrefName.UnreadMediaNotifications, 0)
+            AlertKind.SUBSCRIPTIONS -> PrefManager.setVal(PrefName.UnreadSubscriptionNotifications, 0)
+            AlertKind.COMMENTS -> PrefManager.setVal(PrefName.UnreadCommentNotifications, 0)
+        }
+        refreshUnreadCount()
+    }
+
+    fun loadStories(forceRefresh: Boolean = false) {
+        if (account == null || offline) {
+            stories = emptyList()
+            storiesLoading = false
+            return
+        }
+        if (stories == null && !forceRefresh) {
+            Anilist.query.savedUserStatus()?.let { stories = it }
+        }
+        storiesJob?.cancel()
+        storiesLoading = true
+        storiesJob = scope.launch {
+            val fetched = withContext(Dispatchers.IO) { StoriesHelper.fetchLenient(forceRefresh) }
+            if (StoriesHelper.shouldReplace(stories, fetched)) {
+                stories = fetched
+            }
+            storiesLoading = false
+            storiesVersion++
+        }
+    }
+
+    fun openStories(users: List<ProfileUser>, index: Int) {
+        viewingStories = StoriesViewerState(users, index)
+    }
+
+    fun closeStories() {
+        viewingStories = null
+        stories = stories?.let(StoriesHelper::sort)
+        storiesVersion++
+    }
+
     fun loadFeed() {
         val global = everyone
         feeds[global]?.stop()
@@ -592,7 +691,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         alerts?.stop()
         alerts = Listing(scope, { it.id }) { page ->
             Anilist.userid?.let { Anilist.query.getNotifications(it, page) }?.data?.page?.let {
-                scope.launch { unread = 0 }
+                scope.launch { refreshUnreadCount() }
                 Batch(it.notifications, it.pageInfo.hasNextPage == true)
             }
         }
@@ -1004,9 +1103,9 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     fun signOut() {
         bulk.cancel()
-        alertPollJob?.cancel()
-        alertPollJob = null
-        PrefManager.setCustomVal(LAST_ALERT_KEY, 0)
+        stopAlertPolling()
+        PrefManager.setVal(PrefName.LastAnilistNotificationId, 0)
+        Anilist.query.clearUserStatusCache()
         scope.launch {
             withContext(Dispatchers.IO) {
                 secretStore?.delete(KEYCHAIN_ANILIST_TOKEN)
@@ -1068,11 +1167,17 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         stats.clear()
         postsOf.clear()
         alerts = null
+        storiesJob?.cancel()
+        stories = null
+        storiesLoading = false
+        viewingStories = null
         unread = 0
         mine.clear()
     }
 
     private var alertPollJob: Job? = null
+    private var subscriptionPollJob: Job? = null
+    private var commentPollJob: Job? = null
 
     private val offline get() = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
 
@@ -1089,6 +1194,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         if (next.incognito != prev.incognito) {
             incognito = next.incognito
             PrefManager.setVal(PrefName.Incognito, next.incognito)
+            if (next.incognito) DesktopDiscordPresence.teardown()
         }
         if (next.offline != prev.offline) {
             changeOffline(next.offline)
@@ -1099,13 +1205,14 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         offlineMode = on
         PrefManager.setVal(PrefName.OfflineMode, on)
         if (on) {
-            alertPollJob?.cancel()
+            stopAlertPolling()
+            DesktopDiscordPresence.teardown()
             bulk.cancel()
             downloads.pauseAll()
             settingsPart = Part.DOWNLOADS
         } else {
             downloads.resumeQueued()
-            startAlertPolling()
+            rescheduleAlerts()
             loadTab()
         }
     }
@@ -1132,40 +1239,76 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         }
     }
 
-    private fun startAlertPolling() {
-        if (offline) return
-        if (alertPollJob?.isActive == true || Anilist.token.isNullOrEmpty()) return
-        alertPollJob = scope.launch {
-            while (!Anilist.token.isNullOrEmpty()) {
-                checkSystemAlerts()
-                delay(10 * 60 * 1000L)
-            }
-        }
+    private fun stopAlertPolling() {
+        alertPollJob?.cancel()
+        alertPollJob = null
+        subscriptionPollJob?.cancel()
+        subscriptionPollJob = null
+        commentPollJob?.cancel()
+        commentPollJob = null
     }
 
-    private suspend fun checkSystemAlerts() {
-        if (!systemAlerts) return
-        val ctx = currContext() ?: return
-        val page = attempt { Anilist.query.getNotifications(1, resetNotification = false) } ?: return
-        if (!systemAlerts || offline) return
-        val list = page.data?.page?.notifications.orEmpty()
-        if (list.isEmpty()) return
-        val newestId = list.maxOf { it.id }
-        val lastSeen = PrefManager.getCustomVal(LAST_ALERT_KEY, 0)
-        if (lastSeen == 0) {
-            PrefManager.setCustomVal(LAST_ALERT_KEY, newestId)
-            return
+    fun rescheduleAlerts() {
+        stopAlertPolling()
+        startAlertPolling()
+    }
+
+    private fun startAlertPolling() {
+        if (offline || System.getProperty("java.awt.headless") == "true") return
+        val deliver: (String, String, String) -> Unit = { id, title, body ->
+            if (systemAlerts && !offline) windowSystem.notify(id, title, body)
         }
-        val fresh = list.filter { it.id > lastSeen }
-        if (fresh.isEmpty()) return
-        PrefManager.setCustomVal(LAST_ALERT_KEY, newestId)
-        unread = maxOf(unread, fresh.size)
-        if (fresh.size > 3) {
-            windowSystem.notify("anilist-summary-$newestId", "Editotsu", "${fresh.size} new notifications")
-        } else {
-            fresh.reversed().forEach { alert ->
-                val content = ani.dantotsu.profile.activity.ActivityItemBuilder.buildContent(ctx, alert)
-                windowSystem.notify("anilist-${alert.id}", "Editotsu", content.text)
+
+        val subMinutes = AlertIntervals.minutesFor(AlertIntervals.subscriptions, PrefName.SubscriptionNotificationInterval)
+        if (subMinutes > 0 && subscriptionPollJob?.isActive != true) {
+            val intervalMs = subMinutes * 60_000L
+            subscriptionPollJob = scope.launch {
+                val last = PrefManager.getCustomVal(LAST_SUB_CHECK_KEY, 0L)
+                var wait = (intervalMs - (System.currentTimeMillis() - last)).coerceIn(30_000L, intervalMs)
+                while (!offline) {
+                    delay(wait)
+                    if (offline) break
+                    DesktopSubscriptionChecker.check(deliver)
+                    PrefManager.setCustomVal(LAST_SUB_CHECK_KEY, System.currentTimeMillis())
+                    refreshUnreadCount()
+                    wait = intervalMs
+                }
+            }
+        }
+
+        if (Anilist.token.isNullOrEmpty()) return
+
+        val anilistMinutes = AlertIntervals.minutesFor(AlertIntervals.anilist, PrefName.AnilistNotificationInterval)
+        if (anilistMinutes > 0 && alertPollJob?.isActive != true) {
+            val intervalMs = anilistMinutes * 60_000L
+            alertPollJob = scope.launch {
+                val last = PrefManager.getCustomVal(LAST_ANILIST_CHECK_KEY, 0L)
+                var wait = if (last == 0L) 15_000L else (intervalMs - (System.currentTimeMillis() - last)).coerceIn(15_000L, intervalMs)
+                while (!Anilist.token.isNullOrEmpty() && !offline) {
+                    delay(wait)
+                    if (offline) break
+                    DesktopAnilistAlertChecker.check(deliver)
+                    PrefManager.setCustomVal(LAST_ANILIST_CHECK_KEY, System.currentTimeMillis())
+                    refreshUnreadCount()
+                    wait = intervalMs
+                }
+            }
+        }
+
+        val commentMinutes = AlertIntervals.minutesFor(AlertIntervals.comments, PrefName.CommentNotificationInterval)
+        if (commentMinutes > 0 && CommentsOptIn.isEnabled() && commentPollJob?.isActive != true) {
+            val intervalMs = commentMinutes * 60_000L
+            commentPollJob = scope.launch {
+                val last = PrefManager.getCustomVal(LAST_COMMENT_CHECK_KEY, 0L)
+                var wait = (intervalMs - (System.currentTimeMillis() - last)).coerceIn(30_000L, intervalMs)
+                while (!Anilist.token.isNullOrEmpty() && !offline && CommentsOptIn.isEnabled()) {
+                    delay(wait)
+                    if (offline || !CommentsOptIn.isEnabled()) break
+                    DesktopCommentChecker.check(deliver)
+                    PrefManager.setCustomVal(LAST_COMMENT_CHECK_KEY, System.currentTimeMillis())
+                    refreshUnreadCount()
+                    wait = intervalMs
+                }
             }
         }
     }
@@ -1174,8 +1317,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         account = if (Anilist.token.isNullOrEmpty()) null else Account(
             Anilist.username.orEmpty(), Anilist.avatar, Anilist.bg, Anilist.episodesWatched, Anilist.chapterRead,
         )
-        unread = Anilist.unreadNotificationCount
-        if (account != null) startAlertPolling()
+        refreshUnreadCount()
+        startAlertPolling()
     }
 
     /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
@@ -1231,8 +1374,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         tab.kind?.let(::loadRows)
         if (tab == Tab.CALENDAR) loadWeek()
         if (account != null) {
-            if (tab == Tab.HOME) loadHome()
-            if (tab == Tab.FEED) loadFeed()
+            if (tab == Tab.HOME) { loadHome(); loadStories() }
+            if (tab == Tab.FEED) { loadFeed(); loadStories() }
             if (tab == Tab.ALERTS) loadAlerts()
             tab.list?.let(::loadList)
         }
@@ -1473,7 +1616,9 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         /** Nobody says when the fingers are gone; without a word from them for this long, they are. */
         const val PINCH_ENDS_MS = 200L
         const val KEYCHAIN_ANILIST_TOKEN = "anilist_token"
-        private const val LAST_ALERT_KEY = "desktop_last_alert_id"
+        private const val LAST_SUB_CHECK_KEY = "desktop_last_sub_check"
+        private const val LAST_ANILIST_CHECK_KEY = "desktop_last_anilist_check"
+        private const val LAST_COMMENT_CHECK_KEY = "desktop_last_comment_check"
 
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L
