@@ -239,9 +239,28 @@ internal sealed interface QueueRecipe {
     }
 }
 
-internal typealias Transfer = suspend (File, (String) -> Unit) -> Int
-internal data class Pending(val info: CopyInfo, val status: String, val failed: Boolean = false)
+/** Hears what is being done, and how much of it is done, from 0 to 1. Null where nobody can know. */
+internal typealias Progress = (String, Float?) -> Unit
+internal typealias Transfer = suspend (File, Progress) -> Int
+/** [part] is 0 for one that waits or begins, and null for one that runs without saying how far it is. */
+internal data class Pending(val info: CopyInfo, val status: String, val failed: Boolean = false, val part: Float? = 0f)
 internal data class Library(val saved: List<Saved> = emptyList(), val queue: List<Pending> = emptyList(), val problem: String? = null)
+
+/** How far all downloads are together that came since there were none. */
+internal class Together {
+    private var all = emptySet<CopyInfo>()
+
+    /** From 0 to 1, or null while nothing is waiting or running. It stays 0 while one runs without saying how far it is. */
+    fun part(library: Library): Float? {
+        val open = library.queue.filterNot { it.failed }
+        if (open.isEmpty()) { all = emptySet(); return null }
+        // One that was cancelled is in neither, and doesn't count as done.
+        val known = library.queue.mapTo(HashSet()) { it.info }.apply { library.saved.mapTo(this) { it.info } }
+        all = all.filterTo(HashSet()) { it in known } + open.map { it.info }
+        if (open.any { it.part == null }) return 0f
+        return 1 - open.sumOf { 1.0 - checkNotNull(it.part) }.toFloat() / all.size
+    }
+}
 
 internal fun configuredDownloadsRoot(): File {
     val saved = PrefManager.getVal<String>(PrefName.DownloadsDir).trim()
@@ -460,7 +479,7 @@ internal class Downloads(
             check(stage.mkdir())
             created = owner.identity(stage)
             status(info, task, text(R.string.downloading))
-            val count = task.transfer(stage) { status(info, task, it) }
+            val count = task.transfer(stage) { words, part -> status(info, task, words, part = part) }
             require(count in 1..100000)
             val bytes = (0 until count).sumOf { stage.resolve(it.toString()).length().also { size -> require(size > 0) } }
             ensureActive()
@@ -497,13 +516,13 @@ internal class Downloads(
     }
 
     @Synchronized
-    private fun status(info: CopyInfo, task: Task, message: String, failed: Boolean = false) {
+    private fun status(info: CopyInfo, task: Task, message: String, failed: Boolean = false, part: Float? = 0f) {
         if (tasks[info] === task) {
             val changedFail = task.failed != failed
             task.failed = failed
             task.status = message
             state.value = state.value.copy(queue = state.value.queue.map {
-                if (it.info == info) Pending(info, message, failed) else it
+                if (it.info == info) Pending(info, message, failed, part) else it
             })
             if (changedFail && task.recipe != null) persistQueueLocked()
         }

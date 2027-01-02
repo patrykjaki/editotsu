@@ -67,6 +67,12 @@ interface Frame {
     /** Localized labels for the account tray inside the system sidebar. */
     fun trayLabels(incognito: String, rescue: String = "", offline: String, profile: String, signOut: String) {}
 
+    /** What one is watching, under its heading, for the menu of the app's icon. Empty for nobody and nothing. */
+    fun continuing(row: HomeRow) {}
+
+    /** How far the downloads are, from 0 to 1, and 0 while that isn't known. Null when there are none. */
+    fun downloading(part: Float?) {}
+
     /** Closes the account tray if open (e.g. when the page beside the sidebar is clicked or Escape is pressed). */
     fun closeTray() {}
 
@@ -114,6 +120,9 @@ fun Feed(state: AppState, frame: Frame?) {
     LaunchedEffect(frame, state.account) { frame?.account(state.account) }
     LaunchedEffect(frame, state.incognito, state.rescueMode, state.offlineMode) { frame?.modes(state.incognito, state.rescueMode, state.offlineMode) }
     LaunchedEffect(frame, state.shownUnread) { frame?.count(Tab.ALERTS, state.shownUnread) }
+    val continuing = state.continuing
+    LaunchedEffect(frame, continuing) { continuing?.let { frame?.continuing(it) } }
+    LaunchedEffect(frame, state.downloading) { frame?.downloading(state.downloading) }
     LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }
     LaunchedEffect(frame, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
         val marked = when {
@@ -130,12 +139,27 @@ fun Feed(state: AppState, frame: Frame?) {
     LaunchedEffect(frame, colours) { frame?.tint(colours) }
 }
 
+/** To the page itself: stories and the preview would stay over it. */
+private fun AppState.goTo(tab: Tab) {
+    closeStories()
+    preview = null
+    select(tab)
+}
+
+/** With AniList's number of a title at its end. */
+internal const val TITLE_LINK = "editotsu://title/"
+
 /** What a link leads to that the system gave to the app. The one of a sign-in carries the login, so it is never written anywhere. */
 fun AppState.follow(link: String) {
     if (link.startsWith("editotsu://anilist")) signedIn(link)
     // From a notification.
-    else if (link.trimEnd('/') == "editotsu://alerts") select(Tab.ALERTS)
+    else if (link.trimEnd('/') == "editotsu://alerts") goTo(Tab.ALERTS)
     else if (link.startsWith("editotsu://mal", ignoreCase = true) || link.startsWith("dantotsu://mal", ignoreCase = true)) signedInMal(link)
+    // From the menu of the app's icon. What is played or read ends first: a page over it would leave it running.
+    else if (link.startsWith(TITLE_LINK)) link.removePrefix(TITLE_LINK).trimEnd('/').toIntOrNull()?.takeIf { it > 0 }?.let {
+        goTo(tab)
+        openTitle(it, "link $it")
+    }
     // Started a second time without a link, the window only comes to the front.
     else if (link.isNotEmpty()) repositoryIn(link)?.let {
         offeredRepository = it

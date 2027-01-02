@@ -139,6 +139,8 @@ static unsafe class Program
                 {
                     case Order.Media: taskbar?.Show(words); media?.Show(words); break;
                     case Order.Notice: Notices.Show(words); break;
+                    case Order.Continue: JumpList.Show(words, gone => Say(Word.Unwanted, 0, gone)); break;
+                    case Order.Progress: taskbar?.Progress(number); break;
                     default: sidebar?.Obey((Order)order, number, words); break;
                 }
             }
@@ -148,7 +150,7 @@ static unsafe class Program
 }
 
 /// <summary>What Java is told. The same order as in WinFrame.kt.</summary>
-enum Word { Ready, Failed, Chosen, Back, Fold, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace, Arranged, RowMenu, RowAct }
+enum Word { Ready, Failed, Chosen, Back, Fold, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace, Arranged, RowMenu, RowAct, Unwanted }
 
 /// <summary>What Java wants. The same order as in WinFrame.kt.</summary>
-enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm, Notice, Modes, Tray, RowMenu, Pull }
+enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm, Notice, Modes, Tray, RowMenu, Pull, Continue, Progress }

@@ -112,6 +112,7 @@ internal fun RefreshArea(state: AppState, modifier: Modifier = Modifier, card: B
     }
 
     // Windows precision scrolling arrives as a burst of wheel events. GTK supplies pan offsets and an explicit end.
+    // A mouse's wheel is told by its whole notches. It only scrolls: turned a little too far at the top, it would ask anew each time.
     var last by remember { mutableLongStateOf(-1L) }
     LaunchedEffect(last) {
         if (last >= 0) {
@@ -141,7 +142,7 @@ internal fun RefreshArea(state: AppState, modifier: Modifier = Modifier, card: B
                         end(false)
                         continue
                     }
-                    PointerEventType.Scroll -> if (gtk) continue
+                    PointerEventType.Scroll -> if (gtk || change.scrollDelta.y % 1f == 0f && change.scrollDelta.x == 0f) continue
                     else -> continue
                 }
                 if (last < 0) {

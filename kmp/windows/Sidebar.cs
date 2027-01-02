@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Controls.AnimatedVisuals;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.System;
@@ -33,13 +34,16 @@ sealed class Sidebar
     const double Narrow = 48;
 
     /// <summary>The numbers of the rows that are no pages, and of what the account's tray can do. As in Frame.kt.</summary>
-    const int Account = -2, Settings = -4, Incognito = -6, Offline = -7, SignOut = -8;
+    const int Account = -2, Settings = -4, Incognito = -6, Offline = -7, SignOut = -8, Rescue = -9;
 
     // Signs of Windows' icon font. WinUI has moving drawings of these three.
     const string Back = "\uE72B";
     const string Find = "\uE721";
     const string Gear = "\uE713";
     const string Hidden = "\uED1A";
+
+    /// <summary>MyAnimeList's sign, which Windows doesn't have. The same as in ic_myanimelist.xml.</summary>
+    const string MyAnimeList = "M8.273,7.247v8.423l-2.103,-0.003v-5.216l-2.03,2.404 -1.989,-2.458 -0.02,5.285L0.001,15.682L0,7.247h2.203l1.865,2.545 2.015,-2.546 2.19,0.001zM16.901,9.316l0.025,6.335h-2.365l-0.008,-2.871h-2.8c0.07,0.499 0.21,1.266 0.417,1.779 0.155,0.381 0.298,0.751 0.583,1.128l-1.705,1.125c-0.349,-0.636 -0.622,-1.337 -0.878,-2.082a9.296,9.296 0,0 1,-0.507 -2.179c-0.085,-0.75 -0.097,-1.471 0.107,-2.212a3.908,3.908 0,0 1,1.161 -1.866c0.313,-0.293 0.749,-0.5 1.1,-0.687 0.351,-0.187 0.743,-0.264 1.107,-0.359a7.405,7.405 0,0 1,1.191 -0.183c0.398,-0.034 1.107,-0.066 2.39,-0.028l0.545,1.749L14.51,8.965c-0.593,0.008 -0.878,0.001 -1.341,0.209a2.236,2.236 0,0 0,-1.278 1.92l2.663,0.033 0.038,-1.81h2.309zM20.893,7.217v6.627l3.107,0.032 -0.43,1.775h-4.807L18.763,7.187l2.13,0.03z";
 
     readonly nint window;
     readonly Listener say;
@@ -160,7 +164,7 @@ sealed class Sidebar
             case Order.Words: if (search.Text != text) search.Text = text; break;
             case Order.Suggest: suggested = number; Suggest(text); break;
             case Order.Calm: Rest(number != 0); break;
-            case Order.Modes: (incognito, offline) = ((number & 1) != 0, (number & 2) != 0); ShowModes(); break;
+            case Order.Modes: (incognito, rescue, offline) = ((number & 1) != 0, (number & 4) != 0, (number & 2) != 0); ShowModes(); break;
             case Order.RowMenu: ShowMenu(text); break;
             case Order.Pull: pulled.Allowed = number != 0; break;
             case Order.Tray: trayNames = text.Split('\n'); break;
@@ -211,27 +215,28 @@ sealed class Sidebar
         search.PlaceholderText = names[2];
     }
 
-    string[] trayNames = ["", "", "", ""];
+    string[] trayNames = ["", "", "", "", ""];
     bool signedIn;
     /// <summary>A press on a row is being answered.</summary>
     bool answered;
     bool incognito;
+    bool rescue;
     bool offline;
     Flyout? tray;
-    readonly ToggleButton[] modes = new ToggleButton[2];
+    readonly ToggleButton[] modes = new ToggleButton[3];
 
-    /// <summary>Two switches, the profile, the settings and signing out. A new one each time: opened a second time, the same one may no longer hear the mouse.</summary>
+    /// <summary>Three switches, the profile, the settings and signing out. A new one each time: opened a second time, the same one may no longer hear the mouse.</summary>
     void OpenTray(FrameworkElement row)
     {
-        var tiles = new Grid { ColumnSpacing = 8 };
-        foreach (var (at, glyph, number) in new[] { (0, Hidden, Incognito), (1, "\uF384", Offline) })
+        var tiles = new Grid { ColumnSpacing = 4 };
+        foreach (var (at, sign, number) in new (int, FrameworkElement, int)[] { (0, Sign(Hidden), Incognito), (1, Drawn(MyAnimeList), Rescue), (2, Sign("\uF384"), Offline) })
         {
             tiles.ColumnDefinitions.Add(new ColumnDefinition());
             var words = new TextBlock { Text = trayNames[at], FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
             var tile = modes[at] = new ToggleButton
             {
-                Content = new StackPanel { Spacing = 6, Children = { new FontIcon { Glyph = glyph, FontSize = 18 }, words } },
-                Height = 60, Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel { Spacing = 6, Children = { sign, words } },
+                Height = 60, Padding = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Stretch,
             };
             AutomationProperties.SetName(tile, trayNames[at]);
             tile.Click += (_, _) => say(Word.Chosen, number);
@@ -240,7 +245,7 @@ sealed class Sidebar
         }
         tray = new Flyout
         {
-            Content = new StackPanel { Width = Wide - 40, Spacing = 8, Children = { tiles, new MenuFlyoutSeparator(), new StackPanel { Children = { TrayRow("\uE77B", trayNames[2], Account), TrayRow(Gear, names[3], Settings), TrayRow("\uF3B1", trayNames[3], SignOut) } } } },
+            Content = new StackPanel { Width = Wide - 40, Spacing = 8, Children = { tiles, new MenuFlyoutSeparator(), new StackPanel { Children = { TrayRow("\uE77B", trayNames[3], Account), TrayRow(Gear, names[3], Settings), TrayRow("\uF3B1", trayNames[4], SignOut) } } } },
             Placement = wide ? FlyoutPlacementMode.TopEdgeAlignedLeft : FlyoutPlacementMode.RightEdgeAlignedBottom,
             // Beside the folded sidebar it lies over the page, where WinUI has no room of its own.
             ShouldConstrainToRootBounds = false,
@@ -248,6 +253,11 @@ sealed class Sidebar
         ShowModes();
         tray.ShowAt(row);
     }
+
+    static FontIcon Sign(string glyph) => new() { Glyph = glyph, FontSize = 18 };
+
+    /// <summary>As large as the signs of the font. In the colour of the words beside it.</summary>
+    static Viewbox Drawn(string path) => new() { Width = 18, Height = 18, Child = new PathIcon { Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), path), Width = 24, Height = 24 } };
 
     Button TrayRow(string glyph, string name, int number)
     {
@@ -265,7 +275,7 @@ sealed class Sidebar
     /// <summary>The switches in the tray, and at the account's row a sign and a ring around the picture while nothing is kept of what is watched.</summary>
     void ShowModes()
     {
-        if (modes[0] != null) (modes[0].IsChecked, modes[1].IsChecked) = (incognito, offline);
+        if (modes[0] != null) (modes[0].IsChecked, modes[1].IsChecked, modes[2].IsChecked) = (incognito, rescue, offline);
         if (!rows.TryGetValue(Account, out var row)) return;
         row.InfoBadge = incognito ? new InfoBadge { IconSource = new FontIconSource { Glyph = Hidden } } : null;
         AutomationProperties.SetHelpText(row, incognito ? trayNames[0] : "");
@@ -561,8 +571,8 @@ sealed class Sidebar
         var key = (int)e.Key;
         // Windows says Ctrl and Alt for AltGr, which writes letters: ę is AltGr and E.
         var ours = Held(VirtualKey.Control) && !Held(VirtualKey.Menu)
-            ? key is >= '1' and <= '8' or 'E' or 'F' or comma or plus or minus or bracket
-            : e.Key == VirtualKey.Left && Held(VirtualKey.Menu) || e.Key == VirtualKey.Escape;
+            ? key is >= '1' and <= '9' or 'E' or 'F' or 'R' or comma or plus or minus or bracket
+            : e.Key == VirtualKey.Left && Held(VirtualKey.Menu) || e.Key is VirtualKey.Escape or VirtualKey.F5;
         // The account's tray closes with it by itself.
         var closes = e.Key == VirtualKey.Escape && !search.IsSuggestionListOpen && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count > 0;
         if (!ours || closes) return;
