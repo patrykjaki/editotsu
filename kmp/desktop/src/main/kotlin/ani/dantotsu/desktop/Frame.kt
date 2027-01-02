@@ -1,5 +1,6 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.desktop.player.OutsideHere
 import ani.dantotsu.desktop.player.Torrents
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.mal.DesktopMalStore
@@ -311,7 +312,7 @@ fun startApp(folder: File = dataFolder()) {
         set = { key, value -> secretStore?.set(key, value) == true },
         delete = { secretStore?.delete(it) },
     )
-    SettingsScreens.all = listOf(LooksScreen, DataHere, SourcesHere, TrackingHere) + SettingsScreens.all
+    SettingsScreens.all = listOf(LooksScreen, DataHere, SourcesHere, TrackingHere, OutsideHere) + SettingsScreens.all
     // Windows lie beside each other here: a click into another one doesn't mean that nobody watches anymore.
     if (!PrefManager.contains(PrefName.FocusPause)) PrefManager.setVal(PrefName.FocusPause, false)
     BackupParts.logins = { Anilist.token?.takeIf { it.isNotEmpty() }?.let { mapOf(PrefName.AnilistToken.name to it) }.orEmpty() }

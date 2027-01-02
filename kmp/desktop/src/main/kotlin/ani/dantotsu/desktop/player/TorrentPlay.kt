@@ -94,7 +94,7 @@ class TorrentPlay(
     }
 
     /** mpv can't jump while it waits for a part that isn't there yet, so the engine is told to let go of it. */
-    fun jumps(to: Long, player: Mpv) {
+    fun jumps(to: Long, player: VideoPlayer) {
         val ranges = runCatching {
             Json.parseToJsonElement(player["demuxer-cache-state"] ?: return).jsonObject["seekable-ranges"]!!.jsonArray
                 .map { range -> range.jsonObject.let { it["start"]!!.jsonPrimitive.doubleOrNull!! to it["end"]!!.jsonPrimitive.doubleOrNull!! } }

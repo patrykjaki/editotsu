@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import ani.dantotsu.desktop.player.MPV_PLACE
+import ani.dantotsu.desktop.player.PLAY_WITH
 import ani.dantotsu.settings.rows.Row
 
 /** Settings that do something on a computer. A new one of the Android app's isn't shown before it is in one of these lists. */
@@ -13,7 +15,7 @@ internal val WORK_HERE = setOf(
     // what can be skipped, and the next episode
     "TimeStampsEnabled", "ShowTimeStampButton", "AutoHideTimeStamps", "AutoSkipOPED", "AutoSkipRecap", "AutoPlay", "UpNextButton", "AutoSkipFiller", "UseProxyForTimeStamps",
     "OnlineSubtitlesEnabled", "OnlineSubtitleProviders", "OnlineSubtitleLanguages", "Pip", "PlayerButtons",
-    "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
+    PLAY_WITH, MPV_PLACE, "WatchPercentage", "FocusPause", "FastForward", "HoldSpeed", "SeekTime", "SkipTime", "SettingsPreferDub", "IncludeAnimeList",
     // the pages of a manga
     "LayoutReader", "Direction", "DualPageModeReader", "ReaderTapZones", "AutoDetectWebtoon", "CropBorders", "Padding", "WrapImages", "KeepScreenOn", "HideScrollBar", "HidePageNumbers", "ShowSource",
     "MangaDefaultView", "IncludeMangaList",

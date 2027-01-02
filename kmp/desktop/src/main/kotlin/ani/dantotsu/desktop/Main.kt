@@ -184,11 +184,7 @@ internal fun ApplicationScope.Editotsu() {
         }
     }
     Window(
-        onCloseRequest = {
-            // It remembers how far one was.
-            state.closeAll()
-            exitApplication()
-        },
+        onCloseRequest = { state.leave(::exitApplication) },
         state = place,
         title = "Editotsu",
         onPreviewKeyEvent = { event ->
@@ -236,6 +232,8 @@ internal fun ApplicationScope.Editotsu() {
             }
         }
         chrome?.let { Menus(state, place, it) }
+        // The question may be behind the window it is about.
+        LaunchedEffect(window, state.asksToLeave) { if (state.asksToLeave != null) { window.isMinimized = false; window.toFront() } }
         LaunchedEffect(window) { titleBar.take(window, state) }
         // A Mac does it by itself, in the shape of the video.
         val floats = state.watching?.small == true && state.onVideo

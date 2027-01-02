@@ -55,6 +55,7 @@ import ani.dantotsu.snackString
 import ani.dantotsu.addons.torrent.TorrentServerService
 import ani.dantotsu.torrent.TorrentLinks
 import ani.dantotsu.torrent.TorrentRelayLink
+import ani.dantotsu.torrent.TorrentSeekSignal
 import ani.dantotsu.torrent.TorrentSwitch
 import ani.dantotsu.util.Logger
 import java.io.IOException
@@ -134,16 +135,22 @@ private const val STEP_MS = 200L
 /** No notch of the wheel for so long: that was the last one. */
 private const val AIM_MS = 200L
 
+/** What is spoken, unless somebody chose another one. */
+private const val SPOKEN = "jpn,ja,eng,en,Japanese,English"
+
+/** A jump in the player's own window that takes longer waits for a part of a torrent that isn't there yet. */
+private const val STUCK_MS = 400L
+
 /**
  * One title being watched, from episode to episode. It outlives no page: [close] ends it. [onSeen] hears that the lists may have
- * changed.
+ * changed, [onLeft] that somebody closed the program it played in.
  */
-class Watching(val media: Media, val titles: WatchTitle, private val scope: CoroutineScope, private val onSeen: () -> Unit) : VideoPipelineTarget {
+class Watching(val media: Media, val titles: WatchTitle, private val scope: CoroutineScope, private val onLeft: () -> Unit = {}, private val onSeen: () -> Unit) : VideoPipelineTarget {
     private val streams = EpisodeStreams(titles)
     private val lock = Any()
     private var job: Job? = null
     private var seenJob: Job? = null
-    private var mpv: Mpv? = null
+    private var mpv: VideoPlayer? = null
     private var size = 0 to 0
     private val nextUp = UpNext()
     private var closed = false
@@ -164,6 +171,13 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     /** From the first picture on, also between two episodes; not while somebody has to choose what to play. */
     var onVideo by mutableStateOf(false)
         private set
+    private var wantsOutside = InstalledMpv.isWanted
+    /** The name of the program it plays in, when that isn't this one. */
+    var outside by mutableStateOf<String?>(null)
+        private set
+    /** It plays in a window of its own, so no page has to stay open for it. */
+    val goesOnOutside get() = outside != null && (phase == Phase.Playing || phase == Phase.Starting)
+    private var stuck: Job? = null
     private var stream: Stream? = null
     internal val downloadableStream get() = stream?.takeIf { downloadableVideo != null }
     internal val downloadableVideo get() = stream?.video?.takeIf { phase == Phase.Playing && !isOwnFile && torrent == null }
@@ -287,6 +301,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
                 if (known != null) return@tries start(known)
                 if (!choose && streams.remembers()) snackString(text(R.string.auto_select_server_error))
                 list(episode) { phase = it; onVideo = false }
+                sayOutside(text(R.string.desktop_choose_in_app))
             }
         }
     }
@@ -353,7 +368,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private fun fail(why: String) {
         phase = Phase.Failed(why)
         onVideo = false
+        sayOutside(why)
     }
+
+    /** Where it plays in another window, nobody may be looking at this one. */
+    private fun sayOutside(words: String) { if (outside != null) mpv?.command("show-text", words, "8000") }
 
     fun answerTorrents(yes: Boolean) {
         val chosen = asksForTorrents ?: return
@@ -365,10 +384,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         }
     }
 
-    fun choose(chosen: Stream) {
+    /** [elsewhere] plays this and what follows in the person's own player, or no longer there. */
+    fun choose(chosen: Stream, elsewhere: Boolean = wantsOutside) {
         val episode = now ?: return
-        val again = changing != null
-        if (again) keep()
+        wantsOutside = elsewhere
+        keep()
         job?.cancel()
         changing = null
         streams.choose(episode.episode, chosen)
@@ -382,6 +402,13 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (phase != Phase.Playing) return open(key, choose = true)
         changing = Phase.Choosing(null, more = true)
         job = scope.launch { tries { list(episode) { changing = it } } }
+    }
+
+    /** Another look at what there is, without stopping what plays in another window. */
+    fun relist() {
+        if (!goesOnOutside) return reload()
+        leaveList()
+        changeStream()
     }
 
     fun leaveList() {
@@ -403,6 +430,9 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             address = withContext(Dispatchers.IO) { runCatching { Torrents.engine.playbackUrl(address, video.quality.toString(), mayFetch = true) }.onFailure { if (it is CancellationException) throw it }.getOrNull() }
                 ?: run { fail(text(R.string.torrent_buffering_failed)); return }
         }
+        val before = mpv
+        val outer = if (wantsOutside) withContext(Dispatchers.IO) { outsidePlayer() } else null
+        if (wantsOutside && outer == null) { wantsOutside = false; snackString(text(R.string.desktop_player_failed, "mpv")) }
         val asked = withContext(Dispatchers.IO) { episode.request(chosen, address, episode.startAt()) }
         stream = chosen
         request = asked
@@ -410,7 +440,8 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         files = asked.externalSubtitles
         // From here on, as the length of the file is told only once.
         phase = Phase.Playing
-        onVideo = true
+        outside = outer?.let { "mpv" }
+        onVideo = outer == null
         if (shared) TorrentRelayLink.parse(address)?.let { link ->
             torrent = TorrentPlay(asked, link, scope, { TorrentPlay.Now(position, duration, waits) }) {
                 // There is nothing else to choose from.
@@ -425,23 +456,26 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         withContext(Dispatchers.IO) {
             episode.begin()
             streams.remember(episode.episode, chosen)
-            val player = player()
-            player["speed"] = "$speed"
+            val player = outer ?: player()
+            // A speed chosen in the other window stays for the next episode.
+            if (outer == null || outer !== before) player["speed"] = "$speed"
+            if (outer != null) player["force-media-title"] = "${media.userPreferredName} • ${systemEpisodeTitle(episode.episode.number, titles.state.value.episodes.find { it.key == episode.key }?.title.orEmpty())}"
             wearSettings()
             player["pause"] = "no"
             player["sid"] = "no"
-            if (!player.command("loadfile", asked.uri, "replace", "-1", episode.options(asked))) throw IOException("loadfile was refused")
+            if (!player.load(asked.uri, episode.options(asked))) throw IOException("loadfile was refused")
             chosen.extractor.onVideoPlayed(video)
         }
     }
 
     private fun player(): Mpv = synchronized(lock) {
-        mpv ?: Mpv(
-            mapOf("volume" to "$volume", "volume-max" to "$loudest", "sub-auto" to "no", "embeddedfonts" to "yes", "sub-fonts-dir" to subtitleFonts(dataFolder()).path, "alang" to "jpn,ja,eng,en,Japanese,English"),
+        mpv as? Mpv ?: Mpv(
+            mapOf("volume" to "$volume", "volume-max" to "$loudest", "sub-auto" to "no", "embeddedfonts" to "yes", "sub-fonts-dir" to subtitleFonts(dataFolder()).path, "alang" to SPOKEN),
             onPicture = ::show, onChange = { name, value -> scope.launch { changed(name, value) } },
             onLoaded = { scope.launch(Dispatchers.IO) { loaded() } },
             onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } },
         ).also {
+            mpv?.let(LeavingPlayers::close)
             mpv = it
             listOf("time-pos", "duration", "demuxer-cache-time", "volume", "video-params/aspect", "video-params/h").forEach(it::watchNumber)
             listOf("pause", "paused-for-cache", "eof-reached", "mute").forEach(it::watchSwitch)
@@ -450,13 +484,51 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         }
     }
 
-    override fun applyVideoPipeline(config: VideoPipelineConfig) {
-        mpv?.wear(config)
+    /** The person's own mpv: the one that is open already, or a new one. Null when there is none, or when it doesn't answer. */
+    private fun outsidePlayer(): OutsideMpv? {
+        (mpv as? OutsideMpv)?.let { return it }
+        val program = InstalledMpv.look() ?: return null
+        val new = try {
+            OutsideMpv(
+                program, onChange = { name, value -> scope.launch { changed(name, value) } }, onLoaded = { scope.launch(Dispatchers.IO) { loaded() } },
+                onEnd = { problem -> if (problem != null) scope.launch { if (phase == Phase.Playing) fail(problem) } }, onLeft = { scope.launch { left(it) } },
+            )
+        } catch (e: IOException) {
+            Logger.log("mpv outside: ${e::class.simpleName}")
+            return null
+        }
+        // The person's own settings may say something else.
+        if (new["alang"].let { it.isNullOrEmpty() || it == "[]" }) new["alang"] = SPOKEN
+        synchronized(lock) {
+            if (closed) return null.also { LeavingPlayers.close(new) }
+            ActiveVideoPipeline.detach(this)
+            mpv?.let(LeavingPlayers::close)
+            mpv = new
+        }
+        return new
     }
 
-    /** Everything from the settings that can change while something plays. */
+    /** Its window was closed, or plays something else now. */
+    private fun left(player: OutsideMpv) {
+        if (closed || mpv !== player) return
+        mpv = null
+        val chosen = phase is Phase.Choosing || phase is Phase.Failed
+        // Keeps the place, as it still counts as playing.
+        if (!chosen) open(key, choose = true)
+        outside = null
+        onLeft()
+    }
+
+    /** Closes the other window. What comes then is the same as when the person closes it there. */
+    fun leaveOutside() { mpv?.command("quit") }
+
+    override fun applyVideoPipeline(config: VideoPipelineConfig) {
+        (mpv as? Mpv)?.wear(config)
+    }
+
+    /** Everything from the settings that can change while something plays. A player outside has settings of its own. */
     fun wearSettings() {
-        val player = mpv ?: return
+        val player = mpv as? Mpv ?: return
         readDelays()
         player.wear(VideoPipelinePrefsMapper.fromPrefs())
         player.set(fills.mpvProperties())
@@ -470,7 +542,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     fun fill(mode: ResizeMode) {
         fills = mode
         PrefManager.setCustomVal(fillKey, mode.ordinal)
-        mpv?.set(mode.mpvProperties())
+        (mpv as? Mpv)?.set(mode.mpvProperties())
     }
 
     private fun show(new: Image) {
@@ -487,7 +559,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
 
     fun resize(width: Int, height: Int) {
         size = width to height
-        mpv?.resize(width, height)
+        (mpv as? Mpv)?.resize(width, height)
     }
 
     /** The file is open: what belongs to it can be added and chosen. */
@@ -525,7 +597,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         }
     }
 
-    private fun tracksOf(player: Mpv): List<PlayerTrack> = Json.parseToJsonElement(player["track-list"] ?: "[]").jsonArray.mapNotNull { one ->
+    private fun tracksOf(player: VideoPlayer): List<PlayerTrack> = Json.parseToJsonElement(player["track-list"] ?: "[]").jsonArray.mapNotNull { one ->
         val it = one as JsonObject
         fun word(name: String) = it[name]?.jsonPrimitive?.contentOrNull
         fun on(name: String) = it[name]?.jsonPrimitive?.booleanOrNull == true
@@ -635,6 +707,11 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             // mpv says "no" as soon as it is asked, long before the first picture of a slow source.
             "paused-for-cache" -> waits = value == true || !began
             "eof-reached" -> if (value == true) ended()
+            "seeking" -> {
+                stuck?.cancel()
+                val asked = request
+                if (value == true && torrent != null && asked != null) stuck = scope.launch { delay(STUCK_MS); withContext(Dispatchers.IO) { TorrentSeekSignal.uncachedSeek(asked.uri) } }
+            }
         }
     }
 
@@ -749,6 +826,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     private fun forgetVideo() {
         letGoOfTorrent(last = false)
         letGoOfAim()
+        stuck?.cancel()
         position = 0; duration = 0; buffered = 0; keptAt = 0
         waits = true; began = false; paused = false; seen = false; begunSent = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
@@ -872,6 +950,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         maybeTellBegun()
         keep()
         closed = true
+        outside = null
         players--
         letGoOfTorrent(last = true)
         job?.cancel()
@@ -902,7 +981,7 @@ private object LeavingPlayers {
     }
 
     /** mpv waits for its threads, and the one that calls this has a page to draw. */
-    fun close(player: Mpv) {
+    fun close(player: VideoPlayer) {
         val leaving = thread(name = "mpv closes", isDaemon = true, start = false) {
             try { player.close() } finally { threads -= Thread.currentThread() }
         }

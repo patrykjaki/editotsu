@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.desktop.ActionMenu
 import ani.dantotsu.desktop.CAPSULE
 import ani.dantotsu.desktop.Capsule
 import ani.dantotsu.desktop.Choices
@@ -268,7 +269,8 @@ internal fun ColumnScope.SourceList(
     sourceName = watching.source,
     filters = filters,
     reload = watching::reload,
-    choose = { at -> phase.list?.stream(at)?.let(watching::choose) },
+    playIn = if (InstalledMpv.program == null) null else { at, outside -> phase.list?.stream(at)?.let { watching.choose(it, outside) } },
+    choose = { at -> phase.list?.stream(at)?.let { watching.choose(it) } },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -279,6 +281,8 @@ internal fun ColumnScope.SourceListContent(
     sourceName: String,
     filters: SourceListState,
     reload: () -> Unit,
+    /** With true in the person's own player. Null where there is none. */
+    playIn: ((RowRef, Boolean) -> Unit)? = null,
     choose: (RowRef) -> Unit,
 ) {
     val found = phase.list
@@ -335,7 +339,12 @@ internal fun ColumnScope.SourceListContent(
     val focusIndex = bestIndex.takeIf { it in visible.indices } ?: 0
     visible.forEachIndexed { index, entry ->
         val isBest = index == bestIndex
-        Source(entry, found, isBest, if (index == focusIndex) Modifier.focusRequester(first) else Modifier, choose)
+        @Composable
+        fun row() = Source(entry, found, isBest, if (index == focusIndex) Modifier.focusRequester(first) else Modifier, choose)
+        if (playIn == null) row() else ActionMenu({
+            val main = found.list.defaultQuality(entry) ?: entry.refs.first()
+            listOf(Triple(text(R.string.desktop_play_in, "Editotsu"), "play.rectangle") { playIn(main, false) }, Triple(text(R.string.desktop_play_in, "mpv"), "arrow.up.forward.square") { playIn(main, true) })
+        }) { row() }
     }
 }
 

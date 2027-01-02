@@ -644,6 +644,11 @@ fun main(args: Array<String>) {
         val problem = runCatching { plays(to, state, { name, width, height, content -> draw(name, width, height, content = content) }) }.onFailure { it.printStackTrace() }
         exitProcess(if (problem.isSuccess) 0 else 1)
     }
+    // In the mpv of this computer: -Papk=path to mpv.exe
+    if (args.getOrNull(2) == "outside") {
+        val problem = runCatching { outside(File(args[3]), to, state) { name, width, height, content -> draw(name, width, height, content = content) } }.onFailure { it.printStackTrace() }
+        exitProcess(if (problem.isSuccess) 0 else 1)
+    }
     if (args.getOrNull(2) == "stores") {
         ani.dantotsu.extensions.Extensions.start(File(args[1], "extensions").apply { deleteRecursively() })
         stores(state, look, File(args[3]), { name, width, height, content -> draw(name, width, height, content = content) })

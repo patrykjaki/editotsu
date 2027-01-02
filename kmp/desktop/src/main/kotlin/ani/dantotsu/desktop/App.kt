@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
 import ani.dantotsu.desktop.reader.NovelReaderPage
 import ani.dantotsu.media.Media
+import ani.dantotsu.desktop.player.LeaveSheet
 import ani.dantotsu.desktop.player.PlayerPage
 import ani.dantotsu.desktop.reader.ReaderPage
 import ani.dantotsu.messages
@@ -197,6 +198,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
         }
         state.preview?.let { QuickPreview(state, it) }
         if (state.confirmingSignOut) SignOutConfirmSheet(state)
+        state.asksToLeave?.let { LeaveSheet(state, it) }
         if (state.listSyncOpen) ListSyncSheet(state, close = { state.listSyncOpen = false })
         state.editing?.let { media ->
             val known = state.details[media.id]
