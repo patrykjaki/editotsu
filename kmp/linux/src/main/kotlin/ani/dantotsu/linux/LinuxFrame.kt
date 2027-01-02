@@ -17,10 +17,7 @@ import ani.dantotsu.desktop.tabActions
 import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.text
-import java.net.URI
-import kotlin.concurrent.thread
 import kotlin.math.roundToInt
-import org.gnome.adw.Avatar
 import org.gnome.adw.ColorScheme as AdwColorScheme
 import org.gnome.adw.HeaderBar
 import org.gnome.adw.NavigationPage
@@ -29,7 +26,6 @@ import org.gnome.adw.StyleManager
 import org.gnome.adw.ToolbarView
 import org.gnome.gdk.Display
 import org.gnome.gdk.Rectangle
-import org.gnome.gdk.Texture
 import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gio.SimpleActionGroup
@@ -54,7 +50,6 @@ import org.gnome.gtk.PropagationPhase
 import org.gnome.gtk.ScrolledWindow
 import org.gnome.gtk.SearchEntry
 import org.gnome.gtk.SelectionMode
-import org.gnome.gtk.Separator
 import org.gnome.gtk.Widget
 import org.gnome.pango.EllipsizeMode
 
@@ -74,6 +69,7 @@ private fun Tab.drawable(): String = when (this) {
 /** GTK's numbers of the keys. */
 private const val KEY_UP = 0xFF52
 private const val KEY_DOWN = 0xFF54
+private const val KEY_ESCAPE = 0xFF1B
 
 private val extraIcons = listOf("ic_round_edit_note_24", "ic_round_tune_24", "ic_round_search_24")
 
@@ -92,7 +88,6 @@ class LinuxFrame(
     private var tabs = emptyList<Tab>()
     private val badges = mutableMapOf<Tab, Label>()
     private var shownSuggestions: List<Suggestion> = emptyList()
-    private var avatarUrl: String? = null
     private var activePopover: PopoverMenu? = null
 
     val split = NavigationSplitView().apply {
@@ -145,32 +140,13 @@ class LinuxFrame(
         addCssClass("navigation-sidebar")
     }
 
-    private val avatar = Avatar(28, null, true)
-    private val accountName = Label(text(R.string.account_login)).apply {
-        setXalign(0f)
-        setHexpand(true)
-        setEllipsize(EllipsizeMode.END)
-    }
-    private val accountButton = Button().apply {
-        addCssClass("flat")
-        setMarginStart(6)
-        setMarginEnd(6)
-        setMarginTop(6)
-        setMarginBottom(6)
-        setChild(Box(Orientation.HORIZONTAL, 10).apply {
-            setValign(Align.CENTER)
-            append(avatar)
-            append(accountName)
-        })
-        onClicked {
-            state.choose(Frame.ACCOUNT)
-            split.setShowContent(true)
-            focusPage()
-        }
+    private val account = AccountTray(state) {
+        split.setShowContent(true)
+        focusPage()
     }
 
     init {
-        OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons)
+        OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons + AccountTray.icons)
         Gtk.styleContextAddProviderForDisplay(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
         buildSidebar(mainMenu)
@@ -229,6 +205,7 @@ class LinuxFrame(
         // Also for the row that is selected already: from a title that leads back to the page it was opened from.
         rows.onRowActivated { row ->
             val tab = row?.let { tabs.getOrNull(it.getIndex()) } ?: return@onRowActivated
+            closeTray()
             state.choose(tab.ordinal)
             split.setShowContent(true)
             focusPage()
@@ -243,14 +220,10 @@ class LinuxFrame(
             append(search)
             append(listScroll)
         }
-        val bottom = Box(Orientation.VERTICAL, 0).apply {
-            append(Separator(Orientation.HORIZONTAL))
-            append(accountButton)
-        }
         val sidebarBar = ToolbarView().apply {
             addTopBar(header)
             setContent(body)
-            addBottomBar(bottom)
+            addBottomBar(account.widget)
         }
         split.setSidebar(NavigationPage(sidebarBar, "Editotsu"))
     }
@@ -312,10 +285,19 @@ class LinuxFrame(
     private fun wireAccountMenu() {
         val rightClick = GestureClick().apply { setButton(3) }
         rightClick.onPressed { _, x, y ->
-            val actions = state.accountActions()
-            if (actions.isNotEmpty()) showMenu(accountButton, Offset(x.toFloat(), y.toFloat()), actions)
+            // Signing out asks first, as in the tray.
+            val actions = state.accountActions().map { action -> if (action.first == text(R.string.logout)) action.copy(third = { state.choose(Frame.SIGN_OUT) }) else action }
+            if (actions.isNotEmpty()) showMenu(account.row, Offset(x.toFloat(), y.toFloat()), actions)
         }
-        accountButton.addController(rightClick)
+        account.row.addController(rightClick)
+
+        // Escape, and a press beside the sidebar, only close the tray; the press goes on to the page.
+        val keys = EventControllerKey().apply { setPropagationPhase(PropagationPhase.CAPTURE) }
+        keys.onKeyPressed { value, _, _ -> (value == KEY_ESCAPE && account.isOpen).also { if (it) closeTray() } }
+        split.addController(keys)
+        val beside = GestureClick().apply { setButton(0); setPropagationPhase(PropagationPhase.CAPTURE) }
+        beside.onPressed { _, _, _ -> closeTray() }
+        contentBar.addController(beside)
     }
 
     override fun tabs(tabs: List<Tab>) {
@@ -348,24 +330,9 @@ class LinuxFrame(
         update(marked, goBack.getVisible())
     }
 
-    override fun account(account: Account?) {
-        accountName.setText(account?.name ?: text(R.string.account_login))
-        avatar.setText(account?.name)
-        val url = account?.picture
-        if (url == avatarUrl) return
-        avatarUrl = url
-        if (url == null) {
-            avatar.setCustomImage(null)
-            return
-        }
-        thread(name = "linux-avatar", isDaemon = true) {
-            val bytes = runCatching { URI(url).toURL().openStream().use { it.readBytes() } }.getOrNull() ?: return@thread
-            GLib.idleAddOnce {
-                if (avatarUrl != url) return@idleAddOnce
-                runCatching { Texture.fromBytes(bytes) }.getOrNull()?.let { avatar.setCustomImage(it) }
-            }
-        }
-    }
+    override fun account(account: Account?) = this.account.show(account)
+    override fun modes(incognito: Boolean, offline: Boolean) = account.modes(incognito, offline)
+    override fun closeTray() = account.open(false)
 
     override fun count(tab: Tab, number: Int) {
         val badge = badges[tab] ?: return
@@ -426,7 +393,7 @@ class LinuxFrame(
         header.setShowBackButton(!canGoBack)
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
-        if (selected == Frame.ACCOUNT) accountButton.addCssClass("accent") else accountButton.removeCssClass("accent")
+        account.mark(selected == Frame.ACCOUNT)
     }
 
     override fun panel(of: PanelOf?) {
@@ -464,8 +431,14 @@ class LinuxFrame(
                 --sidebar-fg-color: ${colours.onSurface.hex()};
                 --popover-bg-color: ${colours.surfaceContainerHigh.hex()};
                 --popover-fg-color: ${colours.onSurface.hex()};
+                --mode-bg-color: ${colours.secondaryContainer.hex()};
+                --mode-fg-color: ${colours.onSecondaryContainer.hex()};
+                --incognito-color: ${colours.tertiary.hex()};
+                --incognito-bg-color: ${colours.tertiaryContainer.hex()};
+                --incognito-fg-color: ${colours.onTertiaryContainer.hex()};
                 $accentVars
             }
+            ${AccountTray.STYLE}
             """.trimIndent(),
         )
     }
