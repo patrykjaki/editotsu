@@ -209,7 +209,7 @@ internal fun glyph(icon: ImageVector) = glyphs[icon] ?: 0xE7C3
 /** What Windows has for Apple's names of icons, which is how the menus are told about theirs. */
 internal val symbols = mapOf(
     "arrow.up" to 0xE74A, "arrow.down" to 0xE74B, "minus.circle" to 0xE738, "slider.horizontal.3" to 0xE70F, "plus.circle" to 0xE710, "square.and.pencil" to 0xE70F,
-    "arrow.up.forward.square" to 0xE8A7, "safari" to 0xE774, "link" to 0xE71B, "heart" to 0xEB51, "heart.slash" to 0xEA92, "person.crop.circle" to 0xE77B, "sparkles" to 0xE7B3,
+    "arrow.up.forward.square" to 0xE8A7, "play.rectangle" to 0xE768, "safari" to 0xE774, "link" to 0xE71B, "heart" to 0xEB51, "heart.slash" to 0xEA92, "person.crop.circle" to 0xE77B, "sparkles" to 0xE7B3,
     "arrow.down.circle" to 0xE896, "square.and.arrow.down" to 0xE74E, "trash" to 0xE74D, "checkmark.circle" to 0xE73E, "bell.slash" to 0xE7ED, "music.note" to 0xE8D6,
     "book" to 0xE736, "backward.end" to 0xE892, "forward.end" to 0xE893, "character.book.closed" to 0xE82D, "translate" to 0xE8C1, "speaker.wave.2" to 0xE767,
     "scissors" to 0xE8C6, "doc.on.doc" to 0xE8C8, "doc.on.clipboard" to 0xE77F, "selection.pin.in.out" to 0xE8B3,
