@@ -637,6 +637,7 @@ fun main(args: Array<String>) {
         check(state.showsOrder(band)) { "a title with a sequel begins with its facts" }
         state.ordersInPanel = false
         page("panel-facts", band)
+        draw("title-mac", 1180, 760) { TitlePage(state, Opened.Title(band, "none")) }
         draw("title-windows", 1100, 760, "windows") { TitlePage(state, Opened.Title(band, "none")) }
         draw("title-linux", 1100, 760, "linux") { TitlePage(state, Opened.Title(band, "none")) }
         val giants = title(16498)

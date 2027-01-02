@@ -49,6 +49,8 @@ import kotlin.math.roundToInt
 
 private val PANEL_WIDTH = 280.dp
 private val PANEL_GAP = 8.dp
+/** Beside the page it reaches from top to bottom. */
+private val PANEL_EDGE = RoundedCornerShape(0.dp)
 private val PANEL_SHAPE @Composable get() = cardShape(18.dp)
 
 /** Narrower than this, the panel lies over the page instead of beside it. */
@@ -128,8 +130,9 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
-        // A part of the window, parted from the page by a line. What it is about still shines through a little.
-        val back = if (fits) Modifier.background(colors.surface.copy(alpha = 0.9f)).edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
+        // A part of the window, parted from the page by a line. What it is about still shines through: blurred on a Mac, as at the other side.
+        val ground = if (LocalMac.current) Modifier.glass(LocalPictures.current, PANEL_EDGE, colors.surface.copy(alpha = 0.6f)) else Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f))
+        val back = if (fits) ground.edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
             Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
