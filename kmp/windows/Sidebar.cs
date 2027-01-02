@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -31,13 +32,14 @@ sealed class Sidebar
     const double Wide = 240;
     const double Narrow = 48;
 
-    /// <summary>The number of the settings' row, as in Frame.kt.</summary>
-    const int Settings = -4;
+    /// <summary>The numbers of the rows that are no pages, and of what the account's tray can do. As in Frame.kt.</summary>
+    const int Account = -2, Settings = -4, Incognito = -6, Offline = -7, SignOut = -8;
 
     // Signs of Windows' icon font. WinUI has moving drawings of these three.
     const string Back = "\uE72B";
     const string Find = "\uE721";
     const string Gear = "\uE713";
+    const string Hidden = "\uED1A";
 
     readonly nint window;
     readonly Listener say;
@@ -95,7 +97,11 @@ sealed class Sidebar
             IsTitleBarAutoPaddingEnabled = false,
             AlwaysShowHeader = false,
         };
-        view.ItemInvoked += (_, e) => { if (e.InvokedItemContainer?.Tag is int chosen) say(Word.Chosen, chosen); };
+        view.ItemInvoked += (_, e) =>
+        {
+            if (e.InvokedItemContainer is not { Tag: int chosen } row) return;
+            if (chosen == Account && signedIn) OpenTray(row); else say(Word.Chosen, chosen);
+        };
         view.BackRequested += (_, _) => say(Word.Back);
         // The folded sidebar has WinUI's own button. Java hears of it and then says how it is.
         view.PaneOpening += (_, _) => { if (!wide) say(Word.Fold); };
@@ -129,7 +135,7 @@ sealed class Sidebar
             case Order.Wide: Fold(number > 0, canOpen: number >= 0); break;
             case Order.Names: Name(text.Split('\n')); break;
             case Order.Tabs: searchRow = number; List(view.MenuItems, text); break;
-            case Order.Footer: List(view.FooterMenuItems, text); break;
+            case Order.Footer: signedIn = number != 0; tray?.Hide(); List(view.FooterMenuItems, text); break;
             case Order.Count: counts[number] = int.Parse(text); Badge(number); break;
             case Order.Select: selected = number; Mark(); break;
             case Order.Back: back.IsEnabled = view.IsBackEnabled = number != 0; break;
@@ -145,6 +151,8 @@ sealed class Sidebar
             case Order.Words: if (search.Text != text) search.Text = text; break;
             case Order.Suggest: suggested = number; Suggest(text); break;
             case Order.Calm: Rest(number != 0); break;
+            case Order.Modes: (incognito, offline) = ((number & 1) != 0, (number & 2) != 0); ShowModes(); break;
+            case Order.Tray: trayNames = text.Split('\n'); break;
         }
     }
 
@@ -165,6 +173,7 @@ sealed class Sidebar
     void Fold(bool open, bool canOpen)
     {
         wide = open;
+        tray?.Hide();
         // Without room for the field, a row leads to the page that has one.
         head.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         view.IsBackButtonVisible = open ? NavigationViewBackButtonVisible.Collapsed : NavigationViewBackButtonVisible.Visible;
@@ -211,6 +220,81 @@ sealed class Sidebar
         return entry;
     }
 
+    string[] trayNames = ["", "", "", ""];
+    bool signedIn;
+    bool incognito;
+    bool offline;
+    Flyout? tray;
+    readonly ToggleButton[] modes = new ToggleButton[2];
+
+    /// <summary>What belongs to the account: two switches, the profile and signing out. A new one each time, like the menu.</summary>
+    void OpenTray(FrameworkElement row)
+    {
+        var tiles = new Grid { ColumnSpacing = 8 };
+        foreach (var (at, glyph, number) in new[] { (0, Hidden, Incognito), (1, "\uF384", Offline) })
+        {
+            tiles.ColumnDefinitions.Add(new ColumnDefinition());
+            var words = new TextBlock { Text = trayNames[at], FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+            var tile = modes[at] = new ToggleButton
+            {
+                Content = new StackPanel { Spacing = 6, Children = { new FontIcon { Glyph = glyph, FontSize = 18 }, words } },
+                Height = 60, Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            AutomationProperties.SetName(tile, trayNames[at]);
+            tile.Click += (_, _) => say(Word.Chosen, number);
+            Grid.SetColumn(tile, at);
+            tiles.Children.Add(tile);
+        }
+        tray = new Flyout
+        {
+            Content = new StackPanel { Width = Wide - 40, Spacing = 8, Children = { tiles, new MenuFlyoutSeparator(), new StackPanel { Children = { TrayRow("\uE77B", trayNames[2], Account), TrayRow("\uF3B1", trayNames[3], SignOut) } } } },
+            Placement = wide ? FlyoutPlacementMode.TopEdgeAlignedLeft : FlyoutPlacementMode.RightEdgeAlignedBottom,
+            // Beside the folded sidebar it lies over the page, where WinUI has no room of its own.
+            ShouldConstrainToRootBounds = false,
+        };
+        ShowModes();
+        tray.ShowAt(row);
+    }
+
+    Button TrayRow(string glyph, string name, int number)
+    {
+        var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new FontIcon { Glyph = glyph, FontSize = 16 }, new TextBlock { Text = name } } };
+        var button = new Button
+        {
+            Content = words, Height = 36, Padding = new Thickness(10, 0, 10, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0),
+        };
+        AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => { tray?.Hide(); say(Word.Chosen, number); };
+        return button;
+    }
+
+    /// <summary>The switches in the tray, and at the account's row a sign and a ring around the picture while nothing is kept of what is watched.</summary>
+    void ShowModes()
+    {
+        if (modes[0] != null) (modes[0].IsChecked, modes[1].IsChecked) = (incognito, offline);
+        if (!rows.TryGetValue(Account, out var row)) return;
+        row.InfoBadge = incognito ? new InfoBadge { IconSource = new FontIconSource { Glyph = Hidden } } : null;
+        AutomationProperties.SetHelpText(row, incognito ? trayNames[0] : "");
+        if (row.Icon is not ImageIcon face) return;
+        // Taken away altogether, the ring would stay to be seen. So there is always one, sometimes empty.
+        var compositor = ElementCompositionPreview.GetElementVisual(face).Compositor;
+        var ring = compositor.CreateShapeVisual();
+        ring.Size = new Vector2(FaceSize);
+        if (incognito)
+        {
+            var half = new Vector2(FaceSize / 2);
+            var line = compositor.CreateEllipseGeometry();
+            line.Radius = half - new Vector2(1);
+            var circle = compositor.CreateSpriteShape(line);
+            circle.Offset = half;
+            circle.StrokeThickness = 2;
+            circle.StrokeBrush = compositor.CreateColorBrush(accent);
+            ring.Shapes.Add(circle);
+        }
+        ElementCompositionPreview.SetElementChildVisual(face, ring);
+    }
+
     /// <summary>The number of the list that is shown. Java wants it back with what is taken from it, as it may have a newer one by then.</summary>
     int suggested;
 
@@ -246,14 +330,15 @@ sealed class Sidebar
     /// <summary>Null without an address, or with one that isn't any.</summary>
     static BitmapImage? Picture(string address) => Uri.TryCreate(address, UriKind.Absolute, out var place) ? new(place) { DecodePixelWidth = 64 } : null;
 
+    const float FaceSize = 20;
+
     /// <summary>A round picture in the place of a row's icon.</summary>
     static ImageIcon Face(ImageSource picture)
     {
-        const float size = 20;
-        var icon = new ImageIcon { Source = picture, Width = size, Height = size };
+        var icon = new ImageIcon { Source = picture, Width = FaceSize, Height = FaceSize };
         var visual = ElementCompositionPreview.GetElementVisual(icon);
-        var half = new Vector2(size / 2);
-        visual.Clip = visual.Compositor.CreateRectangleClip(0, 0, size, size, half, half, half, half);
+        var half = new Vector2(FaceSize / 2);
+        visual.Clip = visual.Compositor.CreateRectangleClip(0, 0, FaceSize, FaceSize, half, half, half, half);
         return icon;
     }
 
@@ -268,12 +353,14 @@ sealed class Sidebar
             var parts = line.Split('\t');
             var number = int.Parse(parts[0]);
             signs.Remove(number);
-            var row = new NavigationViewItem { Tag = number, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : Icon(signs[number] = Glyph(parts[1]), 16, calm) };
+            // WinUI marks what is pressed, but the account's row opens the tray or the sign-in, and neither is a page.
+            var row = new NavigationViewItem { Tag = number, SelectsOnInvoked = number != Account, Content = parts[2], Icon = Picture(parts[3]) is { } face ? Face(face) : Icon(signs[number] = Glyph(parts[1]), 16, calm) };
             rows[number] = row;
             list.Add(row);
             Badge(number);
         }
         ShowRows();
+        ShowModes();
         Mark();
     }
 
@@ -306,13 +393,15 @@ sealed class Sidebar
 
     bool dark = true;
     (int, bool)? tinted;
+    Windows.UI.Color accent;
 
     /// <summary>The theme's colour. A black theme has nothing shining through.</summary>
     void Tint(int colour, bool black)
     {
         if (tinted == (colour, black)) return;
         tinted = (colour, black);
-        App.Accent(Windows.UI.Color.FromArgb(255, (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour));
+        App.Accent(accent = Windows.UI.Color.FromArgb(255, (byte)(colour >> 16), (byte)(colour >> 8), (byte)colour));
+        ShowModes();
         source.SystemBackdrop = black ? null : mica;
         root.Background = black ? new SolidColorBrush(Colors.Black) : null;
     }
@@ -411,7 +500,9 @@ sealed class Sidebar
         var ours = Held(VirtualKey.Control) && !Held(VirtualKey.Menu)
             ? key is >= '1' and <= '8' or 'E' or 'F' or comma or plus or minus or bracket
             : e.Key == VirtualKey.Left && Held(VirtualKey.Menu) || e.Key == VirtualKey.Escape;
-        if (!ours) return;
+        // An open menu, or the account's tray, closes with it by itself.
+        var closes = e.Key == VirtualKey.Escape && !search.IsSuggestionListOpen && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count > 0;
+        if (!ours || closes) return;
         e.Handled = true;
         say(Word.Key, key);
     }

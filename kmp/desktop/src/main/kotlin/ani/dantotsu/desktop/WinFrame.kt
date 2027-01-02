@@ -47,7 +47,7 @@ import javax.swing.Timer
 private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -97,11 +97,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 ready(this)
             }
             Word.FAILED -> failed(number != 0)
-            Word.CHOSEN -> {
-                // WinUI marks what is pressed, but signing in is no page.
-                if (number == Frame.ACCOUNT && state.account == null) send(Order.SELECT, marked)
-                state.choose(number)
-            }
+            Word.CHOSEN -> state.choose(number)
             Word.BACK -> state.back()
             Word.FOLD -> state.foldSidebar()
             Word.ABOUT -> state.openSettings(Part.ABOUT)
@@ -181,8 +177,13 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
 
     override fun account(account: Account?) {
         val rows = listOf(row(Frame.ACCOUNT, Icons.Person, account?.name ?: text(R.string.account_login), account?.picture), row(Frame.SETTINGS, Icons.Settings, text(R.string.settings)))
-        send(Order.FOOTER, text = "\n" + rows.joinToString("\n"))
+        send(Order.FOOTER, if (account != null) 1 else 0, "\n" + rows.joinToString("\n"))
     }
+
+    override fun modes(incognito: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
+
+    override fun trayLabels(incognito: String, offline: String, profile: String, signOut: String) =
+        send(Order.TRAY, text = listOf(incognito, offline, profile, signOut).joinToString("\n"))
 
     private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"
 
