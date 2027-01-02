@@ -446,8 +446,26 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     var reading by mutableStateOf<Reading?>(null)
         private set
 
-    internal val downloads by lazy { Downloads(scope, downloadFolder ?: configuredDownloadsRoot()) }
+    internal val downloads by lazy {
+        Downloads(scope, downloadFolder ?: configuredDownloadsRoot()).also { all ->
+            val together = Together()
+            scope.launch { all.library.collect { downloaded = together.part(it.queue) } }
+        }
+    }
     internal val songPlayer = SongPlayer(scope) { downloads }
+
+    private var downloaded by mutableStateOf<Float?>(null)
+
+    /** How far the downloads are, from 0 to 1. Null while there are none, and offline, where they only wait. */
+    val downloading get() = downloaded.takeUnless { offlineMode }
+
+    /** What Home says one is watching, for menus outside the window, so without adult titles. Null while that isn't known. */
+    val continuing: HomeRow? get() {
+        val none = HomeRow("", "", emptyList())
+        if (account == null) return none
+        val rows = (home as? Load.Done)?.value ?: return null
+        return rows.firstOrNull { it.key == HomeLayoutDefaults.keyOf(HomeLayoutDefaults.CONTINUE_WATCHING) }?.let { row -> row.copy(media = row.media.filterNot { it.isAdult }) } ?: none
+    }
 
     fun read(media: Media, chapter: MangaChapter, saved: List<MangaChapter>? = null) {
         reading?.close()

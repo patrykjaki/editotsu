@@ -239,9 +239,24 @@ internal sealed interface QueueRecipe {
     }
 }
 
-internal typealias Transfer = suspend (File, (String) -> Unit) -> Int
-internal data class Pending(val info: CopyInfo, val status: String, val failed: Boolean = false)
+/** Hears what is being done, and how much of it is done, from 0 to 1, where that is known. */
+internal typealias Progress = (String, Float?) -> Unit
+internal typealias Transfer = suspend (File, Progress) -> Int
+internal data class Pending(val info: CopyInfo, val status: String, val failed: Boolean = false, val part: Float? = null)
 internal data class Library(val saved: List<Saved> = emptyList(), val queue: List<Pending> = emptyList(), val problem: String? = null)
+
+/** How far all downloads are together that came since there were none. */
+internal class Together {
+    private var all = emptySet<CopyInfo>()
+
+    /** From 0 to 1, or null while nothing is waiting or running. */
+    fun part(queue: List<Pending>): Float? {
+        val open = queue.filterNot { it.failed }
+        if (open.isEmpty()) { all = emptySet(); return null }
+        all = all + open.map { it.info }
+        return 1 - open.sumOf { 1.0 - (it.part ?: 0f) }.toFloat() / all.size
+    }
+}
 
 internal fun configuredDownloadsRoot(): File {
     val saved = PrefManager.getVal<String>(PrefName.DownloadsDir).trim()
@@ -460,7 +475,7 @@ internal class Downloads(
             check(stage.mkdir())
             created = owner.identity(stage)
             status(info, task, text(R.string.downloading))
-            val count = task.transfer(stage) { status(info, task, it) }
+            val count = task.transfer(stage) { words, part -> status(info, task, words, part = part) }
             require(count in 1..100000)
             val bytes = (0 until count).sumOf { stage.resolve(it.toString()).length().also { size -> require(size > 0) } }
             ensureActive()
@@ -497,13 +512,13 @@ internal class Downloads(
     }
 
     @Synchronized
-    private fun status(info: CopyInfo, task: Task, message: String, failed: Boolean = false) {
+    private fun status(info: CopyInfo, task: Task, message: String, failed: Boolean = false, part: Float? = null) {
         if (tasks[info] === task) {
             val changedFail = task.failed != failed
             task.failed = failed
             task.status = message
             state.value = state.value.copy(queue = state.value.queue.map {
-                if (it.info == info) Pending(info, message, failed) else it
+                if (it.info == info) Pending(info, message, failed, part) else it
             })
             if (changedFail && task.recipe != null) persistQueueLocked()
         }
