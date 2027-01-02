@@ -124,7 +124,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     /** One of the app's own keys, pressed while the sidebar had the keyboard: the page gets it as if it had been pressed there. */
     private fun press(key: Int) {
         val page = window.mostRecentFocusOwner ?: return
-        val held = when (key) { KeyEvent.VK_ESCAPE -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
+        val held = when (key) { KeyEvent.VK_ESCAPE, KeyEvent.VK_F5 -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(page, KeyEvent(page, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, punctuation[key] ?: key, KeyEvent.CHAR_UNDEFINED))
     }
 
@@ -193,10 +193,10 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         send(Order.FOOTER, if (account != null) 1 else 0, "\n" + rows.joinToString("\n"))
     }
 
-    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
+    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0) + (if (rescue) 4 else 0))
 
     override fun trayLabels(incognito: String, rescue: String, offline: String, profile: String, signOut: String) =
-        send(Order.TRAY, text = listOf(incognito, offline, profile, signOut).joinToString("\n"))
+        send(Order.TRAY, text = listOf(incognito, rescue, offline, profile, signOut).joinToString("\n"))
 
     private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"
 
