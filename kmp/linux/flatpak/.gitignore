@@ -1,3 +1,5 @@
 /Editotsu/
 /build-dir/
 /.flatpak-builder/
+/out/
+/site/

@@ -5,6 +5,8 @@ sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.openjdk25
 command: editotsu
+# One file to hand on, instead of a second one for the few words of the libraries.
+separate-locales: false
 finish-args:
   - --share=ipc
   - --share=network
@@ -110,12 +112,14 @@ modules:
     build-commands:
       - install -d /app/share/editotsu/lib
       - cp -a lib/. /app/share/editotsu/lib/
+      - install -Dm644 version /app/share/editotsu/version
       - install -Dm755 editotsu /app/bin/editotsu
       - install -Dm644 ani.editotsu.desktop.desktop /app/share/applications/ani.editotsu.desktop.desktop
       - install -Dm644 ani.editotsu.desktop.metainfo.xml /app/share/metainfo/ani.editotsu.desktop.metainfo.xml
+      - sed -i "s/@VERSION@/$(cat version)/; s/@DATE@/$(date +%F)/" /app/share/metainfo/ani.editotsu.desktop.metainfo.xml
       - install -Dm644 ic_launcher-playstore.png /app/share/icons/hicolor/512x512/apps/ani.editotsu.desktop.png
     sources:
-      # Unpack Editotsu-linux-test.zip next to this manifest (or point to the built Editotsu/ directory) before running flatpak-builder.
+      # build.sh puts it here.
       - type: dir
         path: Editotsu
       - type: script
@@ -124,7 +128,7 @@ modules:
           # The player writes to ~/Pictures, which has another name in other languages.
           - '[ -e "$HOME/Pictures" ] || ln -s "$(xdg-user-dir PICTURES)" "$HOME/Pictures"'
           # The torrent library takes over signals Java works with. Java's own libjsig lets both have them.
-          - LD_PRELOAD=/app/jre/lib/libjsig.so exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED "-Dskiko.data.path=$XDG_CACHE_HOME/skiko" -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
+          - LD_PRELOAD=/app/jre/lib/libjsig.so exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED "-Djpackage.app-version=$(cat /app/share/editotsu/version)" "-Dskiko.data.path=$XDG_CACHE_HOME/skiko" -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
       - type: file
         path: ani.editotsu.desktop.desktop
       - type: file
