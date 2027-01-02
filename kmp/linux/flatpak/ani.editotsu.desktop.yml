@@ -76,6 +76,35 @@ modules:
         tag: v0.42.0
         commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
 
+  # Reads novels aloud. The system's own voices can't be reached from in here.
+  - name: pcaudiolib
+    config-opts:
+      - --disable-static
+    sources:
+      - type: git
+        url: https://github.com/espeak-ng/pcaudiolib.git
+        tag: '1.3'
+        commit: e907571bad7dee296fb56a409a0f7c5a0c57d38a
+
+  - name: espeak-ng
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DBUILD_SHARED_LIBS=ON
+      - -DUSE_MBROLA=OFF
+      # It would fetch this one by itself, and there is no network here.
+      - -DFETCHCONTENT_SOURCE_DIR_SONIC-GIT=/run/build/espeak-ng/sonic
+    cleanup:
+      - /share/vim
+    sources:
+      - type: git
+        url: https://github.com/espeak-ng/espeak-ng.git
+        tag: 1.52.0
+        commit: 4870adfa25b1a32b4361592f1be8a40337c58d6c
+      - type: git
+        url: https://github.com/waywardgeek/sonic.git
+        commit: fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104
+        dest: sonic
+
   - name: editotsu
     buildsystem: simple
     build-commands:
