@@ -35,6 +35,8 @@ import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gtk.License
 import org.gnome.gtk.Settings
+import java.lang.foreign.Arena
+import java.lang.foreign.SymbolLookup
 import kotlin.system.exitProcess
 
 internal const val APP_ID = "ani.editotsu.desktop"
@@ -47,6 +49,8 @@ private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", 
 fun main(args: Array<String>) {
     // Java's own windows aren't used, and looking for them needs X11.
     System.setProperty("java.awt.headless", "true")
+    // Before the torrent library: it has a C++ library of its own inside, and Skia crashes if it gets that one instead of the system's.
+    runCatching { SymbolLookup.libraryLookup("libstdc++.so.6", Arena.global()) }
     startApp()
     browse = { AppInfo.launchDefaultForUri(it, null) }
 
