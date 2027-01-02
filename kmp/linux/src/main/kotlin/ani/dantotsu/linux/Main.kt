@@ -40,6 +40,7 @@ import java.lang.foreign.SymbolLookup
 import kotlin.system.exitProcess
 
 internal const val APP_ID = "ani.editotsu.desktop"
+internal const val ALERTS = "alerts"
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
@@ -220,6 +221,8 @@ private fun registerActions(
     appAction("settings", "<Control>comma") { state.openSettings() }
     appAction("shortcuts", "<Control>question") { showShortcuts(window) }
     appAction("about") { showAbout(window) }
+    // A press on a notification.
+    appAction(ALERTS) { state.follow("editotsu://alerts"); window.present() }
     appAction("copy-report") {
         window.getClipboard().setText(report.toString())
         toasts.addToast(Toast("Report copied"))

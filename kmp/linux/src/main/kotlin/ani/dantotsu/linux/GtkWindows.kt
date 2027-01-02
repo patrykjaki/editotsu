@@ -82,10 +82,9 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
 
     override fun notify(id: String, title: String, body: String) {
         GLib.idleAddOnce {
-            runCatching {
-                val notification = Notification(title).apply { setBody(body) }
-                app.sendNotification(id, notification)
-            }
+            // The sidebar counts them already.
+            if (window.isActive()) return@idleAddOnce
+            app.sendNotification(id, Notification(title).apply { setBody(body); setDefaultAction("app.$ALERTS") })
         }
     }
 
