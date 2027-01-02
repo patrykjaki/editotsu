@@ -129,7 +129,6 @@ private fun open(app: Application, plain: Boolean): Session {
         setDefaultSize(PrefManager.getCustomVal(WINDOW_WIDTH, 1180), PrefManager.getCustomVal(WINDOW_HEIGHT, 780))
         setSizeRequest(360, 300)
     }
-    windowSystem = GtkWindows(app, window)
 
     val mainMenu = Menu().apply {
         appendSection(null, Menu().apply {
@@ -145,6 +144,8 @@ private fun open(app: Application, plain: Boolean): Session {
     lateinit var page: PageWidget
     lateinit var frame: LinuxFrame
     frame = LinuxFrame(state, style, window.getDisplay(), mainMenu) { page.widget.grabFocus() }
+    val shape = VideoShape(window) { frame.contentBar.getTopBarHeight() }
+    windowSystem = GtkWindows(app, window, shape)
     val linuxApp = LinuxApp(state, look, frame) { items -> frame.showMenu(page.widget, page.pointer, items) }
     page = PageWidget(report, plain, linuxApp, back = { state.leave() })
     frame.setPageWidget(page.widget)
@@ -189,13 +190,10 @@ private fun open(app: Application, plain: Boolean): Session {
     registerActions(app, window, state, frame, report, toasts)
 
     window.onCloseRequest {
-        if (!window.isFullscreen() && !window.isMaximized()) {
-            val w = window.getWidth()
-            val h = window.getHeight()
-            if (w > 0 && h > 0) {
-                PrefManager.setCustomVal(WINDOW_WIDTH, w)
-                PrefManager.setCustomVal(WINDOW_HEIGHT, h)
-            }
+        val (wide, high) = shape.usual
+        if (wide > 0 && high > 0) {
+            PrefManager.setCustomVal(WINDOW_WIDTH, wide)
+            PrefManager.setCustomVal(WINDOW_HEIGHT, high)
         }
         state.closeAll()
         windowSystem.keepAwake(false)

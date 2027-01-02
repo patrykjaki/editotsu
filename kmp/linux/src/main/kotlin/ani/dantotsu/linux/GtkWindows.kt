@@ -16,7 +16,7 @@ import org.gnome.gtk.FileDialog
 import org.gnome.gtk.FileFilter
 
 /** What pages need from GTK: clipboard, file picker, hidden cursor, notifications, MPRIS, and keeping the screen awake during playback. */
-class GtkWindows(private val app: Application, private val window: ApplicationWindow) : WindowSystem {
+class GtkWindows(private val app: Application, private val window: ApplicationWindow, private val shape: VideoShape) : WindowSystem {
     private var inhibitCookie = 0
     private val mpris = Mpris(app, window)
 
@@ -66,6 +66,9 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
     }
 
     override val noPointer = NoPointer
+
+    override fun videoShape(wide: Double) = shape.set(wide)
+    override val fitsVideo get() = shape.fits
 
     override fun keepAwake(on: Boolean) {
         GLib.idleAddOnce {
