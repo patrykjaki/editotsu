@@ -160,9 +160,12 @@ abstract class BaseParser {
                 }
             }
             response = response?.let { closest ->
-                val titles = listOf(mainName, romaji) + mediaObj.synonyms
-                val name = sameShowOrFirst(closest.name, results.map { it.name }, titles.filter { it.isNotBlank() })
-                if (name == closest.name) closest else results.first()
+                val titles = (listOfNotNull(mainName, romaji, mediaObj.name, mediaObj.userPreferredName, mediaObj.nameMAL) + mediaObj.synonyms)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                val name = sameShowOrFirst(closest.name, results.map { it.name }, titles)
+                val chosen = if (name == closest.name) closest else results.first()
+                chosen.takeIf { isAutoMatch(it.name, titles) }
             }
             failure?.takeIf { response == null }?.let {
                 setUserText(currContext()?.getString(R.string.source_search_failed) ?: "")

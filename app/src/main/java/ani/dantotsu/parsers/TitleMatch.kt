@@ -45,6 +45,9 @@ private fun isOtherWord(a: String, b: String): Boolean {
 /** Below this two names are different works, whatever their season words say. */
 private const val RELATED_SCORE = 50
 
+/** Minimum score for automatic matching when neither name contains the other cleanly. */
+private const val AUTO_MATCH_SCORE = 60
+
 /**
  * The [closest] result, unless only its season looks like the show ("RIN-NE 3rd Season" for
  * "[Oshi no Ko] 3rd Season"). A source that knows the show by a name we don't ("My Star Season 3")
@@ -56,12 +59,49 @@ internal fun sameShowOrFirst(closest: String, listed: List<String>, titles: List
     return listed.firstOrNull()?.takeIf { (BatchEpisode.seasonIn(it) ?: 1) == season } ?: closest
 }
 
+/**
+ * Whether [candidate] can be matched automatically to a show known as [titles].
+ * Rejects clearly different titles and explicit season mismatches, while keeping short names,
+ * translations and spelling variations.
+ */
+internal fun isAutoMatch(candidate: String, titles: List<String>): Boolean {
+    val nonBlank = titles.filter { it.isNotBlank() }
+    if (candidate.isBlank() || nonBlank.isEmpty()) return false
+    val candidateSeason = BatchEpisode.seasonIn(candidate)
+    val targetSeason = nonBlank.firstNotNullOfOrNull(BatchEpisode::seasonIn) ?: 1
+    if (candidateSeason != null && candidateSeason != targetSeason) return false
+    return nonBlank.any { isCloseTitle(candidate, it) }
+}
+
+private fun normalizedTitle(s: String): String = BatchEpisode.withoutSeason(s).lowercase()
+    .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").trim().replace(Regex(" +"), " ")
+
 private fun isRelated(candidate: String, title: String): Boolean {
-    fun name(s: String) = BatchEpisode.withoutSeason(s).lowercase()
-        .map { if (it.isLetterOrDigit()) it else ' ' }.joinToString("").trim().replace(Regex(" +"), " ")
-    val a = name(candidate)
-    val b = name(title)
-    return " $a " in " $b " || " $b " in " $a " || titleMatchScore(a, b) >= RELATED_SCORE
+    val a = normalizedTitle(candidate)
+    val b = normalizedTitle(title)
+    if (a.isEmpty() || b.isEmpty()) return false
+    return (a.length >= 3 && " $a " in " $b ") || (b.length >= 3 && " $b " in " $a ") || titleMatchScore(a, b) >= RELATED_SCORE
+}
+
+private fun isCloseTitle(candidate: String, title: String): Boolean {
+    val a = normalizedTitle(candidate)
+    val b = normalizedTitle(title)
+    if (a.isEmpty() || b.isEmpty()) return false
+    if (a == b) return true
+    val shorter = if (a.length <= b.length) a else b
+    val longer = if (a.length <= b.length) b else a
+    if (shorter.length >= 4 && longer.startsWith("$shorter ")) return true
+    if ((shorter.length >= 6 || ' ' in shorter) && longer.endsWith(" $shorter")) return true
+    val score = titleMatchScore(a, b)
+    if (score < AUTO_MATCH_SCORE) return false
+    // Multi-word titles sharing only one word ("Atelier Ryza" vs "Witch Hat Atelier") are different works.
+    val wordsA = a.split(' ').filter { it.length > 1 }.toSet()
+    val wordsB = b.split(' ').filter { it.length > 1 }.toSet()
+    if (wordsA.size >= 2 && wordsB.size >= 2) {
+        val shared = wordsA.intersect(wordsB).size
+        if (shared == 1 && score < 75) return false
+    }
+    return true
 }
 
 /**
