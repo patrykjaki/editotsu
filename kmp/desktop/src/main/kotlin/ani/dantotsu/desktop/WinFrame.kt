@@ -44,10 +44,10 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -85,7 +85,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     private fun hear(word: Word, number: Int, text: String) {
         when (word) {
             Word.READY -> {
-                send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.extensions_more_options), text(R.string.search), text(R.string.settings), "Fold sidebar", text(R.string.about)).joinToString("\n"))
+                send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.menu).replaceFirstChar(Char::uppercase), text(R.string.search), text(R.string.settings)).joinToString("\n"))
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
                     override fun mediaSession(now: MediaNow?, controls: MediaControls?) = media(now, controls)
@@ -97,14 +97,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 ready(this)
             }
             Word.FAILED -> failed(number != 0)
-            Word.CHOSEN -> {
-                // WinUI marks what is pressed, but signing in is no page.
-                if (number == Frame.ACCOUNT && state.account == null) send(Order.SELECT, marked)
-                state.choose(number)
-            }
+            Word.CHOSEN -> state.choose(number)
             Word.BACK -> state.back()
             Word.FOLD -> state.foldSidebar()
-            Word.ABOUT -> state.openSettings(Part.ABOUT)
             // Asked with an empty field on the results, it would leave them.
             Word.TYPED -> { leavesField.stop(); if (number == 0 || text.isNotBlank() || state.tab != Tab.SEARCH) state.suggest(text) }
             Word.LEFT -> leavesField.restart()
@@ -181,8 +176,13 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
 
     override fun account(account: Account?) {
         val rows = listOf(row(Frame.ACCOUNT, Icons.Person, account?.name ?: text(R.string.account_login), account?.picture), row(Frame.SETTINGS, Icons.Settings, text(R.string.settings)))
-        send(Order.FOOTER, text = "\n" + rows.joinToString("\n"))
+        send(Order.FOOTER, if (account != null) 1 else 0, "\n" + rows.joinToString("\n"))
     }
+
+    override fun modes(incognito: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
+
+    override fun trayLabels(incognito: String, offline: String, profile: String, signOut: String) =
+        send(Order.TRAY, text = listOf(incognito, offline, profile, signOut).joinToString("\n"))
 
     private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"
 

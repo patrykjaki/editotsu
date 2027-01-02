@@ -78,7 +78,7 @@ fun AccountAvatar(picture: String?, incognito: Boolean, size: Dp = 28.dp, modifi
 /**
  * Inline account tray that expands flush inside the sidebar directly above the account row,
  * with no overhang, no double-glass, and no duplicate account header. Settings stays on the
- * gear button right below.
+ * gear button right below, or is in here with [onSettings].
  */
 @Composable
 fun AccountTray(
@@ -89,6 +89,7 @@ fun AccountTray(
     onProfile: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
+    onSettings: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(14.dp)
@@ -124,6 +125,7 @@ fun AccountTray(
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             TrayActionRow(Icons.Person, text(R.string.profile), onProfile)
+            if (onSettings != null) TrayActionRow(Icons.Settings, text(R.string.settings), onSettings)
             TrayActionRow(Icons.Logout, text(R.string.logout), onSignOut)
         }
     }

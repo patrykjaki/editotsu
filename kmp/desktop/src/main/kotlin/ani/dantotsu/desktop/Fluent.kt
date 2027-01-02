@@ -105,10 +105,16 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import ani.dantotsu.R
+import ani.dantotsu.settings.AppMode
 import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -172,7 +178,7 @@ private val glyphs by lazy {
         Icons.Star to 0xE735, Icons.Browser to 0xE774, Icons.Time to 0xE823, Icons.Edit to 0xE70F, Icons.Add to 0xE710, Icons.Delete to 0xE74D, Icons.Check to 0xE73E,
         Icons.Down to 0xE70D, Icons.Close to 0xE711, Icons.Filter to 0xE71C, Icons.Refresh to 0xE72C, Icons.Play to 0xE768, Icons.PlayArrow to 0xE768, Icons.Pause to 0xE769,
         Icons.Previous to 0xE892, Icons.Next to 0xE893, Icons.Sort to 0xE8CB, Icons.Forward to 0xEB9D, Icons.Subtitles to 0xE7F0, Icons.Loud to 0xE767, Icons.Silent to 0xE74F, Icons.Full to 0xE740, Icons.Small to 0xE73F,
-        Icons.Again to 0xE8EE, Icons.Heart to 0xEB52, Icons.HeartOutline to 0xEB51,
+        Icons.Again to 0xE8EE, Icons.Heart to 0xEB52, Icons.HeartOutline to 0xEB51, Icons.Incognito to 0xED1A, Icons.Offline to 0xF384, Icons.Logout to 0xF3B1,
     )
 }
 
@@ -394,12 +400,26 @@ fun FluentSidebar(state: AppState, width: Dp) {
         Spacer(Modifier.weight(1f))
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.onSurface.copy(alpha = 0.08f))
         val account = state.account
-        NavRow(account?.name ?: text(R.string.account_login), state.onOwnProfile, wide, {
-            if (account?.picture == null) NavIcon(Icons.Person, state.onOwnProfile)
-            else AsyncImage(picture(account.picture, 64, 64), null, Modifier.size(20.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-        }) { if (account == null) state.signIn() else state.openOwnProfile() }
-        NavRow(text(R.string.settings), state.inSettings, wide, { NavIcon(Icons.Settings, state.inSettings) }) { state.openSettings() }
+        Box {
+            NavRow(account?.name ?: text(R.string.account_login), state.onOwnProfile, wide, {
+                if (account?.picture == null && !state.incognito) NavIcon(Icons.Person, state.onOwnProfile) else AccountAvatar(account?.picture, state.incognito, 20.dp)
+            }) { if (account == null) state.signIn() else state.accountTrayOpen = true }
+            if (state.accountTrayOpen && account != null) Popup(remember(wide) { BesideAccount(wide) }, { state.accountTrayOpen = false }, PopupProperties(focusable = true)) {
+                AccountTray(
+                    state.incognito, state.offlineMode, { state.toggleMode(AppMode.INCOGNITO) }, { state.toggleMode(AppMode.OFFLINE) },
+                    { state.choose(Frame.ACCOUNT) }, { state.choose(Frame.SIGN_OUT) }, Modifier.width(WIDE - 16.dp), { state.choose(Frame.SETTINGS) },
+                )
+            }
+        }
+        // The tray leads there too, but only who is signed in has one.
+        if (account == null) NavRow(text(R.string.settings), state.inSettings, wide, { NavIcon(Icons.Settings, state.inSettings) }) { state.openSettings() }
     }
+}
+
+/** Above the account's row, or beside it where the sidebar is folded. */
+private class BesideAccount(private val wide: Boolean) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+        if (wide) IntOffset(anchorBounds.left, anchorBounds.top - popupContentSize.height) else IntOffset(anchorBounds.right, anchorBounds.bottom - popupContentSize.height)
 }
 
 /** In the sidebar's first row, which also moves the window. */
