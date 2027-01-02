@@ -339,13 +339,14 @@ class MacChrome private constructor(library: File) : Frame {
             return Linker.nativeLinker().downcallHandle(symbols.findOrThrow("editotsu_accent"), FunctionDescriptor.of(JAVA_INT)).invokeWithArguments() as Int
         }
 
-        /** "Reduce motion" in the system's accessibility settings. */
-        fun wantsLessMotion(): Boolean {
-            val symbols = SymbolLookup.libraryLookup((library() ?: return false).toPath(), Arena.global())
-            return Linker.nativeLinker()
-                .downcallHandle(symbols.findOrThrow("editotsu_less_motion"), FunctionDescriptor.of(JAVA_BOOLEAN))
-                .invokeWithArguments() as Boolean
+        private val displayReader by lazy {
+            library()?.let { lib ->
+                val symbols = SymbolLookup.libraryLookup(lib.toPath(), Arena.global())
+                Linker.nativeLinker().downcallHandle(symbols.findOrThrow("editotsu_display_preferences"), FunctionDescriptor.of(JAVA_INT))
+            }
         }
+
+        fun displayPreferences() = (displayReader?.invokeWithArguments() as? Int) ?: 0
 
         /** macOS Keychain backed by libMacChrome.dylib; null outside the bundled Mac app. */
         fun keychain(): SecretStore? {

@@ -142,7 +142,8 @@ private fun systemsColour() = if (Windows.here) Windows.accent() else MacChrome.
 internal fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
-    val calm = remember { MacChrome.wantsLessMotion() }
+    var display by remember { mutableStateOf(MacChrome.displayPreferences()) }
+    val calm = display and 1 != 0
     remember { systemsColour()?.let { systemColour = Color(it) } }
     remember {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {
@@ -288,8 +289,14 @@ internal fun ApplicationScope.Editotsu() {
         focus = LocalFocusManager.current
         // Whoever changes the Mac's colour comes back from its settings.
         val inFront = LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(chrome, inFront) {
+            if (chrome != null && inFront) while (true) {
+                display = MacChrome.displayPreferences()
+                delay(1200)
+            }
+        }
         LaunchedEffect(inFront) { withContext(Dispatchers.IO) { systemsColour() }?.let { systemColour = Color(it) } }
-        EditotsuTheme(state.look, mac = chrome != null, taste = state.taste) {
+        EditotsuTheme(state.look, mac = chrome != null, taste = state.taste, display = display) {
             Feed(state, chrome ?: titleBar.frame)
             val surface = if (LocalFluent.current) MaterialTheme.colorScheme.base else MaterialTheme.colorScheme.surface
             val words = MaterialTheme.colorScheme.onSurface
@@ -318,12 +325,12 @@ internal fun ApplicationScope.Editotsu() {
 private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: MacChrome) = MenuBar {
     fun command(key: Key, control: Boolean = false) = KeyShortcut(key, meta = true, ctrl = control)
     Menu("View") {
-        state.tabs.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { state.select(tab) } }
+        state.tabs.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { chrome.closeTray(); state.select(tab) } }
         Separator()
-        Item(text(R.string.refresh), shortcut = command(Key.R)) { state.refresh() }
+        Item(text(R.string.refresh), shortcut = command(Key.R)) { chrome.closeTray(); state.refresh() }
         Separator()
         val panel = state.panelHere
-        Item(if (panel != null && state.panel.isOpen(panel)) "Hide ${text(panel.label)}" else "Show ${panel?.let { text(it.label) } ?: "Side Panel"}", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { state.togglePanel() }
+        Item(if (panel != null && state.panel.isOpen(panel)) "Hide ${text(panel.label)}" else "Show ${panel?.let { text(it.label) } ?: "Side Panel"}", enabled = panel != null, shortcut = KeyShortcut(Key.I, meta = true, alt = true)) { chrome.closeTray(); state.togglePanel() }
         Separator()
         Item("Zoom In", shortcut = command(Key.Equals)) { state.zoomBy(1.1f) }
         Item("Zoom Out", shortcut = command(Key.Minus)) { state.zoomBy(1 / 1.1f) }
@@ -335,18 +342,18 @@ private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: 
         }
     }
     Menu("Go") {
-        Item(text(R.string.back), enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { state.back() }
-        Item(text(R.string.search), shortcut = command(Key.F)) { chrome.focusSearch() }
-        Item(text(R.string.browse_anime)) { state.browse(Kind.ANIME) }
-        Item(text(R.string.browse_manga)) { state.browse(Kind.MANGA) }
+        Item(text(R.string.back), enabled = state.opened.isNotEmpty(), shortcut = command(Key.LeftBracket)) { chrome.closeTray(); state.back() }
+        Item(text(R.string.search), shortcut = command(Key.F)) { chrome.closeTray(); chrome.focusSearch() }
+        Item(text(R.string.browse_anime)) { chrome.closeTray(); state.browse(Kind.ANIME) }
+        Item(text(R.string.browse_manga)) { chrome.closeTray(); state.browse(Kind.MANGA) }
     }
     Menu("Title") {
         val shown = state.opened.lastOrNull() as? Opened.Title
-        Item(text(R.string.cover_hold_edit), enabled = shown != null && state.account != null, shortcut = command(Key.E)) { state.editShown() }
+        Item(text(R.string.cover_hold_edit), enabled = shown != null && state.account != null, shortcut = command(Key.E)) { chrome.closeTray(); state.editShown() }
     }
     Menu("Account") {
-        if (state.account != null) state.accountActions().forEach { (name, _, act) -> Item(name) { act() } }
-        else Item(text(R.string.login_with_anilist)) { state.signIn() }
+        if (state.account != null) state.accountActions().forEach { (name, _, act) -> Item(name) { chrome.closeTray(); act() } }
+        else Item(text(R.string.login_with_anilist)) { chrome.closeTray(); state.signIn() }
     }
     Menu("Window") {
         Item("Minimize", shortcut = command(Key.M)) { place.isMinimized = true }

@@ -135,6 +135,7 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "mac-display") { macDisplayCheck(to); exitProcess(0) }
     if (args.getOrNull(2) == "storage") { storageCheck(File(args[1]), state) { n, w, h, body -> draw(n, w, h, frames = 24, content = body) }; exitProcess(0) }
     if (args.getOrNull(2) == "source-picker") { sourcePickerCheck(state) { n, w, h, body -> draw(n, w, h, frames = 18, content = body) }; exitProcess(0) }
     if (args.getOrNull(2) == "covers") {

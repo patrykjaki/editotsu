@@ -85,7 +85,7 @@ fun Modifier.glass(
     tint: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f),
 ): Modifier {
     // Only Apple's systems have glass. Elsewhere the same things are solid, with a thin edge.
-    if (!LocalMac.current) {
+    if (!LocalMac.current || LocalSolid.current) {
         val colors = MaterialTheme.colorScheme
         return clip(shape).background(tint.compositeOver(colors.surfaceContainerHigh)).border(1.dp, colors.outlineVariant, shape)
     }

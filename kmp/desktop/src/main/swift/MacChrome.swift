@@ -218,7 +218,7 @@ struct SidebarView: View {
         if out && !calm {
             refuses = item.id
             shake = 14
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.3)) { shake = 0 }
+            withAnimation(calm ? nil : .spring(response: 0.22, dampingFraction: 0.3)) { shake = 0 }
         }
         chrome.arranged(chrome.items.map(\.id))
     }
@@ -250,7 +250,7 @@ struct SidebarView: View {
         .frame(height: 28 * size)
         .background(.quaternary, in: .capsule)
         .overlay { Capsule().inset(by: -1.5).stroke(chrome.tint.opacity(0.7), lineWidth: 3).opacity(searching ? 1 : 0) }
-        .animation(.snappy(duration: 0.18), value: searching)
+        .animation(calm ? nil : .snappy(duration: 0.18), value: searching)
         .contentShape(.capsule)
         .onTapGesture { searching = true }
     }
@@ -296,6 +296,7 @@ struct SidebarView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
         .animation(calm ? nil : Self.room, value: active)
     }
 
@@ -359,6 +360,7 @@ struct SidebarView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(chrome.trayOpen ? .isSelected : [])
     }
 
     private func row(_ item: Chrome.Item) -> some View {
@@ -392,6 +394,7 @@ struct SidebarView: View {
 /// name needs, so that two seasons of one show can be told apart.
 @available(macOS 26.0, *)
 struct SuggestionsView: View {
+    @Environment(\.accessibilityReduceMotion) private var calm
     static let narrowest: CGFloat = 255, widest: CGFloat = 480, rowHeight: CGFloat = 24, edge: CGFloat = 5, room: CGFloat = 24
     let chrome = Chrome.shared
 
@@ -400,14 +403,14 @@ struct SuggestionsView: View {
         func long(_ words: String) -> CGFloat { (words as NSString).size(withAttributes: [.font: font]).width.rounded(.up) }
         // The symbol, the gaps and both edges on top of the words.
         let needed = Chrome.shared.suggestions.map { long($0.words) + ($0.detail.isEmpty ? 0 : long($0.detail) + 18) + 58 }.max() ?? 0
-        return min(max(needed, narrowest), widest)
+        return min(max(needed, narrowest), widest) * Chrome.shared.size
     }
 
     var body: some View {
         VStack(spacing: 0) {
             if chrome.offers {
                 VStack(spacing: 0) { ForEach(chrome.suggestions) { row($0) } }
-                    .padding(Self.edge)
+                    .padding(Self.edge * chrome.size)
                     .frame(width: Self.width)
                     // Nearly solid: the rows of the sidebar lie right under it.
                     .glassEffect(.regular.tint(Color(nsColor: .windowBackgroundColor).opacity(0.6)), in: .rect(cornerRadius: 12))
@@ -418,20 +421,20 @@ struct SuggestionsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(Self.room)
         .tint(chrome.tint)
-        .animation(.snappy(duration: 0.18), value: chrome.offers)
+        .animation(calm ? nil : .snappy(duration: 0.18), value: chrome.offers)
     }
 
     private func row(_ item: Chrome.Suggestion) -> some View {
         let marked = chrome.marked == item.id
         return Button { chrome.take(item.id) } label: {
-            HStack(spacing: 7) {
-                Image(systemName: item.symbol).font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 16)
-                Text(item.words).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 7 * chrome.size) {
+                Image(systemName: item.symbol).font(.system(size: 12 * chrome.size)).foregroundStyle(.secondary).frame(width: 16 * chrome.size)
+                Text(item.words).font(.system(size: 13 * chrome.size)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                if !item.detail.isEmpty { Text(item.detail).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize() }
+                if !item.detail.isEmpty { Text(item.detail).font(.system(size: 13 * chrome.size)).foregroundStyle(.secondary).fixedSize() }
             }
-            .padding(.horizontal, 10)
-            .frame(height: Self.rowHeight)
+            .padding(.horizontal, 10 * chrome.size)
+            .frame(height: Self.rowHeight * chrome.size)
             .background(marked ? AnyShapeStyle(chrome.tint.opacity(0.3)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
             .contentShape(.rect)
         }
@@ -501,7 +504,7 @@ struct PanelButton: View {
 public func panel(symbol: UnsafePointer<CChar>, label: UnsafePointer<CChar>) {
     guard #available(macOS 26.0, *) else { return }
     let symbol = String(cString: symbol), label = String(cString: label)
-    DispatchQueue.main.async { withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.panel = symbol }; if !label.isEmpty { Chrome.shared.panelLabel = label } }
+    DispatchQueue.main.async { withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .bouncy(duration: 0.4)) { Chrome.shared.panel = symbol }; if !label.isEmpty { Chrome.shared.panelLabel = label } }
 }
 
 /// A choice between a few views of the page, in the middle of the window's top bar as in Apple's Calendar.
@@ -514,6 +517,8 @@ public func panel(symbol: UnsafePointer<CChar>, label: UnsafePointer<CChar>) {
     weak var toolbar: NSToolbar?
     var pick: (Int32) -> Void = { _ in }
     private var control = NSSegmentedControl()
+    var spacer: NSLayoutConstraint?
+    var sidebarSpace: CGFloat { max(0, Chrome.shared.sidebarWidth * Chrome.shared.size - 100) }
 
     func show(_ labels: [String], selected: Int) {
         guard let toolbar else { return }
@@ -544,7 +549,8 @@ public func panel(symbol: UnsafePointer<CChar>, label: UnsafePointer<CChar>) {
         if id == Self.sidebar {
             let item = NSToolbarItem(itemIdentifier: id)
             let room = NSView()
-            room.widthAnchor.constraint(equalToConstant: 120).isActive = true
+            spacer = room.widthAnchor.constraint(equalToConstant: sidebarSpace)
+            spacer?.isActive = true
             room.heightAnchor.constraint(equalToConstant: 1).isActive = true
             item.view = room
             item.isBordered = false
@@ -823,7 +829,7 @@ public func items(items: UnsafePointer<CChar>) {
     let new = pages(String(cString: items))
     DispatchQueue.main.async {
         guard Chrome.shared.items.map(\.id) != new.map(\.id) else { return }
-        withAnimation(.spring(response: 0.29, dampingFraction: 0.86)) { Chrome.shared.items = new }
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.29, dampingFraction: 0.86)) { Chrome.shared.items = new }
     }
 }
 
@@ -886,7 +892,7 @@ public func attach(
             suggestions.sizingOptions = []
             suggestions.area = {
                 guard chrome.offers else { return .zero }
-                return CGSize(width: SuggestionsView.width, height: CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 2 * SuggestionsView.edge)
+                return CGSize(width: SuggestionsView.width, height: (CGFloat(chrome.suggestions.count) * SuggestionsView.rowHeight + 2 * SuggestionsView.edge) * chrome.size)
             }
             // Right under the search field, with room for the glass's shadow around it.
             let room = SuggestionsView.room, tall = SuggestionsView.rowHeight * 8 + 2 * SuggestionsView.edge + 2 * room, wide = SuggestionsView.widest + 2 * room
@@ -906,10 +912,10 @@ public func attach(
             chrome.overlays = [sidebar, suggestions, back, panel]
 
             /// Everything over the page at the size that fits the window, counted as the page does it.
-            func place() {
+            @MainActor func place() {
                 let all = frame.bounds.size
                 let size = min(max(min(all.width / usualWidth, all.height / usualHeight), leastSize), 1)
-                if chrome.size != size { chrome.size = size }
+                if chrome.size != size { chrome.size = size; TopBar.shared.spacer?.constant = TopBar.shared.sidebarSpace }
                 func put(_ view: NSView, x: CGFloat, top: CGFloat, width: CGFloat, height: CGFloat) {
                     view.frame = NSRect(x: x, y: frame.isFlipped ? top : all.height - top - height, width: width, height: height)
                 }
@@ -932,9 +938,9 @@ public func attach(
 public func update(selected: Int32, canGoBack: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async {
-        if Chrome.shared.selected != selected { withAnimation(.smooth(duration: 0.32)) { Chrome.shared.selected = selected } }
+        if Chrome.shared.selected != selected { withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .smooth(duration: 0.32)) { Chrome.shared.selected = selected } }
         if selected >= 0 { Chrome.shared.query = "" }
-        withAnimation(.bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .bouncy(duration: 0.4)) { Chrome.shared.canGoBack = canGoBack }
     }
 }
 
@@ -1047,7 +1053,12 @@ public func watching(on: Bool) {
         if told.isEmpty {
             told = [(NSWindow.willEnterFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, true)].map { name, fits in
                 NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { _ in
-                    MainActor.assumeIsolated { fits ? self.fit(window) : self.free(window) }
+                    MainActor.assumeIsolated {
+                        if fits {
+                            self.fit(window)
+                            if self.requestedFloat { self.float(true) }
+                        } else { self.free(window) }
+                    }
                 }
             }
         }
@@ -1055,9 +1066,11 @@ public func watching(on: Bool) {
     }
 
     private var large: (frame: NSRect, least: NSSize)?
+    private var requestedFloat = false
 
     /// Small, in the lower right corner and over everything else, also in other spaces.
     func float(_ on: Bool) {
+        requestedFloat = on
         guard let window = Chrome.shared.window, on != (large != nil), !window.styleMask.contains(.fullScreen) else { return }
         if on {
             large = (window.frame, window.minSize)
@@ -1287,4 +1300,13 @@ public func setMediaSession(
         cmdCenter.previousTrackCommand.isEnabled = canPrevious
         cmdCenter.changePlaybackPositionCommand.isEnabled = durationSec > 0
     }
+}
+
+
+@_cdecl("editotsu_display_preferences")
+public func displayPreferences() -> Int32 {
+    let workspace = NSWorkspace.shared
+    return (workspace.accessibilityDisplayShouldReduceMotion ? 1 : 0)
+        | (workspace.accessibilityDisplayShouldReduceTransparency ? 2 : 0)
+        | (workspace.accessibilityDisplayShouldIncreaseContrast ? 4 : 0)
 }

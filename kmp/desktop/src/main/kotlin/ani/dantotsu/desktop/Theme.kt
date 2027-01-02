@@ -170,17 +170,28 @@ fun Look.isDark() = if (mode == Look.AUTO) isSystemInDarkTheme() else mode == Lo
 val LocalMovingBanners = staticCompositionLocalOf { true }
 
 /** Whether controls look like those of macOS, not like Material's. */
+val LocalSolid = staticCompositionLocalOf { false }
 val LocalMac = staticCompositionLocalOf { false }
 
 /** The app's own colours everywhere, and its own letters for names and headings. */
 @Composable
-fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), content: @Composable () -> Unit) {
+fun EditotsuTheme(look: Look, mac: Boolean, fluent: Boolean = !mac, gtkFont: FontFamily? = null, taste: Taste = Taste.saved(), display: Int = 0, content: @Composable () -> Unit) {
     val dark = look.isDark()
     MaterialTheme(
-        remember(look, dark, systemColour, fluent, gtkFont) { colours(look.theme, dark, look.black, systemColour).let { if (fluent || gtkFont != null) it.calmer() else it } },
+        remember(look, dark, systemColour, fluent, gtkFont, display) {
+            val scheme = colours(look.theme, dark, look.black, systemColour)
+            when {
+                mac && display and 4 != 0 -> {
+                    val ink = if (dark) Color.White else Color.Black
+                    scheme.copy(onSurface = ink, onSurfaceVariant = ink, outline = ink, outlineVariant = ink.copy(alpha = 0.65f))
+                }
+                fluent || gtkFont != null -> scheme.calmer()
+                else -> scheme
+            }
+        },
         typography = remember(mac, fluent, gtkFont, taste.systemFont) {
             val own = if (gtkFont != null) quiet(gtkFont) else if (mac) macTypography else if (fluent) fluentTypography else typography(poppins)
             if (taste.systemFont) own else own.named()
         },
-    ) { CompositionLocalProvider(LocalMac provides mac, LocalFluent provides fluent, LocalTaste provides taste, LocalMovingBanners provides taste.movingBanners, content = content) }
+    ) { CompositionLocalProvider(LocalSolid provides (mac && display and 2 != 0), LocalMac provides mac, LocalFluent provides fluent, LocalTaste provides taste, LocalMovingBanners provides taste.movingBanners, content = content) }
 }
