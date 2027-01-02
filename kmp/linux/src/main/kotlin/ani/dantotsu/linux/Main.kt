@@ -52,11 +52,13 @@ fun main(args: Array<String>) {
     System.setProperty("java.awt.headless", "true")
     // Before the torrent library: it has a C++ library of its own inside, and Skia crashes if it gets that one instead of the system's.
     runCatching { SymbolLookup.libraryLookup("libstdc++.so.6", Arena.global()) }
-    startApp()
-    browse = { AppInfo.launchDefaultForUri(it, null) }
-
     // HANDLES_COMMAND_LINE keeps URL fragments (the part after # in OAuth callbacks), which HANDLES_OPEN drops.
     val app = Application(APP_ID, ApplicationFlags.HANDLES_COMMAND_LINE)
+    // A second start only hands its link to the app that runs. It must not open the same data as well.
+    runCatching { app.register(null) }.onFailure { it.printStackTrace() }
+    if (app.getIsRegistered() && app.getIsRemote()) exitProcess(app.run(arrayOf(APP_ID, *args)))
+    startApp()
+    browse = { AppInfo.launchDefaultForUri(it, null) }
     var session: Session? = null
 
     fun ensureOpen(plain: Boolean): Session = session ?: open(app, plain).also { session = it }
@@ -72,6 +74,8 @@ fun main(args: Array<String>) {
         // Login links carry the token in the fragment: never log or print them.
         if (link != null) active.state.follow(link)
         active.window.present()
+        // The second start waits for this. Without it that is until Java clears the command away.
+        cmd?.done()
         0
     }
     LinkHandler.register()
