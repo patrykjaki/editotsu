@@ -51,5 +51,8 @@
     <string name="desktop_stories_paused">Paused</string>
     <string name="desktop_alerts_muted_count">%1$d muted</string>
     <string name="desktop_open_thread">Open thread</string>
+    <string name="desktop_update_available">Update available</string>
+    <string name="desktop_update_install">Update and restart</string>
+    <string name="desktop_update_failed">Couldn\'t download the update. Check your connection and try again.</string>
     <string name="desktop_drag_sidebar">Drag pages in the sidebar (experimental)</string>
 </resources>

@@ -75,7 +75,6 @@ import ani.dantotsu.R
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.settings.AppMode
-import ani.dantotsu.okHttpClient
 import ani.dantotsu.settings.saving.HomeLayoutDefaults
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
@@ -83,12 +82,6 @@ import ani.dantotsu.settings.screens.PlayerScreen
 import ani.dantotsu.settings.screens.ReaderScreen
 import ani.dantotsu.snackString
 import coil3.compose.AsyncImage
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.awaitSuccess
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlin.math.roundToInt
 
 internal const val SYSTEM_NOTIFICATIONS_KEY = "desktop_system_notifications"
@@ -201,7 +194,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.DATA -> { StoragePart(state.downloads); SettingRows(DataHere) }
             Part.FAQ -> DesktopFaq()
             Part.CONTRIBUTORS -> ContributorList()
-            Part.ABOUT -> About()
+            Part.ABOUT -> About(state.updates)
         }
     }
 }
@@ -433,43 +426,30 @@ private val disclaimer = listOf(
 )
 
 @Composable
-private fun About() {
+private fun About(updates: Updates) {
     val browser = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
     var reading by remember { mutableStateOf(false) }
-    var checking by remember { mutableStateOf(false) }
-    var updateInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
-    val currentVersion = System.getProperty("jpackage.app-version") ?: "2.0.0"
     Group {
         Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
             Text("Editotsu", style = MaterialTheme.typography.headlineMedium)
-            Text(text(R.string.version_current, currentVersion), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(text(R.string.version_current, updates.current), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Divider()
         Line(text(R.string.check_app_updates_desc)) {
-            val found = updateInfo
+            val found = updates.found
             if (found != null) {
-                Capsule(found.first, true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { browser.openUri(found.second) }
+                Capsule(found.tag, true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { updates.show() }
             } else {
-                Capsule(text(if (checking) R.string.checking_for_update else R.string.extensions_menu_refresh), !checking) {
-                    checking = true
-                    scope.launch {
-                        val latest = withContext(Dispatchers.IO) {
-                            runCatching {
-                                val body = okHttpClient.newCall(GET("https://api.github.com/repos/patrykjaki/editotsu/releases?per_page=100")).awaitSuccess().use { it.body.string() }
-                                desktopUpdate(currentVersion, body)
-                            }
-                        }
-                        checking = false
-                        latest.fold(
-                            onSuccess = { update ->
-                                updateInfo = update
-                                if (update == null) snackString(text(R.string.no_update_found))
-                            },
-                            onFailure = { snackString(text(R.string.failed_to_load)) },
-                        )
-                    }
+                Capsule(text(if (updates.checking) R.string.checking_for_update else R.string.extensions_menu_refresh), !updates.checking) {
+                    updates.check({ snackString(text(R.string.failed_to_load)) }) { if (it == null) snackString(text(R.string.no_update_found)) else updates.show() }
                 }
+            }
+        }
+        if (updates.canInstall) {
+            Divider()
+            Line(text(R.string.check_app_updates)) {
+                var wanted by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.CheckUpdate)) }
+                Toggle(wanted) { wanted = it; PrefManager.setVal(PrefName.CheckUpdate, it) }
             }
         }
         Divider()

@@ -197,6 +197,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
         }
         state.preview?.let { QuickPreview(state, it) }
         if (state.confirmingSignOut) SignOutConfirmSheet(state)
+        state.updates.found?.let { if (state.updates.shown) UpdateSheet(state.updates, it) }
         if (state.listSyncOpen) ListSyncSheet(state, close = { state.listSyncOpen = false })
         state.editing?.let { media ->
             val known = state.details[media.id]

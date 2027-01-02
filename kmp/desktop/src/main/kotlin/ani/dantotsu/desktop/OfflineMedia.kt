@@ -85,7 +85,7 @@ internal fun Downloads.manga(list: ChapterList, chapter: MangaChapter) {
         pages.forEachIndexed { index, image ->
             currentCoroutineContext().ensureActive()
             checkSource()
-            progress("Page ${index + 1} of ${pages.size}")
+            progress("Page ${index + 1} of ${pages.size}", index.toFloat() / pages.size)
             val data = checkNotNull(list.titles.loadPage(image) { it.takeIf(::isPicture) })
             checkSource()
             folder.resolve("$index").writeBytes(data)
@@ -96,7 +96,7 @@ internal fun Downloads.manga(list: ChapterList, chapter: MangaChapter) {
     else enqueue(info, DownloadArt(list.media), transfer)
 }
 
-private suspend fun saveMangaFromRecipe(recipe: QueueRecipe.MangaChapter, folder: File, progress: (String) -> Unit): Int {
+private suspend fun saveMangaFromRecipe(recipe: QueueRecipe.MangaChapter, folder: File, progress: Progress): Int {
     if (Extensions.manga.value.isEmpty()) withTimeoutOrNull(15_000) { Extensions.manga.first { it.isNotEmpty() } }
     val index = MangaSources.names.indexOfFirst { it == recipe.sourceName }
     check(index >= 0) { "Manga source ${recipe.sourceName} not available" }
@@ -112,7 +112,7 @@ private suspend fun saveMangaFromRecipe(recipe: QueueRecipe.MangaChapter, folder
     val httpSource = (parser as? DynamicMangaParser)?.let { it.extension.sources.getOrNull(it.sourceLanguage) as? HttpSource }
     pages.forEachIndexed { i, image ->
         currentCoroutineContext().ensureActive()
-        progress("Page ${i + 1} of ${pages.size}")
+        progress("Page ${i + 1} of ${pages.size}", i.toFloat() / pages.size)
         val data = loadMangaPage(image, httpSource)
         folder.resolve("$i").writeBytes(checkNotNull(data?.takeIf(::isPicture)))
     }
@@ -141,7 +141,7 @@ internal fun Downloads.novel(list: NovelList, chapter: ShowResponse) {
     else enqueue(info, DownloadArt(list.media), transfer)
 }
 
-private suspend fun saveNovelFromRecipe(recipe: QueueRecipe.NovelChapter, folder: File, progress: (String) -> Unit): Int {
+private suspend fun saveNovelFromRecipe(recipe: QueueRecipe.NovelChapter, folder: File, progress: Progress): Int {
     if (Extensions.novels.value.isEmpty()) withTimeoutOrNull(15_000) { Extensions.novels.first { it.isNotEmpty() } }
     val index = NovelSources.names.indexOfFirst { it == recipe.sourceName }
     check(index >= 0) { "Novel source ${recipe.sourceName} not available" }
@@ -154,14 +154,14 @@ private suspend fun saveNovelFromRecipe(recipe: QueueRecipe.NovelChapter, folder
     }
 }
 
-internal suspend fun saveNovel(folder: File, html: String, progress: (String) -> Unit, picture: suspend (String) -> ByteArray?): Int {
+internal suspend fun saveNovel(folder: File, html: String, progress: Progress, picture: suspend (String) -> ByteArray?): Int {
     val parts = BookText.of(html).parts
     require(parts.isNotEmpty())
     folder.resolve("0").writeText(html)
     val pictures = parts.filterIsInstance<BookPart.Picture>().map { it.address }.distinct()
     pictures.forEachIndexed { index, address ->
         currentCoroutineContext().ensureActive()
-        progress("Illustration ${index + 1} of ${pictures.size}")
+        progress("Illustration ${index + 1} of ${pictures.size}", index.toFloat() / pictures.size)
         folder.resolve("${index + 1}").writeBytes(checkNotNull(picture(address)?.takeIf(::isPicture)))
     }
     return pictures.size + 1
@@ -295,7 +295,7 @@ internal suspend fun saveExternalTracks(
     folder: File,
     subtitles: List<SubSpec>,
     audio: List<AudioSpec>,
-    progress: (String) -> Unit = {},
+    progress: Progress = { _, _ -> },
 ): SavedTracks {
     val savedSubs = mutableListOf<SavedSubtitle>()
     subtitles.forEachIndexed { index, sub ->
@@ -316,7 +316,8 @@ internal suspend fun saveExternalTracks(
     val savedAudio = mutableListOf<SavedAudio>()
     audio.forEachIndexed { index, track ->
         currentCoroutineContext().ensureActive()
-        progress("Audio ${index + 1} of ${audio.size}")
+        // The video itself is there already.
+        progress("Audio ${index + 1} of ${audio.size}", 1f)
         val ext = audioExtension(track.link.url)
         val fileName = "audio-$index.$ext"
         val dest = folder.resolve(fileName)
@@ -383,7 +384,7 @@ private fun audioExtension(url: String): String {
     return listOf("m4a", "aac", "ogg", "opus", "mp3", "mka", "webm", "flac", "mp4").firstOrNull { clean.endsWith(".$it") } ?: "mka"
 }
 
-internal suspend fun saveMedia(file: File, link: FileUrl, progress: (String) -> Unit, ogg: Boolean = false) {
+internal suspend fun saveMedia(file: File, link: FileUrl, progress: Progress, ogg: Boolean = false) {
     val request = Request.Builder().url(link.url).apply { link.headers.forEach { (key, value) -> header(key, value) } }.build()
     Injekt.get<NetworkHelper>().client.newCall(request).awaitSuccess().use { response ->
         require(response.code == 200)
@@ -403,7 +404,9 @@ internal suspend fun saveMedia(file: File, link: FileUrl, progress: (String) -> 
                 if (count < 0) break
                 out.write(buffer, 0, count)
                 total += count
-                if (total % 1048576 < count) progress(if (length > 0) "${100 * total / length}%" else "${total / 1048576} MB")
+                if (total % 1048576 < count) {
+                    if (length > 0) progress("${100 * total / length}%", total.toFloat() / length) else progress("${total / 1048576} MB", null)
+                }
             }
         }
         require(total > 12 && (length < 0 || total == length))

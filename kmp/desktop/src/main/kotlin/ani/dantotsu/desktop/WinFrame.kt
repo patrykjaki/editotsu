@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import ani.dantotsu.R
 import ani.dantotsu.media.anime.WatchedEpisode
+import ani.dantotsu.settings.saving.PrefManager
 import java.awt.Component
 import java.awt.Container
 import java.awt.EventQueue
@@ -44,10 +45,10 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT, UNWANTED }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU, PULL }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU, PULL, CONTINUE, PROGRESS }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -116,13 +117,14 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
                 send(Order.ROW_MENU, text = actions.joinToString("\n") { (name, symbol) -> "${symbols[symbol] ?: 0xE7C3}\t$name" })
             }
             Word.ROW_ACT -> actions.getOrNull(number)?.third?.invoke()
+            Word.UNWANTED -> PrefManager.setCustomVal(UNWANTED, unwanted + text.split(','))
         }
     }
 
     /** One of the app's own keys, pressed while the sidebar had the keyboard: the page gets it as if it had been pressed there. */
     private fun press(key: Int) {
         val page = window.mostRecentFocusOwner ?: return
-        val held = when (key) { KeyEvent.VK_ESCAPE -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
+        val held = when (key) { KeyEvent.VK_ESCAPE, KeyEvent.VK_F5 -> 0; KeyEvent.VK_LEFT -> InputEvent.ALT_DOWN_MASK; else -> InputEvent.CTRL_DOWN_MASK }
         KeyboardFocusManager.getCurrentKeyboardFocusManager().redispatchEvent(page, KeyEvent(page, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), held, punctuation[key] ?: key, KeyEvent.CHAR_UNDEFINED))
     }
 
@@ -191,14 +193,28 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         send(Order.FOOTER, if (account != null) 1 else 0, "\n" + rows.joinToString("\n"))
     }
 
-    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
+    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0) + (if (rescue) 4 else 0))
 
     override fun trayLabels(incognito: String, rescue: String, offline: String, profile: String, signOut: String) =
-        send(Order.TRAY, text = listOf(incognito, offline, profile, signOut).joinToString("\n"))
+        send(Order.TRAY, text = listOf(incognito, rescue, offline, profile, signOut).joinToString("\n"))
 
     private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"
 
     override fun count(tab: Tab, number: Int) = send(Order.COUNT, tab.ordinal, "$number")
+
+    /** What somebody took out of the menu of the taskbar's icon: Windows wants it to stay away. */
+    private val unwanted get() = PrefManager.getCustomVal<Set<String>>(UNWANTED, emptySet())
+
+    override fun continuing(row: HomeRow) {
+        val ids = row.media.map { "${it.id}" }.toSet()
+        // No longer watched, a title may come back some day.
+        if (ids.isNotEmpty() && !ids.containsAll(unwanted)) PrefManager.setCustomVal(UNWANTED, unwanted intersect ids)
+        val titles = row.media.filterNot { "${it.id}" in unwanted }.take(CONTINUED)
+        send(Order.CONTINUE, text = if (titles.isEmpty()) "" else (listOf(row.heading) + titles.map { "$TITLE_LINK${it.id}\t${it.userPreferredName.replace(Regex("\\s+"), " ")}" }).joinToString("\n"))
+    }
+
+    /** In thousandths, and -1 for none. */
+    override fun downloading(part: Float?) = send(Order.PROGRESS, part?.let { (it * 1000).toInt() } ?: -1)
 
     override fun update(selected: Int, canGoBack: Boolean) {
         marked = if (selected != -1) selected else if (state.inSettings) Frame.SETTINGS else Tab.SEARCH.ordinal
@@ -241,6 +257,11 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     companion object {
         /** Whether the program around Java has a sidebar to give. */
         val offered get() = System.getProperty("editotsu.frame.open") != null
+
+        private const val UNWANTED = "taskbar_unwanted"
+
+        /** As many as Windows shows, unless somebody told it otherwise. */
+        private const val CONTINUED = 10
 
         /** Windows' numbers of these keys are not Java's. */
         private val punctuation = mapOf(188 to KeyEvent.VK_COMMA, 187 to KeyEvent.VK_EQUALS, 189 to KeyEvent.VK_MINUS, 219 to KeyEvent.VK_OPEN_BRACKET)

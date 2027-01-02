@@ -113,6 +113,18 @@ try {
     $app = Start-App
     Check 'it starts again' (-not $app.HasExited -and $app.MainWindowHandle -ne 0)
 
+    '== updating as the app does it'
+    $env:EDITOTSU_FOLDER = $folder
+    Check 'the installer ends well, without a question' ((Run $newer '/UPDATE') -eq 0)
+    $env:EDITOTSU_FOLDER = $null
+    Check 'the app was closed' $app.HasExited
+    Check "somebody's own file stays" (Test-Path "$folder\mine.txt")
+    Check 'settings stay' (Test-Path "$env:APPDATA\Editotsu\mine.txt")
+    foreach ($i in 1..60) { $app = Get-Process Editotsu -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$folder\Editotsu.exe" -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($app) { break }; Start-Sleep 1 }
+    Check 'the new one opens by itself' ([bool]$app)
+    $null = $app.Handle
+    Start-Sleep 8
+
     '== removing while it is open'
     $null = Run "$folder\Uninstall.exe" '/S'
     foreach ($i in 1..120) { if (-not (Test-Path $listed)) { break }; Start-Sleep -Milliseconds 500 }
