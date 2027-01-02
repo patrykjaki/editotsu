@@ -17,5 +17,5 @@ fun AppState.pageKey(event: KeyEvent): Boolean {
         }
         if (command && event.key == Key.Z && bulk.undo()) return true
     }
-    return watching?.playerKey(event, this) == true || reading?.readerKey(event, this) == true || novel?.readerKey(event, this) == true
+    return watching?.playerKey(event, this) == true || reading?.readerKey(event, this) == true || novel?.readerKey(event, this) == true || songPlayer.key(event)
 }

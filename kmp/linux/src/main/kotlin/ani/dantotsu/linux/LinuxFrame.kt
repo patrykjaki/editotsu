@@ -63,6 +63,7 @@ private fun Tab.drawable(): String = when (this) {
     Tab.ANIME -> "ic_round_movie_filter_24"
     Tab.MANGA -> "ic_round_import_contacts_24"
     Tab.CALENDAR -> "ic_round_calendar_today_24"
+    Tab.SONGS -> "ic_round_audiotrack_24"
     Tab.ANIME_LIST -> "ic_round_playlist_play_24"
     Tab.MANGA_LIST -> "ic_round_view_list_24"
     Tab.FEED -> "ic_round_comment_24"

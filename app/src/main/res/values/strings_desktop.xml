@@ -27,4 +27,5 @@
     <string name="desktop_storage_failed">Could not complete the action. Check the folder and active downloads.</string>
     <string name="desktop_storage_done">Downloads removed</string>
     <string name="desktop_purge_warning">This cancels matching transfers and permanently deletes their saved copies. Unverified folders stay untouched.</string>
+    <string name="desktop_song_radio">Radio</string>
 </resources>

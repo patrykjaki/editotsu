@@ -158,6 +158,7 @@ val Tab.icon: ImageVector
         Tab.ANIME -> Icons.Anime
         Tab.MANGA -> Icons.Manga
         Tab.CALENDAR -> Icons.Calendar
+        Tab.SONGS -> Icons.Sound
         Tab.SEARCH -> Icons.Search
     }
 
@@ -172,6 +173,7 @@ val Tab.drawing: String
         Tab.ANIME -> "clapper"
         Tab.MANGA -> "book"
         Tab.CALENDAR -> "calendar"
+        Tab.SONGS -> "note"
         Tab.SEARCH -> ""
     }
 
@@ -186,5 +188,6 @@ val Tab.symbol: String
         Tab.ANIME -> "movieclapper"
         Tab.MANGA -> "book"
         Tab.CALENDAR -> "calendar"
+        Tab.SONGS -> "music.note"
         Tab.SEARCH -> "magnifyingglass"
     }

@@ -143,6 +143,7 @@ fun AppState.follow(link: String) {
 fun AppState.leave(): Boolean {
     if (confirmingSignOut) { confirmingSignOut = false; return true }
     if (accountTrayOpen) { accountTrayOpen = false; return true }
+    if (songPlayer.expanded) { songPlayer.expanded = false; return true }
     return stopSuggesting() || panel.leave() || back()
 }
 

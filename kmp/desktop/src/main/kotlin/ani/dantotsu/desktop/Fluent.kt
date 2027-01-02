@@ -179,6 +179,7 @@ private val glyphs by lazy {
         Icons.Down to 0xE70D, Icons.Close to 0xE711, Icons.Filter to 0xE71C, Icons.Refresh to 0xE72C, Icons.Play to 0xE768, Icons.PlayArrow to 0xE768, Icons.Pause to 0xE769,
         Icons.Previous to 0xE892, Icons.Next to 0xE893, Icons.Sort to 0xE8CB, Icons.Forward to 0xEB9D, Icons.Subtitles to 0xE7F0, Icons.Loud to 0xE767, Icons.Silent to 0xE74F, Icons.Full to 0xE740, Icons.Small to 0xE73F,
         Icons.Again to 0xE8EE, Icons.Heart to 0xEB52, Icons.HeartOutline to 0xEB51, Icons.Incognito to 0xED1A, Icons.Offline to 0xF384, Icons.Logout to 0xF3B1,
+        Icons.Sound to 0xE8D6, Icons.Shuffle to 0xE8B1, Icons.Download to 0xE896,
     )
 }
 
@@ -357,7 +358,7 @@ fun Modifier.fluentPage(alone: Boolean): Modifier {
     }
 }
 
-private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR), listOf(Tab.ANIME_LIST, Tab.MANGA_LIST), listOf(Tab.FEED, Tab.ALERTS))
+private val groups = listOf(listOf(Tab.HOME, Tab.ANIME, Tab.MANGA, Tab.CALENDAR, Tab.SONGS), listOf(Tab.ANIME_LIST, Tab.MANGA_LIST), listOf(Tab.FEED, Tab.ALERTS))
 
 /** Where a new group begins. Once somebody has put the pages into their own order there are none. */
 private val breaks = groups.runningFold(0) { at, group -> at + group.size }.drop(1)

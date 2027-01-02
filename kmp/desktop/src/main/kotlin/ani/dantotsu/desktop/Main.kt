@@ -120,7 +120,7 @@ private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
 
 /** One key per page, in the order of the sidebar. */
-private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight)
+private val numbers = listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
 
 private val storeIcon by lazy { Image.makeFromEncoded(checkNotNull(Windows::class.java.getResourceAsStream("/ic_launcher-playstore.png")) { "no icon" }.use { it.readBytes() }) }
 
@@ -337,7 +337,7 @@ internal fun ApplicationScope.Editotsu() {
 private fun FrameWindowScope.Menus(state: AppState, place: WindowState, chrome: MacChrome) = MenuBar {
     fun command(key: Key, control: Boolean = false) = KeyShortcut(key, meta = true, ctrl = control)
     Menu("View") {
-        state.tabs.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = command(numbers[index])) { chrome.closeTray(); state.select(tab) } }
+        state.tabs.forEachIndexed { index, tab -> Item(text(tab.label), shortcut = numbers.getOrNull(index)?.let { command(it) }) { chrome.closeTray(); state.select(tab) } }
         Separator()
         Item(text(R.string.refresh), shortcut = command(Key.R)) { chrome.closeTray(); state.refresh() }
         Separator()

@@ -63,6 +63,7 @@ struct IconDrawing: View, Animatable {
         case "clapper": clapper(pen)
         case "book": book(pen)
         case "calendar": calendar(pen)
+        case "note": note(pen)
         case "cards": cards(pen)
         case "shelf": shelf(pen)
         case "bubbles": bubbles(pen)
@@ -155,6 +156,21 @@ struct IconDrawing: View, Animatable {
             for x in [8.0, 16.0] { pen.stick([(x, 3 + 1.2 * push), (x, 6.6 + 1.2 * push)], still: push == 0) }
             for (index, day) in [(8.0, 13.2), (12.0, 13.2), (16.0, 13.2), (8.0, 17.0), (12.0, 17.0)].enumerated() {
                 pen.dot(pen.on(day.0), pen.on(day.1), 1.1 * (1 - 0.6 * self.push(after: 0.05 + 0.045 * Double(index))))
+            }
+        }
+    }
+
+    /// Bounces to a beat and springs back.
+    private func note(_ pen: Pen) {
+        let bounce = push(), follow = push(after: 0.09)
+        pen.scaled(1 + 0.05 * follow, 1 - 0.12 * follow, around: (12, 19.6)) { pen in
+            pen.turned(-7 * bounce, around: (12, 18)) { pen in
+                let lx = pen.on(9.8), rx = pen.on(18.6)
+                pen.stick([(lx, 17.0), (lx, 6.2)], still: bounce == 0)
+                pen.stick([(rx, 15.2), (rx, 4.4)], still: bounce == 0)
+                pen.body(pen.corners([(9.8, 6.2), (18.6, 4.4), (18.6, 7.4), (9.8, 9.2)], round: 0.8))
+                pen.body(Path(ellipseIn: CGRect(x: lx - 5.2, y: 15.2, width: 5.4, height: 4.2)))
+                pen.body(Path(ellipseIn: CGRect(x: rx - 5.2, y: 13.4, width: 5.4, height: 4.2)))
             }
         }
     }

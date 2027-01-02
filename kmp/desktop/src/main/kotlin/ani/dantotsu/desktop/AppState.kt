@@ -110,6 +110,7 @@ enum class Tab(val label: Int, val kind: Kind? = null, val list: Kind? = null) {
     ANIME(R.string.anime, Kind.ANIME),
     MANGA(R.string.manga, Kind.MANGA),
     CALENDAR(R.string.release_calendar),
+    SONGS(R.string.nav_themes),
     ANIME_LIST(R.string.anime_list, list = Kind.ANIME),
     MANGA_LIST(R.string.manga_list, list = Kind.MANGA),
     FEED(R.string.feed),
@@ -388,6 +389,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     fun watch(media: Media, episode: String, given: Stream? = null) {
         if (!Mpv.isThere) return snackString("mpv isn't installed")
+        songPlayer.stop()
         watching?.close()
         fullBefore = fullScreen
         // Another file of the same torrent is the same title with another episode.
@@ -408,6 +410,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         private set
 
     internal val downloads by lazy { Downloads(scope, downloadFolder ?: configuredDownloadsRoot()) }
+    internal val songPlayer = SongPlayer(scope) { downloads }
 
     fun read(media: Media, chapter: MangaChapter, saved: List<MangaChapter>? = null) {
         reading?.close()
@@ -460,6 +463,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     /** Before the app ends: everything remembers how far one was. */
     fun closeAll() {
         bulk.cancel()
+        songPlayer.stop()
         watching?.close()
         reading?.close()
         novel?.close()

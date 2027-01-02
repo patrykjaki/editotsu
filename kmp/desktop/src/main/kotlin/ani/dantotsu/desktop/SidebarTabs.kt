@@ -31,7 +31,7 @@ object SidebarTabs {
 
     /** The phone's numbers for the pages it has as well, so that a backup opens the same one on both. */
     private val numbers = mapOf(
-        Tab.ANIME to 0, Tab.HOME to 1, Tab.MANGA to 2, Tab.CALENDAR to 5, Tab.FEED to 7, Tab.ALERTS to 8, Tab.ANIME_LIST to 101, Tab.MANGA_LIST to 102,
+        Tab.ANIME to 0, Tab.HOME to 1, Tab.MANGA to 2, Tab.CALENDAR to 5, Tab.SONGS to 6, Tab.FEED to 7, Tab.ALERTS to 8, Tab.ANIME_LIST to 101, Tab.MANGA_LIST to 102,
     )
 
     /** The page the app opens on; Home while the chosen one isn't in the sidebar. */

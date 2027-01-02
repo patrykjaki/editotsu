@@ -1,12 +1,15 @@
 ani/dantotsu/GenreAge.kt
 ani/dantotsu/Network.kt
 ani/dantotsu/animethemes/AnimeThemeVideoSelector.kt
+ani/dantotsu/animethemes/AnimeThemes.kt
 ani/dantotsu/animethemes/AnimeThemesApi.kt
 ani/dantotsu/animethemes/AnimeThemesModels.kt
 ani/dantotsu/animethemes/AnimeThemesRepository.kt
+ani/dantotsu/animethemes/ThemeArtworkResolver.kt
 ani/dantotsu/animethemes/ThemeDownloadNames.kt
 ani/dantotsu/animethemes/ThemeFavourites.kt
 ani/dantotsu/animethemes/ThemeQueue.kt
+ani/dantotsu/animethemes/ThemeRadio.kt
 ani/dantotsu/animethemes/ThemeReach.kt
 ani/dantotsu/animethemes/ThemeTags.kt
 ani/dantotsu/cloudstream/CloudstreamModels.kt

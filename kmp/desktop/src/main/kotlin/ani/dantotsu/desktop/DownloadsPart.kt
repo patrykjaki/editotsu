@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.animethemes.ThemeQueue
 import ani.dantotsu.settings.data.formatStorageSize
 import ani.dantotsu.snackString
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +42,7 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
     val library by manager.library.collectAsState()
     val scope = rememberCoroutineScope()
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
-    val player = remember(scope) { SongPlayer(scope) }
-    DisposableEffect(player) { onDispose { player.stop() } }
+    val player = state.songPlayer
     var filter by remember { mutableStateOf<Medium?>(null) }
     var removing by remember { mutableStateOf<Saved?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -88,7 +88,7 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                     Round(Icons.Tiles, text(R.string.grid_view), grid) { grid = true; PrefManager.setVal(PrefName.OfflineView, 1) }
                 }
             }
-            if (player.playing != null) item("playing") { SongControls(player) }
+            if (player.playing != null && !player.audioOnly && !player.expanded) item("playing") { SongControls(player) }
             library.problem?.let { item { Text(it, color = colors.error) } }
             if (library.queue.isNotEmpty()) item { Text(text(R.string.download_queue_header), style = MaterialTheme.typography.titleLarge) }
             items(library.queue) { pending ->
@@ -118,7 +118,15 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                             val info = copies.first().info
                             val key = info.kind to info.mediaId
                             Box(Modifier.weight(1f)) {
-                                ActionMenu({ listOf(Triple(text(R.string.downloads_delete_title), "trash") { deleting = copies }) }) {
+                                val canOpenSongTitle = info.kind == Medium.Song && info.mediaId > 0 && (!state.offlineMode || state.details[info.mediaId] is Load.Done)
+                                ActionMenu({
+                                    listOfNotNull(
+                                        if (canOpenSongTitle) Triple(text(R.string.themes_open_show), "arrow.up.forward.square") {
+                                            state.openTitle(info.mediaId, "download-song-${info.mediaId}")
+                                        } else null,
+                                        Triple(text(R.string.downloads_delete_title), "trash") { deleting = copies },
+                                    )
+                                }) {
                                     DownloadTitle(copies, grid, selected == key) { selected = if (selected == key) null else key }
                                 }
                             }
@@ -133,24 +141,35 @@ internal fun DownloadsPart(state: AppState, place: Modifier, heading: @Composabl
                     val label = if (info.kind != Medium.Song) source else text(if (source == "AUDIO") R.string.theme_status_audio else R.string.video)
                     if (label.isNotBlank()) item { Text(label, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
                     items(group, key = { it.folder.name }) { copy ->
+                        val localSong = remember(copy) { if (info.kind == Medium.Song) copy.localSong() else null }
+                        val canOpenShow = info.kind == Medium.Song && info.mediaId > 0 && (!state.offlineMode || state.details[info.mediaId] is Load.Done)
                         Group {
                             Row(Modifier.padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(copy.info.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(formatStorageSize(copy.bytes), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    val detail = if (localSong != null) listOfNotNull(
+                                        localSong.artist.takeIf { it.isNotBlank() },
+                                        ThemeQueue.episodesLabel(localSong.episodes),
+                                        formatStorageSize(copy.bytes),
+                                    ).joinToString(" · ") else formatStorageSize(copy.bytes)
+                                    Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (removing == copy) {
                                     Capsule(text(R.string.delete), true, colors.errorContainer, colors.onErrorContainer) { removing = null; manager.delete(copy) }
                                     Round(Icons.Close, text(R.string.cancel)) { removing = null }
                                 } else {
+                                    if (canOpenShow) {
+                                        Round(Icons.Browser, text(R.string.themes_open_show)) {
+                                            state.openTitle(info.mediaId, "download-song-${info.mediaId}")
+                                        }
+                                    }
                                     val playable = info.kind == Medium.Anime || info.kind == Medium.Song
                                     Round(if (playable) Icons.Play else Icons.Manga, text(if (playable) R.string.theme_play else R.string.read)) {
                                         scope.launch {
                                             if (!withContext(Dispatchers.IO) { copy.intact() }) snackString("Incomplete copy. Delete and download again.")
                                             else if (info.kind == Medium.Song) {
                                                 player.audioOnly = source == "AUDIO"
-                                                player.start(group.map(Saved::localSong), group.indexOf(copy))
-                                                list.scrollToItem(2)
+                                                player.start(group.map(Saved::localSong), group.indexOf(copy), title = info.title)
                                             } else {
                                                 player.stop()
                                                 state.openCopy(copy, group)

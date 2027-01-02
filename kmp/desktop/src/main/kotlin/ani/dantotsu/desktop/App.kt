@@ -139,6 +139,7 @@ fun App(state: AppState, systemSidebar: Boolean) {
 private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, wide: Boolean) = Surface(modifier.fillMaxSize().noticesKeys(), color = MaterialTheme.colorScheme.surface) { Shrinks {
     val fluent = LocalFluent.current
     val calm = LocalCalm.current
+    SongMediaSession(state)
     Box { Zooms(state.zoom) {
         Glow(state.artwork)
         GlassGround(state.artwork)
@@ -210,8 +211,11 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
             }
             FirstStartSheet(state, dismiss)
         }
+        val barStart = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH
+        val songBarVisible = !state.alone && state.songPlayer.active
+        SongBar(state, Modifier.align(Alignment.BottomCenter).padding(start = barStart))
         if (state.bulk.pending.isNotEmpty()) {
-            Surface(Modifier.align(Alignment.BottomCenter).padding(20.dp), shape = cardShape(20.dp),
+            Surface(Modifier.align(Alignment.BottomCenter).padding(start = barStart, bottom = if (songBarVisible) 96.dp else 20.dp, top = 20.dp, end = 20.dp), shape = cardShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                     Text("${text(R.string.update_progress)}  +1 × ${state.bulk.pending.size}")
@@ -221,7 +225,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
         }
         val snackbars = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { messages.collect { snackbars.showSnackbar(it) } }
-        if (state.bulk.pending.isEmpty()) SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = if (fluent || LocalHeaderAbove.current) 0.dp else SIDEBAR_WIDTH).widthIn(max = 480.dp))
+        if (state.bulk.pending.isEmpty()) SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter).padding(start = barStart, bottom = if (songBarVisible) 84.dp else 0.dp).widthIn(max = 480.dp))
     }
 } }
 
@@ -232,6 +236,7 @@ private fun TabPage(state: AppState, tab: Tab, ownField: Boolean) = when (tab) {
         Loaded(state.rows[kind], { state.loadRows(kind) }, waiting = { WaitingRows() }) { BrowsePage(kind, it, state) }
     }
     Tab.CALENDAR -> CalendarPage(state)
+    Tab.SONGS -> SongsPage(state)
     Tab.HOME -> HomePage(state)
     Tab.ANIME_LIST, Tab.MANGA_LIST -> ListPage(checkNotNull(tab.list), state)
     Tab.FEED -> FeedPage(state)

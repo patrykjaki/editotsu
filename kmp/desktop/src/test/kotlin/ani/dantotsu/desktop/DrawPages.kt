@@ -150,6 +150,7 @@ fun main(args: Array<String>) {
         accountPanelPreview(to, File(args[1]), state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "songs-page") { songsPageCheck(to, File(args[1]), state); exitProcess(0) }
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {

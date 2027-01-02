@@ -120,7 +120,7 @@ private fun Page(state: AppState, opened: Opened.Title) {
         val episodes = if (full != null && section == Section.EPISODES) rememberEpisodes(full, state, maxWidth - pageStart - pageEnd) else null
         val novel = if (full != null && section == Section.CHAPTERS && media.isNovel) rememberNovel(full, state, maxWidth - pageStart - pageEnd) else null
         val chapters = if (full != null && section == Section.CHAPTERS && !media.isNovel) rememberChapters(full, state, maxWidth - pageStart - pageEnd) else null
-        val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads) else null
+        val songsState = if (full != null && section == Section.SONGS) rememberSongs(full, state.downloads, state.songPlayer) else null
         val forumPages = if (full != null && section == Section.FORUM) rememberForum(full.id) else null
         val reviewPages = if (full != null && section == Section.REVIEWS) rememberReviews(full) else null
         val commentsState = if (full != null && section == Section.COMMENTS) rememberComments(full) else null
