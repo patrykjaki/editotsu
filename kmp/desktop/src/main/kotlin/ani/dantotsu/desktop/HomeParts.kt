@@ -83,7 +83,7 @@ private fun ContinueCard(media: Media, open: Open, play: Open?, modifier: Modifi
     val name = "continue ${media.id}"
     TitleMenu(media, { open(media, name) }) {
         if (point == null) HoverCard(media, mouse)
-        Box(modifier.lifts(mouse).aspectRatio(WIDE).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
+        Box(modifier.previewCover(media, mouse) { open(media, name) }.lifts(mouse).aspectRatio(WIDE).clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             AsyncImage(picture(media.banner ?: media.cover, 900, 506), null, Modifier.fillMaxSize().travels(name), contentScale = ContentScale.Crop)
             // White on a dark foot in every theme, as it lies on a picture.
             Column(

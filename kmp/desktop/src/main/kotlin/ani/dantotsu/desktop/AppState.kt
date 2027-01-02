@@ -511,6 +511,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     }
 
     /** The title whose list editor is open. */
+    internal var pointedCover: PreviewTarget? = null
+    internal var preview by mutableStateOf<PreviewTarget?>(null)
     var editing by mutableStateOf<Media?>(null)
 
     /** Nothing about the list is guessed: the editor comes once the title's own facts are there. */

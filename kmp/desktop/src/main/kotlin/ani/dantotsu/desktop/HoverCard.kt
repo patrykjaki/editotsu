@@ -95,7 +95,7 @@ fun HoverCard(media: Media, mouse: InteractionSource) {
         shown = over || within
     }
     val leaves = LocalPage.current?.transition?.targetState == EnterExitState.PostExit
-    if (!shown || leaves) return
+    if (!shown || leaves || state.preview != null) return
     val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
     Popup(remember(gap) { Beside(gap) }) {
         val calm = LocalCalm.current

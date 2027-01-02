@@ -101,6 +101,8 @@ fun main(args: Array<String>) {
     if (args.getOrNull(2) == "social") { socialCheck(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "alerts-stories") { alertsStoriesCheck(to, File(args[1]), state); exitProcess(0) }
     if (args.getOrNull(2) == "page-swipes") { pageSwipes(to, state); exitProcess(0) }
+    if (args.getOrNull(2) == "preview") { previewCheck(to, state); exitProcess(0) }
+    if (args.getOrNull(2) == "input") { inputCheck(state); exitProcess(0) }
     if (args.getOrNull(2) == "matches") { checkMatches(state); exitProcess(0) }
     if (args.getOrNull(2) == "pull") {
         val pull = Pull()

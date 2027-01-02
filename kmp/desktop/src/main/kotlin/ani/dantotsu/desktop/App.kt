@@ -195,6 +195,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
                     .widthIn(max = 680.dp),
             )
         }
+        state.preview?.let { QuickPreview(state, it) }
         if (state.confirmingSignOut) SignOutConfirmSheet(state)
         if (state.listSyncOpen) ListSyncSheet(state, close = { state.listSyncOpen = false })
         state.editing?.let { media ->

@@ -107,6 +107,7 @@ import UserNotifications
     /// Whether what is under the mouse stops at a picture. It is told when the fingers touch and when they let go and how
     /// fast, in points a second to the right, and moves on by itself instead of with the system's momentum.
     var snaps = false
+    var firmPress: () -> Void = {}
     var pull: (Int32, Double, Double, Double, Double) -> Void = { _, _, _, _, _ in }
     var fingers: (Bool, Double) -> Void = { _, _ in }
 }
@@ -649,10 +650,19 @@ public func choice(labels: UnsafePointer<CChar>, selected: Int32) {
 @available(macOS 26.0, *)
 @MainActor func watchGestures(of window: NSWindow) {
     let chrome = Chrome.shared, stroke = Stroke()
-    NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .swipe, .otherMouseDown, .magnify, .keyDown, .leftMouseDown]) { event in
+    var pressedFirmly = false
+    NSEvent.addLocalMonitorForEvents(matching: [.pressure, .scrollWheel, .swipe, .otherMouseDown, .magnify, .keyDown, .leftMouseDown]) { event in
         guard event.window === window else { return event }
         switch event.type {
+        case .pressure:
+            // Stage two is the system Force Click, with its own tactile feedback.
+            if event.stage == 2 && !pressedFirmly {
+                pressedFirmly = true
+                chrome.firmPress()
+            }
+            return event
         case .leftMouseDown:
+            pressedFirmly = false
             if chrome.trayOpen && event.locationInWindow.x > chrome.sidebarWidth * chrome.size {
                 withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .spring(response: 0.29, dampingFraction: 0.86)) {
                     chrome.trayOpen = false
@@ -711,6 +721,12 @@ public func holdSwipe(holds: Bool) {
 public func snaps(on: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async { Chrome.shared.snaps = on }
+}
+
+@_cdecl("editotsu_chrome_pressure")
+public func pressure(told: @escaping @convention(c) () -> Void) {
+    guard #available(macOS 26.0, *) else { return }
+    DispatchQueue.main.async { Chrome.shared.firmPress = told }
 }
 
 @_cdecl("editotsu_chrome_pull")

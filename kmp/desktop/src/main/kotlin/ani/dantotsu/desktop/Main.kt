@@ -212,7 +212,7 @@ internal fun ApplicationScope.Editotsu() {
             state.pageKey(event) || event.type == KeyEventType.KeyDown && shortcut?.invoke() == true
         },
         onKeyEvent = { event ->
-            focus?.step(event) == true
+            state.previewKey(event) || focus?.step(event) == true
         },
     ) {
         remember(window) {
@@ -279,6 +279,7 @@ internal fun ApplicationScope.Editotsu() {
                 onSwipe = state::swipe,
                 onPinch = { state.pinch(1f + it) },
             )?.also { mac ->
+                mac.onFirmPress = { state.preview(state.pointedCover) }
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
                     override suspend fun chooseFiles(vararg endings: String) =

@@ -38,6 +38,7 @@ import ani.dantotsu.desktop.LocalHeaderAbove
 import ani.dantotsu.desktop.SystemMenus
 import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.pageKey
+import ani.dantotsu.desktop.previewKey
 import ani.dantotsu.desktop.step
 import ani.dantotsu.openLinkInBrowser
 import org.jetbrains.skia.FontMgr
@@ -63,7 +64,7 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
     fun after(event: KeyEvent): Boolean {
         val down = event.type == KeyEventType.KeyDown
         if (down && (event.key == Key.Escape || event.key == Key.DirectionLeft && event.isAltPressed)) return state.leave()
-        return focus?.step(event) == true
+        return state.previewKey(event) || focus?.step(event) == true
     }
 
     @Composable

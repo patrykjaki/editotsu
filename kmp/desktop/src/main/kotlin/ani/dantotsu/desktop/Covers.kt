@@ -192,7 +192,7 @@ fun CoverCard(media: Media, place: String, open: Open, modifier: Modifier = Modi
     val press = pressed(mouse)
     TitleMenu(media, { open(media, name) }) {
         HoverCard(media, mouse)
-        Column(modifier.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
+        Column(modifier.previewCover(media, mouse) { open(media, name) }.lifts(mouse, press).clickable(mouse, indication = null, role = Role.Button) { open(media, name) }) {
             val corner = COVER_CORNER
             // It leans towards the mouse, as on an Apple TV. Pressed, its corners get rounder.
             // The dot leans with the card. Only the picture travels to the title.
