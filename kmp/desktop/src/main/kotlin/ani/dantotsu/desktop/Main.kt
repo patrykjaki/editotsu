@@ -153,6 +153,8 @@ internal fun ApplicationScope.Editotsu() {
             Desktop.getDesktop().setPreferencesHandler { state.openSettings() }
         }
     }
+    // Not over the first start, which has enough to ask.
+    LaunchedEffect(state) { if (PrefManager.getCustomVal("desktop_first_start_done", false)) state.updates.checkQuietly() }
     val titleBar = remember { TitleBar() }
     /** Where the window was before it went into the corner. */
     var large by remember { mutableStateOf<java.awt.Rectangle?>(null) }

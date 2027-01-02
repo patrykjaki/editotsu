@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Threading;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Hosting;
@@ -43,6 +44,7 @@ static unsafe class Program
             {
                 Java.Run(Here, started, [
                     "-Deditotsu.exe=" + Environment.ProcessPath,
+                    "-Djpackage.app-version=" + typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion,
                     "-Deditotsu.frame.open=" + (nint)(delegate* unmanaged<nint, nint, void>)&Open,
                     "-Deditotsu.frame.tell=" + (nint)(delegate* unmanaged<int, int, char*, void>)&Hear,
                 ]);

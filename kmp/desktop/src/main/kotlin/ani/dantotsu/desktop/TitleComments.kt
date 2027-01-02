@@ -342,30 +342,30 @@ private val spoilers = Regex("""\|\|([\s\S]+?)\|\||~!([\s\S]+?)!~|>!([\s\S]+?)!<
 internal fun commentBody(content: String, reveal: Boolean): String =
     spoilers.replace(content) { if (reveal) it.groupValues.drop(1).first(String::isNotEmpty) else "••••" }
 
+/** Bold, leaning, struck out, and links. */
+internal fun inMarkdown(plain: String) = androidx.compose.ui.text.buildAnnotatedString {
+    var at = 0
+    for (match in Regex("""\*\*(.+?)\*\*|\*(.+?)\*|~~(.+?)~~|\[([^]]+)]\((https?://[^\s()]+)\)""").findAll(plain)) {
+        append(plain.substring(at, match.range.first))
+        val parts = match.groupValues
+        val mark = when {
+            parts[1].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+            parts[2].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+            parts[3].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough))
+            else -> pushLink(androidx.compose.ui.text.LinkAnnotation.Url(parts[5]))
+        }
+        append(parts.drop(1).first(String::isNotEmpty))
+        pop(mark)
+        at = match.range.last + 1
+    }
+    append(plain.substring(at))
+}
+
 @Composable
 internal fun CommentText(content: String) {
     var reveal by remember(content) { mutableStateOf(false) }
     val visible = remember(content, reveal) { commentBody(content, reveal) }
-    val words = remember(visible) {
-        val plain = ani.dantotsu.shared.plainText(gifs.replace(visible, ""))
-        androidx.compose.ui.text.buildAnnotatedString {
-            var at = 0
-            for (match in Regex("""\*\*(.+?)\*\*|\*(.+?)\*|~~(.+?)~~|\[([^]]+)]\((https?://[^\s()]+)\)""").findAll(plain)) {
-                append(plain.substring(at, match.range.first))
-                val parts = match.groupValues
-                val mark = when {
-                    parts[1].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
-                    parts[2].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
-                    parts[3].isNotEmpty() -> pushStyle(androidx.compose.ui.text.SpanStyle(textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough))
-                    else -> pushLink(androidx.compose.ui.text.LinkAnnotation.Url(parts[5]))
-                }
-                append(parts.drop(1).first(String::isNotEmpty))
-                pop(mark)
-                at = match.range.last + 1
-            }
-            append(plain.substring(at))
-        }
-    }
+    val words = remember(visible) { inMarkdown(ani.dantotsu.shared.plainText(gifs.replace(visible, ""))) }
     if (words.isNotBlank()) Text(words, style = MaterialTheme.typography.bodyMedium)
     if (spoilers.containsMatchIn(content)) Capsule(text(if (reveal) R.string.hide_spoilers else R.string.show_spoilers), true) { reveal = !reveal }
     gifs.findAll(visible).map { it.groupValues[1] }.filter(gifUrl::matches).take(4).forEach { url ->

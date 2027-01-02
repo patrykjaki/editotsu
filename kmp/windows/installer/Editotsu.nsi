@@ -1,5 +1,6 @@
 ; The installer. build.sh fills ../out/Editotsu and work/, and gives VERSION, NUMBERS (four, for Windows) and SIZE (in KB).
 ; For this user only, so Windows doesn't ask for an administrator. Without questions: /S, and /D=folder as the last word.
+; /UPDATE is what the app starts for a new version of itself, with its folder in EDITOTSU_FOLDER: only the progress, and then the new app.
 ; The pages and their words are NSIS' own, and the few it lacks are in languages.nsh.
 Unicode true
 !include MUI2.nsh
@@ -54,7 +55,9 @@ Var WantsDelete
 !define MUI_CUSTOMFUNCTION_UNGUIINIT un.FitPictures
 !define MUI_ABORTWARNING
 
+!define MUI_PAGE_CUSTOMFUNCTION_PRE NotForUpdates
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_PRE NotForUpdates
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CloseApp
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW PaintBar
@@ -66,6 +69,7 @@ Var WantsDelete
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(CREATE_DESKTOP)"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION DesktopShortcut
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+!define MUI_PAGE_CUSTOMFUNCTION_PRE NotForUpdates
 !insertmacro MUI_PAGE_FINISH
 
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.OfferDelete
@@ -136,8 +140,11 @@ Function ${un}CloseApp
     ${If} $0 == no
         Return
     ${EndIf}
-    MessageBox MB_OKCANCEL|MB_ICONQUESTION "$(RUNNING)" /SD IDOK IDOK +2
-    Abort
+    ; For an update it is closing already.
+    ${If} $Updates != yes
+        MessageBox MB_OKCANCEL|MB_ICONQUESTION "$(RUNNING)" /SD IDOK IDOK +2
+        Abort
+    ${EndIf}
     Push "CloseMainWindow()"
     Call ${un}TellApp
     ; Saving and closing a player takes its time.
@@ -202,6 +209,28 @@ Function .onInit
         Push 1150
         Call Refuse
     ${EndIf}
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/UPDATE" $1
+    ${IfNot} ${Errors}
+        StrCpy $Updates yes
+        ReadEnvStr $0 EDITOTSU_FOLDER
+        ${If} ${FileExists} "$0\Uninstall.exe"
+            StrCpy $INSTDIR $0
+        ${EndIf}
+    ${EndIf}
+FunctionEnd
+
+Function NotForUpdates
+    ${If} $Updates == yes
+        Abort
+    ${EndIf}
+FunctionEnd
+
+Function .onInstSuccess
+    ${If} $Updates == yes
+        Call StartApp
+    ${EndIf}
 FunctionEnd
 
 ; With Windows' own words for this error, in the language it is in.
@@ -265,6 +294,8 @@ FunctionEnd
 
 Section
     ${If} ${Silent}
+    ${OrIf} $Updates == yes
+        SetAutoClose true
         Call CloseApp
     ${EndIf}
     ; Java takes every library in the folder, so none of an older version may stay.

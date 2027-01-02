@@ -456,8 +456,13 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     private var downloaded by mutableStateOf<Float?>(null)
 
-    /** How far the downloads are, from 0 to 1, and 0 while that isn't known. Null while there are none, and offline, where they only wait. */
-    val downloading get() = downloaded.takeUnless { offlineMode }
+    val updates = Updates(scope, ::closeAll)
+
+    /**
+     * How far the downloads are, or a new version of the app, from 0 to 1, and 0 while that isn't known. Null while there are none, and
+     * offline, where they only wait.
+     */
+    val downloading get() = updates.part ?: downloaded.takeUnless { offlineMode }
 
     /** What Home says one is watching, for menus outside the window, so without adult titles. Null while that isn't known. */
     val continuing: HomeRow? get() {
