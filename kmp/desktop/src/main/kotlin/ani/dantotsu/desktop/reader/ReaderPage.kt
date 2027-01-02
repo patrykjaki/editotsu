@@ -82,7 +82,10 @@ import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
 
@@ -250,19 +253,23 @@ private fun Beside(reading: Reading, by: Int, icon: ImageVector) =
 
 /** What the phone offers when a page is held. */
 @Composable
-internal fun PageMenu(reading: Reading, chapter: MangaChapter, at: Int, content: @Composable () -> Unit) = ActionMenu({
-    val file = reading.image(chapter, at)?.let { reading.pictures.of(it).file }
-    listOfNotNull(
-        file?.let { Triple(text(R.string.save), "square.and.arrow.down") { save(reading, chapter, at, it) } },
-        Triple(text(R.string.transition_read_next), "forward.end") { reading.turn(1) },
-        Triple(text(R.string.transition_read_previous), "backward.end") { reading.turn(-1) },
-    )
-}, content)
+internal fun PageMenu(reading: Reading, chapter: MangaChapter, at: Int, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    ActionMenu({
+        val file = reading.image(chapter, at)?.let { reading.pictures.of(it).file }
+        listOfNotNull(
+            file?.let { Triple(text(R.string.save), "square.and.arrow.down") { scope.launch { save(reading, chapter, at, it) }; Unit } },
+            Triple(text(R.string.transition_read_next), "forward.end") { reading.turn(1) },
+            Triple(text(R.string.transition_read_previous), "backward.end") { reading.turn(-1) },
+        )
+    }, content)
+}
 
-private fun save(reading: Reading, chapter: MangaChapter, at: Int, file: ByteArray) {
+private suspend fun save(reading: Reading, chapter: MangaChapter, at: Int, file: ByteArray) {
     val ending = runCatching { Data.makeFromBytes(file).use { data -> Codec.makeFromData(data).use { it.encodedImageFormat.name.lowercase() } } }.getOrNull() ?: "jpeg"
     val name = "${reading.media.userPreferredName} ${chapter.number} ${at + 1}".replace(Regex("""[/\\:*?"<>|]"""), " ").trim()
-    runBlocking { windowSystem.saveFile("$name.${if (ending == "jpeg") "jpg" else ending}") }?.writeBytes(file)
+    val target = windowSystem.saveFile("$name.${if (ending == "jpeg") "jpg" else ending}") ?: return
+    withContext(Dispatchers.IO) { target.writeBytes(file) }
 }
 
 /** The keys that readers share. True when one was meant for this one. */

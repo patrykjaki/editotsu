@@ -280,6 +280,17 @@ internal fun ApplicationScope.Editotsu() {
             )?.also { mac ->
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
+                    override suspend fun chooseFiles(vararg endings: String) =
+                        mac.choose(0, endings.joinToString(",") { it.trimStart('.') })
+
+                    override suspend fun chooseFolder(initial: File?) = mac.choose(2, initial?.absolutePath.orEmpty()).singleOrNull()
+
+                    override suspend fun saveFile(name: String): File? {
+                        val chosen = mac.choose(1, name).singleOrNull() ?: return null
+                        // Never change a path after the native overwrite confirmation.
+                        return chosen.takeIf { it.extension.equals(File(name).extension, ignoreCase = true) }
+                    }
+
                     override fun requestAlerts() = mac.requestAlerts()
                     override fun notify(id: String, title: String, body: String) = mac.notify(id, title, body)
                     override fun mediaSession(now: MediaNow?, controls: MediaControls?) = mac.mediaSession(now, controls)

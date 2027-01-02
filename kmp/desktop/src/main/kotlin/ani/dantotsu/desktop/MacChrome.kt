@@ -16,6 +16,16 @@ import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import javax.swing.SwingUtilities
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.swing.Swing
 
 /** The sidebar and back button that macOS draws (MacChrome.swift). Null where there is no such thing. */
 class MacChrome private constructor(library: File) : Frame {
@@ -42,6 +52,36 @@ class MacChrome private constructor(library: File) : Frame {
         linker.downcallHandle(symbols.findOrThrow("editotsu_request_alerts"), FunctionDescriptor.of(JAVA_BOOLEAN))
     }
 
+    private val fileSheet by lazy {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_file_sheet"), FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, ADDRESS))
+    }
+    private val fileReply by lazy {
+        val handler = MethodHandles.lookup().findVirtual(MacChrome::class.java, "filesChosen",
+            MethodType.methodType(Void.TYPE, MemorySegment::class.java)).bindTo(this)
+        linker.upcallStub(handler, FunctionDescriptor.ofVoid(ADDRESS), Arena.global())
+    }
+    private val pendingSheet = java.util.concurrent.atomic.AtomicReference<kotlinx.coroutines.CompletableDeferred<List<File>>?>()
+
+    private fun filesChosen(paths: MemorySegment) {
+        val files = if (paths == MemorySegment.NULL) emptyList() else runCatching {
+            val encoded = paths.reinterpret(Long.MAX_VALUE).getString(0)
+            kotlinx.serialization.json.Json.decodeFromString<List<String>>(encoded).map(::File)
+        }.getOrDefault(emptyList())
+        pendingSheet.getAndSet(null)?.complete(files)
+    }
+
+    suspend fun choose(kind: Int, argument: String): List<File> {
+        val result = kotlinx.coroutines.CompletableDeferred<List<File>>()
+        if (!pendingSheet.compareAndSet(null, result)) return emptyList()
+        try {
+            Arena.ofConfined().use { fileSheet.invokeWithArguments(kind, it.allocateFrom(argument), fileReply) }
+        } catch (failure: Throwable) {
+            pendingSheet.compareAndSet(result, null)
+            throw failure
+        }
+        return result.await()
+    }
+
     fun requestAlerts(): Boolean = requestAlertsHandle.invokeWithArguments() as Boolean
 
     private val notifyHandle = linker.downcallHandle(
@@ -63,7 +103,38 @@ class MacChrome private constructor(library: File) : Frame {
         }
     }
 
+    private val artHandle by lazy {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_media_picture"), FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT))
+    }
+    private var artKey: Pair<String, String?>? = null
+    private var artJob: kotlinx.coroutines.Job? = null
+    private val artScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Swing)
+
+    private fun updateArtwork(now: MediaNow?) {
+        val key = now?.let { it.id to it.artwork }
+        if (key == artKey) return
+        artKey = key
+        artJob?.cancel()
+        artHandle.invokeWithArguments(MemorySegment.NULL, 0)
+        val address = now?.artwork?.takeIf { it.isNotBlank() } ?: return
+        artJob = artScope.launch {
+            val data = withContext(Dispatchers.IO) {
+                val context = PlatformContext.INSTANCE
+                val request = ImageRequest.Builder(context).data(address).size(512, 512)
+                    .networkCachePolicy(CachePolicy.DISABLED).build()
+                val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image
+                image?.let { coverPng(it.toBitmap()) }
+            } ?: return@launch
+            if (key == artKey) Arena.ofConfined().use { arena ->
+                val buffer = arena.allocate(data.size.toLong())
+                buffer.copyFrom(MemorySegment.ofArray(data))
+                artHandle.invokeWithArguments(buffer, data.size)
+            }
+        }
+    }
+
     fun mediaSession(now: MediaNow?, controls: MediaControls?) {
+        updateArtwork(now)
         currentMediaControls = controls
         if (!mediaStubRegistered && controls != null) {
             mediaStubRegistered = true

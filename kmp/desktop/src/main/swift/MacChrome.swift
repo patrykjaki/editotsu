@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import AppKit
 import MediaPlayer
 import Security
@@ -1262,6 +1263,23 @@ public func setMediaControls(_ callback: @escaping @convention(c) (Int32, Int64)
     }
 }
 
+private var playingPicture: MPMediaItemArtwork?
+
+@_cdecl("editotsu_media_picture")
+public func mediaPicture(_ bytes: UnsafeRawPointer?, _ count: Int32) {
+    let data = bytes.map { Data(bytes: $0, count: Int(count)) }
+    DispatchQueue.main.async {
+        playingPicture = data.flatMap { NSImage(data: $0) }.map { image in
+            MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+        let center = MPNowPlayingInfoCenter.default()
+        if var info = center.nowPlayingInfo {
+            info[MPMediaItemPropertyArtwork] = playingPicture
+            center.nowPlayingInfo = info
+        }
+    }
+}
+
 @_cdecl("editotsu_media_session")
 public func setMediaSession(
     _ active: Bool,
@@ -1292,6 +1310,7 @@ public func setMediaSession(
             MPNowPlayingInfoPropertyElapsedPlaybackTime: positionSec,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? rate : 0.0,
         ]
+        info[MPMediaItemPropertyArtwork] = playingPicture
         if !subtitleStr.isEmpty { info[MPMediaItemPropertyAlbumTitle] = subtitleStr }
         if durationSec > 0 { info[MPMediaItemPropertyPlaybackDuration] = durationSec }
         infoCenter.nowPlayingInfo = info
@@ -1309,4 +1328,42 @@ public func displayPreferences() -> Int32 {
     return (workspace.accessibilityDisplayShouldReduceMotion ? 1 : 0)
         | (workspace.accessibilityDisplayShouldReduceTransparency ? 2 : 0)
         | (workspace.accessibilityDisplayShouldIncreaseContrast ? 4 : 0)
+}
+
+/// 0 opens files, 1 saves a file, 2 chooses a directory. Copy both strings before returning to Java.
+@_cdecl("editotsu_file_sheet")
+public func fileSheet(_ kind: Int32, _ value: UnsafePointer<CChar>,
+                      _ callback: @escaping @convention(c) (UnsafePointer<CChar>?) -> Void) {
+    let argument = String(cString: value)
+    DispatchQueue.main.async {
+        guard #available(macOS 26.0, *), let window = Chrome.shared.window else { callback(nil); return }
+        let panel: NSSavePanel
+        if kind == 1 {
+            panel = NSSavePanel()
+            panel.nameFieldStringValue = argument
+            let ext = (argument as NSString).pathExtension
+            if !ext.isEmpty, let type = UTType(filenameExtension: ext) {
+                panel.allowedContentTypes = [type]
+                panel.allowsOtherFileTypes = false
+                panel.isExtensionHidden = false
+            }
+        } else {
+            let open = NSOpenPanel()
+            open.canChooseDirectories = kind == 2
+            open.canChooseFiles = kind == 0
+            open.allowsMultipleSelection = kind == 0
+            if kind == 2 {
+                if !argument.isEmpty { open.directoryURL = URL(fileURLWithPath: argument, isDirectory: true) }
+            } else {
+                open.allowedContentTypes = argument.split(separator: ",").compactMap { UTType(filenameExtension: String($0)) }
+            }
+            panel = open
+        }
+        panel.beginSheetModal(for: window) { answer in
+            guard answer == .OK else { callback(nil); return }
+            let urls = (panel as? NSOpenPanel)?.urls ?? [panel.url].compactMap { $0 }
+            guard let data = try? JSONEncoder().encode(urls.map { $0.path }) else { callback(nil); return }
+            String(decoding: data, as: UTF8.self).withCString { callback($0) }
+        }
+    }
 }
