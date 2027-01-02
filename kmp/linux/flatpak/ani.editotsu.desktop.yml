@@ -1,6 +1,6 @@
 id: ani.editotsu.desktop
 runtime: org.gnome.Platform
-runtime-version: '50'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.openjdk25
@@ -12,9 +12,19 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio
   - --device=dri
-  - --talk-name=org.freedesktop.ScreenSaver
+  # Media keys and the system's media panel.
+  - --own-name=org.mpris.MediaPlayer2.editotsu
+  # For the player's screenshots.
+  - --filesystem=xdg-pictures/Editotsu:create
   - --env=PATH=/app/jre/bin:/app/bin:/usr/bin
   - --env=JAVA_HOME=/app/jre
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+  - '*.a'
+  - '*.la'
 
 modules:
   - name: openjdk
@@ -28,51 +38,79 @@ modules:
     sources:
       - type: git
         url: https://github.com/libass/libass.git
-        tag: 0.17.3
+        tag: 0.17.5
+        commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
 
+  # mpv doesn't build without it. The app lets mpv draw with the processor, so nothing of the graphics chip is needed here.
   - name: libplacebo
     buildsystem: meson
     config-opts:
       - -Dtests=false
       - -Ddemos=false
-      - -Dvulkan=enabled
-      - -Dopengl=enabled
+      - -Dvulkan=disabled
+      - -Dopengl=disabled
     sources:
       - type: git
         url: https://code.videolan.org/videolan/libplacebo.git
-        tag: v7.349.0
+        tag: v7.387.0
+        commit: 275f7dea27924cdd34ab2e6c20e448b6bc4fab65
 
+  # Its codecs are those of the runtime and its codecs-extra extension, which Flatpak brings along.
   - name: mpv
     buildsystem: meson
     config-opts:
       - -Dlibmpv=true
       - -Dcplayer=false
+      - -Dbuild-date=false
       - -Dmanpage-build=disabled
       - -Dlua=disabled
       - -Djavascript=disabled
+      - -Dx11=disabled
+      - -Dvulkan=disabled
       - -Dwayland=enabled
-      - -Dx11=enabled
-      - -Degl=enabled
-      - -Dvulkan=enabled
-      - -Dpipewire=enabled
+      - -Dvaapi=enabled
       - -Dpulse=enabled
     sources:
       - type: git
         url: https://github.com/mpv-player/mpv.git
-        tag: v0.40.0
+        tag: v0.42.0
+        commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
+
+  # Reads novels aloud. The system's own voices can't be reached from in here.
+  - name: pcaudiolib
+    config-opts:
+      - --disable-static
+    sources:
+      - type: git
+        url: https://github.com/espeak-ng/pcaudiolib.git
+        tag: '1.3'
+        commit: e907571bad7dee296fb56a409a0f7c5a0c57d38a
+
+  - name: espeak-ng
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DBUILD_SHARED_LIBS=ON
+      - -DUSE_MBROLA=OFF
+      # It would fetch this one by itself, and there is no network here.
+      - -DFETCHCONTENT_SOURCE_DIR_SONIC-GIT=/run/build/espeak-ng/sonic
+    cleanup:
+      - /share/vim
+    sources:
+      - type: git
+        url: https://github.com/espeak-ng/espeak-ng.git
+        tag: 1.52.0
+        commit: 4870adfa25b1a32b4361592f1be8a40337c58d6c
+      - type: git
+        url: https://github.com/waywardgeek/sonic.git
+        commit: fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104
+        dest: sonic
 
   - name: editotsu
     buildsystem: simple
     build-commands:
-      - install -d /app/share/editotsu/lib /app/bin
+      - install -d /app/share/editotsu/lib
       - cp -a lib/. /app/share/editotsu/lib/
-      - |
-        cat <<'EOF' > /app/bin/editotsu
-        #!/usr/bin/env sh
-        set -e
-        LD_PRELOAD=/app/jre/lib/libjsig.so exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
-        EOF
-      - chmod 755 /app/bin/editotsu
+      - install -Dm755 editotsu /app/bin/editotsu
       - install -Dm644 ani.editotsu.desktop.desktop /app/share/applications/ani.editotsu.desktop.desktop
       - install -Dm644 ani.editotsu.desktop.metainfo.xml /app/share/metainfo/ani.editotsu.desktop.metainfo.xml
       - install -Dm644 ic_launcher-playstore.png /app/share/icons/hicolor/512x512/apps/ani.editotsu.desktop.png
@@ -80,6 +118,13 @@ modules:
       # Unpack Editotsu-linux-test.zip next to this manifest (or point to the built Editotsu/ directory) before running flatpak-builder.
       - type: dir
         path: Editotsu
+      - type: script
+        dest-filename: editotsu
+        commands:
+          # The player writes to ~/Pictures, which has another name in other languages.
+          - '[ -e "$HOME/Pictures" ] || ln -s "$(xdg-user-dir PICTURES)" "$HOME/Pictures"'
+          # The torrent library takes over signals Java works with. Java's own libjsig lets both have them.
+          - LD_PRELOAD=/app/jre/lib/libjsig.so exec /app/jre/bin/java --enable-native-access=ALL-UNNAMED "-Dskiko.data.path=$XDG_CACHE_HOME/skiko" -cp "/app/share/editotsu/lib/*" ani.dantotsu.linux.MainKt "$@"
       - type: file
         path: ani.editotsu.desktop.desktop
       - type: file

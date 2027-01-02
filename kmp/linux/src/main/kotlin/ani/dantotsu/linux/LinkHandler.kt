@@ -11,8 +11,10 @@ import kotlin.concurrent.thread
 object LinkHandler {
     private const val ENTRY = "$APP_ID.desktop"
 
-    /** Quotes [path] as the desktop entry specification wants it. */
-    fun command(path: String) = "Exec=\"" + path.replace(Regex("""[\\"`$]""")) { "\\" + it.value }.replace("\\", "\\\\").replace("%", "%%") + "\" %u"
+    private const val EXEC = "Exec=editotsu "
+
+    /** Starts [path] with the words in [with], and quotes it as the desktop entry specification wants it. */
+    fun command(path: String, with: String = "%u") = "Exec=\"" + path.replace(Regex("""[\\"`$]""")) { "\\" + it.value }.replace("\\", "\\\\").replace("%", "%%") + "\" $with"
 
     fun register() {
         // Set by editotsu.sh.
@@ -22,7 +24,7 @@ object LinkHandler {
             runCatching {
                 val share = System.getenv("XDG_DATA_HOME")?.let(::File) ?: File(System.getProperty("user.home"), ".local/share")
                 val entry = share.resolve("applications/$ENTRY")
-                val wanted = resource(ENTRY).decodeToString().lines().joinToString("\n") { if (it.startsWith("Exec=")) command(start) else it }
+                val wanted = resource(ENTRY).decodeToString().lines().joinToString("\n") { if (it.startsWith(EXEC)) command(start, it.removePrefix(EXEC)) else it }
                 // Another folder than last time, or the first time.
                 if (entry.exists() && entry.readText() == wanted) return@thread
                 entry.parentFile.mkdirs()

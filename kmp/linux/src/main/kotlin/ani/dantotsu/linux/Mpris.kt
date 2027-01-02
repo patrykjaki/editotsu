@@ -71,11 +71,12 @@ internal class Mpris(private val app: Application, private val window: Applicati
 
             val rTable = DBusInterfaceVTable(
                 DBusInterfaceMethodCallFunc { _, _, _, _, method, _, invocation ->
+                    invocation.returnValue(null)
                     when (method) {
                         "Raise" -> window.present()
-                        "Quit" -> app.quit()
+                        // As with its button, so that the place in the episode is kept.
+                        "Quit" -> window.close()
                     }
-                    invocation.returnValue(null)
                 },
                 DBusInterfaceGetPropertyFunc { _, _, _, _, prop, _ ->
                     when (prop) {
@@ -195,7 +196,8 @@ internal class Mpris(private val app: Application, private val window: Applicati
             map.addValue(Variant.dictEntry(Variant.string("mpris:trackid"), Variant.variant(Variant.objectPath("/ani/editotsu/track/$safeId"))))
             map.addValue(Variant.dictEntry(Variant.string("xesam:title"), Variant.variant(Variant.string(state.title))))
             if (state.subtitle.isNotEmpty()) {
-                map.addValue(Variant.dictEntry(Variant.string("xesam:album"), Variant.variant(Variant.string(state.subtitle))))
+                // GNOME shows only the artist, and "unknown" without one.
+                map.addValue(Variant.dictEntry(Variant.string("xesam:artist"), Variant.variant(Variant.strv(arrayOf(state.subtitle)))))
             }
             state.artwork?.takeIf { it.isNotEmpty() }?.let {
                 map.addValue(Variant.dictEntry(Variant.string("mpris:artUrl"), Variant.variant(Variant.string(it))))

@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,8 @@ fun Gestures(state: AppState, content: @Composable () -> Unit) {
     }
     val pinch = rememberTransformableState { by, _, _ -> if (by != 1f) state.pinch(by) }
     val page = state.opened.isNotEmpty() && !state.alone
+    // A page that opens under the fingers ends their way without letting them go, and would stay where they had pulled the last one.
+    LaunchedEffect(state.opened.lastOrNull(), page) { state.swipe(0f, gone = false) }
     Box(
         Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1) }.transformable(pinch, canPan = { false }, enabled = !state.alone || state.reads)
             .scrollable(scroll, Orientation.Horizontal, enabled = page, flingBehavior = letGo).nestedScroll(rows),

@@ -15,20 +15,18 @@ import ani.dantotsu.desktop.Tab
 import ani.dantotsu.desktop.accountActions
 import ani.dantotsu.desktop.tabActions
 import ani.dantotsu.desktop.choose
+import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.text
-import java.net.URI
-import kotlin.concurrent.thread
 import kotlin.math.roundToInt
-import org.gnome.adw.Avatar
 import org.gnome.adw.ColorScheme as AdwColorScheme
 import org.gnome.adw.HeaderBar
 import org.gnome.adw.NavigationPage
 import org.gnome.adw.NavigationSplitView
 import org.gnome.adw.StyleManager
+import org.gnome.adw.ToolbarStyle
 import org.gnome.adw.ToolbarView
 import org.gnome.gdk.Display
 import org.gnome.gdk.Rectangle
-import org.gnome.gdk.Texture
 import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gio.SimpleActionGroup
@@ -53,12 +51,11 @@ import org.gnome.gtk.PropagationPhase
 import org.gnome.gtk.ScrolledWindow
 import org.gnome.gtk.SearchEntry
 import org.gnome.gtk.SelectionMode
-import org.gnome.gtk.Separator
 import org.gnome.gtk.Widget
 import org.gnome.pango.EllipsizeMode
 
 /** Android drawable names for the sidebar tabs, matching [ani.dantotsu.desktop.Icons]. */
-private fun Tab.drawable(): String = when (this) {
+internal fun Tab.drawable(): String = when (this) {
     Tab.HOME -> "ic_round_home_24"
     Tab.ANIME -> "ic_round_movie_filter_24"
     Tab.MANGA -> "ic_round_import_contacts_24"
@@ -92,7 +89,8 @@ class LinuxFrame(
     private var tabs = emptyList<Tab>()
     private val badges = mutableMapOf<Tab, Label>()
     private var shownSuggestions: List<Suggestion> = emptyList()
-    private var avatarUrl: String? = null
+    private var shownWords: String? = null
+    private val covers = SmallCovers()
     private var activePopover: PopoverMenu? = null
 
     val split = NavigationSplitView().apply {
@@ -101,10 +99,11 @@ class LinuxFrame(
     }
 
     val contentBar = ToolbarView()
+    private val header = HeaderBar().apply { setShowTitle(false) }
     private val goBack = Button.fromIconName("go-previous-symbolic").apply {
         setTooltipText(text(R.string.back))
         setVisible(false)
-        onClicked { state.back() }
+        onClicked { state.leave() }
     }
     private val panelButton = Button.fromIconName("sidebar-show-right-symbolic").apply {
         setTooltipText(text(R.string.filter))
@@ -120,6 +119,27 @@ class LinuxFrame(
         setMarginTop(4)
         setMarginBottom(6)
     }
+    private val sidebarBody = Box(Orientation.VERTICAL, 0)
+
+    /** Where the search field is while the window is narrow: below the page's header bar, once it is asked for. */
+    private val searchRoom = Box(Orientation.VERTICAL, 0).apply { setVisible(false) }
+    private val searchButton = Button.fromIconName("system-search-symbolic").apply {
+        setTooltipText(text(R.string.search))
+        setVisible(false)
+        onClicked { if (searchRoom.getVisible() && state.tab != Tab.SEARCH) leaveSearch() else focusSearch() }
+    }
+    private val menus = List(2) {
+        MenuButton().apply {
+            setIconName("open-menu-symbolic")
+            setTooltipText("Main Menu")
+            setMenuModel(mainMenu)
+        }
+    }
+    private val bottomBar = BottomBar(state, ::showMenu, focusPage)
+    private lateinit var contentPage: NavigationPage
+    private var narrow = false
+    private var alone = false
+    private var full = false
     private val suggestionList = ListBox().apply {
         setSelectionMode(SelectionMode.SINGLE)
         addCssClass("navigation-sidebar")
@@ -134,7 +154,7 @@ class LinuxFrame(
         setChild(ScrolledWindow().apply {
             setPolicy(PolicyType.NEVER, PolicyType.AUTOMATIC)
             setPropagateNaturalHeight(true)
-            setMaxContentHeight(360)
+            setMaxContentHeight(420)
             setChild(suggestionList)
         })
     }
@@ -144,35 +164,15 @@ class LinuxFrame(
         addCssClass("navigation-sidebar")
     }
 
-    private val avatar = Avatar(28, null, true)
-    private val accountName = Label(text(R.string.account_login)).apply {
-        setXalign(0f)
-        setHexpand(true)
-        setEllipsize(EllipsizeMode.END)
-    }
-    private val accountButton = Button().apply {
-        addCssClass("flat")
-        setMarginStart(6)
-        setMarginEnd(6)
-        setMarginTop(6)
-        setMarginBottom(6)
-        setChild(Box(Orientation.HORIZONTAL, 10).apply {
-            setValign(Align.CENTER)
-            append(avatar)
-            append(accountName)
-        })
-        onClicked {
-            state.choose(Frame.ACCOUNT)
-            split.setShowContent(true)
-            focusPage()
-        }
-    }
+    private lateinit var pulledRows: PulledRows
+
+    private val account = AccountTray(state, focusPage)
 
     init {
-        OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons)
+        OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons + AccountTray.icons)
         Gtk.styleContextAddProviderForDisplay(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        buildSidebar(mainMenu)
+        buildSidebar()
         buildContentHeader()
         wireSearch()
         wireAccountMenu()
@@ -182,8 +182,42 @@ class LinuxFrame(
         contentBar.setContent(widget)
     }
 
-    fun setTopBarsRevealed(revealed: Boolean) {
-        contentBar.setRevealTopBars(revealed)
+    /** A [narrow] window has no sidebar: its pages are at the bottom then, and search and menu in the page's header bar. */
+    fun narrow(on: Boolean) {
+        if (on == narrow) return
+        narrow = on
+        suggestionsPopover.popdown()
+        closeTray()
+        if (on) {
+            sidebarBody.remove(search)
+            searchRoom.append(search)
+            searchRoom.setVisible(state.tab == Tab.SEARCH)
+        } else {
+            searchRoom.remove(search)
+            searchRoom.setVisible(false)
+            sidebarBody.prepend(search)
+        }
+        // F10 opens the one that is there.
+        menus[if (on) 0 else 1].setPrimary(false)
+        menus[if (on) 1 else 0].setPrimary(true)
+        arrange()
+        if (on) bottomBar.reveal()
+    }
+
+    /** Beside a video or something that is read there are no pages to choose, on the [full] screen nothing at all. */
+    fun only(alone: Boolean, full: Boolean) {
+        this.alone = alone
+        this.full = full
+        arrange()
+    }
+
+    private fun arrange() {
+        split.setCollapsed(narrow || alone)
+        contentBar.setRevealTopBars(!full)
+        contentBar.setRevealBottomBars(narrow && !alone && !full)
+        searchButton.setVisible(narrow && !alone)
+        menus[1].setVisible(narrow && !alone)
+        if (alone) searchRoom.setVisible(false)
     }
 
     /** Shows a GTK context menu at [at] (in widget logical coordinates) anchored to [anchor]. */
@@ -216,20 +250,15 @@ class LinuxFrame(
         popover.popup()
     }
 
-    private fun buildSidebar(mainMenu: Menu) {
-        val menuButton = MenuButton().apply {
-            setIconName("open-menu-symbolic")
-            setPrimary(true)
-            setTooltipText("Main Menu")
-            setMenuModel(mainMenu)
-        }
-        val header = HeaderBar().apply { packEnd(menuButton) }
+    private fun buildSidebar() {
+        menus[0].setPrimary(true)
+        val header = HeaderBar().apply { packEnd(menus[0]) }
 
         // Also for the row that is selected already: from a title that leads back to the page it was opened from.
         rows.onRowActivated { row ->
             val tab = row?.let { tabs.getOrNull(it.getIndex()) } ?: return@onRowActivated
+            closeTray()
             state.choose(tab.ordinal)
-            split.setShowContent(true)
             focusPage()
         }
 
@@ -238,40 +267,50 @@ class LinuxFrame(
             setVexpand(true)
             setChild(rows)
         }
-        val body = Box(Orientation.VERTICAL, 0).apply {
-            append(search)
-            append(listScroll)
-        }
-        val bottom = Box(Orientation.VERTICAL, 0).apply {
-            append(Separator(Orientation.HORIZONTAL))
-            append(accountButton)
-        }
+        sidebarBody.append(search)
+        sidebarBody.append(listScroll)
         val sidebarBar = ToolbarView().apply {
             addTopBar(header)
-            setContent(body)
-            addBottomBar(bottom)
+            setContent(sidebarBody)
+            addBottomBar(account.widget)
         }
         split.setSidebar(NavigationPage(sidebarBar, "Editotsu"))
+        pulledRows = PulledRows(rows, sidebarBar, contentBar, { tabs }, state::arrange)
     }
 
     private fun buildContentHeader() {
-        val header = HeaderBar().apply {
-            setShowTitle(false)
-            packStart(goBack)
-            packEnd(panelButton)
-        }
+        header.packStart(goBack)
+        menus[1].setVisible(false)
+        header.packEnd(menus[1])
+        header.packEnd(searchButton)
+        header.packEnd(panelButton)
         contentBar.addTopBar(header)
-        split.setContent(NavigationPage(contentBar, "Editotsu"))
+        contentBar.addTopBar(searchRoom)
+        contentBar.addBottomBar(bottomBar.widget)
+        contentBar.setBottomBarStyle(ToolbarStyle.RAISED_BORDER)
+        contentBar.setRevealBottomBars(false)
+        contentPage = NavigationPage(contentBar, "Editotsu")
+        split.setContent(contentPage)
+        // Where the sidebar has no room there is another way to its pages, or a video that nobody wants to leave for them. Libadwaita
+        // would go there with a swipe over the header bar.
+        contentPage.setCanPop(false)
+        split.setShowContent(true)
     }
 
     private fun wireSearch() {
-        search.onSearchChanged { state.suggest(search.getText().orEmpty()) }
+        search.onSearchChanged {
+            val words = search.getText().orEmpty()
+            if (words != shownWords) {
+                shownWords = null
+                state.suggest(words)
+            }
+        }
         search.onActivate {
             val chosen = suggestionList.getSelectedRow()
             if (chosen != null) take(chosen.getIndex())
             else {
                 state.searchAnywhere(search.getText().orEmpty())
-                split.setShowContent(true)
+                showWords()
                 focusPage()
             }
         }
@@ -289,8 +328,7 @@ class LinuxFrame(
         search.onStopSearch {
             suggestionsPopover.popdown()
             if (!search.getText().isNullOrEmpty()) search.setText("")
-            state.stopSuggesting()
-            focusPage()
+            leaveSearch()
         }
         val focus = EventControllerFocus()
         focus.onLeave {
@@ -304,20 +342,35 @@ class LinuxFrame(
         }
     }
 
+    /** What is being looked for while the results are there, and nothing elsewhere. That isn't typing, so it asks for no suggestions. */
+    private fun showWords() {
+        val words = if (state.tab == Tab.SEARCH) state.query else ""
+        shownWords = words
+        if (search.getText() != words) search.setText(words)
+        if (state.tab != Tab.SEARCH) searchRoom.setVisible(false)
+    }
+
+    private fun leaveSearch() {
+        state.stopSuggesting()
+        searchRoom.setVisible(false)
+        focusPage()
+    }
+
     private fun take(index: Int) {
         if (index !in shownSuggestions.indices) return
         state.take(index)
-        split.setShowContent(true)
+        showWords()
         focusPage()
     }
 
     private fun wireAccountMenu() {
         val rightClick = GestureClick().apply { setButton(3) }
         rightClick.onPressed { _, x, y ->
-            val actions = state.accountActions()
-            if (actions.isNotEmpty()) showMenu(accountButton, Offset(x.toFloat(), y.toFloat()), actions)
+            // Signing out asks first, as in the menu.
+            val actions = state.accountActions().map { action -> if (action.first == text(R.string.logout)) action.copy(third = { state.choose(Frame.SIGN_OUT) }) else action }
+            if (actions.isNotEmpty()) showMenu(account.row, Offset(x.toFloat(), y.toFloat()), actions)
         }
-        accountButton.addController(rightClick)
+        account.row.addController(rightClick)
     }
 
     override fun tabs(tabs: List<Tab>) {
@@ -344,32 +397,28 @@ class LinuxFrame(
             val rightClick = GestureClick().apply { setButton(3) }
             rightClick.onPressed { _, x, y -> showMenu(row, Offset(x.toFloat(), y.toFloat()), state.tabActions(tab)) }
             row.addController(rightClick)
+            pulledRows.add(row, tab)
             rows.append(row)
         }
+        bottomBar.tabs(tabs)
         count(Tab.ALERTS, state.shownUnread)
         update(marked, goBack.getVisible())
     }
 
     override fun account(account: Account?) {
-        accountName.setText(account?.name ?: text(R.string.account_login))
-        avatar.setText(account?.name)
-        val url = account?.picture
-        if (url == avatarUrl) return
-        avatarUrl = url
-        if (url == null) {
-            avatar.setCustomImage(null)
-            return
-        }
-        thread(name = "linux-avatar", isDaemon = true) {
-            val bytes = runCatching { URI(url).toURL().openStream().use { it.readBytes() } }.getOrNull() ?: return@thread
-            GLib.idleAddOnce {
-                if (avatarUrl != url) return@idleAddOnce
-                runCatching { Texture.fromBytes(bytes) }.getOrNull()?.let { avatar.setCustomImage(it) }
-            }
-        }
+        this.account.show(account)
+        bottomBar.show(account != null)
     }
 
+    override fun modes(incognito: Boolean, offline: Boolean) {
+        account.modes(incognito, offline)
+        bottomBar.modes(incognito, offline)
+    }
+
+    override fun closeTray() = account.close()
+
     override fun count(tab: Tab, number: Int) {
+        if (tab == Tab.ALERTS) bottomBar.count(number)
         val badge = badges[tab] ?: return
         badge.setText(if (number > 0) number.toString() else "")
         badge.setVisible(number > 0)
@@ -406,27 +455,29 @@ class LinuxFrame(
                 }
             }
             val row = Box(Orientation.HORIZONTAL, 10).apply {
-                setMarginStart(10)
-                setMarginEnd(10)
                 setMarginTop(6)
                 setMarginBottom(6)
                 setValign(Align.CENTER)
-                append(Image.fromIconName(iconName))
+                append(covers.widget(iconName, title?.cover, search.getNative()?.getSurface()?.getScale() ?: 1.0))
                 append(labels)
             }
             suggestionList.append(row)
         }
-        if (!suggestionsPopover.getVisible()) suggestionsPopover.popup()
+        suggestionsPopover.setSizeRequest(maxOf(240, search.getWidth()), -1)
+        // One that is open already only becomes smaller when it is presented again.
+        if (suggestionsPopover.getVisible()) suggestionsPopover.present() else suggestionsPopover.popup()
     }
 
     private var marked = -1
 
     override fun update(selected: Int, canGoBack: Boolean) {
+        if (selected != marked) showWords()
         marked = selected
         goBack.setVisible(canGoBack)
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
-        if (selected == Frame.ACCOUNT) accountButton.addCssClass("accent") else accountButton.removeCssClass("accent")
+        account.mark(selected == Frame.ACCOUNT)
+        bottomBar.mark(selected)
     }
 
     override fun panel(of: PanelOf?) {
@@ -464,14 +515,23 @@ class LinuxFrame(
                 --sidebar-fg-color: ${colours.onSurface.hex()};
                 --popover-bg-color: ${colours.surfaceContainerHigh.hex()};
                 --popover-fg-color: ${colours.onSurface.hex()};
+                --mode-bg-color: ${colours.secondaryContainer.hex()};
+                --mode-fg-color: ${colours.onSecondaryContainer.hex()};
+                --incognito-color: ${colours.tertiary.hex()};
+                --incognito-bg-color: ${colours.tertiaryContainer.hex()};
+                --incognito-fg-color: ${colours.onTertiaryContainer.hex()};
                 $accentVars
             }
+            ${AccountTray.STYLE}
+            ${PulledRows.STYLE}
+            ${BottomBar.STYLE}
             """.trimIndent(),
         )
     }
 
     override fun focusSearch() {
-        split.setShowContent(false)
+        if (alone) return
+        if (narrow) searchRoom.setVisible(true)
         search.grabFocus()
     }
 }

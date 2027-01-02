@@ -19,6 +19,7 @@ dependencies {
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
     implementation("org.java-gi:gtk:1.0.0-RC3")
     implementation("org.java-gi:adw:1.0.0-RC3")
+    implementation("org.java-gi:secret:1.0.0-RC3")
 }
 
 /** What the app needs on Linux x64, whatever system builds it: everything of its own, with Linux's part of Skia. */

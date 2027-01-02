@@ -10,6 +10,7 @@ import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.editShown
 import ani.dantotsu.desktop.follow
 import ani.dantotsu.desktop.leave
+import ani.dantotsu.desktop.secretStore
 import ani.dantotsu.desktop.startApp
 import ani.dantotsu.desktop.systemColour
 import ani.dantotsu.desktop.text
@@ -35,23 +36,36 @@ import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gtk.License
 import org.gnome.gtk.Settings
+import java.awt.GraphicsEnvironment
+import java.lang.foreign.Arena
+import java.lang.foreign.SymbolLookup
 import kotlin.system.exitProcess
 
 internal const val APP_ID = "ani.editotsu.desktop"
+internal const val ALERTS = "alerts"
 private const val WINDOW_WIDTH = "desktop_window_width"
 private const val WINDOW_HEIGHT = "desktop_window_height"
+private const val USUAL_DPI = 96 * 1024
 
 private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", "tachiyomi://", "mihon://")
 
-/** Editotsu for Linux: a native libadwaita window around the shared Compose pages. `--plain` draws without the GPU. */
+/** Editotsu for Linux: a native libadwaita window around the shared Compose pages. `--plain` draws without the GPU, `--search` begins in the search field. */
 fun main(args: Array<String>) {
     // Java's own windows aren't used, and looking for them needs X11.
     System.setProperty("java.awt.headless", "true")
-    startApp()
-    browse = { AppInfo.launchDefaultForUri(it, null) }
-
+    // Java asks for it once and remembers. The page would take it for a test and leave out the first start.
+    GraphicsEnvironment.isHeadless()
+    System.clearProperty("java.awt.headless")
+    // Before the torrent library: it has a C++ library of its own inside, and Skia crashes if it gets that one instead of the system's.
+    runCatching { SymbolLookup.libraryLookup("libstdc++.so.6", Arena.global()) }
     // HANDLES_COMMAND_LINE keeps URL fragments (the part after # in OAuth callbacks), which HANDLES_OPEN drops.
     val app = Application(APP_ID, ApplicationFlags.HANDLES_COMMAND_LINE)
+    // A second start only hands its link to the app that runs. It must not open the same data as well.
+    runCatching { app.register(null) }.onFailure { it.printStackTrace() }
+    if (app.getIsRegistered() && app.getIsRemote()) exitProcess(app.run(arrayOf(APP_ID, *args)))
+    startApp()
+    secretStore = Keyring
+    browse = { AppInfo.launchDefaultForUri(it, null) }
     var session: Session? = null
 
     fun ensureOpen(plain: Boolean): Session = session ?: open(app, plain).also { session = it }
@@ -67,11 +81,15 @@ fun main(args: Array<String>) {
         // Login links carry the token in the fragment: never log or print them.
         if (link != null) active.state.follow(link)
         active.window.present()
+        if ("--search" in raw) active.window.activateAction("search", null)
+        // The second start waits for this. Without it that is until Java clears the command away.
+        cmd?.done()
         0
     }
     LinkHandler.register()
     // GLib takes the first word for the program's name and puts it into its warnings. That must never be a link with a login in it.
-    val ended = app.run(arrayOf(APP_ID, *args))
+    // What went wrong in one of its callbacks is thrown only here, and must not keep the process.
+    val ended = runCatching { app.run(arrayOf(APP_ID, *args)) }.onFailure { it.printStackTrace() }.getOrDefault(1)
     // Threads of the network and of mpv would keep the process for a while.
     exitProcess(ended)
 }
@@ -87,6 +105,8 @@ private fun open(app: Application, plain: Boolean): Session {
     val style = StyleManager.getDefault()
     look.dark = style.getDark()
     style.onNotify("dark") { look.dark = style.getDark() }
+    look.contrast = style.getHighContrast()
+    style.onNotify("high-contrast") { look.contrast = style.getHighContrast() }
     fun syncAccent() {
         val rgba = style.getAccentColorRgba()
         systemColour = Color(rgba.readRed(), rgba.readGreen(), rgba.readBlue())
@@ -102,10 +122,16 @@ private fun open(app: Application, plain: Boolean): Session {
         fun syncFont() {
             look.font = parseFontFamily(settings.getProperty("gtk-font-name") as? String)
         }
+        // Counted in 1024ths of a dot, of which an inch usually has 96.
+        fun syncWords() {
+            look.words = ((settings.getProperty("gtk-xft-dpi") as? Int ?: -1).takeIf { it > 0 } ?: USUAL_DPI) / USUAL_DPI.toFloat()
+        }
         syncCalm()
         syncFont()
+        syncWords()
         settings.onNotify("gtk-enable-animations") { syncCalm() }
         settings.onNotify("gtk-font-name") { syncFont() }
+        settings.onNotify("gtk-xft-dpi") { syncWords() }
     }
 
     val window = ApplicationWindow(app).apply {
@@ -113,7 +139,6 @@ private fun open(app: Application, plain: Boolean): Session {
         setDefaultSize(PrefManager.getCustomVal(WINDOW_WIDTH, 1180), PrefManager.getCustomVal(WINDOW_HEIGHT, 780))
         setSizeRequest(360, 300)
     }
-    windowSystem = GtkWindows(app, window)
 
     val mainMenu = Menu().apply {
         appendSection(null, Menu().apply {
@@ -129,6 +154,8 @@ private fun open(app: Application, plain: Boolean): Session {
     lateinit var page: PageWidget
     lateinit var frame: LinuxFrame
     frame = LinuxFrame(state, style, window.getDisplay(), mainMenu) { page.widget.grabFocus() }
+    val shape = VideoShape(window) { frame.contentBar.getTopBarHeight() }
+    windowSystem = GtkWindows(app, window, shape)
     val linuxApp = LinuxApp(state, look, frame) { items -> frame.showMenu(page.widget, page.pointer, items) }
     page = PageWidget(report, plain, linuxApp, back = { state.leave() })
     frame.setPageWidget(page.widget)
@@ -136,10 +163,9 @@ private fun open(app: Application, plain: Boolean): Session {
     val toasts = ToastOverlay().apply { setChild(frame.split) }
     window.setContent(toasts)
 
-    var narrow = false
     window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
-        onApply { narrow = true; frame.split.setCollapsed(true); frame.split.setShowContent(true) }
-        onUnapply { narrow = false; frame.split.setCollapsed(state.alone) }
+        onApply { frame.narrow(true) }
+        onUnapply { frame.narrow(false) }
     })
 
     window.onNotify("is-active") { page.inFront = window.isActive() }
@@ -152,15 +178,15 @@ private fun open(app: Application, plain: Boolean): Session {
     var lastFull = false
     page.widget.addTickCallback { _, _ ->
         val onVideo = state.alone
+        val full = state.fullScreen
+        if (onVideo != lastVideo || full != lastFull) frame.only(alone = onVideo, full = full)
         if (onVideo != lastVideo) {
             lastVideo = onVideo
-            frame.split.setCollapsed(narrow || onVideo)
-            if (onVideo) frame.split.setShowContent(true)
+            // Folding the sidebar takes the keys away from the page.
+            page.widget.grabFocus()
         }
-        val full = state.fullScreen
         if (full != lastFull) {
             lastFull = full
-            frame.setTopBarsRevealed(!full)
             if (full != window.isFullscreen()) {
                 if (full) window.fullscreen() else window.unfullscreen()
             }
@@ -171,13 +197,10 @@ private fun open(app: Application, plain: Boolean): Session {
     registerActions(app, window, state, frame, report, toasts)
 
     window.onCloseRequest {
-        if (!window.isFullscreen() && !window.isMaximized()) {
-            val w = window.getWidth()
-            val h = window.getHeight()
-            if (w > 0 && h > 0) {
-                PrefManager.setCustomVal(WINDOW_WIDTH, w)
-                PrefManager.setCustomVal(WINDOW_HEIGHT, h)
-            }
+        val (wide, high) = shape.usual
+        if (wide > 0 && high > 0) {
+            PrefManager.setCustomVal(WINDOW_WIDTH, wide)
+            PrefManager.setCustomVal(WINDOW_HEIGHT, high)
         }
         state.closeAll()
         windowSystem.keepAwake(false)
@@ -215,6 +238,8 @@ private fun registerActions(
     appAction("settings", "<Control>comma") { state.openSettings() }
     appAction("shortcuts", "<Control>question") { showShortcuts(window) }
     appAction("about") { showAbout(window) }
+    // A press on a notification.
+    appAction(ALERTS) { state.follow("editotsu://alerts"); window.present() }
     appAction("copy-report") {
         window.getClipboard().setText(report.toString())
         toasts.addToast(Toast("Report copied"))
@@ -224,7 +249,7 @@ private fun registerActions(
     winAction("search", "<Control>f") { frame.focusSearch() }
     winAction("panel", "F9") { state.choose(Frame.PANEL) }
     winAction("refresh", "<Control>r") { state.refresh() }
-    winAction("back", "<Alt>Left", "<Control>bracketleft") { state.back() }
+    winAction("back", "<Alt>Left", "<Control>bracketleft") { state.leave() }
     winAction("zoom-in", "<Control>plus", "<Control>equal") { state.zoomBy(1.1f) }
     winAction("zoom-out", "<Control>minus") { state.zoomBy(1 / 1.1f) }
     winAction("zoom-reset", "<Control>0") { state.usualZoom() }
