@@ -449,14 +449,14 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     internal val downloads by lazy {
         Downloads(scope, downloadFolder ?: configuredDownloadsRoot()).also { all ->
             val together = Together()
-            scope.launch { all.library.collect { downloaded = together.part(it.queue) } }
+            scope.launch { all.library.collect { downloaded = together.part(it) } }
         }
     }
     internal val songPlayer = SongPlayer(scope) { downloads }
 
     private var downloaded by mutableStateOf<Float?>(null)
 
-    /** How far the downloads are, from 0 to 1. Null while there are none, and offline, where they only wait. */
+    /** How far the downloads are, from 0 to 1, and 0 while that isn't known. Null while there are none, and offline, where they only wait. */
     val downloading get() = downloaded.takeUnless { offlineMode }
 
     /** What Home says one is watching, for menus outside the window, so without adult titles. Null while that isn't known. */

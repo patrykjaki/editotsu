@@ -70,7 +70,7 @@ interface Frame {
     /** What one is watching, under its heading, for the menu of the app's icon. Empty for nobody and nothing. */
     fun continuing(row: HomeRow) {}
 
-    /** How far the downloads are, from 0 to 1. Null when there are none. */
+    /** How far the downloads are, from 0 to 1, and 0 while that isn't known. Null when there are none. */
     fun downloading(part: Float?) {}
 
     /** Closes the account tray if open (e.g. when the page beside the sidebar is clicked or Escape is pressed). */
@@ -156,7 +156,7 @@ fun AppState.follow(link: String) {
     else if (link.trimEnd('/') == "editotsu://alerts") goTo(Tab.ALERTS)
     else if (link.startsWith("editotsu://mal", ignoreCase = true) || link.startsWith("dantotsu://mal", ignoreCase = true)) signedInMal(link)
     // From the menu of the app's icon. What is played or read ends first: a page over it would leave it running.
-    else if (link.startsWith(TITLE_LINK)) link.removePrefix(TITLE_LINK).trimEnd('/').toIntOrNull()?.let {
+    else if (link.startsWith(TITLE_LINK)) link.removePrefix(TITLE_LINK).trimEnd('/').toIntOrNull()?.takeIf { it > 0 }?.let {
         goTo(tab)
         openTitle(it, "link $it")
     }
