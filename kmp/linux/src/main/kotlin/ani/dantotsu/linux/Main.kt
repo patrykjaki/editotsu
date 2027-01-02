@@ -10,6 +10,7 @@ import ani.dantotsu.desktop.choose
 import ani.dantotsu.desktop.editShown
 import ani.dantotsu.desktop.follow
 import ani.dantotsu.desktop.leave
+import ani.dantotsu.desktop.secretStore
 import ani.dantotsu.desktop.startApp
 import ani.dantotsu.desktop.systemColour
 import ani.dantotsu.desktop.text
@@ -62,6 +63,7 @@ fun main(args: Array<String>) {
     runCatching { app.register(null) }.onFailure { it.printStackTrace() }
     if (app.getIsRegistered() && app.getIsRemote()) exitProcess(app.run(arrayOf(APP_ID, *args)))
     startApp()
+    secretStore = Keyring
     browse = { AppInfo.launchDefaultForUri(it, null) }
     var session: Session? = null
 
