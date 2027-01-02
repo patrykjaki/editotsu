@@ -15,6 +15,7 @@ import ani.dantotsu.desktop.Tab
 import ani.dantotsu.desktop.accountActions
 import ani.dantotsu.desktop.tabActions
 import ani.dantotsu.desktop.choose
+import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.text
 import java.net.URI
 import kotlin.concurrent.thread
@@ -100,10 +101,11 @@ class LinuxFrame(
     }
 
     val contentBar = ToolbarView()
+    private val header = HeaderBar().apply { setShowTitle(false) }
     private val goBack = Button.fromIconName("go-previous-symbolic").apply {
         setTooltipText(text(R.string.back))
         setVisible(false)
-        onClicked { state.back() }
+        onClicked { state.leave() }
     }
     private val panelButton = Button.fromIconName("sidebar-show-right-symbolic").apply {
         setTooltipText(text(R.string.filter))
@@ -254,11 +256,8 @@ class LinuxFrame(
     }
 
     private fun buildContentHeader() {
-        val header = HeaderBar().apply {
-            setShowTitle(false)
-            packStart(goBack)
-            packEnd(panelButton)
-        }
+        header.packStart(goBack)
+        header.packEnd(panelButton)
         contentBar.addTopBar(header)
         split.setContent(NavigationPage(contentBar, "Editotsu"))
     }
@@ -423,6 +422,8 @@ class LinuxFrame(
     override fun update(selected: Int, canGoBack: Boolean) {
         marked = selected
         goBack.setVisible(canGoBack)
+        // Libadwaita's own one leads from the page to the sidebar where only one of them has room.
+        header.setShowBackButton(!canGoBack)
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
         if (selected == Frame.ACCOUNT) accountButton.addCssClass("accent") else accountButton.removeCssClass("accent")
