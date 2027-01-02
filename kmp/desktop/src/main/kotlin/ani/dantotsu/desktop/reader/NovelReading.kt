@@ -314,7 +314,7 @@ class NovelReading(val media: Media, val book: NovelBook, private val scope: Cor
                 try {
                     voice.say(words, speed)
                 } catch (e: java.io.IOException) {
-                    Logger.log("voice: ${e::class.simpleName}")
+                    Logger.log("voice: $e")
                     return@launch stopsSpeaking()
                 }
                 next = after(one)

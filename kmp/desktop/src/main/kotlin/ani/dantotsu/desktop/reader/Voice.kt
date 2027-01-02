@@ -12,26 +12,29 @@ fun interface Voice {
     /** Returns once [words] were said, or stops at once when it is cancelled. [speed] is 1 as people speak. */
     suspend fun say(words: String, speed: Float)
 
+    /** The names of those one can choose from. Asking takes a moment. */
+    fun voices(): List<String> = emptyList()
+
     companion object {
         /** The voice that the system has, or null without one. */
         val system: Voice? by lazy {
             val name = System.getProperty("os.name").lowercase()
             fun there(program: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, program).canExecute() }
             when {
-                "mac" in name -> Program { speechCommand(it, selectedVoice()) }
-                "win" in name -> Program { listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", WINDOWS.replace("RATE", (log2(it) * 6).roundToInt().coerceIn(-10, 10).toString())) }
+                "mac" in name -> Program(::macVoices) { speechCommand(it, selectedVoice()) }
+                "win" in name -> WindowsVoice()
                 there("spd-say") -> Program { listOf("spd-say", "--wait", "--pipe-mode", "--rate", (log2(it) * 50).roundToInt().coerceIn(-100, 100).toString()) }
                 there("espeak-ng") -> Program { listOf("espeak-ng", "--stdin", "-s", (WORDS_A_MINUTE * it).roundToInt().toString()) }
                 else -> null
             }
         }
         private const val WORDS_A_MINUTE = 180
-        private const val WINDOWS = "[Console]::InputEncoding=[Text.Encoding]::UTF8;Add-Type -AssemblyName System.Speech;" +
-            "\$v=New-Object System.Speech.Synthesis.SpeechSynthesizer;\$v.Rate=RATE;\$v.Speak([Console]::In.ReadToEnd())"
     }
 
     /** A program that reads what it says from its input, so that no text of a book is ever part of a command. */
-    private class Program(private val command: (Float) -> List<String>) : Voice {
+    private class Program(private val names: () -> List<String> = ::emptyList, private val command: (Float) -> List<String>) : Voice {
+        override fun voices() = names()
+
         override suspend fun say(words: String, speed: Float) {
             runInterruptible(Dispatchers.IO) {
                 val runs = ProcessBuilder(command(speed)).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
