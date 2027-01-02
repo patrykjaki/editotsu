@@ -89,6 +89,9 @@ fun Modifier.glass(
         val colors = MaterialTheme.colorScheme
         return clip(shape).background(tint.compositeOver(colors.surfaceContainerHigh)).border(1.dp, colors.outlineVariant, shape)
     }
+    // Glass blurs what is behind it anew for every picture, far more work than all the rest of a page. So not while the page moves.
+    val page = LocalPage.current?.transition
+    if (page != null && page.currentState != page.targetState) return clip(shape).background(tint)
     return clip(shape).hazeGlass(HazeInput.Backdrop(behind), GlassStyle.regular.then { shape(shape); tint(tint) })
 }
 

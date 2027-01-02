@@ -105,6 +105,10 @@ fun main(args: Array<String>) {
         cardJourneys(to, File(args[1]), state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "smooth") {
+        smoothness(state)
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "swipe") {
         swipe(to, state)
         exitProcess(0)

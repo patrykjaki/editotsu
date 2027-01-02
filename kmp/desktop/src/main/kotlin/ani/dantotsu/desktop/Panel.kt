@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,8 +49,6 @@ import kotlin.math.roundToInt
 
 private val PANEL_WIDTH = 280.dp
 private val PANEL_GAP = 8.dp
-/** Beside the page it reaches from top to bottom. */
-private val PANEL_EDGE = RoundedCornerShape(0.dp)
 private val PANEL_SHAPE @Composable get() = cardShape(18.dp)
 
 /** Narrower than this, the panel lies over the page instead of beside it. */
@@ -130,12 +128,15 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
-        // A part of the window, parted from the page by a line. What it is about still shines through: blurred on a Mac, as at the other side.
-        val ground = if (LocalMac.current) Modifier.glass(LocalPictures.current, PANEL_EDGE, colors.surface.copy(alpha = 0.6f)) else Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f))
+        // A part of the window, parted from the page by a line. On a Mac it has the soft colours of what it is about, not glass: that is too much work for so large a part.
+        val soft = fits && LocalMac.current
+        val ground = if (soft) Modifier else Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f))
+        val place = Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
+        if (soft) Glow(state.artwork, place.width(PANEL_WIDTH + PANEL_GAP).fillMaxHeight())
         val back = if (fits) ground.edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
-            Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
+            place
                 .then(if (fits) Modifier else Modifier.padding(top = LocalTopRoom.current).padding(PANEL_GAP)).widthIn(max = if (fits) PANEL_WIDTH + PANEL_GAP else PANEL_WIDTH).fillMaxWidth().fillMaxHeight().then(back)
                 // A press beside a chip isn't one on the page below.
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
