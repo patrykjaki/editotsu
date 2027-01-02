@@ -23,6 +23,7 @@ import org.gnome.adw.HeaderBar
 import org.gnome.adw.NavigationPage
 import org.gnome.adw.NavigationSplitView
 import org.gnome.adw.StyleManager
+import org.gnome.adw.ToolbarStyle
 import org.gnome.adw.ToolbarView
 import org.gnome.gdk.Display
 import org.gnome.gdk.Rectangle
@@ -54,7 +55,7 @@ import org.gnome.gtk.Widget
 import org.gnome.pango.EllipsizeMode
 
 /** Android drawable names for the sidebar tabs, matching [ani.dantotsu.desktop.Icons]. */
-private fun Tab.drawable(): String = when (this) {
+internal fun Tab.drawable(): String = when (this) {
     Tab.HOME -> "ic_round_home_24"
     Tab.ANIME -> "ic_round_movie_filter_24"
     Tab.MANGA -> "ic_round_import_contacts_24"
@@ -118,6 +119,27 @@ class LinuxFrame(
         setMarginTop(4)
         setMarginBottom(6)
     }
+    private val sidebarBody = Box(Orientation.VERTICAL, 0)
+
+    /** Where the search field is while the window is narrow: below the page's header bar, once it is asked for. */
+    private val searchRoom = Box(Orientation.VERTICAL, 0).apply { setVisible(false) }
+    private val searchButton = Button.fromIconName("system-search-symbolic").apply {
+        setTooltipText(text(R.string.search))
+        setVisible(false)
+        onClicked { if (searchRoom.getVisible() && state.tab != Tab.SEARCH) leaveSearch() else focusSearch() }
+    }
+    private val menus = List(2) {
+        MenuButton().apply {
+            setIconName("open-menu-symbolic")
+            setTooltipText("Main Menu")
+            setMenuModel(mainMenu)
+        }
+    }
+    private val bottomBar = BottomBar(state, ::showMenu, focusPage)
+    private lateinit var contentPage: NavigationPage
+    private var narrow = false
+    private var alone = false
+    private var full = false
     private val suggestionList = ListBox().apply {
         setSelectionMode(SelectionMode.SINGLE)
         addCssClass("navigation-sidebar")
@@ -153,7 +175,7 @@ class LinuxFrame(
         OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons + AccountTray.icons)
         Gtk.styleContextAddProviderForDisplay(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        buildSidebar(mainMenu)
+        buildSidebar()
         buildContentHeader()
         wireSearch()
         wireAccountMenu()
@@ -163,8 +185,44 @@ class LinuxFrame(
         contentBar.setContent(widget)
     }
 
-    fun setTopBarsRevealed(revealed: Boolean) {
-        contentBar.setRevealTopBars(revealed)
+    /** A [narrow] window has no sidebar: its pages are at the bottom then, and search and menu in the page's header bar. */
+    fun narrow(on: Boolean) {
+        if (on == narrow) return
+        narrow = on
+        suggestionsPopover.popdown()
+        closeTray()
+        if (on) {
+            sidebarBody.remove(search)
+            searchRoom.append(search)
+            searchRoom.setVisible(state.tab == Tab.SEARCH)
+        } else {
+            searchRoom.remove(search)
+            searchRoom.setVisible(false)
+            sidebarBody.prepend(search)
+        }
+        // F10 opens the one that is there.
+        menus[if (on) 0 else 1].setPrimary(false)
+        menus[if (on) 1 else 0].setPrimary(true)
+        contentPage.setCanPop(!on)
+        arrange()
+        if (on) bottomBar.reveal()
+    }
+
+    /** Beside a video or something that is read there are no pages to choose, on the [full] screen nothing at all. */
+    fun only(alone: Boolean, full: Boolean) {
+        this.alone = alone
+        this.full = full
+        arrange()
+    }
+
+    private fun arrange() {
+        split.setCollapsed(narrow || alone)
+        if (narrow || alone) split.setShowContent(true)
+        contentBar.setRevealTopBars(!full)
+        contentBar.setRevealBottomBars(narrow && !alone && !full)
+        searchButton.setVisible(narrow && !alone)
+        menus[1].setVisible(narrow && !alone)
+        if (alone) searchRoom.setVisible(false)
     }
 
     /** Shows a GTK context menu at [at] (in widget logical coordinates) anchored to [anchor]. */
@@ -197,14 +255,9 @@ class LinuxFrame(
         popover.popup()
     }
 
-    private fun buildSidebar(mainMenu: Menu) {
-        val menuButton = MenuButton().apply {
-            setIconName("open-menu-symbolic")
-            setPrimary(true)
-            setTooltipText("Main Menu")
-            setMenuModel(mainMenu)
-        }
-        val header = HeaderBar().apply { packEnd(menuButton) }
+    private fun buildSidebar() {
+        menus[0].setPrimary(true)
+        val header = HeaderBar().apply { packEnd(menus[0]) }
 
         // Also for the row that is selected already: from a title that leads back to the page it was opened from.
         rows.onRowActivated { row ->
@@ -220,13 +273,11 @@ class LinuxFrame(
             setVexpand(true)
             setChild(rows)
         }
-        val body = Box(Orientation.VERTICAL, 0).apply {
-            append(search)
-            append(listScroll)
-        }
+        sidebarBody.append(search)
+        sidebarBody.append(listScroll)
         val sidebarBar = ToolbarView().apply {
             addTopBar(header)
-            setContent(body)
+            setContent(sidebarBody)
             addBottomBar(account.widget)
         }
         split.setSidebar(NavigationPage(sidebarBar, "Editotsu"))
@@ -235,9 +286,17 @@ class LinuxFrame(
 
     private fun buildContentHeader() {
         header.packStart(goBack)
+        menus[1].setVisible(false)
+        header.packEnd(menus[1])
+        header.packEnd(searchButton)
         header.packEnd(panelButton)
         contentBar.addTopBar(header)
-        split.setContent(NavigationPage(contentBar, "Editotsu"))
+        contentBar.addTopBar(searchRoom)
+        contentBar.addBottomBar(bottomBar.widget)
+        contentBar.setBottomBarStyle(ToolbarStyle.RAISED_BORDER)
+        contentBar.setRevealBottomBars(false)
+        contentPage = NavigationPage(contentBar, "Editotsu")
+        split.setContent(contentPage)
     }
 
     private fun wireSearch() {
@@ -272,8 +331,7 @@ class LinuxFrame(
         search.onStopSearch {
             suggestionsPopover.popdown()
             if (!search.getText().isNullOrEmpty()) search.setText("")
-            state.stopSuggesting()
-            focusPage()
+            leaveSearch()
         }
         val focus = EventControllerFocus()
         focus.onLeave {
@@ -292,6 +350,13 @@ class LinuxFrame(
         val words = if (state.tab == Tab.SEARCH) state.query else ""
         shownWords = words
         if (search.getText() != words) search.setText(words)
+        if (state.tab != Tab.SEARCH) searchRoom.setVisible(false)
+    }
+
+    private fun leaveSearch() {
+        state.stopSuggesting()
+        searchRoom.setVisible(false)
+        focusPage()
     }
 
     private fun take(index: Int) {
@@ -347,15 +412,25 @@ class LinuxFrame(
             pulledRows.add(row, tab)
             rows.append(row)
         }
+        bottomBar.tabs(tabs)
         count(Tab.ALERTS, state.unread)
         update(marked, goBack.getVisible())
     }
 
-    override fun account(account: Account?) = this.account.show(account)
-    override fun modes(incognito: Boolean, offline: Boolean) = account.modes(incognito, offline)
+    override fun account(account: Account?) {
+        this.account.show(account)
+        bottomBar.show(account != null)
+    }
+
+    override fun modes(incognito: Boolean, offline: Boolean) {
+        account.modes(incognito, offline)
+        bottomBar.modes(incognito, offline)
+    }
+
     override fun closeTray() = account.open(false)
 
     override fun count(tab: Tab, number: Int) {
+        if (tab == Tab.ALERTS) bottomBar.count(number)
         val badge = badges[tab] ?: return
         badge.setText(if (number > 0) number.toString() else "")
         badge.setVisible(number > 0)
@@ -416,6 +491,7 @@ class LinuxFrame(
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
         account.mark(selected == Frame.ACCOUNT)
+        bottomBar.mark(selected)
     }
 
     override fun panel(of: PanelOf?) {
@@ -462,12 +538,14 @@ class LinuxFrame(
             }
             ${AccountTray.STYLE}
             ${PulledRows.STYLE}
+            ${BottomBar.STYLE}
             """.trimIndent(),
         )
     }
 
     override fun focusSearch() {
-        split.setShowContent(false)
+        if (narrow && alone) return
+        if (narrow) searchRoom.setVisible(true) else split.setShowContent(false)
         search.grabFocus()
     }
 }

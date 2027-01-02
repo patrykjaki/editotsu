@@ -163,10 +163,9 @@ private fun open(app: Application, plain: Boolean): Session {
     val toasts = ToastOverlay().apply { setChild(frame.split) }
     window.setContent(toasts)
 
-    var narrow = false
     window.addBreakpoint(Breakpoint(BreakpointCondition.parse("max-width: 700sp")).apply {
-        onApply { narrow = true; frame.split.setCollapsed(true); frame.split.setShowContent(true) }
-        onUnapply { narrow = false; frame.split.setCollapsed(state.alone) }
+        onApply { frame.narrow(true) }
+        onUnapply { frame.narrow(false) }
     })
 
     window.onNotify("is-active") { page.inFront = window.isActive() }
@@ -179,17 +178,15 @@ private fun open(app: Application, plain: Boolean): Session {
     var lastFull = false
     page.widget.addTickCallback { _, _ ->
         val onVideo = state.alone
+        val full = state.fullScreen
+        if (onVideo != lastVideo || full != lastFull) frame.only(alone = onVideo, full = full)
         if (onVideo != lastVideo) {
             lastVideo = onVideo
-            frame.split.setCollapsed(narrow || onVideo)
-            if (onVideo) frame.split.setShowContent(true)
             // Folding the sidebar takes the keys away from the page.
             page.widget.grabFocus()
         }
-        val full = state.fullScreen
         if (full != lastFull) {
             lastFull = full
-            frame.setTopBarsRevealed(!full)
             if (full != window.isFullscreen()) {
                 if (full) window.fullscreen() else window.unfullscreen()
             }
