@@ -35,6 +35,7 @@ import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gtk.License
 import org.gnome.gtk.Settings
+import java.awt.GraphicsEnvironment
 import java.lang.foreign.Arena
 import java.lang.foreign.SymbolLookup
 import kotlin.system.exitProcess
@@ -50,6 +51,9 @@ private val handledSchemes = listOf("editotsu://", "dantotsu://", "aniyomi://", 
 fun main(args: Array<String>) {
     // Java's own windows aren't used, and looking for them needs X11.
     System.setProperty("java.awt.headless", "true")
+    // Java asks for it once and remembers. The page would take it for a test and leave out the first start.
+    GraphicsEnvironment.isHeadless()
+    System.clearProperty("java.awt.headless")
     // Before the torrent library: it has a C++ library of its own inside, and Skia crashes if it gets that one instead of the system's.
     runCatching { SymbolLookup.libraryLookup("libstdc++.so.6", Arena.global()) }
     // HANDLES_COMMAND_LINE keeps URL fragments (the part after # in OAuth callbacks), which HANDLES_OPEN drops.
