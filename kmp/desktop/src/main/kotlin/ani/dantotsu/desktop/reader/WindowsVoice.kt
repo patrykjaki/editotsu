@@ -68,7 +68,8 @@ internal class WindowsVoice : Voice {
             voice.call("GetStatus", 22, status, MemorySegment.NULL)
             check("Speak", status.get(JAVA_INT, LAST_RESULT))
             // A voice says nothing in letters that it doesn't know, and is done at once. The pages would fly by to the end of the book.
-            unheard = if (System.nanoTime() - began > UNHEARD_NS) 0 else unheard + 1
+            // Dots and dashes alone are silent in every voice.
+            if (words.any(Char::isLetterOrDigit)) unheard = if (System.nanoTime() - began > UNHEARD_NS) 0 else unheard + 1
             if (unheard == MOST_UNHEARD) { unheard = 0; throw IOException("no voice for this language") }
         }
 
