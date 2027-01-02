@@ -32,7 +32,6 @@ internal fun StoragePart(manager: Downloads) {
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var question by remember { mutableStateOf<Int?>(null) }
-    val lock = remember { DesktopLock() }
     val usage by produceState(emptyList<Pair<String, Long>>(), library.saved, version) {
         value = withContext(Dispatchers.IO) {
             Medium.entries.map { kind -> kind.label to library.saved.filter { it.info.kind == kind }.sumOf { it.totalBytes } } +
@@ -78,15 +77,15 @@ internal fun StoragePart(manager: Downloads) {
             if (message.isNotBlank()) Text(message, color = colors.primary, style = MaterialTheme.typography.bodyMedium)
         }
         Divider()
-        if (!java.awt.GraphicsEnvironment.isHeadless()) Line(text(R.string.change_download_directory), Icons.Folder) {
+        Line(text(R.string.change_download_directory), Icons.Folder) {
             Capsule(text(R.string.desktop_change), !busy) {
                 scope.launch {
                     val picked = windowSystem.chooseFolder(manager.root) ?: return@launch
-                    perform { if (manager.switchRoot(picked)) picked.path else text(R.string.desktop_storage_failed) }
+                    perform { if (manager.switchRoot(picked)) windowSystem.pathOf(picked) else text(R.string.desktop_storage_failed) }
                 }
             }
         }
-        Text(manager.root.path, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Text(windowSystem.pathOf(manager.root), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Divider()
         Line(text(R.string.rebuild_download_index)) {
             Capsule(text(R.string.desktop_scan), !busy) { perform { text(R.string.rebuild_download_index_done, manager.rebuildIndex()) } }
@@ -136,14 +135,10 @@ internal fun StoragePart(manager: Downloads) {
             }
         }
     }
-    if (!java.awt.GraphicsEnvironment.isHeadless()) Group {
-        Line(text(R.string.app_lock)) { Capsule(text(if (lock.enabled) R.string.remove else R.string.edit), true) { question = R.string.app_lock } }
-    }
     question?.let { label ->
         val sheet = rememberSheet { question = null }
         Sheet(sheet, {}) {
             when (label) {
-                R.string.app_lock -> LockForm(lock, false, sheet::leave)
                 R.string.preferred_download_resolutions -> ResolutionOrder(sheet::leave)
                 else -> {
                     val torrent = label == R.string.clear_torrent_cache

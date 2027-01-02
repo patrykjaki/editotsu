@@ -219,6 +219,9 @@ interface WindowSystem {
     /** A folder chosen by the person; null when they changed their mind. */
     suspend fun chooseFolder(initial: File? = null): File? = null
 
+    /** Where a chosen folder is, as the person knows it. A sandbox has other paths inside. */
+    fun pathOf(folder: File): String = folder.path
+
     /** Whether a window can be kept above all others. */
     val floats: Boolean get() = true
 
