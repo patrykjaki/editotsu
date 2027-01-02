@@ -141,6 +141,7 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
     val calm = LocalCalm.current
     Box { Zooms(state.zoom) {
         Glow(state.artwork)
+        GlassGround(state.artwork)
         SharedTransitionLayout(Modifier.fillMaxSize()) {
             // Keeps where a page was scrolled to while another is open over it.
             val pages = rememberSaveableStateHolder()

@@ -56,7 +56,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 private const val WIDE = 16f / 9
 
@@ -141,7 +140,6 @@ private fun Progress(done: Int, out: Int?, all: Int?) {
     })
 }
 
-private val hour = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private val day = DateTimeFormatter.ofPattern("EEEE")
 
 /** To the page with everything that comes, not only one's own. */
@@ -191,7 +189,7 @@ private fun AiringLine(airing: Airing, open: Open, modifier: Modifier) {
             AsyncImage(picture(media.cover, 460, 657), null, Modifier.width(38.dp).travels(name).aspectRatio(COVER_RATIO).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(media.userPreferredName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${airing.at.format(hour)}  •  ${text(R.string.episode_n, airing.episode)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                Text("${airing.at.format(clockTime)}  •  ${text(R.string.episode_n, airing.episode)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             }
             val left = Duration.between(ZonedDateTime.now(), airing.at).toMillis()
             if (left > 0) {

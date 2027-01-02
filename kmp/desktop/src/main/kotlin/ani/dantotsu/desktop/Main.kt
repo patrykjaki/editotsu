@@ -128,6 +128,7 @@ internal fun ApplicationScope.Editotsu() {
     val scope = rememberCoroutineScope()
     val state = remember { AppState(scope) }
     val calm = remember { MacChrome.wantsLessMotion() }
+    remember { MacChrome.hoursTo24()?.let { hoursTo24 = it } }
     remember { systemsColour()?.let { systemColour = Color(it) } }
     remember {
         if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_PREFERENCES)) {

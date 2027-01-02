@@ -10,6 +10,7 @@ import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_BOOLEAN
+import java.lang.foreign.ValueLayout.JAVA_BYTE
 import java.lang.foreign.ValueLayout.JAVA_DOUBLE
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
@@ -214,6 +215,24 @@ class MacChrome private constructor(library: File) : Frame {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_panel"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS)).invokeWithArguments(it.allocateFrom(of?.symbol.orEmpty()), it.allocateFrom(of?.let { shown -> text(shown.label) }.orEmpty()))
     }
 
+    private val glasses = LinkedHashMap<Any, List<Float>>()
+
+    /** Glass of the system below the page, for [owner]: its left and top, how wide and high, and its corners. None takes it away. */
+    fun glass(owner: Any, place: List<Float>?) {
+        if (glasses[owner] == place) return
+        if (place == null) glasses -= owner else glasses[owner] = place
+        Arena.ofConfined().use {
+            linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_glass"), FunctionDescriptor.ofVoid(ADDRESS))
+                .invokeWithArguments(it.allocateFrom(glasses.entries.joinToString("\n") { (who, at) -> "${System.identityHashCode(who)}\t${at.joinToString("\t")}" }))
+        }
+    }
+
+    /** What that glass shows, as a PNG. */
+    fun glassGround(picture: ByteArray): Unit = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_glass_ground"), FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT))
+            .invokeWithArguments(it.allocateFrom(JAVA_BYTE, *picture), picture.size)
+    }
+
     /** The player has the window for itself: the sidebar and the buttons over the page are gone meanwhile. */
     fun watching(on: Boolean) = switch("editotsu_chrome_watching", on)
 
@@ -345,6 +364,12 @@ class MacChrome private constructor(library: File) : Frame {
             return Linker.nativeLinker()
                 .downcallHandle(symbols.findOrThrow("editotsu_less_motion"), FunctionDescriptor.of(JAVA_BOOLEAN))
                 .invokeWithArguments() as Boolean
+        }
+
+        /** Whether the system's clock counts to 24; null where there is no such library. */
+        fun hoursTo24(): Boolean? {
+            val symbols = SymbolLookup.libraryLookup((library() ?: return null).toPath(), Arena.global())
+            return Linker.nativeLinker().downcallHandle(symbols.findOrThrow("editotsu_hours_to_24"), FunctionDescriptor.of(JAVA_BOOLEAN)).invokeWithArguments() as Boolean
         }
 
         /** macOS Keychain backed by libMacChrome.dylib; null outside the bundled Mac app. */

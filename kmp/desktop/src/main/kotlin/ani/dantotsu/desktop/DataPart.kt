@@ -42,8 +42,6 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import eu.kanade.tachiyomi.network.NetworkHelper
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,7 +64,7 @@ object DataHere : SettingsScreen("data", R.string.label_data_storage, R.drawable
                 PrefName.AutoBackupInterval, R.string.auto_backup, R.drawable.ic_round_sync_24, labels = { c -> AUTO_BACKUP_INTERVALS.map { c.getString(it) } }, refresh = true,
                 note = { c ->
                     PrefManager.getVal<Long>(PrefName.LastAutoBackupTimestamp).takeIf { it > 0 }
-                        ?.let { c.getString(R.string.last_auto_backup, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))) }
+                        ?.let { c.getString(R.string.last_auto_backup, java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).run { "${format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM))}, ${format(clockTime)}" }) }
                 },
             ),
             stepsRow(

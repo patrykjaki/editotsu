@@ -128,12 +128,11 @@ private fun BoxScope.PanelOver(state: AppState, of: PanelOf, panel: @Composable 
     val colors = MaterialTheme.colorScheme
     if (shown > 0f) {
         if (!fits) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { state.panel.leave() })
-        // A part of the window, parted from the page by a line. On a Mac it has the soft colours of what it is about, not glass: that is too much work for so large a part.
-        val soft = fits && LocalMac.current
-        val ground = if (soft) Modifier else Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f))
+        // On a Mac glass over the page, as the sidebar. Elsewhere a part of the window, parted from the page by a line.
+        val glass = fits && LocalChrome.current != null
         val place = Modifier.align(Alignment.TopEnd).offset { IntOffset(((1f - shown) * (PANEL_WIDTH + 24.dp).toPx()).roundToInt(), 0) }
-        if (soft) Glow(state.artwork, place.width(PANEL_WIDTH + PANEL_GAP).fillMaxHeight())
-        val back = if (fits) ground.edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
+        val back = if (glass) Modifier.padding(PANEL_GAP).systemGlass(18.dp, Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f), PANEL_SHAPE))
+        else if (fits) Modifier.background(colors.surfaceContainerLow.copy(alpha = 0.88f)).edge(colors.onSurface.copy(alpha = 0.08f)).padding(top = LocalTopRoom.current + 8.dp)
         else Modifier.shadow(24.dp, PANEL_SHAPE).background(colors.surfaceContainerHigh, PANEL_SHAPE).border(1.dp, colors.onSurface.copy(alpha = 0.1f), PANEL_SHAPE)
         Column(
             place
