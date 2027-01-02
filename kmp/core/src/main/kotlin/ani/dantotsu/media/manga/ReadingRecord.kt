@@ -1,6 +1,9 @@
 package ani.dantotsu.media.manga
 
+import ani.dantotsu.R
+import ani.dantotsu.connections.PendingProgressRules
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.connections.sendProgress
 import ani.dantotsu.currContext
 import ani.dantotsu.media.Media
@@ -11,6 +14,7 @@ import ani.dantotsu.media.manga.mangareader.chapterProgressSync
 import ani.dantotsu.settings.CurrentReaderSettings
 import ani.dantotsu.settings.saving.PrefManager
 import ani.dantotsu.settings.saving.PrefName
+import ani.dantotsu.toast
 import ani.dantotsu.util.Logger
 import java.io.File
 import java.io.ObjectInputStream
@@ -43,20 +47,34 @@ class ReadingRecord(private val media: Media) {
     }
 
     /** What is to be done about the lists once a chapter was read. */
-    fun sync(): ChapterProgressSync = chapterProgressSync(
-        loggedIn = Anilist.token != null || PrefManager.getVal(PrefName.RescueMode),
-        askIndividually = PrefManager.getVal(PrefName.AskIndividualReader) && PrefManager.getCustomVal("${media.id}_progressDialog", true),
-        incognito = PrefManager.getVal(PrefName.Incognito), saveProgress = PrefManager.getCustomVal("${media.id}_save_progress", true),
-        isAdult = media.isAdult, updateForAdult = PrefManager.getVal(PrefName.UpdateForHReader),
-    )
+    fun sync(): ChapterProgressSync {
+        val updateForAdult = PrefManager.getVal<Boolean>(PrefName.UpdateForHReader)
+        val askIndividual = PrefManager.getVal<Boolean>(PrefName.AskIndividualReader)
+        return chapterProgressSync(
+            loggedIn = PendingProgressRules.tracksProgress(
+                PrefManager.getVal(PrefName.RescueMode),
+                MAL.token != null,
+                Anilist.token != null || Anilist.userid != null,
+            ),
+            askIndividually = askIndividual && PrefManager.getCustomVal("${media.id}_progressDialog", true) && (!media.isAdult || updateForAdult),
+            incognito = PrefManager.getVal(PrefName.Incognito),
+            saveProgress = !askIndividual || PrefManager.getCustomVal("${media.id}_save_progress", true),
+            isAdult = media.isAdult,
+            updateForAdult = updateForAdult,
+        )
+    }
 
     fun answerTracking(yes: Boolean) {
         PrefManager.setCustomVal("${media.id}_progressDialog", false)
         PrefManager.setCustomVal("${media.id}_save_progress", yes)
+        if (!yes) toast(R.string.reset_auto_update)
     }
 
     /** Whether the title goes on the list although its first chapter was only begun. */
-    fun countsFromZero(chapter: MangaChapter): Boolean = MediaNameAdapter.findChapterNumber(chapter.number) == 1f && PrefManager.getVal(PrefName.ChapterZeroReader)
+    fun countsFromZero(chapter: MangaChapter): Boolean =
+        MediaNameAdapter.findChapterNumber(chapter.number) == 1f &&
+            !PrefManager.getVal<Boolean>(PrefName.AskIndividualReader) &&
+            PrefManager.getVal<Boolean>(PrefName.ChapterZeroReader)
 
     /** Tells the lists that [chapter] was read, or [begun] only, or keeps it for later when they can't be reached. */
     suspend fun tell(chapter: MangaChapter, begun: Boolean = false, tell: (String) -> Unit) {

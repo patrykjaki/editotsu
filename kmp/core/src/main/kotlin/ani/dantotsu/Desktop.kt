@@ -42,7 +42,7 @@ object BuildConfig {
     const val APPLICATION_ID = "ani.editotsu.desktop"
 
     /** Blank hides the MyAnimeList sign-in, as in a build of the Android app without it. */
-    const val MAL_CLIENT_ID = ""
+    val MAL_CLIENT_ID: String get() = MalClientId.VALUE
 }
 
 /** Short messages for the person; the window shows them. */

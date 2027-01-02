@@ -2,6 +2,7 @@ package ani.dantotsu.desktop
 
 import ani.dantotsu.desktop.player.Torrents
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.mal.DesktopMalStore
 import ani.dantotsu.settings.AppMode
 import ani.dantotsu.settings.saving.internal.BackupParts
 import ani.dantotsu.settings.screens.SettingsScreens
@@ -60,11 +61,11 @@ interface Frame {
     /** What the sidebar lists, from top to bottom. */
     fun tabs(tabs: List<Tab>)
 
-    /** Live Incognito / Offline state for the system sidebar's avatar badge and mode tiles. */
-    fun modes(incognito: Boolean, offline: Boolean) {}
+    /** Live Incognito / Rescue / Offline state for the system sidebar's avatar badge and mode tiles. */
+    fun modes(incognito: Boolean, rescue: Boolean = false, offline: Boolean) {}
 
     /** Localized labels for the account tray inside the system sidebar. */
-    fun trayLabels(incognito: String, offline: String, profile: String, signOut: String) {}
+    fun trayLabels(incognito: String, rescue: String = "", offline: String, profile: String, signOut: String) {}
 
     /** Closes the account tray if open (e.g. when the page beside the sidebar is clicked or Escape is pressed). */
     fun closeTray() {}
@@ -79,6 +80,7 @@ interface Frame {
         const val TOGGLE_INCOGNITO = -6
         const val TOGGLE_OFFLINE = -7
         const val SIGN_OUT = -8
+        const val TOGGLE_RESCUE = -9
     }
 }
 
@@ -93,6 +95,7 @@ fun AppState.choose(chosen: Int) {
         chosen == Frame.SETTINGS -> openSettings()
         chosen == Frame.EDIT -> openSettings(Part.HOME)
         chosen == Frame.TOGGLE_INCOGNITO -> toggleMode(AppMode.INCOGNITO)
+        chosen == Frame.TOGGLE_RESCUE -> toggleMode(AppMode.RESCUE)
         chosen == Frame.TOGGLE_OFFLINE -> toggleMode(AppMode.OFFLINE)
         chosen == Frame.SIGN_OUT -> confirmingSignOut = true
         chosen != Frame.ACCOUNT -> select(Tab.entries[chosen])
@@ -105,11 +108,11 @@ fun AppState.choose(chosen: Int) {
 @Composable
 fun Feed(state: AppState, frame: Frame?) {
     LaunchedEffect(frame) {
-        frame?.trayLabels(text(R.string.tile_incognito), text(R.string.tile_offline), text(R.string.profile), text(R.string.logout))
+        frame?.trayLabels(text(R.string.tile_incognito), text(R.string.tile_rescue), text(R.string.tile_offline), text(R.string.profile), text(R.string.logout))
     }
     LaunchedEffect(frame, state.tabs) { frame?.tabs(state.tabs) }
     LaunchedEffect(frame, state.account) { frame?.account(state.account) }
-    LaunchedEffect(frame, state.incognito, state.offlineMode) { frame?.modes(state.incognito, state.offlineMode) }
+    LaunchedEffect(frame, state.incognito, state.rescueMode, state.offlineMode) { frame?.modes(state.incognito, state.rescueMode, state.offlineMode) }
     LaunchedEffect(frame, state.shownUnread) { frame?.count(Tab.ALERTS, state.shownUnread) }
     LaunchedEffect(frame, state.suggestions) { frame?.suggest(state.suggestions) }
     LaunchedEffect(frame, state.tab, state.opened.isEmpty(), state.onOwnProfile, state.inSettings) {
@@ -132,6 +135,7 @@ fun AppState.follow(link: String) {
     if (link.startsWith("editotsu://anilist")) signedIn(link)
     // From a notification.
     else if (link.trimEnd('/') == "editotsu://alerts") select(Tab.ALERTS)
+    else if (link.startsWith("editotsu://mal", ignoreCase = true) || link.startsWith("dantotsu://mal", ignoreCase = true)) signedInMal(link)
     // Started a second time without a link, the window only comes to the front.
     else if (link.isNotEmpty()) repositoryIn(link)?.let {
         offeredRepository = it
@@ -301,7 +305,13 @@ fun startApp(folder: File = dataFolder()) {
     listOf("macos.metal", "windows.direct3D").forEach { System.setProperty("skiko.rendering.${it}SynchronousLiveResize", "true") }
     folder.onlyForMe()
     AndroidLayer.start(folder)
-    SettingsScreens.all = listOf(LooksScreen, DataHere, SourcesHere) + SettingsScreens.all
+    DesktopMalStore.install(
+        hasStore = { secretStore != null },
+        get = { secretStore?.get(it) },
+        set = { key, value -> secretStore?.set(key, value) == true },
+        delete = { secretStore?.delete(it) },
+    )
+    SettingsScreens.all = listOf(LooksScreen, DataHere, SourcesHere, TrackingHere) + SettingsScreens.all
     // Windows lie beside each other here: a click into another one doesn't mean that nobody watches anymore.
     if (!PrefManager.contains(PrefName.FocusPause)) PrefManager.setVal(PrefName.FocusPause, false)
     BackupParts.logins = { Anilist.token?.takeIf { it.isNotEmpty() }?.let { mapOf(PrefName.AnilistToken.name to it) }.orEmpty() }

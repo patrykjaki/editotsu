@@ -8,7 +8,9 @@ import ani.dantotsu.connections.subtitles.SubtitleText
 import ani.dantotsu.currContext
 import java.io.File
 import ani.dantotsu.R
+import ani.dantotsu.connections.PendingProgressRules
 import ani.dantotsu.connections.anilist.Anilist
+import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.connections.sendProgress
 import ani.dantotsu.connections.shouldSyncProgress
 import ani.dantotsu.defaultHeaders
@@ -158,23 +160,54 @@ class WatchedEpisode(private val titles: WatchTitle, val key: String) {
         return found.map { Skip(it.skipType, (it.interval.startTime * 1000).roundToLong(), (it.interval.endTime * 1000).roundToLong()) }
     }
 
-    /** Whether the lists should hear that this one was seen. */
+    private val isFirstEpisode: Boolean
+        get() {
+            val state = titles.state.value
+            val asc = if (state.from.newestFirst) state.episodes.reversed() else state.episodes
+            return asc.firstOrNull()?.let { it.key == key }
+                ?: (MediaNameAdapter.findEpisodeNumber(episode.number) == 1f)
+        }
+
+    private val tracksProgress: Boolean
+        get() = PendingProgressRules.tracksProgress(
+            PrefManager.getVal(PrefName.RescueMode),
+            MAL.token != null,
+            Anilist.token != null || Anilist.userid != null,
+        )
+
+    /** Whether the title goes on the list when episode 1 is only begun. */
+    fun countsFromZero(): Boolean =
+        isFirstEpisode && !PrefManager.getVal<Boolean>(PrefName.AskIndividualPlayer) && PrefManager.getVal<Boolean>(PrefName.ChapterZeroPlayer)
+
+    /** Whether the lists should hear that this one was seen (or begun for episode 1). */
     fun syncs(ended: Boolean): Boolean = shouldSyncProgress(
-        media, incognito = PrefManager.getVal(PrefName.Incognito), loggedIn = Anilist.token != null || PrefManager.getVal(PrefName.RescueMode), episodeEnd = ended, episode0 = false,
+        media,
+        incognito = PrefManager.getVal(PrefName.Incognito),
+        loggedIn = tracksProgress,
+        episodeEnd = ended,
+        episode0 = countsFromZero(),
         saveProgress = !PrefManager.getVal<Boolean>(PrefName.AskIndividualPlayer) || PrefManager.getCustomVal("${media.id}_save_progress", true),
         updateForH = PrefManager.getVal(PrefName.UpdateForHPlayer),
     )
 
     /** The question whether this title goes on the list by itself has no answer yet. */
     val asksToTrack: Boolean
-        get() = PrefManager.getVal(PrefName.AskIndividualPlayer) && !PrefManager.getVal<Boolean>(PrefName.Incognito) && Anilist.token != null && !media.isUnlinkedPlayback() &&
-            PrefManager.getNullableCustomVal("${media.id}_save_progress", null, java.lang.Boolean::class.java) == null
+        get() = PrefManager.getVal<Boolean>(PrefName.AskIndividualPlayer) &&
+            !PrefManager.getVal<Boolean>(PrefName.Incognito) &&
+            tracksProgress &&
+            !media.isUnlinkedPlayback() &&
+            (!media.isAdult || PrefManager.getVal<Boolean>(PrefName.UpdateForHPlayer)) &&
+            PrefManager.getCustomVal("${media.id}_progressDialog", true)
 
-    fun answerTracking(yes: Boolean) = PrefManager.setCustomVal("${media.id}_save_progress", yes)
+    fun answerTracking(yes: Boolean) {
+        PrefManager.setCustomVal("${media.id}_progressDialog", false)
+        PrefManager.setCustomVal("${media.id}_save_progress", yes)
+        if (!yes) ani.dantotsu.toast(R.string.reset_auto_update)
+    }
 
     /** Tells the lists, or keeps it for later when they can't be reached. [tell] gets what to say about it. */
-    suspend fun seen(tell: (String) -> Unit) {
-        val number = MediaNameAdapter.findEpisodeNumber(episode.number)?.toInt() ?: episode.number.toFloatOrNull()?.toInt() ?: return
+    suspend fun seen(begun: Boolean = false, tell: (String) -> Unit) {
+        val number = if (begun) 0 else MediaNameAdapter.findEpisodeNumber(episode.number)?.toInt() ?: episode.number.toFloatOrNull()?.toInt() ?: return
         sendProgress(media, number, PrefManager.getVal(PrefName.RescueMode)) { words, _, progress -> tell(ani.dantotsu.currContext()?.getString(words, progress).orEmpty()) }
     }
 

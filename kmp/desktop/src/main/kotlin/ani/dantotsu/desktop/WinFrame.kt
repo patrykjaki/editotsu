@@ -179,9 +179,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         send(Order.FOOTER, if (account != null) 1 else 0, "\n" + rows.joinToString("\n"))
     }
 
-    override fun modes(incognito: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
+    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) = send(Order.MODES, (if (incognito) 1 else 0) + (if (offline) 2 else 0))
 
-    override fun trayLabels(incognito: String, offline: String, profile: String, signOut: String) =
+    override fun trayLabels(incognito: String, rescue: String, offline: String, profile: String, signOut: String) =
         send(Order.TRAY, text = listOf(incognito, offline, profile, signOut).joinToString("\n"))
 
     private fun row(number: Int, icon: ImageVector, name: String, picture: String? = null) = "$number\t${glyph(icon)}\t$name\t${picture.orEmpty()}"

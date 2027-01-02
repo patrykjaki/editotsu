@@ -153,7 +153,7 @@ fun FoundSettings(words: String) {
             R.string.comment_notifications_interval,
         )
         val discord = matches(R.string.discord_rich_presence, R.string.discord_rich_presence_desc, R.string.desktop_discord_hide_adult)
-        val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode, R.string.hide_private, R.string.adult_only_content)
+        val privacy = matches(R.string.settings_section_privacy, R.string.offline_mode, R.string.incognito_mode, R.string.rescue_mode, R.string.hide_private, R.string.adult_only_content)
         val comments = matches(R.string.comments)
         if (notifications) { RowsHeading(text(R.string.settings_section_notifications)); NotificationsPart(state) }
         if (discord) { RowsHeading(text(R.string.discord_rich_presence)); DiscordPresenceSettings() }

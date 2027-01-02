@@ -194,7 +194,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.READER -> SettingRows(ReaderScreen)
             Part.EXTENSIONS, Part.DOWNLOADS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)
-            Part.ACCOUNT -> AccountPart(state)
+            Part.ACCOUNT -> { TrackingPart(state); DiscordPresenceSettings() }
             Part.NOTIFICATIONS -> NotificationsPart(state)
             Part.PRIVACY -> PrivacyPart(state)
             Part.COMMENTS -> CommentsPart()
@@ -364,23 +364,6 @@ internal fun NotificationChoice(state: AppState) {
 }
 
 @Composable
-private fun AccountPart(state: AppState) = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Group {
-        val account = state.account
-        if (account == null) Line("AniList") { Capsule(text(R.string.login_with_anilist), true, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) { state.signIn() } }
-        else Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            AsyncImage(picture(account.picture, 128, 128), null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
-            Column(Modifier.weight(1f)) {
-                Text(account.name, style = MaterialTheme.typography.titleMedium)
-                Text("AniList", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Capsule(text(R.string.logout), true, front = MaterialTheme.colorScheme.error) { state.signOut() }
-        }
-    }
-    DiscordPresenceSettings()
-}
-
-@Composable
 internal fun HidePrivateRow(state: AppState) {
     var hidePrivate by remember { mutableStateOf(PrefManager.getVal<Boolean>(PrefName.HidePrivate)) }
     Line(text(R.string.hide_private), Icons.Unseen) {
@@ -398,6 +381,10 @@ internal fun PrivacyPart(state: AppState) {
     Group {
         Line(text(R.string.incognito_mode), Icons.Incognito) {
             Toggle(state.incognito) { state.toggleMode(AppMode.INCOGNITO) }
+        }
+        Divider()
+        Line(text(R.string.rescue_mode), Icons.Mal) {
+            Toggle(state.rescueMode) { state.toggleMode(AppMode.RESCUE) }
         }
         Divider()
         Line(text(R.string.offline_mode), Icons.Offline) {

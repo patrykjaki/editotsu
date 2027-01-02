@@ -230,14 +230,14 @@ class MacChrome private constructor(library: File) : Frame {
             .invokeWithArguments(it.allocateFrom(account?.name.orEmpty()), it.allocateFrom(account?.picture.orEmpty()))
     }
 
-    override fun modes(incognito: Boolean, offline: Boolean) {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_modes"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_BOOLEAN))
-            .invokeWithArguments(incognito, offline)
+    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_modes"), FunctionDescriptor.ofVoid(JAVA_BOOLEAN, JAVA_BOOLEAN, JAVA_BOOLEAN))
+            .invokeWithArguments(incognito, rescue, offline)
     }
 
-    override fun trayLabels(incognito: String, offline: String, profile: String, signOut: String): Unit = Arena.ofConfined().use {
-        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tray_labels"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS))
-            .invokeWithArguments(it.allocateFrom(incognito), it.allocateFrom(offline), it.allocateFrom(profile), it.allocateFrom(signOut))
+    override fun trayLabels(incognito: String, rescue: String, offline: String, profile: String, signOut: String): Unit = Arena.ofConfined().use {
+        linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_tray_labels"), FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS))
+            .invokeWithArguments(it.allocateFrom(incognito), it.allocateFrom(rescue), it.allocateFrom(offline), it.allocateFrom(profile), it.allocateFrom(signOut))
     }
 
     override fun closeTray() {

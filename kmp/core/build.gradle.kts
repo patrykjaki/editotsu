@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -139,12 +140,41 @@ val colours by tasks.registering(Colours::class) {
     target = layout.buildDirectory.dir("generated/colours")
 }
 
+/** The MyAnimeList client ID, sourced the same way as app/build.gradle.kts without storing it in the repo. */
+abstract class MalConfig : DefaultTask() {
+    @get:Input abstract val clientId: Property<String>
+    @get:OutputDirectory abstract val target: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val escaped = clientId.get().replace("\\", "\\\\").replace("\"", "\\\"")
+        target.get().file("ani/dantotsu/MalClientId.java").asFile.apply { parentFile.mkdirs() }.writeText(
+            "package ani.dantotsu;\n\npublic final class MalClientId {\n    public static final String VALUE = \"$escaped\";\n}\n",
+        )
+    }
+}
+
+val malClientIdValue: String = (project.findProperty("malClientId") as? String)?.takeIf { it.isNotBlank() }
+    ?: System.getenv("MAL_CLIENT_ID")?.takeIf { it.isNotBlank() }
+    ?: run {
+        val credFile = File(System.getProperty("user.home"), ".editotsu/credentials/mal.properties")
+        if (credFile.exists()) {
+            Properties().apply { credFile.inputStream().use(::load) }.getProperty("mal.clientId")?.takeIf { it.isNotBlank() }
+        } else null
+    }
+    ?: ""
+
+val malConfig by tasks.registering(MalConfig::class) {
+    clientId = malClientIdValue
+    target = layout.buildDirectory.dir("generated/mal")
+}
+
 // One codebase: the Android app's own files, as they are. What can't be the same on a computer lies in src.
 val appFiles = file("app-files.txt").readLines().toSet()
 
 sourceSets.main {
-    java.setSrcDirs(listOf("src/main/java", texts, colours))
-    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts, colours))
+    java.setSrcDirs(listOf("src/main/java", texts, colours, malConfig))
+    kotlin.setSrcDirs(listOf("src/main/kotlin", "src/main/java", appMain.resolve("java"), file("../android-layer/suwayomi/server"), texts, colours, malConfig))
     kotlin.exclude { file ->
         !file.isDirectory && file.file.startsWith(appMain) && file.file.relativeTo(appMain.resolve("java")).invariantSeparatorsPath !in appFiles
     }

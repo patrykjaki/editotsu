@@ -234,6 +234,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         private set
     private var skipped = emptySet<Skip>()
     private var seen = false
+    private var begunSent = false
     /** While a torrent plays. */
     private var torrent by mutableStateOf<TorrentPlay?>(null)
     /** Torrents are off, and this one was picked: the others who share it can see this computer's address, so somebody has to agree. */
@@ -267,6 +268,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     /** Plays [key], or shows what there is to choose from. [given] plays without asking anyone. */
     fun open(key: String, choose: Boolean = false, given: Stream? = null) {
         if (closed) return
+        maybeTellBegun()
         keep()
         job?.cancel()
         mpv?.command("stop")
@@ -293,6 +295,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     fun chooseSource(index: Int) {
         if (closed) return
         val wanted = episode?.count
+        maybeTellBegun()
         keep()
         job?.cancel()
         mpv?.command("stop")
@@ -626,7 +629,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
             "demuxer-cache-time" -> buffered = ((value as? Double ?: 0.0) * 1000).toLong()
             "volume" -> (value as? Double)?.let { volume = it.toFloat() }
             "video-params/h" -> quality = (value as? Double)?.toInt() ?: 0
-            "pause" -> { paused = value == true; if (paused) keep() }
+            "pause" -> { paused = value == true; if (paused) { keep(); maybeTellBegun() } }
             "mute" -> muted = value == true
             "video-params/aspect" -> (value as? Double)?.takeIf { it > 0 }?.let { shape = it }
             // mpv says "no" as soon as it is asked, long before the first picture of a slow source.
@@ -682,7 +685,25 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         if (!episode.syncs(ended = true)) return
         seenJob = scope.launch {
             try {
-                withContext(Dispatchers.IO) { episode.seen(::snackString) }
+                withContext(Dispatchers.IO) { episode.seen(tell = ::snackString) }
+                onSeen()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Logger.log("progress: ${e::class.simpleName}")
+            }
+        }
+    }
+
+    /** Adds episode 1 at progress 0 when the user pauses or leaves before finishing, if ChapterZeroPlayer allows it. */
+    private fun maybeTellBegun() {
+        val episode = now ?: return
+        if (!began || seen || begunSent || asksToTrack || stream?.extractor?.server?.offline == true) return
+        if (!episode.countsFromZero() || !episode.syncs(ended = false)) return
+        begunSent = true
+        seenJob = scope.launch {
+            try {
+                withContext(Dispatchers.IO) { episode.seen(begun = true, tell = ::snackString) }
                 onSeen()
             } catch (e: CancellationException) {
                 throw e
@@ -729,7 +750,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
         letGoOfTorrent(last = false)
         letGoOfAim()
         position = 0; duration = 0; buffered = 0; keptAt = 0
-        waits = true; began = false; paused = false; seen = false; hurries = false; upNext = UpNextState.Hidden
+        waits = true; began = false; paused = false; seen = false; begunSent = false; hurries = false; upNext = UpNextState.Hidden
         tracks = emptyList(); files = emptyList(); added = null; quality = 0; skips = emptyList(); skipped = emptySet(); subtitle = SubtitlePick.Off
         synchronized(lock) { picture?.close(); picture = null }
         drawn++
@@ -848,6 +869,7 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     /** Keeps the place and lets go of everything. */
     fun close() {
         if (closed) return
+        maybeTellBegun()
         keep()
         closed = true
         players--

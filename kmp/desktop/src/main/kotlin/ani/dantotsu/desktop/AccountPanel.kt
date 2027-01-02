@@ -83,8 +83,10 @@ fun AccountAvatar(picture: String?, incognito: Boolean, size: Dp = 28.dp, modifi
 @Composable
 fun AccountTray(
     incognito: Boolean,
+    rescue: Boolean = false,
     offline: Boolean,
     onToggleIncognito: () -> Unit,
+    onToggleRescue: () -> Unit = {},
     onToggleOffline: () -> Unit,
     onProfile: () -> Unit,
     onSignOut: () -> Unit,
@@ -103,13 +105,20 @@ fun AccountTray(
             .border(1.dp, colors.outlineVariant.copy(alpha = 0.5f), shape)
     }
     Column(trayModifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // 2-up Expressive mode tiles matching phone's IconTile (22dp off -> 14dp on, secondaryContainer when active).
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // 3-up Expressive mode tiles matching phone's IconTile (22dp off -> 14dp on, secondaryContainer when active).
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TrayModeTile(
                 icon = Icons.Incognito,
                 label = text(R.string.tile_incognito),
                 checked = incognito,
                 onClick = onToggleIncognito,
+                modifier = Modifier.weight(1f),
+            )
+            TrayModeTile(
+                icon = Icons.Mal,
+                label = text(R.string.tile_rescue),
+                checked = rescue,
+                onClick = onToggleRescue,
                 modifier = Modifier.weight(1f),
             )
             TrayModeTile(
@@ -145,12 +154,12 @@ private fun TrayModeTile(
     val fg by animateColorAsState(if (checked) colors.onSecondaryContainer else colors.onSurfaceVariant, fading())
     Column(
         modifier.height(58.dp).clip(RoundedCornerShape(corner)).background(bg)
-            .clickable(role = Role.Switch, onClick = onClick).padding(horizontal = 6.dp),
+            .clickable(role = Role.Switch, onClick = onClick).padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = fg)
-        Text(label, color = fg, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = fg)
+        Text(label, color = fg, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

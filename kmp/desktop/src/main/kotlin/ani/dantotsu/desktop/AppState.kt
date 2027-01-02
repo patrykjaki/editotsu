@@ -27,6 +27,9 @@ import ani.dantotsu.connections.anilist.api.Query
 import ani.dantotsu.connections.anilist.userScoreFormat
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.connections.discord.rpc.DesktopDiscordPresence
+import ani.dantotsu.connections.mal.MAL
+import ani.dantotsu.connections.mal.MALOAuth
+import ani.dantotsu.connections.mal.MalListSync
 import ani.dantotsu.connections.syncPendingDeletions
 import ani.dantotsu.connections.syncPendingProgressUpdates
 import ani.dantotsu.currContext
@@ -251,6 +254,9 @@ data class Suggestion(
 
 /** Who is signed in to AniList. The numbers are missing until AniList has answered. */
 data class Account(val name: String, val picture: String?, val banner: String?, val episodes: Int?, val chapters: Int?)
+
+/** Who is signed in to MyAnimeList. */
+data class MalAccount(val name: String, val picture: String?)
 
 /** What the home page shows: the rows that are turned on, in the person's order. */
 data class HomeRow(val heading: String, val key: String, val media: List<Media>)
@@ -1070,6 +1076,14 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     var account by mutableStateOf<Account?>(null)
         private set
+    var malAccount by mutableStateOf<MalAccount?>(null)
+        private set
+    var anilistExpiryDays by mutableStateOf<Long?>(null)
+        private set
+    var tokenExpired by mutableStateOf(false)
+        private set
+    var dismissedExpiryBanner by mutableStateOf(false)
+    var listSyncOpen by mutableStateOf(false)
     var home by mutableStateOf<Load<List<HomeRow>>?>(null)
         private set
     val lists = mutableStateMapOf<Kind, Load<Map<String, List<Media>>>>()
@@ -1087,6 +1101,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
 
     fun signIn() = Anilist.loginIntent(checkNotNull(currContext()))
 
+    fun signInMal() = MAL.loginIntent(checkNotNull(currContext()))
+
     /** The browser has sent the person back with [link]. */
     fun signedIn(link: String) {
         scope.launch {
@@ -1095,9 +1111,49 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
                 moveTokenToSecretStore()
                 true
             }) return@launch
+            tokenExpired = false
+            dismissedExpiryBanner = false
             forgetPages()
             select(Tab.HOME)
             loadAccount()
+        }
+    }
+
+    /** Finishes a MyAnimeList OAuth redirect without ever logging the callback link or tokens. */
+    fun signedInMal(link: String) {
+        when (val parsed = MALOAuth.parseCallback(link)) {
+            is MALOAuth.CallbackResult.Denied -> {
+                val verifier = MALOAuth.SessionStore.consumeSession(parsed.state)
+                snackString(if (verifier == null) R.string.mal_login_session_invalid else R.string.mal_login_cancelled)
+            }
+            is MALOAuth.CallbackResult.Invalid -> snackString(R.string.mal_login_uri_not_found)
+            is MALOAuth.CallbackResult.Success -> {
+                val verifier = MALOAuth.SessionStore.consumeSession(parsed.state)
+                if (verifier == null) {
+                    snackString(R.string.mal_login_session_invalid)
+                    return
+                }
+                snackString(R.string.logging_in_mal)
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { MAL.exchangeAuthorizationCode(parsed.code, verifier) }
+                    if (!ok) {
+                        snackString(R.string.mal_login_failed)
+                        return@launch
+                    }
+                    if (Anilist.token.isNullOrBlank() && Anilist.userid == null) {
+                        rescueMode = true
+                        PrefManager.setVal(PrefName.RescueMode, true)
+                    }
+                    withContext(Dispatchers.IO) { runCatching { MAL.query.getUserData(quick = true) } }
+                    showMalAccount()
+                    sendWhatWaits()
+                    scheduleDailyListSync()
+                    scope.launch {
+                        withContext(Dispatchers.IO) { runCatching { MAL.query.getUserData() } }
+                        showMalAccount()
+                    }
+                }
+            }
         }
     }
 
@@ -1106,15 +1162,47 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         stopAlertPolling()
         PrefManager.setVal(PrefName.LastAnilistNotificationId, 0)
         Anilist.query.clearUserStatusCache()
+        dailySyncJob?.cancel()
+        dailySyncJob = null
         scope.launch {
             withContext(Dispatchers.IO) {
                 secretStore?.delete(KEYCHAIN_ANILIST_TOKEN)
                 Anilist.removeSavedToken()
             }
             account = null
+            anilistExpiryDays = null
+            tokenExpired = false
+            dismissedExpiryBanner = false
+            listSyncOpen = false
             forgetPages()
             select(Tab.ANIME)
         }
+    }
+
+    fun signOutMal() {
+        dailySyncJob?.cancel()
+        dailySyncJob = null
+        listSyncOpen = false
+        scope.launch {
+            withContext(Dispatchers.IO) { MAL.removeSavedToken() }
+            malAccount = null
+        }
+    }
+
+    internal fun showMalAccount() {
+        malAccount = if (MAL.token.isNullOrBlank()) null else MalAccount(MAL.username.orEmpty(), MAL.avatar)
+    }
+
+    private suspend fun restoreMalLogin() {
+        val ok = withContext(Dispatchers.IO) { MAL.getSavedToken() }
+        if (!ok) return
+        showMalAccount()
+        if (MAL.username.isNullOrBlank()) {
+            withContext(Dispatchers.IO) { runCatching { MAL.query.getUserData(quick = true) } }
+            showMalAccount()
+        }
+        sendWhatWaits()
+        scheduleDailyListSync()
     }
 
     private fun moveTokenToSecretStore() {
@@ -1178,10 +1266,13 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     private var alertPollJob: Job? = null
     private var subscriptionPollJob: Job? = null
     private var commentPollJob: Job? = null
+    private var dailySyncJob: Job? = null
 
     private val offline get() = PrefManager.getVal<Boolean>(PrefName.OfflineMode)
 
     var incognito by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.Incognito))
+        private set
+    var rescueMode by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.RescueMode))
         private set
     var offlineMode by mutableStateOf(PrefManager.getVal<Boolean>(PrefName.OfflineMode))
         private set
@@ -1189,12 +1280,20 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     var confirmingSignOut by mutableStateOf(false)
 
     fun toggleMode(toggled: AppMode) {
-        val prev = AppModeState(incognito = incognito, rescue = false, offline = offlineMode)
+        val prev = AppModeState(incognito = incognito, rescue = rescueMode, offline = offlineMode)
         val next = nextModeState(prev, toggled)
         if (next.incognito != prev.incognito) {
             incognito = next.incognito
             PrefManager.setVal(PrefName.Incognito, next.incognito)
             if (next.incognito) DesktopDiscordPresence.teardown()
+        }
+        if (next.rescue != prev.rescue) {
+            rescueMode = next.rescue
+            PrefManager.setVal(PrefName.RescueMode, next.rescue)
+            if (!next.rescue) {
+                sendWhatWaits()
+                if (!offline) scope.launch(Dispatchers.IO) { syncPendingDeletions() }
+            }
         }
         if (next.offline != prev.offline) {
             changeOffline(next.offline)
@@ -1207,13 +1306,61 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         if (on) {
             stopAlertPolling()
             DesktopDiscordPresence.teardown()
+            dailySyncJob?.cancel()
             bulk.cancel()
             downloads.pauseAll()
             settingsPart = Part.DOWNLOADS
         } else {
             downloads.resumeQueued()
             rescheduleAlerts()
+            scheduleDailyListSync()
             loadTab()
+        }
+    }
+
+    internal fun updateDailyListSync(on: Boolean) {
+        if (!on) {
+            dailySyncJob?.cancel()
+            dailySyncJob = null
+        } else {
+            scheduleDailyListSync()
+        }
+    }
+
+    private fun scheduleDailyListSync() {
+        if (offline || !PrefManager.getVal<Boolean>(PrefName.ListSyncAuto)) return
+        if (Anilist.token.isNullOrBlank() || MAL.token.isNullOrBlank()) return
+        if (dailySyncJob?.isActive == true) return
+        dailySyncJob = scope.launch(Dispatchers.IO) {
+            while (PrefManager.getVal<Boolean>(PrefName.ListSyncAuto) && !offline &&
+                !Anilist.token.isNullOrBlank() && !MAL.token.isNullOrBlank()
+            ) {
+                val now = System.currentTimeMillis()
+                val last = PrefManager.getCustomVal(LAST_LIST_SYNC_KEY, 0L)
+                if (now - last >= DAILY_LIST_SYNC_MS) {
+                    val main = if (PrefManager.getVal<Int>(PrefName.ListSyncMain) == 1) MalListSync.Side.MAL else MalListSync.Side.ANILIST
+                    var stopped = false
+                    var written = 0
+                    for (isAnime in listOf(true, false)) {
+                        val changes = runCatching { MalListSync.load(isAnime, main) }.getOrNull()
+                        if (changes == null) {
+                            stopped = true
+                            break
+                        }
+                        val res = runDailyListSync(changes) { MalListSync.tryWrite(it, main) }
+                        written += res.written
+                        if (res.stoppedEarly) {
+                            stopped = true
+                            break
+                        }
+                    }
+                    if (!stopped) {
+                        PrefManager.setCustomVal(LAST_LIST_SYNC_KEY, System.currentTimeMillis())
+                        Logger.log("Desktop daily list sync: wrote $written entries")
+                    }
+                }
+                delay(15 * 60 * 1000L)
+            }
         }
     }
 
@@ -1313,27 +1460,43 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         }
     }
 
-    private fun showAccount() {
+    internal fun showAccount() {
         account = if (Anilist.token.isNullOrEmpty()) null else Account(
             Anilist.username.orEmpty(), Anilist.avatar, Anilist.bg, Anilist.episodesWatched, Anilist.chapterRead,
         )
+        anilistExpiryDays = if (Anilist.token.isNullOrEmpty()) null else Anilist.getTokenExpiryDays()
+        if (account == null) {
+            tokenExpired = false
+        } else if (anilistExpiryDays?.let { it <= 0L } == true) {
+            tokenExpired = true
+        }
         refreshUnreadCount()
         startAlertPolling()
+    }
+
+    private fun checkTokenRejected() {
+        if (account != null && Anilist.lastError?.contains("Invalid token", ignoreCase = true) == true) {
+            tokenExpired = true
+        }
     }
 
     /** The page is there already with what was saved; only the name, the picture and the numbers are renewed. */
     private suspend fun loadAccountQuietly() {
         attempt { Anilist.query.getUserData() }
+        checkTokenRejected()
         sendWhatWaits()
         showAccount()
     }
 
     /** Progress that couldn't be sent when it was made. */
-    private fun sendWhatWaits() { if (!Anilist.token.isNullOrEmpty()) syncPendingProgressUpdates() }
+    private fun sendWhatWaits() {
+        if (!Anilist.token.isNullOrEmpty() || !MAL.token.isNullOrEmpty()) syncPendingProgressUpdates()
+    }
 
     private suspend fun loadAccount() {
         showAccount()
         attempt { Anilist.query.getUserData() }
+        checkTokenRejected()
         sendWhatWaits()
         showAccount()
         if (account != null && tab.needsAccount) loadTab()
@@ -1606,6 +1769,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
             }
         }
         // What couldn't be sent the last time.
+        if (!offline) scope.launch { restoreMalLogin() }
         if (!offline) scope.launch(Dispatchers.IO) {
             syncPendingProgressUpdates()
             syncPendingDeletions()
@@ -1619,6 +1783,8 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         private const val LAST_SUB_CHECK_KEY = "desktop_last_sub_check"
         private const val LAST_ANILIST_CHECK_KEY = "desktop_last_anilist_check"
         private const val LAST_COMMENT_CHECK_KEY = "desktop_last_comment_check"
+        private const val LAST_LIST_SYNC_KEY = "desktop_last_list_sync_ms"
+        private const val DAILY_LIST_SYNC_MS = 24 * 60 * 60 * 1000L
 
         /** AniList allows few requests per minute, so typing doesn't send one per letter. */
         const val TYPING_MS = 600L

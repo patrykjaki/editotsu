@@ -407,7 +407,7 @@ fun FluentSidebar(state: AppState, width: Dp) {
             }) { if (account == null) state.signIn() else state.accountTrayOpen = true }
             if (state.accountTrayOpen && account != null) Popup(remember(wide) { BesideAccount(wide) }, { state.accountTrayOpen = false }, PopupProperties(focusable = true)) {
                 AccountTray(
-                    state.incognito, state.offlineMode, { state.toggleMode(AppMode.INCOGNITO) }, { state.toggleMode(AppMode.OFFLINE) },
+                    state.incognito, state.rescueMode, state.offlineMode, { state.toggleMode(AppMode.INCOGNITO) }, { state.toggleMode(AppMode.RESCUE) }, { state.toggleMode(AppMode.OFFLINE) },
                     { state.choose(Frame.ACCOUNT) }, { state.choose(Frame.SIGN_OUT) }, Modifier.width(WIDE - 16.dp), { state.choose(Frame.SETTINGS) },
                 )
             }

@@ -186,7 +186,17 @@ private fun Pages(state: AppState, systemSidebar: Boolean, modifier: Modifier, w
             if (!state.alone) Sidebar(state)
             if (state.opened.isNotEmpty() && !state.alone) BackButton(state)
         }
+        if (state.account != null && state.tokenExpired && !state.alone && !state.dismissedExpiryBanner && !(state.inSettings && state.settingsPart == Part.ACCOUNT)) {
+            ExpiredTokenBanner(
+                onReconnect = state::signIn,
+                onDismiss = { state.dismissedExpiryBanner = true },
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(start = pageStart + if (state.opened.isNotEmpty() && !systemSidebar && !fluent) 48.dp else 0.dp, end = PAGE_END, top = 12.dp)
+                    .widthIn(max = 680.dp),
+            )
+        }
         if (state.confirmingSignOut) SignOutConfirmSheet(state)
+        if (state.listSyncOpen) ListSyncSheet(state, close = { state.listSyncOpen = false })
         state.editing?.let { media ->
             val known = state.details[media.id]
             val mine = state.mine[media.id]

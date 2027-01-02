@@ -91,8 +91,10 @@ fun Sidebar(state: AppState) = Column(
     ) {
         AccountTray(
             incognito = state.incognito,
+            rescue = state.rescueMode,
             offline = state.offlineMode,
             onToggleIncognito = { state.toggleMode(AppMode.INCOGNITO) },
+            onToggleRescue = { state.toggleMode(AppMode.RESCUE) },
             onToggleOffline = { state.toggleMode(AppMode.OFFLINE) },
             onProfile = {
                 state.accountTrayOpen = false

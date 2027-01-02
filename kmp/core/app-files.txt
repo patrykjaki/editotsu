@@ -70,6 +70,7 @@ ani/dantotsu/connections/mal/MAL.kt
 ani/dantotsu/connections/mal/MALKeystore.kt
 ani/dantotsu/connections/mal/MALOAuth.kt
 ani/dantotsu/connections/mal/MALQueries.kt
+ani/dantotsu/connections/mal/MalListSync.kt
 ani/dantotsu/connections/mal/MalModels.kt
 ani/dantotsu/connections/subtitles/OnlineSubtitleLanguages.kt
 ani/dantotsu/connections/subtitles/OnlineSubtitles.kt

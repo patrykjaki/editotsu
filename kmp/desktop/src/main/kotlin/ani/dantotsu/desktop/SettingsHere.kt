@@ -26,6 +26,8 @@ internal val WORK_HERE = setOf(
     // where things come from
     "NSFWExtension", "SkipExtensionIcons", "TorrentEnabled", OWN_REPOSITORIES, PLAY_OWN, "TorrentEncryption", "TorrentDownloadSpeedLimit", "TorrentUploadSpeedLimit", "TorrentMaxConnections", "TorrentPort",
     "TorrentDisableUtp", "DohProvider", USER_AGENT, "EnableSocks5Proxy", PROXY,
+    // accounts & tracking
+    "MalFollowsAniList", LIST_SYNC, "AskIndividualPlayer", "ChapterZeroPlayer", "UpdateForHPlayer", "AskIndividualReader", "ChapterZeroReader", "UpdateForHReader",
 )
 
 /** Only a phone has what these are about: fingers on the picture, a screen that turns, its own way to cast, a graphics card that draws the video. */

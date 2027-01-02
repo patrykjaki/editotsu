@@ -83,6 +83,7 @@ object DataHere : SettingsScreen("data", R.string.label_data_storage, R.drawable
 internal val DOES = mapOf(
     BACKUP to R.string.button_backup, RESTORE to R.string.restore, CLEAR to R.string.clear,
     PLAY_OWN to R.string.add, OWN_REPOSITORIES to R.string.open_github, USER_AGENT to R.string.edit, PROXY to R.string.edit,
+    LIST_SYNC to R.string.list_sync,
 )
 
 @Composable
@@ -97,6 +98,7 @@ internal fun Does(id: String, word: Int) {
             RESTORE -> scope.launch { chosen = windowSystem.chooseFiles(".ani", ".sani", ".json").firstOrNull() }
             PLAY_OWN -> state?.ownTorrent = AsksForOwnTorrent()
             OWN_REPOSITORIES -> browser.openUri(SourcesHere.ownRepositories)
+            LIST_SYNC -> state?.listSyncOpen = true
             else -> open = true
         }
     }

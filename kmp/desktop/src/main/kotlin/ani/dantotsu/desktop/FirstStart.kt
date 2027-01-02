@@ -8,8 +8,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.connections.mal.MAL
 import ani.dantotsu.extensions.ExtensionStores
 import ani.dantotsu.media.MediaType
 import ani.dantotsu.settings.saving.PrefName
@@ -67,10 +69,49 @@ internal fun FirstStart(
             }
             SetupStep.ACCOUNT -> {
                 Text(text(R.string.onboarding_account_subtitle), color = colors.onSurfaceVariant)
+                val anilistConnected = state.account != null
+                val mal = state.malAccount
+                val malAvailable = MAL.isLoginAvailable()
                 Group {
-                    Line(text(R.string.anilist), Icons.Person) {
-                        if (state.account == null) Capsule(text(R.string.login_with_anilist), true) { state.signIn() }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        Arrangement.spacedBy(12.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        SystemIcon(Icons.Anilist, Modifier.padding(end = 4.dp), colors.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(text(R.string.anilist), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                state.account?.name?.ifBlank { null } ?: text(R.string.onboarding_account_anilist_desc),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        if (!anilistConnected) Capsule(text(R.string.account_login), true, colors.primary, colors.onPrimary) { state.signIn() }
                         else Icon(Icons.Check, text(R.string.onboarding_account_connected), tint = colors.primary)
+                    }
+                    Divider()
+                    val malDimmed = mal == null && (!anilistConnected || !malAvailable)
+                    Row(
+                        Modifier.fillMaxWidth().alpha(if (malDimmed) 0.55f else 1f).padding(horizontal = 16.dp, vertical = 12.dp),
+                        Arrangement.spacedBy(12.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        SystemIcon(Icons.Mal, Modifier.padding(end = 4.dp), colors.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(text(R.string.myanimelist), style = MaterialTheme.typography.bodyLarge)
+                            val malDesc = when {
+                                !malAvailable -> text(R.string.mal_login_unavailable)
+                                mal != null -> mal.name.ifBlank { text(R.string.onboarding_account_connected) }
+                                !anilistConnected -> text(R.string.onboarding_account_mal_locked)
+                                else -> text(R.string.onboarding_account_mal_desc)
+                            }
+                            Text(malDesc, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        when {
+                            mal != null -> Icon(Icons.Check, text(R.string.onboarding_account_connected), tint = colors.primary)
+                            malAvailable && anilistConnected -> Capsule(text(R.string.account_login), true, colors.primary, colors.onPrimary) { state.signInMal() }
+                        }
                     }
                 }
             }

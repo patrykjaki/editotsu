@@ -38,11 +38,13 @@ import UserNotifications
     /// Null before the app has told; an empty name means nobody is signed in.
     var account: (name: String, picture: URL?)?
     static let accountRow: Int32 = -2
-    /// Live Incognito / Offline state and inline account tray state.
+    /// Live Incognito / Rescue / Offline state and inline account tray state.
     var incognito = false
+    var rescue = false
     var offline = false
     var trayOpen = false
     var trayIncognitoLabel = "Incognito"
+    var trayRescueLabel = "Rescue"
     var trayOfflineLabel = "Offline"
     var trayProfileLabel = "Profile"
     var traySignOutLabel = "Sign out"
@@ -50,6 +52,7 @@ import UserNotifications
     static let toggleIncognito: Int32 = -6
     static let toggleOffline: Int32 = -7
     static let signOutButton: Int32 = -8
+    static let toggleRescue: Int32 = -9
     /// The symbol of the button for the page's side panel; none on a page without one.
     var panel = ""
     var panelLabel = ""
@@ -260,9 +263,12 @@ struct SidebarView: View {
     /// Inline tray above the account row inside the sidebar glass.
     private var accountTray: some View {
         VStack(spacing: 8 * size) {
-            HStack(spacing: 6 * size) {
+            HStack(spacing: 4 * size) {
                 trayTile(symbol: "eyeglasses", label: chrome.trayIncognitoLabel, active: chrome.incognito) {
                     chrome.select(Chrome.toggleIncognito)
+                }
+                trayTile(symbol: "lifepreserver", label: chrome.trayRescueLabel, active: chrome.rescue) {
+                    chrome.select(Chrome.toggleRescue)
                 }
                 trayTile(symbol: "icloud.slash", label: chrome.trayOfflineLabel, active: chrome.offline) {
                     chrome.select(Chrome.toggleOffline)
@@ -288,8 +294,8 @@ struct SidebarView: View {
     private func trayTile(symbol: String, label: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3 * size) {
-                Image(systemName: symbol).font(.system(size: 16 * size, weight: .medium))
-                Text(label).font(.system(size: 11 * size, weight: .medium)).lineLimit(1)
+                Image(systemName: symbol).font(.system(size: 15 * size, weight: .medium))
+                Text(label).font(.system(size: 10 * size, weight: .medium)).lineLimit(1)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 54 * size)
@@ -968,20 +974,22 @@ public func account(name: UnsafePointer<CChar>, picture: UnsafePointer<CChar>) {
 }
 
 @_cdecl("editotsu_chrome_modes")
-public func modes(incognito: Bool, offline: Bool) {
+public func modes(incognito: Bool, rescue: Bool, offline: Bool) {
     guard #available(macOS 26.0, *) else { return }
     DispatchQueue.main.async {
         Chrome.shared.incognito = incognito
+        Chrome.shared.rescue = rescue
         Chrome.shared.offline = offline
     }
 }
 
 @_cdecl("editotsu_chrome_tray_labels")
-public func trayLabels(incognito: UnsafePointer<CChar>, offline: UnsafePointer<CChar>, profile: UnsafePointer<CChar>, signOut: UnsafePointer<CChar>) {
+public func trayLabels(incognito: UnsafePointer<CChar>, rescue: UnsafePointer<CChar>, offline: UnsafePointer<CChar>, profile: UnsafePointer<CChar>, signOut: UnsafePointer<CChar>) {
     guard #available(macOS 26.0, *) else { return }
-    let inc = String(cString: incognito), off = String(cString: offline), prof = String(cString: profile), out = String(cString: signOut)
+    let inc = String(cString: incognito), res = String(cString: rescue), off = String(cString: offline), prof = String(cString: profile), out = String(cString: signOut)
     DispatchQueue.main.async {
         Chrome.shared.trayIncognitoLabel = inc
+        Chrome.shared.trayRescueLabel = res
         Chrome.shared.trayOfflineLabel = off
         Chrome.shared.trayProfileLabel = prof
         Chrome.shared.traySignOutLabel = out
