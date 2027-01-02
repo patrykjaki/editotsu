@@ -189,7 +189,7 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
     DisposableEffect(watching) {
         onDispose {
             // Another page can lie over this one; coming back, it is as it was.
-            if (closes) if (state.opened.none { it is Opened.Watch }) watching.close() else if (watching.phase == Phase.Playing && !watching.paused) watching.togglePause()
+            if (closes && !watching.goesOnOutside) if (state.opened.none { it is Opened.Watch }) watching.close() else if (watching.phase == Phase.Playing && !watching.paused) watching.togglePause()
         }
     }
     DisposableEffect(chrome, video) {
@@ -214,7 +214,8 @@ fun PlayerPage(state: AppState, watching: Watching, closes: Boolean = true, side
         watching, watching.phase, watching.paused, watching.key, watching.duration,
         watching.speed, watching.episode, canNext, canPrevious, watching.position / 1000L,
     ) {
-        if (watching.phase == Phase.Playing) {
+        // A player outside tells the system about itself.
+        if (watching.phase == Phase.Playing && watching.outside == null) {
             val ep = watching.episode
             val title = systemEpisodeTitle(ep?.number ?: watching.key, ep?.title.orEmpty())
             windowSystem.mediaSession(

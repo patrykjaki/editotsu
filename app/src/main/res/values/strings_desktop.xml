@@ -52,4 +52,15 @@
     <string name="desktop_alerts_muted_count">%1$d muted</string>
     <string name="desktop_open_thread">Open thread</string>
     <string name="desktop_drag_sidebar">Drag pages in the sidebar (experimental)</string>
+    <string name="desktop_external_player">External player</string>
+    <string name="desktop_play_videos_in">Play videos in</string>
+    <string name="desktop_play_in">Play in %1$s</string>
+    <string name="desktop_playing_in">Playing in %1$s</string>
+    <string name="desktop_mpv_program">mpv program</string>
+    <string name="desktop_mpv_not_found">mpv not found. Install it, or choose where mpv.exe is.</string>
+    <string name="desktop_choose">Choose</string>
+    <string name="desktop_player_failed">%1$s didn\'t open. Playing in Editotsu instead.</string>
+    <string name="desktop_choose_in_app">Choose a source in Editotsu</string>
+    <string name="desktop_leave_player_title">%1$s is still playing</string>
+    <string name="desktop_leave_player">Closing Editotsu closes %1$s too. Your place is kept.</string>
 </resources>

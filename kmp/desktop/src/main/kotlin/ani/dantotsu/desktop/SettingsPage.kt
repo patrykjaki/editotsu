@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.desktop.player.OutsideHere
 import ani.dantotsu.connections.anilist.Anilist
 import ani.dantotsu.connections.comments.CommentsOptIn
 import ani.dantotsu.settings.AppMode
@@ -190,7 +191,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
         when (part) {
             Part.APPEARANCE -> Appearance(state)
             Part.HOME -> ArrangePart(state)
-            Part.PLAYER -> SettingRows(PlayerScreen)
+            Part.PLAYER -> { SettingRows(PlayerScreen); SettingRows(OutsideHere) }
             Part.READER -> SettingRows(ReaderScreen)
             Part.EXTENSIONS, Part.DOWNLOADS -> Unit
             Part.SOURCES -> SettingRows(SourcesHere)

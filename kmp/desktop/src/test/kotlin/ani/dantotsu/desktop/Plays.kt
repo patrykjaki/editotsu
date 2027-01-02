@@ -33,7 +33,7 @@ import okhttp3.Headers
 private const val LENGTH = 40
 private const val ID = 999_000_111
 
-private class MadeUpSource(private val address: String, var result: String = "Made Up Band") : AnimeHttpSource() {
+internal class MadeUpSource(private val address: String, var result: String = "Made Up Band") : AnimeHttpSource() {
     override val baseUrl = address
     override val name = "Made up"
     override val lang = "en"

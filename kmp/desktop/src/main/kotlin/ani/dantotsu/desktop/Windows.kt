@@ -120,6 +120,31 @@ object Windows {
         accentIn(said)
     }.getOrNull()
 
+    private val readRegistry by lazy {
+        Linker.nativeLinker().downcallHandle(
+            SymbolLookup.libraryLookup("advapi32", Arena.global()).findOrThrow("RegGetValueW"), FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS),
+        )
+    }
+
+    /** Where the program called [name] said it is when it was installed, for this user before all others. */
+    fun programPath(name: String): File? = if (!here) null else runCatching {
+        // The numbers of HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE.
+        listOf(0x80000001, 0x80000002).firstNotNullOfOrNull { root ->
+            Arena.ofConfined().use { arena ->
+                val answer = arena.allocate(LONGEST_PATH * 2L, 2)
+                val size = arena.allocateFrom(JAVA_INT, LONGEST_PATH * 2)
+                val words = 2
+                val result = readRegistry.invokeWithArguments(
+                    MemorySegment.ofAddress(root.toInt().toLong()), arena.allocateFrom("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$name", Charsets.UTF_16LE),
+                    MemorySegment.NULL, words, MemorySegment.NULL, answer, size,
+                ) as Int
+                if (result == 0) File(answer.getString(0, Charsets.UTF_16LE).trim('"')) else null
+            }
+        }
+    }.getOrNull()
+
+    private const val LONGEST_PATH = 4_096
+
     private val ask by lazy { user("SystemParametersInfoW", JAVA_INT, JAVA_INT, JAVA_INT, ADDRESS, JAVA_INT) }
 
     /** False where "Animation effects" are off in Windows' settings. */

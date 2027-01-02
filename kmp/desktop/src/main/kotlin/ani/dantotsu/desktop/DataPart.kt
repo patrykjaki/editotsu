@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import ani.dantotsu.R
+import ani.dantotsu.desktop.player.InstalledMpv
+import ani.dantotsu.desktop.player.MPV_PLACE
 import ani.dantotsu.settings.data.AUTO_BACKUP_COPIES
 import ani.dantotsu.settings.data.AUTO_BACKUP_INTERVALS
 import ani.dantotsu.settings.data.BackupFile
@@ -83,7 +85,7 @@ object DataHere : SettingsScreen("data", R.string.label_data_storage, R.drawable
 internal val DOES = mapOf(
     BACKUP to R.string.button_backup, RESTORE to R.string.restore, CLEAR to R.string.clear,
     PLAY_OWN to R.string.add, OWN_REPOSITORIES to R.string.open_github, USER_AGENT to R.string.edit, PROXY to R.string.edit,
-    LIST_SYNC to R.string.list_sync,
+    LIST_SYNC to R.string.list_sync, MPV_PLACE to R.string.desktop_choose,
 )
 
 @Composable
@@ -96,6 +98,7 @@ internal fun Does(id: String, word: Int) {
     Capsule(text(word), true) {
         when (id) {
             RESTORE -> scope.launch { chosen = windowSystem.chooseFiles(".ani", ".sani", ".json").firstOrNull() }
+            MPV_PLACE -> scope.launch { windowSystem.chooseFiles(".exe").firstOrNull()?.let(InstalledMpv::choose) }
             PLAY_OWN -> state?.ownTorrent = AsksForOwnTorrent()
             OWN_REPOSITORIES -> browser.openUri(SourcesHere.ownRepositories)
             LIST_SYNC -> state?.listSyncOpen = true

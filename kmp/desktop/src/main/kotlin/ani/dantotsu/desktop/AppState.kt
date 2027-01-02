@@ -427,12 +427,32 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     fun watch(media: Media, episode: String, given: Stream? = null) {
         if (!Mpv.isThere) return snackString("mpv isn't installed")
         songPlayer.stop()
+        // It goes on in its own window: this is only the way back to it, or another episode for the same window.
+        watching?.takeIf { it.outside != null && it.media.id == media.id && given == null && !media.isUnlinkedPlayback() }?.let {
+            if (it.key != episode) it.open(episode)
+            return show(Opened.Watch(media))
+        }
         watching?.close()
         fullBefore = fullScreen
         // Another file of the same torrent is the same title with another episode.
         if (media.isUnlinkedPlayback()) watched.remove(media.id)
-        watching = Watching(media, episodesOf(media), scope) { progressSent(media) }.also { it.open(episode, given = given) }
+        watching = Watching(media, episodesOf(media), scope, onLeft = ::leftOutside) { progressSent(media) }.also { it.open(episode, given = given) }
         show(Opened.Watch(media))
+    }
+
+    /** Its page may be gone for long already. */
+    private fun leftOutside() {
+        if (opened.any { it is Opened.Watch }) return
+        watching?.close()
+        watching = null
+    }
+
+    /** What ends the app, while somebody is asked whether the other window may close too. */
+    var asksToLeave by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Remembers how far one was, then [go]. */
+    fun leave(go: () -> Unit) {
+        if (watching?.goesOnOutside == true) asksToLeave = go else { closeAll(); go() }
     }
 
     /** The video has the window for itself. Before it, one chooses on a page like any other. */
@@ -514,7 +534,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     }
 
     private fun stopWatching() {
-        if (watching == null || opened.any { it is Opened.Watch }) return
+        if (watching == null || opened.any { it is Opened.Watch } || watching?.goesOnOutside == true) return
         watching?.close()
         watching = null
         fullScreen = fullBefore
@@ -1649,7 +1669,7 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
         refreshNumber++
         when (val shown = opened.lastOrNull()) {
             is Opened.Title -> loadDetails(shown.media)
-            is Opened.Watch -> watching?.reload()
+            is Opened.Watch -> watching?.takeIf { !it.goesOnOutside }?.reload()
             is Opened.Genre, Opened.Settings, is Opened.Read, is Opened.Novel -> Unit
             is Opened.Person -> loadCharacter(shown.character)
             is Opened.Staff -> loadAuthor(shown.author)

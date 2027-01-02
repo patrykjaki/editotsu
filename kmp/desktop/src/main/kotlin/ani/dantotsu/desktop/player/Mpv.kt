@@ -37,7 +37,7 @@ class Mpv(
     private val onLoaded: () -> Unit,
     /** With what went wrong, or null at the usual end. */
     private val onEnd: (String?) -> Unit,
-) : AutoCloseable {
+) : VideoPlayer {
     private val arena = Arena.ofShared()
     private val handle: MemorySegment
     private val render: MemorySegment
@@ -77,7 +77,9 @@ class Mpv(
         wake.release()
     }
 
-    fun command(vararg words: String): Boolean = speak(false) {
+    override fun load(address: String, options: String) = command("loadfile", address, "replace", "-1", options)
+
+    override fun command(vararg words: String): Boolean = speak(false) {
         Arena.ofConfined().use { arena ->
             val list = arena.allocate(ADDRESS, words.size + 1L)
             words.forEachIndexed { at, word -> list.setAtIndex(ADDRESS, at.toLong(), arena.allocateFrom(word)) }
@@ -86,7 +88,7 @@ class Mpv(
         }
     }
 
-    operator fun set(name: String, value: String) = speak(Unit) {
+    override operator fun set(name: String, value: String) = speak(Unit) {
         Arena.ofConfined().use { arena ->
             val answer = Native.setProperty.invoke(handle, arena.allocateFrom(name), arena.allocateFrom(value)) as Int
             if (answer < 0) Logger.log("mpv $name: ${problem(answer)}")
@@ -94,7 +96,7 @@ class Mpv(
     }
 
     /** Lists such as `track-list` come as JSON. */
-    operator fun get(name: String): String? = speak(null) {
+    override operator fun get(name: String): String? = speak(null) {
         Arena.ofConfined().use { arena ->
             val found = Native.getProperty.invoke(handle, arena.allocateFrom(name)) as MemorySegment
             if (found == MemorySegment.NULL) null
