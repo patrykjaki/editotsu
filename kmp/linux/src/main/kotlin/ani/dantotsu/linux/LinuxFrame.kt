@@ -165,10 +165,7 @@ class LinuxFrame(
 
     private lateinit var pulledRows: PulledRows
 
-    private val account = AccountTray(state) {
-        split.setShowContent(true)
-        focusPage()
-    }
+    private val account = AccountTray(state, focusPage)
 
     init {
         OwnIcons.add(display, Tab.entries.map { it.drawable() } + extraIcons + AccountTray.icons)
@@ -202,7 +199,6 @@ class LinuxFrame(
         // F10 opens the one that is there.
         menus[if (on) 0 else 1].setPrimary(false)
         menus[if (on) 1 else 0].setPrimary(true)
-        contentPage.setCanPop(!on)
         arrange()
         if (on) bottomBar.reveal()
     }
@@ -216,7 +212,6 @@ class LinuxFrame(
 
     private fun arrange() {
         split.setCollapsed(narrow || alone)
-        if (narrow || alone) split.setShowContent(true)
         contentBar.setRevealTopBars(!full)
         contentBar.setRevealBottomBars(narrow && !alone && !full)
         searchButton.setVisible(narrow && !alone)
@@ -263,7 +258,6 @@ class LinuxFrame(
             val tab = row?.let { tabs.getOrNull(it.getIndex()) } ?: return@onRowActivated
             closeTray()
             state.choose(tab.ordinal)
-            split.setShowContent(true)
             focusPage()
         }
 
@@ -296,6 +290,10 @@ class LinuxFrame(
         contentBar.setRevealBottomBars(false)
         contentPage = NavigationPage(contentBar, "Editotsu")
         split.setContent(contentPage)
+        // Where the sidebar has no room there is another way to its pages, or a video that nobody wants to leave for them. Libadwaita
+        // would go there with a swipe over the header bar.
+        contentPage.setCanPop(false)
+        split.setShowContent(true)
     }
 
     private fun wireSearch() {
@@ -312,7 +310,6 @@ class LinuxFrame(
             else {
                 state.searchAnywhere(search.getText().orEmpty())
                 showWords()
-                split.setShowContent(true)
                 focusPage()
             }
         }
@@ -362,7 +359,6 @@ class LinuxFrame(
         if (index !in shownSuggestions.indices) return
         state.take(index)
         showWords()
-        split.setShowContent(true)
         focusPage()
     }
 
@@ -477,8 +473,6 @@ class LinuxFrame(
         if (selected != marked) showWords()
         marked = selected
         goBack.setVisible(canGoBack)
-        // Libadwaita's own one leads from the page to the sidebar where only one of them has room.
-        header.setShowBackButton(!canGoBack)
         val index = tabs.indexOfFirst { it.ordinal == selected }
         if (index >= 0) rows.selectRow(rows.getRowAtIndex(index)) else rows.unselectAll()
         account.mark(selected == Frame.ACCOUNT)
@@ -535,8 +529,8 @@ class LinuxFrame(
     }
 
     override fun focusSearch() {
-        if (narrow && alone) return
-        if (narrow) searchRoom.setVisible(true) else split.setShowContent(false)
+        if (alone) return
+        if (narrow) searchRoom.setVisible(true)
         search.grabFocus()
     }
 }
