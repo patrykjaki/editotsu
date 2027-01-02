@@ -74,6 +74,8 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
     val fingersTurn get() = state.onVideo || state.novel?.isPaged == true ||
         state.reading?.let { it.settings.layout != CurrentReaderSettings.Layouts.CONTINUOUS || !it.isVertical || it.zoom.isOn } == true
 
+    val onVideo get() = state.onVideo
+
     /** What nothing on the page wanted. */
     fun after(event: KeyEvent): Boolean {
         val down = event.type == KeyEventType.KeyDown

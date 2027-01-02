@@ -2,12 +2,15 @@
 
 package ani.dantotsu.linux
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.input.key.Key
@@ -15,10 +18,12 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.FrameRecomposer
 import androidx.compose.ui.platform.PlatformContext
@@ -31,6 +36,8 @@ import androidx.compose.ui.text.input.SetComposingTextCommand
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.registerSkikoComposeImplementation
+import kotlin.math.abs
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import org.jetbrains.skia.Canvas
@@ -44,6 +51,9 @@ interface Host {
 
     /** Whether the page wants two fingers as it gets a mouse wheel, instead of scrolling with them. */
     val fingersTurn get() = false
+
+    /** Whether a finger that goes over the page goes through a video, or changes how loud it is. */
+    val onVideo get() = false
     val clipboard: Clipboard?
 
     /** Keys that the page doesn't get, and those it had no use for. */
@@ -66,6 +76,16 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private var buttons = PointerButtons()
     private var touched = false
     private var turns = false
+
+    /** Where a finger came down and when, where it was last, and whether it goes through the video by now: to the side, or up and down. */
+    private var from = Offset.Zero
+    private var since = 0L
+    private var last = Offset.Zero
+    private var pulls = false
+    private var aside = false
+
+    /** Whether something on the page used the last thing that a mouse or a finger did. */
+    private var taken = false
 
     /** Whether the window is the one in front. */
     var inFront by mutableStateOf(true)
@@ -95,7 +115,11 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private val scene = CanvasLayersComposeScene(recomposer, platformContext = context, invalidateLayout = { stale = true }, invalidateDraw = { stale = true })
 
     init {
-        scene.setContent(content = content)
+        scene.setContent {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope { while (true) taken = awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed } }
+            }) { content() }
+        }
     }
 
     /** Whether there is anything new to draw. */
@@ -117,8 +141,9 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
         scene.draw(canvas.asComposeCanvas())
     }
 
-    fun move(at: Offset, entered: Boolean = false) = send(if (entered) PointerEventType.Enter else PointerEventType.Move, at)
-    fun leave(at: Offset) = send(PointerEventType.Exit, at)
+    // GTK takes the mouse away from the page once a finger is there. To Compose that would be the end of the touch.
+    fun move(at: Offset, entered: Boolean = false) { if (!touched) send(if (entered) PointerEventType.Enter else PointerEventType.Move, at) }
+    fun leave(at: Offset) { if (!touched) send(PointerEventType.Exit, at) }
 
     fun press(at: Offset, button: PointerButton, down: Boolean) {
         buttons = PointerButtons(isPrimaryPressed = down && button == PointerButton.Primary, isSecondaryPressed = down && button == PointerButton.Secondary)
@@ -147,6 +172,8 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
 
     /** One finger on a touch screen. */
     fun touch(at: Offset, step: Step) {
+        if (step == Step.BEGIN) { from = at; since = System.nanoTime(); pulls = false; taken = true }
+        if (pulls) return pull(at, step)
         // One that was let go of can still be on the screen.
         if (closed || step != Step.BEGIN && !touched) return
         touched = step != Step.END
@@ -155,10 +182,26 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
             // The mouse is 0.
             listOf(ComposeScenePointer(PointerId(1), at, pressed = touched, type = PointerType.Touch)), timeMillis = System.nanoTime() / 1_000_000,
         )
+        // What a list or the time bar took stays theirs, and one that was held still first makes the video faster.
+        val gone = at - from
+        if (step != Step.MOVE || !host.onVideo || taken || gone.getDistance() < PULLS * scene.density.density || System.nanoTime() - since > HELD) return
+        letGo()
+        pulls = true
+        aside = abs(gone.x) > abs(gone.y)
+        last = at
+    }
+
+    /** The player knows this from a trackpad. */
+    private fun pull(at: Offset, step: Step) {
+        val by = at - last
+        last = at
+        if (step == Step.MOVE) wheel(from, if (aside) Offset(part(by.x), 0f) else Offset(0f, part(by.y)))
+        else { pulls = false; leave(from) }
     }
 
     /** What the finger was about to do doesn't happen. */
     fun letGo() {
+        pulls = false
         if (closed || !touched) return
         touched = false
         scene.cancelPointerInput()
@@ -169,6 +212,12 @@ class Page(dispatcher: CoroutineDispatcher, private val host: Host, content: @Co
     private companion object {
         /** In dp, the same as the readers count for one. */
         const val NOTCH = 10f
+
+        /** In dp, further than a list needs to know that it is scrolled. */
+        const val PULLS = 24f
+
+        /** In nanoseconds, as long as the player waits before it goes faster. */
+        const val HELD = 450_000_000L
     }
 
     /** False when nothing on the page wanted it. */

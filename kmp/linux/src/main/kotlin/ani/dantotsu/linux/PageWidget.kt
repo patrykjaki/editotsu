@@ -23,6 +23,8 @@ import org.gnome.gdk.EventType
 import org.gnome.gdk.Gdk
 import org.gnome.gdk.InputSource
 import org.gnome.gdk.ModifierType
+import org.gnome.gdk.ScrollEvent
+import org.gnome.gdk.ScrollRelativeDirection
 import org.gnome.gdk.ScrollUnit
 import org.gnome.gdk.Texture
 import org.gnome.glib.GLib
@@ -86,6 +88,7 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         }
 
         override val fingersTurn get() = app.fingersTurn
+        override val onVideo get() = app.onVideo
         override val clipboard = SystemClipboard(widget)
         override fun before(event: KeyEvent) = app.before(event)
         override fun after(event: KeyEvent) = app.after(event)
@@ -214,6 +217,8 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         // As everywhere in GNOME, holding a finger still is the right button.
         val held = GestureLongPress().apply { setTouchOnly(true) }
         held.onPressed { _, _ ->
+            // A video has no menu, and goes faster while it is held.
+            if (app.onVideo) return@onPressed
             page.letGo()
             page.press(mouse, PointerButton.Secondary, true)
             page.press(mouse, PointerButton.Secondary, false)
@@ -227,7 +232,9 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
         var stroke = false
         scroll.onScrollBegin { stroke = true; report.saw("trackpad begin"); page.stroke(mouse, Page.Step.BEGIN) }
         scroll.onScroll { x, y ->
-            val by = Offset(x.toFloat(), y.toFloat())
+            // Who scrolls naturally carries a page along. A video has nothing to carry: it goes on to the right, and up is louder.
+            val turned = app.onVideo && (scroll.getCurrentEvent() as? ScrollEvent)?.getRelativeDirection() == ScrollRelativeDirection.INVERTED
+            val by = Offset(x.toFloat(), y.toFloat()) * if (turned) -1f else 1f
             if (scroll.getUnit() == ScrollUnit.WHEEL) { report.saw("wheel"); page.wheel(mouse, by) }
             else {
                 report.saw(if (stroke) "trackpad move" else "trackpad move without a begin")
