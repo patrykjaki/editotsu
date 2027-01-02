@@ -4,6 +4,9 @@ import ani.dantotsu.desktop.MediaControls
 import ani.dantotsu.desktop.MediaNow
 import ani.dantotsu.desktop.WindowSystem
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.file.Files
+import java.nio.file.attribute.UserDefinedFileAttributeView
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.gnome.adw.Application
@@ -14,6 +17,9 @@ import org.gnome.glib.GLib
 import org.gnome.gtk.ApplicationInhibitFlags
 import org.gnome.gtk.FileDialog
 import org.gnome.gtk.FileFilter
+
+/** Where a folder that is lent to a Flatpak really is. */
+private const val LENT_FROM = "document-portal.host-path"
 
 /** What pages need from GTK: clipboard, file picker, hidden cursor, notifications, MPRIS, and keeping the screen awake during playback. */
 class GtkWindows(private val app: Application, private val window: ApplicationWindow, private val shape: VideoShape) : WindowSystem {
@@ -64,6 +70,23 @@ class GtkWindows(private val app: Application, private val window: ApplicationWi
             }
         }
     }
+
+    /** In a Flatpak the folder is lent to the app, for good, under a path of its own. */
+    override suspend fun chooseFolder(initial: File?): File? = suspendCancellableCoroutine { waiting ->
+        GLib.idleAddOnce {
+            val dialog = FileDialog()
+            initial?.takeIf { it.isDirectory }?.let { dialog.setInitialFolder(org.gnome.gio.File.forPath(it.path)) }
+            dialog.selectFolder(window, null) { result ->
+                val folder = runCatching { dialog.selectFolderFinish(result)?.getPath()?.toString()?.let(::File) }.getOrNull()
+                if (waiting.isActive) waiting.resume(folder)
+            }
+        }
+    }
+
+    override fun pathOf(folder: File): String = runCatching {
+        val said = Files.getFileAttributeView(folder.toPath(), UserDefinedFileAttributeView::class.java)
+        ByteBuffer.allocate(said.size(LENT_FROM)).let { said.read(LENT_FROM, it); String(it.array()).trimEnd('\u0000') }
+    }.getOrDefault(folder.path)
 
     override val noPointer = NoPointer
 
