@@ -50,6 +50,7 @@ tasks.register<Zip>("linuxZip") {
         from("src/main/linux") {
             filePermissions { unix("rwxr-xr-x") }
         }
+        from(resources.text.fromString(findProperty("appVersion")?.toString() ?: "2.0.0")) { rename { "version" } }
         into("lib") {
             from(tasks.jar, linuxParts)
             eachFile { name = "${name.removeSuffix(".jar")}-${file.parentFile.name.take(8)}.jar" }
