@@ -67,14 +67,18 @@ object Backups {
 /** Ends the app and opens it again as it was started. Something else has to wait for its end, as only one of it can be open. */
 fun restartApp() {
     val me = ProcessHandle.current()
+    if (Windows.here) {
+        // Without Editotsu.exe this is Java, and Windows doesn't say what that was started with. Editotsu.bat knows.
+        val exe = System.getProperty("editotsu.exe")
+        val program = exe ?: System.getProperty("editotsu.folder")?.let { File(it, "Editotsu.bat").canonicalPath } ?: return
+        // Hidden is only the black window that a .bat has.
+        val start = "Wait-Process -Id ${me.pid()} -ErrorAction SilentlyContinue; Start-Process '${program.replace("'", "''")}'" + if (exe == null) " -WindowStyle Hidden" else ""
+        ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", start).start()
+        kotlin.system.exitProcess(0)
+    }
     val program = me.info().command().orElse(null) ?: return
     val words = me.info().arguments().map { it.toList() }.orElse(emptyList())
-    if (System.getProperty("os.name").startsWith("Windows")) {
-        fun quoted(word: String) = "'" + word.replace("'", "''") + "'"
-        // Windows doesn't say what a program was started with, only the packed app needs nothing.
-        val start = "Wait-Process -Id ${me.pid()} -ErrorAction SilentlyContinue; Start-Process " + quoted(program)
-        ProcessBuilder("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", start).start()
-    } else ProcessBuilder(listOf("/bin/sh", "-c", "while kill -0 ${me.pid()} 2>/dev/null; do sleep 0.1; done; exec \"$@\"", "sh", program) + words)
+    ProcessBuilder(listOf("/bin/sh", "-c", "while kill -0 ${me.pid()} 2>/dev/null; do sleep 0.1; done; exec \"$@\"", "sh", program) + words)
         .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
     kotlin.system.exitProcess(0)
 }
