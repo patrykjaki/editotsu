@@ -17,6 +17,7 @@ import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.LocalSystemTheme
 import androidx.compose.ui.SystemTheme
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -41,6 +42,7 @@ import ani.dantotsu.desktop.Frame
 import ani.dantotsu.desktop.LocalCalm
 import ani.dantotsu.desktop.LocalFrame
 import ani.dantotsu.desktop.LocalHeaderAbove
+import ani.dantotsu.desktop.Look
 import ani.dantotsu.desktop.SystemMenus
 import ani.dantotsu.desktop.leave
 import ani.dantotsu.desktop.pageKey
@@ -59,6 +61,7 @@ class SystemLook {
     /** How much larger words are than usual. */
     var words by mutableFloatStateOf(1f)
     var contrast by mutableStateOf(false)
+    var plasma: Plasma? = null
 }
 
 /** One entry of a right-click menu: its name, Apple's name of an icon that isn't used here, and what it does. */
@@ -91,7 +94,8 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
     fun Content() = CompositionLocalProvider(LocalSystemTheme provides if (look.dark) SystemTheme.Dark else SystemTheme.Light) {
         val font = remember(look.font) { family(look.font) }
         EditotsuTheme(state.look, mac = false, fluent = false, gtkFont = font, taste = state.taste) {
-            MaterialTheme(MaterialTheme.colorScheme.let { if (look.contrast) it.stronger() else it }) {
+            val plasma = look.plasma?.colours?.takeIf { state.look.theme == Look.SYSTEM && !state.look.black && it.dark == (MaterialTheme.colorScheme.surface.luminance() < 0.5f) }
+            MaterialTheme(MaterialTheme.colorScheme.let { plasma?.on(it) ?: it }.let { if (look.contrast) it.stronger() else it }) {
                 focus = LocalFocusManager.current
                 Feed(state, frame)
                 CompositionLocalProvider(

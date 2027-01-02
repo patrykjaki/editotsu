@@ -30,6 +30,7 @@ import org.gnome.gdk.Rectangle
 import org.gnome.gio.Menu
 import org.gnome.gio.SimpleAction
 import org.gnome.gio.SimpleActionGroup
+import org.gnome.gio.ThemedIcon
 import org.gnome.glib.GLib
 import org.gnome.gtk.Align
 import org.gnome.gtk.Box
@@ -105,7 +106,10 @@ class LinuxFrame(
         setVisible(false)
         onClicked { state.leave() }
     }
-    private val panelButton = Button.fromIconName("sidebar-show-right-symbolic").apply {
+    private val panelButton = Button().apply {
+        // The second is Breeze's, which doesn't have the first.
+        setChild(Image.fromGicon(ThemedIcon.fromNames(arrayOf("sidebar-show-right-symbolic", "sidebar-expand-right-symbolic"))))
+        addCssClass("image-button")
         setTooltipText(text(R.string.filter))
         setVisible(false)
         onClicked { state.choose(Frame.PANEL) }
@@ -497,7 +501,7 @@ class LinuxFrame(
 
     override fun tint(colours: ColorScheme) {
         // Libadwaita 1.6+ CSS variables; the app's own colours tint the window chrome without glass.
-        val accentVars = if (state.look.theme == Look.SYSTEM) "" else """
+        val accentVars = if (state.look.theme == Look.SYSTEM && !Plasma.here) "" else """
             --accent-bg-color: ${colours.primary.hex()};
             --accent-fg-color: ${colours.onPrimary.hex()};
             --accent-color: ${colours.primary.hex()};
@@ -525,6 +529,7 @@ class LinuxFrame(
             ${AccountTray.STYLE}
             ${PulledRows.STYLE}
             ${BottomBar.STYLE}
+            ${if (Plasma.here) Plasma.STYLE else ""}
             """.trimIndent(),
         )
     }
