@@ -44,7 +44,7 @@ import java.lang.invoke.MethodType
 import javax.swing.Timer
 
 /** What the sidebar says. The same order as in Program.cs. */
-private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, ABOUT, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
+private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE }
 
 /** What the sidebar is told. The same order as in Program.cs. */
 private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY }
@@ -85,7 +85,7 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     private fun hear(word: Word, number: Int, text: String) {
         when (word) {
             Word.READY -> {
-                send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.extensions_more_options), text(R.string.search), text(R.string.settings), "Fold sidebar", text(R.string.about)).joinToString("\n"))
+                send(Order.NAMES, text = listOf(text(R.string.back), text(R.string.menu).replaceFirstChar(Char::uppercase), text(R.string.search), text(R.string.settings)).joinToString("\n"))
                 val base = windowSystem
                 windowSystem = object : WindowSystem by base {
                     override fun mediaSession(now: MediaNow?, controls: MediaControls?) = media(now, controls)
@@ -100,7 +100,6 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
             Word.CHOSEN -> state.choose(number)
             Word.BACK -> state.back()
             Word.FOLD -> state.foldSidebar()
-            Word.ABOUT -> state.openSettings(Part.ABOUT)
             // Asked with an empty field on the results, it would leave them.
             Word.TYPED -> { leavesField.stop(); if (number == 0 || text.isNotBlank() || state.tab != Tab.SEARCH) state.suggest(text) }
             Word.LEFT -> leavesField.restart()

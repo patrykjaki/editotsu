@@ -407,11 +407,12 @@ fun FluentSidebar(state: AppState, width: Dp) {
             if (state.accountTrayOpen && account != null) Popup(remember(wide) { BesideAccount(wide) }, { state.accountTrayOpen = false }, PopupProperties(focusable = true)) {
                 AccountTray(
                     state.incognito, state.offlineMode, { state.toggleMode(AppMode.INCOGNITO) }, { state.toggleMode(AppMode.OFFLINE) },
-                    { state.choose(Frame.ACCOUNT) }, { state.choose(Frame.SIGN_OUT) }, Modifier.width(WIDE - 16.dp),
+                    { state.choose(Frame.ACCOUNT) }, { state.choose(Frame.SIGN_OUT) }, Modifier.width(WIDE - 16.dp), { state.choose(Frame.SETTINGS) },
                 )
             }
         }
-        NavRow(text(R.string.settings), state.inSettings, wide, { NavIcon(Icons.Settings, state.inSettings) }) { state.openSettings() }
+        // The tray leads there too, but only who is signed in has one.
+        if (account == null) NavRow(text(R.string.settings), state.inSettings, wide, { NavIcon(Icons.Settings, state.inSettings) }) { state.openSettings() }
     }
 }
 

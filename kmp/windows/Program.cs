@@ -145,7 +145,7 @@ static unsafe class Program
 }
 
 /// <summary>What Java is told. The same order as in WinFrame.kt.</summary>
-enum Word { Ready, Failed, Chosen, Back, Fold, About, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace }
+enum Word { Ready, Failed, Chosen, Back, Fold, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace }
 
 /// <summary>What Java wants. The same order as in WinFrame.kt.</summary>
 enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm, Notice, Modes, Tray }

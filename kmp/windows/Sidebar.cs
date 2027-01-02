@@ -53,8 +53,8 @@ sealed class Sidebar
     readonly AutoSuggestBox search = new() { QueryIcon = Icon(Find, 16, calm: false), Margin = new Thickness(12, 4, 12, 8), UpdateTextOnSelect = false };
     readonly StackPanel head;
     readonly Button back;
-    readonly Button more;
-    string[] names = ["", "", "", "", "", ""];
+    readonly Button fold;
+    string[] names = ["", "", "", ""];
     readonly Dictionary<int, NavigationViewItem> rows = [];
     /// <summary>The signs of those rows that have no picture of their own.</summary>
     readonly Dictionary<int, string> signs = [];
@@ -82,7 +82,7 @@ sealed class Sidebar
         search.LostFocus += (_, _) => say(Word.Left);
         search.QuerySubmitted += (_, e) => { if (e.ChosenSuggestion is FrameworkElement { Tag: int taken }) say(Word.Taken, taken, suggested.ToString()); else say(Word.Sent, text: e.QueryText); };
         back = HeadButton(Back, () => say(Word.Back));
-        more = HeadButton("\uE712", () => Menu().ShowAt(more));
+        fold = HeadButton("\uE700", () => say(Word.Fold));
         // The field is not given to the view as its own: that empties the list for a moment whenever it comes or goes.
         head = new StackPanel { Children = { FirstRow(), search } };
         view = new NavigationView
@@ -182,42 +182,22 @@ sealed class Sidebar
         ShowRows();
     }
 
-    /// <summary>The field and the menu have them as well, but only the wide sidebar has those.</summary>
+    /// <summary>The wide sidebar has a field to search in, and the account's tray leads to the settings as well.</summary>
     void ShowRows()
     {
-        foreach (var number in new[] { searchRow, Settings })
-            if (rows.TryGetValue(number, out var row)) row.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var (number, elsewhere) in new[] { (searchRow, wide), (Settings, signedIn) })
+            if (rows.TryGetValue(number, out var row)) row.Visibility = elsewhere ? Visibility.Collapsed : Visibility.Visible;
     }
 
     void Name(string[] given)
     {
         names = given;
-        foreach (var (button, name) in new[] { (back, names[0]), (more, names[1]) })
+        foreach (var (button, name) in new[] { (back, names[0]), (fold, names[1]) })
         {
             AutomationProperties.SetName(button, name);
             ToolTipService.SetToolTip(button, name);
         }
         search.PlaceholderText = names[2];
-    }
-
-    /// <summary>A new one each time: opened a second time, the same menu no longer hears the mouse.</summary>
-    MenuFlyout Menu() => new()
-    {
-        Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft,
-        Items =
-        {
-            Entry(names[3], Gear, "Ctrl+,", () => say(Word.Chosen, Settings)),
-            Entry(names[4], "\uE700", "", () => say(Word.Fold)),
-            new MenuFlyoutSeparator(),
-            Entry(names[5], "\uE946", "", () => say(Word.About)),
-        },
-    };
-
-    static MenuFlyoutItem Entry(string name, string glyph, string keys, Action press)
-    {
-        var entry = new MenuFlyoutItem { Text = name, Icon = new FontIcon { Glyph = glyph }, KeyboardAcceleratorTextOverride = keys };
-        entry.Click += (_, _) => press();
-        return entry;
     }
 
     string[] trayNames = ["", "", "", ""];
@@ -227,7 +207,7 @@ sealed class Sidebar
     Flyout? tray;
     readonly ToggleButton[] modes = new ToggleButton[2];
 
-    /// <summary>What belongs to the account: two switches, the profile and signing out. A new one each time, like the menu.</summary>
+    /// <summary>Two switches, the profile, the settings and signing out. A new one each time: opened a second time, the same one may no longer hear the mouse.</summary>
     void OpenTray(FrameworkElement row)
     {
         var tiles = new Grid { ColumnSpacing = 8 };
@@ -247,7 +227,7 @@ sealed class Sidebar
         }
         tray = new Flyout
         {
-            Content = new StackPanel { Width = Wide - 40, Spacing = 8, Children = { tiles, new MenuFlyoutSeparator(), new StackPanel { Children = { TrayRow("\uE77B", trayNames[2], Account), TrayRow("\uF3B1", trayNames[3], SignOut) } } } },
+            Content = new StackPanel { Width = Wide - 40, Spacing = 8, Children = { tiles, new MenuFlyoutSeparator(), new StackPanel { Children = { TrayRow("\uE77B", trayNames[2], Account), TrayRow(Gear, names[3], Settings), TrayRow("\uF3B1", trayNames[3], SignOut) } } } },
             Placement = wide ? FlyoutPlacementMode.TopEdgeAlignedLeft : FlyoutPlacementMode.RightEdgeAlignedBottom,
             // Beside the folded sidebar it lies over the page, where WinUI has no room of its own.
             ShouldConstrainToRootBounds = false,
@@ -445,13 +425,13 @@ sealed class Sidebar
         return true;
     }
 
-    /// <summary>Back, our icon, the name and the menu, in one row.</summary>
+    /// <summary>Back, our icon, the name and the button that folds the sidebar, in one row.</summary>
     Grid FirstRow()
     {
         var name = new TextBlock { Text = "Editotsu", VerticalAlignment = VerticalAlignment.Center };
         var icon = new Image { Width = 20, Height = 20, Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "icon.png"))) };
         var grid = new Grid { Height = 44, Margin = new Thickness(4, 0, 4, 0), ColumnSpacing = 8 };
-        FrameworkElement[] row = [back, icon, name, more];
+        FrameworkElement[] row = [back, icon, name, fold];
         for (var i = 0; i < row.Length; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = row[i] == name ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
@@ -482,7 +462,7 @@ sealed class Sidebar
         var scale = xaml.RasterizationScale;
         Windows.Graphics.RectInt32 Pixels(Windows.Foundation.Rect at) => new((int)(at.X * scale), (int)(at.Y * scale), (int)(at.Width * scale), (int)(at.Height * scale));
         var buttons = width == 0 ? [] : wide
-            ? new[] { back, more }.Where(it => it.ActualWidth > 0).Select(it => Pixels(it.TransformToVisual(null).TransformBounds(new(0, 0, it.ActualWidth, it.ActualHeight)))).ToArray()
+            ? new[] { back, fold }.Where(it => it.ActualWidth > 0).Select(it => Pixels(it.TransformToVisual(null).TransformBounds(new(0, 0, it.ActualWidth, it.ActualHeight)))).ToArray()
             : [Pixels(new(0, 0, Narrow, Narrow))];
         if (buttons.SequenceEqual(given)) return;
         given = buttons;
@@ -500,7 +480,7 @@ sealed class Sidebar
         var ours = Held(VirtualKey.Control) && !Held(VirtualKey.Menu)
             ? key is >= '1' and <= '8' or 'E' or 'F' or comma or plus or minus or bracket
             : e.Key == VirtualKey.Left && Held(VirtualKey.Menu) || e.Key == VirtualKey.Escape;
-        // An open menu, or the account's tray, closes with it by itself.
+        // The account's tray closes with it by itself.
         var closes = e.Key == VirtualKey.Escape && !search.IsSuggestionListOpen && VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot).Count > 0;
         if (!ours || closes) return;
         e.Handled = true;
