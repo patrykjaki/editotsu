@@ -1030,6 +1030,58 @@ public func hoursTo24() -> Bool { !(DateFormatter.dateFormat(fromTemplate: "j", 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     override var isFlipped: Bool { true }
 
+    /// A banner of the page: its place, cut and fading as there, and in it the whole picture.
+    private final class Banner {
+        let box = CALayer(), picture = CALayer(), fade = CAGradientLayer()
+        init() {
+            box.masksToBounds = true
+            box.addSublayer(picture)
+            // As the page's own, in Banner.kt.
+            fade.colors = [1, 0.8, 0.35, 0].map { CGColor(gray: 0, alpha: $0) }
+            fade.locations = [0, 0.4, 0.7, 1]
+            box.mask = fade
+        }
+    }
+    private var banners: [Int32: Banner] = [:]
+
+    /// Without the movements that layers make on their own.
+    private func still(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+
+    private func banner(_ id: Int32) -> Banner {
+        if let known = banners[id] { return known }
+        let new = Banner()
+        banners[id] = new
+        // Below every piece of glass.
+        layer?.insertSublayer(new.box, at: 0)
+        return new
+    }
+
+    func picture(_ id: Int32, _ data: Data?) {
+        settle()
+        still {
+            guard let data, let image = NSImage(data: data)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                banners.removeValue(forKey: id)?.box.removeFromSuperlayer()
+                return
+            }
+            banner(id).picture.contents = image
+        }
+    }
+
+    func place(_ id: Int32, _ box: CGRect, _ picture: CGRect) {
+        settle()
+        still {
+            let banner = banner(id)
+            banner.box.frame = box
+            banner.fade.frame = CGRect(origin: .zero, size: box.size)
+            banner.picture.frame = picture
+        }
+    }
+
     private func settle() {
         guard let content = Chrome.shared.window?.contentView else { return }
         if superview !== content {
@@ -1087,6 +1139,20 @@ public func glass(places: UnsafePointer<CChar>) {
     }
     let places = all
     DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.show(places) } }
+}
+
+@_cdecl("editotsu_chrome_picture")
+public func picture(id: Int32, picture: UnsafePointer<UInt8>?, length: Int32) {
+    guard #available(macOS 26.0, *) else { return }
+    let picture = picture.map { Data(bytes: $0, count: Int(length)) }
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.picture(id, picture) } }
+}
+
+@_cdecl("editotsu_chrome_picture_place")
+public func picturePlace(id: Int32, x: Double, y: Double, width: Double, height: Double, left: Double, top: Double, wide: Double, high: Double) {
+    guard #available(macOS 26.0, *) else { return }
+    let box = CGRect(x: x, y: y, width: width, height: height), picture = CGRect(x: left, y: top, width: wide, height: high)
+    DispatchQueue.main.async { MainActor.assumeIsolated { GlassBelow.shared.place(id, box, picture) } }
 }
 
 @_cdecl("editotsu_chrome_glass_ground")

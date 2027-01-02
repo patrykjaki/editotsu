@@ -104,6 +104,18 @@ fun main(args: Array<String>) {
         cardJourneys(to, File(args[1]), state)
         exitProcess(0)
     }
+    if (args.getOrNull(2) == "keeps") {
+        fun shown(key: String, number: String, title: String, story: String?) = ani.dantotsu.media.anime.WatchTitle.Shown(key, number, title, story, null, null, null, false, true, false, true)
+        val known = shown("Episode 12", "12", "The True Nature of the Curse", "A strange dream.")
+        val still = { all: List<ani.dantotsu.media.anime.WatchTitle.Shown>, key: String -> ani.dantotsu.desktop.player.stillKnown(all, key, known) }
+        check(still(emptyList(), known.key) == known) { "the episode is gone while another source is asked" }
+        val bare = still(listOf(shown("11", "11", "11", null), shown("12", "12", "12", null)), known.key)
+        check(bare?.key == "12" && bare.title == known.title && bare.story == known.story) { "another source takes the episode's story" }
+        val other = shown("13", "13", "The Challengers", null)
+        check(still(listOf(other), "13") == other) { "another episode has the last one's story" }
+        println("the episode stays known")
+        exitProcess(0)
+    }
     if (args.getOrNull(2) == "smooth") {
         smoothness(state)
         exitProcess(0)

@@ -313,7 +313,12 @@ class Watching(val media: Media, val titles: WatchTitle, private val scope: Coro
     }
 
     /** Everything about this episode anew, also the source's own list where it has none yet. */
-    fun reload() = if (titles.episode(key) != null) open(key, choose = true) else chooseSource(titles.state.value.from.source)
+    fun reload() {
+        val episode = titles.episode(key) ?: return chooseSource(titles.state.value.from.source)
+        // Otherwise the list from before would do. It stays until there is a new one.
+        episode.allStreams = false
+        open(key, choose = true)
+    }
 
     private suspend fun list(episode: WatchedEpisode, show: (Phase.Choosing) -> Unit) {
         fun made(more: Boolean) = Phase.Choosing(streams.list(episode.episode), more)

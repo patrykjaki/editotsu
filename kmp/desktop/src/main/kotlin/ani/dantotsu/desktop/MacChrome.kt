@@ -227,6 +227,26 @@ class MacChrome private constructor(library: File) : Frame {
         }
     }
 
+    private val pictureHandle = linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_picture"), FunctionDescriptor.ofVoid(JAVA_INT, ADDRESS, JAVA_INT))
+    private val picturePlaceHandle = linker.downcallHandle(
+        symbols.findOrThrow("editotsu_chrome_picture_place"),
+        FunctionDescriptor.ofVoid(JAVA_INT, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE),
+    )
+
+    /** A banner of the page for the glass, as a PNG. */
+    fun pictureBelow(owner: Any, picture: ByteArray): Unit = Arena.ofConfined().use {
+        pictureHandle.invokeWithArguments(System.identityHashCode(owner), it.allocateFrom(JAVA_BYTE, *picture), picture.size)
+    }
+
+    /** Where it is: left, top, width and height of the banner in the window, then the same of the picture within it. */
+    fun pictureBelow(owner: Any, place: List<Float>) {
+        picturePlaceHandle.invokeWithArguments(listOf(System.identityHashCode(owner)) + place.map { it.toDouble() })
+    }
+
+    fun noPictureBelow(owner: Any) {
+        pictureHandle.invokeWithArguments(System.identityHashCode(owner), MemorySegment.NULL, 0)
+    }
+
     /** What that glass shows, as a PNG. */
     fun glassGround(picture: ByteArray): Unit = Arena.ofConfined().use {
         linker.downcallHandle(symbols.findOrThrow("editotsu_chrome_glass_ground"), FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT))

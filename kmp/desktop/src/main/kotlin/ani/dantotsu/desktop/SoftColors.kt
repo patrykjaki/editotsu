@@ -244,6 +244,11 @@ internal suspend fun glassGround(picture: ImageRequest?, context: PlatformContex
     }
 }
 
+/** The picture itself, small: the glass over it blurs it anyway. */
+internal suspend fun smallPicture(request: ImageRequest, context: PlatformContext): ByteArray? = withContext(Dispatchers.Default) {
+    (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap()?.let { Image.makeFromBitmap(it).encodeToData()?.bytes }
+}
+
 private val wash by lazy {
     RuntimeEffect.makeForShader(
         """
