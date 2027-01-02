@@ -652,8 +652,9 @@ internal fun OnDark(state: AppState, dark: Boolean = true, content: @Composable 
 /** The same list as before the video, which goes on meanwhile. */
 @Composable
 private fun SourceColumn(watching: Watching, phase: Phase.Choosing) {
-    SourceHeader(watching, works = phase.more, close = watching::leaveList)
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 16.dp), Arrangement.spacedBy(2.dp)) { SourceList(watching, phase) }
+    val filters = rememberSourceListState(watching.media.id)
+    SourceHeader(watching, works = phase.more, close = watching::leaveList, filters = filters, phase = phase)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, bottom = 16.dp), Arrangement.spacedBy(2.dp)) { SourceList(watching, phase, filters) }
 }
 
 /** All episodes, with the one that plays in view. */

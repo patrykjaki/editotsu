@@ -135,6 +135,7 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "source-picker") { sourcePickerCheck(state) { n, w, h, body -> draw(n, w, h, frames = 18, content = body) }; exitProcess(0) }
     if (args.getOrNull(2) == "covers") {
         val releasing = text(ani.dantotsu.R.string.status_releasing)
         val finished = text(ani.dantotsu.R.string.status_finished)

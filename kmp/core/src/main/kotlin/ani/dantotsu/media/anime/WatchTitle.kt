@@ -1,6 +1,8 @@
 package ani.dantotsu.media.anime
 
 import ani.dantotsu.FileUrl
+import ani.dantotsu.R
+import ani.dantotsu.currContext
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.MediaNameAdapter
@@ -63,7 +65,8 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
 
     /** The key of the one to go on with, by the [progress] on the list and by what was watched here. */
     fun next(progress: Int?): String? =
-        ContinueEpisode.find(listed, progress, PrefManager.getCustomVal<String?>("${media.id}_current_ep", ""), PrefManager.getVal(PrefName.WatchPercentage)) { EpisodeProgress.share(media.id, it) }
+        if (media.isNotYetReleased()) null
+        else ContinueEpisode.find(listed, progress, PrefManager.getCustomVal<String?>("${media.id}_current_ep", ""), PrefManager.getVal(PrefName.WatchPercentage)) { EpisodeProgress.share(media.id, it) }
 
     init {
         // Nobody knows anything about a file somebody brought.
@@ -135,10 +138,11 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
 
     /** The ones that are out, as far as anybody tells. */
     private fun known(): Map<String, Episode> {
+        if (media.isNotYetReleased()) return emptyMap()
         val out = anime.nextAiringEpisode ?: anime.totalEpisodes
         val numbers = listOfNotNull(anime.anifyEpisodes, anime.kitsuEpisodes, anime.fillerEpisodes).flatMap { it.keys }.mapNotNull { it.toIntOrNull() }.filter { it > 0 && (out == null || it <= out) }
         val last = numbers.maxOrNull() ?: 0
-        return (1..maxOf(last, out.takeIf { media.status != "NOT_YET_RELEASED" } ?: 0)).associate { "$it" to Episode("$it") }
+        return (1..maxOf(last, out ?: 0)).associate { "$it" to Episode("$it") }
     }
 
     @Synchronized
@@ -155,4 +159,12 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
         listed = episodes
         now.update { it.copy(episodes = if (it.from.newestFirst) all.reversed() else all) }
     }
+}
+
+/** True when AniList or MAL says the title hasn't come out yet (raw enum or translated label). */
+fun Media.isNotYetReleased(): Boolean {
+    val raw = status?.trim() ?: return false
+    if (raw.equals("NOT_YET_RELEASED", ignoreCase = true) || raw.equals("NOT YET RELEASED", ignoreCase = true)) return true
+    val localized = currContext()?.getString(R.string.status_not_yet_released)?.trim()
+    return localized != null && raw.equals(localized, ignoreCase = true)
 }

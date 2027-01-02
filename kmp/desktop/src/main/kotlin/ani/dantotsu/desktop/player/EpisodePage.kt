@@ -147,9 +147,10 @@ private fun Sources(watching: Watching, modifier: Modifier, scroll: Modifier) = 
     val titles by watching.titles.state.collectAsState()
     var list by remember(watching.key, titles.from.source) { mutableStateOf<Phase.Choosing?>(null) }
     if (phase is Phase.Choosing) list = phase
-    SourceHeader(watching, works = phase == Phase.Starting || (phase as? Phase.Choosing)?.more == true, again = watching::reload)
+    val filters = rememberSourceListState(watching.media.id)
+    SourceHeader(watching, works = phase == Phase.Starting || (phase as? Phase.Choosing)?.more == true, again = watching::reload, filters = filters, phase = list)
     Column(scroll.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), Arrangement.spacedBy(2.dp)) {
         if (phase is Phase.Failed) Said(phase.message, null, text(R.string.picker_retry), watching::reload)
-        else list?.let { SourceList(watching, it) }
+        else list?.let { SourceList(watching, it, filters) }
     }
 }

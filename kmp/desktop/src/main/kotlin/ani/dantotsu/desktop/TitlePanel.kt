@@ -378,7 +378,9 @@ private fun Tags(media: Media, open: (String) -> Unit) {
 
 @Composable
 private fun Orders(media: Media, state: AppState) {
-    LaunchedEffect(media.id) { if (state.watchOrders[media.id].let { it == null || it is Load.Failed }) state.loadWatchOrder(media) }
+    val open = state.panel.isOpen(PanelOf.TITLE)
+    // Only ask while the Watch order tab is actually visible, and never silently retry a failure on recomposition.
+    LaunchedEffect(media.id, open) { if (open && state.watchOrders[media.id] == null) state.loadWatchOrder(media) }
     Loaded(state.watchOrders[media.id], { state.loadWatchOrder(media) }, place = { InPanel(it) }) { orders ->
         if (orders.isEmpty()) InPanel { Text(text(R.string.no_watch_order_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else Order(orders, state)

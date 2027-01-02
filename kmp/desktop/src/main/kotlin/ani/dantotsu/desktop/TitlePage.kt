@@ -82,6 +82,7 @@ import ani.dantotsu.R
 import ani.dantotsu.media.InfoSection
 import ani.dantotsu.media.Media
 import ani.dantotsu.media.anime.WatchTitle
+import ani.dantotsu.media.anime.isNotYetReleased
 import ani.dantotsu.media.totalProgress
 import ani.dantotsu.shared.plainText
 
@@ -444,6 +445,7 @@ private fun Story(words: String, modifier: Modifier) {
 /** The episode to go on with, once an extension has it. */
 @Composable
 private fun goesOn(media: Media, state: AppState): WatchTitle.Shown? {
+    if (media.isNotYetReleased()) return null
     val titles = remember(media.id) { state.episodesOf(media) }
     val now by titles.state.collectAsState()
     val progress = state.mine[media.id]?.progress ?: media.userProgress ?: 0

@@ -6,15 +6,18 @@ import ani.dantotsu.FileUrl
 import ani.dantotsu.media.anime.selector.FamilyPayload
 import ani.dantotsu.media.anime.selector.PickerList
 import ani.dantotsu.media.anime.selector.PickerListBuilder
+import ani.dantotsu.media.anime.selector.PickerRow
 import ani.dantotsu.media.anime.selector.PickerRowsBuilder
 import ani.dantotsu.media.anime.selector.RecoveryCoordinator
 import ani.dantotsu.media.anime.selector.RecoveryResult
 import ani.dantotsu.media.anime.selector.RememberedSelectionPolicy
 import ani.dantotsu.media.anime.selector.RememberedSelectionPolicy.AutoplayEntry
 import ani.dantotsu.media.anime.selector.RememberedSelectionPolicy.ExactSlotAction
+import ani.dantotsu.media.anime.selector.RowFacets
 import ani.dantotsu.media.anime.selector.RowRef
 import ani.dantotsu.media.anime.selector.SelectedFamilyStore
 import ani.dantotsu.media.anime.selector.SelectedKeyStore
+import ani.dantotsu.media.anime.selector.ShowTitles
 import ani.dantotsu.media.anime.selector.SourceLink
 import ani.dantotsu.media.anime.selector.SourceRowViewModel
 import ani.dantotsu.media.anime.selector.StableCandidateBuilder
@@ -35,7 +38,13 @@ class Stream(val extractor: VideoExtractor, val index: Int) {
 }
 
 /** The list one picks from, in the order and with the words of the Android app. */
-class StreamList(private val extractors: List<VideoExtractor>, val list: PickerList, private val views: Map<RowRef, SourceRowViewModel>) {
+class StreamList(
+    private val extractors: List<VideoExtractor>,
+    val list: PickerList,
+    private val views: Map<RowRef, SourceRowViewModel>,
+    val rows: List<PickerRow> = emptyList(),
+) {
+    val facets: Map<RowRef, RowFacets> = rows.associate { it.ref to it.facets }
     fun stream(at: RowRef): Stream? = extractors.getOrNull(at.extractor)?.takeIf { at.video in it.videos.indices }?.let { Stream(it, at.video) }
     fun view(at: RowRef): SourceRowViewModel? = views[at]
 }
@@ -49,7 +58,9 @@ class RefusedBySource(message: String) : Exception(message)
  */
 class EpisodeStreams(private val titles: WatchTitle) {
     private val media = titles.media
-    private val rows = PickerRowsBuilder()
+    private val rows = PickerRowsBuilder().apply {
+        showTitles = ShowTitles(media.userPreferredName, listOfNotNull(media.name, media.nameRomaji, media.nameMAL) + media.synonyms)
+    }
     private val makeDefault: Boolean get() = PrefManager.getVal(PrefName.MakeDefault)
 
     /** Whether something was chosen before that [remembered] looks for. */
@@ -145,7 +156,7 @@ class EpisodeStreams(private val titles: WatchTitle) {
         val extractors = episode.extractors.orEmpty().toList()
         val family = SelectedFamilyStore.load(media.id)
         val built = rows.buildWithViews(extractors, SelectedKeyStore.load(media.id), family, AnimeSources[titles.selected().sourceIndex].name)
-        return StreamList(extractors, PickerListBuilder.build(built.rows, family != null), built.views)
+        return StreamList(extractors, PickerListBuilder.build(built.rows, family != null), built.views, built.rows)
     }
 
     /** Somebody picked [stream]: the next episodes follow it. */
