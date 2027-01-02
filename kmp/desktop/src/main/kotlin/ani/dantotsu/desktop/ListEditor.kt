@@ -469,7 +469,7 @@ fun Sheet(motion: SheetMotion, header: @Composable () -> Unit, widest: Dp = 460.
                         scaleY = scale
                         translationY = (1f - motion.shown.value) * 32.dp.toPx()
                     }
-                }.widthIn(max = widest).fillMaxWidth().clip(shape).background(colors.surfaceContainer).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+                }.widthIn(max = widest).fillMaxWidth().clip(shape).systemGlass(24.dp, Modifier.background(colors.surfaceContainer)).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
                     // A press beside a field isn't one beside the sheet.
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .verticalScroll(rememberScrollState()).animateContentSize(),

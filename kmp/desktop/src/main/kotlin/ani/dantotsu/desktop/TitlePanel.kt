@@ -89,7 +89,7 @@ fun TitlePanel(media: Media?, state: AppState) {
 /** What the panel of an anime shows, in the place of its name. */
 @Composable
 fun TitlePanelViews(media: Media, state: AppState) =
-    Pills(listOf(R.string.details, R.string.watch_order).map { text(it) to null }, if (state.showsOrder(media)) 1 else 0, Modifier.offset(x = (-8).dp)) { state.ordersInPanel = it == 1 }
+    Pills(listOf(R.string.details, R.string.watch_order).map { text(it) to null }, if (state.showsOrder(media)) 1 else 0, Modifier.offset(x = (-8).dp).systemGlass(16.dp, Modifier)) { state.ordersInPanel = it == 1 }
 
 /** Under each other with much air and no boxes: the title's artwork is what stands out on this page. */
 @Composable

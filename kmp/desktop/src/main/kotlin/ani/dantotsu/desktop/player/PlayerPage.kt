@@ -12,6 +12,8 @@ import ani.dantotsu.media.anime.player.ResizeMode
 import ani.dantotsu.media.anime.player.PlayerButtons
 import ani.dantotsu.media.anime.SleepTimer
 import androidx.compose.animation.AnimatedContent
+import ani.dantotsu.desktop.systemGlass
+import ani.dantotsu.desktop.LocalSolid
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -320,7 +322,11 @@ private fun VideoPage(state: AppState, watching: Watching, sideOpen: Side?, trac
             var last by remember { mutableStateOf(side ?: Side.EPISODES) }
             watching.changing?.let { sources = it } ?: side?.let { sources = null; last = it }
             val phase = sources
-            Column(Modifier.fillMaxSize().background(back)) {
+            val ground = Modifier.background(back)
+            val panel = if (open == 1f && chrome != null && !LocalSolid.current)
+                Modifier.systemGlass(0.dp, ground).background(back.copy(alpha = 0.52f))
+            else ground
+            Column(Modifier.fillMaxSize().then(panel)) {
                 if (phase != null) SourceColumn(watching, phase) else if (last == Side.TRACKS) TracksColumn(watching, tracksAt) { side = null } else EpisodeColumn(watching) { side = null }
             }
         }
@@ -408,6 +414,13 @@ private fun Video(watching: Watching, state: AppState) {
     }
 }
 
+/** The movie itself is drawn in Compose. Keep a dark tint over the native material for the white symbols. */
+@Composable
+private fun Modifier.playerGlass(): Modifier {
+    if (LocalChrome.current == null || LocalSolid.current) return this
+    return systemGlass(20.dp, Modifier).background(Color.Black.copy(alpha = 0.46f), CAPSULE).padding(horizontal = 6.dp)
+}
+
 @Composable
 private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (Side) -> Unit, hold: (Boolean) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     // What a key or two fingers do as well goes first where there is little room.
@@ -416,7 +429,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
     if (overVideo) Box(Modifier.fillMaxWidth().height(120.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))))
     // The window's own buttons are at the left on a Mac, except on the whole screen.
     val start = if (LocalChrome.current != null && !state.fullScreen) 92.dp else 16.dp
-    Row(Modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = start, end = 16.dp, top = 8.dp).playerGlass(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Press(Icons.Back, R.string.player_cd_back) { state.back() }
         Column(Modifier.weight(1f)) {
             val episode = watching.episode
@@ -447,7 +460,7 @@ private fun Controls(state: AppState, watching: Watching, side: Side?, toggle: (
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))).padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 10.dp),
     ) {
         SeekBar(watching, hold)
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().playerGlass(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Press(Icons.Previous, R.string.player_cd_prev, enabled = watching.neighbour(-1) != null, press = watching::previous)
             BigPlay(watching, 44.dp)
             Press(Icons.Next, R.string.player_cd_next, enabled = watching.neighbour(1) != null) { watching.next() }

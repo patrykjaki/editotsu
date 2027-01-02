@@ -160,7 +160,7 @@ private fun About(watching: Watching, episode: WatchTitle.Shown?, hidden: Boolea
 private fun Others(watching: Watching, episodes: List<WatchTitle.Shown>, shown: String?) {
     if (episodes.size < 2) return
     val row = rememberLazyListState(maxOf(0, episodes.indexOfFirst { it.key == shown }))
-    ArrowRow(84.dp, row) {
+    ArrowRow(84.dp, row, fixed = true) {
         items(episodes, { it.key }) { one ->
             val here = one.key == shown
             Column(Modifier.width(150.dp).clip(cardShape(10.dp)).clickable(one.playable && !here, role = Role.Button) { watching.open(one.key) }, Arrangement.spacedBy(6.dp)) {

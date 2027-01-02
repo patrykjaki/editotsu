@@ -132,7 +132,7 @@ fun CoverRow(heading: String, media: List<Media>, place: String, open: Open, not
 
 /** A mouse wheel only goes up and down, so the row gets arrows, in the middle of its [pictures], while the mouse is over it. */
 @Composable
-fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), fixed: Boolean = false, content: LazyListScope.() -> Unit) {
     val calm = LocalCalm.current
     val scope = rememberCoroutineScope()
     val mouse = remember { MutableInteractionSource() }
@@ -157,8 +157,8 @@ fun ArrowRow(pictures: Dp, row: LazyListState = rememberLazyListState(), content
         )
         fun page(direction: Int) = scope.launch { row.turn(direction, calm) }
         val middle = pictures / 2 - 16.dp
-        Arrow(Icons.Back, text(R.string.previous), hovered && row.canScrollBackward, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle)) { page(-1) }
-        Arrow(Icons.Back, text(R.string.next), hovered && row.canScrollForward, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), turned = true) { page(1) }
+        Arrow(Icons.Back, text(R.string.previous), hovered && row.canScrollBackward, Modifier.align(Alignment.TopStart).padding(start = pageStart + 8.dp, top = middle), fixed = fixed) { page(-1) }
+        Arrow(Icons.Back, text(R.string.next), hovered && row.canScrollForward, Modifier.align(Alignment.TopEnd).padding(end = pageEnd, top = middle), fixed = fixed, turned = true) { page(1) }
     }
 }
 
@@ -167,10 +167,10 @@ fun Heading(text: String) =
     Text(text, Modifier.padding(start = pageStart, top = 24.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
 
 @Composable
-fun Arrow(icon: ImageVector, label: String, shown: Boolean, modifier: Modifier, turned: Boolean = false, onClick: () -> Unit) =
+fun Arrow(icon: ImageVector, label: String, shown: Boolean, modifier: Modifier, turned: Boolean = false, fixed: Boolean = false, onClick: () -> Unit) =
     AnimatedVisibility(shown, modifier, fadeIn(fading()) + scaleIn(wobbling(), 0.4f), fadeOut(fading()) + scaleOut(fading(), 0.6f)) {
         val mouse = remember { MutableInteractionSource() }
-        Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).floating().clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
+        Box(Modifier.lifts(mouse, gives = SWELLS).size(44.dp).then(if (fixed) Modifier.systemGlass(22.dp, Modifier.floating()) else Modifier.floating()).clickable(mouse, indication = null, role = Role.Button, onClick = onClick), Alignment.Center) {
             Icon(icon, label, Modifier.size(18.dp).rotate(if (turned) 180f else 0f), tint = MaterialTheme.colorScheme.onSurface)
         }
     }

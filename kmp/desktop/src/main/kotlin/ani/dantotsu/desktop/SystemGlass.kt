@@ -31,6 +31,7 @@ private class GlassPlace { var at: LayoutCoordinates? = null }
  */
 @Composable
 fun Modifier.systemGlass(corner: Dp, otherwise: Modifier): Modifier {
+    if (LocalSolid.current) return then(otherwise)
     val chrome = LocalChrome.current ?: return then(otherwise)
     val page = LocalPage.current?.transition
     val rests = page == null || page.currentState == page.targetState
