@@ -100,6 +100,7 @@ private fun open(app: Application, plain: Boolean): Session {
     val scope = CoroutineScope(SupervisorJob() + GtkMainDispatcher)
     val state = AppState(scope)
     val look = SystemLook()
+    look.plasma = Plasma.follow()
     val report = Report()
 
     val style = StyleManager.getDefault()

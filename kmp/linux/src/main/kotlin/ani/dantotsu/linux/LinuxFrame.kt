@@ -497,7 +497,7 @@ class LinuxFrame(
 
     override fun tint(colours: ColorScheme) {
         // Libadwaita 1.6+ CSS variables; the app's own colours tint the window chrome without glass.
-        val accentVars = if (state.look.theme == Look.SYSTEM) "" else """
+        val accentVars = if (state.look.theme == Look.SYSTEM && !Plasma.here) "" else """
             --accent-bg-color: ${colours.primary.hex()};
             --accent-fg-color: ${colours.onPrimary.hex()};
             --accent-color: ${colours.primary.hex()};
@@ -525,6 +525,7 @@ class LinuxFrame(
             ${AccountTray.STYLE}
             ${PulledRows.STYLE}
             ${BottomBar.STYLE}
+            ${if (Plasma.here) Plasma.STYLE else ""}
             """.trimIndent(),
         )
     }
