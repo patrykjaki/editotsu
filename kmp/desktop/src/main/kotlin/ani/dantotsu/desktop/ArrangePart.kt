@@ -52,6 +52,11 @@ fun ArrangePart(state: AppState) {
             var start by remember(state.tabs) { mutableStateOf(SidebarTabs.start) }
             Picker(state.tabs.map { text(it.label) }, state.tabs.indexOf(start)) { start = state.tabs[it]; SidebarTabs.start = start }
         }
+        // The sidebars the app draws itself can always do it.
+        if (LocalTitleBar.current.framed) {
+            Divider()
+            Line(text(R.string.desktop_drag_sidebar), Icons.Sort) { Toggle(state.pullsSidebar, state::pullSidebar) }
+        }
     }
     val names = remember { texts(R.array.home_layouts) }
     val rows = remember { Pieces<Int>({ names[it] }, load = ::homeRows, save = { saveHomeRows(it); state.reloadHome() }, here = { it in names.indices }) }

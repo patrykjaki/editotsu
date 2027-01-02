@@ -159,6 +159,7 @@ sealed class Sidebar
             case Order.Calm: Rest(number != 0); break;
             case Order.Modes: (incognito, offline) = ((number & 1) != 0, (number & 2) != 0); ShowModes(); break;
             case Order.RowMenu: ShowMenu(text); break;
+            case Order.Pull: pulled.Allowed = number != 0; break;
             case Order.Tray: trayNames = text.Split('\n'); break;
         }
     }

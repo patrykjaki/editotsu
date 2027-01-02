@@ -9,4 +9,5 @@
     <string name="desktop_faq_skip">Check Skip segments in Settings › Player. The buttons appear only when timestamps are available for the episode.</string>
     <string name="desktop_faq_login">Open Settings › Account and choose Sign in with AniList. Finish in your browser and allow it to return to Editotsu. If the login expires, start again from the app.</string>
     <string name="desktop_faq_keys">Use the arrow keys to move between covers. Press Return to open a title. In the player, press Space to pause or resume.</string>
+    <string name="desktop_drag_sidebar">Drag pages in the sidebar (experimental)</string>
 </resources>

@@ -47,7 +47,7 @@ import javax.swing.Timer
 private enum class Word { READY, FAILED, CHOSEN, BACK, FOLD, TYPED, LEFT, TAKEN, SENT, LEAVE, KEY, MEDIA, MEDIA_PLACE, ARRANGED, ROW_MENU, ROW_ACT }
 
 /** What the sidebar is told. The same order as in Program.cs. */
-private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU }
+private enum class Order { WIDTH, WIDE, NAMES, TABS, FOOTER, COUNT, SELECT, BACK, DARK, TINT, FOCUS, SEARCH, WORDS, SUGGEST, MEDIA, CALM, NOTICE, MODES, TRAY, ROW_MENU, PULL }
 
 /**
  * WinUI's own sidebar and Windows' own title bar, where the app was started by Editotsu.exe (kmp/windows). That holds them and gives the
@@ -170,6 +170,9 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
     /** Whether the app's settings want nothing to move. What Windows' own say, the sidebar knows by itself. */
     fun calm(calm: Boolean) = send(Order.CALM, if (calm) 1 else 0)
 
+    /** Whether the rows can be pulled. */
+    fun pulls(on: Boolean) = send(Order.PULL, if (on) 1 else 0)
+
     /** The keyboard goes to the sidebar, to its end if [backwards]. */
     fun focus(backwards: Boolean) = send(Order.FOCUS, if (backwards) 1 else 0)
 
@@ -259,6 +262,7 @@ fun RoomForSidebar(state: AppState, frame: WinFrame?, width: Dp) {
     val pixels = with(density) { width.roundToPx() }
     LaunchedEffect(frame, hasRoom, state.foldedSidebar) { frame?.fold(state.foldedSidebar, hasRoom) }
     LaunchedEffect(frame, pixels) { frame?.width(pixels) }
+    LaunchedEffect(frame, state.pullsSidebar) { frame?.pulls(state.pullsSidebar) }
     LaunchedEffect(frame, state.tab, state.query) { frame?.words(if (state.tab == Tab.SEARCH) state.query else "") }
     DisposableEffect(frame) { onDispose { frame?.width(0) } }
     val focus = LocalFocusManager.current

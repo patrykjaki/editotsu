@@ -31,6 +31,9 @@ sealed class PulledRows(NavigationView view, Func<IEnumerable<NavigationViewItem
     readonly UISettings windows = new();
     Pull? now;
 
+    /// <summary>An experiment: it stands on parts of WinUI that aren't made for it, and somebody has to want it.</summary>
+    public bool Allowed { private get; set; }
+
     /// <summary>The app's settings want nothing to move.</summary>
     public bool Calm { private get; set; }
 
@@ -83,7 +86,7 @@ sealed class PulledRows(NavigationView view, Func<IEnumerable<NavigationViewItem
         {
             var at = e.GetCurrentPoint(view);
             // A finger scrolls the list.
-            if (!Busy && e.Pointer.PointerDeviceType != PointerDeviceType.Touch) now = at.Properties.IsLeftButtonPressed ? new Pull(row, at.Position) : null;
+            if (Allowed && !Busy && e.Pointer.PointerDeviceType != PointerDeviceType.Touch) now = at.Properties.IsLeftButtonPressed ? new Pull(row, at.Position) : null;
         }), true);
         row.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, e) =>
         {
