@@ -3,6 +3,7 @@
 package ani.dantotsu.linux
 
 import androidx.compose.foundation.LocalContextMenuRepresentation
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -88,7 +89,7 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
                 focus = LocalFocusManager.current
                 Feed(state, frame)
                 CompositionLocalProvider(
-                    LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides (look.calm || state.taste.time == 0f),
+                    LocalFrame provides frame, LocalHeaderAbove provides true, LocalCalm provides (look.calm || state.taste.time == 0f), LocalIndication provides Shade,
                     LocalUriHandler provides InBrowser, LocalContextMenuRepresentation provides remember { SystemMenus(menu) },
                     LocalDensity provides Density(LocalDensity.current.density, look.words),
                 ) { Gestures(state) { App(state, systemSidebar = true) } }
@@ -101,7 +102,7 @@ class LinuxApp(private val state: AppState, private val look: SystemLook, privat
 
     private fun family(name: String) =
         if (name.isEmpty() || FontMgr.default.matchFamily(name).count() == 0) FontFamily.Default
-        else FontFamily(SystemFont(name, FontWeight.Normal), SystemFont(name, FontWeight.SemiBold))
+        else FontFamily(SystemFont(name, FontWeight.Normal), SystemFont(name, FontWeight.SemiBold), SystemFont(name, FontWeight.Bold))
 
     private object InBrowser : UriHandler {
         override fun openUri(uri: String) = openLinkInBrowser(uri)
