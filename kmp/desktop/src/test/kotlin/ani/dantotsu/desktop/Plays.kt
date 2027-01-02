@@ -33,13 +33,16 @@ import okhttp3.Headers
 private const val LENGTH = 40
 private const val ID = 999_000_111
 
-private class MadeUpSource(private val address: String) : AnimeHttpSource() {
+private class MadeUpSource(private val address: String, var result: String = "Made Up Band") : AnimeHttpSource() {
     override val baseUrl = address
     override val name = "Made up"
     override val lang = "en"
     override val supportsLatest = false
-    override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList) =
-        AnimesPage(listOf(SAnime.create().apply { url = "/band"; title = "Made Up Band" }), false)
+    val searches = java.util.concurrent.atomic.AtomicInteger()
+    override suspend fun getSearchAnime(page: Int, query: String, filters: AnimeFilterList): AnimesPage {
+        searches.incrementAndGet()
+        return AnimesPage(listOf(SAnime.create().apply { url = "/band"; title = result }), false)
+    }
     override suspend fun getAnimeDetails(anime: SAnime) = anime
     override suspend fun getEpisodeList(anime: SAnime) =
         (1..3).map { SEpisode.create().apply { url = "/$it"; name = "Episode $it - Practice number $it"; episode_number = it.toFloat() } }
@@ -219,4 +222,26 @@ internal fun until(what: String, seconds: Int = 20, test: () -> Boolean) {
 internal fun ffmpeg(vararg words: String) {
     val job = ProcessBuilder("ffmpeg", "-y", "-loglevel", "error", *words).inheritIO().start()
     check(job.waitFor() == 0) { "no video was made" }
+}
+
+/** Both reported mismatches, through the same parser and title state that supply the episode page. */
+internal fun checkMatches(state: AppState) {
+    val star = MadeUpSource("http://127.0.0.1", "Star Beat!: Hoshi no Kodou")
+    @Suppress("UNCHECKED_CAST")
+    val installed = Extensions::class.java.getDeclaredField("animeFound").apply { isAccessible = true }.get(Extensions) as MutableStateFlow<List<AnimeExtension.Installed>>
+    installed.value = listOf(AnimeExtension.Installed("Made up", "made.up", "16.1", 1, 16.0, "en", false, false, false, null, listOf(star), null))
+    fun title(id: Int, name: String, status: String) = Media(anime = Anime(totalEpisodes = 11), id = id, name = name,
+        nameRomaji = name, userPreferredName = name, isAdult = false, status = status)
+    val oshi = state.episodesOf(title(ID + 1, "OSHI NO KO", "FINISHED"))
+    oshi.follow("test")
+    until("the unrelated result is rejected") { oshi.from.search == ani.dantotsu.media.SourceSearch.NOTHING }
+    check(star.searches.get() > 0 && oshi.from.match == null && oshi.state.value.episodes.none { it.playable })
+    val before = star.searches.get()
+    star.result = "Banished From the Heroes' Party"
+    // Even an exact name must not make an upcoming season playable.
+    val future = state.episodesOf(title(ID + 2, "Banished From the Heroes' Party", "NOT_YET_RELEASED"))
+    future.follow("test")
+    check(future.from.sources.isNotEmpty() && future.from.search == ani.dantotsu.media.SourceSearch.NONE)
+    check(future.from.match == null && future.state.value.episodes.isEmpty() && star.searches.get() == before)
+    println("ok: unrelated result and unreleased title")
 }

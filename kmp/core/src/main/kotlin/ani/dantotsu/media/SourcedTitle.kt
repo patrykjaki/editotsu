@@ -38,6 +38,7 @@ abstract class SourcedTitle<T>(val media: Media, protected val scope: CoroutineS
     protected abstract suspend fun pick(source: Int, show: ShowResponse): MutableMap<String, T>
     protected abstract suspend fun search(source: Int, words: String): List<ShowResponse>
 
+    protected open fun canAutoSearch() = true
     protected open fun firstChoice() = Selected(langIndex = DefaultLanguage.of(all.list.firstOrNull()?.get?.value))
     protected open fun prepare(parser: BaseParser?, selected: Selected) = Unit
     protected open fun dub(parser: BaseParser?, selected: Selected?): Boolean? = null
@@ -83,8 +84,12 @@ abstract class SourcedTitle<T>(val media: Media, protected val scope: CoroutineS
         if (SelectedSource.isUnnamed(saved) && selected.langIndex == 0) selected.langIndex = DefaultLanguage.of(parser)
         media.selected = selected
         prepare(parser, selected)
-        change { SourceChoice(names, selected.sourceIndex, languages(parser), selected.langIndex, dub(parser, selected), SourceSearch.RUNNING, null, order) }
+        // Keep manual correction available, but don't consult a saved match or cached episodes before release.
+        val auto = canAutoSearch()
+        val search = if (auto) SourceSearch.RUNNING else SourceSearch.NONE
+        change { SourceChoice(names, selected.sourceIndex, languages(parser), selected.langIndex, dub(parser, selected), search, null, order) }
         show()
+        if (!auto) return
         loading = scope.launch(Dispatchers.IO) {
             val source = selected.sourceIndex
             arrived(source, ask(source, if (again) null else { kept -> found = kept; show() }))

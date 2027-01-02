@@ -99,6 +99,7 @@ fun main(args: Array<String>) {
     }
     if (args.getOrNull(2) == "discussions") { discussionCheck(to, state); exitProcess(0) }
     if (args.getOrNull(2) == "page-swipes") { pageSwipes(to, state); exitProcess(0) }
+    if (args.getOrNull(2) == "matches") { checkMatches(state); exitProcess(0) }
     if (args.getOrNull(2) == "pull") {
         val pull = Pull()
         pull.start(false)

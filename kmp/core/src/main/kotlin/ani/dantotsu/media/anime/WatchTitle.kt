@@ -71,7 +71,11 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
 
     init {
         // Nobody knows anything about a file somebody brought.
-        if (media.isUnlinkedPlayback()) load() else scope.launch(Dispatchers.IO) { askOthers() }
+        when {
+            media.isUnlinkedPlayback() -> load()
+            media.isNotYetReleased() -> now.update { it.copy(asking = false) }
+            else -> scope.launch(Dispatchers.IO) { askOthers() }
+        }
     }
 
     private suspend fun askOthers() {
@@ -95,6 +99,8 @@ class WatchTitle(media: Media, scope: CoroutineScope) : SourcedTitle<Episode>(me
         Logger.log(e)
         null
     }
+
+    override fun canAutoSearch() = !media.isNotYetReleased()
 
     override fun firstChoice() = super.firstChoice().apply { preferDub = PrefManager.getVal(PrefName.SettingsPreferDub) }
 

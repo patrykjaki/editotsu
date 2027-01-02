@@ -57,6 +57,7 @@ import ani.dantotsu.media.mangaupdates.MangaAnimeUtil
 import ani.dantotsu.media.mediaNews
 import ani.dantotsu.media.anime.Stream
 import ani.dantotsu.media.anime.WatchTitle
+import ani.dantotsu.media.anime.isNotYetReleased
 import ani.dantotsu.media.isUnlinkedPlayback
 import ani.dantotsu.media.deleteFromList
 import ani.dantotsu.media.novel.NovelBook
@@ -359,7 +360,11 @@ class AppState(private val scope: CoroutineScope, downloadFolder: File? = null) 
     private val watched = HashMap<Int, WatchTitle>()
     val sections = mutableStateMapOf<Int, Int>()
 
-    fun episodesOf(media: Media): WatchTitle = watched.getOrPut(media.id) { WatchTitle(media, scope) }
+    fun episodesOf(media: Media): WatchTitle {
+        val existing = watched[media.id]
+        if (existing != null && existing.media.isNotYetReleased() == media.isNotYetReleased()) return existing
+        return WatchTitle(media, scope).also { watched[media.id] = it }
+    }
 
     /** What the player plays. It ends with the page. */
     var watching by mutableStateOf<Watching?>(null)
