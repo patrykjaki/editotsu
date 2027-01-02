@@ -17,6 +17,8 @@ dependencies {
     implementation(compose.desktop.common)
     runtimeOnly(compose.desktop.currentOs)
     implementation("org.jetbrains.compose.material3:material3:1.13.0")
+    // Comes with Compose, which asks it when a dialog is to close.
+    compileOnly("androidx.navigationevent:navigationevent:1.1.1")
     implementation("org.java-gi:gtk:1.0.0-RC3")
     implementation("org.java-gi:adw:1.0.0-RC3")
     implementation("org.java-gi:secret:1.0.0-RC3")

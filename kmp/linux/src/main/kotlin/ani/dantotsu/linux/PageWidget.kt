@@ -101,6 +101,8 @@ class PageWidget(private val report: Report, private val plain: Boolean, private
 
     fun close() = page.close()
 
+    fun closeDialog() = page.closeDialog()
+
     init {
         widget.addTickCallback { _, clock -> frame(clock.getFrameTime() * 1000); true }
         listenToMouse()

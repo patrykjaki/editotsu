@@ -103,7 +103,7 @@ class LinuxFrame(
     private val goBack = Button.fromIconName("go-previous-symbolic").apply {
         setTooltipText(text(R.string.back))
         setVisible(false)
-        onClicked { state.leave() }
+        setActionName("win.back")
     }
     private val panelButton = Button.fromIconName("sidebar-show-right-symbolic").apply {
         setTooltipText(text(R.string.filter))
