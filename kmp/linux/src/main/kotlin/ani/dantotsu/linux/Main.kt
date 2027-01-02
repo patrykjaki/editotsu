@@ -162,6 +162,8 @@ private fun open(app: Application, plain: Boolean): Session {
             lastVideo = onVideo
             frame.split.setCollapsed(narrow || onVideo)
             if (onVideo) frame.split.setShowContent(true)
+            // Folding the sidebar takes the keys away from the page.
+            page.widget.grabFocus()
         }
         val full = state.fullScreen
         if (full != lastFull) {
