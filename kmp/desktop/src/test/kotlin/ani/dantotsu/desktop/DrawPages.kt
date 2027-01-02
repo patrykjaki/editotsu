@@ -120,7 +120,7 @@ fun main(args: Array<String>) {
 
     /** Far enough into the animations that everything has arrived. */
     fun draw(name: String, width: Int, height: Int, system: String = "mac", frames: Int = 90, content: @Composable () -> Unit) {
-        val context = if (args.getOrNull(2) in listOf("downloads", "preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else Dispatchers.Unconfined
+        val context = if (args.getOrNull(2) in listOf("storage", "downloads", "preferences", "help", "posts", "bulk", "title-info", "covers")) Turns else Dispatchers.Unconfined
         val scene = ImageComposeScene((width * SCALE).toInt(), (height * SCALE).toInt(), Density(SCALE), coroutineContext = context) {
             EditotsuTheme(state.look, mac = system == "mac", fluent = system == "windows", gtkFont = FontFamily.Default.takeIf { system == "linux" }) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content) }
         }
@@ -135,6 +135,7 @@ fun main(args: Array<String>) {
         println("drew $name")
     }
 
+    if (args.getOrNull(2) == "storage") { storageCheck(File(args[1]), state) { n, w, h, body -> draw(n, w, h, frames = 24, content = body) }; exitProcess(0) }
     if (args.getOrNull(2) == "source-picker") { sourcePickerCheck(state) { n, w, h, body -> draw(n, w, h, frames = 18, content = body) }; exitProcess(0) }
     if (args.getOrNull(2) == "covers") {
         val releasing = text(ani.dantotsu.R.string.status_releasing)

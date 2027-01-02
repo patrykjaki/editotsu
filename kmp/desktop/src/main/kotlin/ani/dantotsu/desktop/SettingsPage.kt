@@ -198,7 +198,7 @@ private fun Details(part: Part, state: AppState, back: (() -> Unit)?) {
             Part.NOTIFICATIONS -> NotificationChoice(state)
             Part.PRIVACY -> PrivacyPart(state)
             Part.COMMENTS -> CommentsPart()
-            Part.DATA -> SettingRows(DataHere)
+            Part.DATA -> { StoragePart(state.downloads); SettingRows(DataHere) }
             Part.FAQ -> DesktopFaq()
             Part.CONTRIBUTORS -> ContributorList()
             Part.ABOUT -> About()

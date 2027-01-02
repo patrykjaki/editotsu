@@ -208,6 +208,9 @@ interface WindowSystem {
     /** Where the person wants a file, called [name] unless they say otherwise; null when they changed their mind. */
     suspend fun saveFile(name: String): File?
 
+    /** A folder chosen by the person; null when they changed their mind. */
+    suspend fun chooseFolder(initial: File? = null): File? = null
+
     /** Whether a window can be kept above all others. */
     val floats: Boolean get() = true
 
@@ -249,6 +252,28 @@ private object JavasWindows : WindowSystem {
         file = name
         isVisible = true
     }.files.firstOrNull()
+
+    override suspend fun chooseFolder(initial: File?): File? {
+        if (System.getProperty("os.name").startsWith("Mac")) {
+            val before = System.getProperty("apple.awt.fileDialogForDirectories")
+            System.setProperty("apple.awt.fileDialogForDirectories", "true")
+            return try {
+                FileDialog(null as java.awt.Frame?, "", FileDialog.LOAD).apply {
+                    initial?.takeIf { it.isDirectory }?.let { directory = it.absolutePath }
+                    isVisible = true
+                }.files.firstOrNull()?.takeIf { it.isDirectory }
+            } finally {
+                if (before == null) System.clearProperty("apple.awt.fileDialogForDirectories")
+                else System.setProperty("apple.awt.fileDialogForDirectories", before)
+            }
+        }
+        return javax.swing.JFileChooser(initial?.takeIf { it.isDirectory }).apply {
+            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+            isAcceptAllFileFilterUsed = false
+        }.let { chooser ->
+            if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile?.takeIf { it.isDirectory } else null
+        }
+    }
 
     override val noPointer by lazy { PointerIcon(Toolkit.getDefaultToolkit().createCustomCursor(BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB), Point(0, 0), "none")) }
     override fun keepAwake(on: Boolean) = Windows.keepAwake(on)

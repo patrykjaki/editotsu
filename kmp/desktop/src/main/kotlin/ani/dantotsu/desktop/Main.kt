@@ -1,5 +1,7 @@
 package ani.dantotsu.desktop
 
+import androidx.compose.foundation.layout.fillMaxSize
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.DefaultContextMenuRepresentation
 import androidx.compose.foundation.LocalContextMenuRepresentation
@@ -94,7 +96,20 @@ fun main(vararg started: String) {
         if (link.isNotEmpty()) links.trySend(link)
         System.getProperty("editotsu.folder")?.let { folder -> thread(name = "link names", isDaemon = true) { runCatching { Windows.claimLinks(File(folder).canonicalFile) } } }
     }
-    application { Editotsu() }
+    application {
+        val lock = remember { DesktopLock() }
+        var locked by remember { mutableStateOf(lock.enabled) }
+        if (!locked) Editotsu() else Window(onCloseRequest = ::exitApplication, title = "Editotsu",
+            state = rememberWindowState(size = DpSize(440.dp, 320.dp))) {
+            EditotsuTheme(Look("OCEAN", Look.DARK, black = false), mac = !Windows.here) {
+                androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        LockForm(lock, true) { locked = false }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Links that the system hands to the app, kept until the window is there. */
