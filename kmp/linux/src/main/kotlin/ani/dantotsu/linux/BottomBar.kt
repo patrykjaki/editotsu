@@ -106,8 +106,8 @@ class BottomBar(private val state: AppState, private val menu: (Widget, Offset, 
         if (!signedIn) accountMenu.close()
     }
 
-    fun modes(incognito: Boolean, offline: Boolean) {
-        accountMenu.modes(incognito, offline)
+    fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) {
+        accountMenu.modes(incognito, rescue, offline)
     }
 
     fun count(unread: Int) {

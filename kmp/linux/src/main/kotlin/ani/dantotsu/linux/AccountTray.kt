@@ -29,12 +29,14 @@ import org.gnome.pango.EllipsizeMode
 
 private const val PERSON = "ic_round_person_24"
 private const val INCOGNITO = "ic_incognito_24"
+private const val RESCUE = "ic_myanimelist"
 private const val OFFLINE = "ic_round_cloud_off_24"
 private const val LOGOUT = "ic_round_logout_24"
 
-/** Incognito and Offline, the profile and signing out, in a popover above [over]. [away] leads on to the page. */
+/** Incognito, Rescue and Offline, the profile and signing out, in a popover above [over]. [away] leads on to the page. */
 class AccountMenu(private val state: AppState, private val over: Widget, private val away: () -> Unit) {
     private val incognito = mode(INCOGNITO, text(R.string.tile_incognito), Frame.TOGGLE_INCOGNITO)
+    private val rescue = mode(RESCUE, text(R.string.tile_rescue), Frame.TOGGLE_RESCUE)
     private val offline = mode(OFFLINE, text(R.string.tile_offline), Frame.TOGGLE_OFFLINE)
     private val popover = Popover().apply {
         setParent(over)
@@ -44,6 +46,7 @@ class AccountMenu(private val state: AppState, private val over: Widget, private
             append(Box(Orientation.HORIZONTAL, 6).apply {
                 setHomogeneous(true)
                 append(incognito)
+                append(rescue)
                 append(offline)
             })
             append(Separator(Orientation.HORIZONTAL).apply {
@@ -61,8 +64,9 @@ class AccountMenu(private val state: AppState, private val over: Widget, private
 
     fun close(): Unit = popover.popdown()
 
-    fun modes(incognito: Boolean, offline: Boolean) {
+    fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) {
         this.incognito.setActive(incognito)
+        this.rescue.setActive(rescue)
         this.offline.setActive(offline)
     }
 
@@ -86,8 +90,8 @@ class AccountMenu(private val state: AppState, private val over: Widget, private
         })
         onClicked {
             state.choose(what)
-            // One of them can turn the other off, and a press alone doesn't decide it.
-            modes(state.incognito, state.offlineMode)
+            // One of them can turn another off, and a press alone doesn't decide it.
+            modes(state.incognito, state.rescueMode, state.offlineMode)
         }
     }
 
@@ -106,7 +110,7 @@ class AccountMenu(private val state: AppState, private val over: Widget, private
     }
 
     private companion object {
-        const val WIDE = 220
+        const val WIDE = 270
     }
 }
 
@@ -177,8 +181,8 @@ class AccountTray(private val state: AppState, private val away: () -> Unit) {
         }
     }
 
-    fun modes(incognito: Boolean, offline: Boolean) {
-        menu.modes(incognito, offline)
+    fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) {
+        menu.modes(incognito, rescue, offline)
         badge.setVisible(incognito)
         if (incognito) avatar.addCssClass("incognito") else avatar.removeCssClass("incognito")
     }
@@ -192,7 +196,7 @@ class AccountTray(private val state: AppState, private val away: () -> Unit) {
     }
 
     companion object {
-        val icons = listOf(PERSON, INCOGNITO, OFFLINE, LOGOUT)
+        val icons = listOf(PERSON, INCOGNITO, RESCUE, OFFLINE, LOGOUT)
 
         /** Its colours are the app's, which [LinuxFrame] writes into the variables. */
         const val STYLE = """

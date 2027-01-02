@@ -410,9 +410,9 @@ class LinuxFrame(
         bottomBar.show(account != null)
     }
 
-    override fun modes(incognito: Boolean, offline: Boolean) {
-        account.modes(incognito, offline)
-        bottomBar.modes(incognito, offline)
+    override fun modes(incognito: Boolean, rescue: Boolean, offline: Boolean) {
+        account.modes(incognito, rescue, offline)
+        bottomBar.modes(incognito, rescue, offline)
     }
 
     override fun closeTray() = account.close()
