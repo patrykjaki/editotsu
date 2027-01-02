@@ -245,9 +245,6 @@ class WinFrame(private val state: AppState, private val window: ComposeWindow, p
         /** Windows' numbers of these keys are not Java's. */
         private val punctuation = mapOf(188 to KeyEvent.VK_COMMA, 187 to KeyEvent.VK_EQUALS, 189 to KeyEvent.VK_MINUS, 219 to KeyEvent.VK_OPEN_BRACKET)
 
-        /** What Windows has for Apple's names of icons. */
-        private val symbols = mapOf("arrow.up" to 0xE74A, "arrow.down" to 0xE74B, "minus.circle" to 0xE738, "slider.horizontal.3" to 0xE70F)
-
         private fun call(name: String, takes: FunctionDescriptor) = System.getProperty("editotsu.frame.$name")?.toLong()
             ?.let { Linker.nativeLinker().downcallHandle(MemorySegment.ofAddress(it), takes) }
     }
