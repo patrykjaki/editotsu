@@ -19,6 +19,7 @@ static unsafe class Program
     const uint Size = 5;
     const uint Activate = 6;
     const uint Command = 0x111;
+    const uint PressTitle = 0xA1;
     /// <summary>What Windows says when its look changes: its colours, its theme, and some other setting. Not each change says all three.</summary>
     const uint Colours = 0x15, Theme = 0x31A, Setting = 0x1A;
     static nint window;
@@ -65,6 +66,8 @@ static unsafe class Program
         if (what == Destroy) { sidebar?.Leave(); sidebar = null; media = null; taskbar = null; }
         // A press on a button in the taskbar: 0x1800 and its number.
         if (what == Command && (first >> 16 & 0xFFFF) == 0x1800 && taskbar?.Pressed((int)(first & 0xFFFF)) is >= 0 and var pressed) { Say(Word.Media, pressed); return 0; }
+        // Now, as the next line only comes back once the window has been dragged to its place.
+        if (what == PressTitle) Say(Word.Beside);
         var answer = Native.CallWindowProcW(before, asked, what, first, second);
         if (sidebar == null) return answer;
         try
@@ -148,7 +151,7 @@ static unsafe class Program
 }
 
 /// <summary>What Java is told. The same order as in WinFrame.kt.</summary>
-enum Word { Ready, Failed, Chosen, Back, Fold, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace, Arranged, RowMenu, RowAct }
+enum Word { Ready, Failed, Chosen, Back, Fold, Typed, Left, Taken, Sent, Leave, Key, Media, MediaPlace, Arranged, RowMenu, RowAct, Beside }
 
 /// <summary>What Java wants. The same order as in WinFrame.kt.</summary>
 enum Order { Width, Wide, Names, Tabs, Footer, Count, Select, Back, Dark, Tint, Focus, Search, Words, Suggest, Media, Calm, Notice, Modes, Tray, RowMenu, Pull }

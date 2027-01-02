@@ -8,6 +8,7 @@ import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import ani.dantotsu.util.Logger
+import java.awt.EventQueue
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
@@ -151,6 +152,7 @@ class TitleBar(ours: Boolean = false) {
             }
             GONE -> { over = null; held = null }
             PRESS, PRESS_TWICE -> {
+                EventQueue.invokeLater { closeMenu?.invoke() }
                 held = windowButtons.find { it.code == first }
                 if (held != null) return 0
             }
