@@ -356,6 +356,12 @@ Section "Uninstall"
     SetOutPath "$TEMP"
     RMDir "$INSTDIR"
     Delete "$SMPROGRAMS\${APP}.lnk"
+    ; The menu of its icon would keep what one was watching.
+    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_DestinationList} ${IID_ICustomDestinationList} r0 ""
+    ${If} $0 P<> 0
+        ${ICustomDestinationList::DeleteList} $0 '("${IDENTITY}")'
+        ${IUnknown::Release} $0 ""
+    ${EndIf}
     ReadRegDWORD $0 HKCU "${LISTED}" "Desktop"
     ${If} $0 == 1
         Delete "$DESKTOP\${APP}.lnk"

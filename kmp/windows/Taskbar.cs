@@ -4,7 +4,10 @@ using Microsoft.Win32;
 
 namespace Editotsu;
 
-/// <summary>The player's buttons under the small picture of the window that Windows shows over the taskbar. They are there while something plays.</summary>
+/// <summary>
+/// The player's buttons under the small picture of the window that Windows shows over the taskbar. They are there while something plays.
+/// And how far the downloads are, on the icon itself.
+/// </summary>
 sealed unsafe class Taskbar
 {
     /// <summary>Windows says this to the window when its place in the taskbar is made, also anew after the taskbar was restarted.</summary>
@@ -14,7 +17,7 @@ sealed unsafe class Taskbar
     const int Play = 0, Pause = 1, Next = 6, Previous = 7, Middle = 100;
 
     // Places of the functions in Windows' ITaskbarList3.
-    const int Begin = 3, Add = 15, Update = 16;
+    const int Begin = 3, Value = 9, State = 10, Add = 15, Update = 16;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Button { public uint Said; public uint Number; public uint Picture; public nint Icon; public fixed char Name[260]; public uint Flags; }
@@ -32,6 +35,7 @@ sealed unsafe class Taskbar
     bool playing;
     (bool, bool, bool, bool, uint, string) shown;
     string last = "";
+    int progress = -1;
 
     public Taskbar(nint window)
     {
@@ -64,6 +68,16 @@ sealed unsafe class Taskbar
         added = false;
         shown = default;
         Show(last);
+        if (progress >= 0) Progress(progress);
+    }
+
+    /// <summary>In thousandths. -1 for none, and 0 while there is nothing to say yet but that something goes on.</summary>
+    public void Progress(int thousandths)
+    {
+        progress = thousandths;
+        var state = thousandths < 0 ? 0 : thousandths == 0 ? 1 : 2;
+        ((delegate* unmanaged<nint, nint, int, int>)(*(nint**)taskbar)[State])(taskbar, window, state);
+        if (state == 2) ((delegate* unmanaged<nint, nint, ulong, ulong, int>)(*(nint**)taskbar)[Value])(taskbar, window, (ulong)thousandths, 1000);
     }
 
     /// <summary>Windows' colours may be others now.</summary>

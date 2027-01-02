@@ -13,7 +13,32 @@ import java.net.InetSocketAddress
 import java.nio.file.Files
 import kotlinx.coroutines.*
 
+/** What the taskbar shows of several downloads. */
+private fun togetherCheck() {
+    fun info(key: String) = CopyInfo(Medium.Manga, 31, "Rain", "Blue", key, key, 1.0, false)
+    fun at(key: String, part: Float?) = Pending(info(key), "", part = part)
+    fun done(key: String) = Saved(info(key), java.io.File("none"), 1, 1)
+    val one = Together()
+    check(one.part(Library()) == null)
+    // One that waits is at its beginning, so the other is all that is known.
+    check(one.part(Library(queue = listOf(at("1", 0.5f), Pending(info("2"), "")))) == 0.25f)
+    // One that runs without a size leaves nothing to say, also when it is the last.
+    check(one.part(Library(queue = listOf(at("1", 0.5f), at("2", null)))) == 0f)
+    check(one.part(Library(listOf(done("1")), listOf(at("2", null)))) == 0f)
+    check(one.part(Library(listOf(done("1")), listOf(at("2", 0.5f)))) == 0.75f)
+    check(one.part(Library(listOf(done("1"), done("2")))) == null)
+    // The next ones begin anew.
+    check(one.part(Library(listOf(done("1"), done("2")), listOf(at("3", 0.5f), at("4", 0f)))) == 0.25f)
+    // Cancelled, it doesn't count any more. Asked for again, it does, from its beginning.
+    check(one.part(Library(listOf(done("1"), done("2")), listOf(at("3", 0.5f)))) == 0.5f)
+    check(one.part(Library(listOf(done("1"), done("2")), listOf(at("3", 0.5f), at("4", 0f)))) == 0.25f)
+    // One that failed is over until somebody tries it again.
+    check(one.part(Library(queue = listOf(at("3", 0.5f), Pending(info("4"), "", failed = true)))) == 0.75f)
+    check(one.part(Library(queue = listOf(Pending(info("4"), "", failed = true)))) == null)
+}
+
 internal fun offlineCheck(draw: (String, AppState) -> Unit) {
+    togetherCheck()
     val root = Files.createTempDirectory("offline-check").toFile()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val manager = Downloads(scope, root)
