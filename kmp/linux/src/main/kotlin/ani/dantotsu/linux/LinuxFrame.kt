@@ -141,6 +141,8 @@ class LinuxFrame(
         addCssClass("navigation-sidebar")
     }
 
+    private lateinit var pulledRows: PulledRows
+
     private val account = AccountTray(state) {
         split.setShowContent(true)
         focusPage()
@@ -227,6 +229,7 @@ class LinuxFrame(
             addBottomBar(account.widget)
         }
         split.setSidebar(NavigationPage(sidebarBar, "Editotsu"))
+        pulledRows = PulledRows(rows, sidebarBar, contentBar, { tabs }, state::arrange)
     }
 
     private fun buildContentHeader() {
@@ -340,6 +343,7 @@ class LinuxFrame(
             val rightClick = GestureClick().apply { setButton(3) }
             rightClick.onPressed { _, x, y -> showMenu(row, Offset(x.toFloat(), y.toFloat()), state.tabActions(tab)) }
             row.addController(rightClick)
+            pulledRows.add(row, tab)
             rows.append(row)
         }
         count(Tab.ALERTS, state.unread)
@@ -456,6 +460,7 @@ class LinuxFrame(
                 $accentVars
             }
             ${AccountTray.STYLE}
+            ${PulledRows.STYLE}
             """.trimIndent(),
         )
     }
