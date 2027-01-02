@@ -18,7 +18,9 @@ import java.io.File
  * app starts may load it, or the splash screen stands still, worst of all on the very first start.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [AppStartGuardTest.EngineIsOffLimits::class])
+// Only these two startup components are under test. The real application launches extension
+// scans that may outlive Robolectric's ActivityThread when the sandbox is torn down.
+@Config(application = android.app.Application::class, shadows = [AppStartGuardTest.EngineIsOffLimits::class])
 class AppStartGuardTest {
 
     @Implements(className = "android.webkit.WebViewFactory", isInAndroidSdk = false)
